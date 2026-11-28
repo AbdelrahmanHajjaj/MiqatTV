@@ -1139,7 +1139,9 @@ public class SettingsActivity extends Screen {
         int up = k == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1;
 
         if (onNav) {
-            if (vertical) navTo(section + up);
+            if (vertical) {
+                if (e.getRepeatCount() == 0) navTo(section + up);
+            }
             else if (ok && section == NETWORK) startSafely(new Intent(Settings.ACTION_WIFI_SETTINGS));
             else if ((ok || toEnd) && !rows.isEmpty()) focusRow(0);
             return true;

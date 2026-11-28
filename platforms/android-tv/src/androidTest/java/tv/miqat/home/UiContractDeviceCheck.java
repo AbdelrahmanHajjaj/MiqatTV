@@ -77,6 +77,11 @@ final class UiContractDeviceCheck {
                 key(test, active[0], language.equals("ar") ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT);
                 onMain(test, () -> check(!(boolean) field(active[0], "onNav"), "Content-direction arrow enters the previewed section"));
                 key(test, active[0], KeyEvent.KEYCODE_BACK);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                checkSectionPress(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN, 4);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                checkSectionPress(test, active[0], KeyEvent.KEYCODE_DPAD_UP, 4);
                 onMain(test, () -> ((FocusTile[]) field(active[0], "nav"))[0].requestFocus());
                 test.waitForIdleSync();
                 Set<String> bound = new LinkedHashSet<>();
@@ -197,6 +202,25 @@ final class UiContractDeviceCheck {
             settings.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
         });
         test.waitForIdleSync();
+    }
+
+    private static void checkSectionPress(Instrumentation test, SettingsActivity settings, int key, int expected) {
+        long downTime = SystemClock.uptimeMillis();
+        try {
+            onMain(test, () -> settings.dispatchKeyEvent(new KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, key, 0)));
+            test.waitForIdleSync();
+            onMain(test, () -> check((int) field(settings, "section") == expected,
+                    "The first arrow moved to Home & appearance"));
+            onMain(test, () -> settings.dispatchKeyEvent(new KeyEvent(downTime, SystemClock.uptimeMillis(),
+                    KeyEvent.ACTION_DOWN, key, 1)));
+            test.waitForIdleSync();
+            onMain(test, () -> check((int) field(settings, "section") == expected
+                    && ((FocusTile[]) field(settings, "nav"))[expected].isFocused(),
+                    "One held arrow skipped past Home & appearance"));
+        } finally {
+            onMain(test, () -> settings.dispatchKeyEvent(new KeyEvent(downTime, SystemClock.uptimeMillis(),
+                    KeyEvent.ACTION_UP, key, 0)));
+        }
     }
 
     static void onMain(Instrumentation test, Runnable action) {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Android TV Settings moves one section per D-pad press so Home & appearance stays selected when the remote repeats Up or Down.
+
 - Android phone starts weeks on Saturday, with Friday, Sunday and Monday available in settings. Weekday alerts, overrides and the Hijri calendar follow the preference.
 - Adjust all six prayer times on one phone settings page. Friday timetables and alerts use Jumu’ah, and London leads the UK city list.
 - Scheduled Android phone Adhan keeps playing when another app requests audio focus.
