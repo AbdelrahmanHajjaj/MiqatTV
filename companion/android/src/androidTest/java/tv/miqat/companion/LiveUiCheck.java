@@ -114,6 +114,24 @@ final class LiveUiCheck {
             test.runOnMainSync(()->a.settingsUi.openSection("display"));click(test,a,"display.size.plus");
             untilUi(test,()->!a.networkBusy&&a.settingsUi.snapshot.getValues().get("display.size").equals("110"));
             check(verifier.call("GET","/v1/settings",null,phone.credential()).body.getJSONObject("values").getString("display.size").equals("110"),"Phone saved to real TV preference adapter");
+            if (expectedProfile.equals("lg")) {
+                PhoneStore savedPhone = PhoneStore.read(context);
+                try {
+                    savedPhone.changed(Map.of("prayer.location-ready", "true", "prayer.location", "london",
+                            "prayer.latitude", "51.5074", "prayer.longitude", "-0.1278",
+                            "prayer.method", "MUSLIM_WORLD_LEAGUE", "call.fajr.offset", "6")).save(context);
+                    test.runOnMainSync(() -> { a.section = ""; a.render(); });
+                    click(test, a, "tv.sync-phone");
+                    test.runOnMainSync(() -> {
+                        check(a.settingsUi.editor != null && a.settingsUi.editor.isShowing(), "Sync needs a confirmation");
+                        a.settingsUi.editor.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+                    });
+                    untilUi(test, () -> !a.networkBusy && "6".equals(a.settingsUi.snapshot.getValues().get("offsets.fajr")));
+                    JSONObject synced = verifier.call("GET","/v1/settings",null,phone.credential()).body.getJSONObject("values");
+                    check(synced.getString("prayer.location").equals("london") && synced.getString("offsets.fajr").equals("6")
+                            && synced.getString("display.size").equals("110"), "Confirmed sync copies prayer settings and keeps TV appearance");
+                } finally { savedPhone.save(context); }
+            }
             test.runOnMainSync(()->a.settingsUi.openSection("appearance"));click(test,a,"appearance.theme.next");
             untilUi(test,()->!a.networkBusy&&a.settingsUi.snapshot.getValues().get("appearance.theme").equals("aurora"));
             check(verifier.call("GET","/v1/settings",null,phone.credential()).body.getJSONObject("values").getString("appearance.theme").equals("aurora"),"Appearance selection confirmed immediately by actual TV");

@@ -122,6 +122,15 @@ final class PhoneUiCheck {
                     check(a.phoneUi.settings.number("call.fajr.weekdays")==126
                             && !a.body.findViewWithTag("phone.call.fajr.weekdays.0").isSelected(),
                             "Inline Sunday toggle did not persist its weekday mask");
+                    for (int start : new int[] {7, 6, 1, 2}) {
+                        a.phoneUi.save("prayer.week-start", Integer.toString(start));
+                        android.widget.LinearLayout days = a.body.findViewWithTag("phone.call.fajr.weekdays");
+                        check(("phone.call.fajr.weekdays." + (start - 1)).equals(days.getChildAt(0).getTag()),
+                                "Weekday toggles did not follow the selected first day");
+                        check(!a.body.findViewWithTag("phone.call.fajr.weekdays.0").isSelected(),
+                                "Reordering modified a saved weekday");
+                    }
+                    a.phoneUi.save("prayer.week-start", "7");
                     a.phoneUi.save("call.fajr.weekdays","127");
                     dayOverrides(a);
                     a.tab("phone-settings");check(a.section.isEmpty(),"Phone settings root tab did not return from its child page");

@@ -149,7 +149,7 @@ final class PhoneCalendar {
 
     private void monthDays(LinearLayout grid) {
         String[] weekdays = new DateFormatSymbols(ui.locale()).getShortWeekdays();
-        int weekStart = a.ar ? Calendar.SATURDAY : Calendar.SUNDAY;
+        int weekStart = settings.number("prayer.week-start");
         LinearLayout labels = a.views.horizontal(grid);
         for (int i = 0; i < 7; i++) {
             TextView label = a.views.text(weekdays[(weekStart - 1 + i) % 7 + 1], 10, a.muted);
@@ -283,11 +283,7 @@ final class PhoneCalendar {
                 row.addView(glyph, iconSize);
                 row.addView(
                         a.views.text(
-                                a.catalog
-                                        .data
-                                        .optJSONObject("prayerNames")
-                                        .optJSONArray(a.ar ? "ar" : "en")
-                                        .optString(i),
+                                settings.prayerName(i, day.start, a.ar),
                                 15,
                                 a.ink),
                         new LinearLayout.LayoutParams(0, -2, 1));

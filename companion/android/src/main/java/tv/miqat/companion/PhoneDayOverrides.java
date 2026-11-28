@@ -19,7 +19,7 @@ final class PhoneDayOverrides {
         a.body.addView(a.views.heading(ui.data.prayerName(index, a.ar)));
         String[] names = new java.text.DateFormatSymbols(ui.locale()).getWeekdays();
         for (int n = 0; n < 7; n++) {
-            int day = (n + 1) % 7;
+            int day = ui.settings.weekdayAt(n);
             String base = "call." + prayer + ".", tag = "phone.day." + day;
             String sound = base + "day-" + day + "-sound", vibrate = base + "day-" + day + "-vibrate";
             boolean overridden = !ui.settings.value(sound).equals("inherit");

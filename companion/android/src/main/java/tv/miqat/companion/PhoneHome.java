@@ -254,7 +254,7 @@ final class PhoneHome {
         a.body.addView(prayers, new LinearLayout.LayoutParams(-1, -2));
         for (int i = 0; i < PhoneStore.PRAYERS.length; i++) {
             final int prayer = i;
-            String name = ui.data.prayerName(i, a.ar), at = ui.time(day.times[i]);
+            String name = ui.settings.prayerName(i, day.start, a.ar), at = ui.time(day.times[i]);
             boolean editable = i != 1;
             LinearLayout row = a.views.horizontal(prayers);
             row.setGravity(Gravity.CENTER_VERTICAL);
@@ -384,7 +384,7 @@ final class PhoneHome {
                 a.views.text(
                         next == null
                                 ? a.t("phone_unavailable")
-                                : ui.data.prayerName(next.getNext(), a.ar),
+                                : ui.settings.prayerName(next.getNext(), target, a.ar),
                         28,
                         a.accent);
         name.setPadding(0, 0, 0, 0);

@@ -36,7 +36,6 @@ final class Recovery {
                 throw new IOException("Wrong recovery record");
             return;
         }
-        if (tv.enabledPackages().isEmpty()) throw new IOException("TV returned no packages");
         record = new JSONObject().put("version", 1).put("device", id.toString()).put("home", tv.home())
             .put("enabled", new JSONArray(tv.enabledPackages())).put("disabled", new JSONArray(tv.disabledPackages()))
             .put("packages_changed", new JSONArray()).put("settings_changed", new JSONObject());

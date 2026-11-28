@@ -100,8 +100,12 @@ test('new branding settings reach both profiles with canonical scenes and immedi
 });
 
 test('phone alert metadata keeps independent enable, weekday overrides and relative audio bounds',()=>{
- const {contract}=generatePhone();
- assert.equal(contract.version,10);
+ const {contract,cities}=generatePhone();
+ assert.equal(contract.version,11);
+ const weekStart = contract.controls.find(control => control.id === 'prayer.week-start');
+ assert.deepEqual(weekStart.choices, ['6', '7', '1', '2']);
+ assert.equal(weekStart.default, '7');
+ assert.equal(cities.find(city => city.countryEn === 'United Kingdom').id, 'london');
  assert.deepEqual(contract.controls.find(c=>c.id==='reminders.alarm-mode'),{id:'reminders.alarm-mode',section:'audio',kind:'toggle',label:'phone_alarm_sound',default:'false',since:7});
  assert.equal(contract.perPrayer.find(c=>c.suffix==='enabled').default,'true');
  for(let day=0;day<7;day++) {

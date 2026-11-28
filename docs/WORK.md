@@ -1,5 +1,15 @@
 # Current work
 
+## Phone and TV feedback — 28 November 2026
+
+Validate the Android phone prayer settings and Adhan changes, paired-TV sync,
+LG progress and navigation, and Android TV setup review on the affected
+consumers. Physical Android TV migration verified the six favourites, six remote
+mappings and common settings readback. Remaining device acceptance covers remote
+input and the newer setup flow. LG discovery and pairing without a QR scan remain
+open. Review migration of settings beyond the current provider and uninstall
+guidance after the reversible cleanup journey.
+
 ## Android update experience
 
 Show download progress in the Android phone and TV self-updater. Show the

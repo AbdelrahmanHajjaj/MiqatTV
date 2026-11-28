@@ -18,6 +18,10 @@ Node 0.10.25).
    verifies the download, transfer and installed version and blocks downgrades.
 5. Launch Miqat on the TV and pair it to enable everyday remote control.
 
+The phone shows the current installation step and transfer progress. After
+pairing from setup, it offers to copy the phone's prayer settings if its
+location is confirmed. You can run that sync later in the paired TV's settings.
+
 To reuse credentials, turn on **Remember installation credentials** before
 connecting. Miqat encrypts the credentials and ties them to the approved TV
 identity. Open the paired TV in Miqat Phone and use **Check for updates** to

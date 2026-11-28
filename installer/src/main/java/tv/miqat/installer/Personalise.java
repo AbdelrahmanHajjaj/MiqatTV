@@ -230,9 +230,8 @@ final class Personalise {
         }
         paint.run();
         loadIcons(tiles);
-        a.foot(Ui.primary(a, a.getString(R.string.continue_), v -> save(v, () -> {
-            if (!favourites.isEmpty()) tv.set("favourites", String.join(",", favourites));
-        }, this::clean)));
+        a.foot(Ui.primary(a, a.getString(R.string.continue_), v -> save(v, () ->
+                tv.set("favourites", String.join(",", favourites)), this::clean)));
         a.foot(Ui.secondary(a, a.getString(R.string.back), v -> a.go(this::prayer)));
         a.back = () -> a.go(this::prayer);
     }
@@ -246,6 +245,7 @@ final class Personalise {
         android.widget.FrameLayout iconBox = new android.widget.FrameLayout(a);
         ImageView icon = new ImageView(a);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        icon.setImageResource(android.R.drawable.sym_def_app_icon);
         icon.setBackground(Ui.round(Ui.palette(a).raised, 14, a));
         int s = Ui.dp(a, 52);
         iconBox.addView(icon, new android.widget.FrameLayout.LayoutParams(s, s));
@@ -297,8 +297,10 @@ final class Personalise {
                 icons.put(pkg, png);
                 byte[] b = png;
                 a.post(g, () -> {
+                    android.graphics.Bitmap image = BitmapFactory.decodeByteArray(b, 0, b.length);
+                    if (image == null) return;
                     ImageView icon = (ImageView) ((ViewGroup) ((ViewGroup) t).getChildAt(0)).getChildAt(0);
-                    icon.setImageBitmap(BitmapFactory.decodeByteArray(b, 0, b.length));
+                    icon.setImageBitmap(image);
                     icon.setBackground(null);
                 });
             }
@@ -329,9 +331,10 @@ final class Personalise {
                     for (Setup.Bloat b : offered) listed |= b.pkg.equals(p);
                     if (!listed) offered.add(new Setup.Bloat(p, 0, 0, "background", ""));
                 }
-                a.post(g, () -> showClean(offered, earlier, catalogue.isEmpty()));
+                a.post(g, () -> showClean(offered, earlier,
+                        catalogue.isEmpty() ? R.string.clean_offline : R.string.clean_none));
             } catch (Exception e) {
-                a.post(g, () -> showClean(new ArrayList<>(), new Tv.Cleaned(), true));
+                a.post(g, () -> showClean(new ArrayList<>(), new Tv.Cleaned(), R.string.clean_connection));
             }
         });
     }
@@ -340,13 +343,10 @@ final class Personalise {
     private static final int[] KIND_NAMES = {R.string.kind_tracking, R.string.kind_ads, R.string.kind_demo,
             R.string.kind_launcher, R.string.kind_apps, R.string.kind_background};
 
-    private void showClean(List<Setup.Bloat> offered, Tv.Cleaned earlier, boolean offline) {
+    private void showClean(List<Setup.Bloat> offered, Tv.Cleaned earlier, int emptyMessage) {
         a.frame(MainActivity.PERSONAL, Hero.Mode.CLEAN, a.getString(R.string.clean_title), a.getString(R.string.clean_lead));
         List<String> chosen = new ArrayList<>();
         for (Setup.Bloat b : offered) if (b.suggested() || earlier.backOn.contains(b.pkg)) chosen.add(b.pkg);
-        TextView go = Ui.primary(a, "", null);
-        Runnable count = () -> go.setText(chosen.isEmpty() ? a.getString(R.string.continue_)
-                : a.getString(R.string.clean_button, String.format(Locale.US, "%d", chosen.size())));
 
         if (!earlier.off.isEmpty()) {
             // Still off from an earlier cleanup: checked, with the way back.
@@ -365,30 +365,64 @@ final class Personalise {
         }
         if (offered.isEmpty()) {
             LinearLayout card = Ui.card(a);
-            card.addView(Ui.small(a, a.getString(offline ? R.string.clean_offline : R.string.clean_none)));
+            card.addView(Ui.small(a, a.getString(emptyMessage)));
             a.add(card, 20);
         }
+        Map<Integer, List<Setup.Bloat>> groups = new LinkedHashMap<>();
         for (int k = 0; k < KINDS.length; k++) {
             List<Setup.Bloat> group = new ArrayList<>();
             for (Setup.Bloat b : offered) if (b.kind.equals(KINDS[k])) group.add(b);
-            if (group.isEmpty()) continue;
-            a.add(cleanGroup(KIND_NAMES[k], group, chosen, earlier.backOn, count), 14);
+            if (!group.isEmpty()) groups.put(KIND_NAMES[k], group);
         }
         TextView credit = Ui.small(a, a.getString(R.string.clean_credit));
         credit.setGravity(Gravity.CENTER);
         a.add(credit, 16);
 
-        count.run();
-        go.setOnClickListener(v -> {
-            if (chosen.isEmpty()) a.go(this::done);
-            else a.go(() -> cleaning(new ArrayList<>(chosen)));
-        });
-        a.foot(go);
-        a.foot(Ui.secondary(a, a.getString(R.string.skip), v -> a.go(this::done)));
+        if (emptyMessage == R.string.clean_connection) {
+            a.foot(Ui.primary(a, a.getString(R.string.try_again), v -> a.go(this::clean)));
+            a.foot(Ui.secondary(a, a.getString(R.string.skip), v -> a.go(this::done)));
+        } else if (groups.isEmpty()) a.foot(Ui.primary(a, a.getString(R.string.continue_), v -> a.go(this::done)));
+        else {
+            List<Integer> categories = new ArrayList<>(groups.keySet());
+            a.foot(Ui.primary(a, a.getString(R.string.continue_), v -> a.go(() ->
+                    reviewCleanup(0, categories, groups, chosen, earlier.backOn))));
+            a.foot(Ui.secondary(a, a.getString(R.string.skip), v -> a.go(this::done)));
+        }
         a.back = null;
     }
 
-    private View cleanGroup(int title, List<Setup.Bloat> group, List<String> chosen, List<String> backOn, Runnable count) {
+    private void reviewCleanup(int step, List<Integer> categories, Map<Integer, List<Setup.Bloat>> groups,
+            List<String> chosen, List<String> backOn) {
+        boolean confirm = step == categories.size();
+        a.frame(MainActivity.PERSONAL, Hero.Mode.CLEAN, a.getString(R.string.clean_title),
+                a.getString(R.string.clean_step, step + 1, categories.size() + 1));
+        if (confirm) {
+            LinearLayout card = Ui.card(a);
+            card.addView(Ui.label(a, a.getString(R.string.clean_review)));
+            for (String app : chosen) card.addView(Ui.small(a, appName(app)), Ui.wide(a, 6));
+            a.add(card, 14);
+        } else {
+            int title = categories.get(step);
+            a.add(cleanGroup(title, groups.get(title), chosen, backOn), 14);
+        }
+        String action = confirm && !chosen.isEmpty()
+                ? a.getString(R.string.clean_button, String.format(Locale.US, "%d", chosen.size()))
+                : a.getString(R.string.continue_);
+        a.foot(Ui.primary(a, action, v -> a.go(() -> {
+            if (!confirm) reviewCleanup(step + 1, categories, groups, chosen, backOn);
+            else if (chosen.isEmpty()) done();
+            else cleaning(new ArrayList<>(chosen));
+        })));
+        if (step > 0) {
+            a.back = () -> a.go(() -> reviewCleanup(step - 1, categories, groups, chosen, backOn));
+            a.foot(Ui.secondary(a, a.getString(R.string.back), v -> a.back.run()));
+        } else {
+            a.back = () -> a.go(this::done);
+            a.foot(Ui.secondary(a, a.getString(R.string.skip), v -> a.back.run()));
+        }
+    }
+
+    private View cleanGroup(int title, List<Setup.Bloat> group, List<String> chosen, List<String> backOn) {
         LinearLayout card = Ui.card(a);
         LinearLayout head = Ui.row(a);
         head.addView(Ui.label(a, a.getString(title)), Ui.fill(a));
@@ -398,7 +432,7 @@ final class Personalise {
         card.addView(rows, Ui.wide(a, 6));
         int shown = Math.min(group.size(), 6);
         for (int i = 0; i < group.size(); i++) {
-            View r = bloatRow(group.get(i), chosen, backOn.contains(group.get(i).pkg), count);
+            View r = bloatRow(group.get(i), chosen, backOn.contains(group.get(i).pkg));
             if (i >= shown) r.setVisibility(View.GONE);
             rows.addView(r, Ui.wide(a, 4));
         }
@@ -415,7 +449,7 @@ final class Personalise {
         return card;
     }
 
-    private View bloatRow(Setup.Bloat b, List<String> chosen, boolean backOn, Runnable count) {
+    private View bloatRow(Setup.Bloat b, List<String> chosen, boolean backOn) {
         LinearLayout row = Ui.row(a);
         row.setGravity(Gravity.TOP);
         row.setPadding(0, Ui.dp(a, 8), 0, Ui.dp(a, 4));
@@ -457,7 +491,6 @@ final class Personalise {
             if (chosen.contains(b.pkg)) chosen.remove(b.pkg);
             else chosen.add(b.pkg);
             paint.run();
-            count.run();
         });
         return row;
     }
@@ -588,23 +621,35 @@ final class Personalise {
 
     // Helpers
 
-    /** Saves on the worker thread, then moves on. */
-    /** Runs the job on the worker, then next; the button says it is saving meanwhile, and takes no second tap. */
     private void save(View button, Job job, Runnable next) {
+        TextView action = (TextView) button;
         button.setEnabled(false);
-        ((TextView) button).setText(R.string.saving);
+        action.setText(R.string.saving);
         int g = ++a.gen;
-        a.work.execute(() -> {
+        Runnable failed = () -> {
+            button.setEnabled(true);
+            action.setText(R.string.try_again);
+            android.widget.Toast.makeText(a, R.string.personal_save_failed, android.widget.Toast.LENGTH_LONG).show();
+        };
+        java.util.concurrent.Future<?> pending = a.work.submit(() -> {
+            boolean saved;
             try {
-                job.run();
-            } catch (Exception ignored) {
-                // A setting that didn't take is not worth stopping for; Miqat’s Settings can set it.
+                saved = job.run();
+            } catch (Exception unavailable) {
+                saved = false;
             }
-            a.post(g, next);
+            a.post(g, saved ? next : failed);
         });
+        button.postDelayed(() -> {
+            if (!pending.isDone()) a.post(g, () -> {
+                a.gen++;
+                pending.cancel(true);
+                failed.run();
+            });
+        }, 30_000);
     }
 
-    private interface Job { void run() throws Exception; }
+    private interface Job { boolean run() throws Exception; }
 
     private JSONObject cityById(String id) {
         if (cities == null) return null;

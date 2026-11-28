@@ -451,3 +451,8 @@ For Circle, it checks that selecting 120% enlarges the configuration preview
 and the hosted widget.
 The phone runtime suite verifies SystemUI dismissibility and actual dismissal cleanup;
 it does not prescribe a touch gesture for different Android/OEM implementations.
+
+`phone-focus` starts the scheduled Adhan player on a muted owned emulator
+with notification permission granted. It requests competing media focus,
+checks the active session and playback position, and exercises the
+notification dismissal intent.

@@ -1287,17 +1287,6 @@
     "hanafi": false
   },
   {
-    "id": "leamingtonspa",
-    "ar": "ليمينغتون سبا",
-    "en": "Leamington Spa",
-    "countryAr": "المملكة المتحدة",
-    "countryEn": "United Kingdom",
-    "lat": 52.2913,
-    "lng": -1.5364,
-    "method": "MUSLIM_WORLD_LEAGUE",
-    "hanafi": false
-  },
-  {
     "id": "london",
     "ar": "لندن",
     "en": "London",
@@ -1327,6 +1316,17 @@
     "countryEn": "United Kingdom",
     "lat": 53.4808,
     "lng": -2.2426,
+    "method": "MUSLIM_WORLD_LEAGUE",
+    "hanafi": false
+  },
+  {
+    "id": "leamingtonspa",
+    "ar": "ليمينغتون سبا",
+    "en": "Leamington Spa",
+    "countryAr": "المملكة المتحدة",
+    "countryEn": "United Kingdom",
+    "lat": 52.2913,
+    "lng": -1.5364,
     "method": "MUSLIM_WORLD_LEAGUE",
     "hanafi": false
   },

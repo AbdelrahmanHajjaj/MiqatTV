@@ -118,6 +118,9 @@ final class TvSettingsUi {
     }
 
     void renderSettings() {
+        if (a.real() != null && a.section.isEmpty())
+            a.views.navigationRow(a.body, "compass", a.t("sync_phone_tv"), "", this::offerPhoneSync)
+                    .setTag("tv.sync-phone");
         if (!a.online() || a.real() != null && a.real().needsRefresh) {
             a.body.addView(
                     a.views.text(a.t(snapshot == null ? "no_cache" : "stale"), 14, a.accent));
@@ -182,6 +185,74 @@ final class TvSettingsUi {
                     a.query = value;
                     populateSettings();
                 }));
+    }
+
+    void offerPhoneSync() {
+        LanTv tv = a.real();
+        if (tv == null || a.networkBusy) return;
+        try {
+            PhoneStore phone = PhoneStore.read(a);
+            if (!phone.locationReady) {
+                a.notice("sync_phone_tv_location_required");
+                return;
+            }
+            String location = phone.value("prayer.location");
+            String city = location.startsWith("detected:") ? location.substring(9) : location;
+            boolean catalogCity = !city.equals("custom") && !city.equals("detected");
+            Map<String, String> patch = new LinkedHashMap<>();
+            if (catalogCity) patch.put("prayer.location", city);
+            for (String id : new String[] {"prayer.method", "prayer.asr"})
+                patch.put(id, phone.value(id));
+            patch.put("prayer.hijri", phone.value("prayer.hijri-offset"));
+            for (int i = 0; i < PhoneStore.PRAYERS.length; i++)
+                patch.put("offsets." + PhoneStore.PRAYERS[i], Integer.toString(phone.offsets[i]));
+            String citySummary = catalogCity
+                    ? String.format(a.t("sync_phone_tv_city"), a.catalog.label(phone.data.city(city), a.ar))
+                    : a.t("sync_phone_tv_keep_city");
+            AlertDialog confirmation = a.views.dialog()
+                    .setTitle(a.t("sync_phone_tv"))
+                    .setMessage(citySummary + "\n\n" + a.t("sync_phone_tv_confirm"))
+                    .setNegativeButton(a.t("cancel"), null)
+                    .setPositiveButton(a.t("sync_phone_tv"), (dialog, button) -> syncPhone(tv, patch))
+                    .create();
+            editor = confirmation;
+            confirmation.setOnDismissListener(dialog -> {
+                if (editor == confirmation) editor = null;
+            });
+            confirmation.show();
+        } catch (Exception invalid) {
+            a.notice("phone_settings_failed");
+        }
+    }
+
+    private void syncPhone(LanTv tv, Map<String, String> patch) {
+        if (a.real() != tv) return;
+        a.networkMessage = "sync_phone_tv";
+        a.network(() -> {
+            if (!tv.connect()) throw new java.io.IOException("TV unavailable");
+            SettingsSnapshot current = tv.read();
+            patch.keySet().retainAll(current.getValues().keySet());
+            SaveResult result = patch.isEmpty()
+                    ? new SaveResult("saved", current, Collections.emptyList())
+                    : tv.apply(current.getValues(), patch);
+            return new SyncResult(current, result);
+        }, synced -> {
+            a.cacheReal(tv);
+            if (a.real() == tv) saveResult(synced.result, synced.baseline.getValues(), patch, false);
+        }, () -> {
+            a.render();
+            a.notice("read_failed");
+        });
+    }
+
+    private static final class SyncResult {
+        final SettingsSnapshot baseline;
+        final SaveResult result;
+
+        SyncResult(SettingsSnapshot baseline, SaveResult result) {
+            this.baseline = baseline;
+            this.result = result;
+        }
     }
 
     void populateSettings() {

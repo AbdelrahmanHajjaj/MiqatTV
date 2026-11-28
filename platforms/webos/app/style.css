@@ -61,10 +61,10 @@ body, button { font: {{font.size.body}} Alexandria, sans-serif; color: {{color.p
 .app-tile svg { display: block; width: 52px; height: 52px; margin-bottom: 30px; }
 [dir=rtl] .app-tile svg { margin-left: auto; }
 .app-tile span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.home-apps .app-tile { width: 32%; height: 200px; margin: 0 2% 0 0; padding: 28px; }
-.home-apps .app-tile:last-child { margin: 0; }
-[dir=rtl] .home-apps .app-tile { margin: 0 0 0 2%; }
-[dir=rtl] .home-apps .app-tile:last-child { margin: 0; }
+.home-apps .app-tile { width: 32%; height: 132px; margin: 0 2% 12px 0; padding: 16px; }
+.home-apps .app-tile svg { width: 44px; height: 44px; margin-bottom: 12px; }
+[dir=rtl] .home-apps .app-tile { margin: 0 0 12px 2%; }
+.home-apps .app-tile:nth-child(3n), [dir=rtl] .home-apps .app-tile:nth-child(3n) { margin-right: 0; margin-left: 0; }
 .home-links { margin-top: 28px; }
 .home-links button { margin: 0 16px 0 0; }
 [dir=rtl] .home-links button { margin: 0 0 0 16px; }
@@ -295,6 +295,9 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 [data-layout=compact][data-home-bar=bottom] .home .arch { top: auto; bottom: 64px; }
 [data-layout=compact][data-home-bar=bottom] .home-prayers { top: 290px; }
 [data-layout=compact][data-home-bar=bottom] .home-actions { top: 452px; }
+[data-layout=compact][data-home-bar=bottom] .home-apps .app-tile { height: 100px; padding: 8px 16px; margin-bottom: 8px; }
+[data-layout=compact][data-home-bar=bottom] .home-apps .app-tile svg { width: 36px; height: 36px; margin-bottom: 6px; }
+[data-layout=compact][data-home-bar=bottom] .home-links { margin-top: 14px; }
 [data-prayers=none] .home-prayers { display: none; }
 [data-prayers=next] .home-prayers .prayer, [data-prayers=current] .home-prayers .prayer, [data-prayers=both] .home-prayers .prayer { display: none; }
 [data-prayers=next] .home-prayers .prayer.next, [data-prayers=current] .home-prayers .prayer.current,

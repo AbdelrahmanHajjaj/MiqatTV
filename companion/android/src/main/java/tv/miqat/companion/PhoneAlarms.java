@@ -358,8 +358,7 @@ final class PhoneAlarms {
             if (mode == 0) return;
             String channel = noticeChannel(mode, settings.eventVibrate(event), !event.getKind().equals("call"));
             if (!channel(c, channel)) return;
-            PhoneData data = PhoneData.get(c);
-            String name = data.prayerName(event.getPrayer(), arabic(c));
+            String name = settings.prayerName(event.getPrayer(), event.getPrayerTime(), arabic(c));
             String key =
                     event.getKind().equals("before")
                             ? "phone_advance_title"

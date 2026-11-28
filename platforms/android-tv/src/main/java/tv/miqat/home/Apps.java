@@ -30,7 +30,8 @@ final class Apps {
     static final int FAVOURITE_SLOTS = FavouriteChoice.MAX;
 
     private static final String[] DEFAULT_FAVOURITES = {
-        "com.google.android.youtube.tv", "net.mbc.shahidTV", "dev.ctv.tv", "com.tcl.browser"};
+        "com.google.android.youtube.tv", "net.mbc.shahidTV", "dev.ctv.tv", "com.tcl.browser",
+        "com.android.vending", "com.google.android.youtube.tvmusic"};
     /** Never listed: this launcher, the previous one, and the TV's own input/Live TV plumbing. */
     private static final Set<String> HIDDEN = new HashSet<>(Arrays.asList(
         "tv.miqat.home", "com.gathin.tvhome", "com.tcl.suspension", "com.tcl.tv"));
@@ -154,7 +155,7 @@ final class Apps {
         return out;
     }
 
-    /** Up to nine Home favourites, with at least four slots when enough apps are installed. */
+    /** Six default slots when available, with four to nine for a saved arrangement. */
     static List<String> slots(Context c, Text t) {
         List<String> installed = installed(c);
         List<String> out = new ArrayList<>();

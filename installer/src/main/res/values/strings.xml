@@ -126,9 +126,13 @@
     <string name="clean_lead">Turn off ads, tracking and apps you don’t use. Nothing is uninstalled, and you can turn it all back on.</string>
     <string name="clean_loading">Checking what’s on the TV…</string>
     <string name="saving">Saving on the TV…</string>
+    <string name="personal_save_failed">Couldn’t confirm the save. Check the TV connection and try again.</string>
     <string name="clean_none">Nothing to clean: this TV is already tidy.</string>
     <string name="clean_offline">The cleanup list couldn’t be downloaded. Check the phone’s internet and try again later.</string>
+    <string name="clean_connection">Couldn’t read apps from the TV. Check the TV connection and try again.</string>
     <string name="clean_button">Turn off %1$s</string>
+    <string name="clean_step">Step %1$d of %2$d</string>
+    <string name="clean_review">Apps to turn off</string>
     <string name="clean_more">Show %1$s more</string>
     <string name="clean_kept">some owners keep this</string>
     <string name="clean_earlier">%1$s still off from an earlier cleanup</string>

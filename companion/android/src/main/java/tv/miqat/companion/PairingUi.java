@@ -12,6 +12,7 @@ final class PairingUi {
     private final android.os.Handler polling =
             new android.os.Handler(android.os.Looper.getMainLooper());
     private int pairGeneration;
+    private boolean offerSync;
 
     PairingUi(MainActivity activity) {
         a = activity;
@@ -20,21 +21,25 @@ final class PairingUi {
     private static final class Session {
         final PairRequest request;
         final String state;
+        final boolean offerSync;
 
-        Session(PairRequest request, String state) {
+        Session(PairRequest request, String state, boolean offerSync) {
             this.request = request;
             this.state = state;
+            this.offerSync = offerSync;
         }
     }
 
     Object retain() {
-        return pairing == null ? null : new Session(pairing, pairState);
+        return pairing == null && !offerSync ? null : new Session(pairing, pairState, offerSync);
     }
 
     void resume(Object retained) {
         if (!(retained instanceof Session) || !a.page.equals("pair")) return;
         Session session = (Session) retained;
+        offerSync = session.offerSync;
         pairing = session.request;
+        if (pairing == null) return;
         pairState = session.state;
         pairCode = pairing.code;
         if (pairState.equals("requesting"))
@@ -44,6 +49,11 @@ final class PairingUi {
 
     void pause() {
         polling.removeCallbacksAndMessages(null);
+    }
+
+    void openAfterSetup() {
+        a.navigate("pair");
+        offerSync = true;
     }
 
     void render() {
@@ -232,10 +242,13 @@ final class PairingUi {
             a.real().online = true;
             a.settingsUi.snapshot = null;
             a.settingsUi.clearPending();
+            boolean sync = offerSync;
             cancelPairing();
             a.page = "overview";
             a.remoteUi.readRemote();
             a.notice("paired");
+            if (sync && a.phoneUi.settings != null && a.phoneUi.settings.locationReady)
+                a.settingsUi.offerPhoneSync();
         } catch (Exception failed) {
             cancelPairing();
             a.render();
@@ -244,6 +257,7 @@ final class PairingUi {
     }
 
     void cancelPairing() {
+        offerSync = false;
         if (pairState.equals("requesting") && a.networkBusy) a.cancelNetwork();
         pairGeneration++;
         polling.removeCallbacksAndMessages(null);

@@ -36,6 +36,8 @@ as scheduled.
 The calendar marks Ramadan, Eid, the Hajj days and other recurring observances.
 Home shows today's observance or the next one within three days. Dates use
 Umm al-Qura, your prayer timezone and your Hijri adjustment.
+**Phone settings → Location & calculation → Start of week** sets the first day
+for the calendar, alert weekdays and weekday overrides. The default is Saturday.
 
 ## Fasting reminders
 
@@ -57,7 +59,8 @@ Tap a prayer and choose **Adhan**, **Short tone** or **Silent**. Set vibration
 and weekdays separately. Turning a prayer off keeps its choices for later.
 Sunrise is a time display only.
 
-Adjust prayer offsets and before/after reminders with the inline controls.
+Use **Phone settings → Prayer time adjustments** to adjust all six daily times
+together. Each prayer's settings also has its adjustment and before/after controls.
 Valid changes save as you make them. Each control previews today's adjusted
 time. Weekday overrides change sound and vibration for that prayer. Disabled
 prayers and excluded weekdays stay off when reminders cross midnight. If you
@@ -89,6 +92,7 @@ test later without exact timing access.
 Scheduled Adhan can play while Miqat is closed or the screen is off. Auditions
 stop when you leave. Tap the playback band on Home or the notification to open
 controls. Use **Stop** or dismiss the notification where Android allows it.
+Starting media in another app does not end the scheduled Adhan session.
 
 **Full-screen adhan** opens the Adhan screen when Miqat is active. To show it on
 the lock screen, enable **Allow adhan on the lock screen**. Android controls
@@ -152,6 +156,12 @@ Use **Your TVs** to install Miqat on Android TV or LG webOS, pair with your TV,
 and control settings, inputs and radio. **Pair a TV** goes straight to QR pairing.
 Open a paired TV and choose **Check for updates** to update Miqat using the TV's
 saved installation connection. [TV installation and pairing](../companion/README.md)
+
+The **Remote** tab opens Miqat Home or a TV input and controls Quran Radio
+and the Adhan test where supported. In the paired TV's **Settings**, choose
+**Sync phone prayer settings** to copy the catalog city, calculation method,
+Asr school, Hijri adjustment and prayer time adjustments. If the phone's
+location has no matching catalog city, the TV keeps its current city.
 
 ## Storage and updates
 

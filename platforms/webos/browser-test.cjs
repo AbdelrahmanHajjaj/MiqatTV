@@ -229,6 +229,17 @@ const server = http.createServer((req, res) => {
       await page.keyboard.press('Escape');
       await page.keyboard.press('ArrowUp');
       assert.equal(await page.locator('.settings-nav .selected').getAttribute('data-value'),'prayer','Up previews the previous section without OK');
+      await page.locator('[data-action=section][data-value=display]').focus();
+      await page.keyboard.down('ArrowDown');
+      try {
+        await page.keyboard.down('ArrowDown');
+        assert.equal(await page.locator('.settings-nav .selected').getAttribute('data-value'), 'appearance',
+          'Holding Down keeps Home & appearance open');
+        assert.equal(await page.locator(':focus').getAttribute('data-value'), 'appearance');
+      } finally {
+        await page.keyboard.up('ArrowDown');
+      }
+      await page.locator('[data-action=section][data-value=prayer]').focus();
       const spacing = await page.locator('.settings-page').evaluate(el => {
         const box=el.getBoundingClientRect(), scale=box.width/el.offsetWidth, rtl=document.documentElement.dir==='rtl';
         const width=el.querySelector('.settings-sidebar').offsetWidth*scale;
@@ -489,7 +500,7 @@ const server = http.createServer((req, res) => {
     async function homeControls() {
       assert.equal(await page.locator('.verse').innerHTML(), sacred.prayerVerse.join('<br>'), 'verse DOM keeps exact Arabic text and line breaks even when the layout hides it');
       assert.deepEqual(await page.locator('.home-quick button').evaluateAll(items => items.map(el => el.dataset.action)), ['prayer-day', 'inputs', 'radio', 'tv-settings', 'settings']);
-      assert.equal(await page.locator('.home-apps [data-action=native-app]').count(), 3, 'large Home tiles belong to TV apps');
+      assert.equal(await page.locator('.home-apps [data-action=native-app]').count(), 6, 'Home offers six app shortcuts');
       const clock = await page.locator('.home-clock .clock').boundingBox();
       for (const control of await page.locator('.home-quick button').all()) {
         const b = await control.boundingBox();
@@ -506,12 +517,15 @@ const server = http.createServer((req, res) => {
         const hook = window.homeContractHook = {api, original: api.move, calls: 0};
         api.move = function (...args) { hook.calls++; return hook.original.apply(api, args); };
       });
-      for (let i = 0; i < await apps.count(); i++) {
+      for (let i = 0; i < 3; i++) {
         await apps.nth(i).focus();
+        await page.keyboard.press('ArrowDown');
+        assert.equal(await apps.nth(i + 3).evaluate(el => el === document.activeElement), true, 'Down reaches the second row');
         await page.keyboard.press('ArrowDown');
         assert.equal(await page.locator(':focus').getAttribute('data-action'), 'apps', 'Down from the last app row selects All apps');
         await page.keyboard.press('ArrowUp');
-        assert.equal(await page.locator(':focus').getAttribute('data-value'), await apps.nth(i).getAttribute('data-value'), 'Up restores the last Home app');
+        assert.equal(await apps.nth(i + 3).evaluate(el => el === document.activeElement), true, 'Up restores the last Home app');
+        await page.keyboard.press('ArrowUp');
         await page.keyboard.press('ArrowUp');
         assert.equal(await page.locator(':focus').getAttribute('data-action'), ['radio', 'tv-settings', 'settings'][i], 'Up enters the Android top-controls map');
       }
@@ -520,8 +534,8 @@ const server = http.createServer((req, res) => {
         hook.api.move = hook.original; delete window.homeContractHook;
         return hook.calls;
       });
-      assert.equal(calls, await apps.count() * 3, 'every Home arrow uses the shared contract exactly once');
-      await apps.first().focus();
+      assert.equal(calls, 15, 'every Home arrow uses the shared contract exactly once');
+      await apps.nth(3).focus();
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('Enter');
       await page.waitForSelector('.app-grid');
@@ -1204,7 +1218,8 @@ const server = http.createServer((req, res) => {
           assert.ok(quick.y + quick.height < prayer.y, 'labeled buttons stay above prayer times: ' + [lang, layout, position, quick.y, prayer.y].join('/'));
           if (layout === 'compact') {
             const arch = await page.locator('.arch').boundingBox(), links = await page.locator('.home-links').boundingBox();
-            assert.ok(arch.y > links.y + links.height || arch.y + arch.height < prayer.y, 'countdown stays clear of prayer times and app controls');
+            assert.ok(arch.y > links.y + links.height || arch.y + arch.height < prayer.y,
+              'countdown stays clear of prayer times and app controls: ' + JSON.stringify({lang, position, arch, links, prayer}));
           }
           await homeNavigation();
           if(capture)await page.screenshot({path: path.join(shots, 'labels-' + lang + '-' + layout + '-' + position + '.png')});
@@ -1470,6 +1485,8 @@ const server = http.createServer((req, res) => {
       assert.equal(await page.locator('.home-quick button:focus').count(), 1, 'Up reaches the visible top controls');
       await page.keyboard.press('ArrowDown');
       assert.equal(await rememberedApp.evaluate(el => el === document.activeElement), true, 'Down returns to the same app');
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await page.locator('.home-apps .app-tile').nth(4).evaluate(el => el === document.activeElement), true, 'Down reaches the second app row');
       await page.keyboard.press('ArrowDown');
       assert.equal(await page.locator(':focus').getAttribute('data-action'), 'apps', 'Down reaches visible All apps');
       await fits('.home-links [data-action=apps]');
