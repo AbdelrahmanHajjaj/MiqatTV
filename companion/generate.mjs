@@ -91,7 +91,7 @@ export function generate(platforms = ['android','lg']) {
       item = ({methods,voices,stations})[c.choices].find(x => x.id === value);
       return pair(item.ar + (item.whereAr ? ' · ' + item.whereAr : ''), item.en + (item.whereEn ? ' · ' + item.whereEn : ''));
     }
-    if (c.choices === 'themes') return indexed('themeNames', index);
+    if (c.choices === 'themes' || c.choices === 'presets') return indexed('themeNames', themes.indexOf(value));
     if (c.choices === 'backgrounds') {
       const a=read('shared/design/appearance.json');
       return indexed('backgroundNames', ['theme',...a.proceduralBackgrounds,...a.patterns,...a.scenes].indexOf(value));

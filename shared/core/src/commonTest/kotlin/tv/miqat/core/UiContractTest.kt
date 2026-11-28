@@ -1,6 +1,7 @@
 package tv.miqat.core
 
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
@@ -100,8 +101,9 @@ class UiContractTest {
         assertEquals("immediate", UiContract.control("appearance.countdown").save)
         assertEquals("miqat_signature", UiContract.choices("appearance.background")[0])
         assertEquals("mihrab", UiContract.choices("appearance.theme")[0])
-        for (control in UiContract.controls().filter { it.kind != "action" })
-            assertEquals("immediate", control.save)
+        assertEquals("apply", UiContract.control("appearance.presets").save)
+        assertContentEquals(UiContract.choices("appearance.theme").filter { it != "custom" }.toTypedArray(),
+            UiContract.choices("appearance.presets"))
         assertEquals("immediate", UiContract.control("display.language").save)
         assertFailsWith<IllegalArgumentException> { UiContract.bind("appearance.favourites", "toggle") }
         assertFailsWith<IllegalArgumentException> { UiContract.control("unknown.control") }

@@ -351,9 +351,8 @@ final class Text {
     String repairService() { return ar ? "استعادة خدمة الصلاة تلقائيًا" : "Recover prayer service"; }
     String repairHelp() { return ar ? "عند العودة للرئيسية بعد إيقاف التطبيق" : "When Home opens after the app was stopped"; }
     String systemUnavailable() { return ar ? "هذه الصفحة غير متاحة على التلفزيون" : "This settings page is unavailable on this TV"; }
-    String applyAppearance() { return ar ? "تطبيق التغييرات" : "Apply changes"; }
+    String applyAppearance() { return ar ? "تطبيق السمة" : "Apply theme"; }
     String appearancePresets() { return ar ? "الإعدادات المسبقة" : "Presets"; }
-    String appearanceAdvanced() { return ar ? "خيارات متقدمة" : "Advanced"; }
     String appearanceDraftHelp() { return ar ? "معاينة السمة والخلفية" : "Theme and background preview"; }
     String appearancePreview() { return ar ? "معاينة الرئيسية" : "Home preview"; }
     String sectionAppearance() { return ar ? "الرئيسية والمظهر" : "Home & appearance"; }

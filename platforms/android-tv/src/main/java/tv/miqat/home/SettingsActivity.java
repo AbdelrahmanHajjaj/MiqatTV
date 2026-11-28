@@ -85,6 +85,8 @@ public class SettingsActivity extends Screen {
 
         int selected() { return 0; }
 
+        boolean hasSelection() { return true; }
+
         void select(int i) {}
 
         /** STEP rows: the saved amount, its range, and how an amount reads. */
@@ -131,6 +133,7 @@ public class SettingsActivity extends Screen {
     private int themeChoice, backgroundChoice, lightChoice, cycleChoice, mihrabOpacityChoice;
     private boolean focusChoice, motionChoice;
     private static final String[] BACKGROUNDS = UiContract.INSTANCE.choices("appearance.background");
+    private static final String[] PRESETS = UiContract.INSTANCE.choices("appearance.presets");
     private static final int[] APPEARANCE_SWATCHES = {0, 2, 4, 6};
     private final FocusTile[] nav = new FocusTile[SECTIONS];
     private final TextView[] navLabel = new TextView[SECTIONS];
@@ -275,6 +278,7 @@ public class SettingsActivity extends Screen {
             homeChoices[2] = Prefs.homeBar(this); homeChoices[3] = Prefs.homePrayers(this);
             homeChoices[4] = Prefs.classicHome(this) ? 1 : 0;
             themeChoice = Math.max(0, Arrays.asList(Appearance.PRESETS).indexOf(prefs().getString("theme", "mihrab")));
+            if ("custom".equals(Appearance.PRESETS[themeChoice]) && !prefs().contains("theme_json")) themeChoice = 0;
             backgroundChoice = Math.max(0, Arrays.asList(BACKGROUNDS).indexOf(prefs().getString("background", ThemeCatalog.DEFAULT_BACKGROUND)));
             lightChoice = prefs().getInt("lighting", -1);
             mihrabOpacityChoice = Prefs.mihrabOpacity(this);
@@ -316,7 +320,17 @@ public class SettingsActivity extends Screen {
         rowList.removeAllViews();
         rows.clear();
         rows.addAll(prayerOffsetsPage ? offsetRows() : rowsFor(section));
-        for (int i = 0; i < rows.size(); i++) addRow(rows.get(i), i);
+        for (int i = 0; i < rows.size(); i++) {
+            Row row = rows.get(i);
+            if (row.contract.getId().equals("appearance.countdown")) {
+                TextView heading = text(ui500, Tokens.FONT_SIZE_BODY, Palette.MIST_400);
+                heading.setText(t.homeLayout());
+                if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+                heading.setPadding(Ui.ipx(28), Ui.ipx(24), Ui.ipx(28), Ui.ipx(8));
+                rowList.addView(heading);
+            }
+            addRow(row, i);
+        }
     }
 
     private void fitRows() {
@@ -653,21 +667,23 @@ public class SettingsActivity extends Screen {
                 });
             case APPEARANCE: {
                 List<Row> appearance = new ArrayList<>();
-                appearance.add(new Row("appearance.presets", VALUE) {
+                appearance.add(new Row("appearance.presets", CAROUSEL) {
                     String label() { return t.appearancePresets(); }
-                    void open() {
-                        String[] names = Arrays.copyOf(t.themeNames(), Appearance.PRESETS.length - 1);
-                        int selected = "theme".equals(BACKGROUNDS[backgroundChoice]) && themeChoice < names.length ? themeChoice : -1;
-                        openChooser(label(), names, selected, i -> {
-                            themeChoice = i;
-                            backgroundChoice = Arrays.asList(BACKGROUNDS).indexOf("theme");
-                            appearanceDirty = true;
-                            refresh();
-                        });
+                    String[] keys() { return PRESETS.clone(); }
+                    String[] segs() { return Arrays.copyOf(t.themeNames(), PRESETS.length); }
+                    int selected() { return themeChoice < PRESETS.length ? themeChoice : 0; }
+                    boolean hasSelection() {
+                        String background = BACKGROUNDS[backgroundChoice];
+                        return themeChoice < PRESETS.length && ("theme".equals(background)
+                            || themeChoice == 0 && ThemeCatalog.DEFAULT_BACKGROUND.equals(background));
+                    }
+                    void select(int i) {
+                        themeChoice = i;
+                        backgroundChoice = Arrays.asList(BACKGROUNDS).indexOf("theme");
                     }
                 });
                 appearance.add(new Row("appearance.advanced", VALUE) {
-                    String label() { return t.appearanceAdvanced(); }
+                    String label() { return t.customizeAppearance(); }
                     String value() { return appearanceAdvanced ? "−" : "+"; }
                     void open() {
                         appearanceAdvanced = !appearanceAdvanced;
@@ -969,10 +985,10 @@ public class SettingsActivity extends Screen {
         r.help.setTextColor(ink);
         r.help.setAlpha(r.prayer() >= 0 ? 1f : 0.75f);
         if (r.kind == CAROUSEL) {
-            String key = r.selected() + ":" + themeChoice;
+            String key = r.selected() + ":" + themeChoice + ":" + r.hasSelection();
             if (key.equals(r.artworkKey)) {
                 GradientDrawable selected = (GradientDrawable) r.control.getChildAt(1).getBackground();
-                selected.setStroke(Ui.ipx(focused ? 5 : 3), focused ? Palette.PLASTER_100 : Palette.GOLD_400);
+                styleCarouselCard(selected, r.hasSelection(), focused);
                 return;
             }
             r.artworkKey = key;
@@ -982,6 +998,7 @@ public class SettingsActivity extends Screen {
             case CAROUSEL: {
                 String[] names = r.segs();
                 int selected = r.selected();
+                boolean presetPicker = r.contract.getId().equals("appearance.presets");
                 boolean themePicker = r.contract.getId().equals("appearance.theme");
                 for (int i = selected - 1; i <= selected + 1; i++) {
                     LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(0, -2, 1);
@@ -995,10 +1012,11 @@ public class SettingsActivity extends Screen {
                     card.setOrientation(LinearLayout.VERTICAL);
                     card.setPadding(Ui.ipx(8), Ui.ipx(8), Ui.ipx(8), Ui.ipx(8));
                     GradientDrawable fill = round(Palette.LAPIS_800, Tokens.RADIUS_ROW);
-                    if (i == selected) fill.setStroke(Ui.ipx(focused ? 5 : 3), focused ? Palette.PLASTER_100 : Palette.GOLD_400);
+                    boolean checked = i == selected && r.hasSelection();
+                    if (i == selected) styleCarouselCard(fill, checked, focused);
                     card.setBackground(fill);
-                    String theme = Appearance.PRESETS[themePicker ? i : themeChoice];
-                    String background = themePicker ? "solid" : BACKGROUNDS[i];
+                    String theme = Appearance.PRESETS[themePicker || presetPicker ? i : themeChoice];
+                    String background = themePicker ? "solid" : presetPicker ? "theme" : BACKGROUNDS[i];
                     Appearance.Style candidate = Appearance.style(this, theme, background, -1);
                     LinearLayout.LayoutParams previewSize = new LinearLayout.LayoutParams(-1, Ui.ipx(92));
                     if (themePicker) {
@@ -1015,14 +1033,14 @@ public class SettingsActivity extends Screen {
                         art.setImageDrawable(Appearance.preview(this, candidate));
                         card.addView(art, previewSize);
                     }
-                    TextView label = text(ui400, Tokens.FONT_SIZE_CAPTION, i == selected ? Palette.GOLD_400 : Palette.PLASTER_100);
-                    label.setText(i == selected ? "✓ " + names[i] : names[i]);
+                    TextView label = text(ui400, Tokens.FONT_SIZE_CAPTION, checked ? Palette.GOLD_400 : Palette.PLASTER_100);
+                    label.setText(checked ? "✓ " + names[i] : names[i]);
                     label.setGravity(Gravity.CENTER);
                     label.setMaxLines(2);
                     label.setEllipsize(android.text.TextUtils.TruncateAt.END);
                     card.addView(label, new LinearLayout.LayoutParams(-1, Ui.ipx(56)));
                     card.setContentDescription(names[i]);
-                    card.setSelected(i == selected);
+                    card.setSelected(checked);
                     card.setFocusable(false);
                     card.setOnClickListener(v -> adjust(r, choice - r.selected()));
                     r.control.addView(card, size);
@@ -1093,6 +1111,10 @@ public class SettingsActivity extends Screen {
         }
     }
 
+    private static void styleCarouselCard(GradientDrawable card, boolean selected, boolean focused) {
+        card.setStroke(Ui.ipx(focused ? 5 : selected ? 3 : 0), focused ? Palette.PLASTER_100 : Palette.GOLD_400);
+    }
+
     private TextView stepButton(String sign, Runnable change) {
         TextView b = text(ui400, 26, Palette.PLASTER_100);
         b.setText(sign);
@@ -1142,7 +1164,7 @@ public class SettingsActivity extends Screen {
         int current = r.kind == STEP ? r.amount() : r.selected();
         int next = r.kind == STEP ? UiContract.INSTANCE.adjustNumber(r.contract.getId(), current, direction)
             : Math.max(0, Math.min(r.segs().length - 1, current + direction));
-        if (next == current) return;
+        if (next == current && (direction != 0 || r.hasSelection())) return;
         if (r.kind == STEP) r.setAmount(next); else r.select(next);
         if (r.kind == CAROUSEL) appearanceDirty = true;
         else showSaved();
@@ -1230,7 +1252,9 @@ public class SettingsActivity extends Screen {
             return true;
         }
         switch (r.kind) {
-            case CAROUSEL: return true;
+            case CAROUSEL:
+                adjust(r, 0);
+                return true;
             case SEG:
             case STEP: return true;
             case TOGGLE:

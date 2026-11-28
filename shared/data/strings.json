@@ -613,10 +613,6 @@
     "ar": "الإعدادات المسبقة",
     "en": "Presets"
   },
-  "appearanceAdvanced": {
-    "ar": "خيارات متقدمة",
-    "en": "Advanced"
-  },
   "appearanceDraftHelp": {
     "ar": "معاينة السمة والخلفية",
     "en": "Theme and background preview"
@@ -826,8 +822,8 @@
     "en": "This settings page is unavailable on this TV"
   },
   "applyAppearance": {
-    "ar": "تطبيق التغييرات",
-    "en": "Apply changes"
+    "ar": "تطبيق السمة",
+    "en": "Apply theme"
   },
   "appearancePreview": {
     "ar": "معاينة الرئيسية",

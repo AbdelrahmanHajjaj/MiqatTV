@@ -352,7 +352,6 @@ final class Text {
     String systemUnavailable() { {{STRINGS:systemUnavailable}} }
     String applyAppearance() { {{STRINGS:applyAppearance}} }
     String appearancePresets() { {{STRINGS:appearancePresets}} }
-    String appearanceAdvanced() { {{STRINGS:appearanceAdvanced}} }
     String appearanceDraftHelp() { {{STRINGS:appearanceDraftHelp}} }
     String appearancePreview() { {{STRINGS:appearancePreview}} }
     String sectionAppearance() { {{STRINGS:sectionAppearance}} }

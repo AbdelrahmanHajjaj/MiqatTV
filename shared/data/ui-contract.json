@@ -440,15 +440,16 @@
   {
     "id": "appearance.presets",
     "section": "appearance",
-    "kind": "action",
+    "kind": "choice",
     "label": "appearancePresets",
-    "save": "action"
+    "save": "apply",
+    "choices": "presets"
   },
   {
     "id": "appearance.advanced",
     "section": "appearance",
     "kind": "action",
-    "label": "appearanceAdvanced",
+    "label": "customizeAppearance",
     "save": "action"
   },
   {

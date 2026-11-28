@@ -3,12 +3,12 @@
 ## Android TV appearance preview
 
 The signed in-place update matched the installed APK and preserved the setup
-readback. A physical Android TV capture shows Advanced expanded with focus
-drawn around the selected Theme card and Aurora colours previewed over the
-saved Miqat signature background. The physical Background preview moved
-independently, and leaving the section restored the original screen exactly.
-The bilingual native UI check exercised
-Presets, Advanced, Apply, discard and immediate countdown saving. The opacity
+readback. Physical Android TV captures show a focused Presets card, the
+Customize foldout, Apply theme and the start of the separate Home layout
+section. Earlier Android TV captures also verified independent Theme and
+Background previews and a return to the saved appearance on leaving.
+The bilingual native UI check exercised Presets, Customize, Apply theme,
+discard, section order and immediate countdown saving. The opacity
 check verified immediate saving at both bounds. Android debug and release
 builds, lint, package size and all 25 recordings passed. Root regressions ran
 66 tests with one Bash-only skip. LG ES5 and browser mock, site tests and site

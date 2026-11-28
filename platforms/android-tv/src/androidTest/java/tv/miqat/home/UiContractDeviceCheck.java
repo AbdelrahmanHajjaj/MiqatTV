@@ -115,8 +115,10 @@ final class UiContractDeviceCheck {
                 int towardStart = language.equals("ar") ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT;
                 int towardEnd = language.equals("ar") ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT;
                 onMain(test, () -> {
-                    check(appearanceRow(active[0], 0).contract.getId().equals("appearance.presets"), "Presets opens the page");
-                    check(appearanceRow(active[0], 2).contract.getId().equals("appearance.apply"), "Advanced starts collapsed");
+                    SettingsActivity.Row presets = appearanceRow(active[0], 0);
+                    check(presets.contract.getId().equals("appearance.presets") && presets.control.getChildCount() == 3
+                            && !presets.control.getChildAt(1).isSelected(), "The first row shows preset cards without marking a customised look");
+                    check(appearanceRow(active[0], 2).contract.getId().equals("appearance.apply"), "Customize starts collapsed");
                 });
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
@@ -139,14 +141,24 @@ final class UiContractDeviceCheck {
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
                 check(prefs.getString("theme", "").equals("aurora"), "Leaving Appearance discards the unconfirmed theme");
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
-                key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
+                key(test, active[0], towardEnd);
                 onMain(test, () -> check("theme".equals(UiContract.INSTANCE.choices("appearance.background")
                         [(int) field(active[0], "backgroundChoice")]) && (int) field(active[0], "lightChoice") == 80
-                        && prefs.getString("background", "").equals("solid"), "Preset previews its own background and preserves lighting"));
+                        && appearanceRow(active[0], 0).control.getChildAt(1).isSelected()
+                        && prefs.getString("theme", "").equals("aurora") && prefs.getString("background", "").equals("solid"),
+                        "Browsing Presets previews both parts, preserves lighting and leaves the saved look alone"));
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
+                onMain(test, () -> {
+                    check(appearanceRow(active[0], 2).contract.getId().equals("appearance.theme")
+                            && appearanceRow(active[0], 3).contract.getId().equals("appearance.background")
+                            && appearanceRow(active[0], 4).contract.getId().equals("appearance.apply"),
+                            "Customize unfolds Theme and Background above Apply theme");
+                    View layout = appearanceRow(active[0], 5).tile;
+                    android.view.ViewGroup parent = (android.view.ViewGroup) layout.getParent();
+                    check(active[0].t.homeLayout().contentEquals(((android.widget.TextView)
+                            parent.getChildAt(parent.indexOfChild(layout) - 1)).getText()), "Home layout starts a separate section after Apply theme");
+                });
                 for (int i = 0; i < 4; i++) key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 key(test, active[0], towardStart); key(test, active[0], towardStart);
                 for (int mode = 0; mode < 3; mode++) {
