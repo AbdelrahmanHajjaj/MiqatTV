@@ -27,9 +27,11 @@ The owner-approved, same-signed Android TV test update was installed in place.
 The installed APK matched the tested bytes. The default Home, six ordered
 favourites, six remote mappings and all five previously migrated settings
 matched the pre-install readback. Both Android release variants built and
-passed lint and persistent-signature verification. Live remote and picture
-checks on Android require a watcher. A third party will test LG hardware
-after release.
+passed lint, persistent-signature and packaged-recording verification.
+On the physical Android TV, Home opened Miqat, Down reached the second
+favourites row, and All apps opened and restored its Home focus on Back.
+The owner confirmed OK and Back with the physical remote. A third party
+will test LG hardware after release.
 
 ## Android update progress and changelog
 

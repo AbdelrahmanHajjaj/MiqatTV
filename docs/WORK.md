@@ -2,11 +2,10 @@
 
 ## Phone and TV feedback — 28 November 2026
 
-Finish Android release checks and test the signed update on the owner's Android
-TV. Physical migration verified the six favourites, six remote mappings and
-common settings readback. Other legacy preferences remain outside that migration.
-Android cleanup reviews each category and points to the TV's uninstall
-confirmation for eligible apps.
+The signed Android TV update preserved the migrated favourites, remote mappings
+and common settings. The owner confirmed All apps navigation with the TV
+remote. Android cleanup reviews each category and points to the TV's uninstall
+confirmation for eligible apps. Finish the PR checks before preparing a release.
 
 A third-party tester will validate LG hardware after an update is released.
 LG discovery and pairing without a QR scan remain open.
