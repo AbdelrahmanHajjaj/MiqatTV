@@ -1,5 +1,19 @@
 # Validation evidence
 
+## Android TV appearance preview
+
+The signed in-place update matched the installed APK and preserved the setup
+readback. A physical Android TV capture shows Advanced expanded with focus
+drawn around the selected Theme card and Aurora colours previewed over the
+saved Miqat signature background. The physical Background preview moved
+independently, and leaving the section restored the original screen exactly.
+The bilingual native UI check exercised
+Presets, Advanced, Apply, discard and immediate countdown saving. The opacity
+check verified immediate saving at both bounds. Android debug and release
+builds, lint, package size and all 25 recordings passed. Root regressions ran
+66 tests with one Bash-only skip. LG ES5 and browser mock, site tests and site
+build passed.
+
 ## Android TV Settings arrow repeat
 
 The native regression reproduced a held Down skipping Home & appearance.
@@ -8,6 +22,10 @@ native UI suite passed, along with debug and release builds and lint. The
 signed in-place update matched the verified APK and retained the TV settings
 readback. A capture from the physical Android TV shows Home & appearance open
 with focus inside its controls.
+
+The owner confirmed the sidebar fix on the physical remote. Afnon was
+uninstalled on the same TV after approval. Miqat remained the default Home and
+the only regular launcher, with Android Settings' system fallback registered.
 
 ## Android phone and TV feedback — 28 November 2026
 

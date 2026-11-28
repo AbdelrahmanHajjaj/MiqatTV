@@ -306,7 +306,7 @@ final class Text {
     String hijriSuffix() { return ar ? " هـ" : " AH"; }
     String mihrabOpacity() { return ar ? "عتامة المحراب" : "Mihrab opacity"; }
     String mihrabOpacityHelp() { return ar ? "موصى به: 85%" : "Recommended: 85%"; }
-    String themeRow() { return ar ? "الإعداد المسبق" : "Preset"; }
+    String themeRow() { return ar ? "السمة" : "Theme"; }
     String customizeAppearance() { return ar ? "تخصيص" : "Customize"; }
     String backgroundRow() { return ar ? "الخلفية" : "Background"; }
     String lightingRow() { return ar ? "الإضاءة المحيطية" : "Ambient light"; }
@@ -352,6 +352,9 @@ final class Text {
     String repairHelp() { return ar ? "عند العودة للرئيسية بعد إيقاف التطبيق" : "When Home opens after the app was stopped"; }
     String systemUnavailable() { return ar ? "هذه الصفحة غير متاحة على التلفزيون" : "This settings page is unavailable on this TV"; }
     String applyAppearance() { return ar ? "تطبيق التغييرات" : "Apply changes"; }
+    String appearancePresets() { return ar ? "الإعدادات المسبقة" : "Presets"; }
+    String appearanceAdvanced() { return ar ? "خيارات متقدمة" : "Advanced"; }
+    String appearanceDraftHelp() { return ar ? "معاينة السمة والخلفية" : "Theme and background preview"; }
     String appearancePreview() { return ar ? "معاينة الرئيسية" : "Home preview"; }
     String sectionAppearance() { return ar ? "الرئيسية والمظهر" : "Home & appearance"; }
     String[] themeNames() { return ar ? new String[] {"ميقات", "الشفق القطبي", "جمر", "تلال الشاي", "بحيرة القمر", "وردي", "الساحل الذهبي", "أمطار موسمية", "زجاج", "صقيع", "سينما", "كربون", "نيون", "مخطط", "إشارة", "أركيد", "قمم الغسق", "واحة", "نحاس أصفر", "فسيفساء", "مخصصة"} : new String[] {"Miqat", "Aurora sky", "Ember", "Tea hills", "Moon lake", "Rose", "Golden coast", "Monsoon", "Glass", "Frost", "Cinema", "Carbon", "Neon", "Blueprint", "Signal", "Arcade", "Dusk peaks", "Oasis", "Brass", "Mosaic", "Custom"}; }

@@ -351,6 +351,9 @@ final class Text {
     String repairHelp() { {{STRINGS:repairHelp}} }
     String systemUnavailable() { {{STRINGS:systemUnavailable}} }
     String applyAppearance() { {{STRINGS:applyAppearance}} }
+    String appearancePresets() { {{STRINGS:appearancePresets}} }
+    String appearanceAdvanced() { {{STRINGS:appearanceAdvanced}} }
+    String appearanceDraftHelp() { {{STRINGS:appearanceDraftHelp}} }
     String appearancePreview() { {{STRINGS:appearancePreview}} }
     String sectionAppearance() { {{STRINGS:sectionAppearance}} }
     String[] themeNames() { {{STRINGS:themeNames}} }

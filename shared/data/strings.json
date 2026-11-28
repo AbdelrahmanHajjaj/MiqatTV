@@ -606,8 +606,20 @@
     "en": " AH"
   },
   "themeRow": {
-    "ar": "الإعداد المسبق",
-    "en": "Preset"
+    "ar": "السمة",
+    "en": "Theme"
+  },
+  "appearancePresets": {
+    "ar": "الإعدادات المسبقة",
+    "en": "Presets"
+  },
+  "appearanceAdvanced": {
+    "ar": "خيارات متقدمة",
+    "en": "Advanced"
+  },
+  "appearanceDraftHelp": {
+    "ar": "معاينة السمة والخلفية",
+    "en": "Theme and background preview"
   },
   "backgroundRow": {
     "ar": "الخلفية",

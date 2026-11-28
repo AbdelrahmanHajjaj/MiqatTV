@@ -131,6 +131,7 @@ export function generate(platforms = ['android','lg']) {
     const gapPath = platform === 'android' ? 'platforms/android-tv/src/androidTest/assets/' : 'platforms/webos/';
     const gaps = read(gapPath + 'ui-gaps.json'), choiceGaps = read(gapPath + 'ui-choice-gaps.json');
     const unsupported = new Set(gaps.map(x=>x.id));
+    const localAppearance = id => platform === 'android' && ['appearance.apply', 'appearance.presets'].includes(id);
     // These Android features exist behind Home or a combined control, despite missing catalog shortcuts.
     if (platform === 'android') ['prayer.today','reminders.per-prayer','device.apps','tests.prayer','radio.play','radio.stop'].forEach(id=>unsupported.delete(id));
     const entries = all.map(c=>{
@@ -140,7 +141,8 @@ export function generate(platforms = ['android','lg']) {
       if(c.id==='appearance.position')options=options.filter(x=>!['top','bottom'].includes(x.value));
       const def = platform==='lg' && c.id==='appearance.background' ? read('shared/design/appearance.json').defaultBackground : platform==='lg' && c.id==='display.language' ? 'ar' : defaults[c.id];
       return {...c, options, default:def ?? (c.kind==='toggle' ? String(trueIds.includes(c.id)) : c.kind==='number' ? '0' : options[0]?.value || ''),
-        available:!unsupported.has(c.id), reason:gaps.find(x=>x.id===c.id)?.reason || ''};
+        available:!unsupported.has(c.id) && !localAppearance(c.id),
+        reason:localAppearance(c.id) ? 'This action belongs to the Appearance preview on the TV.' : gaps.find(x=>x.id===c.id)?.reason || ''};
     });
     entries.push(...extras.filter(x=>x.profiles?.includes(platform)||!x.profiles&&platform==='android').map(x=>({...x,available:true})));
     if (platform === 'android') entries.push(...buttons.map(x=>({...x,available:true})));

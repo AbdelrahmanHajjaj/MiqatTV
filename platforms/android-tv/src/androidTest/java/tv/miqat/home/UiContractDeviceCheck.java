@@ -14,6 +14,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
@@ -106,34 +107,54 @@ final class UiContractDeviceCheck {
                 bound.add("about.changelog");
                 key(test, active[0], KeyEvent.KEYCODE_BACK);
                 // Rebuild Appearance with a valid imported-theme prerequisite, then visit all position modes.
-                check(prefs.edit().putString("theme_json", "{\"version\":1}").commit(), "Set custom-theme prerequisite");
+                check(prefs.edit().putString("theme_json", "{\"version\":1}").putString("theme", "mihrab")
+                        .putString("background", "solid").putInt("lighting", 80).commit(), "Set appearance prerequisites");
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
                 int towardStart = language.equals("ar") ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT;
                 int towardEnd = language.equals("ar") ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT;
                 onMain(test, () -> {
-                    SettingsActivity.Row preset = (SettingsActivity.Row) ((java.util.List<?>) field(active[0], "rows")).get(0);
-                    check(preset.contract.getId().equals("appearance.theme"), "Preset carousel is first");
-                    preset.select(1);
-                    check((int) field(active[0], "backgroundChoice") == java.util.Arrays.asList(UiContract.INSTANCE.choices("appearance.background")).indexOf("theme") && (int) field(active[0], "lightChoice") == -1,
-                        "Preset restores bundled background and lighting in the draft");
-                    for (Object value : (Iterable<?>) field(active[0], "rows")) {
-                        SettingsActivity.Row row = (SettingsActivity.Row) value;
-                        if (row.contract.getId().equals("appearance.background")) row.select(2);
-                        if (row.contract.getId().equals("appearance.lighting")) row.setAmount(80);
-                    }
-                    preset.select(1);
-                    check((int) field(active[0], "backgroundChoice") == 2 && (int) field(active[0], "lightChoice") == 80,
-                        "Clamped preset selection preserves manual customization");
-                    preset.select(0);
+                    check(appearanceRow(active[0], 0).contract.getId().equals("appearance.presets"), "Presets opens the page");
+                    check(appearanceRow(active[0], 2).contract.getId().equals("appearance.apply"), "Advanced starts collapsed");
                 });
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                key(test, active[0], towardEnd);
+                verifyThemeDraft(test, active[0], prefs);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
+                check(prefs.getString("theme", "").equals("aurora")
+                        && prefs.getString("background", "").equals("solid") && prefs.getInt("lighting", -1) == 80,
+                        "Apply persists the previewed theme with its independent background and lighting");
+                key(test, active[0], KeyEvent.KEYCODE_BACK);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                key(test, active[0], towardEnd);
+                key(test, active[0], KeyEvent.KEYCODE_BACK);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
+                check(prefs.getString("theme", "").equals("aurora"), "Leaving Appearance discards the unconfirmed theme");
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
+                onMain(test, () -> check("theme".equals(UiContract.INSTANCE.choices("appearance.background")
+                        [(int) field(active[0], "backgroundChoice")]) && (int) field(active[0], "lightChoice") == 80
+                        && prefs.getString("background", "").equals("solid"), "Preset previews its own background and preserves lighting"));
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
+                for (int i = 0; i < 4; i++) key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 key(test, active[0], towardStart); key(test, active[0], towardStart);
                 for (int mode = 0; mode < 3; mode++) {
                     collect(test, active[0], bound, "appearance", offered);
                     if (mode < 2) key(test, active[0], towardEnd);
                 }
+                check(Prefs.homeCountdown(test.getTargetContext()) == 2
+                        && prefs.getString("background", "").equals("solid"), "Countdown saves immediately while the preset stays a draft");
                 key(test, active[0], KeyEvent.KEYCODE_BACK);
                 bound.addAll(PrayerUiDeviceCheck.run(test, active[0]));
                 bound.addAll(FavouriteUiDeviceCheck.run(test));
@@ -202,6 +223,25 @@ final class UiContractDeviceCheck {
             settings.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
         });
         test.waitForIdleSync();
+    }
+
+    private static void verifyThemeDraft(Instrumentation test, SettingsActivity settings, SharedPreferences prefs) {
+        onMain(test, () -> {
+            SettingsActivity.Row theme = appearanceRow(settings, 2);
+            check(theme.contract.getId().equals("appearance.theme") && theme.selected() == 1
+                    && theme.control.getChildAt(1).isSelected() && !theme.control.getChildAt(0).isSelected()
+                    && !theme.control.getChildAt(2).isSelected(), "Only the centered theme card is selected");
+            android.view.ViewGroup selected = (android.view.ViewGroup) theme.control.getChildAt(1);
+            check(((android.view.ViewGroup) selected.getChildAt(0)).getChildCount() == 4,
+                    "Theme cards show palette swatches");
+            check("solid".equals(UiContract.INSTANCE.choices("appearance.background")[(int) field(settings, "backgroundChoice")])
+                    && (int) field(settings, "lightChoice") == 80, "Theme preserves background and lighting");
+            check(prefs.getString("theme", "").equals("mihrab"), "Browsing themes leaves the saved palette alone");
+        });
+    }
+
+    private static SettingsActivity.Row appearanceRow(SettingsActivity settings, int index) {
+        return (SettingsActivity.Row) ((List<?>) field(settings, "rows")).get(index);
     }
 
     private static void checkSectionPress(Instrumentation test, SettingsActivity settings, int key, int expected) {
