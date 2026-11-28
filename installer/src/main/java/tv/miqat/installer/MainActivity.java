@@ -757,6 +757,11 @@ public abstract class MainActivity extends Activity {
             LinearLayout note = Ui.card(this);
             note.addView(Ui.small(this, getString(R.string.personal_old)));
             add(note, 12);
+        } else if (ok) {
+            LinearLayout uninstall = Ui.card(this);
+            uninstall.addView(Ui.label(this, getString(R.string.clean_uninstall_title)));
+            uninstall.addView(Ui.small(this, getString(R.string.clean_uninstall_guide)), Ui.wide(this, 8));
+            add(uninstall, 12);
         }
         LinearLayout tip = Ui.card(this);
         tip.addView(Ui.label(this, getString(R.string.tip_title)));

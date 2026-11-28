@@ -133,6 +133,8 @@
     <string name="clean_button">Turn off %1$s</string>
     <string name="clean_step">Step %1$d of %2$d</string>
     <string name="clean_review">Apps to turn off</string>
+    <string name="clean_uninstall_title">Uninstall an app</string>
+    <string name="clean_uninstall_guide">On the TV, open All apps and hold OK on an app you no longer use. If Uninstall is available, select it and confirm on the TV.</string>
     <string name="clean_more">Show %1$s more</string>
     <string name="clean_kept">some owners keep this</string>
     <string name="clean_earlier">%1$s still off from an earlier cleanup</string>

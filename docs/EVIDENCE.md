@@ -23,6 +23,14 @@ confirmed the phone city and Fajr offset on the TV settings readback and
 retained TV appearance. The full phone UI and runtime runs stopped at the
 emulator keyboard and background-presentation fixtures.
 
+The owner-approved, same-signed Android TV test update was installed in place.
+The installed APK matched the tested bytes. The default Home, six ordered
+favourites, six remote mappings and all five previously migrated settings
+matched the pre-install readback. Both Android release variants built and
+passed lint and persistent-signature verification. Live remote and picture
+checks on Android require a watcher. A third party will test LG hardware
+after release.
+
 ## Android update progress and changelog
 
 The API 34 phone fixture passed measured download, unknown length, truncated

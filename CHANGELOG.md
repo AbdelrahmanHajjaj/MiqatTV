@@ -6,7 +6,7 @@
 - Adjust all six prayer times on one phone settings page. Friday timetables and alerts use Jumu’ah, and London leads the UK city list.
 - Scheduled Android phone Adhan keeps playing when another app requests audio focus.
 - Copy phone prayer calculation settings to a paired TV at any time. LG installation shows its current step, and LG Home shows six app shortcuts.
-- Android TV setup reviews apps to disable by category and confirms the selection before applying it. Home shows six favourites when enough apps are installed.
+- Android TV setup reviews apps to disable by category, confirms the selection, and shows how to uninstall eligible apps on the TV. Home defaults to six favourites when enough apps are installed.
 
 - Android self-updates show download progress and APK verification. The bundled changelog opens once after an upgrade and remains available under Settings → About Miqat.
 
