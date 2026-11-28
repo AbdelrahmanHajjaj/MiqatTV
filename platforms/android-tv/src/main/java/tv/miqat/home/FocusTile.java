@@ -34,6 +34,7 @@ class FocusTile extends FrameLayout {
     private float restBorderWidth;
     private Look look;
     private float focusScale = Tokens.FOCUS_SCALE;
+    private boolean focusDecoration = true;
 
     FocusTile(Context c, float radiusDesignPx) {
         super(c);
@@ -75,6 +76,10 @@ class FocusTile extends FrameLayout {
         return this;
     }
 
+    void setFocusDecoration(boolean enabled) {
+        focusDecoration = enabled;
+    }
+
     float focusedScale() { return focusScale; }
 
     FocusTile setLook(Look l) {
@@ -98,7 +103,7 @@ class FocusTile extends FrameLayout {
     protected void onDraw(Canvas c) {
         float reach = Ui.px(REACH);
         box.set(reach, reach, getWidth() - reach, getHeight() - reach);
-        boolean focused = isFocused();
+        boolean focused = focusDecoration && isFocused();
         int f = focused ? Palette.GOLD_400 : restFill;
         if (f != 0) {
             fill.setColor(f);

@@ -110,16 +110,18 @@ Android, LG and the browser preview bind this rule and translate RTL once.
 catalog lists. Android validates its actual Row kind against it; LG renders and
 edits short choices inline, while long lists retain pickers. Explicit horizontal
 adjustments and pointer selections save immediately, with RTL translated once.
-Back/leaving retains valid changes. Only themes and backgrounds use carousels;
-short Home/layout choices use the same segmented family as other short choices.
+On Android TV, Home & appearance starts with the Presets carousel. Customize
+reveals independent Theme and Background carousels. Focus highlights one card.
+Apply theme saves the previewed theme and background. Leaving the section
+discards an unapplied preview. The Home layout section saves changes immediately.
 Declared missing options remain missing rather than becoming placeholder segments.
 
 Switches and segments use canonical design dimensions, typefaces, focus colors
 and rings. Segments use an inset track, outlined inactive surfaces and a raised,
 accent-outlined selected surface; remote focus remains distinct from selection.
 Miqat is the first theme, and Miqat signature is the first/default background.
-Filled artwork cards and the entire Appearance page reflect saved selections.
-There is no Appearance Apply/Cancel footer. Theme surface names/tokens govern corners, panel fill, edges and
+Artwork cards mark the selected option. The Android TV preview reflects the
+current draft and the page uses the saved palette until Apply. Theme surface names/tokens govern corners, panel fill, edges and
 typographic hierarchy; the next-prayer outline remains semantic across themes.
 Visual conformance needs rendered bilingual/size/theme checks in addition to ID
 coverage. Core owns editor policy, while shared design owns appearance and shells

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Android TV Home & appearance starts with a Presets carousel. Open Customize to preview Theme and Background independently, then choose Apply theme. The Home layout section saves changes immediately.
+
 - Android TV Settings moves one section per D-pad press so Home & appearance stays selected when the remote repeats Up or Down.
 
 - Android phone starts weeks on Saturday, with Friday, Sunday and Monday available in settings. Weekday alerts, overrides and the Hijri calendar follow the preference.

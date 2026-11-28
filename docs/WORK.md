@@ -7,6 +7,10 @@ and common settings. The owner confirmed All apps navigation with the TV
 remote. Android cleanup reviews each category and points to the TV's uninstall
 confirmation for eligible apps. Finish the PR checks before preparing a release.
 
+Home & appearance starts with a Presets carousel and a Customize foldout for
+Theme and Background. Apply theme sits above the Home layout section. Afnon has
+been removed and Miqat is the default launcher on the tested Android TV.
+
 A third-party tester will validate LG hardware after an update is released.
 LG discovery and pairing without a QR scan remain open.
 

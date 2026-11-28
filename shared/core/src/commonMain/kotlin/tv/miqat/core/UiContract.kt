@@ -95,7 +95,7 @@ object UiContract {
             "display.digits", "display.clock", "display.bar-position", "display.bar-timeout",
             "appearance.countdown", "appearance.position", "appearance.prayers",
             "appearance.favourites", "appearance.cycle" -> "segments"
-            "appearance.theme", "appearance.background" -> "carousel"
+            "appearance.presets", "appearance.theme", "appearance.background" -> "carousel"
             else -> "list"
         }
     }

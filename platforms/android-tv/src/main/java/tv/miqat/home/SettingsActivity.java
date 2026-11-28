@@ -31,7 +31,7 @@ import tv.miqat.core.UiControl;
 
 /**
  * Miqat Settings (design/Settings.dc.html): sections down the start side, the section's rows beside them, and
- * a live Home/appearance preview. Changes save at once.
+ * a live Home/appearance preview. Themes and backgrounds save on Apply.
  * Other screens rebuild when they come back to the front.
  *
  * <p>Up/Down move between sections or rows. Left/Right preview carousel choices directly; other rows use OK
@@ -85,6 +85,8 @@ public class SettingsActivity extends Screen {
 
         int selected() { return 0; }
 
+        boolean hasSelection() { return true; }
+
         void select(int i) {}
 
         /** STEP rows: the saved amount, its range, and how an amount reads. */
@@ -126,10 +128,13 @@ public class SettingsActivity extends Screen {
     private TextView appearanceName;
     private LinearLayout appearanceSwatches;
     private Appearance.Style previewStyle;
+    private boolean appearanceDirty, appearanceAdvanced;
     private String previewKey;
     private int themeChoice, backgroundChoice, lightChoice, cycleChoice, mihrabOpacityChoice;
     private boolean focusChoice, motionChoice;
     private static final String[] BACKGROUNDS = UiContract.INSTANCE.choices("appearance.background");
+    private static final String[] PRESETS = UiContract.INSTANCE.choices("appearance.presets");
+    private static final int[] APPEARANCE_SWATCHES = {0, 2, 4, 6};
     private final FocusTile[] nav = new FocusTile[SECTIONS];
     private final TextView[] navLabel = new TextView[SECTIONS];
     private final List<Row> rows = new ArrayList<>();
@@ -260,8 +265,6 @@ public class SettingsActivity extends Screen {
     }
 
     private void showSection() {
-        for (Row r : rows) root.removeView(r.tile);
-        rows.clear();
         sectionLabel.setText(prayerOffsetsPage ? t.prayerOffsets() : sectionName(section));
         if (section == NETWORK) sectionLabel.setText(t.sectionNetwork(null));
         for (int i = 0; i < SECTIONS; i++) styleNav(i);
@@ -270,10 +273,12 @@ public class SettingsActivity extends Screen {
         if (rowScroll != null) root.removeView(rowScroll);
         rowScroll = null;
         if (section == APPEARANCE) {
+            appearanceDirty = false;
             homeChoices[0] = Prefs.homeCountdown(this); homeChoices[1] = Prefs.homeSide(this);
             homeChoices[2] = Prefs.homeBar(this); homeChoices[3] = Prefs.homePrayers(this);
             homeChoices[4] = Prefs.classicHome(this) ? 1 : 0;
             themeChoice = Math.max(0, Arrays.asList(Appearance.PRESETS).indexOf(prefs().getString("theme", "mihrab")));
+            if ("custom".equals(Appearance.PRESETS[themeChoice]) && !prefs().contains("theme_json")) themeChoice = 0;
             backgroundChoice = Math.max(0, Arrays.asList(BACKGROUNDS).indexOf(prefs().getString("background", ThemeCatalog.DEFAULT_BACKGROUND)));
             lightChoice = prefs().getInt("lighting", -1);
             mihrabOpacityChoice = Prefs.mihrabOpacity(this);
@@ -305,19 +310,27 @@ public class SettingsActivity extends Screen {
                 : getResources().getDisplayMetrics().heightPixels / Ui.scale / Ui.factor(this) - top - Tokens.SPACE_SAFE_BLOCK;
             place(rowScroll, contentStart - outside, top - outside, contentWidth + 2 * outside, height);
         }
-        setPageBackground(section == APPEARANCE ? Appearance.background(this) : new android.graphics.drawable.ColorDrawable(Palette.LAPIS_900));
-        rows.addAll(prayerOffsetsPage ? offsetRows() : rowsFor(section));
-        for (int i = 0; i < rows.size(); i++) {
-            if (section == APPEARANCE && i == 1) {
-                TextView heading = text(ui500, 24, Palette.MIST_400);
-                heading.setText(t.customizeAppearance());
-                heading.setPadding(Ui.ipx(16), Ui.ipx(24), Ui.ipx(16), Ui.ipx(8));
-                rowList.addView(heading, new LinearLayout.LayoutParams(-1, -2));
-            }
-            addRow(rows.get(i), i);
-        }
+        setPageBackground(new android.graphics.drawable.ColorDrawable(Palette.LAPIS_900));
+        buildRows();
         fitRows();
         refresh();
+    }
+
+    private void buildRows() {
+        rowList.removeAllViews();
+        rows.clear();
+        rows.addAll(prayerOffsetsPage ? offsetRows() : rowsFor(section));
+        for (int i = 0; i < rows.size(); i++) {
+            Row row = rows.get(i);
+            if (row.contract.getId().equals("appearance.countdown")) {
+                TextView heading = text(ui500, Tokens.FONT_SIZE_BODY, Palette.MIST_400);
+                heading.setText(t.homeLayout());
+                if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+                heading.setPadding(Ui.ipx(28), Ui.ipx(24), Ui.ipx(28), Ui.ipx(8));
+                rowList.addView(heading);
+            }
+            addRow(row, i);
+        }
     }
 
     private void fitRows() {
@@ -340,28 +353,33 @@ public class SettingsActivity extends Screen {
                 String label() { return t.homeCountdown(); }
                 String[] segs() { return t.homeCountdowns(); }
                 int selected() { return homeChoices[0]; }
-                void select(int i) { homeChoices[0] = i; }
+                void select(int i) { homeChoices[0] = i; prefs().edit().putInt("home_countdown", i).apply(); }
             },
             new Row("appearance.position", SEG) {
                 String[] keys() { return homeChoices[0] == HomeLayout.HIDDEN ? new String[0] : homeChoices[0] == HomeLayout.COMPACT ? new String[] {"top", "bottom"} : new String[] {"auto", "left", "right"}; }
                 String label() { return t.homePosition(); }
                 String[] segs() { return homeChoices[0] == HomeLayout.HIDDEN ? new String[] {"—"} : homeChoices[0] == HomeLayout.COMPACT ? t.homeBars() : t.homeSides(); }
                 int selected() { return homeChoices[0] == HomeLayout.HIDDEN ? 0 : homeChoices[homeChoices[0] == HomeLayout.COMPACT ? 2 : 1]; }
-                void select(int i) { if (homeChoices[0] != HomeLayout.HIDDEN) homeChoices[homeChoices[0] == HomeLayout.COMPACT ? 2 : 1] = i; }
+                void select(int i) {
+                    if (homeChoices[0] == HomeLayout.HIDDEN) return;
+                    boolean compact = homeChoices[0] == HomeLayout.COMPACT;
+                    homeChoices[compact ? 2 : 1] = i;
+                    prefs().edit().putInt(compact ? "home_bar" : "home_side", i).apply();
+                }
             },
             new Row("appearance.prayers", SEG) {
                 String[] keys() { return new String[] {"all", "current", "next", "both", "none"}; }
                 String label() { return t.homePrayers(); }
                 String[] segs() { return t.homePrayerModes(); }
                 int selected() { return homeChoices[3]; }
-                void select(int i) { homeChoices[3] = i; }
+                void select(int i) { homeChoices[3] = i; prefs().edit().putInt("home_prayers", i).apply(); }
             },
             new Row("appearance.favourites", SEG) {
                 String[] keys() { return new String[] {"two_rows", "classic"}; }
                 String label() { return t.homeFavourites(); }
                 String[] segs() { return t.homeLayouts(); }
                 int selected() { return homeChoices[4]; }
-                void select(int i) { homeChoices[4] = i; }
+                void select(int i) { homeChoices[4] = i; prefs().edit().putString("home_layout", keys()[i]).apply(); }
             }
         );
     }
@@ -649,13 +667,45 @@ public class SettingsActivity extends Screen {
                 });
             case APPEARANCE: {
                 List<Row> appearance = new ArrayList<>();
-                appearance.addAll(Arrays.asList(
+                appearance.add(new Row("appearance.presets", CAROUSEL) {
+                    String label() { return t.appearancePresets(); }
+                    String[] keys() { return PRESETS.clone(); }
+                    String[] segs() { return Arrays.copyOf(t.themeNames(), PRESETS.length); }
+                    int selected() { return themeChoice < PRESETS.length ? themeChoice : 0; }
+                    boolean hasSelection() {
+                        String background = BACKGROUNDS[backgroundChoice];
+                        return themeChoice < PRESETS.length && ("theme".equals(background)
+                            || themeChoice == 0 && ThemeCatalog.DEFAULT_BACKGROUND.equals(background));
+                    }
+                    void select(int i) {
+                        themeChoice = i;
+                        backgroundChoice = Arrays.asList(BACKGROUNDS).indexOf("theme");
+                    }
+                });
+                appearance.add(new Row("appearance.advanced", VALUE) {
+                    String label() { return t.customizeAppearance(); }
+                    String value() { return appearanceAdvanced ? "−" : "+"; }
+                    void open() {
+                        appearanceAdvanced = !appearanceAdvanced;
+                        buildRows();
+                        refresh();
+                        focusRow(1);
+                    }
+                });
+                if (appearanceAdvanced) appearance.addAll(Arrays.asList(
                 new Row("appearance.theme", CAROUSEL) {
                     String[] keys() { return Arrays.copyOf(Appearance.PRESETS, segs().length); }
                     String label() { return t.themeRow(); }
                     String[] segs() { return Arrays.copyOf(t.themeNames(), Appearance.PRESETS.length - (prefs().contains("theme_json") ? 0 : 1)); }
                     int selected() { return themeChoice; }
-                    void select(int i) { if (themeChoice != i) { themeChoice = i; backgroundChoice = Arrays.asList(BACKGROUNDS).indexOf("theme"); lightChoice = -1; mihrabOpacityChoice = UiContract.MIHRAB_OPACITY_DEFAULT; } }
+                    void select(int i) {
+                        if (themeChoice == i) return;
+                        if ("theme".equals(BACKGROUNDS[backgroundChoice])) {
+                            int currentBackground = Arrays.asList(BACKGROUNDS).indexOf(previewStyle.mode);
+                            if (currentBackground >= 0) backgroundChoice = currentBackground;
+                        }
+                        themeChoice = i;
+                    }
                 },
                 new Row("appearance.background", CAROUSEL) {
                     String[] keys() { return BACKGROUNDS.clone(); }
@@ -666,21 +716,31 @@ public class SettingsActivity extends Screen {
                     }
                     int selected() { return backgroundChoice; }
                     void select(int i) { backgroundChoice = i; }
-                },
+                }));
+                appearance.add(new Row("appearance.apply", VALUE) {
+                    String label() { return t.applyAppearance(); }
+                    void open() {
+                        if (!appearanceDirty) return;
+                        prefs().edit().putString("theme", Appearance.PRESETS[themeChoice])
+                            .putString("background", BACKGROUNDS[backgroundChoice]).apply();
+                        relaunch();
+                        showSaved();
+                    }
+                });
+                appearance.addAll(homeRows());
+                appearance.addAll(Arrays.asList(
                 new Row("appearance.mihrab-opacity", STEP) {
                     String label() { return t.mihrabOpacity(); }
                     String help() { return t.d(t.mihrabOpacityHelp()); }
                     int amount() { return mihrabOpacityChoice; }
                     String valueOf(int n) { return t.d(n + "%"); }
-                    void setAmount(int n) { mihrabOpacityChoice = n; }
-                    boolean saves() { return false; }
+                    void setAmount(int n) { mihrabOpacityChoice = n; prefs().edit().putInt("mihrab_opacity", n).apply(); }
                 },
                 new Row("appearance.lighting", STEP) {
                     String label() { return t.lightingRow(); }
                     int amount() { return previewStyle.lighting; }
                     String valueOf(int n) { return t.d(n + "%"); }
-                    void setAmount(int n) { lightChoice = n; }
-                    boolean saves() { return false; }
+                    void setAmount(int n) { lightChoice = n; prefs().edit().putInt("lighting", n).apply(); }
                 },
                 new Row("appearance.cycle", SEG) {
                     String[] keys() { return numberKeys(AppearanceCycle.MINUTES); }
@@ -688,27 +748,36 @@ public class SettingsActivity extends Screen {
                     String help() { return t.appearanceCycleHelp(); }
                     String[] segs() { return t.appearanceCycleChoices(); }
                     int selected() { return cycleChoice; }
-                    void select(int i) { cycleChoice = i; }
+                    void select(int i) {
+                        cycleChoice = i;
+                        int interval = AppearanceCycle.MINUTES[i];
+                        android.content.SharedPreferences.Editor save = prefs().edit();
+                        if (interval == 0) save.remove("appearance_cycle").remove("appearance_cycle_at");
+                        else save.putInt("appearance_cycle", interval).putLong("appearance_cycle_at", AppearanceCycle.next(System.currentTimeMillis(), interval));
+                        save.apply();
+                    }
                 },
                 new Row("appearance.focus-lighting", TOGGLE) {
                     String label() { return t.focusLighting(); }
                     String help() { return t.focusLightingHelp(); }
                     boolean on() { return focusChoice; }
-                    void set(boolean on) { focusChoice = on; }
-                    boolean saves() { return false; }
+                    void set(boolean on) { focusChoice = on; prefs().edit().putBoolean("focus_lighting", on).apply(); }
                 },
                 new Row("appearance.reduce-motion", TOGGLE) {
                     String label() { return t.reduceMotion(); }
                     boolean on() { return motionChoice; }
-                    void set(boolean on) { motionChoice = on; }
-                    boolean saves() { return false; }
+                    void set(boolean on) { motionChoice = on; prefs().edit().putBoolean("reduce_motion", on).apply(); }
                 },
                 new Row("appearance.reset", VALUE) {
                     String label() { return t.homeReset(); }
-                    boolean saves() { return false; }
-                    void open() { Arrays.fill(homeChoices, 0); saveAppearance(); refresh(); }
+                    void open() {
+                        Arrays.fill(homeChoices, 0);
+                        prefs().edit().putInt("home_countdown", 0).putInt("home_side", 0)
+                            .putInt("home_bar", 0).putInt("home_prayers", 0).putString("home_layout", "two_rows").apply();
+                        refresh();
+                        showSaved();
+                    }
                 }));
-                appearance.addAll(1, homeRows());
                 return appearance;
             }
             case NETWORK: return Arrays.asList(
@@ -794,7 +863,7 @@ public class SettingsActivity extends Screen {
     protected void onResume() {
         super.onResume();
         // Re-read immediate settings after another screen or a paired phone changes them.
-        if (section == APPEARANCE) {
+        if (section == APPEARANCE && !appearanceDirty) {
             showSection();
             if (onNav) focusNav(); else focusRow(Math.min(rowIndex, rows.size() - 1));
         }
@@ -811,21 +880,6 @@ public class SettingsActivity extends Screen {
         for (int i = 0; i < s.length; i++) out[i] = t.d(s[i]);
         return out;
     }
-
-    private void saveAppearance() {
-        android.content.SharedPreferences.Editor save = prefs().edit()
-            .putInt("home_countdown", homeChoices[0]).putInt("home_side", homeChoices[1])
-            .putInt("home_bar", homeChoices[2]).putInt("home_prayers", homeChoices[3])
-            .putString("home_layout", homeChoices[4] == 1 ? "classic" : "two_rows")
-            .putString("theme", Appearance.PRESETS[themeChoice]).putString("background", BACKGROUNDS[backgroundChoice])
-            .putInt("mihrab_opacity", mihrabOpacityChoice).putBoolean("focus_lighting", focusChoice).putBoolean("reduce_motion", motionChoice);
-        if (lightChoice < 0) save.remove("lighting"); else save.putInt("lighting", lightChoice);
-        int interval = AppearanceCycle.MINUTES[cycleChoice];
-        if (interval == 0) save.remove("appearance_cycle").remove("appearance_cycle_at");
-        else if (interval != Appearance.cycleMinutes(this)) save.putInt("appearance_cycle", interval).putLong("appearance_cycle_at", AppearanceCycle.next(System.currentTimeMillis(), interval));
-        save.apply();
-    }
-
 
     /** Language or digits changed: every string on the screen changes, so rebuild it where it was. */
     private void relaunch() {
@@ -861,6 +915,11 @@ public class SettingsActivity extends Screen {
         r.tile.setTag(r);
         r.tile.setFocusScale(Tokens.FOCUS_SCALE_SETTINGS_ROW);
         r.tile.setRest(Palette.LAPIS_800, 0, 0);
+        if (r.kind == CAROUSEL) {
+            r.tile.setFocusDecoration(false);
+            r.tile.setFocusScale(1f);
+            r.tile.setRest(0, 0, 0);
+        }
         LinearLayout line = new LinearLayout(this);
         line.setGravity(Gravity.CENTER_VERTICAL);
         boolean stacked = largeUi || r.kind == SEG || r.kind == CAROUSEL;
@@ -890,7 +949,11 @@ public class SettingsActivity extends Screen {
             r.tile.addView(r.help, new FrameLayout.LayoutParams(Ui.ipx(Tokens.LAYOUT_SETTINGS_OFFSET_TIME_WIDTH), -2, Gravity.CENTER));
         }
         r.tile.setLook(f -> render(r, f));
-        r.tile.setOnClickListener(v -> { focusRow(rows.indexOf(r)); if (r.kind == TOGGLE) { r.set(!r.on()); if (section == APPEARANCE) saveAppearance(); refresh(); showSaved(); } else if (r.kind == VALUE) r.open(); });
+        r.tile.setOnClickListener(v -> {
+            focusRow(rows.indexOf(r));
+            if (r.kind == TOGGLE) toggle(r);
+            else if (r.kind == VALUE) r.open();
+        });
         if (rowScroll != null) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, stacked ? -2 : Ui.ipx(ROW_H + 2 * FocusTile.REACH));
             if (i > 0) lp.topMargin = Ui.ipx(ROW_GAP - 2 * FocusTile.REACH);
@@ -906,13 +969,13 @@ public class SettingsActivity extends Screen {
             homePreviewSlots = HomeLayout.prayers(homePreviewLayout.table, -1, 0).length;
             appearancePreview.getChildAt(0).invalidate();
         }
-        day = new PrayerDay(this, new Date());
+        if (day == null || appearancePreview == null) day = new PrayerDay(this, new Date());
         for (Row r : rows) render(r, r.tile.isFocused());
     }
 
     private void render(Row r, boolean focused) {
         if (day == null) return;
-        int ink = focused ? Palette.LAPIS_900 : Palette.PLASTER_100;
+        int ink = focused && r.kind != CAROUSEL ? Palette.LAPIS_900 : Palette.PLASTER_100;
         if (r.prayer() >= 0) PrayerIcon.set(r.label, r.prayer(), r.label());
         else r.label.setText(r.label());
         r.label.setTextColor(ink);
@@ -922,8 +985,12 @@ public class SettingsActivity extends Screen {
         r.help.setTextColor(ink);
         r.help.setAlpha(r.prayer() >= 0 ? 1f : 0.75f);
         if (r.kind == CAROUSEL) {
-            String key = r.selected() + ":" + themeChoice;
-            if (key.equals(r.artworkKey)) return;
+            String key = r.selected() + ":" + themeChoice + ":" + r.hasSelection();
+            if (key.equals(r.artworkKey)) {
+                GradientDrawable selected = (GradientDrawable) r.control.getChildAt(1).getBackground();
+                styleCarouselCard(selected, r.hasSelection(), focused);
+                return;
+            }
             r.artworkKey = key;
         }
         r.control.removeAllViews();
@@ -931,33 +998,51 @@ public class SettingsActivity extends Screen {
             case CAROUSEL: {
                 String[] names = r.segs();
                 int selected = r.selected();
-                for (int i = Math.max(0, selected - 1); i <= Math.min(names.length - 1, selected + 1); i++) {
+                boolean presetPicker = r.contract.getId().equals("appearance.presets");
+                boolean themePicker = r.contract.getId().equals("appearance.theme");
+                for (int i = selected - 1; i <= selected + 1; i++) {
+                    LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(0, -2, 1);
+                    size.setMarginStart(Ui.ipx(6)); size.setMarginEnd(Ui.ipx(6));
+                    if (i < 0 || i >= names.length) {
+                        r.control.addView(new View(this), size);
+                        continue;
+                    }
                     final int choice = i;
                     LinearLayout card = new LinearLayout(this);
                     card.setOrientation(LinearLayout.VERTICAL);
                     card.setPadding(Ui.ipx(8), Ui.ipx(8), Ui.ipx(8), Ui.ipx(8));
                     GradientDrawable fill = round(Palette.LAPIS_800, Tokens.RADIUS_ROW);
-                    fill.setStroke(Ui.ipx(i == selected ? 3 : 1), i == selected ? Palette.GOLD_400 : Palette.LINE_SOFT);
+                    boolean checked = i == selected && r.hasSelection();
+                    if (i == selected) styleCarouselCard(fill, checked, focused);
                     card.setBackground(fill);
-                    String theme = r.contract.getId().equals("appearance.theme") ? Appearance.PRESETS[i] : Appearance.PRESETS[themeChoice];
-                    String background = r.contract.getId().equals("appearance.background") ? BACKGROUNDS[i] : "theme";
+                    String theme = Appearance.PRESETS[themePicker || presetPicker ? i : themeChoice];
+                    String background = themePicker ? "solid" : presetPicker ? "theme" : BACKGROUNDS[i];
                     Appearance.Style candidate = Appearance.style(this, theme, background, -1);
-                    android.widget.ImageView art = new android.widget.ImageView(this);
-                    art.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-                    art.setImageDrawable(Appearance.preview(this, candidate));
-                    card.addView(art, new LinearLayout.LayoutParams(-1, Ui.ipx(92)));
-                    TextView label = text(ui400, Tokens.FONT_SIZE_CAPTION, i == selected ? Palette.GOLD_400 : Palette.PLASTER_100);
-                    label.setText(names[i]);
+                    LinearLayout.LayoutParams previewSize = new LinearLayout.LayoutParams(-1, Ui.ipx(92));
+                    if (themePicker) {
+                        LinearLayout colours = new LinearLayout(this);
+                        for (int colour : APPEARANCE_SWATCHES) {
+                            View swatch = new View(this);
+                            swatch.setBackgroundColor(candidate.colors[colour]);
+                            colours.addView(swatch, new LinearLayout.LayoutParams(0, -1, 1));
+                        }
+                        card.addView(colours, previewSize);
+                    } else {
+                        android.widget.ImageView art = new android.widget.ImageView(this);
+                        art.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                        art.setImageDrawable(Appearance.preview(this, candidate));
+                        card.addView(art, previewSize);
+                    }
+                    TextView label = text(ui400, Tokens.FONT_SIZE_CAPTION, checked ? Palette.GOLD_400 : Palette.PLASTER_100);
+                    label.setText(checked ? "✓ " + names[i] : names[i]);
                     label.setGravity(Gravity.CENTER);
                     label.setMaxLines(2);
                     label.setEllipsize(android.text.TextUtils.TruncateAt.END);
                     card.addView(label, new LinearLayout.LayoutParams(-1, Ui.ipx(56)));
                     card.setContentDescription(names[i]);
-                    card.setSelected(i == selected);
+                    card.setSelected(checked);
                     card.setFocusable(false);
                     card.setOnClickListener(v -> adjust(r, choice - r.selected()));
-                    LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(0, -2, 1);
-                    size.setMarginStart(Ui.ipx(6)); size.setMarginEnd(Ui.ipx(6));
                     r.control.addView(card, size);
                 }
                 break;
@@ -967,6 +1052,7 @@ public class SettingsActivity extends Screen {
                 v.setText(r.value());
                 v.setSingleLine(true);
                 r.control.addView(v);
+                if (r.contract.getId().equals("appearance.advanced")) break;
                 Chevron ch = new Chevron(this, ink);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.ipx(22), Ui.ipx(22));
                 lp.setMarginStart(Ui.ipx(12));
@@ -1025,6 +1111,10 @@ public class SettingsActivity extends Screen {
         }
     }
 
+    private static void styleCarouselCard(GradientDrawable card, boolean selected, boolean focused) {
+        card.setStroke(Ui.ipx(focused ? 5 : selected ? 3 : 0), focused ? Palette.PLASTER_100 : Palette.GOLD_400);
+    }
+
     private TextView stepButton(String sign, Runnable change) {
         TextView b = text(ui400, 26, Palette.PLASTER_100);
         b.setText(sign);
@@ -1074,14 +1164,16 @@ public class SettingsActivity extends Screen {
         int current = r.kind == STEP ? r.amount() : r.selected();
         int next = r.kind == STEP ? UiContract.INSTANCE.adjustNumber(r.contract.getId(), current, direction)
             : Math.max(0, Math.min(r.segs().length - 1, current + direction));
-        if (next == current) return;
+        if (next == current && (direction != 0 || r.hasSelection())) return;
         if (r.kind == STEP) r.setAmount(next); else r.select(next);
-        if (section == APPEARANCE) {
-            saveAppearance();
-            if (r.contract.getId().equals("appearance.theme")) relaunch();
-            else setPageBackground(Appearance.background(this));
-        }
-        showSaved();
+        if (r.kind == CAROUSEL) appearanceDirty = true;
+        else showSaved();
+        refresh();
+    }
+
+    private void toggle(Row row) {
+        row.set(!row.on());
+        if (row.saves()) showSaved();
         refresh();
     }
 
@@ -1095,6 +1187,7 @@ public class SettingsActivity extends Screen {
     private void navTo(int i) {
         if (i < 0 || i >= SECTIONS || i == section) return;
         section = i;
+        appearanceAdvanced = false;
         prayerOffsetsPage = false;
         onNav = true;
         showSection();
@@ -1159,14 +1252,13 @@ public class SettingsActivity extends Screen {
             return true;
         }
         switch (r.kind) {
-            case CAROUSEL: return true;
+            case CAROUSEL:
+                adjust(r, 0);
+                return true;
             case SEG:
             case STEP: return true;
             case TOGGLE:
-                r.set(!r.on());
-                if (section == APPEARANCE) { saveAppearance(); Appearance.load(this); }
-                if (r.saves() || section == APPEARANCE) showSaved();
-                refresh();
+                toggle(r);
                 return true;
             default:
                 r.open();
@@ -1260,7 +1352,7 @@ public class SettingsActivity extends Screen {
         appearancePreview.addView(home, new FrameLayout.LayoutParams(Ui.ipx(previewWidth), Ui.ipx(previewHeight), Gravity.START | Gravity.CENTER_VERTICAL));
         LinearLayout caption = new LinearLayout(this);
         caption.setOrientation(LinearLayout.VERTICAL);
-        TextView label = text(ui400, Tokens.FONT_SIZE_LABEL, Palette.MIST_400); label.setText(t.homeHelp()); caption.addView(label);
+        TextView label = text(ui400, Tokens.FONT_SIZE_LABEL, Palette.MIST_400); label.setText(t.appearanceDraftHelp()); caption.addView(label);
         appearanceName = text(displayBold, Tokens.FONT_SIZE_APPEARANCE_TITLE, Palette.PLASTER_100);
         caption.addView(appearanceName);
         appearanceSwatches = new LinearLayout(this);
@@ -1280,7 +1372,7 @@ public class SettingsActivity extends Screen {
         home.invalidate();
         appearanceName.setText(t.themeNames()[themeChoice]);
         appearanceSwatches.removeAllViews();
-        for (int i : new int[]{0, 2, 4, 6}) {
+        for (int i : APPEARANCE_SWATCHES) {
             View swatch = new View(this); swatch.setBackground(round(previewStyle.colors[i], 24));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.ipx(48), Ui.ipx(48)); lp.setMarginEnd(Ui.ipx(Tokens.LAYOUT_SETTINGS_SWATCH_GAP));
             appearanceSwatches.addView(swatch, lp);

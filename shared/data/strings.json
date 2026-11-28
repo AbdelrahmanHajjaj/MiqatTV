@@ -606,8 +606,16 @@
     "en": " AH"
   },
   "themeRow": {
-    "ar": "الإعداد المسبق",
-    "en": "Preset"
+    "ar": "السمة",
+    "en": "Theme"
+  },
+  "appearancePresets": {
+    "ar": "الإعدادات المسبقة",
+    "en": "Presets"
+  },
+  "appearanceDraftHelp": {
+    "ar": "معاينة السمة والخلفية",
+    "en": "Theme and background preview"
   },
   "backgroundRow": {
     "ar": "الخلفية",
@@ -814,8 +822,8 @@
     "en": "This settings page is unavailable on this TV"
   },
   "applyAppearance": {
-    "ar": "تطبيق التغييرات",
-    "en": "Apply changes"
+    "ar": "تطبيق السمة",
+    "en": "Apply theme"
   },
   "appearancePreview": {
     "ar": "معاينة الرئيسية",

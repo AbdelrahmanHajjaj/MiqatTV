@@ -438,6 +438,28 @@
     "save": "action"
   },
   {
+    "id": "appearance.presets",
+    "section": "appearance",
+    "kind": "choice",
+    "label": "appearancePresets",
+    "save": "apply",
+    "choices": "presets"
+  },
+  {
+    "id": "appearance.advanced",
+    "section": "appearance",
+    "kind": "action",
+    "label": "customizeAppearance",
+    "save": "action"
+  },
+  {
+    "id": "appearance.apply",
+    "section": "appearance",
+    "kind": "action",
+    "label": "applyAppearance",
+    "save": "action"
+  },
+  {
     "id": "appearance.home",
     "section": "appearance",
     "kind": "action",

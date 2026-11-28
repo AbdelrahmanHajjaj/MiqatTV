@@ -113,6 +113,6 @@ Use `-e check online-network` separately for one real verified HTTPS request to
 AlAdhan. This sends the fixed public Cairo test coordinates/date/method/school.
 
 Use `-e check opacity` with the same instrumentation runner for the focused Home
-mihrab control check. It verifies bilingual 50–100% limits, immediate independent
-edits, Back/re-entry persistence and fill-only alpha, then restores the complete
+mihrab control check. It verifies bilingual 50–100% limits, immediate saving
+and fill-only alpha, then restores the complete
 original preferences. Run only on an authorized target.
