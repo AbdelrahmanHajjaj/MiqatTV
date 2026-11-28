@@ -55,6 +55,13 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.equal(item('lg','adhan.quiet-input').route,'tv-step');
   assert.equal(data.commands.includes('adhan.quiet-input'),false);
   assert.equal(item('lg','appearance.theme').options.some(x=>x.value==='custom'),false);
+  for (const profile of ['android', 'lg']) {
+    for (const id of ['appearance.presets', 'appearance.advanced', 'appearance.apply']) {
+      assert.equal(item(profile, id).available, false);
+    }
+    assert.equal(item(profile, 'appearance.theme').available, true);
+    assert.equal(item(profile, 'appearance.background').available, true);
+  }
 });
 test('generation is deterministic and never includes network addresses or audio bytes',()=>{
   assert.deepEqual(data,generate());

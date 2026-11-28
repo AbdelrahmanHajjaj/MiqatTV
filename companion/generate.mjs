@@ -131,7 +131,7 @@ export function generate(platforms = ['android','lg']) {
     const gapPath = platform === 'android' ? 'platforms/android-tv/src/androidTest/assets/' : 'platforms/webos/';
     const gaps = read(gapPath + 'ui-gaps.json'), choiceGaps = read(gapPath + 'ui-choice-gaps.json');
     const unsupported = new Set(gaps.map(x=>x.id));
-    const localAppearance = id => platform === 'android' && ['appearance.apply', 'appearance.presets'].includes(id);
+    const localAppearance = id => platform === 'android' && ['appearance.advanced', 'appearance.apply', 'appearance.presets'].includes(id);
     // These Android features exist behind Home or a combined control, despite missing catalog shortcuts.
     if (platform === 'android') ['prayer.today','reminders.per-prayer','device.apps','tests.prayer','radio.play','radio.stop'].forEach(id=>unsupported.delete(id));
     const entries = all.map(c=>{
