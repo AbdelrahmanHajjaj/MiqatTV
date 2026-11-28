@@ -285,7 +285,7 @@ public final class PhonePlayback extends Service {
         if (testing) return PhoneAlarms.text(this, "phone_test_adhan");
         if (preview) return PhoneAlarms.text(this, "phone_preview");
         boolean ar = PhoneAlarms.arabic(this);
-        return settings.data.prayerName(prayerIndex, ar)
+        return settings.prayerName(prayerIndex, prayerTime, ar)
                 + " \u00b7 "
                 + PhoneTime.at(settings, prayerTime, ar);
     }
@@ -439,7 +439,7 @@ public final class PhonePlayback extends Service {
                         .setAcceptsDelayedFocusGain(false)
                         .setOnAudioFocusChangeListener(change -> {
                             if (token == generation
-                                    && !paused
+                                    && preview && !paused
                                     && change != AudioManager.AUDIOFOCUS_GAIN) stopSelf();
                         })
                         .build();

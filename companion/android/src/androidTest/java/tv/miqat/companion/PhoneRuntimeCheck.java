@@ -2,6 +2,9 @@ package tv.miqat.companion;
 
 import android.app.*;
 import android.content.*;
+import android.media.*;
+import android.media.session.MediaController;
+import android.media.session.MediaSession;
 import android.os.SystemClock;
 
 import tv.miqat.core.ReminderEvent;
@@ -14,6 +17,45 @@ import java.util.function.BooleanSupplier;
  * muted.
  */
 final class PhoneRuntimeCheck {
+    static void focus(Instrumentation test) throws Exception {
+        Context context = test.getTargetContext();
+        PhoneStore original = PhoneStore.read(context);
+        AudioManager audio = context.getSystemService(AudioManager.class);
+        AudioFocusRequest competingMedia = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setOnAudioFocusChangeListener(change -> {})
+                .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
+                .build();
+        try {
+            original.changed(Map.of("reminders.enabled", "true", "prayer.location-ready", "true",
+                    "reminders.volume", "0", "reminders.alarm-mode", "false", "reminders.full-screen", "false",
+                    "quiet.enabled", "false", "call.fajr.enabled", "true", "call.fajr.mode", "adhan",
+                    "call.fajr.weekdays", "127", "call.fajr.default-audio", "true")).save(context);
+            test.runOnMainSync(() -> context.startForegroundService(
+                    PhonePlayback.intent(context, 0, "almalki", false, "focus-fixture")));
+            await(test, PhonePlayback::outputStarted, 10_000, "Scheduled Adhan did not start");
+            Notification notice = Arrays.stream(context.getSystemService(NotificationManager.class).getActiveNotifications())
+                    .map(item -> item.getNotification())
+                    .filter(item -> (item.flags & Notification.FLAG_FOREGROUND_SERVICE) != 0)
+                    .findFirst().orElseThrow();
+            MediaSession.Token token = notice.extras.getParcelable(Notification.EXTRA_MEDIA_SESSION);
+            MediaController controller = new MediaController(context, token);
+            long before = controller.getPlaybackState().getPosition();
+            test.runOnMainSync(() -> CompanionCheck.check(audio.requestAudioFocus(competingMedia)
+                    == AudioManager.AUDIOFOCUS_REQUEST_GRANTED, "Competing media did not gain focus"));
+            SystemClock.sleep(1_500);
+            test.waitForIdleSync();
+            CompanionCheck.check(PhonePlayback.outputStarted() && PhonePlayback.currentId().equals("focus-fixture")
+                    && controller.getPlaybackState().getPosition() > before, "Adhan stopped advancing under media focus");
+            notice.deleteIntent.send();
+            await(test, () -> !PhonePlayback.playing(), 5000, "Dismissing Adhan did not stop it");
+        } finally {
+            audio.abandonAudioFocusRequest(competingMedia);
+            PhonePlayback.stop(context);
+            original.save(context);
+            PhoneAlarms.rebuild(context);
+        }
+    }
+
     static void denied(Instrumentation test) throws Exception {
         Context c = test.getTargetContext();
         PhoneStore original = PhoneStore.read(c);

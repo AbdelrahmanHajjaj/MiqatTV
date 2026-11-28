@@ -73,7 +73,14 @@ final class PhoneControlCheck {
                 a.phoneUi.open("default-audio");
                 a.phoneUi.save("reminders.volume", "70");
                 a.body.findViewWithTag("phone.reminders.volume.minus").performClick();
-                a.phoneUi.open("calculation");
+                a.phoneUi.open("offsets");
+                for (String prayer : PhoneStore.PRAYERS) {
+                    String id = prayer.equals("sunrise") ? "prayer.sunrise-offset" : "call." + prayer + ".offset";
+                    PhoneUiCheck.check(a.body.findViewWithTag("phone." + id + ".plus") != null,
+                            "Missing shared adjustment for " + prayer);
+                }
+                a.body.findViewWithTag("phone.call.fajr.offset.minus").performClick();
+                verify(a, "call.fajr.offset", 0);
                 a.phoneUi.save("prayer.sunrise-offset", "0");
                 a.body.findViewWithTag("phone.prayer.sunrise-offset.plus").performClick();
                 verify(a, "reminders.volume", 65);
@@ -82,6 +89,8 @@ final class PhoneControlCheck {
                 verify(a, "call.fajr.before", 9);
                 PhoneUiCheck.check(a.getWindow().getDecorView().findViewWithTag("phone.prayer.sunrise-offset.save") == null,
                         "Step controls still require Done");
+                a.phoneUi.open("fajr");
+                preview(a, "call.fajr.offset", 0, 0);
                 a.phoneUi.open("appearance");
                 a.phoneUi.save("display.clock", "24");
                 a.phoneUi.save("appearance.theme", "dusk");

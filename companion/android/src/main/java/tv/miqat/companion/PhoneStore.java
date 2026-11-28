@@ -228,6 +228,33 @@ final class PhoneStore {
         return null;
     }
 
+    int weekdayAt(int position) {
+        return (number("prayer.week-start") - 1 + position) % 7;
+    }
+
+    String prayerName(int prayer, double stamp, boolean ar) {
+        if (prayer == 2) {
+            Calendar date = new GregorianCalendar(zone());
+            date.setTimeInMillis((long) stamp);
+            if (date.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY) return data.text("jumuah", ar);
+        }
+        return data.prayerName(prayer, ar);
+    }
+
+    String locationLabel(Locale locale, boolean ar) throws Exception {
+        String id = value("prayer.location");
+        if (id.equals("custom")) return data.text("phone_custom_location", ar);
+        if (id.equals("detected")) return data.text("phone_current_location", ar);
+        boolean detected = id.startsWith("detected:");
+        JSONObject city = data.city(detected ? id.substring(9) : id);
+        String name = city.getString(ar ? "ar" : "en");
+        // shortcut: catalog centers estimate city membership until offline boundaries are available.
+        if (detected && tv.miqat.core.LocationRules.INSTANCE.distanceKm(
+                latitude, longitude, city.getDouble("lat"), city.getDouble("lng")) > 5)
+            return String.format(locale, data.text("phone_near_city", ar), name);
+        return name;
+    }
+
     PhoneSchedule.Day day(long now, int offset) {
         com.batoulapps.adhan.HighLatitudeRule high =
                 value("prayer.high-latitude").equals("middle")

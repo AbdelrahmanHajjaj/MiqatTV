@@ -146,15 +146,7 @@ final class PhoneUi {
     }
 
     String location() throws Exception {
-        String id = settings.value("prayer.location");
-        if (id.equals("custom")) return a.t("phone_custom_location");
-        if (id.equals("detected")) return a.t("phone_current_location");
-        return id.startsWith("detected:")
-                ? String.format(
-                        locale(),
-                        a.t("phone_near_city"),
-                        a.catalog.label(data.city(id.substring(9)), a.ar))
-                : a.catalog.label(data.city(id), a.ar);
+        return settings.locationLabel(locale(), a.ar);
     }
 
     void resetNavigation() {
@@ -199,7 +191,7 @@ final class PhoneUi {
         if (a.section.isEmpty()) {
             LinearLayout group = a.views.navigationGroup(a.body);
             for (String section :
-                    new String[] {"calculation", "audio", "fasting", "appearance", "permissions"})
+                    new String[] {"calculation", "offsets", "audio", "fasting", "appearance", "permissions"})
                 a.views
                         .navigationRow(
                                 group,
@@ -257,6 +249,13 @@ final class PhoneUi {
         }
         if (a.section.equals("fasting")) {
             fasting();
+            return;
+        }
+        if (a.section.equals("offsets")) {
+            for (int i = 0; i < PhoneStore.PRAYERS.length; i++) {
+                String id = i == 1 ? "prayer.sunrise-offset" : "call." + PhoneStore.PRAYERS[i] + ".offset";
+                control(data.controls.get(id), data.prayerName(i, a.ar));
+            }
             return;
         }
         if (a.section.equals("calculation")) locationUi.locationEditor();
@@ -498,6 +497,8 @@ final class PhoneUi {
     }
 
     String value(String id, String value) throws Exception {
+        if (id.equals("prayer.week-start"))
+            return new java.text.DateFormatSymbols(locale()).getWeekdays()[Integer.parseInt(value)];
         if (id.endsWith(".mode") || id.endsWith(".high-latitude") || value.equals("inherit"))
             return a.t("phone_" + value);
         if (id.equals("display.digits") && value.equals("auto")) return a.t("phone_auto");
@@ -532,7 +533,10 @@ final class PhoneUi {
             if (mask == 0) return a.t("phone_no_days");
             java.util.List<String> names = new ArrayList<>();
             String[] weekdays = new java.text.DateFormatSymbols(locale()).getShortWeekdays();
-            for (int i = 0; i < 7; i++) if ((mask & (1 << i)) != 0) names.add(weekdays[i + 1]);
+            for (int i = 0; i < 7; i++) {
+                int day = settings.weekdayAt(i);
+                if ((mask & (1 << day)) != 0) names.add(weekdays[day + 1]);
+            }
             return android.text.TextUtils.join(" · ", names);
         }
         if (id.endsWith(".voice")) return data.voiceName(value, a.ar);
@@ -546,8 +550,11 @@ final class PhoneUi {
     }
 
     void control(JSONObject c) throws Exception {
+        control(c, a.t(c.getString("label")));
+    }
+
+    private void control(JSONObject c, String label) throws Exception {
         String id = c.getString("id"),
-                label = a.t(c.getString("label")),
                 saved = settings.value(id);
         if (id.equals("prayer.background-location")) {
             locationUi.background.control(a.body);
@@ -653,7 +660,7 @@ final class PhoneUi {
                 TextView preview = a.views.text("", 13, a.accent);
                 preview.setTag("phone." + id + ".preview");
                 labels.addView(preview);
-                if (id.equals("prayer.sunrise-offset")) refreshPrayerTimePreviews(id);
+                if (a.section.equals("offsets")) refreshPrayerTimePreviews(id);
             }
             number(row, spec, saved, label);
             if (id.startsWith("call.")
@@ -750,7 +757,7 @@ final class PhoneUi {
         int mask = Integer.parseInt(saved);
         String[] names = new java.text.DateFormatSymbols(locale()).getWeekdays();
         for (int n = 0; n < 7; n++) {
-            final int day = (n + 1) % 7;
+            final int day = settings.weekdayAt(n);
             boolean on = (mask & (1 << day)) != 0;
             String name = names[day + 1];
             Button button =

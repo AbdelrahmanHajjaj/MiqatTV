@@ -1,5 +1,5 @@
 {
-  "version": 10,
+  "version": 11,
   "defaultCity": "cairo",
   "defaultFajrVoice": "chebae_fajr",
   "actions": [
@@ -30,10 +30,11 @@
     {"id":"fasting.white-days","section":"fasting","kind":"toggle","label":"phone_fasting_white_days","default":"false","since":8},
     {"id":"fasting.monday-thursday","section":"fasting","kind":"toggle","label":"phone_fasting_monday_thursday","default":"false","since":8},
     {"id":"prayer.method","section":"calculation","kind":"choice","label":"phone_method","choices":"methods","default":"EGYPTIAN"},
+    {"id":"prayer.week-start","section":"calculation","kind":"choice","label":"phone_week_start","choices":["6","7","1","2"],"default":"7","since":11},
     {"id":"prayer.asr","section":"calculation","kind":"choice","label":"phone_asr","choices":["shafi","hanafi"],"default":"shafi"},
     {"id":"prayer.zone","section":"calculation","kind":"choice","label":"phone_zone","choices":"timezones","default":"system"},
     {"id":"prayer.high-latitude","section":"calculation","kind":"choice","label":"phone_high_latitude","choices":["middle","seventh","angle"],"default":"middle"},
-    {"id":"prayer.sunrise-offset","section":"calculation","kind":"number","label":"phone_sunrise_offset","minimum":-30,"maximum":30,"step":1,"default":"0"},
+    {"id":"prayer.sunrise-offset","section":"offsets","kind":"number","label":"phone_sunrise_offset","minimum":-30,"maximum":30,"step":1,"default":"0"},
     {"id":"prayer.hijri-offset","section":"calculation","kind":"number","label":"phone_hijri_offset","minimum":-2,"maximum":2,"step":1,"default":"0"},
     {"id":"reminders.enabled","section":"audio","kind":"toggle","label":"phone_alerts","default":"false"},
     {"id":"reminders.alarm-mode","section":"audio","kind":"toggle","label":"phone_alarm_sound","default":"false","since":7},

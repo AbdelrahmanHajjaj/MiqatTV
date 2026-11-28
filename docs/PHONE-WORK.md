@@ -1,5 +1,8 @@
 # Miqat phone app delivery ledger
 
+The 28 November Android feedback changes and remaining TV acceptance are tracked
+in [WORK.md](WORK.md).
+
 The Android APK is the feature baseline for the approved iPhone port. See the
 [iOS parity queue](IOS-WORK.md) for active work and Apple acceptance.
 The iPhone development target includes TV package downloads, local APK/IPK

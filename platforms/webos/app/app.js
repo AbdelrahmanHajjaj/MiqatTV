@@ -8,7 +8,7 @@
   var tv = typeof window.PalmServiceBridge !== 'undefined';
   var prefs = A.prefs(), startup = false, loaded = false, busy = false;
   var splashStarted = Date.now(), splashPending = true;
-  var pointerDown = false;
+  var pointerDown = false, sidebarKey = 0;
   var settingsConflict = false;
   var companionBridge = null, companionSession = '', companionUi = '', companionTimer = null;
   var companion = {supported: null, starting: false, phones: [], open: false}, pairingMessage = '';
@@ -565,7 +565,7 @@
           '<p class="prayer-time" data-next-time></p><div class="countdown" data-countdown></div></div></div>' +
           '<div class="home-clock courtyard"><div class="clock" data-clock></div><div class="muted header-hijri" data-hijri></div><div class="muted" data-gregorian></div></div>' + homeControls() +
           '<div class="home-prayers courtyard" data-prayers>' + prayers(now) + '</div><div class="home-actions courtyard"><p class="eyebrow">' +
-          t('تطبيقات التلفاز', 'TV apps') + '</p><div class="home-apps">' + D.apps.slice(0, 3).map(appTile).join('') + '</div><div class="home-links">' +
+          t('تطبيقات التلفاز', 'TV apps') + '</p><div class="home-apps">' + D.apps.slice(0, 6).map(appTile).join('') + '</div><div class="home-links">' +
           button('input', icon('input') + '<span>' + t('متابعة ', 'Watch ') + escape(inputName()) + '</span>') +
           button('apps', icon('folder') + '<span>' + t('كل التطبيقات', 'All apps') + ' · ' + digits(D.apps.length) + '</span>') +
           '</div></div></section>';
@@ -1323,7 +1323,10 @@
   });
   document.addEventListener('mousedown', function () { pointerDown = true; }, true);
   document.addEventListener('mouseup', function () { pointerDown = false; }, true);
-  window.addEventListener('blur', function () { pointerDown = false; });
+  window.addEventListener('blur', function () { pointerDown = false; sidebarKey = 0; });
+  document.addEventListener('keyup', function (event) {
+    if (event.keyCode === sidebarKey) { sidebarKey = 0; }
+  });
   screen.addEventListener('focus', function (event) {
     var id = Number(event.target.getAttribute('data-home-focus'));
     if (view === 'home' && id >= homeNavigation.FIRST_APP && id < homeNavigation.FIRST_APP + homeAppCount) { lastHomeApp = id; }
@@ -1368,7 +1371,7 @@
         if (appNodes[appTarget]) { focusControl(appNodes[appTarget]); }
         return;
       }
-      var target = homeNavigation.move(homeNodes.indexOf(current), homeAppCount, 0, Math.max(1, homeAppCount), lastHomeApp, dx, dy, !!homeNodes[homeNavigation.WATCH_INPUT]);
+      var target = homeNavigation.move(homeNodes.indexOf(current), homeAppCount, 0, Math.min(3, Math.max(1, homeAppCount)), lastHomeApp, dx, dy, !!homeNodes[homeNavigation.WATCH_INPUT]);
       if (homeNodes[target] && !homeNodes[target].disabled) { focusControl(homeNodes[target]); }
       return;
     }
@@ -1403,6 +1406,17 @@
       return;
     }
     var inlineKey = document.activeElement && document.activeElement.getAttribute('data-action');
+    if (view === 'settings' && inlineKey === 'section' && (key === 38 || key === 40)) {
+      if (!event.repeat && sidebarKey !== key) {
+        sidebarKey = key;
+        var nextSection = sections.indexOf(section) + (key === 40 ? 1 : -1);
+        if (nextSection < 0) { focusControl(screen.querySelector('[data-action=settings-back]')); }
+        else if (nextSection < sections.length) {
+          focusControl(screen.querySelector('[data-action=section][data-value=' + sections[nextSection] + ']'));
+        }
+      }
+      return;
+    }
     if (view === 'settings' && inlineKey && inlineControl(inlineKey) && (key === 37 || key === 39)) {
       changeInlineNumber(inlineKey, (key === 37) !== (prefs.lang === 'ar') ? -1 : 1); return;
     }

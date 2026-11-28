@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Android phone starts weeks on Saturday, with Friday, Sunday and Monday available in settings. Weekday alerts, overrides and the Hijri calendar follow the preference.
+- Adjust all six prayer times on one phone settings page. Friday timetables and alerts use Jumu’ah, and London leads the UK city list.
+- Scheduled Android phone Adhan keeps playing when another app requests audio focus.
+- Copy phone prayer calculation settings to a paired TV at any time. LG installation shows its current step, and LG Home shows six app shortcuts.
+- Android TV setup reviews apps to disable by category, confirms the selection, and shows how to uninstall eligible apps on the TV. Home defaults to six favourites when enough apps are installed.
+
 - Android self-updates show download progress and APK verification. The bundled changelog opens once after an upgrade and remains available under Settings → About Miqat.
 
 - Pair TV opens the QR scanner entry directly. Update a paired Android TV or LG TV from its phone controls using its saved installation connection.

@@ -1,5 +1,15 @@
 # Current work
 
+## Phone and TV feedback — 28 November 2026
+
+The signed Android TV update preserved the migrated favourites, remote mappings
+and common settings. The owner confirmed All apps navigation with the TV
+remote. Android cleanup reviews each category and points to the TV's uninstall
+confirmation for eligible apps. Finish the PR checks before preparing a release.
+
+A third-party tester will validate LG hardware after an update is released.
+LG discovery and pairing without a QR scan remain open.
+
 ## Android update experience
 
 Show download progress in the Android phone and TV self-updater. Show the

@@ -1,5 +1,38 @@
 # Validation evidence
 
+## Android phone and TV feedback — 28 November 2026
+
+Physical Android TV 11 ADB check read the installed versions and setup provider.
+Afnon 0.6.1 to Miqat 0.7.11 migration confirmed six ordered favourites, six
+remote mappings and matching city, language, Adhan, spoken-reminder and
+announcement settings by provider readback. The installed Miqat app resolves
+the system Home intent. Private snapshots are under ignored state. Physical
+remote input, other legacy preferences and LG setup acceptance remain open.
+
+Android TV APK size, build and lint passed. Native prayer/runtime and bilingual
+UI regressions passed on the API 37 phone-shaped emulator. The root regression
+suite ran 66 tests with one Bash-only skip. The website catalog, preview
+suite and build passed. The LG browser mock passed in both languages, and
+the latest sidebar repeat check passed against Edge. LG identity creation
+failed once and passed on rerun alongside the TLS and session fixtures.
+
+The API 37 phone fixture passed the shared numeric editors and showed
+scheduled Adhan advancing under competing media focus. Its notification
+dismissal intent stopped the service. The native phone-to-LG TLS fixture
+confirmed the phone city and Fajr offset on the TV settings readback and
+retained TV appearance. The full phone UI and runtime runs stopped at the
+emulator keyboard and background-presentation fixtures.
+
+The owner-approved, same-signed Android TV test update was installed in place.
+The installed APK matched the tested bytes. The default Home, six ordered
+favourites, six remote mappings and all five previously migrated settings
+matched the pre-install readback. Both Android release variants built and
+passed lint, persistent-signature and packaged-recording verification.
+On the physical Android TV, Home opened Miqat, Down reached the second
+favourites row, and All apps opened and restored its Home focus on Back.
+The owner confirmed OK and Back with the physical remote. A third party
+will test LG hardware after release.
+
 ## Android update progress and changelog
 
 The API 34 phone fixture passed measured download, unknown length, truncated

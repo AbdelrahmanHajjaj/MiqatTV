@@ -72,7 +72,7 @@ final class Tv {
 
     /**
      * Sets settings given as name, value, name, value…, in one shell: each ADB shell costs about a second on a TCL,
-     * while the inserts themselves are quick. True if the last one took.
+     * while the inserts themselves are quick.
      */
     boolean set(String... nameValue) throws IOException, InterruptedException {
         List<String> inserts = new ArrayList<>();
@@ -80,7 +80,9 @@ final class Tv {
             inserts.add("content insert --uri " + SETUP + "settings --bind name:s:" + nameValue[i]
                     + " --bind value:s:" + quote(nameValue[i + 1]));
         }
-        return adb.shell(String.join("; ", inserts)).ok();
+        Adb.Result result = adb.shell(String.join(" && ", inserts));
+        return result.ok() && !result.out.contains("Error while accessing provider")
+                && !result.out.contains("Exception");
     }
 
     /** An app's icon as PNG bytes, or null. */
@@ -93,11 +95,14 @@ final class Tv {
     // Cleanup
 
     Set<String> enabledPackages() throws IOException, InterruptedException {
+        Adb.Result result = adb.shell("pm list packages -e --user 0");
+        if (!result.ok()) throw new IOException("Could not read enabled TV apps");
         Set<String> out = new HashSet<>();
-        for (String line : adb.shell("pm list packages -e --user 0").out.split("\n")) {
+        for (String line : result.out.split("\n")) {
             line = line.trim();
             if (line.startsWith("package:")) out.add(line.substring(8));
         }
+        if (out.isEmpty()) throw new IOException("TV returned no enabled apps");
         return out;
     }
 

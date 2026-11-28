@@ -85,6 +85,11 @@ final class LgSetup {
     }
 
     void render(LinearLayout parent) {
+        boolean pairing = connected && message.equals("lg_launched");
+        int step = pairing ? 4 : connected ? 3
+                : a.networkBusy && "lg_connecting".equals(stage) ? 2 : 1;
+        String[] stages = {"lg_phase_prepare", "lg_phase_connect", "lg_phase_install", "pair"};
+        parent.addView(a.views.heading(String.format(a.t("lg_phase"), step, a.t(stages[step - 1]))));
         if (!connected) {
             a.tvSetup.lgGuide();
             EditText host = field(parent, a.t("lg_address"), address, false);
@@ -173,7 +178,7 @@ final class LgSetup {
                         a.t("pair"),
                         () -> {
                             close();
-                            a.navigate("pair");
+                            a.pairingUi.openAfterSetup();
                         });
         }
         forgetButton(parent, address);

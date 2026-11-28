@@ -124,9 +124,15 @@
     <string name="clean_lead">أوقف الإعلانات والتتبّع والتطبيقات التي لا تستخدمها. لا يُحذف شيء، ويمكنك إعادة تشغيلها كلها.</string>
     <string name="clean_loading">جارٍ فحص ما على التلفاز…</string>
     <string name="saving">جارٍ الحفظ على التلفاز…</string>
+    <string name="personal_save_failed">تعذّر تأكيد الحفظ. تحقّق من الاتصال بالتلفاز وحاول مجددًا.</string>
     <string name="clean_none">لا شيء للتنظيف: التلفاز نظيف بالفعل.</string>
     <string name="clean_offline">تعذّر تنزيل قائمة التنظيف. تحقّق من إنترنت الهاتف وحاول لاحقًا.</string>
+    <string name="clean_connection">تعذّر قراءة تطبيقات التلفاز. تحقّق من الاتصال بالتلفاز وحاول مجددًا.</string>
     <string name="clean_button">أوقف %1$s</string>
+    <string name="clean_step">الخطوة %1$d من %2$d</string>
+    <string name="clean_review">التطبيقات التي سيتم إيقافها</string>
+    <string name="clean_uninstall_title">إلغاء تثبيت تطبيق</string>
+    <string name="clean_uninstall_guide">على التلفاز، افتح «كل التطبيقات» واضغط مطولًا على OK فوق تطبيق لم تعد تستخدمه. إذا ظهر «إلغاء التثبيت»، فاختره وأكّد العملية على التلفاز.</string>
     <string name="clean_more">أظهر %1$s أخرى</string>
     <string name="clean_kept">يحتفظ به بعض المالكين</string>
     <string name="clean_earlier">%1$s ما زالت متوقفة من تنظيف سابق</string>

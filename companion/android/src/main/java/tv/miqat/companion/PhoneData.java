@@ -97,11 +97,11 @@ final class PhoneData {
         return catalog.label(catalog.data.optJSONObject("text").optJSONObject(key), ar);
     }
 
-    String prayerName(int prayer, boolean ar) throws Exception {
+    String prayerName(int prayer, boolean ar) {
         return catalog.data
-                .getJSONObject("prayerNames")
-                .getJSONArray(ar ? "ar" : "en")
-                .getString(prayer);
+                .optJSONObject("prayerNames")
+                .optJSONArray(ar ? "ar" : "en")
+                .optString(prayer);
     }
 
     JSONObject colors(String theme) throws Exception {

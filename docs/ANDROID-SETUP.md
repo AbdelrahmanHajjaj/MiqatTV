@@ -66,6 +66,11 @@ python -S -B tools/device.py restore
 
 Disable only apps the household has agreed to remove from use. Core services, the active Home, selected screensaver, input hardware, Wi-Fi-owning setup wizard and CVTE Home are protected. Each change is recorded before disabling it. Restore re-enables only recorded packages that were originally enabled, verifies the original Home, restores settings still owned by this setup, and leaves Miqat installed. Keep the backup after restore. A later user choice is preserved; inspect any skipped settings on the TV.
 
+In Miqat Phone, Android TV cleanup opens one app category at a time. Review
+the entire selection before choosing **Turn off**. You can skip cleanup.
+To remove an installed app, open **All apps** on the TV and hold **OK** on
+the app. If **Uninstall** is available, select it and confirm in Android.
+
 Miqat Phone writes the same recovery format into its private storage before setup. **Save recovery backup** exports `recovery.json` to the phone's chosen location. **Restore original TV setup** uses that record while connected. Keep an exported copy before clearing the app’s data. For PC recovery, put the exported file in a folder and pass that folder with `--backup-dir`; the device identity must match. The phone backup includes diagnostic snapshots inside the JSON.
 
 Old `state/disabled.log` files are not automatically imported: they do not identify a TV or its original Home. Review those records manually before restoring an older installation.

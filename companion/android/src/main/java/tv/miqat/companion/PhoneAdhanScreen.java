@@ -101,8 +101,8 @@ public final class PhoneAdhanScreen extends Activity {
                     content,
                     eventId != null && eventId.startsWith("phone:test:")
                             ? PhoneAlarms.text(this, "phone_test_adhan")
-                            : settings.data.prayerName(
-                                    getIntent().getIntExtra("prayer", 0), PhoneAlarms.arabic(this)),
+                            : settings.prayerName(getIntent().getIntExtra("prayer", 0),
+                                    System.currentTimeMillis(), PhoneAlarms.arabic(this)),
                     32,
                     accent);
             label(content, PhoneAlarms.text(this, "phone_swipe_stop"), 14, ink);

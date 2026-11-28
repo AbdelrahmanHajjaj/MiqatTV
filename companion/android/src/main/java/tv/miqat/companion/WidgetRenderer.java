@@ -233,7 +233,7 @@ final class WidgetRenderer {
         String prayer = data.text(settings.locationReady ? "phone_unavailable" : "phone_location_needed", ar);
         double fraction = 0;
         if (next != null) {
-            prayer = data.prayerName(next.getNext(), ar);
+            prayer = settings.prayerName(next.getNext(), next.getNextTime(), ar);
             view.setImageViewResource(R.id.widget_next_icon, prayerIcon(next.getNext()));
             view.setInt(R.id.widget_next_icon, "setColorFilter", accent);
             view.setTextViewText(R.id.widget_next_time, text(time.format(new Date((long) next.getNextTime()))));
@@ -317,7 +317,7 @@ final class WidgetRenderer {
                 R.id.widget_next_label,
                 next == null
                         ? data.text("phone_unavailable", ar)
-                        : data.prayerName(next.getNext(), ar));
+                        : settings.prayerName(next.getNext(), next.getNextTime(), ar));
         if (next != null) {
             view.setImageViewResource(R.id.widget_next_icon, prayerIcon(next.getNext()));
             view.setInt(R.id.widget_next_icon, "setColorFilter", accent);
@@ -325,7 +325,7 @@ final class WidgetRenderer {
         String fullTime=next == null ? "—" : text(time.format(new Date((long) next.getNextTime())));
         if (minimal) view.setContentDescription(R.id.widget_root,
                 data.text("phone_next", ar) + ", " + (next == null ? data.text("phone_unavailable", ar)
-                        : data.prayerName(next.getNext(), ar) + ", " + fullTime));
+                        : settings.prayerName(next.getNext(), next.getNextTime(), ar) + ", " + fullTime));
         if (minimal && width < 72 * Math.max(1f, context.getResources().getConfiguration().fontScale))
             time.applyPattern(settings.value("display.clock").equals("12") ? "h:mm" : "HH:mm");
         view.setTextViewText(
@@ -365,7 +365,8 @@ final class WidgetRenderer {
                 new RemoteViews(
                         context.getPackageName(),
                         strip ? R.layout.widget_prayer_cell : R.layout.widget_prayer_row);
-        prayer.setTextViewText(R.id.widget_prayer_name, data.prayerName(index, ar));
+        String name = settings.prayerName(index, day.start, ar);
+        prayer.setTextViewText(R.id.widget_prayer_name, name);
         prayer.setTextViewText(
                 R.id.widget_prayer_time, text(time.format(new Date((long) day.times[index]))));
         prayer.setImageViewResource(R.id.widget_prayer_icon, prayerIcon(index));
@@ -373,7 +374,7 @@ final class WidgetRenderer {
         if (strip) prayer.setImageViewResource(R.id.widget_prayer_highlight, R.drawable.widget_strip_highlight);
         prayer.setViewVisibility(R.id.widget_prayer_highlight, next ? View.VISIBLE : View.GONE);
         if (strip && next) prayer.setContentDescription(R.id.widget_prayer_name,
-                data.prayerName(index, ar) + ", " + data.text("phone_next", ar)
+                name + ", " + data.text("phone_next", ar)
                         + (day.start > now ? ", " + data.text("phone_tomorrow", ar) : ""));
         prayer.setInt(R.id.widget_prayer_highlight, "setColorFilter", accent);
         prayer.setTextColor(R.id.widget_prayer_name, next ? accent : ink);
@@ -387,12 +388,7 @@ final class WidgetRenderer {
     }
 
     private String place() throws Exception {
-        String id = settings.value("prayer.location");
-        if (id.equals("custom")) return data.text("phone_custom_location", ar);
-        if (id.equals("detected")) return data.text("phone_current_location", ar);
-        boolean near = id.startsWith("detected:");
-        String name = data.city(near ? id.substring(9) : id).getString(ar ? "ar" : "en");
-        return near ? String.format(locale, data.text("phone_near_city", ar), name) : name;
+        return settings.locationLabel(locale, ar);
     }
 
     private int prayerIcon(int prayer) {

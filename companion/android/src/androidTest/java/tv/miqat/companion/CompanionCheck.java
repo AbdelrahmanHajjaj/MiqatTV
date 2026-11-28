@@ -23,7 +23,7 @@ public final class CompanionCheck extends Instrumentation {
     String presentation = "";
     String backgroundSuite = "";
     boolean calendarReturn, phoneControls, phoneDialog, phoneTests, phoneLibrary, phoneAudioRoute, setupLocation, widgetSmall;
-    boolean mapNetwork, phoneFasting;
+    boolean mapNetwork, phoneFasting, phoneFocus;
     boolean updateInstall;
     String radio = "";
     boolean journey,
@@ -73,6 +73,7 @@ public final class CompanionCheck extends Instrumentation {
         phoneDenied = suite.equals("phone-denied");
         phoneUi = suite.equals("phone-ui");
         phoneRuntime = suite.equals("phone-runtime");
+        phoneFocus = suite.equals("phone-focus");
         lgInstall = suite.equals("lg-install");
         lan = suite.equals("lan");
         lg = suite.equals("live-lg");
@@ -144,6 +145,12 @@ public final class CompanionCheck extends Instrumentation {
             if (phoneControls) {
                 PhoneControlCheck.run(this);
                 result.putString("stream", "PASS: immediate numeric changes survive switching controls and pages\n");
+                finish(-1, result);
+                return;
+            }
+            if (phoneFocus) {
+                PhoneRuntimeCheck.focus(this);
+                result.putString("stream", "PASS: scheduled Adhan survives competing media focus and stops on dismissal\n");
                 finish(-1, result);
                 return;
             }
