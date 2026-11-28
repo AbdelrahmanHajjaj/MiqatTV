@@ -1,5 +1,14 @@
 # Validation evidence
 
+## Android TV Settings arrow repeat
+
+The native regression reproduced a held Down skipping Home & appearance.
+One press now advances one sidebar section in both directions. The bilingual
+native UI suite passed, along with debug and release builds and lint. The
+signed in-place update matched the verified APK and retained the TV settings
+readback. A capture from the physical Android TV shows Home & appearance open
+with focus inside its controls.
+
 ## Android phone and TV feedback — 28 November 2026
 
 Physical Android TV 11 ADB check read the installed versions and setup provider.

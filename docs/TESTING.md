@@ -81,6 +81,8 @@ Navigation changes check grid/header edges, Home's top controls and All apps,
 and focus after closing a child page. Sizing/layout changes check 80–150% in 10%
 steps, focused-row visibility, joined Arabic, clipping, Home/mihrab separation and
 unscaled video. Keep pointer behavior working where the shell supports it.
+The Android TV UI contract check sends held Up and Down from the sections
+adjacent to Home & appearance and verifies the section keeps focus as the key repeats.
 
 Android's [instrumentation guide](ANDROID-TV.md#native-runtime-check)
 documents the existing `prayer`, `ui`, `size`, `size-windows`, `online` and
