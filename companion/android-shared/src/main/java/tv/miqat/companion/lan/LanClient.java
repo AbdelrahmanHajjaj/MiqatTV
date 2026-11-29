@@ -89,7 +89,8 @@ public final class LanClient {
                 try{return Pairing.equal(endpoint.pin,Pairing.sha256(session.getPeerCertificates()[0].getEncoded()));}catch(Exception e){return false;}
             });
             connection.setInstanceFollowRedirects(false);connection.setUseCaches(false);
-            connection.setConnectTimeout(config.timeoutMillis);connection.setReadTimeout(config.timeoutMillis);
+            connection.setConnectTimeout(config.timeoutMillis);
+            connection.setReadTimeout(file==null?config.timeoutMillis:Http.RECORDING_TIMEOUT_MILLIS);
             connection.setRequestMethod(method);connection.setRequestProperty("Accept","application/json");
             connection.setRequestProperty("Connection","close");
             if(credential!=null) {

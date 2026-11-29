@@ -135,16 +135,20 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
         guard endpoint.valid else { throw TVConnectionError.invalid }
         self.endpoint = endpoint
         super.init()
+        session = makeSession(timeout: Double(TVProtocol.current.timeoutMillis) / 1000)
+    }
+
+    private func makeSession(timeout: TimeInterval) -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.tlsMinimumSupportedProtocolVersion = .TLSv12
-        config.timeoutIntervalForRequest = Double(TVProtocol.current.timeoutMillis) / 1000
-        config.timeoutIntervalForResource = config.timeoutIntervalForRequest
+        config.timeoutIntervalForRequest = timeout
+        config.timeoutIntervalForResource = timeout
         config.urlCache = nil
         config.httpCookieStorage = nil
         config.httpShouldSetCookies = false
         config.urlCredentialStorage = nil
         config.connectionProxyDictionary = [:]
-        session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
+        return URLSession(configuration: config, delegate: self, delegateQueue: nil)
     }
 
     @MainActor func close() {
@@ -194,7 +198,9 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
             request.httpBody = bytes
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        let (bytes, response) = try await session.bytes(for: request)
+        let connection = recording == nil ? session : makeSession(timeout: 60)
+        defer { if connection !== session { connection.invalidateAndCancel() } }
+        let (bytes, response) = try await connection.bytes(for: request)
         if path == "remote", body == nil, (response as? HTTPURLResponse)?.statusCode == 404 {
             throw TVConnectionError.remoteUnavailable
         }

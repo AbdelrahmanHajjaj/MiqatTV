@@ -76,8 +76,9 @@ Android TV can advertise custom Adhan sync. The paired TLS connection accepts
 one fixed-length audio upload to either the general or Fajr slot. The receiver
 authorizes the phone before reading the body, validates the bounded private
 file, and replaces the slot only after validation and a foreground ownership
-check. These uploads are separate from the settings patch and are never retried
-automatically after a connection error.
+check. The longer transfer deadline applies to audio bodies. These uploads
+are separate from the settings patch and are never retried automatically
+after a connection error.
 
 ## Compact QR schema 3 and theme rendering
 

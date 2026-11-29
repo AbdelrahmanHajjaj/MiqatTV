@@ -76,6 +76,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
             java.io.File staging=java.io.File.createTempFile("adhan-sync-", ".part", app.getCacheDir());
             try {
                 CustomAdhan.receive(staging,data,length);
+                if(Thread.currentThread().isInterrupted())throw new java.io.InterruptedIOException("Recording cancelled");
                 return onMain(()->{
                     if(!app.foreground || app.busy() || previous!=target.lastModified() || !voice.equals(Prefs.voice(app,fajr)))
                         return Json.object("status","busy");

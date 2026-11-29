@@ -13,6 +13,7 @@ import java.util.Map;
 /** One bounded request per TLS connection. Recording bytes are read only after pairing authorization. */
 public final class Http {
     public static final int MAX_RECORDING_BYTES = 20 * 1024 * 1024;
+    public static final int RECORDING_TIMEOUT_MILLIS = 60000;
     private Http() {}
     public static final class Request {
         public final String method,path,body;
