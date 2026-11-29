@@ -47,6 +47,7 @@ for (const { id } of voices) {
   writeFileSync(join(destination, 'Adhan', id + '.mp3'), bytes);
 }
 copyFileSync(join(root, 'LICENSE'), join(destination, 'Notices/Miqat.txt'));
+copyFileSync(join(root, 'docs/CLEANYOURTV-LICENSE.txt'), join(destination, 'Notices/CleanYourTV-MIT.txt'));
 cpSync(join(root, 'shared/core/assets/licenses/kotlin'), join(destination, 'Notices/Kotlin'), { recursive: true });
 copyFileSync(join(here, 'node_modules/adhan/LICENSE'), join(destination, 'Notices/Adhan.txt'));
 copyFileSync(join(here, 'node_modules/adhan/lib/bundles/adhan.umd.js'), join(destination, 'adhan.js'));

@@ -13,6 +13,7 @@
 
 - Re-running Android TV setup keeps custom prayer calculations and favourites when those choices are unchanged.
 - Android TV cleanup shows readable app names and marks recommended choices. Package IDs are available in Package details.
+- Android TV cleanup draws on newer community lists, protects more system packages, and leaves conflicting recommendations unselected.
 - Your TVs shows a reversible demo switch in Development phone builds. Phone Settings groups prayer, app, and support controls with distinct icons.
 
 - Android TV Home & appearance starts with a Presets carousel. Open Customize to preview Theme and Background independently, then choose Apply theme. Carousel cards now fill the row at either end. The Home layout section saves changes immediately.

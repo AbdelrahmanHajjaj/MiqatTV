@@ -16,7 +16,9 @@ class GuardTest(unittest.TestCase):
     def test_core_packages_cannot_be_disabled(self):
         for package in ("android", "com.android.systemui", "com.android.ext.services",
                         "com.google.android.modulemetadata", "com.android.providers.media",
-                        "com.android.vending", "tv.miqat.home"):
+                        "com.android.vending", "tv.miqat.home", "android.ext.shared",
+                        "com.google.android.sdksandbox", "com.android.location.fused",
+                        "com.cltv.mal", "com.mediatek.tv.service", "com.mediatek.backgrounddetection", "com.vt.factory"):
             with self.subTest(package=package), self.assertRaises(ValueError):
                 device.validate_disable(package)
 
@@ -154,12 +156,14 @@ class RecoveryTest(unittest.TestCase):
         self.assertEqual(self.adb.settings[enabled], "1")
 
     def test_ios_cleanup_backup_reenables_only_recorded_disabled_apps(self):
+        previously_allowed = "com.mediatek.tv.service"
         self.ios_backup(homeChanged=False, remoteAdded=False, enabledBySetup=False,
-                        disabledBySetup=["com.example.optional"])
+                        disabledBySetup=["com.example.optional", previously_allowed])
         self.adb.enabled.remove("com.example.optional")
-        self.adb.disabled.add("com.example.optional")
+        self.adb.disabled.update(("com.example.optional", previously_allowed))
         self.tv.restore()
         self.assertIn("com.example.optional", self.adb.enabled)
+        self.assertIn(previously_allowed, self.adb.enabled)
         self.assertIn("com.example.alreadyoff", self.adb.disabled)
 
     def test_ios_backup_wrong_tv_or_unsafe_input_changes_nothing(self):

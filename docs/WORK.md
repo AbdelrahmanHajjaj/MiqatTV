@@ -1,5 +1,11 @@
 # Current work
 
+## Android TV cleanup catalog
+
+The catalog includes newer CleanYourTV lists and device variants. Miqat
+protects additional system packages and uses keep-enabled evidence during
+review. New model and firmware combinations still need live acceptance.
+
 ## Shared UI and Adhan volume
 
 All 104 base controls are bound or explicitly unavailable on each platform.

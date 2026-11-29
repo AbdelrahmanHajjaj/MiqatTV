@@ -141,8 +141,8 @@ Miqat checks each option after applying it. Once Miqat is the active Home,
 Review the selection before turning apps off. Restore or export the saved
 setup to re-enable apps turned off by this iPhone. **Apps turned off earlier**
 uses the TV's cleanup history to show apps still off from another Miqat
-installer. **Turn these apps back on** restores those apps. The review also
-suggests previously cleaned apps that the TV has turned back on.
+installer. **Turn these apps back on** restores those apps. If the TV has
+turned an app back on, review it alongside the current recommendations.
 
 **Personalise Android TV** sets the TV's prayer city, language, Adhan,
 spoken reminders and ordered Home favourites before companion pairing.

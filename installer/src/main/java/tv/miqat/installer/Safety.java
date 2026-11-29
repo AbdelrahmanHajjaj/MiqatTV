@@ -6,10 +6,15 @@ final class Safety {
         return p != null && p.matches("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+");
     }
     static boolean protectedPackage(String p) {
-        return !packageName(p) || p.equals("tv.miqat.home")
-            || p.matches("com\\.android\\.(systemui|shell|phone|settings|tv\\.settings|vending|externalstorage|providers\\..*|inputmethod\\..*|networkstack.*)")
-            || p.matches("com\\.(google\\.)?android\\.(permissioncontroller|packageinstaller|ext\\.services|ext\\.shared|modulemetadata|overlay\\.modules.*|gms|gsf|inputmethod\\..*|tv\\.remote\\.service)")
-            || p.contains("bluetooth") || p.contains("inputmethod") || p.contains("networkstack");
+        if (!packageName(p)) return true;
+        String name = p.toLowerCase(java.util.Locale.ROOT);
+        return name.startsWith("tv.miqat.") || name.startsWith("com.cvte.")
+            || name.matches("android\\.ext\\.(services|shared)")
+            || name.matches("com\\.android\\.(systemui|shell|phone|settings|tv\\.settings|vending|externalstorage|location\\.fused|providers\\..*|inputmethod\\..*|networkstack.*)")
+            || name.matches("com\\.(google\\.)?android\\.(permissioncontroller|packageinstaller|ext\\.services|ext\\.shared|modulemetadata|sdksandbox|overlay\\.modules.*|gms|gsf|inputmethod\\..*|tv\\.remote\\.service)")
+            || name.matches("com\\.(cltv\\.mal|mediatek\\.(tis|tv\\.service|tv\\.agent|backgrounddetection))")
+            || name.contains("bluetooth") || name.contains("inputmethod") || name.contains("networkstack")
+            || name.contains("factory") || name.contains("hkcfac");
     }
     static boolean home(String value) {
         if (value == null || !value.matches("[A-Za-z_][\\w.]*/[\\w.$]+")) return false;

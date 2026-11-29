@@ -335,10 +335,11 @@ final class Personalise {
                 List<Setup.Bloat> offered = new ArrayList<>();
                 for (Setup.Bloat b : catalogue) {
                     // Never the apps just chosen as favourites or for a button.
-                    if (enabled.contains(b.pkg) && !favourites.contains(b.pkg) && !keys.containsValue(b.pkg)) offered.add(b);
+                    if (enabled.contains(b.pkg) && cleanupCandidate(b.pkg)) offered.add(b);
                 }
-                // Turned off before and on again since (a firmware update, say): offered again, ticked.
+                // Firmware can re-enable an app. Offer it again for review.
                 for (String p : earlier.backOn) {
+                    if (!cleanupCandidate(p)) continue;
                     boolean listed = false;
                     for (Setup.Bloat b : offered) listed |= b.pkg.equals(p);
                     if (!listed) offered.add(new Setup.Bloat(p, 0, 0, "background", ""));
@@ -351,6 +352,10 @@ final class Personalise {
         });
     }
 
+    private boolean cleanupCandidate(String pkg) {
+        return !Safety.protectedPackage(pkg) && !favourites.contains(pkg) && !keys.containsValue(pkg);
+    }
+
     private static final String[] KINDS = {"tracking", "ads", "demo", "launcher", "apps", "background"};
     private static final int[] KIND_NAMES = {R.string.kind_tracking, R.string.kind_ads, R.string.kind_demo,
             R.string.kind_launcher, R.string.kind_apps, R.string.kind_background};
@@ -358,7 +363,7 @@ final class Personalise {
     private void showClean(List<Setup.Bloat> offered, Tv.Cleaned earlier, int emptyMessage) {
         a.frame(MainActivity.PERSONAL, Hero.Mode.CLEAN, a.getString(R.string.clean_title), a.getString(R.string.clean_lead));
         List<String> chosen = new ArrayList<>();
-        for (Setup.Bloat b : offered) if (b.suggested() || earlier.backOn.contains(b.pkg)) chosen.add(b.pkg);
+        for (Setup.Bloat b : offered) if (b.suggested()) chosen.add(b.pkg);
 
         if (!earlier.off.isEmpty()) {
             // Still off from an earlier cleanup: checked, with the way back.

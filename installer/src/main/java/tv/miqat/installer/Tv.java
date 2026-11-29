@@ -138,7 +138,7 @@ final class Tv {
         if (!enabledPackages().contains(pkg)) return true;
         if (recovery == null) throw new IOException("Create the phone backup first");
         requireHome();
-        if (pkg.equals(home().split("/")[0]) || pkg.startsWith("com.cvte.tv.launcher")) return false;
+        if (pkg.equals(home().split("/")[0])) return false;
         String dreams = adb.shell("settings get secure screensaver_components").out;
         if (dreams.contains(pkg + "/")) return false;
         if (pkg.equals("com.google.android.tungsten.setupwraith")) {
