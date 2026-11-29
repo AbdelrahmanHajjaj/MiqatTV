@@ -589,6 +589,7 @@ public abstract class MainActivity extends Activity {
                 if (release != null) post(g, () -> installPhase(R.string.t_download, 0));
                 File apk=localApk!=null?localApk:release.download(getCacheDir(),(done,total)->post(g,()->{
                     installPhase(R.string.t_download, (float) done / total);
+                    timeline.progress(0, (int) (done * 100 / total));
                     timeline.note(0, getString(R.string.mb_of, mb(done), mb(total)));
                     if (done == total) installPhase(R.string.install_check_package, -1);
                 }));
@@ -646,6 +647,7 @@ public abstract class MainActivity extends Activity {
         long size = apk.length();
         String result = a.install(apk, f -> post(g, () -> {
             installPhase(R.string.t_send, f);
+            timeline.progress(1, Math.round(f * 100));
             timeline.note(1, getString(R.string.mb_of, mb((long) (f * size)), mb(size)));
             if (f >= 1) installPhase(R.string.install_wait_tv, -1);
         }));

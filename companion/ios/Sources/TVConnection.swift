@@ -130,6 +130,7 @@ enum TVKeychain {
 final class TVConnection: NSObject, URLSessionTaskDelegate {
     private let endpoint: TVEndpoint
     private var session: URLSession?
+    @MainActor private var recordingProgress: [ObjectIdentifier: (Int) -> Void] = [:]
 
     @MainActor init(_ endpoint: TVEndpoint) throws {
         guard endpoint.valid else { throw TVConnectionError.invalid }
@@ -167,7 +168,8 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
     }
 
     @MainActor func request<Result: Decodable>(_ path: String, as: Result.Type, body: [String: Any]? = nil,
-                                    credential: String? = nil, recording: URL? = nil) async throws -> Result {
+                                    credential: String? = nil, recording: URL? = nil,
+                                    progress: ((Int) -> Void)? = nil) async throws -> Result {
         let audioPath = path == "adhan-default" || path == "adhan-fajr"
         guard let session,
               recording == nil ? ["pair", "pair-status", "pair-complete", "info", "remote", "command", "settings"].contains(path)
@@ -199,7 +201,14 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         let connection = recording == nil ? session : makeSession(timeout: 60)
-        defer { if connection !== session { connection.invalidateAndCancel() } }
+        let connectionID = ObjectIdentifier(connection)
+        if recording != nil { recordingProgress[connectionID] = progress }
+        defer {
+            if connection !== session {
+                recordingProgress.removeValue(forKey: connectionID)
+                connection.invalidateAndCancel()
+            }
+        }
         let (bytes, response) = try await connection.bytes(for: request)
         if path == "remote", body == nil, (response as? HTTPURLResponse)?.statusCode == 404 {
             throw TVConnectionError.remoteUnavailable
@@ -214,6 +223,14 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
             result.append(byte)
         }
         return try JSONDecoder().decode(Result.self, from: result)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
+                    totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+        guard totalBytesExpectedToSend > 0 else { return }
+        let percent = Int(min(totalBytesSent, totalBytesExpectedToSend) * 100 / totalBytesExpectedToSend)
+        let connectionID = ObjectIdentifier(session)
+        Task { @MainActor [weak self] in self?.recordingProgress[connectionID]?(percent) }
     }
 
     func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,

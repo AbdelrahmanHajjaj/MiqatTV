@@ -721,7 +721,7 @@ public final class MainActivity extends Activity {
             views.disableContent(body);
             if (editorActions) views.disableContent(shell);
             if (page.equals("lg-setup") && lgSetup != null) lgSetup.progress(shell);
-            else {
+            else if (!(page.equals("settings") && section.equals("sync"))) {
                 ProgressBar progress =
                         new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
                 progress.setIndeterminate(views.motionEnabled());

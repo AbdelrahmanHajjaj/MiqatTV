@@ -32,7 +32,7 @@ final class LanCheck {
         throw new AssertionError("Accepted invalid input");
     }
 
-    static void run(android.app.Instrumentation test) throws Exception {
+    static void run(android.app.Instrumentation test, boolean capture) throws Exception {
         Context context = test.getTargetContext();
         LanConfig config = new LanConfig(context);
         for (String text :
@@ -81,8 +81,11 @@ final class LanCheck {
                         config.maxPhones);
         java.util.concurrent.CountDownLatch
                 remoteStarted = new java.util.concurrent.CountDownLatch(1),
-                remoteRelease = new java.util.concurrent.CountDownLatch(1);
+                remoteRelease = new java.util.concurrent.CountDownLatch(1),
+                syncStarted = new java.util.concurrent.CountDownLatch(1),
+                syncRelease = new java.util.concurrent.CountDownLatch(1);
         boolean[] delayRemote = {false};
+        java.util.concurrent.atomic.AtomicBoolean rejectSync = new java.util.concurrent.atomic.AtomicBoolean();
         int[] reads = {0}, writes = {0}, commands = {0};
         String[] setting = {"100"};
         boolean[] uncertain = {false}, dropAck = {false}, dropCommand = {false};
@@ -116,6 +119,10 @@ final class LanCheck {
 
                             public JSONObject read() throws Exception {
                                 reads[0]++;
+                                return snapshot();
+                            }
+
+                            private JSONObject snapshot() throws Exception {
                                 return new JSONObject()
                                         .put("values", Json.object("display.size", setting[0]))
                                         .put("controls", controls)
@@ -144,6 +151,12 @@ final class LanCheck {
 
                             public JSONObject apply(JSONObject expected, JSONObject changes)
                                     throws Exception {
+                                if (rejectSync.get()) {
+                                    syncStarted.countDown();
+                                    if (!syncRelease.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                                        throw new java.io.IOException("Sync fixture timed out");
+                                    return snapshot().put("status", "busy").put("conflicts", new org.json.JSONArray());
+                                }
                                 if (!Json.string(expected, "display.size").equals(setting[0]))
                                     return Json.object("status", "conflict");
                                 String next = Json.string(changes, "display.size");
@@ -153,7 +166,7 @@ final class LanCheck {
                                 if (uncertain[0])
                                     throw new java.io.IOException(
                                             "Fixture lost reply after applying");
-                                return Json.object("status", "saved");
+                                return snapshot().put("status", "saved").put("conflicts", new org.json.JSONArray());
                             }
                         });
         String url = "https://127.0.0.1:" + config.port;
@@ -464,6 +477,7 @@ final class LanCheck {
                 if (uiFailure[0] != null) throw new AssertionError(uiFailure[0]);
                 remoteRelease.countDown();
                 LiveUiCheck.untilUi(test, () -> !activity.remoteUi.remoteLoading);
+                checkSyncTimeline(test, activity, setting, uncertain, rejectSync, syncStarted, syncRelease, capture);
                 test.runOnMainSync(() -> activity.tvListUi.forgetTv(activity.real()));
                 LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.lanTvs.isEmpty());
                 check(fixture.store.read().isEmpty());
@@ -475,6 +489,72 @@ final class LanCheck {
             pairing.revoke(pending.id);
             check(!adapter.connect());
         }
+    }
+
+    private static void checkSyncTimeline(android.app.Instrumentation test, MainActivity activity,
+            String[] setting, boolean[] uncertain, java.util.concurrent.atomic.AtomicBoolean rejectSync,
+            java.util.concurrent.CountDownLatch started, java.util.concurrent.CountDownLatch release,
+            boolean capture) throws Exception {
+        PhoneStore original = PhoneStore.read(activity);
+        String key = "sync-categories-" + activity.real().key;
+        java.util.Set<String> saved = activity.prefs().getStringSet(key, null);
+        try {
+            setting[0] = "100";
+            uncertain[0] = false;
+            original.changed(java.util.Map.of("display.size", "110")).save(activity);
+            activity.prefs().edit().putStringSet(key, java.util.Set.of("display", "location")).commit();
+            PhoneUiCheck.on(test, () -> {
+                activity.page = "settings";
+                activity.section = "sync";
+                activity.render();
+                android.view.View option = activity.body.findViewWithTag("tv.sync.display");
+                check(option.getPaddingStart() >= activity.views.dp(16)
+                        && option.getPaddingEnd() >= activity.views.dp(16));
+            });
+            PhoneUiCheck.capture(test, activity, "sync-selection", capture);
+            rejectSync.set(true);
+            LiveUiCheck.click(test, activity, "tv.sync.now");
+            check(started.await(4, java.util.concurrent.TimeUnit.SECONDS));
+            LiveUiCheck.untilUi(test, () -> hasSyncNote(activity.body, activity.t("tv_sync_writing")));
+            PhoneUiCheck.on(test, () -> {
+                android.widget.TextView percent = activity.body.findViewWithTag("tv.sync.percent");
+                check(!percent.getText().toString().equals(activity.phoneUi.digits("100%")));
+                android.view.View title = activity.body.findViewWithTag("tv.sync.progress-title");
+                PhoneUiCheck.check(title.getWidth() >= activity.views.dp(80),
+                        "Overall progress left no room for its heading");
+                check(hasSyncNote(activity.body, activity.t("tv_sync_unavailable")));
+            });
+            PhoneUiCheck.capture(test, activity, "sync-active", capture);
+            release.countDown();
+            LiveUiCheck.untilUi(test, () -> !activity.networkBusy);
+            PhoneUiCheck.on(test, () -> check(hasSyncNote(activity.body, activity.t("tv_sync_tv_busy"))));
+            PhoneUiCheck.capture(test, activity, "sync-failure", capture);
+            check(setting[0].equals("100"));
+            rejectSync.set(false);
+            LiveUiCheck.click(test, activity, "tv.sync.now");
+            LiveUiCheck.untilUi(test, () -> !activity.networkBusy);
+            PhoneUiCheck.on(test, () -> {
+                android.widget.TextView percent = activity.body.findViewWithTag("tv.sync.percent");
+                check(percent.getText().toString().equals(activity.phoneUi.digits("100%")));
+                check(hasSyncNote(activity.body, activity.t("tv_sync_partial_item")));
+            });
+            check(setting[0].equals("110"));
+            PhoneUiCheck.capture(test, activity, "sync-result", capture);
+        } finally {
+            release.countDown();
+            rejectSync.set(false);
+            original.save(activity);
+            if (saved == null) activity.prefs().edit().remove(key).commit();
+            else activity.prefs().edit().putStringSet(key, saved).commit();
+        }
+    }
+
+    private static boolean hasSyncNote(android.view.View view, String note) {
+        if (view instanceof android.widget.TextView text && note.contentEquals(text.getText())) return true;
+        if (view instanceof android.view.ViewGroup group)
+            for (int i = 0; i < group.getChildCount(); i++)
+                if (hasSyncNote(group.getChildAt(i), note)) return true;
+        return false;
     }
 
     static void checkStyledQr(Context context, String actualQr) throws Exception {
