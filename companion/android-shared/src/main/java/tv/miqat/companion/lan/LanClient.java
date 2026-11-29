@@ -4,6 +4,8 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.net.Proxy;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -71,8 +73,15 @@ public final class LanClient {
         tls.init(null,trust.getTrustManagers(),null);factory=tls.getSocketFactory();
     }
     public Result call(String method,String path,JSONObject body,String credential)throws Exception {
-        certificate.checkValidity();
         if(!(method.equals("GET")||method.equals("POST")) || !path.matches("/v1/[a-z-]+") || method.equals("POST")!=(body!=null))throw new IllegalArgumentException();
+        return request(method,path,body,null,credential);
+    }
+    public Result recording(boolean fajr,File file,String credential)throws Exception {
+        if(credential==null || file.length()<1 || file.length()>Http.MAX_RECORDING_BYTES)throw new IOException("Invalid recording");
+        return request("POST",fajr?"/v1/adhan-fajr":"/v1/adhan-default",null,file,credential);
+    }
+    private Result request(String method,String path,JSONObject body,File file,String credential)throws Exception {
+        certificate.checkValidity();
         HttpsURLConnection connection=(HttpsURLConnection)new URL(endpoint.url+path).openConnection(Proxy.NO_PROXY);
         try {
             connection.setSSLSocketFactory(factory);
@@ -80,14 +89,25 @@ public final class LanClient {
                 try{return Pairing.equal(endpoint.pin,Pairing.sha256(session.getPeerCertificates()[0].getEncoded()));}catch(Exception e){return false;}
             });
             connection.setInstanceFollowRedirects(false);connection.setUseCaches(false);
-            connection.setConnectTimeout(config.timeoutMillis);connection.setReadTimeout(config.timeoutMillis);
+            connection.setConnectTimeout(config.timeoutMillis);
+            connection.setReadTimeout(file==null?config.timeoutMillis:Http.RECORDING_TIMEOUT_MILLIS);
             connection.setRequestMethod(method);connection.setRequestProperty("Accept","application/json");
             connection.setRequestProperty("Connection","close");
             if(credential!=null) {
                 if(!credential.matches("[A-Za-z0-9_-]{43}\\.[A-Za-z0-9_-]{43}"))throw new IllegalArgumentException("Invalid credential");
                 connection.setRequestProperty("Authorization","Bearer "+credential);
             }
-            if(body!=null) {
+            if(file!=null) {
+                connection.setDoOutput(true);connection.setRequestProperty("Content-Type","application/octet-stream");
+                connection.setFixedLengthStreamingMode(file.length());
+                try(InputStream input=new FileInputStream(file);java.io.OutputStream out=connection.getOutputStream()) {
+                    byte[] buffer=new byte[65536];
+                    for(int n;(n=input.read(buffer))!=-1;) {
+                        if(Thread.currentThread().isInterrupted())throw new java.io.InterruptedIOException("Sync cancelled");
+                        out.write(buffer,0,n);
+                    }
+                }
+            } else if(body!=null) {
                 byte[] bytes=body.toString().getBytes(StandardCharsets.UTF_8);
                 if(bytes.length>config.maxBodyBytes)throw new IOException("Request too large");
                 connection.setDoOutput(true);connection.setRequestProperty("Content-Type","application/json");connection.setFixedLengthStreamingMode(bytes.length);

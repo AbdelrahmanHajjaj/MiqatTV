@@ -158,17 +158,25 @@ Open a paired TV and choose **Check for updates** to update Miqat using the TV's
 saved installation connection. [TV installation and pairing](../companion/README.md)
 
 The **Remote** tab opens Miqat Home or a TV input and controls Quran Radio
-and the Adhan test where supported. In the paired TV's **Settings**, choose
-**Sync phone prayer settings** to copy the catalog city, calculation method,
-Asr school, Hijri adjustment and prayer time adjustments. If the phone's
-location has no matching catalog city, the TV keeps its current city.
+and the Adhan test where supported. In the paired TV's **Settings**, open
+**Sync settings**, choose what to copy, and select **Sync now**. Choices are
+saved separately for each TV. Copy the prayer city, calculation method, Asr
+school, Hijri adjustment, prayer time adjustments, Adhan settings, appearance,
+language, clock and display settings, and radio station where the TV supports
+them. Both phones and TVs use the same city catalog. A phone location stored
+as custom coordinates keeps the TV's current city.
+
+**Custom Adhan recordings** sends the active general and Fajr recordings to
+a supporting Android TV. It starts off. LG webOS supports syncing its bundled
+voice choices.
 
 ## Storage and updates
 
 **Reset phone prayer settings** clears prayer and appearance preferences and
 turns off alerts. Imported recordings and paired TVs stay available. Prayer
-settings, private recordings and TV credentials stay on the phone and are
-excluded from Android backup and transfer.
+settings, private recordings and TV credentials are excluded from Android
+backup and device transfer. A paired Android TV receives a copy of an imported
+recording only when you select it for sync.
 
 Under **Settings → About Miqat**, check the installed version or open
 the public GitHub feedback form, which requires sign-in. For sideloaded builds,

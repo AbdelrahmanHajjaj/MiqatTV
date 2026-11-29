@@ -169,6 +169,37 @@ final class CompanionDeviceCheck {
             base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("prayer.location","makkah")),credential).body.getString("status").equals("saved"),"City apply");
             check(Prefs.city(app).id.equals("makkah")&&Prefs.method(app)==PrayerMethod.UMM_AL_QURA&&Prefs.prayerOffset(app,2)==3,"TV owns dependent defaults");
+            check(!CustomAdhan.active(app,false),"Recording test requires a disposable TV profile");
+            java.io.File audio=java.io.File.createTempFile("sync-audio-", ".mp3",app.getCacheDir());
+            try {
+                try(java.io.InputStream in=app.getAssets().open("adhan/almalki.mp3")){
+                    java.nio.file.Files.copy(in,audio.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+                String unauthorized=credential.substring(0,credential.length()-1)+(credential.endsWith("A")?"B":"A");
+                try {
+                    check(client.recording(false,audio,unauthorized).status==403,"Unapproved upload is denied");
+                } catch(java.io.IOException closedBeforeBody) {
+                    // The TV may close the TLS connection while the rejected sender is still writing.
+                }
+                check(!CustomAdhan.active(app,false),"Only an approved phone can upload audio");
+                check(client.recording(false,audio,credential).body.getString("status").equals("saved"),
+                    "An approved phone can store a playable recording");
+                check(java.nio.file.Files.size(CustomAdhan.file(app,false).toPath())==audio.length()
+                    && client.call("GET","/v1/settings",null,credential).body.getBoolean("customAdhanDefault"),
+                    "The uploaded recording is the active general Adhan");
+                java.nio.file.Files.write(audio.toPath(),new byte[]{1,2,3,4});
+                check(client.recording(false,audio,credential).status>=400
+                    && java.nio.file.Files.size(CustomAdhan.file(app,false).toPath())>4,
+                    "Invalid recording leaves the previous audio in use");
+                JSONObject current=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+                check(client.call("POST","/v1/settings",new JSONObject().put("expected",current)
+                    .put("changes",Json.object("reminders.voice",current.getString("reminders.voice"))),credential)
+                    .body.getString("status").equals("saved")&&!CustomAdhan.active(app,false),
+                    "Choosing a bundled voice switches away from the uploaded recording");
+            } finally {
+                java.nio.file.Files.deleteIfExists(audio.toPath());
+                CustomAdhan.clear(app,false);
+            }
             base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");prefs.edit().putInt("home_side",1).commit();
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("appearance.background","solid")),credential).body.getString("status").equals("conflict"),"Appearance group conflict");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("display.size","111")),credential).status==400&&Prefs.uiScale(app)==120,"Invalid numeric boundary cannot change storage");

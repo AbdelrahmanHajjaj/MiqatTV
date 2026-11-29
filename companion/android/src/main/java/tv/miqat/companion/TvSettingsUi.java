@@ -118,8 +118,12 @@ final class TvSettingsUi {
     }
 
     void renderSettings() {
+        if (a.section.equals("sync") && a.real() != null) {
+            renderSync(a.real());
+            return;
+        }
         if (a.real() != null && a.section.isEmpty())
-            a.views.navigationRow(a.body, "compass", a.t("sync_phone_tv"), "", this::offerPhoneSync)
+            a.views.navigationRow(a.body, "refresh", a.t("tv_sync_settings"), "", () -> openSection("sync"))
                     .setTag("tv.sync-phone");
         if (!a.online() || a.real() != null && a.real().needsRefresh) {
             a.body.addView(
@@ -187,58 +191,104 @@ final class TvSettingsUi {
                 }));
     }
 
-    void offerPhoneSync() {
-        LanTv tv = a.real();
-        if (tv == null || a.networkBusy) return;
-        try {
-            PhoneStore phone = PhoneStore.read(a);
-            if (!phone.locationReady) {
-                a.notice("sync_phone_tv_location_required");
-                return;
-            }
-            String location = phone.value("prayer.location");
-            String city = location.startsWith("detected:") ? location.substring(9) : location;
-            boolean catalogCity = !city.equals("custom") && !city.equals("detected");
-            Map<String, String> patch = new LinkedHashMap<>();
-            if (catalogCity) patch.put("prayer.location", city);
-            for (String id : new String[] {"prayer.method", "prayer.asr"})
-                patch.put(id, phone.value(id));
-            patch.put("prayer.hijri", phone.value("prayer.hijri-offset"));
-            for (int i = 0; i < PhoneStore.PRAYERS.length; i++)
-                patch.put("offsets." + PhoneStore.PRAYERS[i], Integer.toString(phone.offsets[i]));
-            String citySummary = catalogCity
-                    ? String.format(a.t("sync_phone_tv_city"), a.catalog.label(phone.data.city(city), a.ar))
-                    : a.t("sync_phone_tv_keep_city");
-            AlertDialog confirmation = a.views.dialog()
-                    .setTitle(a.t("sync_phone_tv"))
-                    .setMessage(citySummary + "\n\n" + a.t("sync_phone_tv_confirm"))
-                    .setNegativeButton(a.t("cancel"), null)
-                    .setPositiveButton(a.t("sync_phone_tv"), (dialog, button) -> syncPhone(tv, patch))
-                    .create();
-            editor = confirmation;
-            confirmation.setOnDismissListener(dialog -> {
-                if (editor == confirmation) editor = null;
-            });
-            confirmation.show();
-        } catch (Exception invalid) {
-            a.notice("phone_settings_failed");
+    private void renderSync(LanTv tv) {
+        String key = "sync-categories-" + tv.key;
+        Set<String> selected = new LinkedHashSet<>(a.prefs().getStringSet(key,
+                new LinkedHashSet<>(TvSync.INSTANCE.getDefaults())));
+        LinearLayout group = a.views.navigationGroup(a.body);
+        Button now = a.views.button(a.body, a.t("tv_sync_now"),
+                () -> syncPhone(tv, new ArrayList<>(selected)));
+        for (String category : TvSync.INSTANCE.getCategories()) {
+            a.views.toggle(group, a.t("tv_sync_" + category), selected.contains(category), enabled -> {
+                if (enabled) selected.add(category);
+                else selected.remove(category);
+                a.prefs().edit().putStringSet(key, new LinkedHashSet<>(selected)).apply();
+                now.setEnabled(!selected.isEmpty() && !a.networkBusy);
+            }).setTag("tv.sync." + category);
         }
+        now.setEnabled(!selected.isEmpty() && !a.networkBusy);
+        now.setTag("tv.sync.now");
     }
 
-    private void syncPhone(LanTv tv, Map<String, String> patch) {
-        if (a.real() != tv) return;
-        a.networkMessage = "sync_phone_tv";
+    private void syncPhone(LanTv tv, List<String> categories) {
+        if (a.real() != tv || a.networkBusy) return;
+        Map<String, String> phoneValues = new LinkedHashMap<>();
+        Map<String, java.io.File> recordings = new LinkedHashMap<>();
+        boolean missingRecording = false;
+        try {
+            PhoneStore phone = PhoneStore.read(a);
+            String location = phone.value("prayer.location");
+            String city = location.startsWith("detected:") ? location.substring(9) : location;
+            if (phone.locationReady && !city.equals("custom") && !city.equals("detected"))
+                phoneValues.put("prayer.location", city);
+            for (String id : new String[] {"prayer.method", "prayer.asr", "reminders.voice",
+                    "reminders.volume", "appearance.theme", "appearance.background",
+                    "display.clock", "display.digits", "display.size"}) phoneValues.put(id, phone.value(id));
+            phoneValues.put("prayer.hijri", phone.value("prayer.hijri-offset"));
+            phoneValues.put("appearance.reduce-motion", phone.value("display.reduce-motion"));
+            phoneValues.put("reminders.adhan", Boolean.toString(phone.enabled));
+            phoneValues.put("reminders.fajr-voice", phone.voice(0));
+            if (categories.contains("custom")) {
+                for (String id : new String[]{"reminders.voice", "reminders.fajr-voice"}) {
+                    if (!"custom".equals(phoneValues.get(id))) continue;
+                    boolean defaults = id.equals("reminders.voice") || phone.value("call.fajr.voice").equals("inherit");
+                    try { recordings.put(id, PhoneAudio.file(a, phone, 0, defaults)); }
+                    catch (java.io.IOException unavailable) { missingRecording = true; }
+                }
+            }
+            phoneValues.put("display.language", a.prefs().getString("language", "system"));
+            phoneValues.put("radio.station", PhoneRadio.selected(a, phone.data));
+            for (int i = 0; i < PhoneStore.PRAYERS.length; i++) {
+                String prayer = PhoneStore.PRAYERS[i];
+                phoneValues.put("offsets." + prayer, Integer.toString(phone.offsets[i]));
+                if (i != 1) phoneValues.put("prayer.adhan-" + prayer,
+                        Boolean.toString(phone.enabled && phone.prayerEnabled(i) && phone.modes[i] == 2));
+            }
+        } catch (Exception invalid) {
+            a.notice("phone_settings_failed");
+            return;
+        }
+        final boolean localRecordingUnavailable = missingRecording;
+        a.networkMessage = "tv_sync_now";
         a.network(() -> {
             if (!tv.connect()) throw new java.io.IOException("TV unavailable");
             SettingsSnapshot current = tv.read();
-            patch.keySet().retainAll(current.getValues().keySet());
-            SaveResult result = patch.isEmpty()
+            Map<String, List<String>> choices = new LinkedHashMap<>();
+            for (SettingSpec spec : tv.getSpecs()) {
+                if (spec.getKind().equals("choice")) choices.put(spec.getId(), spec.getOptions());
+            }
+            List<String> uploads = tv.customAdhanSync ? new ArrayList<>(recordings.keySet()) : Collections.emptyList();
+            TvSync.Result patch = TvSync.INSTANCE.patch(categories, phoneValues, current.getValues(), choices,
+                    tv.customSlots, uploads);
+            SaveResult result = patch.getChanges().isEmpty()
                     ? new SaveResult("saved", current, Collections.emptyList())
-                    : tv.apply(current.getValues(), patch);
-            return new SyncResult(current, result);
+                    : tv.apply(current.getValues(), patch.getChanges());
+            boolean partial = patch.getSkipped() || localRecordingUnavailable || uploads.size() != recordings.size();
+            boolean copiedRecording = false;
+            if (result.getStatus().equals("saved")) {
+                for (String id : uploads) {
+                    try {
+                        if (tv.syncRecording(id, recordings.get(id))) copiedRecording = true;
+                        else partial = true;
+                    } catch (Exception failed) {
+                        if (Thread.currentThread().isInterrupted()) throw failed;
+                        partial = true;
+                    }
+                }
+                if (copiedRecording) result = new SaveResult("saved", tv.read(), Collections.emptyList());
+            }
+            return new SyncResult(current, result, patch, partial, copiedRecording);
         }, synced -> {
             a.cacheReal(tv);
-            if (a.real() == tv) saveResult(synced.result, synced.baseline.getValues(), patch, false);
+            if (a.real() != tv) return;
+            if (synced.result.getStatus().equals("saved") &&
+                    (synced.partial || !synced.copiedRecording && synced.patch.getChanges().isEmpty())) {
+                snapshot = synced.result.getSnapshot();
+                a.render();
+                a.notice(synced.partial ? "tv_sync_partial" : "tv_sync_current");
+            } else {
+                saveResult(synced.result, synced.baseline.getValues(), synced.patch.getChanges(), false);
+            }
         }, () -> {
             a.render();
             a.notice("read_failed");
@@ -248,10 +298,15 @@ final class TvSettingsUi {
     private static final class SyncResult {
         final SettingsSnapshot baseline;
         final SaveResult result;
+        final TvSync.Result patch;
+        final boolean partial, copiedRecording;
 
-        SyncResult(SettingsSnapshot baseline, SaveResult result) {
+        SyncResult(SettingsSnapshot baseline, SaveResult result, TvSync.Result patch, boolean partial, boolean copiedRecording) {
             this.baseline = baseline;
             this.result = result;
+            this.patch = patch;
+            this.partial = partial;
+            this.copiedRecording = copiedRecording;
         }
     }
 

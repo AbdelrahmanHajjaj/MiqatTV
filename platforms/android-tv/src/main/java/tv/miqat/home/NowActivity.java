@@ -164,7 +164,7 @@ public class NowActivity extends Screen {
             am.requestAudioFocus(focus);
             unmuteForAdhan(am);
         }
-        player = Adhans.play(this, Prefs.voice(this, prayer == PrayerDay.FAJR));
+        player = Adhans.playSelected(this, prayer == PrayerDay.FAJR);
         // The dream must not restart while the adhan is playing; Android releases this with the window.
         if (player != null) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (player != null) player.setOnCompletionListener(mp -> {

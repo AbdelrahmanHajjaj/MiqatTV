@@ -58,16 +58,22 @@ public final class TlsServer implements AutoCloseable {
     }
     private void serve(SSLSocket socket,long deadline,LanConfig config,Handler handler) {
         try(SSLSocket owned=socket) {
+            long[] readDeadline={deadline};
             InputStream input=new FilterInputStream(owned.getInputStream()) {
                 private void remaining()throws IOException {
-                    long millis=TimeUnit.NANOSECONDS.toMillis(deadline-System.nanoTime());
+                    long millis=TimeUnit.NANOSECONDS.toMillis(readDeadline[0]-System.nanoTime());
                     if(millis<=0)throw new java.net.SocketTimeoutException();owned.setSoTimeout((int)millis);
                 }
                 @Override public int read()throws IOException{remaining();return in.read();}
                 @Override public int read(byte[] b,int offset,int length)throws IOException{remaining();return in.read(b,offset,length);}
             };
             Response response;
-            try {response=handler.handle(Http.read(input,config.maxBodyBytes));}
+            try {
+                Http.Request request=Http.read(input,config.maxBodyBytes);
+                // The handler still checks pairing before consuming any recording bytes.
+                if(request.recording!=null)readDeadline[0]=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(Http.RECORDING_TIMEOUT_MILLIS);
+                response=handler.handle(request);
+            }
             catch(SecurityException denied){response=new Response(403,"{\"error\":\"denied\"}");}
             catch(IllegalArgumentException|IOException|org.json.JSONException malformed){response=new Response(400,"{\"error\":\"invalid\"}");}
             catch(Exception failed){response=new Response(500,"{\"error\":\"failed\"}");}

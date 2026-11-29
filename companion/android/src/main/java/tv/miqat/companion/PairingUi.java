@@ -244,11 +244,11 @@ final class PairingUi {
             a.settingsUi.clearPending();
             boolean sync = offerSync;
             cancelPairing();
-            a.page = "overview";
-            a.remoteUi.readRemote();
+            a.page = sync ? "settings" : "overview";
+            a.section = sync ? "sync" : "";
+            if (sync) a.render();
+            else a.remoteUi.readRemote();
             a.notice("paired");
-            if (sync && a.phoneUi.settings != null && a.phoneUi.settings.locationReady)
-                a.settingsUi.offerPhoneSync();
         } catch (Exception failed) {
             cancelPairing();
             a.render();

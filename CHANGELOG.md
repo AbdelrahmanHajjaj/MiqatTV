@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Choose what to copy to each paired TV in Sync settings. Sync supports prayer settings, Adhan options, appearance, language, display and radio where available. Android TV can also receive the selected custom general and Fajr Adhan recordings.
+
 - Re-running Android TV setup keeps custom prayer calculations and favourites when those choices are unchanged.
 - Android TV cleanup shows readable app names and marks recommended choices. Package IDs are available in Package details.
 - Your TVs shows a reversible demo switch in Development phone builds. Phone Settings groups prayer, app, and support controls with distinct icons.

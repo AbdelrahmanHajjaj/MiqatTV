@@ -135,16 +135,20 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
         guard endpoint.valid else { throw TVConnectionError.invalid }
         self.endpoint = endpoint
         super.init()
+        session = makeSession(timeout: Double(TVProtocol.current.timeoutMillis) / 1000)
+    }
+
+    private func makeSession(timeout: TimeInterval) -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.tlsMinimumSupportedProtocolVersion = .TLSv12
-        config.timeoutIntervalForRequest = Double(TVProtocol.current.timeoutMillis) / 1000
-        config.timeoutIntervalForResource = config.timeoutIntervalForRequest
+        config.timeoutIntervalForRequest = timeout
+        config.timeoutIntervalForResource = timeout
         config.urlCache = nil
         config.httpCookieStorage = nil
         config.httpShouldSetCookies = false
         config.urlCredentialStorage = nil
         config.connectionProxyDictionary = [:]
-        session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
+        return URLSession(configuration: config, delegate: self, delegateQueue: nil)
     }
 
     @MainActor func close() {
@@ -163,8 +167,11 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
     }
 
     @MainActor func request<Result: Decodable>(_ path: String, as: Result.Type, body: [String: Any]? = nil,
-                                    credential: String? = nil) async throws -> Result {
-        guard let session, ["pair", "pair-status", "pair-complete", "info", "remote", "command", "settings"].contains(path) else {
+                                    credential: String? = nil, recording: URL? = nil) async throws -> Result {
+        let audioPath = path == "adhan-default" || path == "adhan-fajr"
+        guard let session,
+              recording == nil ? ["pair", "pair-status", "pair-complete", "info", "remote", "command", "settings"].contains(path)
+                  : audioPath && body == nil && credential != nil else {
             throw TVConnectionError.invalid
         }
         var request = URLRequest(url: endpoint.url.appending(path: "v1", directoryHint: .isDirectory)
@@ -175,14 +182,25 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
             guard tokens.count == 2, tokens.allSatisfy({ TVPairQR.tokenShape(String($0)) }) else { throw TVConnectionError.invalid }
             request.setValue("Bearer " + credential, forHTTPHeaderField: "Authorization")
         }
-        if let body {
+        if let recording {
+            let limit = 20 * 1024 * 1024
+            let size = try recording.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            guard (1...limit).contains(size) else { throw TVConnectionError.invalid }
+            let bytes = try Data(contentsOf: recording, options: .mappedIfSafe)
+            guard bytes.count == size else { throw TVConnectionError.invalid }
+            request.httpMethod = "POST"
+            request.httpBody = bytes
+            request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        } else if let body {
             let bytes = try JSONSerialization.data(withJSONObject: body)
             guard bytes.count <= TVProtocol.current.maxBodyBytes else { throw TVConnectionError.invalid }
             request.httpMethod = "POST"
             request.httpBody = bytes
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        let (bytes, response) = try await session.bytes(for: request)
+        let connection = recording == nil ? session : makeSession(timeout: 60)
+        defer { if connection !== session { connection.invalidateAndCancel() } }
+        let (bytes, response) = try await connection.bytes(for: request)
         if path == "remote", body == nil, (response as? HTTPURLResponse)?.statusCode == 404 {
             throw TVConnectionError.remoteUnavailable
         }
