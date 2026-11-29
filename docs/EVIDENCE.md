@@ -2,6 +2,12 @@
 
 ## Android TV appearance preview
 
+The bilingual native Settings regression verified that Theme and Background
+edits keep the last browsed preset in place, remove the match indicator for a
+custom look and retain the carousel position after Apply. Android debug and
+release builds, lint and APK size passed. The signed TV install matched the
+verified APK and preserved the setup readback.
+
 The carousel edge regression visited the first Presets, Theme and Background
 cards in both languages and verified three real options in order. Android
 debug and release builds, lint, APK size and 66 root regressions passed, with
