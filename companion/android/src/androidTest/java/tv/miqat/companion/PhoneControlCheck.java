@@ -73,7 +73,13 @@ final class PhoneControlCheck {
                 a.phoneUi.open("default-audio");
                 a.phoneUi.save("reminders.volume", "70");
                 a.body.findViewWithTag("phone.reminders.volume.minus").performClick();
-                a.phoneUi.open("offsets");
+                a.phoneUi.save("reminders.enabled", "false");
+                a.phoneUi.open("");
+                PhoneUiCheck.check(a.body.findViewWithTag("phone.section.offsets") == null,
+                        "Offsets should open from Prayer alerts");
+                a.body.findViewWithTag("phone.section.audio").performClick();
+                PhoneUiCheck.check(a.body.findViewWithTag("phone.section.offsets").performClick(),
+                        "Offsets must open when prayer alerts are off");
                 for (String prayer : PhoneStore.PRAYERS) {
                     String id = prayer.equals("sunrise") ? "prayer.sunrise-offset" : "call." + prayer + ".offset";
                     PhoneUiCheck.check(a.body.findViewWithTag("phone." + id + ".plus") != null,
@@ -89,6 +95,8 @@ final class PhoneControlCheck {
                 verify(a, "call.fajr.before", 9);
                 PhoneUiCheck.check(a.getWindow().getDecorView().findViewWithTag("phone.prayer.sunrise-offset.save") == null,
                         "Step controls still require Done");
+                a.back();
+                PhoneUiCheck.check(a.section.equals("audio"), "Back from offsets should return to Prayer alerts");
                 a.phoneUi.open("fajr");
                 preview(a, "call.fajr.offset", 0, 0);
                 a.phoneUi.open("appearance");

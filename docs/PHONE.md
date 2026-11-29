@@ -17,6 +17,7 @@ Under **Location**, use the location icon to retry detection or **Advanced** to
 enter coordinates and a timezone. The nearest-city name is a label. Calculations
 use your detected coordinates. Review your calculation method, Asr school and
 existing offsets when you move. Some polar prayer times may be unavailable.
+Find the six offsets under **Settings → Prayer alerts → Prayer time offsets**.
 
 Turn on **Automatic location** if you want Miqat to update while closed. Android
 10 asks for separate background permission. On newer versions, choose **Allow all
@@ -165,6 +166,9 @@ school, Hijri adjustment, prayer time adjustments, Adhan settings, appearance,
 language, clock and display settings, and radio station where the TV supports
 them. Both phones and TVs use the same city catalog. A phone location stored
 as custom coordinates keeps the TV's current city.
+
+Sync settings shows the overall percentage and the status of each selected
+item. Read the note beside an item if it could not be copied.
 
 **Custom Adhan recordings** sends the active general and Fajr recordings to
 a supporting Android TV. It starts off. LG webOS supports syncing its bundled

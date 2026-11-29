@@ -1,5 +1,26 @@
 # Validation evidence
 
+## Prayer time offsets navigation
+
+An isolated Android 17 emulator passed the phone numeric-controls suite,
+including entry from Prayer alerts with alerts off and Back to Prayer alerts.
+At 1920×1080, Android TV passed the prayer and bilingual UI contract suites,
+including all six steppers and remote focus return to Reminders & adhan.
+Catalog checks, the LG ES5 build and service tests, and the preview unit tests
+and static build passed. Bilingual LG and preview browser tests verified the new
+route and focus return. The iPhone resource projection puts the action in Prayer
+alerts.
+
+## Phone-to-TV sync timeline
+
+The Android phone loopback fixture checked row padding, an in-flight write,
+the TV's busy response, an unsupported category, and a retry that saved the
+supported value. Portable tests checked the overall percentage across two
+recordings and the distinct failure note for Fajr. The local TV companion
+suite verified byte-based transfer updates and a confirmed recording.
+Phone lint and debug APK builds passed. The [iPhone device and simulator builds](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/runs/46293807270)
+completed successfully.
+
 ## Android TV cleanup compatibility — 29 November 2026
 
 Both phone installers use exact board and build profiles for the TCL

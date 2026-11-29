@@ -4,12 +4,15 @@ The phone apps consume the shared Appearance editor, display components,
 prayer offset rules, scheduling controls, Radio and About definitions.
 Android phone and iPhone capability differences are declared separately.
 Standalone phone settings stay local.
+Both phones open the six time offsets from Prayer alerts, even when alerts are off.
 
 The 29 November phone feedback changes and remaining TV acceptance are tracked
 in [WORK.md](WORK.md).
 
 Android and iPhone use Presets, Customize and Apply theme in their local
 appearance settings. Other display settings save immediately.
+Sync settings reuses the installation timeline for the overall percentage,
+per-category results and recording transfer progress.
 
 The Android APK is the feature baseline for the approved iPhone port. See the
 [iOS parity queue](IOS-WORK.md) for active work and Apple acceptance.

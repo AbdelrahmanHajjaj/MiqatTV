@@ -19,6 +19,11 @@ struct AlertSettings: View {
                 if notifications.scheduleFailed {
                     Text(preferences.text("phone_alert_schedule_failed")).foregroundStyle(.secondary)
                 }
+                NavigationLink {
+                    PrayerOffsets(preferences: $preferences, schedule: schedule)
+                } label: {
+                    Label(preferences.text(PhoneData.actionLabels["prayer.offsets"]!), systemImage: "clock")
+                }
             }
             Section(preferences.text("phone_prayer_settings")) {
                 ForEach([0, 2, 3, 4, 5], id: \.self) { index in

@@ -4,6 +4,7 @@
   var homeNavigation = window['tv.miqat:core'].tv.miqat.core.HomeNavigation;
   var allAppsNavigation = window['tv.miqat:core'].tv.miqat.core.AllAppsNavigation;
   var uiContract = window['tv.miqat:core'].tv.miqat.core.UiContract;
+  var offsetsControl = uiContract.bind('prayer.offsets', 'action');
   var AppearanceDraft = window['tv.miqat:core'].tv.miqat.core.AppearanceDraft;
   var appearanceCarousel = window['tv.miqat:core'].tv.miqat.core.AppearanceCarousel;
   var appearanceDraft = null, appearanceAdvanced = false;
@@ -408,11 +409,11 @@
         row('prayer.method', 'method', methodName(prefs.method || city.method), 'choice') +
         row('prayer.asr', 'hanafi', prefs.hanafi ? t('حنفي', 'Hanafi') : t('شافعي / قياسي', 'Shafi / Standard'), 'choice') +
         row('prayer.zone', 'zone', zoneName(), 'choice') +
-        row('prayer.offsets', 'offsets', t('بالدقائق', 'Minutes')) +
         row('prayer.hijri', 'hijriOffset', digits(prefs.hijriOffset), 'number') +
         row('prayer.today', 'prayer-day', '') + row('prayer.online', 'online-prayer', '');
     } else if (section === 'reminders') {
       result = row('reminders.enabled', 'automatic', onOff(prefs.automatic), 'toggle') +
+        row(offsetsControl.id, 'offsets', t('بالدقائق', 'Minutes')) +
         row('reminders.before', 'remind', prefs.remind ? digits(prefs.remind) + f('minuteUnit') : onOff(false), 'choice') +
         row('reminders.spoken', 'remindVoice', onOff(prefs.remindVoice), 'toggle') +
         row('reminders.adhan', 'adhan', onOff(prefs.adhan), 'toggle') +
@@ -480,8 +481,8 @@
   function settingsMarkup() {
     return '<section class="page settings-page' + (section === 'appearance' ? ' appearance-settings' : '') + '"><div class="settings-sidebar" aria-hidden="true"></div><div class="settings-heading">' + button('settings-back', icon('back'), '', 'round-back', t('رجوع', 'Back')) + '<h1>' + t('الإعدادات', 'Settings') + '</h1></div>' +
       '<nav class="settings-nav" aria-label="' + t('الأقسام', 'Sections') + '">' + sections.map(function (id) {
-        return button('section', sectionName(id), id, id === section || section === 'offsets' && id === 'prayer' ? 'selected' : '');
-      }).join('') + '</nav>' + (section === 'appearance' ? '<div class="appearance-preview">' + appearancePreview(previewAppearance()) + '</div>' : '') + '<div class="settings-rows"><h2>' + (section === 'offsets' ? t('تعديل المواقيت', 'Time adjustments') : sectionName(section)) +
+        return button('section', sectionName(id), id, id === section || section === 'offsets' && id === offsetsControl.section ? 'selected' : '');
+      }).join('') + '</nav>' + (section === 'appearance' ? '<div class="appearance-preview">' + appearancePreview(previewAppearance()) + '</div>' : '') + '<div class="settings-rows"><h2>' + (section === 'offsets' ? controlLabel(offsetsControl) : sectionName(section)) +
       '</h2>' + (settingsConflict ? '<p role="status">' + t('تغيرت الإعدادات على التلفاز.', 'Settings changed on the TV.') + '</p>' +
         button('reload-settings', t('تحديث وإلغاء التعديل', 'Reload and discard draft')) : '') + settingRows() + '</div></section>';
   }
@@ -1219,7 +1220,7 @@
     if (voicePreview && action !== 'preview-voice') { stopAudio('stopped', true); }
     if (action === 'apps-back') { show('home', 'apps'); return; }
     if (action === 'settings-back') {
-      if (section === 'offsets') { section = 'prayer'; render('offsets'); }
+      if (section === 'offsets') { section = offsetsControl.section; render('offsets'); }
       else { show(settingsParent, 'settings'); }
       return;
     }
@@ -1483,7 +1484,7 @@
       if (voicePreview) { stopAudio('stopped', true); }
       if (view === 'picker' && picker === 'city') { openPicker('country'); }
       else if (view === 'picker') { activate('settings'); }
-      else if (view === 'settings' && section === 'offsets') { section = 'prayer'; render('offsets'); }
+      else if (view === 'settings' && section === 'offsets') { section = offsetsControl.section; render('offsets'); }
       else if (view === 'settings' && document.activeElement && ['section', 'settings-back'].indexOf(document.activeElement.getAttribute('data-action')) < 0) { render('[data-action=section][data-value=' + section + ']'); }
       else if (view === 'apps') { show('home', 'apps'); }
       else if (view === 'settings') { show(settingsParent, 'settings'); }

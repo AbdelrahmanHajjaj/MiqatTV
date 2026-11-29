@@ -17,6 +17,7 @@ import type { OnlineResult } from '../lib/online-prayer';
 import { uiPercent } from '../lib/ui-scale';
 
 const onlineControl = portable.tv.miqat.core.UiContract.bind('prayer.online', 'action');
+const offsetsControl = portable.tv.miqat.core.UiContract.bind('prayer.offsets', 'action');
 const sizeControl = portable.tv.miqat.core.UiContract.bind('display.size', 'number');
 const companionControl = portable.tv.miqat.core.UiContract.bind('device.companion', 'action');
 const aboutControl = portable.tv.miqat.core.UiContract.bind('device.about', 'action');
@@ -103,12 +104,12 @@ export function rowsFor(c: Ctx, section: number, radioOn = false, offsetsPage = 
       { id: 'city', kind: 'value', label: t.s('location'), help: locationHelp(t, city.lat, city.lng), value: placeOf(t, city) },
       { id: 'method', kind: 'value', label: t.s('method'), help: methodAngles(t, methodOf(p)), value: t.methodName(methodOf(p)) },
       { id: 'school', kind: 'seg', label: t.s('asrSchool'), help: t.s('preview') + t.sep() + previewHtml(c), segs: t.list('asrSchools'), selected: p.hanafi ? 1 : 0 },
-      { id: 'offsets', kind: 'value', label: t.s('prayerOffsets'), help: t.s('prayerOffsetsHelp'), value: t.offsetCount(prayerOffsets(p).filter(n => n !== 0).length) },
       { id: 'hijri', kind: 'step', label: t.s('hijriAdjust'), help: (t.ar ? 'اليوم: ' : 'Today: ') + hijri(t, c.day), value: t.days(p.hijriOffset) },
       { id: 'room', kind: 'value', label: t.s('roomTitle'), help: t.s('roomHelp'), value: facing < 0 ? t.s('notSet') : t.bearingLabel(facing) },
       { id: onlineControl.id, kind: 'value', label: t.s(onlineControl.labelKey), help: t.s('onlineHelp') },
     ];
     case REMINDERS: return [
+      { id: 'offsets', kind: 'value', label: t.s(offsetsControl.labelKey), help: t.s('prayerOffsetsHelp'), value: t.offsetCount(prayerOffsets(p).filter(n => n !== 0).length) },
       { id: 'remind', kind: 'value', label: t.s('remind'), help: t.s('remindHelp'), value: t.d(t.list('remindChoices')[remindIndex(p)]), selected: remindIndex(p) },
       { id: 'adhan', kind: 'toggle', label: t.s('adhanRow'), help: t.s('adhanHelp'), on: p.adhan },
       { id: 'voice', kind: 'value', label: t.s('voiceRow'), help: t.s('voiceHelp'), value: voiceName(t, p.voice, 'almalki') },
@@ -234,7 +235,7 @@ export function rowHtml(t: Text, r: Row, i: number, editing = false, top = 'var(
     digits: 'display.digits', clock: 'display.clock', dockPosition: 'display.bar-position',
     homeCountdown: 'appearance.countdown', homePosition: 'appearance.position', homePrayers: 'appearance.prayers', homeFavourites: 'appearance.favourites', appearanceCycle: 'appearance.cycle' } as Record<string, string>)[r.id];
   const appearanceAction = r.id === 'customize' ? 'appearance.advanced' : r.id === 'applyTheme' ? 'appearance.apply' : null;
-  const contract = appearanceAction ? uiContract.bind(appearanceAction, 'action') : r.id === 'mihrabOpacity' ? uiContract.bind('appearance.mihrab-opacity','number') : r.id === onlineControl.id ? onlineControl : r.id === sizeControl.id ? sizeControl : r.id === companionControl.id ? companionControl : r.id === aboutControl.id ? aboutControl : choiceId ? uiContract.bind(choiceId, 'choice') : null;
+  const contract = appearanceAction ? uiContract.bind(appearanceAction, 'action') : r.id === 'mihrabOpacity' ? uiContract.bind('appearance.mihrab-opacity','number') : r.id === 'offsets' ? offsetsControl : r.id === onlineControl.id ? onlineControl : r.id === sizeControl.id ? sizeControl : r.id === companionControl.id ? companionControl : r.id === aboutControl.id ? aboutControl : choiceId ? uiContract.bind(choiceId, 'choice') : null;
   if (choiceId && uiContract.choiceEditor(choiceId) !== (r.kind === 'seg' ? 'segments' : r.kind)) throw new Error('Wrong choice editor: ' + choiceId);
   const binding = contract ? ` data-ui="${contract.id}" data-ui-kind="${contract.kind}"` : '';
   let control = '';

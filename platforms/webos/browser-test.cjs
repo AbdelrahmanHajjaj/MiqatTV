@@ -679,7 +679,7 @@ const server = http.createServer((req, res) => {
         if (mode < 2) await page.keyboard.press(rtl ? 'ArrowLeft' : 'ArrowRight');
       }
       await page.locator('[data-action=reset-layout]').click();
-      await page.locator('[data-action=section][data-value=prayer]').click();
+      await page.locator('[data-action=section][data-value=reminders]').click();
       await page.locator('[data-action=offsets]').click();
       await collect('offsets');
       await page.locator('[data-action=section][data-value=prayer]').click();
@@ -833,7 +833,7 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.locator(':focus').getAttribute('data-action'), 'section', 'Back returns to sidebar');
     await page.locator('[data-action=section][data-value=reminders]').click();
     await page.locator('[data-action=automatic]').focus();
-    for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
+    for (let i = 0; i < 11; i++) await page.keyboard.press('ArrowDown');
     assert.equal(await page.locator(':focus').getAttribute('data-action'), 'tests', 'remote reaches the last scrolling reminder setting');
     const bottomSetting = await page.locator(':focus').boundingBox();
     assert.ok(bottomSetting.y >= 172 && bottomSetting.y + bottomSetting.height <= 972, 'focused row scrolls fully into view');
@@ -931,6 +931,8 @@ const server = http.createServer((req, res) => {
     await page.waitForSelector('.bar');
     await page.locator('[data-action=settings]').click();
     await page.locator('[data-action=section][data-value=prayer]').click();
+    assert.equal(await page.locator('[data-action=offsets]').count(), 0);
+    await page.locator('[data-action=section][data-value=reminders]').click();
     await page.locator('[data-action=offsets]').click();
     await page.locator('[data-action=offset-0]').click();
     await page.keyboard.press('ArrowRight');
@@ -952,7 +954,7 @@ const server = http.createServer((req, res) => {
       for (let i=0;i<times;i++) await page.keyboard.press(code===37?'ArrowLeft':'ArrowRight');
     }
     for (const [section, action, low, high, step, original] of numberCases) {
-      await page.locator('[data-action=section][data-value=' + (section === 'offsets' ? 'prayer' : section) + ']').click();
+      await page.locator('[data-action=section][data-value=' + (section === 'offsets' ? 'reminders' : section) + ']').click();
       if (section === 'offsets') await page.locator('[data-action=offsets]').click();
       const row = page.locator('[data-action=' + action + ']');
       for (const [code, expected] of [[37, low], [39, high]]) {
@@ -971,9 +973,12 @@ const server = http.createServer((req, res) => {
       await page.keyboard.press('Enter'); await page.locator('[data-action=' + action + ']:not(.editing)').waitFor();
     }
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs), numericBefore, 'all numeric save/cancel round trips restore original preferences');
-    await page.locator('[data-action=section][data-value=prayer]').click();
+    await page.locator('[data-action=section][data-value=reminders]').click();
     await page.locator('[data-action=offsets]').click();
     await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.settings-nav .selected').getAttribute('data-value'), 'reminders');
+    assert.equal(await page.locator(':focus').getAttribute('data-action'), 'offsets');
+    await page.locator('[data-action=section][data-value=prayer]').click();
     await page.locator('[data-action=prayer-day]').click();
     assert.equal(await page.locator('[data-action=bell]').count(), 5, 'no sunrise bell');
     await page.locator('[data-action=bell][data-value="0"]').click();
@@ -1529,8 +1534,10 @@ const server = http.createServer((req, res) => {
       await page.keyboard.press('Escape'); await page.locator('[data-action=settings]').click();
       await page.locator('[data-action=section][data-value=prayer]').click();
       await page.locator('[data-action=method]').click(); await fits('.picker button'); await page.keyboard.press('Escape');
+      await page.locator('[data-action=section][data-value=reminders]').click();
       await page.locator('[data-action=offsets]').click(); await page.locator('[data-action=offset-0]').click();
       await fits('[data-ui="offsets.fajr"]'); await page.keyboard.press('Escape');
+      await page.locator('[data-action=section][data-value=prayer]').click();
       await page.locator('[data-action=online-prayer]').click(); await page.waitForSelector('.online-check table');
       await fits('.online-check .header,.online-check table,.online-note,[data-action=online-retry]');
       await page.locator('[data-action=online-back]').click();
