@@ -249,9 +249,7 @@ final class AndroidTVSetup: ObservableObject {
             let outcomes = try await Self.recovery(client).clean(selection, catalog: AndroidTVCleanup.bundled)
             try Task.checkCancellation()
             self.cleanupResult = outcomes
-            if let review = try? await Self.recovery(client).cleanupReview(catalog: AndroidTVCleanup.bundled) {
-                self.cleanupReview = review
-            }
+            self.cleanupReview = try? await Self.recovery(client).cleanupReview(catalog: AndroidTVCleanup.bundled)
             try Task.checkCancellation()
             self.cleanupSelection = []
         }

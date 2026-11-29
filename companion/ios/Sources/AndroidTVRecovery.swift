@@ -223,6 +223,7 @@ struct AndroidTVRecovery {
 
         var results: [String: AndroidTVCleanup.Outcome] = [:]
         var batch: [String] = []
+        let previousCleanup = journal.lastCleanup
         for name in selection.sorted() {
             try Task.checkCancellation()
             guard available.contains(name) else { results[name] = .protected; continue }
@@ -262,7 +263,7 @@ struct AndroidTVRecovery {
                         journal.disabledBySetup?.removeAll(where: { $0 == name })
                     }
                     batch.removeAll(where: { $0 == name })
-                    journal.lastCleanup = batch
+                    journal.lastCleanup = batch.isEmpty ? previousCleanup : batch
                     try save(journal, to: file)
                     results[name] = .unchanged
                 } else {

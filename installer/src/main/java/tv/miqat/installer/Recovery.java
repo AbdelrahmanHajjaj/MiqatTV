@@ -17,6 +17,7 @@ final class Recovery {
     private final Adb adb;
     private final AtomicFile atomic;
     private JSONArray cleanupBatch;
+    private JSONArray previousCleanup;
     static final String[] SETTINGS = {"secure/screensaver_components", "secure/screensaver_enabled",
         "secure/sleep_timeout", "secure/enabled_accessibility_services", "secure/accessibility_enabled", "global/CustomKeyList"};
 
@@ -86,8 +87,15 @@ final class Recovery {
         save();
     }
 
-    void beginCleanup() { cleanupBatch = new JSONArray(); }
-    void endCleanup() { cleanupBatch = null; }
+    void beginCleanup() {
+        previousCleanup = record.optJSONArray("cleanup_last");
+        cleanupBatch = new JSONArray();
+    }
+
+    void endCleanup() {
+        cleanupBatch = null;
+        previousCleanup = null;
+    }
 
     java.util.Set<String> lastCleanup() {
         java.util.Set<String> apps = new java.util.LinkedHashSet<>();
@@ -105,6 +113,7 @@ final class Recovery {
             if (items != null) for (int i = items.length() - 1; i >= 0; i--)
                 if (pkg.equals(items.optString(i))) items.remove(i);
         }
+        if (cleanupBatch != null && cleanupBatch.length() == 0) record.put("cleanup_last", previousCleanup);
         save();
     }
 

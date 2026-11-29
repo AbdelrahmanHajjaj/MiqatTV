@@ -287,6 +287,7 @@ struct TVPackageView: View {
 
     private var androidCleanup: some View {
         Group {
+            cleanupOutcomes
             if let review = android.cleanupReview {
                 let recommended = review.candidates.filter(\.suggested)
                 let optional = review.candidates.filter { !$0.suggested }
@@ -319,26 +320,14 @@ struct TVPackageView: View {
                 if review.candidates.isEmpty && review.other.isEmpty {
                     Text(preferences.text("tv_adb_cleanup_empty_review")).foregroundStyle(.secondary)
                 }
-                if !android.cleanupResult.isEmpty {
-                    Text(preferences.text("tv_adb_cleanup_results")).font(.headline)
-                    ForEach(android.cleanupResult.keys.sorted(), id: \.self) { id in
-                        if let outcome = android.cleanupResult[id] {
-                            VStack(alignment: .leading) {
-                                Text(cleanupName(id))
-                                Text(preferences.text("tv_adb_cleanup_" + outcome.rawValue)).foregroundStyle(.secondary)
-                                if outcome == .miqatOff {
-                                    Button(preferences.text("tv_adb_cleanup_restore_one")) { cleanupRestore = [id] }
-                                }
-                            }
-                        }
-                    }
-                }
                 Button(preferences.text("tv_adb_cleanup_apply")) { confirmingCleanup = true }
                     .disabled(android.cleanupSelection.isEmpty)
                 Button(preferences.text("refresh")) { android.reviewCleanup() }
                 if managedTV == nil && !recommended.isEmpty { cleanupLater }
             } else {
-                if managedTV == nil { Text(preferences.text("tv_adb_cleanup_intro")).foregroundStyle(.secondary) }
+                if managedTV == nil && android.cleanupResult.isEmpty {
+                    Text(preferences.text("tv_adb_cleanup_intro")).foregroundStyle(.secondary)
+                }
                 Button(preferences.text("tv_adb_cleanup_review")) { android.reviewCleanup() }
                 if managedTV == nil { cleanupLater }
             }
@@ -365,6 +354,23 @@ struct TVPackageView: View {
             Button(preferences.text("done"), role: .cancel) {}
         } message: {
             Text(cleanupPackage ?? "")
+        }
+    }
+
+    @ViewBuilder private var cleanupOutcomes: some View {
+        if !android.cleanupResult.isEmpty {
+            Text(preferences.text("tv_adb_cleanup_results")).font(.headline)
+            ForEach(android.cleanupResult.keys.sorted(), id: \.self) { id in
+                if let outcome = android.cleanupResult[id] {
+                    VStack(alignment: .leading) {
+                        Text(cleanupName(id))
+                        Text(preferences.text("tv_adb_cleanup_" + outcome.rawValue)).foregroundStyle(.secondary)
+                        if outcome == .miqatOff {
+                            Button(preferences.text("tv_adb_cleanup_restore_one")) { cleanupRestore = [id] }
+                        }
+                    }
+                }
+            }
         }
     }
 
