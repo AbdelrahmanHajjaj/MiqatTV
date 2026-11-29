@@ -3,8 +3,8 @@
 
 cleanyourtv (github.com/Gathin23/cleanyourtv, MIT) keeps one examples/<tv>/debloat.txt per TV model, written and
 tested by the people who own them. Primary and alternate lists in one folder count as one source group.
-An explicit keep in any variant counts even if another variant disables the package. Android phones
-download this TSV from main; iPhone bundles it when built.
+An explicit keep in any variant counts even if another variant disables the package. Both phone builds
+bundle this TSV.
 
     git clone --depth 1 https://github.com/Gathin23/cleanyourtv /tmp/cleanyourtv
     python3 tools/gen-clean-catalog.py /tmp/cleanyourtv > tools/clean-catalog.tsv
@@ -139,6 +139,18 @@ def main(root):
     for package, count, keep, kind, note in sorted(rows, key=lambda r: (-r[1], r[0])):
         out.write(f"{package}\t{count}\t{keep}\t{kind}\t{note}\n")
     available = {row[0] for row in rows}
+    guidance = Path(__file__).resolve().parents[1] / "shared/data/android-tv-cleanup-guidance.tsv"
+    seen = set()
+    for record in guidance.read_text(encoding="utf-8").splitlines():
+        if not record or record.startswith("#"):
+            continue
+        package, english, arabic = record.split("\t")
+        if not PACKAGE_RE.fullmatch(package) or package in seen or not english.strip() or not arabic.strip():
+            raise SystemExit(f"Invalid cleanup guidance: {package}")
+        seen.add(package)
+        if package in available:
+            out.write("\t".join(("# guide", package, english, arabic)) + "\n")
+
     for record in Path(__file__).with_name("clean-profiles.tsv").read_text(encoding="utf-8").splitlines():
         if not record or record.startswith("#"):
             continue

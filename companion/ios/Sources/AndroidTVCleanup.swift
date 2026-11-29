@@ -9,10 +9,18 @@ enum AndroidTVCleanup {
         case miqatOff = "miqat_off", on, protected, unchanged, unknown
     }
 
+    struct Guidance: Sendable {
+        let en: String
+        let ar: String
+
+        func text(arabic: Bool) -> String { arabic ? ar : en }
+    }
+
     struct Candidate: Identifiable, Sendable {
         let id: String
         let kind: String
         let suggested: Bool
+        var guidance: Guidance? = nil
         var en: String? = nil
         var ar: String? = nil
         var state: State = .on
@@ -60,7 +68,16 @@ enum AndroidTVCleanup {
         let lines = text.split(whereSeparator: \.isNewline)
         var keepEnabled = Set<String>()
         var profile = [String: String]()
+        var guidance = [String: Guidance]()
         var matched = false
+        for line in lines where line.hasPrefix("# guide\t") {
+            let parts = line.split(separator: "\t", omittingEmptySubsequences: false)
+            guard parts.count == 4, safePackage(String(parts[1])),
+                  !parts[2].trimmingCharacters(in: .whitespaces).isEmpty,
+                  !parts[3].trimmingCharacters(in: .whitespaces).isEmpty else { continue }
+            let name = String(parts[1])
+            if guidance[name] == nil { guidance[name] = Guidance(en: String(parts[2]), ar: String(parts[3])) }
+        }
         for line in lines where line.hasPrefix("# profile\t") {
             let parts = line.split(separator: "\t", omittingEmptySubsequences: false)
             guard parts.count == 6, parts[1...3].joined(separator: "\n") == firmware,
@@ -79,7 +96,8 @@ enum AndroidTVCleanup {
             let name = String(parts[0])
             guard safePackage(name), !keepEnabled.contains(name), names.insert(name).inserted else { return nil }
             let specificKind = count > 0 && kept == 0 ? profile[name] : nil
-            return Candidate(id: name, kind: specificKind ?? String(parts[3]), suggested: specificKind != nil)
+            return Candidate(id: name, kind: specificKind ?? String(parts[3]), suggested: specificKind != nil,
+                             guidance: guidance[name])
         }
         return Catalog(apps: apps, keepEnabled: keepEnabled, matched: matched)
     }

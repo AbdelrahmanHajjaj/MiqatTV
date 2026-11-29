@@ -14,12 +14,18 @@ enum AndroidCleanupCheck {
         ]
         let entries = rows.map { $0 + "\t10\t0\tads\tnote" }
         let profiles = [
+            "# guide\tcom.example.optional\tPrinting support\tدعم الطباعة",
+            "# guide\tcom.example.unknown\tMissing translation\t",
             "# profile\tboard\tBUILD\t5\ttracking\tcom.example.optional",
             "# profile\tboard\tBUILD\t5\tkeep\tcom.example.keep",
         ]
         let catalogue = (entries + profiles).joined(separator: "\n")
         let unknown = AndroidTVCleanup.catalog(catalogue, firmware: "board\nBUILD\n6")
         precondition(!unknown.apps.contains(where: { $0.suggested || $0.id == "com.mediatek.tv.service" }))
+        let guidance = unknown.apps.first(where: { $0.id == "com.example.optional" })?.guidance
+        precondition(guidance?.text(arabic: false) == "Printing support")
+        precondition(guidance?.text(arabic: true) == "دعم الطباعة")
+        precondition(unknown.apps.first(where: { $0.id == "com.example.unknown" })?.guidance == nil)
         let review = try await service.cleanupReview(catalog: catalogue)
         let offered = review.candidates
         precondition(Set(offered.map(\.id)) == [

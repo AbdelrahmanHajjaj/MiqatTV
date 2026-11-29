@@ -1847,6 +1847,37 @@ video.laminar.tv.chaupal.android	1	0	apps	Chaupal
 yo.app	1	0	apps	
 zeasn.open.technical.tv.store	1	0	apps	Zeasn app store; Google Play stays
 zeasn.open.technical.tv.store.stellamore.tv	1	0	background	"App Store" home tile - ships Google Ads (doubleclick)
+# guide	com.android.dreams.basic	Android’s built-in screensavers. Turning this off can remove those screensaver choices.	شاشات التوقف المدمجة في أندرويد. قد تختفي هذه الخيارات عند إيقافها.
+# guide	com.android.printspooler	Manages Android printing. Leave it on if you print from the TV.	يدير الطباعة في أندرويد. اتركه مفعّلًا إذا كنت تطبع من التلفاز.
+# guide	com.amazon.amazonvideo.livingroom	Prime Video. Leave it on if anyone watches Prime Video on this TV.	تطبيق برايم فيديو. اتركه مفعّلًا إذا كان أحد يشاهد برايم فيديو على هذا التلفاز.
+# guide	com.google.android.apps.mediashell	Chromecast built-in. Leave it on if you cast from a phone or tablet to this TV.	ميزة كروم كاست المدمجة. اتركها مفعّلة إذا كنت تبثّ إلى التلفاز من هاتف أو جهاز لوحي.
+# guide	com.google.android.apps.tv.dreamx	Google TV photo screensaver. Turning it off can remove the photo screensaver.	شاشة توقف الصور في غوغل تي في. قد تختفي شاشة توقف الصور عند إيقافه.
+# guide	com.google.android.apps.tv.launcherx	Google TV’s original Home screen. Turning it off can affect Home, content rows, or remote shortcuts.	الشاشة الرئيسية الأصلية في غوغل تي في. قد يؤثر إيقافها في الشاشة الرئيسية أو صفوف المحتوى أو اختصارات جهاز التحكّم.
+# guide	com.google.android.backdrop	Google’s ambient screensaver. Turning it off can remove ambient photos and artwork.	شاشة التوقف المحيطية من غوغل. قد يؤدي إيقافها إلى اختفاء الصور والأعمال الفنية المحيطية.
+# guide	com.google.android.feedback	Sends feedback to Google. Turning it off can stop feedback or diagnostic reports from being sent.	يرسل الملاحظات إلى غوغل. قد يؤدي إيقافه إلى منع إرسال الملاحظات أو تقارير التشخيص.
+# guide	com.google.android.katniss	Google Assistant and voice search on Android TV. Turning it off can stop voice searches or the remote’s voice button.	مساعد غوغل والبحث الصوتي في أندرويد تي في. قد يتوقف البحث الصوتي أو زر الصوت في جهاز التحكّم عند إيقافه.
+# guide	com.google.android.marvin.talkback	TalkBack reads the screen aloud. Leave it on if anyone uses spoken navigation.	تقرأ ميزة TalkBack محتوى الشاشة بصوت مسموع. اتركها مفعّلة إذا كان أحد يعتمد على التنقّل الصوتي.
+# guide	com.google.android.play.games	Google Play Games. Turning it off can affect games that use Play Games sign-in or achievements.	ألعاب غوغل بلاي. قد يؤثر إيقافه في الألعاب التي تستخدم تسجيل الدخول أو الإنجازات في الخدمة.
+# guide	com.google.android.syncadapters.calendar	Syncs Google Calendar. Turning it off can stop calendar updates in TV apps that use it.	يزامن تقويم غوغل. قد يؤدي إيقافه إلى توقّف تحديث التقويم في تطبيقات التلفاز التي تستخدمه.
+# guide	com.google.android.tts	Google text-to-speech. Leave it on if you use spoken navigation or apps that read text aloud.	يحوّل نصوص غوغل إلى كلام. اتركه مفعّلًا إذا كنت تستخدم التنقّل الصوتي أو تطبيقات تقرأ النص بصوت مسموع.
+# guide	com.google.android.tv.bugreportsender	Sends Android TV bug reports. Turning it off can stop those reports from being shared.	يرسل تقارير الأخطاء في أندرويد تي في. قد يمنع إيقافه مشاركة هذه التقارير.
+# guide	com.google.android.tvlauncher	Android TV’s original Home screen. Turning it off can affect Home, content rows, or remote shortcuts.	الشاشة الرئيسية الأصلية في أندرويد تي في. قد يؤثر إيقافها في الشاشة الرئيسية أو صفوف المحتوى أو اختصارات جهاز التحكّم.
+# guide	com.google.android.tvrecommendations	Supplies recommendations to Android TV’s Home screen. Turning it off can remove some suggested content.	يعرض اقتراحات المحتوى على الشاشة الرئيسية في أندرويد تي في. قد تختفي بعض الاقتراحات عند إيقافه.
+# guide	com.google.android.videos	Google Play Movies & TV. Turning it off can remove access through this app to movies or shows from Google.	أفلام وتلفزيون غوغل بلاي. قد تفقد الوصول عبر هذا التطبيق إلى الأفلام والبرامج من غوغل عند إيقافه.
+# guide	com.google.android.youtube.tvmusic	YouTube Music. Leave it on if anyone plays YouTube Music from the TV app.	تطبيق يوتيوب ميوزيك. اتركه مفعّلًا إذا كان أحد يشغّل الموسيقى من تطبيق التلفاز.
+# guide	com.netflix.ninja	Netflix. Leave it on if anyone watches Netflix on this TV.	تطبيق نتفليكس. اتركه مفعّلًا إذا كان أحد يشاهد نتفليكس على هذا التلفاز.
+# guide	com.tcl.bi	TCL usage analytics. Turning it off can stop those reports on some TCL TVs.	إحصاءات استخدام TCL. قد يؤدي إيقافه إلى توقّف هذه التقارير على بعض تلفزيونات TCL.
+# guide	com.tcl.browser	TCL web browser. Turning it off removes access to that browser.	متصفح الإنترنت من TCL. يفقد المستخدم الوصول إلى هذا المتصفح عند إيقافه.
+# guide	com.tcl.channelplus	TCL’s free streaming channels. Turning it off can remove access to those channels through the TCL app.	قنوات البثّ المجانية من TCL. قد تفقد الوصول إليها عبر تطبيق TCL عند إيقافه.
+# guide	com.tcl.esticker	TCL’s in-store display sticker. Turning it off can remove the sticker used in store demonstrations.	ملصق العرض في المتاجر من TCL. قد يختفي ملصق العروض التوضيحية عند إيقافه.
+# guide	com.tcl.guard	TCL online support. Turning it off can remove remote help from TCL.	دعم TCL عبر الإنترنت. قد تفقد الوصول إلى المساعدة عن بُعد من TCL عند إيقافه.
+# guide	com.tcl.ui_mediaCenter	TCL’s media player. Leave it on if you use it to play files from a USB drive.	مشغّل الوسائط من TCL. اتركه مفعّلًا إذا كنت تستخدمه لتشغيل الملفات من وحدة USB.
+# guide	com.tcl.smartalexa	Alexa on supported TCL TVs. Turning it off can stop Alexa from controlling the TV.	أليكسا على تلفزيونات TCL المدعومة. قد يتوقف تحكّم أليكسا في التلفاز عند إيقافه.
+# guide	com.tcl.t_solo	TCL’s private listening feature. Turning it off can affect private listening with headphones.	ميزة الاستماع الخاص من TCL. قد يتأثر الاستماع الخاص بالسماعات عند إيقافها.
+# guide	com.tcl.usercenter	TCL account service. Turning it off can affect TCL sign-in and features linked to the account.	خدمة حساب TCL. قد يؤثر إيقافها في تسجيل الدخول والميزات المرتبطة بالحساب.
+# guide	com.vt.tv.evservice	Hisense usage reporting on supported TVs. Turning it off can stop those reports on some builds.	تقارير الاستخدام على تلفزيونات هايسنس المدعومة. قد يتوقف إرسال هذه التقارير عند إيقافه في بعض الإصدارات.
+# guide	fusion.android.tv.demo	Store demonstration mode. Leave it on if the TV is used for in-store demos.	وضع العرض التوضيحي في المتاجر. اتركه مفعّلًا إذا كان التلفاز يُستخدم للعروض داخل متجر.
+# guide	tv.samba.ssm	Samba TV viewing recognition. Turning it off can affect Samba TV features that use viewing data.	ميزة Samba TV للتعرّف على المحتوى المشاهَد. قد تتأثر الميزات التي تستخدم بيانات المشاهدة عند إيقافها.
 # profile	BeyondTV4	RP1A.200622.001	AR24	tracking	com.tcl.bi
 # profile	BeyondTV4	RP1A.200622.001	AR24	keep	com.google.android.apps.tv.launcherx
 # profile	BeyondTV4	RP1A.200622.001	AR24	keep	com.google.android.apps.mediashell

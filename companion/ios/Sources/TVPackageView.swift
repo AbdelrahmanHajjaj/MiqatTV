@@ -309,7 +309,9 @@ struct TVPackageView: View {
                 }
                 if !optional.isEmpty {
                     DisclosureGroup(preferences.text("tv_adb_cleanup_other"), isExpanded: $showOtherApps) {
-                        ForEach(optional) { cleanupRow($0) }
+                        ForEach(optional.filter { $0.guidance != nil } + optional.filter { $0.guidance == nil }) {
+                            cleanupRow($0)
+                        }
                     }
                 }
                 if !otherStatus.isEmpty {
@@ -398,12 +400,15 @@ struct TVPackageView: View {
                         Text(preferences.text("tv_adb_cleanup_on")).foregroundStyle(.secondary)
                     }
                 }
-                let kind = ["tracking", "ads", "demo", "launcher"].contains(app.kind) ? app.kind : "optional"
-                Text(preferences.text("tv_adb_cleanup_impact_" + (kind == "launcher" ? "home" : kind)))
-                    .font(.footnote).foregroundStyle(.secondary)
             } else {
                 Text(app.label(arabic: preferences.arabic))
                 Text(preferences.text("tv_adb_cleanup_" + app.state.rawValue)).foregroundStyle(.secondary)
+            }
+            if let guidance = app.guidance {
+                Text(guidance.text(arabic: preferences.arabic)).font(.footnote).foregroundStyle(.secondary)
+            } else if app.state == .on {
+                let kind = app.suggested ? app.kind : "optional"
+                Text(preferences.text("tv_adb_cleanup_impact_" + kind)).font(.footnote).foregroundStyle(.secondary)
             }
             Button(preferences.text("tv_adb_cleanup_package_details")) { cleanupPackage = app.id }
                 .buttonStyle(.borderless)

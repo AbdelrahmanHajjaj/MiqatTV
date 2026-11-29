@@ -5,6 +5,7 @@
 Both phones have the guided review, deferred cleanup and per-app recovery in
 the [approved plan](TV-CLEANUP-PLAN.md). See [validation](EVIDENCE.md) for the
 emulator and live TV checks. Physical disable and restore acceptance is open.
+Manual choices show a bilingual explanation where reviewed and label unknown effects.
 
 ## Android TV cleanup catalog
 

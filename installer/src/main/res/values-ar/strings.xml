@@ -126,12 +126,12 @@
     <string name="cleanup_later">لاحقًا</string>
     <string name="cleanup_done">تم</string>
     <string name="cleanup_reconnect">اتصل بهذا التلفاز مجددًا. فعّل اتصال تصحيح الأخطاء من خيارات المطوّر عند الحاجة.</string>
-    <string name="cleanup_no_profile">لا توجد توصيات لإصدار برنامج هذا التلفاز. يمكنك ترك جميع التطبيقات مفعّلة.</string>
+    <string name="cleanup_no_profile">لا توجد توصيات لإصدار برنامج هذا التلفاز. يمكنك اختيار التطبيقات يدويًا.</string>
     <string name="cleanup_no_recommendations">لا توجد توصيات للتطبيقات المثبّتة على هذا التلفاز حاليًا.</string>
     <string name="cleanup_exact">التوصيات مطابقة لإصدار برنامج التلفاز. راجع أثر كل تغيير قبل تطبيقه.</string>
     <string name="cleanup_off_heading">التطبيقات الموقوفة أو التي تعذّر التحقّق منها</string>
     <string name="cleanup_undo_last">التراجع عن آخر تنظيف</string>
-    <string name="cleanup_other">مراجعة التطبيقات الأخرى</string>
+    <string name="cleanup_other">اختيار التطبيقات يدويًا</string>
     <string name="cleanup_hide_other">إخفاء التطبيقات الأخرى</string>
     <string name="cleanup_restore_one">إعادة التفعيل</string>
     <string name="cleanup_unknown">تعذّر التحقّق. حدّث الحالة للتحقّق.</string>
@@ -142,8 +142,7 @@
     <string name="cleanup_impact_tracking">يرسل بيانات الاستخدام أو التشخيص. قد يؤدي إيقافه إلى إيقاف هذه التقارير.</string>
     <string name="cleanup_impact_ads">يدعم الإعلانات أو العروض. قد يؤدي إيقافه إلى إخفاء بعض العروض.</string>
     <string name="cleanup_impact_demo">يدعم عروض المتجر. اتركه مفعّلًا إذا كنت تستخدم وضع العرض.</string>
-    <string name="cleanup_impact_home">يدعم الشاشة الرئيسية الأصلية. قد يؤثر إيقافه في اختصارات جهاز التحكّم.</string>
-    <string name="cleanup_impact_optional">اترك التطبيق مفعّلًا إذا كنت تستخدمه أو لم تعرف وظيفته.</string>
+    <string name="cleanup_impact_optional">لم يتحقّق ميقات مما قد يتأثر عند إيقاف هذا التطبيق. اتركه مفعّلًا إن لم تكن متأكدًا.</string>
     <string name="cleanup_confirm_turn_off">إيقاف التطبيقات المحدّدة</string>
     <string name="cleanup_results">نتائج التنظيف</string>
     <string name="cleanup_unchanged">لم يحدث تغيير. راجع الحالة الحالية للتطبيق.</string>

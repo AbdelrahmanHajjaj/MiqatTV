@@ -19,6 +19,7 @@ com.example.choice # ads service
 com.example.support # ads service
 com.example.unexplained
 com.example.promotions # ads service
+com.android.printspooler
 com.mediatek.tv.service # ads service
 """,
                 "one/debloat-alt.txt": """
@@ -41,11 +42,18 @@ com.example.support # used by the owner
                 file = root / "examples" / name
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_text(source, encoding="utf-8")
-            result = subprocess.check_output([sys.executable, "-S", "-B", str(GENERATOR), str(root)], text=True)
+            result = subprocess.check_output([sys.executable, "-X", "utf8", "-S", "-B", str(GENERATOR), str(root)],
+                                             encoding="utf-8")
         header, _, *lines = result.splitlines()
         self.assertIn("3 lists across 2 source groups", header)
-        rows = {fields[0]: fields[1:4] for fields in (line.split("\t") for line in lines)}
+        rows = {fields[0]: fields[1:4] for fields in (line.split("\t") for line in lines if not line.startswith("#"))}
+        guides = [line.split("\t") for line in lines if line.startswith("# guide\t")]
+        self.assertEqual(len(guides), 1)
+        self.assertEqual(guides[0][1], "com.android.printspooler")
+        self.assertIn("printing", guides[0][2])
+        self.assertIn("الطباعة", guides[0][3])
         self.assertEqual(rows, {
+            "com.android.printspooler": ["1", "0", "background"],
             "com.example.choice": ["1", "1", "ads"],
             "com.example.support": ["2", "1", "apps"],
             "com.example.unexplained": ["2", "0", "background"],

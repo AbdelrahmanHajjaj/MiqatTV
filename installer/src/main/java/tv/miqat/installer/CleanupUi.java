@@ -162,7 +162,10 @@ final class CleanupUi {
         for (Row row : off) if (row.restorable() && review.last().contains(row.id())) last.add(row);
         if (!last.isEmpty()) a.add(Ui.secondary(a, a.getString(R.string.cleanup_undo_last),
                 v -> confirm(R.string.cleanup_undo_last, last, true)), 12);
-        if (!optional.isEmpty()) disclosure(optional, false);
+        if (!optional.isEmpty()) {
+            optional.sort(java.util.Comparator.comparing(row -> row.app() == null || row.app().guidance == null));
+            disclosure(optional, false);
+        }
         if (review.rows().isEmpty() && review.available())
             a.add(Ui.small(a, a.getString(R.string.cleanup_empty_review)), 14);
         apply = Ui.primary(a, a.getString(R.string.clean_review), v -> {
@@ -217,10 +220,14 @@ final class CleanupUi {
             box.addView(choice);
         } else box.addView(Ui.label(a, row.name()));
         box.addView(Ui.small(a, a.getString(status(row))));
-        if (row.selectable()) box.addView(Ui.small(a, a.getString(impact(row.app().kind))), Ui.wide(a, 2));
+        if (row.app() != null && row.app().guidance != null) {
+            box.addView(Ui.small(a, row.app().guidance.text(Ui.arabic(a))), Ui.wide(a, 2));
+        } else if (row.selectable()) {
+            int explanation = row.recommended() ? impact(row.app().kind) : R.string.cleanup_impact_optional;
+            box.addView(Ui.small(a, a.getString(explanation)), Ui.wide(a, 2));
+        }
         box.addView(Ui.secondary(a, a.getString(R.string.clean_package_details), v -> {
-            String note = row.app() == null || Ui.arabic(a) ? "" : row.app().note;
-            new AlertDialog.Builder(a).setTitle(row.name()).setMessage(note.isEmpty() ? row.id() : row.id() + "\n\n" + note)
+            new AlertDialog.Builder(a).setTitle(row.name()).setMessage(row.id())
                     .setPositiveButton(android.R.string.ok, null).show();
         }), Ui.wide(a, 4));
         if (row.restorable()) box.addView(Ui.secondary(a, a.getString(R.string.cleanup_restore_one),
@@ -241,7 +248,6 @@ final class CleanupUi {
             case "tracking" -> R.string.cleanup_impact_tracking;
             case "ads" -> R.string.cleanup_impact_ads;
             case "demo" -> R.string.cleanup_impact_demo;
-            case "launcher" -> R.string.cleanup_impact_home;
             default -> R.string.cleanup_impact_optional;
         };
     }
