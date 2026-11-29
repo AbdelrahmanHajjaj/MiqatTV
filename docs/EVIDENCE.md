@@ -3,9 +3,10 @@
 ## In-place Android TV setup and phone settings
 
 Canonical catalog checks, 14 companion generator tests and 66 repository
-regression tests passed on Windows, with one Bash-only test skipped. The
-targeted native regressions exercise the setup provider with a customized
-calculation method and Asr school, and both positions of the phone TV demo switch.
+regression tests passed on Windows, with one Bash-only test skipped. Both
+Android emulator regressions passed. The TV retained custom calculation and
+Asr settings when the setup provider received its current city. The phone
+showed and hid demo TVs using the switch in both languages.
 
 ## Android TV appearance preview
 
