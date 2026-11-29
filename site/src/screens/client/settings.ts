@@ -406,7 +406,7 @@ onScreen('settings', (stage, signal) => {
       if (back) return; // tv.ts takes Back to [data-home]
       handled();
       const i = +a.dataset.nav;
-      if (vert) navs[Math.max(0, Math.min(navs.length - 1, i + vert))].focus({ preventScroll: true });
+      if (vert && !e.repeat) navs[Math.max(0, Math.min(navs.length - 1, i + vert))].focus({ preventScroll: true });
       else if (ok || toEnd > 0) focusRow(0);
       return;
     }

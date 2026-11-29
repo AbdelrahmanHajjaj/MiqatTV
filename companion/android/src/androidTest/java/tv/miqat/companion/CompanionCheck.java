@@ -179,7 +179,7 @@ public final class CompanionCheck extends Instrumentation {
                 PhoneJourneyCheck.run(this, captures);
                 result.putString(
                         "stream",
-                        "PASS: bilingual fresh-use, resumable setup, immediate appearance, widget and TV"
+                        "PASS: bilingual fresh-use, resumable setup, appearance Apply, widget and TV"
                                 + " platform/source journeys\n");
                 finish(-1, result);
                 return;

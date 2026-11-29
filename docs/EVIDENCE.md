@@ -2,6 +2,11 @@
 
 ## Android TV appearance preview
 
+The shared appearance flow passed the Android phone first-use and Settings
+journey and the Android TV bilingual native UI check. LG passed the ES5/service
+suite and the bilingual browser alignment and conflict fixture. The local
+web preview tests and static site build passed.
+
 The bilingual native Settings regression verified that Theme and Background
 edits keep the last browsed preset in place, remove the match indicator for a
 custom look and retain the carousel position after Apply. Android debug and
