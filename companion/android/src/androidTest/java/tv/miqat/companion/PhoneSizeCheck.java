@@ -369,7 +369,7 @@ final class PhoneSizeCheck {
                     test,
                     () -> {
                         a.phoneUi.open("appearance");
-                        a.body.findViewWithTag("appearance.tab.appearance.background")
+                        a.body.findViewWithTag("phone.appearance.advanced")
                                 .performClick();
                     });
             PhoneUiCheck.on(test, () -> {
@@ -379,8 +379,8 @@ final class PhoneSizeCheck {
             PhoneUiCheck.on(test, () -> {
                 visible(a.body.findViewWithTag("phone.appearance.background"),
                         "Appearance choices clipped at " + size);
-                PhoneUiCheck.check(a.getWindow().getDecorView().findViewWithTag("appearance.apply") == null,
-                        "Appearance still has a page Apply");
+                PhoneUiCheck.check(a.body.findViewWithTag("phone.appearance.apply") != null,
+                        "Appearance Apply is reachable");
             });
             PhoneUiCheck.capture(
                     test, a, (a.ar ? "ar" : "en") + "-journey-background-" + size, capture);

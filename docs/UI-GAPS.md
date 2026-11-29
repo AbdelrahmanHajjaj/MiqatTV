@@ -56,9 +56,6 @@ Migration scope/status live in WORK.md; verification facts live in EVIDENCE.md.
 | `display.hide-system-apps` | os-unsupported | Uses an allowlisted shortcut snapshot; live installed/system-app classification is unavailable on the tested firmware. |
 | `display.bar-mode` | os-unsupported | The in-app prayer bar works; no Android-style global overlay or edge tab. |
 | `appearance.favourites` | unimplemented | Home uses fixed shortcuts; configurable favourite rows are not ported. |
-| `appearance.presets` | unimplemented | Bundled themes are selected directly in the existing theme carousel. |
-| `appearance.advanced` | unimplemented | Appearance controls are shown directly on this TV. |
-| `appearance.apply` | unimplemented | Appearance controls save immediately on this TV. |
 | `appearance.lighting` | unimplemented | Ambient lighting is not ported. |
 | `appearance.cycle` | unimplemented | Automatic appearance cycling is not ported. |
 | `appearance.focus-lighting` | unimplemented | App-derived focus lighting is not ported. |

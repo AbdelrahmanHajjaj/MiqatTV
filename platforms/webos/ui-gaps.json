@@ -40,21 +40,6 @@
     "reason": "Home uses fixed shortcuts; configurable favourite rows are not ported."
   },
   {
-    "id": "appearance.presets",
-    "state": "unimplemented",
-    "reason": "Bundled themes are selected directly in the existing theme carousel."
-  },
-  {
-    "id": "appearance.advanced",
-    "state": "unimplemented",
-    "reason": "Appearance controls are shown directly on this TV."
-  },
-  {
-    "id": "appearance.apply",
-    "state": "unimplemented",
-    "reason": "Appearance controls save immediately on this TV."
-  },
-  {
     "id": "appearance.lighting",
     "state": "unimplemented",
     "reason": "Ambient lighting is not ported."

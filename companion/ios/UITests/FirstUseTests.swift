@@ -241,6 +241,23 @@ final class FirstUseTests: XCTestCase {
         let fasting = app.buttons["Fasting reminders"]
         let fastingDays = app.switches["Mondays and Thursdays"]
         tap(settings)
+        tap(app.buttons["Appearance & display"])
+        let appearance = app.navigationBars["Appearance & display"]
+        let applyTheme = app.buttons["appearance.apply"]
+        let aurora = app.buttons["appearance.preset.aurora"]
+        XCTAssertFalse(app.buttons["appearance.theme.aurora"].exists)
+        tap(aurora)
+        reveal(applyTheme, in: app)
+        XCTAssertTrue(applyTheme.isEnabled)
+        tap(appearance.buttons.firstMatch)
+        tap(app.buttons["Appearance & display"])
+        reveal(applyTheme, in: app)
+        XCTAssertFalse(applyTheme.isEnabled, "Reopening discards the unapplied preview")
+        tap(aurora)
+        reveal(applyTheme, in: app)
+        tap(applyTheme)
+        XCTAssertFalse(applyTheme.isEnabled, "Apply saves the preview")
+        tap(appearance.buttons.firstMatch)
         tap(fasting)
         reveal(fastingDays, in: app)
         XCTAssertEqual(fastingDays.value as? String, "0")

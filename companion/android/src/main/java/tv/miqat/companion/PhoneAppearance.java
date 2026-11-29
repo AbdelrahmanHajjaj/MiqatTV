@@ -8,6 +8,7 @@ import android.view.View;
 import android.widget.*;
 
 import org.json.JSONObject;
+import tv.miqat.core.AppearanceDraft;
 
 /** Shared real artwork composition for the live prayer hero and appearance preview. */
 final class PhoneAppearance {
@@ -111,37 +112,78 @@ final class PhoneAppearance {
         }
     }
 
-    private String tab = "appearance.theme";
+    private AppearanceDraft draft;
+    private boolean advanced;
 
     void save(android.os.Bundle state) {
-        state.putString("style-tab", tab);
+        state.putBoolean("style-advanced", advanced);
+        if (draft != null) state.putStringArray("style-draft",
+                new String[] {draft.getPreset(), draft.getTheme(), draft.getBackground()});
     }
 
     void restore(android.os.Bundle state) {
-        tab = state.getString("style-tab", "appearance.theme");
+        advanced = state.getBoolean("style-advanced");
+        String[] values = state.getStringArray("style-draft");
+        if (values != null && values.length == 3) draft = new AppearanceDraft(values[0], values[1], values[2]);
+    }
+
+    void leaveEditor() {
+        advanced = false;
+        draft = null;
+    }
+
+    private String presetBackground(String theme) {
+        JSONObject palette = a.catalog.data.optJSONObject("themes").optJSONObject(theme);
+        String background = palette == null ? "miqat_signature" : palette.optString("background", "miqat_signature");
+        org.json.JSONArray supported = a.phoneUi.data.source.optJSONArray("backgrounds");
+        for (int i = 0; i < supported.length(); i++)
+            if (background.equals(supported.optString(i))) return background;
+        return "plain";
     }
 
     void editor(LinearLayout parent, boolean guided) throws Exception {
-        PhoneStore candidate = a.phoneUi.settings;
-        preview(parent, candidate);
-        a.views.segmentedChoices(
-                parent,
-                "appearance.tab",
-                java.util.Arrays.asList(
-                        new Choices.Option("appearance.theme", a.t("widget_theme")),
-                        new Choices.Option("appearance.background", a.t("widget_background"))),
-                tab,
-                selected -> {
-                    tab = selected;
-                    a.render();
-                });
-        rail(
-                parent,
-                tab,
-                candidate.value(tab),
-                false,
-                selected -> a.phoneUi.save(tab, selected));
-        if (!guided) a.phoneUi.control(a.phoneUi.data.controls.get("appearance.home-background"));
+        PhoneStore saved = a.phoneUi.settings;
+        AppearanceDraft current = draft == null ? new AppearanceDraft(saved.value("appearance.preset"),
+                saved.value("appearance.theme"), saved.value("appearance.background")) : draft;
+        PhoneStore preview = saved.changed(values(current));
+        preview(parent, preview);
+        parent.addView(a.views.text(a.t("appearancePresets"), 18, a.ink));
+        rail(parent, "appearance.preset", current.getPreset(),
+                current.matchesPreset(presetBackground(current.getPreset())), false, preview,
+                id -> stage(current.pickPreset(id, presetBackground(id))));
+        Button customize = a.views.button(parent, a.t("customizeAppearance") + (advanced ? "  −" : "  +"),
+                () -> { advanced = !advanced; a.render(); });
+        customize.setTag("phone.appearance.advanced");
+        if (advanced) {
+            parent.addView(a.views.text(a.t("phone_theme"), 18, a.ink));
+            rail(parent, "appearance.theme", current.getTheme(), true, false, preview,
+                    id -> stage(current.pickTheme(id, current.getBackground())));
+            parent.addView(a.views.text(a.t("phone_background"), 18, a.ink));
+            rail(parent, "appearance.background", current.getBackground(), true, false, preview,
+                    id -> stage(current.pickBackground(id)));
+        }
+        Button apply = a.views.button(parent, a.t("applyAppearance"), () -> {
+            if (draft == null) return;
+            AppearanceDraft selected = draft;
+            draft = null;
+            if (!a.phoneUi.save(values(selected), false)) draft = selected;
+        });
+        apply.setTag("phone.appearance.apply");
+        apply.setEnabled(draft != null);
+        if (!guided) {
+            parent.addView(a.views.text(a.t("homeLayout"), 18, a.ink));
+            a.phoneUi.control(a.phoneUi.data.controls.get("appearance.home-background"));
+        }
+    }
+
+    private void stage(AppearanceDraft next) {
+        draft = next;
+        a.render();
+    }
+
+    private static java.util.Map<String, String> values(AppearanceDraft selection) {
+        return java.util.Map.of("appearance.preset", selection.getPreset(),
+                "appearance.theme", selection.getTheme(), "appearance.background", selection.getBackground());
     }
 
     void rail(
@@ -151,6 +193,11 @@ final class PhoneAppearance {
             boolean matchApp,
             java.util.function.Consumer<String> changed)
             throws Exception {
+        rail(parent, id, selected, true, matchApp, a.phoneUi.settings, changed);
+    }
+
+    private void rail(LinearLayout parent, String id, String selected, boolean checked, boolean matchApp,
+                      PhoneStore base, java.util.function.Consumer<String> changed) throws Exception {
         java.util.List<String> options =
                 new java.util.ArrayList<>(a.phoneUi.data.options(a.phoneUi.data.controls.get(id)));
         if (matchApp) options.add(0, "app");
@@ -162,11 +209,10 @@ final class PhoneAppearance {
         scroll.addView(track);
         parent.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
         for (String option : options) {
-            PhoneStore candidate =
-                    option.equals("app")
-                            ? a.phoneUi.settings
-                            : a.phoneUi.settings.changed(
-                                    java.util.Collections.singletonMap(id, option));
+            boolean preset = id.equals("appearance.preset");
+            PhoneStore candidate = option.equals("app") ? base : base.changed(preset
+                    ? java.util.Map.of("appearance.theme", option, "appearance.background", presetBackground(option))
+                    : java.util.Collections.singletonMap(id, option));
             LinearLayout tile = a.views.column();
             LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(a.views.dp(100), -2);
             size.setMarginEnd(a.views.dp(8));
@@ -188,7 +234,7 @@ final class PhoneAppearance {
                 }
             }
             String label =
-                    option.equals("app") ? a.t("widget_match_app") : a.phoneUi.value(id, option);
+                    option.equals("app") ? a.t("widget_match_app") : a.phoneUi.value(preset ? "appearance.theme" : id, option);
             TextView name = a.views.text(label, 12, a.ink);
             name.setMaxLines(2);
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -198,11 +244,13 @@ final class PhoneAppearance {
             tile.setTag("phone." + id + ".option." + option);
             tile.setContentDescription(label);
             tile.setFocusable(true);
-            tile.setSelected(option.equals(selected));
+            tile.setSelected(checked && option.equals(selected));
             if (tile.isSelected()) {
                 GradientDrawable border = a.views.background(Color.TRANSPARENT, 16);
                 border.setStroke(a.views.dp(2), a.accent);
                 tile.setForeground(border);
+            }
+            if (option.equals(selected)) {
                 scroll.post(() ->
                         scroll.scrollTo(
                                 Math.max(

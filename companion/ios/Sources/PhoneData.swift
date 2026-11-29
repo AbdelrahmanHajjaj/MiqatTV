@@ -102,6 +102,7 @@ struct PhonePreferences: Codable, Equatable {
     var clock = PhoneData.defaults["display.clock"] ?? "12"
     var theme = PhoneData.defaults["appearance.theme"] ?? "mihrab"
     var background = PhoneData.defaults["appearance.background"] ?? "miqat_signature"
+    var appearancePreset: String?
     var displaySize = 100
     var reduceMotion = false
     var showArtwork = true

@@ -158,13 +158,13 @@ for (const theme of data.themes) {
   });
   const c = data.palettes[theme];
   const patternOpacity = (Math.round(255 * tokens.background['pattern-opacity'].$value) + Math.floor((preset.lighting ?? 35) / 6)) / 255;
-  const scenes = data.scenes.map(id => '[data-pattern=' + id + '] .home, [data-pattern=' + id + '] .appearance-settings { background-image:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),url("backgrounds/' + id + '.jpg");background-size:1920px 1080px; }').join('\n');
+  const scenes = data.scenes.map(id => '[data-pattern=' + id + '] .home { background-image:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),url("backgrounds/' + id + '.jpg");background-size:1920px 1080px; }').join('\n');
   const patterns = data.patterns.map(name => {
     const filename = theme + '-' + name + '.svg';
     const svg = read('shared/design/mihrab/patterns/' + name + '.svg')
       .replace('stroke="white"', 'stroke="' + c['gold-400'] + '" stroke-opacity="' + patternOpacity + '"');
     write(path.join(out, 'app/patterns', filename), svg);
-    return '[data-pattern=' + name + '] .home, [data-pattern=' + name + '] .appearance-settings { background-image: url("patterns/' + filename + '"); background-size:' + tokens.background['max-width'].$value + ' ' + tokens.background['max-height'].$value + '; }';
+    return '[data-pattern=' + name + '] .home { background-image: url("patterns/' + filename + '"); background-size:' + tokens.background['max-width'].$value + ' ' + tokens.background['max-height'].$value + '; }';
   }).join('\n');
   const surface = data.surfaces[theme];
   const surfaceCss = ['.settings-rows button,.app-tile,.prayer,.day-row { background:' + surface.fill + ';border:' + surface.stroke + 'px solid ' + surface.edge + '; }',

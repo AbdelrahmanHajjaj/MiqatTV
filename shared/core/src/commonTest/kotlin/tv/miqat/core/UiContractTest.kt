@@ -101,7 +101,8 @@ class UiContractTest {
         assertEquals("immediate", UiContract.control("appearance.countdown").save)
         assertEquals("miqat_signature", UiContract.choices("appearance.background")[0])
         assertEquals("mihrab", UiContract.choices("appearance.theme")[0])
-        assertEquals("apply", UiContract.control("appearance.presets").save)
+        for (id in listOf("appearance.presets", "appearance.theme", "appearance.background"))
+            assertEquals("apply", UiContract.control(id).save)
         assertContentEquals(UiContract.choices("appearance.theme").filter { it != "custom" }.toTypedArray(),
             UiContract.choices("appearance.presets"))
         assertEquals("immediate", UiContract.control("display.language").save)

@@ -101,15 +101,15 @@ final class PhoneJourneyCheck {
                                     && resumed.phoneUi.settings.locationReady,
                             "Style setup progress lost after reopening");
                     check(resumed.body.findViewWithTag("phone.appearance.preview") != null
-                                    && resumed.body.findViewWithTag("appearance.tab.appearance.theme") != null
-                                    && resumed.body.findViewWithTag("appearance.tab.appearance.background") != null,
+                                    && resumed.body.findViewWithTag("phone.appearance.preset") != null
+                                    && resumed.body.findViewWithTag("phone.appearance.theme") == null,
                             "Style needs one live preview and direct visual choices");
                     check(resumed.getWindow().getDecorView().findViewWithTag("onboarding.skip") == null,
                             "Finish needs no duplicate Skip");
                     check(((Button) resumed.getWindow().getDecorView().findViewWithTag("onboarding.next"))
                                     .getText().toString().equals(resumed.t("setup_finish")),
                             "Setup must finish without alarm access instructions");
-                    resumed.body.findViewWithTag("appearance.tab.appearance.theme").performClick();
+                    resumed.body.findViewWithTag("phone.appearance.advanced").performClick();
                 });
                 PhoneUiCheck.capture(test, resumed, lang + "-journey-personalization", captures);
                 String before = PhoneStore.read(context).value("appearance.theme");
@@ -126,20 +126,18 @@ final class PhoneJourneyCheck {
                                     resumed.phoneUi
                                             .settings
                                             .value("appearance.theme")
-                                            .equals("frost"),
-                                    "Guided carousel did not select the previewed theme");
+                                            .equals(before),
+                                    "Guided carousel changed the saved theme before Apply");
                             check(
                                     ((TextView) resumed.body.findViewWithTag("phone.next.name"))
                                                     .getCurrentTextColor()
                                             == frostAccent,
                                     "Live preview did not apply the selected theme");
                             resumed.body
-                                    .findViewWithTag("appearance.tab.appearance.background")
-                                    .performClick();
-                            resumed.body
                                     .findViewWithTag(
                                             "phone.appearance.background.option.dusk_peaks")
                                     .performClick();
+                            resumed.body.findViewWithTag("phone.appearance.apply").performClick();
                             check(
                                     resumed.phoneUi
                                             .settings
@@ -201,20 +199,19 @@ final class PhoneJourneyCheck {
                                     "Existing opted-out user could not finish setup");
                             resumed.phoneUi.open("appearance");
                             resumed.body
-                                    .findViewWithTag("appearance.tab.appearance.theme")
+                                    .findViewWithTag("phone.appearance.advanced")
                                     .performClick();
                             resumed.body
                                     .findViewWithTag("phone.appearance.theme.option.dusk")
                                     .performClick();
-                            check(resumed.phoneUi.settings.value("appearance.theme").equals("dusk"),
-                                    "Theme selection did not save immediately");
+                            check(resumed.phoneUi.settings.value("appearance.theme").equals("frost"),
+                                    "Browsing theme changed the saved appearance");
                             check(resumed.body.findViewWithTag("phone.appearance.preview") != null,
                                     "Live appearance preview missing");
                             resumed.phoneUi.save("display.clock", "24");
                             check(resumed.phoneUi.settings.value("display.clock").equals("24"),
                                     "Clock selection did not save immediately");
-                            check(resumed.getWindow().getDecorView().findViewWithTag("appearance.apply") == null,
-                                    "Appearance still requires Apply");
+                            resumed.body.findViewWithTag("phone.appearance.apply").performClick();
                             resumed.back();
                         });
                 check(PhoneStore.read(context).value("appearance.theme").equals("dusk")
@@ -394,8 +391,9 @@ final class PhoneJourneyCheck {
                 check(prefs.getBoolean("onboarding-enable-with-permission", false),
                         "Explore first incorrectly recorded an explicit notification opt-out");
                 a.phoneUi.open("appearance");
-                a.body.findViewWithTag("appearance.tab.appearance.theme").performClick();
+                a.body.findViewWithTag("phone.appearance.advanced").performClick();
                 a.body.findViewWithTag("phone.appearance.theme.option.dusk").performClick();
+                a.body.findViewWithTag("phone.appearance.apply").performClick();
                 check(prefs.contains("settings") && !a.phoneUi.settings.enabled
                                 && a.phoneUi.settings.value("appearance.theme").equals("dusk"),
                         "Immediate theme selection did not create the expected disabled-alert settings");

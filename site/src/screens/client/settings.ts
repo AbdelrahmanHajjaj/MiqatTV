@@ -1,6 +1,6 @@
 import { onScreen, navigate } from '../../scripts/lifecycle';
 import { homePreview } from '../../lib/home-layout';
-import { THEMES }  from '../../scripts/appearance';
+import { appearance, BACKGROUNDS, THEMES }  from '../../scripts/appearance';
 import { armCycle } from '../../lib/appearance-cycle';
 import { live } from '../../scripts/live';
 import { href } from '../../lib/site';
@@ -12,7 +12,7 @@ import {pairingDemo, pairingHtml, pairingStep, type PairingAction} from '../pair
 import {fetchComparison, onlineRequest} from '../../lib/online-prayer';
 import {
   APPEARANCE, DEVICE, DOCK_MODES, REMIND, VOICES, chooserHtml, citiesOf, commit, countries, methodItems, regionOf, moveDraft, pick, rowsFor, rowsHtml,
-  savedDraft, sectionName, stationChoice, stationsOf, onlineHtml, type SPrefs,
+  savedDraft, sectionName, stationChoice, stationsOf, onlineHtml, openAppearance, changeAppearance, type SPrefs,
 } from '../settings';
 
 onScreen('settings', (stage, signal) => {
@@ -30,7 +30,12 @@ onScreen('settings', (stage, signal) => {
   let section = 0;
   let offsetsPage = false;
   let offsetsParentRow = 0;
-  const rowCtx = () => ctx;
+  let appearanceDraft: ReturnType<typeof openAppearance> | null = null;
+  let advanced = false;
+  const rowCtx = () => appearanceDraft ? { ...ctx, prefs: {
+    ...ctx.prefs, appearancePreset: appearanceDraft.preset, theme: appearanceDraft.theme, background: appearanceDraft.background,
+  } } : ctx;
+  const currentRows = () => rowsFor(rowCtx(), section, radioOn, offsetsPage, advanced);
   let lastRows = rowsEl.innerHTML;
   let radioOn = false;
   let ctx!: Ctx;
@@ -86,12 +91,22 @@ onScreen('settings', (stage, signal) => {
     $('[data-theme-name]').textContent = ctx.t.list('themeNames')[Math.max(0, THEMES.indexOf(rowCtx().prefs.theme ?? 'mihrab'))];
     rowsEl.classList.toggle('scrolling', true);
     rowsEl.classList.toggle('appearance', section === APPEARANCE);
-    if (section === APPEARANCE) $('[data-home-plan]').innerHTML = homePreview(ctx.prefs, rtl);
+    if (section === APPEARANCE) {
+      const look = rowCtx().prefs;
+      appearance($('[data-appearance-preview]'), look);
+      $('[data-home-plan]').innerHTML = homePreview(look, rtl);
+    }
     $('[data-label]').textContent = offsetsPage ? ctx.t.s('prayerOffsets') : sectionName(ctx.t, section);
-    const h = rowsHtml(rowCtx(), section, radioOn, null, offsetsPage);
+    const h = rowsHtml(rowCtx(), section, radioOn, null, offsetsPage, advanced);
     if (h === lastRows) return;
     const fi = focusedRow();
     rowsEl.innerHTML = h;
+    rowsEl.querySelectorAll<HTMLElement>('[data-appearance-art]').forEach(art => {
+      const index = Number(art.parentElement!.dataset.seg);
+      const kind = art.dataset.appearanceArt;
+      appearance(art, { ...rowCtx().prefs, theme: kind === 'background' ? rowCtx().prefs.theme : THEMES[index],
+        background: kind === 'theme' ? 'solid' : kind === 'preset' ? 'theme' : BACKGROUNDS[index] });
+    });
     lastRows = h;
     if (fi >= 0) focusRow(fi);
   };
@@ -110,10 +125,16 @@ onScreen('settings', (stage, signal) => {
     update(p.appearanceCycle !== ctx.prefs.appearanceCycle ? armCycle(p, Date.now()) : p);
     showSaved();
   };
+  const browse = (id: string, index: number) => {
+    appearanceDraft = changeAppearance(appearanceDraft ?? openAppearance(ctx.prefs), id, index, rowCtx().prefs);
+    rerender();
+  };
 
   const setSection = (n: number) => {
     if (n === section && !offsetsPage) return;
     offsetsPage = false;
+    appearanceDraft = null;
+    advanced = false;
     rowsEl.scrollTop = 0;
     section = n;
     navs.forEach((b, i) => {
@@ -280,7 +301,7 @@ onScreen('settings', (stage, signal) => {
     navigate(href('settings', to) + '#tv');
   };
   const adjust = (i: number, direction: number) => {
-    const row = rowsFor(ctx, section, radioOn, offsetsPage)[i];
+    const row = currentRows()[i];
     const next = moveDraft(row, savedDraft(ctx, row), direction);
     if (row.id === 'lang') goLang(next);
     else save(commit(ctx, row, next));
@@ -288,7 +309,7 @@ onScreen('settings', (stage, signal) => {
 
   /** OK opens or edits a row; carousels preview directly with Left/Right. */
   const act = (i: number) => {
-    const r = rowsFor(rowCtx(), section, radioOn, offsetsPage)[i];
+    const r = currentRows()[i];
     if (!r) return;
     if(r.id==='device.companion'){pairingRow=i;pairingEl.hidden=false;pairingBackground.forEach(el=>el.inert=true);renderPairing();return;}
     if (r.id === 'device.about') {
@@ -300,7 +321,14 @@ onScreen('settings', (stage, signal) => {
     }
     if (r.id === 'prayer.online') { void checkOnline(i); return; }
     if (r.id === 'homeReset') save({ ...ctx.prefs, homeCountdown: 0, homeSide: 0, homeBar: 0, homePrayers: 0, homeLayout: 'two_rows' });
-    else if (r.kind === 'carousel') return;
+    else if (r.id === 'customize') { advanced = !advanced; rerender(); }
+    else if (r.id === 'applyTheme') {
+      if (!appearanceDraft) return;
+      const next = rowCtx().prefs;
+      appearanceDraft = null;
+      save(next);
+    }
+    else if (r.kind === 'carousel') { if (r.id === 'preset' && r.presetMatches === false) browse(r.id, r.selected!); }
     else if (r.kind === 'seg' || r.kind === 'step') return;
     else if (r.id === 'radio') setRadio(!radioOn);
     else if (r.id === 'resume') save({ ...p(), radioResume: p().radioResume === false });
@@ -378,7 +406,7 @@ onScreen('settings', (stage, signal) => {
       if (back) return; // tv.ts takes Back to [data-home]
       handled();
       const i = +a.dataset.nav;
-      if (vert) navs[Math.max(0, Math.min(navs.length - 1, i + vert))].focus({ preventScroll: true });
+      if (vert && !e.repeat) navs[Math.max(0, Math.min(navs.length - 1, i + vert))].focus({ preventScroll: true });
       else if (ok || toEnd > 0) focusRow(0);
       return;
     }
@@ -390,8 +418,11 @@ onScreen('settings', (stage, signal) => {
     else if (back) focusNav();
     else if (vert) focusRow(+row + vert);
     else if (horiz) {
-      const r = rowsFor(rowCtx(), section, radioOn, offsetsPage)[+row];
-      if (r.kind === 'carousel') save(pick(rowCtx(), r.id, Math.max(0, Math.min(r.segs!.length - 1, r.selected! + toEnd))));
+      const r = currentRows()[+row];
+      if (r.kind === 'carousel') {
+        const next = Math.max(0, Math.min(r.segs!.length - 1, r.selected! + toEnd));
+        if (next !== r.selected) browse(r.id, next);
+      }
       else if (r.kind === 'seg' || r.kind === 'step') adjust(+row, toEnd);
       else if (toEnd < 0) focusNav();
     }
@@ -441,11 +472,12 @@ onScreen('settings', (stage, signal) => {
     const i = +rowEl.dataset.row!;
     const seg = el.closest<HTMLElement>('[data-seg]');
     const step = el.closest<HTMLElement>('[data-step]');
-    const r = rowsFor(rowCtx(), section, radioOn, offsetsPage)[i];
+    const r = currentRows()[i];
     if (seg && (r.kind === 'seg' || r.kind === 'carousel')) {
       if (r.id === 'lang') goLang(+seg.dataset.seg!);
-      else save(pick(rowCtx(), r.id, +seg.dataset.seg!));
-    } else if (step) save(commit(rowCtx(), r, moveDraft(r, savedDraft(rowCtx(), r), +step.dataset.step!)));
+      else if (r.kind === 'carousel') browse(r.id, +seg.dataset.seg!);
+      else save(pick(ctx, r.id, +seg.dataset.seg!));
+    } else if (step) save(commit(ctx, r, moveDraft(r, savedDraft(ctx, r), +step.dataset.step!)));
     else act(i);
   });
 

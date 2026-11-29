@@ -2,6 +2,14 @@
 
 ## Android TV appearance preview
 
+The shared appearance flow passed the Android phone first-use and Settings
+journey, phone settings migration and the Android TV bilingual native UI check.
+LG passed ES5/service and full bilingual browser tests. The web preview passed
+the site build and browser checks at 80%, 100% and 150%. The unsigned device and
+simulator builds passed, and the iPhone simulator journey exercised discarding
+and applying the appearance preview.
+[Apple validation](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/runs/46206829435)
+
 The bilingual native Settings regression verified that Theme and Background
 edits keep the last browsed preset in place, remove the match indicator for a
 custom look and retain the carousel position after Apply. Android debug and

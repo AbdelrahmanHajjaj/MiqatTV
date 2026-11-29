@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { armCycle, cycleAppearance, CYCLE_MINUTES } from '../src/lib/appearance-cycle';
 import { DEFAULT_PREFS } from '../src/lib/data';
 import { makeCtx } from '../src/lib/ctx';
-import { rowsFor, pick, APPEARANCE, savedDraft, moveDraft, commit } from '../src/screens/settings';
+import { rowsFor, rowsHtml, pick, openAppearance, changeAppearance, APPEARANCE, savedDraft, moveDraft, commit } from '../src/screens/settings';
 import { backgroundOf, THEMES, BACKGROUNDS } from '../src/scripts/appearance';
 
 const now = 1_800_000_000_000;
@@ -50,15 +50,21 @@ console.log('Appearance rotation: intervals, repeat avoidance, pause/resume dead
 for (const language of ['ar','en'] as const) {
   const source = {...DEFAULT_PREFS, theme:'mihrab', background:'solid', lighting:90};
   const ctx = makeCtx(language, source, new Date(now));
-  const preset = pick(ctx, 'theme', THEMES.indexOf('forest'))!;
+  const selected = changeAppearance(openAppearance(source), 'preset', THEMES.indexOf('forest'), source);
+  const preset = {...source, theme: selected.theme, background: selected.background, appearancePreset: selected.preset};
   assert.equal(preset.background, 'theme', 'preset restores its tailored background');
-  assert.equal(preset.lighting, undefined, 'preset restores its own lighting');
+  assert.equal(preset.lighting, 90, 'preset preserves immediate lighting settings');
   assert.equal(backgroundOf(preset), 'tea_hills');
   assert.equal(source.background, 'solid', 'preset selection remains a draft');
-  assert.equal(pick(ctx, 'theme', THEMES.indexOf('mihrab'))!.background, 'solid', 'clamped carousel navigation preserves customization');
-  const customized = pick({...ctx,prefs:preset}, 'background', BACKGROUNDS.indexOf('moon_lake'))!;
+  const tuned = changeAppearance(selected, 'theme', THEMES.indexOf('mosaic'), preset);
+  assert.equal(tuned.background, 'tea_hills', 'Theme changes preserve the inherited artwork');
+  assert.equal(tuned.preset, 'forest', 'Theme changes leave the Presets carousel in place');
+  const customized = changeAppearance(tuned, 'background', BACKGROUNDS.indexOf('moon_lake'), preset);
   assert.equal(backgroundOf(customized), 'moon_lake', 'manual customization remains available');
-  assert.equal(rowsFor(ctx, APPEARANCE)[0].id, 'theme', 'presets come first');
+  assert.deepEqual(rowsFor(ctx, APPEARANCE).slice(0, 3).map(row => row.id), ['preset', 'customize', 'applyTheme']);
+  assert.deepEqual(rowsFor(ctx, APPEARANCE, false, false, true).slice(0, 6).map(row => row.id),
+    ['preset', 'customize', 'theme', 'background', 'applyTheme', 'homeCountdown']);
+  assert.equal((rowsHtml(ctx, APPEARANCE).match(/data-appearance-art="preset"/g) ?? []).length, 3);
 }
 
 assert.equal(backgroundOf(DEFAULT_PREFS), 'miqat_signature', 'fresh default uses Miqat flagship artwork');
@@ -73,7 +79,7 @@ for (const language of ['en','ar'] as const) {
   const changed=commit(ctx,row,50)!;assert.equal(changed.mihrabOpacity,50);
   assert.equal(ctx.prefs.mihrabOpacity,undefined);
   assert.throws(()=>commit(ctx,row,49));assert.throws(()=>commit(ctx,row,82));
-  assert.equal(pick({...ctx,prefs:changed},'theme',THEMES.indexOf('forest'))!.mihrabOpacity,undefined);
+  assert.equal(changed.mihrabOpacity,50,'browsing appearance does not alter an immediately saved opacity');
 }
 
 assert.equal(backgroundOf({ ...DEFAULT_PREFS, theme:'mihrab', background:'theme' }), 'miqat_signature', 'original flagship stays default');

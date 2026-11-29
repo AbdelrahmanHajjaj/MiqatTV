@@ -3,6 +3,9 @@
 The 28 November Android feedback changes and remaining TV acceptance are tracked
 in [WORK.md](WORK.md).
 
+Android and iPhone use Presets, Customize and Apply theme in their local
+appearance settings. Other display settings save immediately.
+
 The Android APK is the feature baseline for the approved iPhone port. See the
 [iOS parity queue](IOS-WORK.md) for active work and Apple acceptance.
 The iPhone development target includes TV package downloads, local APK/IPK

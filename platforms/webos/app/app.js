@@ -4,6 +4,9 @@
   var homeNavigation = window['tv.miqat:core'].tv.miqat.core.HomeNavigation;
   var allAppsNavigation = window['tv.miqat:core'].tv.miqat.core.AllAppsNavigation;
   var uiContract = window['tv.miqat:core'].tv.miqat.core.UiContract;
+  var AppearanceDraft = window['tv.miqat:core'].tv.miqat.core.AppearanceDraft;
+  var appearanceCarousel = window['tv.miqat:core'].tv.miqat.core.AppearanceCarousel;
+  var appearanceDraft = null, appearanceAdvanced = false;
   var prayerRules = window['tv.miqat:core'].tv.miqat.core.PrayerRules;
   var tv = typeof window.PalmServiceBridge !== 'undefined';
   var prefs = A.prefs(), startup = false, loaded = false, busy = false;
@@ -41,11 +44,12 @@
   function f(key) { return D.formatText[prefs.lang][key]; }
   function escape(value) { return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
   function digits(value) { return prefs.digits === 'eastern' || prefs.digits === 'auto' && prefs.lang === 'ar' ? String(value).replace(/[0-9]/g, function (n) { return '٠١٢٣٤٥٦٧٨٩'.charAt(Number(n)); }) : String(value); }
-  function button(action, label, value, className, accessibleLabel, control, choiceValues, checked) {
+  function button(action, label, value, className, accessibleLabel, control, choiceValues, checked, expanded) {
     return '<button data-action="' + action + '" data-value="' + escape(value === undefined ? '' : value) + '" class="' + (className || '') + '"' +
       (control ? ' data-ui="' + control.id + '" data-ui-kind="' + control.kind + '"' : '') +
       (choiceValues ? ' data-ui-values="' + escape(JSON.stringify(choiceValues)) + '"' : '') +
       (typeof checked === 'boolean' ? ' role="switch" aria-checked="' + checked + '"' : '') +
+      (typeof expanded === 'boolean' ? ' aria-expanded="' + expanded + '"' : '') +
       (accessibleLabel ? ' aria-label="' + escape(accessibleLabel) + '" title="' + escape(accessibleLabel) + '"' : '') + '>' + label + '</button>';
   }
   function icon(name) {
@@ -115,7 +119,7 @@
     catch (error) { finish({returnValue: false, errorText: error.message}); }
   }
   function report(name) { companionUiState(); request('report', {view: name || view, instance: instance, input: input ? input.id : null, error: lastError}); }
-  function tvEditing() { return !!(busy || view === 'picker' || media || overlay.firstChild || settingsConflict); }
+  function tvEditing() { return !!(busy || appearanceDraft || view === 'picker' || media || overlay.firstChild || settingsConflict); }
   function companionUiState() {
     if (!companionSession || !companionBridge || companion.supported !== true) { return; }
     var value = {session: companionSession, editing: tvEditing(), pairingPage: view === 'pairing'};
@@ -342,34 +346,57 @@
     uiContract.validateChoices(id, values);
     return values;
   }
+  function currentAppearance() {
+    return appearanceDraft || new AppearanceDraft(
+      prefs.preset || (prefs.background === D.presetBackgrounds[prefs.theme] ? prefs.theme : 'mihrab'), prefs.theme, prefs.background);
+  }
+  function previewAppearance() {
+    var draft = currentAppearance(), result = A.prefs(prefs);
+    result.theme = draft.theme;
+    result.background = draft.background;
+    return result;
+  }
+  function changeSection(next) {
+    if (section !== next && appearanceDraft) { appearanceDraft = null; companionUiState(); }
+    if (section !== next) { appearanceAdvanced = false; }
+    section = next;
+  }
+  function carouselIndex(list, value) {
+    for (var i = 0; i < list.length; i++) { if (list[i].value === value) { return i; } }
+    return 0;
+  }
   function carousel(id, key) {
     var control = uiContract.bind(id, 'choice'), label = controlLabel(control);
-    var list = choices(key), index = 0, rtl = prefs.lang === 'ar';
-    list.forEach(function (item, i) { if (item.value === prefs[key]) { index = i; } });
+    var draft = currentAppearance(), list = choices(key), index = carouselIndex(list, draft[key]), rtl = prefs.lang === 'ar';
     function arrow(delta, disabled) {
       return '<button tabindex="-1" data-action="carousel-step" data-value="' + key + ':' + delta + '" class="carousel-arrow ' + (delta < 0 ? 'previous' : 'next') + '"' +
         (disabled ? ' disabled' : '') + ' aria-label="' + escape(label + ': ' + (delta < 0 ? t('السابق', 'Previous') : t('التالي', 'Next'))) + '">' + ((delta < 0) !== rtl ? '‹' : '›') + '</button>';
     }
     var cards = '';
-    for (var i = Math.max(0,index-1); i <= Math.min(list.length-1,index+1); i++) {
-      var theme = key === 'theme' ? list[i].value : prefs.theme;
+    var start = appearanceCarousel.start(index, list.length);
+    for (var i = start; i < Math.min(list.length, start + 3); i++) {
+      var theme = key === 'background' ? draft.theme : list[i].value;
       var background = key === 'background' ? list[i].value : D.presetBackgrounds[theme];
       var image = D.scenes.indexOf(background) >= 0 ? 'backgrounds/' + background + '.jpg' : background === 'plain' ? '' : 'patterns/' + theme + '-' + background + '.svg';
-      cards += '<span class="carousel-card' + (i === index ? ' selected' : '') + '"><span class="carousel-art" style="background-color:' + D.palettes[theme]['lapis-900'] + ';' + (image ? 'background-image:url(' + image + ');' : '') + '"></span><span class="' + (i === index ? 'carousel-choice' : 'carousel-neighbor') + '">' + escape(list[i].label) + '</span></span>';
+      var selected = i === index && (key !== 'preset' || draft.matchesPreset(D.presetBackgrounds[draft.preset]));
+      var art = key === 'theme' ? ['lapis-900','lapis-800','gold-400','plaster-100'].map(function (color) {
+        return '<span style="background:' + D.palettes[theme][color] + '"></span>';
+      }).join('') : '';
+      cards += '<span class="carousel-card' + (i === index ? ' current' : '') + (selected ? ' selected' : '') + '" data-card="' + list[i].value + '"><span class="carousel-art' + (art ? ' carousel-swatches' : '') + '" style="background-color:' + D.palettes[theme]['lapis-900'] + ';' + (!art && image ? 'background-image:url(' + image + ');' : '') + '">' + art + '</span><span>' + (selected ? '✓ ' : '') + escape(list[i].label) + '</span></span>';
     }
     return '<div class="carousel-row">' + button('carousel', '<span class="row-label">' + escape(label) + '</span><span class="carousel-cards">' + cards + '</span>', key, 'carousel-main', '', control, choiceValues(id, list)) +
       arrow(-1, index === 0) + arrow(1, index === list.length - 1) + '</div>';
   }
 
   function changeAppearance(key, delta) {
-    var list = choices(key), index = 0;
-    list.forEach(function (item, i) { if (item.value === prefs[key]) { index = i; } });
+    if (!loaded || busy || settingsConflict) { return; }
+    var draft = currentAppearance(), list = choices(key), index = carouselIndex(list, draft[key]);
     var next = list[Math.max(0, Math.min(list.length - 1, index + delta))].value;
-    if (next === prefs[key]) { return; }
-    var changed = A.prefs(prefs);
-    if (key === 'theme' && next !== prefs.theme) { changed.background = D.presetBackgrounds[next]; changed.mihrabOpacity = A.defaults.mihrabOpacity; }
-    changed[key] = next;
-    savePrefs(changed, '[data-action=carousel][data-value=' + key + ']');
+    if (next === draft[key] && (delta !== 0 || key !== 'preset' || draft.matchesPreset(D.presetBackgrounds[next]))) { return; }
+    appearanceDraft = key === 'preset' ? draft.pickPreset(next, D.presetBackgrounds[next]) :
+      key === 'theme' ? draft.pickTheme(next, draft.background) : draft.pickBackground(next);
+    companionUiState();
+    render('[data-action=carousel][data-value=' + key + ']');
   }
 
   function methodName(id) { return D.methodNames[id][prefs.lang]; }
@@ -409,13 +436,16 @@
         row('display.bar-timeout', 'dockAutoHide', prefs.dockAutoHide ? digits(prefs.dockAutoHide) + t(' ثانية', ' sec') : t('يدويًا', 'Manually'), 'choice') +
         row('display.open-bar', 'bar', '') + row('display.open-clock', 'clock-view', '');
     } else if (section === 'appearance') {
-      var draft = prefs;
-      result = carousel('appearance.theme', 'theme') + '<h3 class="appearance-group">' + escape(s('customizeAppearance')) + '</h3>' +
-        carousel('appearance.background', 'background') + row('appearance.mihrab-opacity', 'mihrabOpacity', '', 'number') +
+      result = carousel('appearance.presets', 'preset') +
+        button('appearance-customize', s('customizeAppearance') + '<span class="value">' + (appearanceAdvanced ? '−' : '+') + '</span>',
+          '', '', '', uiContract.bind('appearance.advanced', 'action'), null, null, appearanceAdvanced) +
+        (appearanceAdvanced ? carousel('appearance.theme', 'theme') + carousel('appearance.background', 'background') : '') +
+        row('appearance.apply', 'appearance-apply', '') + '<h3 class="appearance-group">' + escape(s('homeLayout')) + '</h3>' +
         row('appearance.countdown', 'homeLayout', '', 'choice') +
-        (draft.homeLayout === 'compact' ? row('appearance.position', 'homeBar', '', 'choice') :
-          draft.homeLayout === 'mihrab' ? row('appearance.position', 'archSide', '', 'choice') : '') +
+        (prefs.homeLayout === 'compact' ? row('appearance.position', 'homeBar', '', 'choice') :
+          prefs.homeLayout === 'mihrab' ? row('appearance.position', 'archSide', '', 'choice') : '') +
         row('appearance.prayers', 'prayerMode', '', 'choice') +
+        row('appearance.mihrab-opacity', 'mihrabOpacity', '', 'number') +
         row('appearance.reset', 'reset-layout', '') +
         row('appearance.home', 'home', '');
     } else if (section === 'device') {
@@ -446,7 +476,7 @@
     return '<section class="page settings-page' + (section === 'appearance' ? ' appearance-settings' : '') + '"><div class="settings-sidebar" aria-hidden="true"></div><div class="settings-heading">' + button('settings-back', icon('back'), '', 'round-back', t('رجوع', 'Back')) + '<h1>' + t('الإعدادات', 'Settings') + '</h1></div>' +
       '<nav class="settings-nav" aria-label="' + t('الأقسام', 'Sections') + '">' + sections.map(function (id) {
         return button('section', sectionName(id), id, id === section || section === 'offsets' && id === 'prayer' ? 'selected' : '');
-      }).join('') + '</nav>' + (section === 'appearance' ? '<div class="appearance-preview">' + appearancePreview(prefs) + '</div>' : '') + '<div class="settings-rows"><h2>' + (section === 'offsets' ? t('تعديل المواقيت', 'Time adjustments') : sectionName(section)) +
+      }).join('') + '</nav>' + (section === 'appearance' ? '<div class="appearance-preview">' + appearancePreview(previewAppearance()) + '</div>' : '') + '<div class="settings-rows"><h2>' + (section === 'offsets' ? t('تعديل المواقيت', 'Time adjustments') : sectionName(section)) +
       '</h2>' + (settingsConflict ? '<p role="status">' + t('تغيرت الإعدادات على التلفاز.', 'Settings changed on the TV.') + '</p>' +
         button('reload-settings', t('تحديث وإلغاء التعديل', 'Reload and discard draft')) : '') + settingRows() + '</div></section>';
   }
@@ -743,6 +773,9 @@
     zoomUi(notice, factor, '50% 0');
   }
   function show(nextView, focusAction) {
+    if (nextView !== 'settings' && view === 'settings') {
+      appearanceDraft = null; appearanceAdvanced = false;
+    }
     if (nextView !== 'online-prayer') { cancelOnline(); }
     clearTimeout(noticeTimer); document.getElementById('notice').style.display = 'none';
     view = nextView; render(focusAction); armDock();
@@ -832,7 +865,7 @@
     }
     if (key === 'voice' || key === 'fajrVoice') { return D.voices.map(function (v) { return {value: v.id, label: v[prefs.lang]}; }); }
     if (key === 'station') { return D.stations.map(function (v) { return {value: v.id, label: v[prefs.lang] + ' · ' + (v[prefs.lang === 'ar' ? 'whereAr' : 'whereEn'] || '')}; }); }
-    if (key === 'theme') { return D.themes.map(function (id, i) { return {value: id, label: s('themeNames')[i]}; }); }
+    if (key === 'theme' || key === 'preset') { return D.themes.map(function (id, i) { return {value: id, label: s('themeNames')[i]}; }); }
     if (key === 'testPrayer') { return [0, 2, 3, 4, 5].map(function (i) { return {value: i, label: s('prayerNames')[i]}; }); }
     var options = {
       language: [['ar', 'العربية'], ['en', 'English']],
@@ -905,12 +938,13 @@
     else { changed[key === 'language' ? 'lang' : key] = value; }
     savePrefs(changed, key);
   }
-  function savePrefs(next, focusAction, returnView) {
+  function savePrefs(next, focusAction, returnView, saved) {
     if (!loaded || busy || settingsConflict) { return; } busy = true;
     screen.setAttribute('aria-busy', 'true'); companionUiState();
     request('savePrefs', {expected: prefs, prefs: next}, function (reply) {
       busy = false; screen.setAttribute('aria-busy', 'false');
       if (reply.returnValue) {
+        if (saved) { saved(); }
             prefs = A.prefs(reply.prefs); cacheKey = ''; view = returnView || 'settings'; render(focusAction);
         notify(reply.scheduleResult && !reply.scheduleResult.returnValue ? t('تم الحفظ لكن تعذر جدولة التنبيهات. راجع حالة الخدمة.', 'Saved, but alert scheduling failed. Check service status.') : t('تم الحفظ', 'Saved'));
       }
@@ -1170,7 +1204,7 @@
       busy = true; request('status', {}, function (reply) {
         busy = false;
         if (!reply.returnValue) { notify(t('تعذر تحميل الإعدادات.', 'Could not load settings.'), reply.errorText); return; }
-        prefs = A.prefs(reply.state.prefs); settingsConflict = false; cacheKey = ''; view = 'settings'; render();
+        prefs = A.prefs(reply.state.prefs); appearanceDraft = null; settingsConflict = false; cacheKey = ''; view = 'settings'; render();
       });
       return;
     }
@@ -1184,8 +1218,16 @@
       else { show(settingsParent, 'settings'); }
       return;
     }
-    if (action === 'carousel') { return; }
+    if (action === 'carousel') { if (value === 'preset') { changeAppearance(value, 0); } return; }
     if (action === 'carousel-step') { var step = value.split(':'); changeAppearance(step[0], Number(step[1])); return; }
+    if (action === 'appearance-customize') { appearanceAdvanced = !appearanceAdvanced; render(action); return; }
+    if (action === 'appearance-apply') {
+      if (!appearanceDraft) { return; }
+      var appearance = previewAppearance();
+      appearance.preset = appearanceDraft.preset;
+      savePrefs(appearance, action, null, function () { appearanceDraft = null; });
+      return;
+    }
     if (action === 'reset-layout') {
       var layout = A.prefs(prefs);
       ['homeLayout', 'archSide', 'homeBar', 'prayerMode'].forEach(function (key) { layout[key] = A.defaults[key]; });
@@ -1217,7 +1259,7 @@
       if (action === 'inputs') { discover(false); } return;
     }
     var next = A.prefs(prefs);
-    if (action === 'section') { section = value; render(firstSettingsRow); return; }
+    if (action === 'section') { changeSection(value); render(firstSettingsRow); return; }
     if (action === 'tests') { section = 'tests'; show('settings', firstSettingsRow); return; }
     if (action === 'offsets') { section = 'offsets'; render(); return; }
     if (action === 'reset-offsets') { next.offsets = [0, 0, 0, 0, 0, 0]; savePrefs(next, action); return; }
@@ -1299,6 +1341,15 @@
     if (busy) { return; }
     var stepTarget = event.target;
     while (stepTarget && stepTarget !== document.getElementById('stage')) {
+      var card = stepTarget.getAttribute && stepTarget.getAttribute('data-card');
+      if (card) {
+        while (stepTarget && stepTarget.tagName !== 'BUTTON') { stepTarget = stepTarget.parentNode; }
+        if (stepTarget) {
+          var key = stepTarget.getAttribute('data-value'), list = choices(key);
+          changeAppearance(key, carouselIndex(list, card) - carouselIndex(list, currentAppearance()[key]));
+        }
+        return;
+      }
       var choiceIndex = stepTarget.getAttribute && stepTarget.getAttribute('data-choice-index');
       if (choiceIndex !== null && choiceIndex !== undefined) {
         while (stepTarget && stepTarget.tagName !== 'BUTTON') { stepTarget = stepTarget.parentNode; }
@@ -1334,7 +1385,7 @@
     if (pointerDown) { return; }
     if (view === 'settings' && event.target.getAttribute('data-action') === 'section') {
       var focusedSection = event.target.getAttribute('data-value');
-      if (focusedSection !== section) { section = focusedSection; render(); return; }
+      if (focusedSection !== section) { changeSection(focusedSection); render(); return; }
     }
     var factor = window['tv.miqat:core'].tv.miqat.core.UiScale.percent(prefs.uiScale) / 100;
     if (factor <= 1.1 && view !== 'settings') { return; }

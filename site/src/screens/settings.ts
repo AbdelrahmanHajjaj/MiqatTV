@@ -2,7 +2,7 @@
 // code renders the page at build time and re-renders it in the browser after every change.
 import { homeChoice } from '../lib/home-layout';
 import { CYCLE_MINUTES, cycleMinutes } from '../lib/appearance-cycle';
-import { THEMES, BACKGROUNDS, mihrabOpacity } from '../scripts/appearance';
+import { THEMES, BACKGROUNDS, backgroundOf, mihrabOpacity } from '../scripts/appearance';
 import design from '../../../shared/design/appearance.json';
 import voicesJson from '../../../shared/data/voices.json';
 import F from '../../../shared/data/format-text.json';
@@ -21,6 +21,15 @@ const sizeControl = portable.tv.miqat.core.UiContract.bind('display.size', 'numb
 const companionControl = portable.tv.miqat.core.UiContract.bind('device.companion', 'action');
 const aboutControl = portable.tv.miqat.core.UiContract.bind('device.about', 'action');
 const uiContract = portable.tv.miqat.core.UiContract;
+const AppearanceDraft = portable.tv.miqat.core.AppearanceDraft;
+export const openAppearance = (p: Prefs) => {
+  const theme = p.theme ?? 'mihrab', background = p.background ?? 'theme';
+  const preset = p.appearancePreset ?? (backgroundOf(p) === backgroundOf({ ...p, background: 'theme' }) ? theme : 'mihrab');
+  return new AppearanceDraft(preset, theme, background);
+};
+export const changeAppearance = (draft: ReturnType<typeof openAppearance>, id: string, index: number, p: Prefs) =>
+  id === 'preset' ? draft.pickPreset(THEMES[index], 'theme') :
+    id === 'theme' ? draft.pickTheme(THEMES[index], backgroundOf(p)) : draft.pickBackground(BACKGROUNDS[index]);
 
 export const PRAYER = 0, REMINDERS = 1, RADIO = 2, DISPLAY = 3, APPEARANCE = 4, NETWORK = 5, DEVICE = 6, SECTIONS = 7;
 export type Kind = 'value' | 'seg' | 'step' | 'toggle' | 'carousel';
@@ -32,7 +41,7 @@ export type SPrefs = Prefs;
 export type Row = {
   id: string; kind: Kind; label: string; help: string;
   prayer?: number;
-  value?: string; segs?: string[]; selected?: number; on?: boolean;
+  value?: string; segs?: string[]; selected?: number; on?: boolean; presetMatches?: boolean;
 };
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -78,7 +87,7 @@ export const DOCK_MODES = ['hidden', 'tab', 'off'] as const;
 const DARK = [0, 15, -1];
 const CLOCKS = ['system', '12', '24'] as const;
 
-export function rowsFor(c: Ctx, section: number, radioOn = false, offsetsPage = false): Row[] {
+export function rowsFor(c: Ctx, section: number, radioOn = false, offsetsPage = false, advanced = false): Row[] {
   const { t } = c;
   const p = c.prefs as SPrefs;
   const facing = loadFacing();
@@ -121,19 +130,29 @@ export function rowsFor(c: Ctx, section: number, radioOn = false, offsetsPage = 
       { id: 'dockPosition', kind: 'seg', label: t.s('dockPosition'), help: '', segs: t.list('dockPositions'), selected: p.dockPosition === 'top' ? 0 : 1 },
 
     ];
-    case APPEARANCE: return [
-      { id: 'theme', kind: 'carousel', label: t.s('themeRow'), help: '', segs: t.list('themeNames').slice(0, THEMES.length), selected: Math.max(0, THEMES.indexOf(p.theme ?? 'mihrab')) },
+    case APPEARANCE: {
+      const draft = openAppearance(p);
+      return [
+      { id: 'preset', kind: 'carousel', label: t.s('appearancePresets'), help: '', segs: t.list('themeNames').slice(0, THEMES.length),
+        selected: Math.max(0, THEMES.indexOf(draft.preset)),
+        presetMatches: draft.matchesPreset(backgroundOf({ ...p, theme: draft.preset, background: 'theme' })) },
+      { id: 'customize', kind: 'value', label: t.s('customizeAppearance'), help: '', value: advanced ? '−' : '+' },
+      ...(advanced ? [
+        { id: 'theme', kind: 'carousel' as const, label: t.s('themeRow'), help: '', segs: t.list('themeNames').slice(0, THEMES.length), selected: Math.max(0, THEMES.indexOf(p.theme ?? 'mihrab')) },
+        { id: 'background', kind: 'carousel' as const, label: t.s('backgroundRow'), help: '', segs: BACKGROUNDS.map(id => t.list('backgroundNames')[['theme', ...design.proceduralBackgrounds, ...design.patterns, ...design.scenes].indexOf(id)]), selected: Math.max(0, BACKGROUNDS.indexOf(p.background ?? 'theme')) },
+      ] : []),
+      { id: 'applyTheme', kind: 'value', label: t.s('applyAppearance'), help: '' },
       { id: 'homeCountdown', kind: 'seg', label: t.s('homeCountdown'), help: '', segs: t.list('homeCountdowns'), selected: mode },
       { id: 'homePosition', kind: 'seg', label: t.s('homePosition'), help: '', segs: mode === 2 ? ['—'] : t.list(mode === 1 ? 'homeBars' : 'homeSides'), selected: mode === 2 ? 0 : homeChoice(mode === 1 ? p.homeBar : p.homeSide, mode === 1 ? 1 : 2) },
       { id: 'homePrayers', kind: 'seg', label: t.s('homePrayers'), help: '', segs: t.list('homePrayerModes'), selected: homeChoice(p.homePrayers, 4) },
       { id: 'homeFavourites', kind: 'seg', label: t.s('homeFavourites'), help: '', segs: t.list('homeLayouts'), selected: p.homeLayout === 'classic' ? 1 : 0 },
-      { id: 'background', kind: 'carousel', label: t.s('backgroundRow'), help: '', segs: BACKGROUNDS.map(id => t.list('backgroundNames')[['theme', ...design.proceduralBackgrounds, ...design.patterns, ...design.scenes].indexOf(id)]), selected: Math.max(0, BACKGROUNDS.indexOf(p.background ?? 'theme')) },
       { id: 'mihrabOpacity', kind:'step', label:t.s('mihrabOpacity'), help:t.d(t.s('mihrabOpacityHelp')), value:t.d(mihrabOpacity(p.mihrabOpacity)+'%') },
       { id: 'lighting', kind: 'step', label: t.s('lightingRow'), help: '', value: t.d(`${p.lighting ?? 35}%`) },
       { id: 'appearanceCycle', kind: 'seg', label: t.s('appearanceCycle'), help: t.s('appearanceCycleHelp'), segs: t.list('appearanceCycleChoices'), selected: CYCLE_MINUTES.indexOf(cycleMinutes(p.appearanceCycle)) },
       { id: 'reduceMotion', kind: 'toggle', label: t.s('reduceMotion'), help: '', on: p.reduceMotion ?? false },
       { id: 'homeReset', kind: 'value', label: t.s('homeReset'), help: '' },
-    ];
+      ];
+    }
     case NETWORK: return [{ id: 'network', kind: 'value', label: t.s('networkRow'), help: t.s('networkHelp'), value: '' }];
     default: return [
       { id: 'device', kind: 'value', label: t.s('deviceRow'), help: t.s('deviceHelp'), value: '' },
@@ -185,8 +204,6 @@ export function pick(c: Ctx, id: string, i: number): SPrefs | null {
     case 'homePosition': return p.homeCountdown === 2 ? p : p.homeCountdown === 1 ? { ...p, homeBar: homeChoice(i, 1) } : { ...p, homeSide: homeChoice(i, 2) };
     case 'homePrayers': return { ...p, homePrayers: homeChoice(i, 4) };
     case 'homeFavourites': return { ...p, homeLayout: i === 1 ? 'classic' : 'two_rows' };
-    case 'theme': return THEMES[i] === p.theme ? { ...p } : { ...p, theme: THEMES[i], background: 'theme', lighting: undefined, mihrabOpacity:undefined };
-    case 'background': return { ...p, background: BACKGROUNDS[i] };
     case 'appearanceCycle': return { ...p, appearanceCycle: CYCLE_MINUTES[i] ?? 0 };
     case 'school': return { ...p, hanafi: i === 1 };
     case 'remind': return { ...p, remind: REMIND[i] };
@@ -204,19 +221,21 @@ export function pick(c: Ctx, id: string, i: number): SPrefs | null {
 const chevron = '<svg class="chev" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 
 export function rowHtml(t: Text, r: Row, i: number, editing = false, top = 'var(--layout-settings-rows-top)') {
-  const choiceId = ({ school: 'prayer.asr', dark: 'radio.screen-off', lang: 'display.language',
+  const choiceId = ({ preset: 'appearance.presets', theme: 'appearance.theme', background: 'appearance.background',
+    school: 'prayer.asr', dark: 'radio.screen-off', lang: 'display.language',
     digits: 'display.digits', clock: 'display.clock', dockPosition: 'display.bar-position',
     homeCountdown: 'appearance.countdown', homePosition: 'appearance.position', homePrayers: 'appearance.prayers', homeFavourites: 'appearance.favourites', appearanceCycle: 'appearance.cycle' } as Record<string, string>)[r.id];
-  const contract = r.id === 'mihrabOpacity' ? uiContract.bind('appearance.mihrab-opacity','number') : r.id === onlineControl.id ? onlineControl : r.id === sizeControl.id ? sizeControl : r.id === companionControl.id ? companionControl : r.id === aboutControl.id ? aboutControl : choiceId ? uiContract.bind(choiceId, 'choice') : null;
-  if (choiceId && (r.kind !== 'seg' || uiContract.choiceEditor(choiceId) !== 'segments')) throw new Error('Wrong choice editor: ' + choiceId);
+  const appearanceAction = r.id === 'customize' ? 'appearance.advanced' : r.id === 'applyTheme' ? 'appearance.apply' : null;
+  const contract = appearanceAction ? uiContract.bind(appearanceAction, 'action') : r.id === 'mihrabOpacity' ? uiContract.bind('appearance.mihrab-opacity','number') : r.id === onlineControl.id ? onlineControl : r.id === sizeControl.id ? sizeControl : r.id === companionControl.id ? companionControl : r.id === aboutControl.id ? aboutControl : choiceId ? uiContract.bind(choiceId, 'choice') : null;
+  if (choiceId && uiContract.choiceEditor(choiceId) !== (r.kind === 'seg' ? 'segments' : r.kind)) throw new Error('Wrong choice editor: ' + choiceId);
   const binding = contract ? ` data-ui="${contract.id}" data-ui-kind="${contract.kind}"` : '';
   let control = '';
-  if (r.kind === 'value') control = `<span class="val">${esc(r.value ?? '')}</span>${chevron}`;
+  if (r.kind === 'value') control = `<span class="val">${esc(r.value ?? '')}</span>${r.id === 'customize' ? '' : chevron}`;
   else if (r.kind === 'carousel') {
-    control = [r.selected! - 1, r.selected!, r.selected! + 1].map(k => {
-      const valid = k >= 0 && k < r.segs!.length;
-      const label = k !== r.selected ? (valid ? ((k < r.selected!) !== t.ar ? '‹' : '›') : '') : r.segs![k] ?? '';
-      return `<span class="slide${k === r.selected ? ' on' : ''} home-choice" ${valid ? `data-seg="${k}"` : ''}>${esc(label)}</span>`;
+    const start = portable.tv.miqat.core.AppearanceCarousel.start(r.selected!, r.segs!.length);
+    control = r.segs!.slice(start, start + 3).map((label, index) => {
+      const k = start + index, current = k === r.selected, selected = current && r.presetMatches !== false;
+      return `<span class="slide${current ? ' current' : ''}${selected ? ' on' : ''} home-choice" data-seg="${k}"><span data-appearance-art="${r.id}"></span>${selected ? '✓ ' : ''}${esc(label)}</span>`;
     }).join('');
   }
   else if (r.kind === 'seg')
@@ -236,9 +255,9 @@ export function navHtml(t: Text, section: number) {
 }
 
 /** The rows; the one being edited shows its draft. */
-export const rowsHtml = (c: Ctx, section: number, radioOn = false, edit: Edit | null = null, offsetsPage = false) =>
-  rowsFor(c, section, radioOn, offsetsPage).map((r, i) => {
-    const heading = section === APPEARANCE && i === 1 ? `<h3 class="appearance-group">${esc(c.t.s('customizeAppearance'))}</h3>` : '';
+export const rowsHtml = (c: Ctx, section: number, radioOn = false, edit: Edit | null = null, offsetsPage = false, advanced = false) =>
+  rowsFor(c, section, radioOn, offsetsPage, advanced).map((r, i) => {
+    const heading = section === APPEARANCE && r.id === 'homeCountdown' ? `<h3 class="appearance-group">${esc(c.t.s('homeLayout'))}</h3>` : '';
     if (edit?.row !== i) return heading + rowHtml(c.t, r, i, false, section === APPEARANCE ? '0px' : 'var(--layout-settings-rows-top)');
     const shown = r.prayer !== undefined ? { ...r, value: c.t.offsetMinutes(edit.draft), help: clock(c.t, new Date(c.day.times[r.prayer].getTime() + (edit.draft - savedDraft(c, r)) * 60000), c.h24) } : r.kind === 'seg' ? { ...r, selected: edit.draft } : { ...r, value: r.id === 'mihrabOpacity' || r.id === 'lighting' || r.id === sizeControl.id ? c.t.d(`${edit.draft}%`) : c.t.days(edit.draft) };
     if (r.id === 'school') shown.help = c.t.s('preview') + c.t.sep() + previewHtml(makeCtx(c.lang, { ...c.prefs, hanafi: edit.draft === 1 }, c.now, c.mode));

@@ -28,6 +28,8 @@ import java.util.function.IntConsumer;
 
 import tv.miqat.core.UiContract;
 import tv.miqat.core.UiControl;
+import tv.miqat.core.AppearanceCarousel;
+import tv.miqat.core.AppearanceDraft;
 
 /**
  * Miqat Settings (design/Settings.dc.html): sections down the start side, the section's rows beside them, and
@@ -677,9 +679,7 @@ public class SettingsActivity extends Screen {
                     int selected() { return presetChoice; }
                     boolean hasSelection() { return matchesPreset(presetChoice); }
                     void select(int i) {
-                        presetChoice = i;
-                        themeChoice = i;
-                        backgroundChoice = Arrays.asList(BACKGROUNDS).indexOf("theme");
+                        selectAppearance(appearanceDraft().pickPreset(PRESETS[i], "theme"));
                     }
                 });
                 appearance.add(new Row("appearance.advanced", VALUE) {
@@ -699,12 +699,7 @@ public class SettingsActivity extends Screen {
                     String[] segs() { return Arrays.copyOf(t.themeNames(), Appearance.PRESETS.length - (prefs().contains("theme_json") ? 0 : 1)); }
                     int selected() { return themeChoice; }
                     void select(int i) {
-                        if (themeChoice == i) return;
-                        if ("theme".equals(BACKGROUNDS[backgroundChoice])) {
-                            int currentBackground = Arrays.asList(BACKGROUNDS).indexOf(previewStyle.mode);
-                            if (currentBackground >= 0) backgroundChoice = currentBackground;
-                        }
-                        themeChoice = i;
+                        selectAppearance(appearanceDraft().pickTheme(Appearance.PRESETS[i], previewStyle.mode));
                     }
                 },
                 new Row("appearance.background", CAROUSEL) {
@@ -715,7 +710,7 @@ public class SettingsActivity extends Screen {
                         return Arrays.stream(BACKGROUNDS).map(id -> t.backgroundNames()[Arrays.asList(original).indexOf(id)]).toArray(String[]::new);
                     }
                     int selected() { return backgroundChoice; }
-                    void select(int i) { backgroundChoice = i; }
+                    void select(int i) { selectAppearance(appearanceDraft().pickBackground(BACKGROUNDS[i])); }
                 }));
                 appearance.add(new Row("appearance.apply", VALUE) {
                     String label() { return t.applyAppearance(); }
@@ -888,6 +883,16 @@ public class SettingsActivity extends Screen {
             || index == 0 && ThemeCatalog.DEFAULT_BACKGROUND.equals(background));
     }
 
+    private AppearanceDraft appearanceDraft() {
+        return new AppearanceDraft(PRESETS[presetChoice], Appearance.PRESETS[themeChoice], BACKGROUNDS[backgroundChoice]);
+    }
+
+    private void selectAppearance(AppearanceDraft draft) {
+        presetChoice = Arrays.asList(PRESETS).indexOf(draft.getPreset());
+        themeChoice = Arrays.asList(Appearance.PRESETS).indexOf(draft.getTheme());
+        backgroundChoice = Arrays.asList(BACKGROUNDS).indexOf(draft.getBackground());
+    }
+
     /** Language or digits changed: every string on the screen changes, so rebuild it where it was. */
     private void relaunch() {
         int scroll = rowScroll == null ? 0 : rowScroll.getScrollY();
@@ -1005,7 +1010,7 @@ public class SettingsActivity extends Screen {
             case CAROUSEL: {
                 String[] names = r.segs();
                 int selected = r.selected();
-                int start = Math.max(0, Math.min(selected - 1, names.length - 3));
+                int start = AppearanceCarousel.INSTANCE.start(selected, names.length);
                 int end = Math.min(names.length, start + 3);
                 boolean presetPicker = r.contract.getId().equals("appearance.presets");
                 boolean themePicker = r.contract.getId().equals("appearance.theme");

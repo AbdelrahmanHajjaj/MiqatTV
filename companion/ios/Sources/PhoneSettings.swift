@@ -94,13 +94,35 @@ struct PhoneAppearanceEditor: View {
     @Binding var preferences: PhonePreferences
     let schedule: PrayerSchedule
     var finish: (() -> Void)?
+    @State private var draft: AppearanceDraft?
+    @State private var advanced = false
+
+    private var selection: AppearanceDraft {
+        draft ?? AppearanceDraft(preset: preferences.appearancePreset ?? "mihrab",
+                                theme: preferences.theme, background: preferences.background)
+    }
+
+    private func presetBackground(_ id: String) -> String {
+        let background = PhoneAppearance.catalog.themes[id]?.background ?? "miqat_signature"
+        return PhoneAppearance.catalog.backgrounds.contains(background) ? background : "plain"
+    }
+
+    private func appearance(_ selection: AppearanceDraft) -> PhonePreferences {
+        var result = preferences
+        result.appearancePreset = selection.preset
+        result.theme = selection.theme
+        result.background = selection.background
+        return result
+    }
 
     var body: some View {
         let ground = PhoneAppearance.color("lapis-900", preferences: preferences)
-        let ink = PhoneAppearance.color("plaster-100", preferences: preferences)
+        let current = selection
+        let preview = appearance(current)
+        let ink = PhoneAppearance.color("plaster-100", preferences: preview)
         Form {
             NavigationLink {
-                PrayerHome(preferences: .constant(preferences), schedule: schedule, preview: true)
+                PrayerHome(preferences: .constant(preview), schedule: schedule, preview: true)
             } label: {
                 Label(preferences.text("appearancePreview"), systemImage: "eye")
                     .font(.headline)
@@ -108,28 +130,45 @@ struct PhoneAppearanceEditor: View {
                     .frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
                     .padding(.horizontal, 16)
                     .background {
-                        PhoneBackdrop(ground: ground, scene: preferences.background, shade: 0.74, portrait: false)
+                        PhoneBackdrop(ground: PhoneAppearance.color("lapis-900", preferences: preview),
+                                      scene: preview.background, shade: 0.74, portrait: false)
                     }
                     .clipShape(.rect(cornerRadius: 16))
             }
-            Section(preferences.text("phone_theme")) {
-                rail(selected: $preferences.theme, ids: PhoneAppearance.catalog.themeOrder,
-                     name: { PhoneAppearance.themeName($0, preferences: preferences) }) { id in
-                    let colors = PhoneAppearance.catalog.themes[id]?.colors
-                    HStack(spacing: 0) {
-                        ForEach(["lapis-900", "lapis-800", "gold-400", "plaster-100"], id: \.self) { role in
-                            PhoneAppearance.color(colors?[role]) ?? ground
+            Section(preferences.text("appearancePresets")) {
+                rail("preset", selected: current.matchesPreset(presetBackground: presetBackground(current.preset)) ? current.preset : nil,
+                     anchor: current.preset,
+                     ids: PhoneAppearance.catalog.themeOrder,
+                     name: { PhoneAppearance.themeName($0, preferences: preferences) },
+                     change: { draft = current.pickPreset(id: $0, background: presetBackground($0)) }) { id in
+                    PhoneBackdrop(ground: PhoneAppearance.color(PhoneAppearance.catalog.themes[id]?.colors["lapis-900"]) ?? ground,
+                                  scene: presetBackground(id), shade: 0, portrait: false, maxPixelSize: 240)
+                }
+                DisclosureGroup(preferences.text("customizeAppearance"), isExpanded: $advanced) {
+                    Text(preferences.text("phone_theme")).font(.headline)
+                    rail("theme", selected: current.theme, anchor: current.theme, ids: PhoneAppearance.catalog.themeOrder,
+                         name: { PhoneAppearance.themeName($0, preferences: preferences) },
+                         change: { draft = current.pickTheme(id: $0, resolvedBackground: current.background) }) { id in
+                        let colors = PhoneAppearance.catalog.themes[id]?.colors
+                        HStack(spacing: 0) {
+                            ForEach(["lapis-900", "lapis-800", "gold-400", "plaster-100"], id: \.self) { role in
+                                PhoneAppearance.color(colors?[role]) ?? ground
+                            }
                         }
                     }
-                }
+                    Text(preferences.text("phone_background")).font(.headline)
+                    rail("background", selected: current.background, anchor: current.background, ids: PhoneAppearance.catalog.backgrounds,
+                         name: { PhoneAppearance.backgroundName($0, preferences: preferences) },
+                         change: { draft = current.pickBackground(id: $0) }) { id in
+                        PhoneBackdrop(ground: ground, scene: id, shade: 0, portrait: false, maxPixelSize: 240)
+                    }
+                }.accessibilityIdentifier("appearance.customize")
+                Button(preferences.text("applyAppearance")) {
+                    preferences = preview
+                    draft = nil
+                }.accessibilityIdentifier("appearance.apply").disabled(draft == nil)
             }
-            Section(preferences.text("phone_background")) {
-                rail(selected: $preferences.background, ids: PhoneAppearance.catalog.backgrounds,
-                     name: { PhoneAppearance.backgroundName($0, preferences: preferences) }) { id in
-                    PhoneBackdrop(ground: ground, scene: id, shade: 0, portrait: false, maxPixelSize: 240)
-                }
-            }
-            Section { DisplaySettings(preferences: $preferences) }
+            Section(preferences.text("homeLayout")) { DisplaySettings(preferences: $preferences) }
             if let finish { Button(preferences.text("setup_finish"), action: finish) }
         }
         .scrollContentBackground(.hidden)
@@ -140,18 +179,20 @@ struct PhoneAppearanceEditor: View {
         .toolbarColorScheme(.dark, for: .navigationBar)
     }
 
-    private func rail<Swatch: View>(selected: Binding<String>, ids: [String], name: @escaping (String) -> String,
+    private func rail<Swatch: View>(_ kind: String, selected: String?, anchor: String, ids: [String], name: @escaping (String) -> String,
+                                    change: @escaping (String) -> Void,
                                     @ViewBuilder swatch: @escaping (String) -> Swatch) -> some View {
-        ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 9) {
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 9) {
                 ForEach(ids, id: \.self) { id in
-                    Button { selected.wrappedValue = id } label: {
+                    Button { change(id) } label: {
                         VStack(alignment: .leading, spacing: 5) {
                             swatch(id)
                                 .frame(height: 46)
                                 .clipShape(.rect(cornerRadius: 8))
                                 .overlay(alignment: .topTrailing) {
-                                    if id == selected.wrappedValue {
+                                    if id == selected {
                                         Image(systemName: "checkmark.circle.fill")
                                             .symbolRenderingMode(.palette)
                                             .foregroundStyle(.white, .black)
@@ -163,11 +204,14 @@ struct PhoneAppearanceEditor: View {
                         .frame(width: 110, alignment: .leading)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityAddTraits(id == selected.wrappedValue ? .isSelected : [])
+                    .accessibilityAddTraits(id == selected ? .isSelected : [])
+                    .accessibilityIdentifier("appearance.\(kind).\(id)")
+                    .id(id)
                 }
             }
+            }.scrollIndicators(.hidden)
+                .onAppear { reader.scrollTo(anchor, anchor: .center) }
         }
-        .scrollIndicators(.hidden)
     }
 }
 

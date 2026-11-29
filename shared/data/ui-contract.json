@@ -377,7 +377,7 @@
     "section": "appearance",
     "kind": "choice",
     "label": "themeRow",
-    "save": "immediate",
+    "save": "apply",
     "choices": "themes"
   },
   {
@@ -385,7 +385,7 @@
     "section": "appearance",
     "kind": "choice",
     "label": "backgroundRow",
-    "save": "immediate",
+    "save": "apply",
     "choices": "backgrounds"
   },
   {
