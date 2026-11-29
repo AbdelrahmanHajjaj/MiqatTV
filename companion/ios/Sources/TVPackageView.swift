@@ -30,7 +30,7 @@ struct TVPackageView: View {
     @State private var exportingRecovery = false
     @State private var confirmingCleanup = false
     @State private var confirmingCleanupUndo = false
-    @State private var cleanupPackage: AndroidTVCleanup.Candidate?
+    @State private var cleanupPackage: String?
 
     init(preferences: PhonePreferences, setup: TVPackagePlatform? = nil, host: String = "", port: Int = 5555,
          wireless: Bool = false, pairingPort: Int? = nil) {
@@ -250,7 +250,12 @@ struct TVPackageView: View {
             }
             if !android.cleanupDisabledEarlier.isEmpty {
                 DisclosureGroup(preferences.text("tv_adb_cleanup_earlier")) {
-                    ForEach(android.cleanupDisabledEarlier, id: \.self) { name in Text(name) }
+                    ForEach(android.cleanupDisabledEarlier, id: \.self) { package in
+                        Text(AndroidTVCleanup.packageLabel(package))
+                            .contextMenu {
+                                Button(preferences.text("tv_adb_cleanup_package_details")) { cleanupPackage = package }
+                            }
+                    }
                     Button(preferences.text("tv_adb_cleanup_undo")) { confirmingCleanupUndo = true }
                         .confirmationDialog(preferences.text("tv_adb_cleanup_undo"), isPresented: $confirmingCleanupUndo,
                                             titleVisibility: .visible) {
@@ -277,7 +282,7 @@ struct TVPackageView: View {
                         }
                     }
                     .contextMenu {
-                        Button(preferences.text("tv_adb_cleanup_package_details")) { cleanupPackage = app }
+                        Button(preferences.text("tv_adb_cleanup_package_details")) { cleanupPackage = app.id }
                     }
                 }
                 Button(preferences.text("tv_adb_cleanup_apply")) { confirmingCleanup = true }
@@ -295,7 +300,7 @@ struct TVPackageView: View {
         )) {
             Button(preferences.text("done"), role: .cancel) {}
         } message: {
-            Text(cleanupPackage?.id ?? "")
+            Text(cleanupPackage ?? "")
         }
     }
 
