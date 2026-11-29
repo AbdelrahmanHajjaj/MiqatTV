@@ -186,8 +186,13 @@ final class CompanionDeviceCheck {
                     // The TV may close the TLS connection while the rejected sender is still writing.
                 }
                 check(!CustomAdhan.active(app,false),"Only an approved phone can upload audio");
-                check(client.recording(false,audio,credential).body.getString("status").equals("saved"),
+                java.util.List<Integer> transfer = new java.util.ArrayList<>();
+                check(client.recording(false,audio,credential,transfer::add).body.getString("status").equals("saved"),
                     "An approved phone can store a playable recording");
+                check(transfer.size() > 1 && transfer.get(0) < 100
+                    && transfer.get(transfer.size() - 1) == 100
+                    && transfer.equals(transfer.stream().distinct().sorted().collect(java.util.stream.Collectors.toList())),
+                    "Recording progress follows the actual bytes sent");
                 check(java.nio.file.Files.size(CustomAdhan.file(app,false).toPath())==audio.length()
                     && client.call("GET","/v1/settings",null,credential).body.getBoolean("customAdhanDefault"),
                     "The uploaded recording is the active general Adhan");

@@ -1,5 +1,13 @@
 # Validation evidence
 
+## Phone-to-TV sync timeline
+
+The Android phone loopback fixture checked row padding, an in-flight write,
+the TV's busy response, an unsupported category, and a retry that saved the
+supported value. Portable tests checked the overall percentage across two
+recordings and the distinct failure note for Fajr. Phone lint and debug APK
+builds passed.
+
 ## Android TV cleanup compatibility — 29 November 2026
 
 Both phone installers use exact board and build profiles for the TCL

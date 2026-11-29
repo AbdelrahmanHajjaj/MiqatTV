@@ -166,6 +166,9 @@ language, clock and display settings, and radio station where the TV supports
 them. Both phones and TVs use the same city catalog. A phone location stored
 as custom coordinates keeps the TV's current city.
 
+Sync settings shows the overall percentage and the status of each selected
+item. Read the note beside an item if it could not be copied.
+
 **Custom Adhan recordings** sends the active general and Fajr recordings to
 a supporting Android TV. It starts off. LG webOS supports syncing its bundled
 voice choices.

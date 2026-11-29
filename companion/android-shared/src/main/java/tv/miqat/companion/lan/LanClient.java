@@ -74,13 +74,16 @@ public final class LanClient {
     }
     public Result call(String method,String path,JSONObject body,String credential)throws Exception {
         if(!(method.equals("GET")||method.equals("POST")) || !path.matches("/v1/[a-z-]+") || method.equals("POST")!=(body!=null))throw new IllegalArgumentException();
-        return request(method,path,body,null,credential);
+        return request(method,path,body,null,credential,null);
     }
     public Result recording(boolean fajr,File file,String credential)throws Exception {
-        if(credential==null || file.length()<1 || file.length()>Http.MAX_RECORDING_BYTES)throw new IOException("Invalid recording");
-        return request("POST",fajr?"/v1/adhan-fajr":"/v1/adhan-default",null,file,credential);
+        return recording(fajr,file,credential,null);
     }
-    private Result request(String method,String path,JSONObject body,File file,String credential)throws Exception {
+    public Result recording(boolean fajr,File file,String credential,java.util.function.IntConsumer progress)throws Exception {
+        if(credential==null || file.length()<1 || file.length()>Http.MAX_RECORDING_BYTES)throw new IOException("Invalid recording");
+        return request("POST",fajr?"/v1/adhan-fajr":"/v1/adhan-default",null,file,credential,progress);
+    }
+    private Result request(String method,String path,JSONObject body,File file,String credential,java.util.function.IntConsumer progress)throws Exception {
         certificate.checkValidity();
         HttpsURLConnection connection=(HttpsURLConnection)new URL(endpoint.url+path).openConnection(Proxy.NO_PROXY);
         try {
@@ -99,12 +102,21 @@ public final class LanClient {
             }
             if(file!=null) {
                 connection.setDoOutput(true);connection.setRequestProperty("Content-Type","application/octet-stream");
-                connection.setFixedLengthStreamingMode(file.length());
+                long size=file.length();
+                connection.setFixedLengthStreamingMode(size);
                 try(InputStream input=new FileInputStream(file);java.io.OutputStream out=connection.getOutputStream()) {
                     byte[] buffer=new byte[65536];
+                    long sent=0;
+                    int lastPercent=-1;
                     for(int n;(n=input.read(buffer))!=-1;) {
                         if(Thread.currentThread().isInterrupted())throw new java.io.InterruptedIOException("Sync cancelled");
                         out.write(buffer,0,n);
+                        sent+=n;
+                        int percent=(int)(sent*100/size);
+                        if(progress!=null && percent!=lastPercent) {
+                            progress.accept(percent);
+                            lastPercent=percent;
+                        }
                     }
                 }
             } else if(body!=null) {

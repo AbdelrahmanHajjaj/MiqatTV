@@ -18,7 +18,13 @@ object TvSync {
         "radio" to listOf("radio.station"),
     )
 
-    class Result(val changes: Map<String, String>, val skipped: Boolean)
+    class Result(
+        val changes: Map<String, String>,
+        val writing: Set<String>,
+        val unavailable: Set<String>,
+    ) {
+        val skipped: Boolean get() = unavailable.isNotEmpty()
+    }
 
     fun patch(
         selected: List<String>,
@@ -29,14 +35,18 @@ object TvSync {
         uploads: List<String>,
     ): Result {
         val changes = linkedMapOf<String, String>()
-        var skipped = false
-        for (id in selected.flatMap { fields[it].orEmpty() }) {
-            val value = phone[id]
-            if (id in uploads) continue
-            if (value == null || id !in current || choices[id]?.contains(value) == false) {
-                skipped = true
-            } else if (current[id] != value || id in customSlots) {
-                changes[id] = value
+        val writing = linkedSetOf<String>()
+        val unavailable = linkedSetOf<String>()
+        for (category in categories.filter { it in selected }) {
+            for (id in fields[category].orEmpty()) {
+                val value = phone[id]
+                if (id in uploads) continue
+                if (value == null || id !in current || choices[id]?.contains(value) == false) {
+                    unavailable += category
+                } else if (current[id] != value || id in customSlots) {
+                    changes[id] = value
+                    writing += category
+                }
             }
         }
         // Setting a TV city normally applies its defaults. Keep the two calculation values
@@ -46,6 +56,6 @@ object TvSync {
                 current[id]?.let { value -> changes.getOrPut(id) { value } }
             }
         }
-        return Result(changes, skipped)
+        return Result(changes, writing, unavailable)
     }
 }
