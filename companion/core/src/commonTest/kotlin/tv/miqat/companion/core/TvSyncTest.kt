@@ -29,4 +29,29 @@ class TvSyncTest {
         assertEquals(mapOf("radio.station" to "makkah"), sync.changes)
         assertTrue(sync.skipped)
     }
+
+    @Test
+    fun timelineReportsWhatTheTvCanConfirmAndKeepsOverallTransferProgress() {
+        val progress = TvSyncProgress(listOf("radio", "location", "custom"))
+        val patch = TvSync.patch(listOf("radio", "location", "custom"),
+            mapOf("prayer.location" to "london", "radio.station" to "makkah"),
+            mapOf("prayer.location" to "cairo", "radio.station" to "cairo"),
+            mapOf("prayer.location" to listOf("cairo")), emptyList(), emptyList())
+        progress.settingsRead(patch)
+        val rows = progress.snapshot().rows.associateBy { it.id }
+        assertEquals(TvSyncProgressState.SKIPPED, rows.getValue("location").state)
+        assertEquals(TvSyncProgressState.WORKING, rows.getValue("radio").state)
+        assertEquals(TvSyncProgressState.WAITING, rows.getValue("custom").state)
+        progress.settingsWritten(patch)
+        progress.recordingProgress("reminders.voice", 98, 0, 2)
+        val first = progress.snapshot().percent
+        progress.recordingProgress("reminders.fajr-voice", 3, 1, 2)
+        assertTrue(progress.snapshot().percent >= first)
+        assertEquals(3, progress.snapshot().rows.single { it.id == "custom" }.percent)
+        progress.recordingsFinished(true, listOf("reminders.voice", "reminders.fajr-voice"), listOf("reminders.fajr-voice"))
+        assertEquals(100, progress.snapshot().percent)
+        assertEquals(TvSyncProgressState.FAILED, progress.snapshot().rows.single { it.id == "custom" }.state)
+        assertEquals("tv_sync_failed_fajr", progress.snapshot().rows.single { it.id == "custom" }.message)
+        assertEquals(TvSyncProgressState.CHECKED, progress.snapshot().rows.single { it.id == "radio" }.state)
+    }
 }

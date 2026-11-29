@@ -292,7 +292,7 @@ public final class CompanionCheck extends Instrumentation {
                 return;
             }
             if (lan) {
-                LanCheck.run(this);
+                LanCheck.run(this, captures);
                 result.putString(
                         "stream",
                         "PASS: pinned TLS, approval/revocation, encrypted credential"

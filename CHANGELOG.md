@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Open Prayer time offsets from Prayer alerts on phones or Reminders & adhan on TVs. The editor stays available with alerts off.
+- Sync settings has padded rows and the TV setup timeline. See the progress and result of each selected item, including a percentage for recording transfers.
 - Phone language uses the same segmented control as TV when the system-language option is available. Prayer time and Hijri adjustments, Radio controls and About labels share the same definitions.
 - Android TV Settings adds separate Play and Stop buttons for radio and shortcuts for Today, per-prayer Adhan, and All apps.
 

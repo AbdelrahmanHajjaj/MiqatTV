@@ -59,10 +59,10 @@ final class LanTv implements TvSettings {
         return last;
     }
 
-    boolean syncRecording(String id, java.io.File recording) throws Exception {
+    boolean syncRecording(String id, java.io.File recording, java.util.function.IntConsumer progress) throws Exception {
         boolean fajr = id.equals("reminders.fajr-voice");
         if (!customAdhanSync || !(fajr || id.equals("reminders.voice"))) return false;
-        LanClient.Result result = client.recording(fajr, recording, phone.credential());
+        LanClient.Result result = client.recording(fajr, recording, phone.credential(), progress);
         return result.status == 200 && result.body.optString("status").equals("saved");
     }
 

@@ -19,7 +19,8 @@ hardware acceptance remain open.
 ## Configurable phone-to-TV sync
 
 Use the shared city catalog and saved selections per paired TV. Both phones
-copy compatible settings on demand. Android TV accepts opt-in custom general
+copy compatible settings on demand and show the setup timeline with per-item
+results and recording transfer progress. Android TV accepts opt-in custom general
 and Fajr recordings. LG custom recording playback remains open.
 
 ## Phone and TV feedback — 29 November 2026

@@ -11,6 +11,8 @@ in [WORK.md](WORK.md).
 
 Android and iPhone use Presets, Customize and Apply theme in their local
 appearance settings. Other display settings save immediately.
+Sync settings reuses the installation timeline for the overall percentage,
+per-category results and recording transfer progress.
 
 The Android APK is the feature baseline for the approved iPhone port. See the
 [iOS parity queue](IOS-WORK.md) for active work and Apple acceptance.

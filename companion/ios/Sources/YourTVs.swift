@@ -131,6 +131,7 @@ struct TVDetails: View {
     @State private var draftName = ""
     @State private var syncOpen = false
     @State private var syncGroups: Set<String> = []
+    @State private var syncReport: TvSyncProgressSnapshot?
 
     private var pendingEdit: TVSettingEdit? {
         get { store.settingsEdits[tv?.id ?? "demo-" + profile] }
@@ -243,27 +244,42 @@ struct TVDetails: View {
         .sheet(isPresented: $syncOpen) {
             NavigationStack {
                 Form {
-                    ForEach(TvSync.shared.categories, id: \.self) { category in
-                        Toggle(preferences.text("tv_sync_" + category), isOn: Binding(
-                            get: { syncGroups.contains(category) },
-                            set: { enabled in
-                                if enabled { syncGroups.insert(category) }
-                                else { syncGroups.remove(category) }
-                                if let tv {
-                                    UserDefaults.standard.set(Array(syncGroups), forKey: "sync-categories-" + tv.id)
-                                }
-                            }))
+                    if let syncReport {
+                        Section {
+                            ForEach(syncReport.rows, id: \.id) { row in
+                                syncProgressRow(row)
+                            }
+                        } header: {
+                            HStack {
+                                Text(preferences.text("tv_sync_progress"))
+                                Spacer()
+                                Text(preferences.displayDigits("\(syncReport.percent)%"))
+                            }
+                        }
                     }
-                    Button(preferences.text("tv_sync_now")) {
-                        syncOpen = false
-                        syncPhone()
+                    if action == nil {
+                        Section {
+                            ForEach(TvSync.shared.categories, id: \.self) { category in
+                                Toggle(preferences.text("tv_sync_" + category), isOn: Binding(
+                                    get: { syncGroups.contains(category) },
+                                    set: { enabled in
+                                        if enabled { syncGroups.insert(category) }
+                                        else { syncGroups.remove(category) }
+                                        if let tv {
+                                            UserDefaults.standard.set(Array(syncGroups), forKey: "sync-categories-" + tv.id)
+                                        }
+                                    }))
+                            }
+                            Button(preferences.text("tv_sync_now"), action: syncPhone)
+                                .disabled(syncGroups.isEmpty || !editable)
+                        }
                     }
-                    .disabled(syncGroups.isEmpty || !editable)
                 }
                 .navigationTitle(preferences.text("tv_sync_settings"))
                 .toolbar {
-                    Button(preferences.text("done")) { syncOpen = false }
+                    Button(preferences.text("done")) { syncOpen = false }.disabled(action != nil)
                 }
+                .interactiveDismissDisabled(action != nil)
             }
         }
         .toolbar {
@@ -360,8 +376,50 @@ struct TVDetails: View {
         if let pendingEdit, pendingEdit.remaining(against: state.values).isEmpty { self.pendingEdit = nil }
     }
 
+    private func syncProgressRow(_ row: TvSyncProgressRow) -> some View {
+        let percent = row.percent?.intValue
+        let message = row.message.isEmpty ? "" : preferences.text(row.message)
+        return HStack(alignment: .top, spacing: 14) {
+            Group {
+                switch row.state {
+                case .working:
+                    if let percent {
+                        ZStack {
+                            Circle().stroke(Color.secondary.opacity(0.3), lineWidth: 2)
+                            Circle().trim(from: 0, to: CGFloat(percent) / 100)
+                                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                        }
+                    } else {
+                        ProgressView().controlSize(.small)
+                    }
+                case .checked:
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor)
+                case .failed:
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
+                case .skipped:
+                    Image(systemName: "minus.circle").foregroundStyle(.secondary)
+                default:
+                    Image(systemName: "circle").foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 22, height: 22)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(preferences.text("tv_sync_" + row.id))
+                if let percent {
+                    Text(message + " · " + preferences.displayDigits("\(percent)%")).font(.footnote).foregroundStyle(.secondary)
+                } else if !message.isEmpty {
+                    Text(message).font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .padding(.vertical, 4)
+    }
+
     private func syncPhone() {
-        guard editable, !syncGroups.isEmpty else { return }
+        guard editable, action == nil, scenePhase == .active, !syncGroups.isEmpty else { return }
         var phone: [String: String] = [
             "prayer.method": preferences.method, "prayer.asr": preferences.hanafi ? "hanafi" : "shafi",
             "prayer.hijri": String(preferences.hijriOffset), "reminders.adhan": String(preferences.alertsEnabled),
@@ -392,7 +450,12 @@ struct TVDetails: View {
         })
         struct RecordingResponse: Decodable { let status: String }
 
-        connect(failure: "uncertain") { link, credential in
+        let progress = TvSyncProgress(selected: selected)
+        syncReport = progress.snapshot()
+        connect(failure: "uncertain", onFailure: {
+            progress.failUnfinished(message: "tv_sync_failed")
+            syncReport = progress.snapshot()
+        }) { link, credential in
             let current = try await link.request("settings", as: TVSettingsState.self, credential: credential)
             let choices = Dictionary(current.controls.filter { $0.kind == "choice" }.map {
                 ($0.id, $0.options.map(\.value))
@@ -403,35 +466,58 @@ struct TVDetails: View {
                                current.customAdhanFajr == true ? voices[1] : nil].compactMap { $0 }
             let patch = TvSync.shared.patch(selected: selected, phone: phone, current: current.values,
                                             choices: choices, customSlots: customSlots, uploads: uploads)
-            var partial = patch.skipped || uploads.count != customVoices.count
+            progress.settingsRead(patch: patch)
+            syncReport = progress.snapshot()
             if !patch.changes.isEmpty {
                 let saved = try await link.request("settings", as: TVSettingsState.self,
                     body: ["expected": current.values, "changes": patch.changes], credential: credential)
                 try Task.checkCancellation()
                 guard let outcome = saved.status, ["saved", "conflict", "busy", "uncertain"].contains(outcome)
                     else { throw TVConnectionError.unconfirmed }
-                finishEdit(saved)
-                if outcome != "saved" { return }
+                useRefreshedSettings(saved)
+                if outcome != "saved" {
+                    editable = outcome != "uncertain"
+                    status = outcome
+                    progress.settingsRejected(status: outcome)
+                    syncReport = progress.snapshot()
+                    return
+                }
             } else {
                 useRefreshedSettings(current)
             }
-            for id in uploads {
+            progress.settingsWritten(patch: patch)
+            syncReport = progress.snapshot()
+            var failed = Set(customVoices)
+            var copied = false
+            for (index, id) in uploads.enumerated() {
                 guard let file = files[id] else { continue }
+                let report: (Int) -> Void = { percent in
+                    progress.recordingProgress(id: id, percent: Int32(percent), completed: Int32(index),
+                                               total: Int32(uploads.count))
+                    syncReport = progress.snapshot()
+                }
+                report(0)
                 do {
                     let result = try await link.request(id == voices[0] ? "adhan-default" : "adhan-fajr",
-                        as: RecordingResponse.self, credential: credential, recording: file)
-                    if result.status != "saved" { partial = true }
+                        as: RecordingResponse.self, credential: credential, recording: file, progress: report)
+                    if result.status == "saved" {
+                        failed.remove(id)
+                        copied = true
+                    }
                 } catch {
                     try Task.checkCancellation()
-                    partial = true
                 }
             }
-            if !uploads.isEmpty {
+            if selected.contains("custom") {
+                let supported = profile == "android" && current.customAdhanSync == true
+                progress.recordingsFinished(supported: supported, expected: customVoices, failed: Array(failed))
+                syncReport = progress.snapshot()
+            }
+            if copied {
                 useRefreshedSettings(try await link.request("settings", as: TVSettingsState.self, credential: credential))
             }
             try Task.checkCancellation()
-            status = partial ? "tv_sync_partial"
-                : (patch.changes.isEmpty && uploads.isEmpty ? "tv_sync_current" : "saved_tv")
+            status = nil
         }
     }
 
@@ -560,7 +646,8 @@ struct TVDetails: View {
             lighting: values["appearance.lighting"].flatMap { Int($0) } ?? custom?.lighting ?? theme?.lighting)
     }
 
-    private func connect(failure: String = "stale", _ operation: @escaping (TVConnection, String) async throws -> Void) {
+    private func connect(failure: String = "stale", onFailure: (() -> Void)? = nil,
+                         _ operation: @escaping (TVConnection, String) async throws -> Void) {
         guard let tv, action == nil, scenePhase == .active else { return }
         action = Task {
             defer { action = nil }
@@ -569,6 +656,7 @@ struct TVDetails: View {
                 defer { link.close() }
                 try await operation(link, tv.credential)
             } catch {
+                onFailure?()
                 if !Task.isCancelled {
                     status = failure
                     editable = false

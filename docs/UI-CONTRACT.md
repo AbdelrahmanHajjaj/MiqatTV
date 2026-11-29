@@ -168,6 +168,12 @@ The Prayer time offsets action belongs to Reminders & adhan on TVs and the
 preview, and to Prayer alerts on phones. It stays available when alerts are off.
 Back returns to the alerts section.
 
+Phone-to-TV sync uses the TV setup timeline. Each selected category has a
+circular status mark, and the overall percentage measures work processed.
+An item waiting for the TV's response shows activity. Recording transfers
+use bytes sent for their percentage, and confirmation or failure appears on
+the corresponding row. Unsupported selections give a reason.
+
 Adhan volume uses the same bilingual label, 0–100% bounds, 5% step and
 immediate-save behavior on phone, Android TV and LG. Android TV applies gain
 to Miqat's Adhan player for built-in and custom recordings. It starts at 100% on
