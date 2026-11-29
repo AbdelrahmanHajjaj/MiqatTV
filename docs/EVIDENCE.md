@@ -6,9 +6,22 @@ An isolated Android 17 emulator passed the phone numeric-controls suite,
 including entry from Prayer alerts with alerts off and Back to Prayer alerts.
 At 1920×1080, Android TV passed the prayer and bilingual UI contract suites,
 including all six steppers and remote focus return to Reminders & adhan.
-Catalog checks, the LG ES5 build and service tests, and the preview unit tests
-and static build passed. The iPhone resource projection puts the action in
-Prayer alerts.
+Catalog checks, the LG ES5 build and service tests, and the preview unit tests,
+static build and bilingual browser checks passed. The iPhone resource projection
+puts the action in Prayer alerts.
+
+## Android TV cleanup compatibility — 29 November 2026
+
+Both phone installers use exact board and build profiles for the TCL
+55S450G/55S450G-CA AR24 and Hisense 65U75K Google TV 14 reports. Other builds
+offer the catalog for manual review. Fake-TV and JVM regressions cover input
+services, inconclusive probes, firmware mismatches, and preserving other
+accessibility helpers while restoring Miqat's service.
+
+Android TV and phone debug builds and lint passed. The TV test APK compiled,
+the launcher passed its size budget, and both app APKs declared minimum SDK
+26. Root regressions ran 69 tests with one Bash-only skip on Windows.
+Physical cleanup, reboot, remote and standby recovery checks remain open.
 
 ## Android TV cleanup catalog — 29 November 2026
 

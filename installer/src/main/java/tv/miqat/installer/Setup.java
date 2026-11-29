@@ -7,7 +7,11 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Optional project APK and clean catalogue downloads. Setup commands are bundled and never fetched for execution.
@@ -16,6 +20,8 @@ final class Setup {
     private Setup() {}
 
     static final String PACKAGE = "tv.miqat.home";
+    static final String FIRMWARE_QUERY =
+            "getprop ro.product.device && getprop ro.build.id && getprop ro.build.version.incremental";
     private static final String REPO = "AbdelrahmanHajjaj/MiqatTV";
     private static final String RAW = "https://raw.githubusercontent.com/" + REPO + "/";
 
@@ -60,31 +66,51 @@ final class Setup {
     /** One package the cleanup may offer (a line of tools/clean-catalog.tsv). */
     static final class Bloat {
         final String pkg, kind, note;
-        final int tvs, kept;
-        Bloat(String pkg, int tvs, int kept, String kind, String note) {
+        final int kept;
+        final boolean suggested;
+        Bloat(String pkg, int kept, String kind, String note, boolean suggested) {
             this.pkg = pkg;
-            this.tvs = tvs;
             this.kept = kept;
             this.kind = kind;
             this.note = note;
-        }
-        /** Ticked for the user: tracking, ads or store demo that several TVs turn off and none keeps. */
-        boolean suggested() {
-            return tvs >= 2 && kept == 0 && (kind.equals("tracking") || kind.equals("ads") || kind.equals("demo"));
+            this.suggested = suggested;
         }
     }
 
+    static final class Catalogue {
+        final List<Bloat> apps = new ArrayList<>();
+        final Set<String> keepEnabled = new HashSet<>();
+    }
+
     /** The clean catalogue; empty when GitHub can't be reached. */
-    static List<Bloat> catalogue() {
-        List<Bloat> out = new ArrayList<>();
-        String text = fetch(RAW + "main/tools/clean-catalog.tsv");
+    static Catalogue catalogue(String firmware) {
+        return parseCatalogue(fetch(RAW + "main/tools/clean-catalog.tsv"), firmware);
+    }
+
+    static Catalogue parseCatalogue(String text, String firmware) {
+        Catalogue out = new Catalogue();
         if (text == null) return out;
-        for (String line : text.split("\n")) {
+        String[] lines = text.split("\\r?\\n");
+        Map<String, String> profile = new HashMap<>();
+        for (String line : lines) {
+            if (!line.startsWith("# profile\t")) continue;
+            String[] f = line.split("\t", -1);
+            if (f.length != 6 || !firmware.equals(f[1] + "\n" + f[2] + "\n" + f[3])
+                    || !Safety.packageName(f[5])) continue;
+            if (f[4].equals("keep")) out.keepEnabled.add(f[5]);
+            else if (f[4].matches("tracking|ads|demo")) profile.put(f[5], f[4]);
+        }
+        for (String line : lines) {
             if (line.startsWith("#") || line.trim().isEmpty()) continue;
             String[] f = line.split("\t", 5);
-            if (f.length < 4) continue;
+            if (f.length < 4 || out.keepEnabled.contains(f[0])) continue;
             try {
-                out.add(new Bloat(f[0], Integer.parseInt(f[1]), Integer.parseInt(f[2]), f[3], f.length > 4 ? f[4] : ""));
+                int count = Integer.parseInt(f[1]);
+                int kept = Integer.parseInt(f[2]);
+                if (count < 0 || kept < 0) continue;
+                String specificKind = count > 0 && kept == 0 ? profile.get(f[0]) : null;
+                out.apps.add(new Bloat(f[0], kept, specificKind == null ? f[3] : specificKind,
+                        f.length > 4 ? f[4] : "", specificKind != null));
             } catch (NumberFormatException ignored) {
                 // A line from a future format; skip it.
             }

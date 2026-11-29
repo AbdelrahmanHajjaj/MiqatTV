@@ -70,9 +70,11 @@ In Miqat Phone, Android TV cleanup opens one app category at a time. Review
 the recommended apps and your other selections before choosing **Turn off**.
 Open **Package details** for the exact Android package ID. You can skip cleanup.
 The community catalog matches installed packages. The same TV model can ship
-with different firmware. Keep apps your household uses, including casting,
-voice search and the firmware updater. If the TV refuses a change, leave that
-package enabled.
+with different firmware. Miqat preselects recommendations only for an exact
+device and build profile. On other builds, choose any apps you want to turn off.
+Miqat leaves a package enabled when it detects a TV input service or cannot
+confirm the package is clear of TV input dependencies. Keep apps your household
+uses, including casting, voice search and the firmware updater.
 To remove an installed app, open **All apps** on the TV and hold **OK** on
 the app. If **Uninstall** is available, select it and confirm in Android.
 
@@ -119,6 +121,8 @@ To refresh the catalog, run
 its output as UTF-8 to [tools/clean-catalog.tsv](../tools/clean-catalog.tsv).
 Review the recommendation changes before merging. Android phones download
 the catalog from main. The iPhone build bundles it with its MIT notice.
+Add reviewed device and build decisions in
+[tools/clean-profiles.tsv](../tools/clean-profiles.tsv) before regenerating.
 
 
 ### Device-test cleanup

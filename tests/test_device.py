@@ -49,6 +49,8 @@ class FakeAdb:
         self.reject_home = False
         self.wifi = "cname=com.android.settings"
         self.cvte = False
+        self.input_services = "No services found"
+        self.package_dump = None
 
     def shell(self, command):
         import shlex
@@ -72,6 +74,8 @@ class FakeAdb:
             return self.current_home
         if args[:3] == ["cmd", "package", "query-activities"]:
             return self.current_home + "\n" + device.HOME
+        if args[:3] == ["cmd", "package", "query-services"]:
+            return self.input_services
         if args[:2] == ["settings", "list"]:
             return "\n".join(k + "=" + v for (ns, k), v in self.settings.items() if ns == args[2])
         if args[:2] == ["settings", "get"]:
@@ -79,7 +83,7 @@ class FakeAdb:
         if args[:2] == ["dumpsys", "wifi"]:
             return self.wifi
         if args[:2] == ["dumpsys", "package"]:
-            return "requested permissions:\n install permissions:"
+            return self.package_dump if self.package_dump is not None else "Package [" + args[-1] + "]"
         if args[:2] == ["dumpsys", "activity"]:
             return "mResumedActivity: ActivityRecord{0 " + self.current_home + "}"
         if args[:3] == ["am", "start", "-W"]:
@@ -114,6 +118,21 @@ class RecoveryTest(unittest.TestCase):
         self.addCleanup(self.folder.cleanup)
         self.adb = FakeAdb()
         self.tv = device.Device(self.adb, Path(self.folder.name))
+
+    def test_cleanup_leaves_inputs_and_unconfirmed_packages_enabled(self):
+        package = "com.example.optional"
+        for services, dump in (
+            (package + "/.Input", "Package [" + package + "]"),
+            ("Unknown command", "Package [" + package + "]"),
+            ("No services found", "Can't find service: package"),
+            ("No services found", "Package [" + package + "]\nandroid.permission.BIND_TV_INPUT"),
+        ):
+            with self.subTest(services=services, dump=dump), self.assertRaises(ValueError):
+                self.adb.input_services, self.adb.package_dump = services, dump
+                self.tv.disable(package)
+        self.assertIn(package, self.adb.enabled)
+        self.assertFalse(self.adb.mutations)
+        self.assertFalse(self.tv.path.exists())
 
     def test_backup_retry_preserves_original_state(self):
         first = self.tv.backup()

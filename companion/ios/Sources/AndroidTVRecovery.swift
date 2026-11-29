@@ -112,7 +112,7 @@ struct AndroidTVRecovery {
         try save(journal, to: file)
     }
 
-    func cleanupReview(catalog: [AndroidTVCleanup.Candidate]) async throws -> AndroidTVCleanup.Review {
+    func cleanupReview(catalog: String) async throws -> AndroidTVCleanup.Review {
         let home = try await currentHome()
         let installed = try await packages("")
         guard Self.sameHome(home, Self.miqat), !installed.contains(where: { $0.hasPrefix("com.cvte.") }) else {
@@ -132,10 +132,12 @@ struct AndroidTVRecovery {
         let labels = Dictionary(apps.map { ($0.p, $0) }, uniquingKeysWith: { first, _ in first })
         let redirects = Set(keys.map(\.p))
         let screensaver = try await setting("screensaver_components") ?? ""
-        let extra = history.subtracting(catalog.map(\.id)).sorted().map {
+        let firmware = (try? await shell(AndroidTVCleanup.firmwareQuery)) ?? ""
+        let review = AndroidTVCleanup.catalog(catalog, firmware: firmware.replacingOccurrences(of: "\r\n", with: "\n"))
+        let extra = history.subtracting(review.apps.map(\.id)).subtracting(review.keepEnabled).sorted().map {
             AndroidTVCleanup.Candidate(id: $0, kind: "background", suggested: false)
         }
-        let candidates = (catalog + extra).compactMap { app -> AndroidTVCleanup.Candidate? in
+        let candidates = (review.apps + extra).compactMap { app -> AndroidTVCleanup.Candidate? in
             let name = app.id
             guard AndroidTVCleanup.safePackage(name), enabled.contains(name), !favorites.contains(name), !redirects.contains(name),
                   !screensaver.contains(name + "/") else { return nil }
@@ -178,7 +180,7 @@ struct AndroidTVRecovery {
         guard try await cleanupHistory().isDisjoint(with: selected) else { throw Failure.unconfirmed }
     }
 
-    func clean(_ selection: Set<String>, catalog: [AndroidTVCleanup.Candidate]) async throws -> Int {
+    func clean(_ selection: Set<String>, catalog: String) async throws -> Int {
         guard !selection.isEmpty, selection.count <= 128 else { throw Failure.cleanupNotReady }
         let review = try await cleanupReview(catalog: catalog)
         let available = Set(review.candidates.map(\.id))
@@ -207,8 +209,18 @@ struct AndroidTVRecovery {
                 let wifi = try await shell("dumpsys wifi | grep -F 'cname='")
                 if wifi.isEmpty || wifi.contains("cname=" + name) { continue }
             }
-            let details = try await shell("dumpsys package \(name)")
-            guard !details.isEmpty, !details.contains("android.permission.TV_INPUT_HARDWARE") else { continue }
+            let details: String
+            let services: String
+            do {
+                details = try await shell("dumpsys package \(name)")
+                services = try await shell("cmd package query-services --components --user 0 -a android.media.tv.TvInputService -p \(name)")
+            } catch {
+                try Task.checkCancellation()
+                continue
+            }
+            guard services == "No services found", details.contains("Package [\(name)]"),
+                  !["TV_INPUT_HARDWARE", "BIND_TV_INPUT", "android.media.tv.TvInputService"]
+                    .contains(where: { details.contains($0) }) else { continue }
             let disabled = Set(journal.disabledBySetup ?? []).union([name])
             guard disabled.count <= 128 else { throw Failure.cleanupNotReady }
             journal.disabledBySetup = disabled.sorted()
