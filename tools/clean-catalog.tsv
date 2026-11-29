@@ -1871,6 +1871,7 @@ zeasn.open.technical.tv.store.stellamore.tv	1	0	background	"App Store" home tile
 # guide	com.tcl.channelplus	TCL’s free streaming channels. Turning it off can remove access to those channels through the TCL app.	قنوات البثّ المجانية من TCL. قد تفقد الوصول إليها عبر تطبيق TCL عند إيقافه.
 # guide	com.tcl.esticker	TCL’s in-store display sticker. Turning it off can remove the sticker used in store demonstrations.	ملصق العرض في المتاجر من TCL. قد يختفي ملصق العروض التوضيحية عند إيقافه.
 # guide	com.tcl.guard	TCL online support. Turning it off can remove remote help from TCL.	دعم TCL عبر الإنترنت. قد تفقد الوصول إلى المساعدة عن بُعد من TCL عند إيقافه.
+# guide	com.tcl.overseasappshow	Promotes apps on the TCL Home screen. Turning it off can remove app promotions and stop some partner apps from turning back on.	يروّج للتطبيقات على شاشة TCL الرئيسية. قد يؤدي إيقافه إلى اختفاء العروض ومنع إعادة تفعيل بعض تطبيقات الشركاء.
 # guide	com.tcl.ui_mediaCenter	TCL’s media player. Leave it on if you use it to play files from a USB drive.	مشغّل الوسائط من TCL. اتركه مفعّلًا إذا كنت تستخدمه لتشغيل الملفات من وحدة USB.
 # guide	com.tcl.smartalexa	Alexa on supported TCL TVs. Turning it off can stop Alexa from controlling the TV.	أليكسا على تلفزيونات TCL المدعومة. قد يتوقف تحكّم أليكسا في التلفاز عند إيقافه.
 # guide	com.tcl.t_solo	TCL’s private listening feature. Turning it off can affect private listening with headphones.	ميزة الاستماع الخاص من TCL. قد يتأثر الاستماع الخاص بالسماعات عند إيقافها.
@@ -1878,6 +1879,8 @@ zeasn.open.technical.tv.store.stellamore.tv	1	0	background	"App Store" home tile
 # guide	com.vt.tv.evservice	Hisense usage reporting on supported TVs. Turning it off can stop those reports on some builds.	تقارير الاستخدام على تلفزيونات هايسنس المدعومة. قد يتوقف إرسال هذه التقارير عند إيقافه في بعض الإصدارات.
 # guide	fusion.android.tv.demo	Store demonstration mode. Leave it on if the TV is used for in-store demos.	وضع العرض التوضيحي في المتاجر. اتركه مفعّلًا إذا كان التلفاز يُستخدم للعروض داخل متجر.
 # guide	tv.samba.ssm	Samba TV viewing recognition. Turning it off can affect Samba TV features that use viewing data.	ميزة Samba TV للتعرّف على المحتوى المشاهَد. قد تتأثر الميزات التي تستخدم بيانات المشاهدة عند إيقافها.
+# profile	BeyondTV4	RP1A.200622.001	AR10	tracking	com.tcl.bi	TCL/BeyondTV6/BeyondTV4:11/RP1A.200622.001/AR10:user/release-keys
+# profile	BeyondTV4	RP1A.200622.001	AR10	ads	com.tcl.overseasappshow	TCL/BeyondTV6/BeyondTV4:11/RP1A.200622.001/AR10:user/release-keys
 # profile	BeyondTV4	RP1A.200622.001	AR24	tracking	com.tcl.bi
 # profile	BeyondTV4	RP1A.200622.001	AR24	keep	com.google.android.apps.tv.launcherx
 # profile	BeyondTV4	RP1A.200622.001	AR24	keep	com.google.android.apps.mediashell

@@ -15,7 +15,7 @@ final class Setup {
 
     static final String PACKAGE = "tv.miqat.home";
     static final String FIRMWARE_QUERY =
-            "getprop ro.product.device && getprop ro.build.id && getprop ro.build.version.incremental";
+            "getprop ro.product.device && getprop ro.build.id && getprop ro.build.version.incremental && getprop ro.build.fingerprint";
 
     /** One setup command (a line of tools/setup-steps.txt) and its check ("?|" line after it), if any. */
     static final class Step {
@@ -83,6 +83,7 @@ final class Setup {
         if (text == null) return out;
         out.available = true;
         String[] lines = text.split("\\r?\\n");
+        String[] identity = firmware.split("\\n", -1);
         Map<String, String> profile = new HashMap<>();
         Map<String, Guidance> guidance = new HashMap<>();
         for (String line : lines) {
@@ -96,7 +97,9 @@ final class Setup {
             }
             if (!line.startsWith("# profile\t")) continue;
             String[] f = line.split("\t", -1);
-            if (f.length != 6 || !firmware.equals(f[1] + "\n" + f[2] + "\n" + f[3])
+            if ((f.length != 6 && f.length != 7) || identity.length < 3
+                    || !identity[0].equals(f[1]) || !identity[1].equals(f[2]) || !identity[2].equals(f[3])
+                    || (f.length == 7 && (f[6].isEmpty() || identity.length != 4 || !identity[3].equals(f[6])))
                     || !Safety.packageName(f[5])) continue;
             out.matched = true;
             if (f[4].equals("keep")) out.keepEnabled.add(f[5]);

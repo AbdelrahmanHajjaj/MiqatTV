@@ -43,5 +43,19 @@ public final class SafetyCheck {
                     || unmatched.apps.get(2).guidance != null)
                 throw new AssertionError("Manual choice must use bilingual guidance only when both descriptions exist");
         }
+        String ar10 = "BeyondTV4\nRP1A.200622.001\nAR10";
+        String fingerprint = "TCL/BeyondTV6/BeyondTV4:11/RP1A.200622.001/AR10:user/release-keys";
+        String strict = "com.tcl.bi\t45\t0\tbackground\n# profile\tBeyondTV4\tRP1A.200622.001\tAR10\ttracking\tcom.tcl.bi\t"
+                + fingerprint;
+        Setup.Catalogue matched = Setup.parseCatalogue(strict, ar10 + "\n" + fingerprint);
+        if (!matched.matched || !matched.apps.get(0).suggested)
+            throw new AssertionError("Exact AR10 fingerprint must receive the reviewed recommendation");
+        for (String mismatch : new String[]{ar10, ar10 + "\n" + fingerprint.replace("BeyondTV6", "OtherProduct")}) {
+            Setup.Catalogue manual = Setup.parseCatalogue(strict, mismatch);
+            if (manual.matched || manual.apps.get(0).suggested)
+                throw new AssertionError("An absent or different fingerprint must leave AR10 manual");
+        }
+        if (!Setup.parseCatalogue(catalogue, "board\nBUILD\n5\nany-fingerprint").matched)
+            throw new AssertionError("Existing profiles still match their original three firmware properties");
     }
 }

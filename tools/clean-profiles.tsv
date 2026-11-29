@@ -1,5 +1,8 @@
-# Exact ro.product.device, ro.build.id and ro.build.version.incremental. Package evidence from CleanYourTV c8568fd4.
-# source-folder	device	build	incremental	decision	package
+# Exact ro.product.device, ro.build.id and ro.build.version.incremental, with an optional full fingerprint.
+# Package evidence from CleanYourTV c8568fd4.
+# source-folder	device	build	incremental	decision	package	fingerprint (optional)
+tcl-50c725k	BeyondTV4	RP1A.200622.001	AR10	tracking	com.tcl.bi	TCL/BeyondTV6/BeyondTV4:11/RP1A.200622.001/AR10:user/release-keys
+tcl-50c725k	BeyondTV4	RP1A.200622.001	AR10	ads	com.tcl.overseasappshow	TCL/BeyondTV6/BeyondTV4:11/RP1A.200622.001/AR10:user/release-keys
 tcl-55s450g	BeyondTV4	RP1A.200622.001	AR24	tracking	com.tcl.bi
 tcl-55s450g	BeyondTV4	RP1A.200622.001	AR24	keep	com.google.android.apps.tv.launcherx
 tcl-55s450g	BeyondTV4	RP1A.200622.001	AR24	keep	com.google.android.apps.mediashell

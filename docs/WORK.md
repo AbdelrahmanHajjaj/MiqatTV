@@ -10,9 +10,10 @@ Manual choices show a bilingual explanation where reviewed and label unknown eff
 ## Android TV cleanup catalog
 
 Cleanup checks for TV input services before disabling apps. Both phones use
-exact build profiles for TCL 55S450G/55S450G-CA AR24 and Hisense 65U75K
-Google TV 14. Android 8 remains the minimum. Live cleanup, remote, standby,
-and prayer-service recovery checks with a physical TV remain open.
+exact build profiles for TCL 55S450G/55S450G-CA AR24, TCL BeyondTV6 AR10, and
+Hisense 65U75K Google TV 14. Android 8 remains the minimum. Live cleanup,
+remote, standby, and prayer-service recovery checks with a physical TV
+remain open.
 
 ## Shared UI and Adhan volume
 

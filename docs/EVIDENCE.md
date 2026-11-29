@@ -1,5 +1,13 @@
 # Validation evidence
 
+## TCL BeyondTV6 AR10 cleanup profile
+
+A read-only check on TCL Smart TV Pro confirmed that its full AR10 fingerprint
+matches the CleanYourTV TCL 50C725K and 43P725 reports. TCL analytics and the app
+promotion service were already disabled on the live TV. Both are documented
+in the matching firmware reports and have no keep entries in the pinned
+catalog. Package disable and recovery on the live TV remain open.
+
 ## Manual Android TV cleanup guidance
 
 An Android 17 phone emulator opened the manual review against an Android 8 TV

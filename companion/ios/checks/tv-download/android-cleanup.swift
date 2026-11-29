@@ -26,6 +26,16 @@ enum AndroidCleanupCheck {
         precondition(guidance?.text(arabic: false) == "Printing support")
         precondition(guidance?.text(arabic: true) == "دعم الطباعة")
         precondition(unknown.apps.first(where: { $0.id == "com.example.unknown" })?.guidance == nil)
+        let ar10 = "BeyondTV4\nRP1A.200622.001\nAR10"
+        let fingerprint = "TCL/BeyondTV6/BeyondTV4:11/RP1A.200622.001/AR10:user/release-keys"
+        let strict = "com.tcl.bi\t45\t0\tbackground\n# profile\tBeyondTV4\tRP1A.200622.001\tAR10\ttracking\tcom.tcl.bi\t" + fingerprint
+        let matched = AndroidTVCleanup.catalog(strict, firmware: ar10 + "\n" + fingerprint)
+        precondition(matched.matched && matched.apps.first?.suggested == true)
+        for mismatch in [ar10, ar10 + "\n" + fingerprint.replacingOccurrences(of: "BeyondTV6", with: "OtherProduct")] {
+            let manual = AndroidTVCleanup.catalog(strict, firmware: mismatch)
+            precondition(!manual.matched && manual.apps.first?.suggested == false)
+        }
+        precondition(AndroidTVCleanup.catalog(catalogue, firmware: "board\nBUILD\n5\nany-fingerprint").matched)
         let review = try await service.cleanupReview(catalog: catalogue)
         let offered = review.candidates
         precondition(Set(offered.map(\.id)) == [

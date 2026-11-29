@@ -48,7 +48,7 @@ enum AndroidTVCleanup {
         var disabledEarlier: [String] { other.filter { $0.state == .miqatOff }.map(\.id) }
     }
 
-    static let firmwareQuery = "getprop ro.product.device && getprop ro.build.id && getprop ro.build.version.incremental"
+    static let firmwareQuery = "getprop ro.product.device && getprop ro.build.id && getprop ro.build.version.incremental && getprop ro.build.fingerprint"
 
     static let bundled: String = {
         guard let file = Bundle.main.url(forResource: "android-clean-catalog", withExtension: "tsv"),
@@ -66,6 +66,7 @@ enum AndroidTVCleanup {
         let kinds = Set(["tracking", "ads", "demo", "launcher", "apps", "background"])
         let recommended = Set(["tracking", "ads", "demo"])
         let lines = text.split(whereSeparator: \.isNewline)
+        let identity = firmware.split(separator: "\n", omittingEmptySubsequences: false)
         var keepEnabled = Set<String>()
         var profile = [String: String]()
         var guidance = [String: Guidance]()
@@ -80,7 +81,8 @@ enum AndroidTVCleanup {
         }
         for line in lines where line.hasPrefix("# profile\t") {
             let parts = line.split(separator: "\t", omittingEmptySubsequences: false)
-            guard parts.count == 6, parts[1...3].joined(separator: "\n") == firmware,
+            guard parts.count == 6 || parts.count == 7, identity.prefix(3).elementsEqual(parts[1...3]),
+                  parts.count == 6 || (identity.count == 4 && !parts[6].isEmpty && identity[3] == parts[6]),
                   safePackage(String(parts[5])) else { continue }
             matched = true
             let name = String(parts[5])
