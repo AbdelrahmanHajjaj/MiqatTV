@@ -6,9 +6,10 @@ An isolated Android 17 emulator passed the phone numeric-controls suite,
 including entry from Prayer alerts with alerts off and Back to Prayer alerts.
 At 1920×1080, Android TV passed the prayer and bilingual UI contract suites,
 including all six steppers and remote focus return to Reminders & adhan.
-Catalog checks, the LG ES5 build and service tests, and the preview unit tests,
-static build and bilingual browser checks passed. The iPhone resource projection
-puts the action in Prayer alerts.
+Catalog checks, the LG ES5 build and service tests, and the preview unit tests
+and static build passed. Bilingual LG and preview browser tests verified the new
+route and focus return. The iPhone resource projection puts the action in Prayer
+alerts.
 
 ## Android TV cleanup compatibility — 29 November 2026
 

@@ -4,6 +4,7 @@ The phone apps consume the shared Appearance editor, display components,
 prayer offset rules, scheduling controls, Radio and About definitions.
 Android phone and iPhone capability differences are declared separately.
 Standalone phone settings stay local.
+Both phones open the six time offsets from Prayer alerts, even when alerts are off.
 
 The 29 November phone feedback changes and remaining TV acceptance are tracked
 in [WORK.md](WORK.md).
