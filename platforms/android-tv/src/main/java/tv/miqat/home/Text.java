@@ -51,7 +51,7 @@ final class Text {
     String aboutDownloadingUpdate() { return ar ? "جارٍ تنزيل التحديث…" : "Downloading update…"; }
     String aboutVerifyingUpdate() { return ar ? "جارٍ التحقّق من التحديث…" : "Verifying update…"; }
     String aboutChangelog() { return ar ? "سجل التغييرات" : "Changelog"; }
-    String aboutReleaseNotes() { return ar ? "• يظهر تقدّم التنزيل أثناء تحديث ميقات.\n• يمكنك فتح سجل التغييرات من «عن ميقات» بعد التحديث." : "• See download progress while updating Miqat.\n• Reopen the changelog from About Miqat after an update."; }
+    String aboutReleaseNotes() { return ar ? "• عاين الإعدادات المسبقة وخصّص السمة والخلفية كلًا على حدة، ثم اختر «تطبيق السمة».\n• يبدأ الأسبوع يوم السبت على هاتف أندرويد، ويمكنك تغيير يوم البداية وضبط أوقات الصلوات من صفحة واحدة.\n• يستمر الأذان المجدول عند تشغيل الصوت في تطبيق آخر.\n• حدّث التلفاز المقترن وانسخ إعدادات الصلاة إليه من ميقات على الهاتف." : "• Preview presets, customize Theme and Background independently, then choose Apply theme.\n• Android phone weeks start on Saturday. Choose a different start day and adjust all prayer times on one page.\n• Scheduled Adhan keeps playing when another app requests audio focus.\n• Update a paired TV and copy prayer settings to it from Miqat Phone."; }
     String aboutInstallUpdateFailed() { return ar ? "تعذر تنزيل التحديث أو تثبيته. حاول مرة أخرى." : "Couldn’t download or install the update. Try again."; }
     /** The saved city in this language; set by {@link Screen#loadText}. */
     String cityName = "";
