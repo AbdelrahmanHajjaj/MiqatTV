@@ -18,8 +18,8 @@
   "aboutVerifyingUpdate": {"ar": "جارٍ التحقّق من التحديث…", "en": "Verifying update…"},
   "aboutChangelog": {"ar": "سجل التغييرات", "en": "Changelog"},
   "aboutReleaseNotes": {
-    "ar": "• اضبط مستوى صوت الأذان على تلفاز أندرويد من التنبيهات والأذان.\n• شغّل الإذاعة أو أوقفها من إعدادات تلفاز أندرويد، وافتح مواقيت اليوم أو أذان كل صلاة أو جميع التطبيقات مباشرةً.\n• اختر مظهرًا جاهزًا أو خصّص السمة والخلفية ثم طبّق اختياراتك. ترتيب الخطوات واحد على الهاتف وتلفاز أندرويد وLG.",
-    "en": "• Adjust Adhan volume on Android TV in Reminders & adhan.\n• Play or stop radio from Android TV Settings, or open Today, per-prayer Adhan, and All apps from their shortcuts.\n• Choose a preset or customize the theme and background, then apply your changes. Appearance follows the same steps on phone, Android TV, and LG."
+    "ar": "• راجع تطبيقات تلفاز أندرويد أثناء الإعداد أو لاحقًا من إدارة تطبيقات التلفاز. اقرأ ما قد يتأثر قبل إيقاف أي تطبيق، وأعد تفعيله عند الحاجة.\n• يعرض ميقات توصيات التنظيف عند تطابق إصدار برنامج التلفاز، بما في ذلك إصدار TCL BeyondTV6 AR10 المطابق.\n• تابع تقدّم مزامنة إعدادات الهاتف مع التلفاز ونتيجة كل عنصر.\n• افتح تعديلات أوقات الصلاة من التنبيهات حتى عند إيقافها.",
+    "en": "• Review Android TV apps during setup or later in Manage TV apps. See what turning off an app may affect, and turn it back on if needed.\n• Miqat recommends cleanup choices on matching TV firmware, including the exact TCL BeyondTV6 AR10 build.\n• See the progress and result for each item when syncing settings from your phone to a TV.\n• Open prayer time offsets from alerts, even when alerts are off."
   },
   "aboutInstallUpdateFailed": {"ar": "تعذر تنزيل التحديث أو تثبيته. حاول مرة أخرى.", "en": "Couldn’t download or install the update. Try again."},
   "ref": {
