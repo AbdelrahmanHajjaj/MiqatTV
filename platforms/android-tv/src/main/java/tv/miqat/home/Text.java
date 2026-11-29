@@ -51,7 +51,7 @@ final class Text {
     String aboutDownloadingUpdate() { return ar ? "جارٍ تنزيل التحديث…" : "Downloading update…"; }
     String aboutVerifyingUpdate() { return ar ? "جارٍ التحقّق من التحديث…" : "Verifying update…"; }
     String aboutChangelog() { return ar ? "سجل التغييرات" : "Changelog"; }
-    String aboutReleaseNotes() { return ar ? "• يحتفظ تلفاز أندرويد بطريقة الحساب ومذهب العصر عند إعادة الإعداد دون تغيير المدينة.\n• يعرض تنظيف التلفاز أسماء التطبيقات بوضوح ويميّز الخيارات الموصى بها.\n• تجمع إعدادات الهاتف خيارات الصلاة والتطبيق والإعداد والدعم في أقسام واضحة." : "• Android TV keeps your calculation method and Asr school when you repeat setup without changing the city.\n• TV cleanup shows readable app names and marks recommended choices.\n• Phone Settings groups prayer, app, and support options for easier browsing."; }
+    String aboutReleaseNotes() { return ar ? "• اختر ما تريد مزامنته من إعدادات الصلاة والمظهر واللغة والإذاعة لكل تلفاز مقترن.\n• يمكنك نقل تسجيلاتك الخاصة للأذان العام وأذان الفجر إلى أجهزة تلفاز أندرويد المدعومة.\n• عند مزامنة المدينة وحدها، يحتفظ التلفاز بطريقة الحساب ومذهب العصر." : "• Choose which prayer, appearance, language, and radio settings to sync to each paired TV.\n• Send your selected custom general and Fajr Adhan recordings to supported Android TVs.\n• Syncing the city alone preserves the TV’s calculation method and Asr school."; }
     String aboutInstallUpdateFailed() { return ar ? "تعذر تنزيل التحديث أو تثبيته. حاول مرة أخرى." : "Couldn’t download or install the update. Try again."; }
     /** The saved city in this language; set by {@link Screen#loadText}. */
     String cityName = "";
