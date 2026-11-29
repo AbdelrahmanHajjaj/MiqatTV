@@ -131,7 +131,7 @@ public class SettingsActivity extends Screen {
     private Appearance.Style previewStyle;
     private boolean appearanceDirty, appearanceAdvanced;
     private String previewKey;
-    private int themeChoice, backgroundChoice, lightChoice, cycleChoice, mihrabOpacityChoice;
+    private int presetChoice, themeChoice, backgroundChoice, lightChoice, cycleChoice, mihrabOpacityChoice;
     private boolean focusChoice, motionChoice;
     private static final String[] BACKGROUNDS = UiContract.INSTANCE.choices("appearance.background");
     private static final String[] PRESETS = UiContract.INSTANCE.choices("appearance.presets");
@@ -281,6 +281,8 @@ public class SettingsActivity extends Screen {
             themeChoice = Math.max(0, Arrays.asList(Appearance.PRESETS).indexOf(prefs().getString("theme", "mihrab")));
             if ("custom".equals(Appearance.PRESETS[themeChoice]) && !prefs().contains("theme_json")) themeChoice = 0;
             backgroundChoice = Math.max(0, Arrays.asList(BACKGROUNDS).indexOf(prefs().getString("background", ThemeCatalog.DEFAULT_BACKGROUND)));
+            presetChoice = Arrays.asList(PRESETS).indexOf(prefs().getString("appearance_preset", ""));
+            if (presetChoice < 0) presetChoice = matchesPreset(themeChoice) ? themeChoice : 0;
             lightChoice = prefs().getInt("lighting", -1);
             mihrabOpacityChoice = Prefs.mihrabOpacity(this);
             cycleChoice = 0;
@@ -672,13 +674,10 @@ public class SettingsActivity extends Screen {
                     String label() { return t.appearancePresets(); }
                     String[] keys() { return PRESETS.clone(); }
                     String[] segs() { return Arrays.copyOf(t.themeNames(), PRESETS.length); }
-                    int selected() { return themeChoice < PRESETS.length ? themeChoice : 0; }
-                    boolean hasSelection() {
-                        String background = BACKGROUNDS[backgroundChoice];
-                        return themeChoice < PRESETS.length && ("theme".equals(background)
-                            || themeChoice == 0 && ThemeCatalog.DEFAULT_BACKGROUND.equals(background));
-                    }
+                    int selected() { return presetChoice; }
+                    boolean hasSelection() { return matchesPreset(presetChoice); }
                     void select(int i) {
+                        presetChoice = i;
                         themeChoice = i;
                         backgroundChoice = Arrays.asList(BACKGROUNDS).indexOf("theme");
                     }
@@ -723,7 +722,8 @@ public class SettingsActivity extends Screen {
                     void open() {
                         if (!appearanceDirty) return;
                         prefs().edit().putString("theme", Appearance.PRESETS[themeChoice])
-                            .putString("background", BACKGROUNDS[backgroundChoice]).apply();
+                            .putString("background", BACKGROUNDS[backgroundChoice])
+                            .putString("appearance_preset", PRESETS[presetChoice]).apply();
                         relaunch();
                         showSaved();
                     }
@@ -882,6 +882,12 @@ public class SettingsActivity extends Screen {
         return out;
     }
 
+    private boolean matchesPreset(int index) {
+        String background = BACKGROUNDS[backgroundChoice];
+        return themeChoice == index && index < PRESETS.length && ("theme".equals(background)
+            || index == 0 && ThemeCatalog.DEFAULT_BACKGROUND.equals(background));
+    }
+
     /** Language or digits changed: every string on the screen changes, so rebuild it where it was. */
     private void relaunch() {
         int scroll = rowScroll == null ? 0 : rowScroll.getScrollY();
@@ -986,7 +992,8 @@ public class SettingsActivity extends Screen {
         r.help.setTextColor(ink);
         r.help.setAlpha(r.prayer() >= 0 ? 1f : 0.75f);
         if (r.kind == CAROUSEL) {
-            String key = r.selected() + ":" + themeChoice + ":" + r.hasSelection();
+            int artworkTheme = r.contract.getId().equals("appearance.background") ? themeChoice : -1;
+            String key = r.selected() + ":" + artworkTheme + ":" + r.hasSelection();
             if (key.equals(r.artworkKey)) {
                 styleCarouselCard(r.carouselSelection, r.hasSelection(), focused);
                 return;

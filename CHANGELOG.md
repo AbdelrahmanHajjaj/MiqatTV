@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Android TV Home & appearance starts with a Presets carousel. Open Customize to preview Theme and Background independently, then choose Apply theme. Carousel cards now fill the row at either end. The Home layout section saves changes immediately.
+- Android TV keeps the Presets carousel in place while you customize Theme or Background.
 
 - Android TV Settings moves one section per D-pad press so Home & appearance stays selected when the remote repeats Up or Down.
 

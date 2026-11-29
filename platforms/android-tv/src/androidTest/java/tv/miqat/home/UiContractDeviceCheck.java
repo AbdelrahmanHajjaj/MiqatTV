@@ -107,7 +107,7 @@ final class UiContractDeviceCheck {
                 bound.add("about.changelog");
                 key(test, active[0], KeyEvent.KEYCODE_BACK);
                 // Rebuild Appearance with a valid imported-theme prerequisite, then visit all position modes.
-                check(prefs.edit().putString("theme_json", "{\"version\":1}").putString("theme", "mihrab")
+                check(prefs.edit().remove("appearance_preset").putString("theme_json", "{\"version\":1}").putString("theme", "mihrab")
                         .putString("background", "solid").putInt("lighting", 80).commit(), "Set appearance prerequisites");
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
@@ -133,6 +133,8 @@ final class UiContractDeviceCheck {
                 check(prefs.getString("theme", "").equals("aurora")
                         && prefs.getString("background", "").equals("solid") && prefs.getInt("lighting", -1) == 80,
                         "Apply persists the previewed theme with its independent background and lighting");
+                onMain(test, () -> check(appearanceRow(active[0], 0).selected() == 0,
+                        "Applying a custom theme keeps the Presets position"));
                 key(test, active[0], KeyEvent.KEYCODE_BACK);
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
@@ -143,6 +145,7 @@ final class UiContractDeviceCheck {
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
                 check(prefs.getString("theme", "").equals("aurora"), "Leaving Appearance discards the unconfirmed theme");
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
+                key(test, active[0], towardEnd);
                 key(test, active[0], towardEnd);
                 onMain(test, () -> check("theme".equals(UiContract.INSTANCE.choices("appearance.background")
                         [(int) field(active[0], "backgroundChoice")]) && (int) field(active[0], "lightChoice") == 80
@@ -168,7 +171,15 @@ final class UiContractDeviceCheck {
                     SettingsActivity.Row background = appearanceRow(active[0], 3);
                     verifyLeadingCards(background);
                     check(background.control.getChildAt(0).isSelected(), "The first background card carries selection");
+                    SettingsActivity.Row presets = appearanceRow(active[0], 0);
+                    check(presets.selected() == 2 && !presets.control.getChildAt(1).isSelected(),
+                            "A different Background keeps the browsed preset in place and clears its match");
                 });
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
+                key(test, active[0], towardEnd);
+                onMain(test, () -> check(appearanceRow(active[0], 0).selected() == 2,
+                        "Changing Theme keeps the browsed preset in place"));
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 key(test, active[0], towardStart); key(test, active[0], towardStart);
@@ -177,7 +188,14 @@ final class UiContractDeviceCheck {
                     if (mode < 2) key(test, active[0], towardEnd);
                 }
                 check(Prefs.homeCountdown(test.getTargetContext()) == 2
-                        && prefs.getString("background", "").equals("solid"), "Countdown saves immediately while the preset stays a draft");
+                        && prefs.getString("background", "").equals("solid"), "Countdown saves immediately while the appearance stays a draft");
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
+                onMain(test, () -> {
+                    SettingsActivity.Row presets = appearanceRow(active[0], 0);
+                    check(prefs.getString("theme", "").equals("forest") && presets.selected() == 2
+                            && !presets.control.getChildAt(1).isSelected(), "Applying the custom look preserves the last preset position");
+                });
                 key(test, active[0], KeyEvent.KEYCODE_BACK);
                 bound.addAll(PrayerUiDeviceCheck.run(test, active[0]));
                 bound.addAll(FavouriteUiDeviceCheck.run(test));
@@ -260,6 +278,7 @@ final class UiContractDeviceCheck {
             check("solid".equals(UiContract.INSTANCE.choices("appearance.background")[(int) field(settings, "backgroundChoice")])
                     && (int) field(settings, "lightChoice") == 80, "Theme preserves background and lighting");
             check(prefs.getString("theme", "").equals("mihrab"), "Browsing themes leaves the saved palette alone");
+            check(appearanceRow(settings, 0).selected() == 0, "Browsing Theme leaves the Presets position alone");
         });
     }
 
