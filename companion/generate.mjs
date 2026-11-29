@@ -32,6 +32,7 @@ export function generatePhone() {
     if(typeof id!=='string'||ids.has(id)||!text[control.label]?.en||!text[control.label]?.ar||typeof control.default!=='string')throw Error('Invalid phone control: '+id);
     ids.add(id);
     if(!Number.isInteger(control.since??1)||(control.since??1)<1||(control.since??1)>contract.version)throw Error('Invalid phone control version: '+id);
+    if(control.save!==undefined&&(control.save!=='apply'||control.section!=='appearance'||control.kind!=='choice'))throw Error('Invalid phone save rule: '+id);
     if(control.kind==='number') {
       if(![control.minimum,control.maximum,control.step].every(Number.isInteger)||control.step<1||control.minimum>control.maximum||
          !/^-?\d+$/.test(control.default)||+control.default<control.minimum||+control.default>control.maximum||(+control.default-control.minimum)%control.step)throw Error('Invalid phone numeric control: '+id);
@@ -141,7 +142,8 @@ export function generate(platforms = ['android','lg']) {
       // The phone exposes the two independently persisted positions as separate editors.
       if(c.id==='appearance.position')options=options.filter(x=>!['top','bottom'].includes(x.value));
       const def = platform==='lg' && c.id==='appearance.background' ? read('shared/design/appearance.json').defaultBackground : platform==='lg' && c.id==='display.language' ? 'ar' : defaults[c.id];
-      return {...c, options, default:def ?? (c.kind==='toggle' ? String(trueIds.includes(c.id)) : c.kind==='number' ? '0' : options[0]?.value || ''),
+      const save = c.id === 'appearance.theme' || c.id === 'appearance.background' ? 'immediate' : c.save;
+      return {...c, save, options, default:def ?? (c.kind==='toggle' ? String(trueIds.includes(c.id)) : c.kind==='number' ? '0' : options[0]?.value || ''),
         available:!unsupported.has(c.id) && !localAppearance(c.id),
         reason:localAppearance(c.id) ? 'This action belongs to the Appearance preview on the TV.' : gaps.find(x=>x.id===c.id)?.reason || ''};
     });
