@@ -348,10 +348,21 @@ const server = http.createServer((req, res) => {
         assert.equal(JSON.parse(await page.locator('[data-ui="appearance.theme"]').getAttribute('data-ui-values'))[0],'mihrab');
         assert.equal(JSON.parse(await page.locator('[data-ui="appearance.background"]').getAttribute('data-ui-values'))[0],'miqat_signature');
         assert.equal(await page.locator('[data-action=appearance-apply]').count(),1);
+        const preset = page.locator('[data-ui="appearance.presets"]');
+        const theme = page.locator('[data-ui="appearance.theme"]');
+        await preset.locator('[data-card=aurora]').click();
+        await theme.locator('[data-card=ember]').click();
+        assert.equal(await preset.locator('.current').getAttribute('data-card'),'aurora');
+        assert.equal(await preset.locator('.selected').count(),0);
+        assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('fixture')).prefs.theme),'mihrab');
         assert.equal(await page.locator('[data-action=homeLayout] .segment').count(),3,'short choices are segmented');
         assert.equal(await page.locator('[data-action=prayerMode] .segment').count(),5);
         await page.locator('[data-action=prayerMode]').focus();await page.keyboard.press(lang==='ar'?'ArrowLeft':'ArrowRight');
         assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('fixture')).prefs.prayerMode),'current','segment saves immediately');
+        assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('fixture')).prefs.theme),'mihrab','layout save does not include the preview');
+        await page.locator('[data-action=appearance-apply]').click();
+        assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('fixture')).prefs.theme),'ember');
+        assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('fixture')).prefs.background),'aurora_sky');
         await page.keyboard.press('Escape');
         assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('fixture')).prefs.prayerMode),'current','Back retains the value');
         if(capture)await page.screenshot({path:path.join(shots,'aligned-appearance-'+lang+'.png')});
@@ -1657,6 +1668,7 @@ const server = http.createServer((req, res) => {
       await page.keyboard.press('Enter');
       await page.locator('[data-action=settings]').click();
       await page.locator('[data-action=section][data-value=appearance]').click();
+      await page.locator('[data-action=appearance-customize]').click();
       const scenes = await page.evaluate(() => window.MiqatData.scenes);
       const choice = page.locator('[data-action=carousel][data-value=background]');
       const forward = lang === 'ar' ? 'ArrowLeft' : 'ArrowRight', back = lang === 'ar' ? 'ArrowRight' : 'ArrowLeft';
@@ -1672,6 +1684,8 @@ const server = http.createServer((req, res) => {
           image.onerror = () => resolve(false); image.src = 'backgrounds/' + id + '.jpg';
         }), scene), 'full landscape decodes');
       }
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs.background), 'plain');
+      await page.locator('[data-action=appearance-apply]').click();
       assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs.background), scenes.at(-1));
       await page.locator('[data-action=home]').click();
       assert.ok((await page.locator('.home').evaluate(el => getComputedStyle(el).backgroundImage)).includes('backgrounds/' + scenes.at(-1) + '.jpg'));
