@@ -1,5 +1,12 @@
 # Validation evidence
 
+## In-place Android TV setup and phone settings
+
+Canonical catalog checks, 14 companion generator tests and 66 repository
+regression tests passed on Windows, with one Bash-only test skipped. The
+targeted native regressions exercise the setup provider with a customized
+calculation method and Asr school, and both positions of the phone TV demo switch.
+
 ## Android TV appearance preview
 
 The shared appearance flow passed the Android phone first-use and Settings

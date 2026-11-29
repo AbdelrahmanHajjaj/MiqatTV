@@ -133,6 +133,15 @@
     <string name="clean_button">Turn off %1$s</string>
     <string name="clean_step">Step %1$d of %2$d</string>
     <string name="clean_review">Apps to turn off</string>
+    <string name="clean_recommended">Recommended</string>
+    <string name="clean_package_details">Package details</string>
+    <string name="clean_name_feedback">Google Feedback</string>
+    <string name="clean_name_recommendations">Android TV Recommendations</string>
+    <string name="clean_name_partner">Google Partner Setup</string>
+    <string name="clean_name_tv_setup">Android TV Setup</string>
+    <string name="clean_name_calendar">Google Calendar Sync</string>
+    <string name="clean_name_assistant">Google Assistant</string>
+    <string name="clean_name_printing">Print Service</string>
     <string name="clean_uninstall_title">Uninstall an app</string>
     <string name="clean_uninstall_guide">On the TV, open All apps and hold OK on an app you no longer use. If Uninstall is available, select it and confirm on the TV.</string>
     <string name="clean_more">Show %1$s more</string>

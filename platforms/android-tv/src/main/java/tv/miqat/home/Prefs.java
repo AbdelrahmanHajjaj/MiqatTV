@@ -86,7 +86,9 @@ final class Prefs {
      */
     static void setCity(Context c, int index) {
         City city = CITIES[index];
-        of(c).edit()
+        SharedPreferences prefs = of(c);
+        if (city.id.equals(prefs.getString("city", "cairo"))) return;
+        prefs.edit()
                 .putString("city", city.id)
                 .putString("method", city.method.name())
                 .putString("madhab", city.madhab == Madhab.HANAFI ? "hanafi" : "shafi")

@@ -78,8 +78,13 @@ final class TvListUi {
         a.views
                 .navigationRow(a.body, "tv", a.t("tv_setup"), "", () -> a.tvSetup.open())
                 .setTag("install.open");
-        if (!a.prefs().getBoolean("show-demo", false)) return;
-        a.body.addView(a.views.text(a.t("demo"), 13, a.muted));
+        if (BuildConfig.DEBUG) {
+            a.views.toggle(a.body, a.t("try_demo"), a.showDemoTvs(), enabled -> {
+                a.prefs().edit().putBoolean("show-demo", enabled).apply();
+                a.render();
+            }).setTag("tv.demo.toggle");
+        }
+        if (!a.showDemoTvs()) return;
         for (int i = 0; i < a.tvs.length; i++) {
             final int index = i;
             a.views.navigationRow(
@@ -94,7 +99,7 @@ final class TvListUi {
                         a.settingsUi.snapshot = null;
                         a.section = "";
                         a.navigate("overview");
-                    });
+                    }).setTag("tv.demo." + index);
         }
     }
 

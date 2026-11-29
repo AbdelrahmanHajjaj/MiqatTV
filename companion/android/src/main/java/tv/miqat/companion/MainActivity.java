@@ -166,6 +166,12 @@ public final class MainActivity extends Activity {
                         state = null;
                     }
                 }
+                if (selected < 2 && !showDemoTvs()
+                        && Arrays.asList("overview", "settings", "updates").contains(page)) {
+                    page = "tvs";
+                    section = "";
+                    state = null;
+                }
             }
             if (state != null) {
                 settingsUi.restore(state);
@@ -749,13 +755,10 @@ public final class MainActivity extends Activity {
 
     void renderPreferences() {
         languageChoices(body);
-        views.button(
-                body,
-                t("try_demo"),
-                () -> {
-                    prefs().edit().putBoolean("show-demo", true).apply();
-                    navigate("tvs");
-                });
+    }
+
+    boolean showDemoTvs() {
+        return BuildConfig.DEBUG && prefs().getBoolean("show-demo", false);
     }
 
     void languageChoices(LinearLayout parent) {
@@ -766,7 +769,7 @@ public final class MainActivity extends Activity {
                         new Choices.Option("en", "English"));
         String selected = prefs().getString("language", "system");
         String label = selected.equals("en") ? "English" : selected.equals("ar") ? "العربية" : t("system");
-        LinearLayout row = views.navigationRow(parent, "gear", t("preferences"), label,
+        LinearLayout row = views.navigationRow(parent, "globe", t("preferences"), label,
                 () -> phoneUi.picker(t("preferences"), choices, selected, value -> {
                     if (value.equals(selected)) return;
                     prefs().edit().putString("language", value).apply();

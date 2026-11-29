@@ -13,29 +13,45 @@ struct PhoneSettings: View {
 
     var body: some View {
         Form {
-            Section {
-                NavigationLink(preferences.text("phone_calculation")) {
+            Section(preferences.text("phone_settings_prayer")) {
+                NavigationLink {
                     LocationSettings(preferences: $preferences, schedule: schedule)
+                } label: {
+                    Label(preferences.text("phone_calculation"), systemImage: "location")
                 }
-                NavigationLink(preferences.text("prayerOffsets")) {
+                NavigationLink {
                     PrayerOffsets(preferences: $preferences, schedule: schedule)
+                } label: {
+                    Label(preferences.text("prayerOffsets"), systemImage: "clock")
                 }
-                NavigationLink(preferences.text("phone_audio")) {
+                NavigationLink {
                     AlertSettings(preferences: $preferences, schedule: schedule, notifications: notifications)
+                } label: {
+                    Label(preferences.text("phone_audio"), systemImage: "bell")
                 }
-                NavigationLink(preferences.text("phone_fasting")) {
+                NavigationLink {
                     FastingSettings(preferences: $preferences, notifications: notifications)
-                }
-                if !preferences.setupFinished {
-                    Button(preferences.text("setup_start"), action: startSetup)
+                } label: {
+                    Label(preferences.text("phone_fasting"), systemImage: "moon")
                 }
             }
-            Section {
-                NavigationLink(preferences.text("phone_appearance")) {
+            Section(preferences.text("phone_settings_app")) {
+                NavigationLink {
                     PhoneAppearanceEditor(preferences: $preferences, schedule: schedule)
+                } label: {
+                    Label(preferences.text("phone_appearance"), systemImage: "paintbrush")
                 }
-                NavigationLink(preferences.text("aboutMiqat")) {
+            }
+            Section(preferences.text("phone_settings_support")) {
+                if !preferences.setupFinished {
+                    Button(action: startSetup) {
+                        Label(preferences.text("setup_start"), systemImage: "arrow.counterclockwise")
+                    }
+                }
+                NavigationLink {
                     AboutMiqat(preferences: preferences)
+                } label: {
+                    Label(preferences.text("aboutMiqat"), systemImage: "info.circle")
                 }
             }
             Section {

@@ -18,6 +18,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,6 +43,7 @@ final class Personalise {
     private String city, locale;
     private boolean adhan, remind;
     private final List<String> favourites = new ArrayList<>();
+    private List<String> initialFavourites = Collections.emptyList();
     /** The remote's app buttons (key without KEYCODE_ to package), read so the cleanup never offers their apps. */
     private final Map<String, String> keys = new LinkedHashMap<>();
     private final Map<String, byte[]> icons = new HashMap<>();
@@ -79,6 +81,7 @@ final class Personalise {
                     }
                     fav.sort((x, y) -> Integer.compare(Integer.parseInt(x[0]), Integer.parseInt(y[0])));
                     for (String[] f : fav) favourites.add(f[1]);
+                    initialFavourites = new ArrayList<>(favourites);
                 }
                 a.post(g, () -> {
                     if (info == null) clean();
@@ -122,9 +125,17 @@ final class Personalise {
         toggles.addView(toggle(R.string.remind_label, remind, on -> remind = on), Ui.wide(a, 12));
         a.add(toggles, 10);
 
-        a.foot(Ui.primary(a, a.getString(R.string.continue_), v -> save(v, () -> tv.set("city", city, "locale", locale,
-                "adhan", adhan ? "on" : "off", "remind_voice", remind ? "on" : "off"), this::favourites)));
+        a.foot(Ui.primary(a, a.getString(R.string.continue_), v -> save(v, this::savePrayerChanges, this::favourites)));
         a.back = null;
+    }
+
+    private boolean savePrayerChanges() throws java.io.IOException, InterruptedException {
+        List<String> changes = new ArrayList<>();
+        if (!city.equals(info.optString("city", "cairo"))) Collections.addAll(changes, "city", city);
+        if (!locale.equals(info.optString("locale", "system"))) Collections.addAll(changes, "locale", locale);
+        if (adhan != info.optBoolean("adhan", true)) Collections.addAll(changes, "adhan", adhan ? "on" : "off");
+        if (remind != info.optBoolean("remind_voice", true)) Collections.addAll(changes, "remind_voice", remind ? "on" : "off");
+        return changes.isEmpty() || tv.set(changes.toArray(new String[0]));
     }
 
     private void cityPicker() {
@@ -231,7 +242,8 @@ final class Personalise {
         paint.run();
         loadIcons(tiles);
         a.foot(Ui.primary(a, a.getString(R.string.continue_), v -> save(v, () ->
-                tv.set("favourites", String.join(",", favourites)), this::clean)));
+                favourites.equals(initialFavourites)
+                        || tv.set("favourites", String.join(",", favourites)), this::clean)));
         a.foot(Ui.secondary(a, a.getString(R.string.back), v -> a.go(this::prayer)));
         a.back = () -> a.go(this::prayer);
     }
@@ -399,7 +411,7 @@ final class Personalise {
         if (confirm) {
             LinearLayout card = Ui.card(a);
             card.addView(Ui.label(a, a.getString(R.string.clean_review)));
-            for (String app : chosen) card.addView(Ui.small(a, appName(app)), Ui.wide(a, 6));
+            for (String app : chosen) card.addView(Ui.small(a, cleanupName(app)), Ui.wide(a, 6));
             a.add(card, 14);
         } else {
             int title = categories.get(step);
@@ -460,11 +472,11 @@ final class Personalise {
         bp.topMargin = Ui.dp(a, 1);
         row.addView(box, bp);
         LinearLayout words = Ui.column(a);
-        String label = appName(b.pkg);
+        String label = cleanupName(b.pkg);
         words.addView(Ui.text(a, label, Ui.palette(a).ink, 14, Ui.medium()));
         StringBuilder sub = new StringBuilder();
-        if (!label.equals(b.pkg)) sub.append(b.pkg);
-        if (!b.note.isEmpty()) sub.append(sub.length() > 0 ? " · " : "").append(b.note);
+        if (b.suggested()) sub.append(a.getString(R.string.clean_recommended));
+        if (!b.note.isEmpty() && !ar) sub.append(sub.length() > 0 ? " · " : "").append(b.note);
         if (b.kept > 0) sub.append(sub.length() > 0 ? " · " : "").append(a.getString(R.string.clean_kept));
         if (sub.length() > 0) {
             TextView s = Ui.small(a, sub.toString());
@@ -477,6 +489,15 @@ final class Personalise {
             s.setTextColor(Ui.palette(a).accentLight);
             words.addView(s, Ui.wide(a, 2));
         }
+        TextView details = Ui.small(a, a.getString(R.string.clean_package_details));
+        details.setTextColor(Ui.palette(a).accentLight);
+        details.setMinHeight(Ui.dp(a, 48));
+        details.setGravity(Gravity.CENTER_VERTICAL);
+        details.setContentDescription(label + " · " + a.getString(R.string.clean_package_details));
+        details.setOnClickListener(v -> new android.app.AlertDialog.Builder(a)
+                .setTitle(label).setMessage(b.pkg)
+                .setPositiveButton(android.R.string.ok, null).show());
+        words.addView(details, Ui.wide(a, 2));
         row.addView(words, Ui.fill(a));
         Runnable paint = () -> {
             boolean on = chosen.contains(b.pkg);
@@ -548,7 +569,7 @@ final class Personalise {
 
     private Timeline packageTimeline(List<String> pkgs) {
         String[] labels = new String[pkgs.size()];
-        for (int i = 0; i < pkgs.size(); i++) labels[i] = appName(pkgs.get(i));
+        for (int i = 0; i < pkgs.size(); i++) labels[i] = cleanupName(pkgs.get(i));
         return new Timeline(a, labels);
     }
 
@@ -671,6 +692,28 @@ final class Personalise {
             }
         }
         return pkg;
+    }
+
+    private String cleanupName(String pkg) {
+        String label = appName(pkg);
+        if (!label.equals(pkg) && !label.trim().isEmpty()) return label;
+        return switch (pkg) {
+            case "com.google.android.feedback" -> a.getString(R.string.clean_name_feedback);
+            case "com.google.android.tvrecommendations" -> a.getString(R.string.clean_name_recommendations);
+            case "com.google.android.partnersetup" -> a.getString(R.string.clean_name_partner);
+            case "com.google.android.tungsten.setupwraith" -> a.getString(R.string.clean_name_tv_setup);
+            case "com.google.android.syncadapters.calendar" -> a.getString(R.string.clean_name_calendar);
+            case "com.google.android.katniss" -> a.getString(R.string.clean_name_assistant);
+            case "com.android.printspooler" -> a.getString(R.string.clean_name_printing);
+            case "com.google.android.play.games" -> "Google Play Games";
+            case "com.google.android.videos" -> "Google TV";
+            case "com.google.android.youtube.tvmusic" -> "YouTube Music";
+            default -> {
+                String leaf = pkg.substring(pkg.lastIndexOf('.') + 1);
+                yield leaf.substring(0, 1).toUpperCase(Locale.ROOT)
+                        + leaf.substring(1).replace('_', ' ').replaceAll("(?<=[a-z])(?=[A-Z])", " ");
+            }
+        };
     }
 
     private static String strip(String key) {

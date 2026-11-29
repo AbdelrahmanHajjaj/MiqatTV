@@ -30,6 +30,7 @@ struct TVPackageView: View {
     @State private var exportingRecovery = false
     @State private var confirmingCleanup = false
     @State private var confirmingCleanupUndo = false
+    @State private var cleanupPackage: AndroidTVCleanup.Candidate?
 
     init(preferences: PhonePreferences, setup: TVPackagePlatform? = nil, host: String = "", port: Int = 5555,
          wireless: Bool = false, pairingPort: Int? = nil) {
@@ -268,9 +269,15 @@ struct TVPackageView: View {
                         else { android.cleanupSelection.remove(app.id) }
                     })) {
                         VStack(alignment: .leading) {
-                            Text(app.id).lineLimit(2)
+                            Text(app.label(arabic: preferences.arabic))
                             Text(preferences.text("tv_adb_cleanup_" + app.kind)).font(.footnote).foregroundStyle(.secondary)
+                            if app.suggested {
+                                Text(preferences.text("tv_adb_cleanup_recommended")).font(.footnote).foregroundStyle(.secondary)
+                            }
                         }
+                    }
+                    .contextMenu {
+                        Button(preferences.text("tv_adb_cleanup_package_details")) { cleanupPackage = app }
                     }
                 }
                 Button(preferences.text("tv_adb_cleanup_apply")) { confirmingCleanup = true }
@@ -283,6 +290,13 @@ struct TVPackageView: View {
             }
         }
         .disabled(task != nil)
+        .alert(preferences.text("tv_adb_cleanup_package_details"), isPresented: Binding(
+            get: { cleanupPackage != nil }, set: { if !$0 { cleanupPackage = nil } }
+        )) {
+            Button(preferences.text("done"), role: .cancel) {}
+        } message: {
+            Text(cleanupPackage?.id ?? "")
+        }
     }
 
     private var androidOptions: some View {

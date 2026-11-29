@@ -36,12 +36,12 @@ as scheduled.
 The calendar marks Ramadan, Eid, the Hajj days and other recurring observances.
 Home shows today's observance or the next one within three days. Dates use
 Umm al-Qura, your prayer timezone and your Hijri adjustment.
-**Phone settings → Location & calculation → Start of week** sets the first day
+**Settings → Location & calculation → Start of week** sets the first day
 for the calendar, alert weekdays and weekday overrides. The default is Saturday.
 
 ## Fasting reminders
 
-Under **Phone settings → Fasting reminders**, turn on the reminders you want. All
+Under **Settings → Fasting reminders**, turn on the reminders you want. All
 three start off. The day-before reminder defaults to 8:00 PM in your prayer
 timezone. Suhoor defaults to 30 minutes before Fajr and supports 5–120 minutes.
 Iftar follows Maghrib.
@@ -59,7 +59,7 @@ Tap a prayer and choose **Adhan**, **Short tone** or **Silent**. Set vibration
 and weekdays separately. Turning a prayer off keeps its choices for later.
 Sunrise is a time display only.
 
-Use **Phone settings → Prayer time adjustments** to adjust all six daily times
+Use **Settings → Prayer time adjustments** to adjust all six daily times
 together. Each prayer's settings also has its adjustment and before/after controls.
 Valid changes save as you make them. Each control previews today's adjusted
 time. Weekday overrides change sound and vibration for that prayer. Disabled
@@ -128,7 +128,7 @@ receives your IP address and the area you view.
 
 ## Home-screen widgets
 
-Open **Phone settings → Home-screen widgets** or the launcher's Widgets menu.
+Open **Settings → Home-screen widgets** or the launcher's Widgets menu.
 **Next prayer** starts at 1×1 on compatible launchers. Resize to see a timetable
 strip or daily list. **Circle** (called **Countdown circle** in the launcher)
 starts at 2×2 and can grow in either direction. Choose 120% under **Text size**
@@ -145,9 +145,9 @@ rollover while idle.
 
 ## Appearance
 
-Under **Phone settings → Appearance & display**, change the palette,
+Under **Settings → Appearance & display**, change the palette,
 background, digits, clock format or text size (80–150%). You can turn off the
-Home artwork. Change language from the main Phone settings page. Choices save
+Home artwork. Change language from the main Settings page. Choices save
 as you make them.
 
 ## Your TVs
@@ -170,7 +170,7 @@ turns off alerts. Imported recordings and paired TVs stay available. Prayer
 settings, private recordings and TV credentials stay on the phone and are
 excluded from Android backup and transfer.
 
-Under **Phone settings → About Miqat**, check the installed version or open
+Under **Settings → About Miqat**, check the installed version or open
 the public GitHub feedback form, which requires sign-in. For sideloaded builds,
 select **Check for updates**, then **Download and install** if available.
 Miqat shows download progress and verifies the APK before opening Android's installer.
@@ -179,4 +179,4 @@ Turn on **Check for updates automatically** to check in the background when
 Miqat opens or comes back to the foreground. A dialog appears when a newer
 Production version is available.
 The changelog opens once when you return to Miqat after upgrading. Reopen it
-from **Phone settings → About Miqat → Changelog**.
+from **Settings → About Miqat → Changelog**.
