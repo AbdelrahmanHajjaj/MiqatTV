@@ -26,6 +26,8 @@ final class LanTv implements TvSettings {
     private JSONArray controls = new JSONArray();
     private List<SettingSpec> specs = new ArrayList<>();
     private SettingsSnapshot last = new SettingsSnapshot(Collections.emptyMap());
+    boolean customAdhanSync;
+    List<String> customSlots = Collections.emptyList();
 
     LanTv(Context context, Phones store, Phones.Phone phone, Catalog canonical) throws Exception {
         this.canonical = canonical;
@@ -55,6 +57,13 @@ final class LanTv implements TvSettings {
 
     SettingsSnapshot cached() {
         return last;
+    }
+
+    boolean syncRecording(String id, java.io.File recording) throws Exception {
+        boolean fajr = id.equals("reminders.fajr-voice");
+        if (!customAdhanSync || !(fajr || id.equals("reminders.voice"))) return false;
+        LanClient.Result result = client.recording(fajr, recording, phone.credential());
+        return result.status == 200 && result.body.optString("status").equals("saved");
     }
 
     @Override
@@ -248,6 +257,11 @@ final class LanTv implements TvSettings {
         }
         if (next.size() != values.length()) throw new IOException("Unsupported settings payload");
         systemLanguage = Json.string(reply, "systemLanguage");
+        customAdhanSync = profile.equals("android") && reply.optBoolean("customAdhanSync", false);
+        List<String> recordings = new ArrayList<>();
+        if (customAdhanSync && reply.optBoolean("customAdhanDefault", false)) recordings.add("reminders.voice");
+        if (customAdhanSync && reply.optBoolean("customAdhanFajr", false)) recordings.add("reminders.fajr-voice");
+        customSlots = recordings;
         controls = offered;
         specs = parsed;
         last = new SettingsSnapshot(next);

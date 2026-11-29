@@ -1,5 +1,11 @@
 # Current work
 
+## Configurable phone-to-TV sync
+
+Use the shared city catalog and saved selections per paired TV. Both phones
+copy compatible settings on demand. Android TV accepts opt-in custom general
+and Fajr recordings. LG custom recording playback remains open.
+
 ## Phone and TV feedback — 29 November 2026
 
 Android TV setup now preserves unchanged city, prayer and favourite choices.

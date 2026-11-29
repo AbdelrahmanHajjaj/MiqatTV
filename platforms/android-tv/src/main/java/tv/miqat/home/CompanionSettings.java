@@ -26,6 +26,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
     private final Handler main=new Handler(Looper.getMainLooper());
     private final LinkedHashMap<String,String> strings=new LinkedHashMap<>(),numbers=new LinkedHashMap<>(),toggles=new LinkedHashMap<>();
     private final LinkedHashMap<String,Integer> remote=new LinkedHashMap<>();
+    private final java.util.concurrent.locks.ReentrantLock recording = new java.util.concurrent.locks.ReentrantLock();
     private static final String[] PRAYERS={"fajr","sunrise","dhuhr","asr","maghrib","isha"};
     CompanionSettings(CompanionApplication app)throws Exception {
         this.app=app;
@@ -65,6 +66,26 @@ final class CompanionSettings implements PairingRoutes.Settings {
             .put("systemLanguage",app.getResources().getConfiguration().getLocales().get(0).getLanguage());
     }
     @Override public JSONObject read()throws Exception{return onMain(this::snapshot);}
+    @Override public JSONObject recording(boolean fajr, InputStream data, int length)throws Exception {
+        if(!recording.tryLock())return Json.object("status","busy");
+        try {
+            if(!onMain(()->app.foreground && !app.busy()))return Json.object("status","busy");
+            java.io.File target=CustomAdhan.file(app,fajr);
+            String voice=Prefs.voice(app,fajr);
+            long previous=target.lastModified();
+            java.io.File staging=java.io.File.createTempFile("adhan-sync-", ".part", app.getCacheDir());
+            try {
+                CustomAdhan.receive(staging,data,length);
+                return onMain(()->{
+                    if(!app.foreground || app.busy() || previous!=target.lastModified() || !voice.equals(Prefs.voice(app,fajr)))
+                        return Json.object("status","busy");
+                    java.nio.file.Files.move(staging.toPath(),target.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    return Json.object("status","saved");
+                });
+            } finally { java.nio.file.Files.deleteIfExists(staging.toPath()); }
+        } finally {recording.unlock();}
+    }
     @Override public JSONObject remote()throws Exception{return onMain(()->{
         if(!app.foreground)throw new IllegalStateException("Launcher inactive");
         JSONArray commands=new JSONArray(),inputs=new JSONArray();
@@ -131,7 +152,8 @@ final class CompanionSettings implements PairingRoutes.Settings {
                 .put("title",new JSONObject().put("ar",RemoteButtonsActivity.buttonName(app,ar,entry.getValue())).put("en",RemoteButtonsActivity.buttonName(app,en,entry.getValue())));
             remoteOptions(c,options);controls.put(c);values.put(entry.getKey(),mappings.getOrDefault(entry.getValue(),"@default"));
         }
-        return new JSONObject().put("profile","android").put("systemLanguage",info().getString("systemLanguage")).put("controls",controls).put("values",values);
+        return new JSONObject().put("profile","android").put("systemLanguage",info().getString("systemLanguage")).put("controls",controls).put("values",values)
+            .put("customAdhanSync",true).put("customAdhanDefault",CustomAdhan.active(app,false)).put("customAdhanFajr",CustomAdhan.active(app,true));
     }
     private void remoteOptions(JSONObject c,JSONArray apps)throws Exception {
         JSONArray choices=new JSONArray();
@@ -212,6 +234,8 @@ final class CompanionSettings implements PairingRoutes.Settings {
         if(patch.containsKey("appearance.cycle")){int interval=Integer.parseInt(patch.get("appearance.cycle"));if(interval==0)save.remove("appearance_cycle_at");else save.putLong("appearance_cycle_at",AppearanceCycle.next(System.currentTimeMillis(),interval));}
         boolean committed=save.commit();
         if(committed) {
+            if(patch.containsKey("reminders.voice"))CustomAdhan.clear(app,false);
+            if(patch.containsKey("reminders.fajr-voice"))CustomAdhan.clear(app,true);
             if(keysChanged || patch.containsKey("device.remote-enabled"))RemoteKeys.reload();
             if(patch.containsKey("radio.station"))Radio.switchTo(app,Radio.stationIndex(app));
             if(patch.containsKey("radio.playback")){if(Boolean.parseBoolean(patch.get("radio.playback")))Radio.start(app);else Radio.stop();}

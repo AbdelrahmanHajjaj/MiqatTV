@@ -96,6 +96,9 @@ struct TVSettingsState: Decodable {
     var status: String?
     var systemLanguage: String?
     var conflicts: [String]?
+    var customAdhanSync: Bool? = nil
+    var customAdhanDefault: Bool? = nil
+    var customAdhanFajr: Bool? = nil
 }
 
 struct TVProfileCatalog: Decodable {
@@ -110,6 +113,7 @@ struct TVProfileCatalog: Decodable {
 struct TVDetails: View {
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var store: PairedTVs
+    @EnvironmentObject private var adhanLibrary: AdhanLibrary
     let preferences: PhonePreferences
     let tv: PairedTV?
     let profile: String
@@ -125,6 +129,8 @@ struct TVDetails: View {
     @State private var redirectEdit: RedirectEdit?
     @State private var rename = false
     @State private var draftName = ""
+    @State private var syncOpen = false
+    @State private var syncGroups: Set<String> = []
 
     private var pendingEdit: TVSettingEdit? {
         get { store.settingsEdits[tv?.id ?? "demo-" + profile] }
@@ -181,6 +187,16 @@ struct TVDetails: View {
             if let status { Text(preferences.text(status)).foregroundStyle(.secondary) }
             if action != nil { ProgressView() }
             if page == "settings", let snapshot {
+                if let tv {
+                    Button {
+                        syncGroups = Set(UserDefaults.standard.stringArray(forKey: "sync-categories-" + tv.id)
+                            ?? TvSync.shared.defaults)
+                        syncOpen = true
+                    } label: {
+                        Label(preferences.text("tv_sync_settings"), systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .disabled(!editable || action != nil || pendingEdit != nil)
+                }
                 let controls = snapshot.controls.filter { $0.supported && snapshot.values[$0.id] != nil }
                 if let pendingEdit { review(pendingEdit, snapshot: snapshot, controls: controls) }
                 let sections = Dictionary(grouping: controls, by: \.section)
@@ -223,6 +239,32 @@ struct TVDetails: View {
             TVRedirectEditor(preferences: preferences, title: edit.title, apps: edit.apps,
                 savedValue: edit.savedValue, editable: editable && action == nil,
                 save: { value in apply(["device.redirects": value], expected: edit.baseline) }, draft: edit.draft)
+        }
+        .sheet(isPresented: $syncOpen) {
+            NavigationStack {
+                Form {
+                    ForEach(TvSync.shared.categories, id: \.self) { category in
+                        Toggle(preferences.text("tv_sync_" + category), isOn: Binding(
+                            get: { syncGroups.contains(category) },
+                            set: { enabled in
+                                if enabled { syncGroups.insert(category) }
+                                else { syncGroups.remove(category) }
+                                if let tv {
+                                    UserDefaults.standard.set(Array(syncGroups), forKey: "sync-categories-" + tv.id)
+                                }
+                            }))
+                    }
+                    Button(preferences.text("tv_sync_now")) {
+                        syncOpen = false
+                        syncPhone()
+                    }
+                    .disabled(syncGroups.isEmpty || !editable)
+                }
+                .navigationTitle(preferences.text("tv_sync_settings"))
+                .toolbar {
+                    Button(preferences.text("done")) { syncOpen = false }
+                }
+            }
         }
         .toolbar {
             Button {
@@ -316,6 +358,81 @@ struct TVDetails: View {
     private func useRefreshedSettings(_ state: TVSettingsState) {
         snapshot = state
         if let pendingEdit, pendingEdit.remaining(against: state.values).isEmpty { self.pendingEdit = nil }
+    }
+
+    private func syncPhone() {
+        guard editable, !syncGroups.isEmpty else { return }
+        var phone: [String: String] = [
+            "prayer.method": preferences.method, "prayer.asr": preferences.hanafi ? "hanafi" : "shafi",
+            "prayer.hijri": String(preferences.hijriOffset), "reminders.adhan": String(preferences.alertsEnabled),
+            "reminders.voice": preferences.adhan.selection.voice, "reminders.volume": String(preferences.adhan.selection.level),
+            "reminders.fajr-voice": preferences.adhan.forPrayer(0, settings: preferences.prayerAlerts[0]).voice,
+            "appearance.theme": preferences.theme, "appearance.background": preferences.background,
+            "appearance.reduce-motion": String(preferences.reduceMotion), "display.language": preferences.language,
+            "display.clock": preferences.clock, "display.digits": preferences.digits,
+            "display.size": String(preferences.displaySize), "radio.station": preferences.radioStation
+        ]
+        if preferences.locationConfirmed && preferences.custom == nil {
+            phone["prayer.location"] = preferences.cityID
+        }
+        for (index, prayer) in ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"].enumerated() {
+            phone["offsets." + prayer] = String(preferences.offsets[index])
+            if index != 1 {
+                let alert = preferences.prayerAlerts[index]
+                phone["prayer.adhan-" + prayer] = String(preferences.alertsEnabled && alert.enabled && alert.mode == 2)
+            }
+        }
+        let selected = Array(syncGroups)
+        let voices = ["reminders.voice", "reminders.fajr-voice"]
+        let customVoices = selected.contains("custom") ? voices.filter { id in
+            adhanLibrary.records.contains { $0.id == phone[id] }
+        } : []
+        let files: [String: URL] = Dictionary(uniqueKeysWithValues: customVoices.compactMap { id in
+            phone[id].flatMap(adhanLibrary.url).map { (id, $0) }
+        })
+        struct RecordingResponse: Decodable { let status: String }
+
+        connect(failure: "uncertain") { link, credential in
+            let current = try await link.request("settings", as: TVSettingsState.self, credential: credential)
+            let choices = Dictionary(current.controls.filter { $0.kind == "choice" }.map {
+                ($0.id, $0.options.map(\.value))
+            }, uniquingKeysWith: { first, _ in first })
+            let uploads = profile == "android" && current.customAdhanSync == true
+                ? voices.filter { files[$0] != nil } : []
+            let customSlots = [current.customAdhanDefault == true ? voices[0] : nil,
+                               current.customAdhanFajr == true ? voices[1] : nil].compactMap { $0 }
+            let patch = TvSync.shared.patch(selected: selected, phone: phone, current: current.values,
+                                            choices: choices, customSlots: customSlots, uploads: uploads)
+            var partial = patch.skipped || uploads.count != customVoices.count
+            if !patch.changes.isEmpty {
+                let saved = try await link.request("settings", as: TVSettingsState.self,
+                    body: ["expected": current.values, "changes": patch.changes], credential: credential)
+                try Task.checkCancellation()
+                guard let outcome = saved.status, ["saved", "conflict", "busy", "uncertain"].contains(outcome)
+                    else { throw TVConnectionError.unconfirmed }
+                finishEdit(saved)
+                if outcome != "saved" { return }
+            } else {
+                useRefreshedSettings(current)
+            }
+            for id in uploads {
+                guard let file = files[id] else { continue }
+                do {
+                    let result = try await link.request(id == voices[0] ? "adhan-default" : "adhan-fajr",
+                        as: RecordingResponse.self, credential: credential, recording: file)
+                    if result.status != "saved" { partial = true }
+                } catch {
+                    try Task.checkCancellation()
+                    partial = true
+                }
+            }
+            if !uploads.isEmpty {
+                useRefreshedSettings(try await link.request("settings", as: TVSettingsState.self, credential: credential))
+            }
+            try Task.checkCancellation()
+            status = partial ? "tv_sync_partial"
+                : (patch.changes.isEmpty && uploads.isEmpty ? "tv_sync_current" : "saved_tv")
+        }
     }
 
     private func apply(_ changes: [String: String], expected: [String: String]) {

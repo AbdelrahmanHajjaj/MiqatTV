@@ -834,12 +834,26 @@ public class SettingsActivity extends Screen {
             String[] keys() { return Arrays.stream(Adhans.VOICES).map(voice -> voice[0]).toArray(String[]::new); }
             String label() { return fajr ? t.fajrVoiceRow() : t.voiceRow(); }
             String help() { return fajr ? t.fajrVoiceHelp() : t.voiceHelp(); }
-            String value() { return Adhans.name(t, Prefs.voice(SettingsActivity.this, fajr)); }
+            String value() {
+                return CustomAdhan.active(SettingsActivity.this, fajr)
+                    ? (t.ar ? "تسجيل خاص" : "Custom recording")
+                    : Adhans.name(t, Prefs.voice(SettingsActivity.this, fajr));
+            }
             void open() {
                 String[] names = new String[Adhans.VOICES.length];
                 for (int i = 0; i < names.length; i++) names[i] = Adhans.name(t, Adhans.VOICES[i][0]);
                 openChooser(label(), names, Adhans.index(Prefs.voice(SettingsActivity.this, fajr)),
-                    i -> { Prefs.setVoice(SettingsActivity.this, fajr, Adhans.VOICES[i][0]); showSaved(); },
+                    i -> {
+                        try {
+                            CustomAdhan.clear(SettingsActivity.this, fajr);
+                            Prefs.setVoice(SettingsActivity.this, fajr, Adhans.VOICES[i][0]);
+                            showSaved();
+                        } catch (java.io.IOException failed) {
+                            android.widget.Toast.makeText(SettingsActivity.this,
+                                t.ar ? "تعذّر تغيير التسجيل" : "Couldn’t change the recording",
+                                android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                    },
                     i -> preview(Adhans.VOICES[i][0]), contract.getId(), keys());
             }
         };

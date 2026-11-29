@@ -12,6 +12,11 @@ public final class HttpCheck {
         if(!read(get).path.equals("/v1/settings"))throw new AssertionError();
         String post="POST /v1/pair HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: ";
         if(!read(post+"2\r\n\r\n{}").body.equals("{}"))throw new AssertionError();
+        String recording="POST /v1/adhan-default HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/octet-stream\r\nContent-Length: ";
+        Http.Request upload=read(recording+"1024\r\n\r\n");
+        if(upload.recordingLength!=1024 || upload.recording==null)throw new AssertionError("Recording body was not deferred");
+        denied(recording+(Http.MAX_RECORDING_BYTES+1)+"\r\n\r\n");
+        denied(recording.replace("/v1/adhan-default","/v1/settings")+"32\r\n\r\n");
         denied(get.replace("\r\n","\n"));denied(get.replace("/v1/settings","https://host/v1/settings"));
         denied(get.replace("/v1/settings","/v1/settings?secret=a"));denied(get.replace("Host: localhost\r\n",""));
         denied(get.replace("Host: localhost","Host: localhost\r\nOrigin: https://attacker"));

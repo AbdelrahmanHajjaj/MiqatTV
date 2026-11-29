@@ -1,5 +1,13 @@
 # Validation evidence
 
+## Configurable phone-to-TV sync
+
+The portable regressions cover updating the city without resetting the TV's
+calculation settings and continuing with compatible choices when a TV rejects
+a phone value. Android app and test APKs compiled. The native LAN regression
+checks authorized upload, invalid audio preservation and switching back to
+a bundled voice.
+
 ## In-place Android TV setup and phone settings
 
 Canonical catalog checks, 14 companion generator tests and 66 repository

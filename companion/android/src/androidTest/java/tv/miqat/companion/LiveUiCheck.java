@@ -122,10 +122,7 @@ final class LiveUiCheck {
                             "prayer.method", "MUSLIM_WORLD_LEAGUE", "call.fajr.offset", "6")).save(context);
                     test.runOnMainSync(() -> { a.section = ""; a.render(); });
                     click(test, a, "tv.sync-phone");
-                    test.runOnMainSync(() -> {
-                        check(a.settingsUi.editor != null && a.settingsUi.editor.isShowing(), "Sync needs a confirmation");
-                        a.settingsUi.editor.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
-                    });
+                    click(test, a, "tv.sync.now");
                     untilUi(test, () -> !a.networkBusy && "6".equals(a.settingsUi.snapshot.getValues().get("offsets.fajr")));
                     JSONObject synced = verifier.call("GET","/v1/settings",null,phone.credential()).body.getJSONObject("values");
                     check(synced.getString("prayer.location").equals("london") && synced.getString("offsets.fajr").equals("6")

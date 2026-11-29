@@ -283,6 +283,7 @@ public final class MainActivity extends Activity {
     }
 
     String sectionTitle(String id) {
+        if (id.equals("sync")) return t("tv_sync_settings");
         return catalog.label(catalog.data.optJSONObject("sections").optJSONObject(id), ar);
     }
 

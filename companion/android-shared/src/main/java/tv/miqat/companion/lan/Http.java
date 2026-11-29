@@ -10,14 +10,18 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** One bounded JSON request per TLS connection. No proxy, streaming or browser routes. */
+/** One bounded request per TLS connection. Recording bytes are read only after pairing authorization. */
 public final class Http {
+    public static final int MAX_RECORDING_BYTES = 20 * 1024 * 1024;
     private Http() {}
     public static final class Request {
         public final String method,path,body;
         public final Map<String,String> headers;
-        Request(String method,String path,String body,Map<String,String> headers) {
+        public final InputStream recording;
+        public final int recordingLength;
+        Request(String method,String path,String body,Map<String,String> headers,InputStream recording,int recordingLength) {
             this.method=method;this.path=path;this.body=body;this.headers=headers;
+            this.recording=recording;this.recordingLength=recordingLength;
         }
     }
     public static Request read(InputStream input,int maximumBody) throws IOException {
@@ -38,6 +42,11 @@ public final class Http {
             if(!length.matches("0|[1-9][0-9]{0,8}"))throw new IOException("Invalid length");
             count=Integer.parseInt(length);
         }
+        if(parts[0].equals("POST") && parts[1].matches("/v1/adhan-(default|fajr)")
+                && "application/octet-stream".equalsIgnoreCase(headers.get("content-type"))) {
+            if(count<1 || count>MAX_RECORDING_BYTES)throw new IOException("Invalid recording length");
+            return new Request(parts[0],parts[1],"",headers,input,count);
+        }
         if(count>maximumBody || parts[0].equals("GET")&&count!=0)throw new IOException("Invalid body length");
         if(parts[0].equals("POST") && (length==null || !"application/json".equalsIgnoreCase(headers.get("content-type"))))
             throw new IOException("JSON required");
@@ -45,7 +54,7 @@ public final class Http {
         while(offset<count){int n=input.read(body,offset,count-offset);if(n<0)throw new IOException("Truncated body");offset+=n;}
         String text=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
             .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(body)).toString();
-        return new Request(parts[0],parts[1],text,headers);
+        return new Request(parts[0],parts[1],text,headers,null,0);
     }
     private static String line(InputStream input,int[] budget)throws IOException {
         ByteArrayOutputStream out=new ByteArrayOutputStream();int b;

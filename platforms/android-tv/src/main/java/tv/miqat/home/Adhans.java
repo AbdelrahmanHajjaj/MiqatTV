@@ -29,13 +29,29 @@ final class Adhans {
 
     /** Starts a recording at once; null if it can't be read. The caller releases it. */
     static MediaPlayer play(Context c, String id) {
+        return play(c, id, null);
+    }
+
+    static MediaPlayer playSelected(Context c, boolean fajr) {
+        String id = Prefs.voice(c, fajr);
+        if (CustomAdhan.active(c, fajr)) {
+            MediaPlayer custom = play(c, id, CustomAdhan.file(c, fajr));
+            if (custom != null) return custom;
+        }
+        return play(c, id);
+    }
+
+    private static MediaPlayer play(Context c, String id, java.io.File custom) {
         MediaPlayer mp = new MediaPlayer();
-        try (AssetFileDescriptor fd = c.getAssets().openFd("adhan/" + id + ".mp3")) {
+        try {
             mp.setAudioAttributes(new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                 .build());
-            mp.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
+            if (custom != null) mp.setDataSource(custom.getPath());
+            else try (AssetFileDescriptor fd = c.getAssets().openFd("adhan/" + id + ".mp3")) {
+                mp.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
+            }
             mp.prepare();
             mp.start();
             return mp;
