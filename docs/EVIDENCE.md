@@ -1,5 +1,15 @@
 # Validation evidence
 
+## Local release review for the shared UI
+
+On the merged `b10d8a5` code, isolated Android 17 guests passed the phone
+first-use and bilingual UI suites and the TV prayer and bilingual UI contract
+checks. The TV ran at 1920×1080 on the phone system image. On the first TV
+attempt the inherited debug install's one-time upgrade changelog took window
+focus. The full UI suite passed after the changelog had been presented,
+including Adhan volume, Settings coverage and D-pad favourites replacement.
+Physical TV audio and hardware acceptance remain open.
+
 ## Shared catalog coverage
 
 All 104 base IDs resolve for Android phone and iPhone through actual bindings

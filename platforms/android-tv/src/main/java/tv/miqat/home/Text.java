@@ -51,7 +51,7 @@ final class Text {
     String aboutDownloadingUpdate() { return ar ? "جارٍ تنزيل التحديث…" : "Downloading update…"; }
     String aboutVerifyingUpdate() { return ar ? "جارٍ التحقّق من التحديث…" : "Verifying update…"; }
     String aboutChangelog() { return ar ? "سجل التغييرات" : "Changelog"; }
-    String aboutReleaseNotes() { return ar ? "• اختر ما تريد مزامنته من إعدادات الصلاة والمظهر واللغة والإذاعة لكل تلفاز مقترن.\n• يمكنك نقل تسجيلاتك الخاصة للأذان العام وأذان الفجر إلى أجهزة تلفاز أندرويد المدعومة.\n• عند مزامنة المدينة وحدها، يحتفظ التلفاز بطريقة الحساب ومذهب العصر." : "• Choose which prayer, appearance, language, and radio settings to sync to each paired TV.\n• Send your selected custom general and Fajr Adhan recordings to supported Android TVs.\n• Syncing the city alone preserves the TV’s calculation method and Asr school."; }
+    String aboutReleaseNotes() { return ar ? "• اضبط مستوى صوت الأذان على تلفاز أندرويد من التنبيهات والأذان.\n• شغّل الإذاعة أو أوقفها من إعدادات تلفاز أندرويد، وافتح مواقيت اليوم أو أذان كل صلاة أو جميع التطبيقات مباشرةً.\n• اختر مظهرًا جاهزًا أو خصّص السمة والخلفية ثم طبّق اختياراتك. ترتيب الخطوات واحد على الهاتف وتلفاز أندرويد وLG." : "• Adjust Adhan volume on Android TV in Reminders & adhan.\n• Play or stop radio from Android TV Settings, or open Today, per-prayer Adhan, and All apps from their shortcuts.\n• Choose a preset or customize the theme and background, then apply your changes. Appearance follows the same steps on phone, Android TV, and LG."; }
     String aboutInstallUpdateFailed() { return ar ? "تعذر تنزيل التحديث أو تثبيته. حاول مرة أخرى." : "Couldn’t download or install the update. Try again."; }
     /** The saved city in this language; set by {@link Screen#loadText}. */
     String cityName = "";
