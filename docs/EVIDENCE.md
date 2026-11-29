@@ -16,7 +16,7 @@ one Bash-only check skipped on Windows. The Android 17 emulator also passed
 the bilingual setup journey and full native phone smoke suite. A retry with
 instrumentation started in the emulator avoided an intermittent host ADB
 disconnect. The iPhone fixture and build results
-are recorded in the [development workflow](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/runs/46296823916).
+are recorded in the [development workflow](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/runs/46298092586).
 
 The real TV returned consistent installed, enabled and disabled inventories
 and both Miqat setup provider payloads. Its firmware did not match a catalog
