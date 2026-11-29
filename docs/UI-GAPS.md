@@ -11,15 +11,11 @@ Migration scope/status live in WORK.md; verification facts live in EVIDENCE.md.
 | Control | State | Reason |
 | --- | --- | --- |
 | `prayer.zone` | unimplemented | Uses the TV time zone; no app-local override editor. |
-| `prayer.today` | unimplemented | Today/Qibla is available from Home; no second Settings shortcut. |
 | `reminders.enabled` | unimplemented | Native reminder and adhan switches are independent; no master scheduled-alert switch. |
-| `reminders.per-prayer` | unimplemented | Per-prayer switches are on Today/Qibla; no Settings shortcut. |
-| `radio.play` | unimplemented | The station row uses one playback toggle instead of separate Play/Stop actions. |
-| `radio.stop` | unimplemented | The station row uses one playback toggle instead of separate Play/Stop actions. |
+| `radio.playback` | unimplemented | Native Radio settings use separate Play and Stop buttons. The existing toggle is available to paired phones. |
 | `display.bar-timeout` | unimplemented | No configurable bar timeout row. |
 | `display.open-clock` | unimplemented | Clock exists as a native screensaver; no standalone Settings action. |
 | `appearance.home` | unimplemented | Back returns Home; no separate appearance Home row. |
-| `device.apps` | unimplemented | All apps opens from Home; no Device shortcut. |
 | `device.startup` | unimplemented | Uses Android default Home and accessibility lifecycle; no LG-style once-per-boot switch. |
 | `device.startup-show-input` | os-unsupported | Android TV uses the system Home lifecycle and does not embed inputs at startup. |
 | `device.startup-input` | os-unsupported | Android TV does not have an embedded startup input. |

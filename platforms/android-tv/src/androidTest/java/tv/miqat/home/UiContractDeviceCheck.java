@@ -93,7 +93,8 @@ final class UiContractDeviceCheck {
                 onMain(test, () -> check((int) field(active[0], "section") == 2 && ((FocusTile[]) field(active[0], "nav"))[2].isFocused(), "Native sidebar focus previews Radio without OK"));
                 Set<String> previewed = new LinkedHashSet<>();
                 collect(test, active[0], previewed, "radio", new LinkedHashMap<>());
-                check(previewed.contains("radio.station"), "Focused Radio section renders its actual controls");
+                check(previewed.containsAll(List.of("radio.station", "radio.play", "radio.stop")),
+                    "Focused Radio section renders the station picker and separate Play and Stop buttons");
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
                 onMain(test, () -> check((int) field(active[0], "section") == 1 && (boolean) field(active[0], "onNav"), "Up previews Reminders and retains sidebar focus"));
                 key(test, active[0], language.equals("ar") ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT);

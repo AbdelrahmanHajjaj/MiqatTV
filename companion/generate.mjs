@@ -142,8 +142,8 @@ export function generate(platforms = ['android','lg']) {
     const gaps = read(gapPath + 'ui-gaps.json'), choiceGaps = read(gapPath + 'ui-choice-gaps.json');
     const unsupported = new Set(gaps.map(x=>x.id));
     const localAppearance = id => ['appearance.advanced', 'appearance.apply', 'appearance.presets'].includes(id);
-    // These Android features exist behind Home or a combined control, despite missing catalog shortcuts.
-    if (platform === 'android') ['prayer.today','reminders.per-prayer','device.apps','tests.prayer','radio.play','radio.stop'].forEach(id=>unsupported.delete(id));
+    // Keep the paired-phone playback setting for older clients, alongside native Play and Stop.
+    if (platform === 'android') ['tests.prayer','radio.playback'].forEach(id=>unsupported.delete(id));
     const entries = all.map(c=>{
       const missing = choiceGaps.find(x=>x.id===c.id)?.values || [];
       let options = c.options.filter(x=>!missing.includes(x.value));

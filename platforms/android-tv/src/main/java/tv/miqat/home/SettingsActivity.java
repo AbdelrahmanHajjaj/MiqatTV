@@ -110,7 +110,6 @@ public class SettingsActivity extends Screen {
         void set(boolean on) {}
 
         /** False for playback actions which are not preference changes. */
-        boolean saves() { return true; }
 
         /** VALUE rows: OK. */
         void open() {}
@@ -501,6 +500,10 @@ public class SettingsActivity extends Screen {
                     String value() { int f = facing(); return f < 0 ? t.notSet() : t.bearingLabel(f); }
                     void open() { startSafely(new Intent(c, PrayerDayActivity.class).putExtra("room", true)); }
                 },
+                new Row("prayer.today", VALUE) {
+                    String label() { return t.today(); }
+                    void open() { startSafely(new Intent(c, PrayerDayActivity.class)); }
+                },
                 new Row("prayer.online", VALUE) {
                     String label() { return t.checkOnline(); }
                     String help() { return t.onlineHelp(); }
@@ -563,6 +566,10 @@ public class SettingsActivity extends Screen {
                     }
                     void select(int i) { Prefs.setCallCloseMinutes(c, minutes[i]); }
                 },
+                new Row("reminders.per-prayer", VALUE) {
+                    String label() { return t.perPrayerAdhan(); }
+                    void open() { startSafely(new Intent(c, PrayerDayActivity.class)); }
+                },
                 new Row("tests.open", VALUE) {
                     String label() { return t.testPrayerAlerts(); }
                     String help() { return RemoteKeys.watch == null ? t.serviceHelp() : t.testPrayerHelp(); }
@@ -576,13 +583,6 @@ public class SettingsActivity extends Screen {
                     }
                 });
             case RADIO: return Arrays.asList(
-                new Row("radio.playback", TOGGLE) {
-                    String label() { return t.station(Radio.station(c)); }
-                    String help() { return t.radioRowHelp(Radio.station(c)); }
-                    boolean on() { return Radio.on(); }
-                    void set(boolean on) { if (on) Radio.start(c); else Radio.stop(); }
-                    boolean saves() { return false; }
-                },
                 new Row("radio.station", VALUE) {
                     String[] keys() { return Arrays.stream(Radio.STATIONS).map(station -> station.id).toArray(String[]::new); }
                     String label() { return t.stationRow(); }
@@ -593,6 +593,14 @@ public class SettingsActivity extends Screen {
                         // The station list opens once this chooser has closed (closeChooser runs after the pick).
                         openChooser(t.stationRow(), t.stationGroups(), sel, i -> root.post(() -> openStations(i == 1, this::open)));
                     }
+                },
+                new Row("radio.play", VALUE) {
+                    String label() { return t.radioPlay(); }
+                    void open() { Radio.start(c); refresh(); }
+                },
+                new Row("radio.stop", VALUE) {
+                    String label() { return t.radioStop(); }
+                    void open() { Radio.stop(); refresh(); }
                 },
                 new Row("radio.resume", TOGGLE) {
                     String label() { return t.afterAdhanRow(); }
@@ -812,6 +820,10 @@ public class SettingsActivity extends Screen {
                 new Row("device.inputs", VALUE) {
                     String label() { return t.inputsTitle(); }
                     void open() { startSafely(new Intent(c, InputsActivity.class)); }
+                },
+                new Row("device.apps", VALUE) {
+                    String label() { return t.tvApps(); }
+                    void open() { startSafely(new Intent(c, AllAppsActivity.class)); }
                 },
                 new Row("device.screensaver", VALUE) {
                     String label() { return t.screensaver(); }
@@ -1212,7 +1224,7 @@ public class SettingsActivity extends Screen {
 
     private void toggle(Row row) {
         row.set(!row.on());
-        if (row.saves()) showSaved();
+        showSaved();
         refresh();
     }
 
