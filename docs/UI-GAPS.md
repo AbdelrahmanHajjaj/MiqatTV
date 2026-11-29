@@ -85,6 +85,66 @@ Migration scope/status live in WORK.md; verification facts live in EVIDENCE.md.
 
 | Control | State | Reason |
 | --- | --- | --- |
+| `reminders.per-prayer` | unimplemented | The phone lists all prayer alert types directly in Settings. It has no separate TV Adhan switches shortcut. |
+| `tests.open` | unimplemented | The phone renders its real scheduled alert tests directly in Settings. It has no separate TV preview menu. |
+| `device.companion` | unimplemented | This action hosts the TV pairing screen. The phone manages paired TVs through its own Your TVs entry. |
+| `prayer.facing` | unimplemented | The phone compass tracks the handset heading and needs no fixed TV room-bearing setup. |
+| `prayer.online` | unimplemented | Standalone phone prayer times are calculated locally. The TV reference comparison has no phone screen. |
+| `reminders.before` | unimplemented | The phone offers independent before-prayer minute controls for each prayer. |
+| `reminders.spoken` | unimplemented | Phone alerts have no TV spoken reminder or fallback announcement clip. |
+| `reminders.announce` | unimplemented | Phone alerts have no TV spoken reminder or fallback announcement clip. |
+| `reminders.adhan` | unimplemented | The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch. |
+| `prayer.adhan-fajr` | unimplemented | The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch. |
+| `prayer.adhan-dhuhr` | unimplemented | The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch. |
+| `prayer.adhan-asr` | unimplemented | The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch. |
+| `prayer.adhan-maghrib` | unimplemented | The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch. |
+| `prayer.adhan-isha` | unimplemented | The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch. |
+| `reminders.close` | unimplemented | The phone Adhan screen closes with playback or on user action. It has no TV return-to-input timer. |
+| `radio.playback` | unimplemented | Phone radio has separate Play, Pause and Stop session actions. |
+| `radio.resume` | unimplemented | Phone radio waits for Play after Adhan. |
+| `radio.screen-off` | os-unsupported | Phone radio can continue after the user locks the handset. Miqat cannot switch off its panel. |
+| `display.hide-system-apps` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
+| `display.quick-labels` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
+| `device.apps` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
+| `favourites.add` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
+| `favourites.remove` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
+| `favourites.move-earlier` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
+| `favourites.move-later` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
+| `favourites.replace` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
+| `favourites.cancel` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
+| `apps.uninstall` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
+| `display.bar-mode` | unimplemented | The standalone phone does not host the TV prayer dock. Phone widgets and alerts provide glanceable times. |
+| `display.bar-position` | unimplemented | The standalone phone does not host the TV prayer dock. Phone widgets and alerts provide glanceable times. |
+| `display.bar-timeout` | unimplemented | The standalone phone does not host the TV prayer dock. Phone widgets and alerts provide glanceable times. |
+| `display.open-bar` | unimplemented | The standalone phone does not host the TV prayer dock. Phone widgets and alerts provide glanceable times. |
+| `display.open-clock` | unimplemented | The standalone phone prayer page shows the time. It does not host a TV clock or screensaver. |
+| `device.screensaver` | unimplemented | The standalone phone prayer page shows the time. It does not host a TV clock or screensaver. |
+| `network.settings` | unimplemented | The standalone phone does not open settings panels on a television. |
+| `device.settings` | unimplemented | The standalone phone does not open settings panels on a television. |
+| `device.home` | unimplemented | The phone prayer app does not replace the phone Home launcher. |
+| `device.inputs` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
+| `device.startup-show-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
+| `device.startup-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
+| `device.exit-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
+| `adhan.quiet-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
+| `device.remote` | unimplemented | Global TV remote key mappings belong to the television. The standalone phone does not intercept TV keys. |
+| `device.health` | unimplemented | The phone does not run the TV accessibility or LG service. Phone alert status and permissions have their own controls. |
+| `device.repair` | unimplemented | The phone does not run the TV accessibility or LG service. Phone alert status and permissions have their own controls. |
+| `device.startup` | unimplemented | Phone prayer scheduling has a separate OS lifecycle with no TV startup switch. |
+| `tests.prayer` | unimplemented | Phone tests use the configured phone alert. They offer no independent test-prayer picker. |
+| `tests.banner` | unimplemented | The phone test exercises native notification delivery. It does not render the TV banner or card. |
+| `tests.card` | unimplemented | The phone test exercises native notification delivery. It does not render the TV banner or card. |
+| `tests.adhan-short` | unimplemented | Phone tests exercise the saved Adhan configuration. They have no fixed short or forced full TV preview. |
+| `tests.adhan-full` | unimplemented | Phone tests exercise the saved Adhan configuration. They have no fixed short or forced full TV preview. |
+| `tests.spoken` | unimplemented | Phone alerts have no TV spoken reminder or fallback announcement clip to test. |
+| `tests.announcement` | unimplemented | Phone alerts have no TV spoken reminder or fallback announcement clip to test. |
+| `tests.background` | unimplemented | The phone test schedules real OS delivery. It has no separate TV background-launch switch. |
+| `offsets.reset` | unimplemented | Phone adjustment steppers have no adjustment-only reset action. |
+| `pairing.open` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |
+| `pairing.cancel` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |
+| `pairing.approve` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |
+| `pairing.reject` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |
+| `pairing.revoke` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |
 | `appearance.countdown` | unimplemented | The standalone phone prayer page has no TV countdown layout picker. |
 | `appearance.position` | unimplemented | The phone prayer page uses a responsive portrait layout and has no TV edge-position editor. |
 | `appearance.prayers` | unimplemented | Phone prayer presentation has its own grid and timetable, with no TV prayer-list mode editor. |
@@ -104,3 +164,16 @@ Migration scope/status live in WORK.md; verification facts live in EVIDENCE.md.
 | `appearance.background` | `theme`, `lattice`, `panorama`, `daylight`, `mountains`, `dunes`, `halo`, `night_sky`, `arches`, `eight_point_stars`, `mashrabiya`, `arabesque`, `star_tiles`, `rosettes`, `octagon_lattice`, `corner_medallions` | unimplemented | Phone backgrounds support solid fill and bundled artwork. TV procedural and pattern backgrounds have no phone renderer. |
 | `display.clock` | `system` | unimplemented | Phone prayer clocks offer explicit 12- and 24-hour formats. Following the OS clock setting is not implemented. |
 | `prayer.method` | `city-default` | unimplemented | Selecting a phone city applies its calculation defaults. A persistent city-default method choice is not implemented. |
+
+## Android phone
+
+| Control | State | Reason |
+| --- | --- | --- |
+| `appearance.reduce-motion` | unimplemented | Android phone follows system motion and honours retained legacy settings. The standalone settings page offers no app motion switch. |
+
+## iPhone
+
+| Control | State | Reason |
+| --- | --- | --- |
+| `about.check-updates` | os-unsupported | The iPhone app is updated through its Apple distribution channel. |
+| `about.changelog` | unimplemented | The iPhone About page has no bundled changelog viewer. |

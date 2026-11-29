@@ -54,9 +54,11 @@ enum PhoneData {
             let maximum: Int?
             let step: Int?
         }
+        struct Action: Decodable { let id: String; let label: String }
         let defaultCity: String
         let defaultFajrVoice: String
         let controls: [Control]
+        let actions: [Action]
         let appearanceRows: [AppearanceRow]
     }
 
@@ -75,6 +77,16 @@ enum PhoneData {
     static let defaults = Dictionary(uniqueKeysWithValues: contract.controls.map { ($0.id, $0.default) })
     static let appearanceRows = contract.appearanceRows
     static let controlLabels = Dictionary(uniqueKeysWithValues: contract.controls.map { ($0.id, $0.label) })
+    static let actionLabels = Dictionary(uniqueKeysWithValues: contract.actions.map { ($0.id, $0.label) })
+
+    static func numberRange(_ id: String) -> ClosedRange<Int> {
+        let ui = UiContract.shared
+        return Int(ui.minimum(id: id))...Int(ui.maximum(id: id))
+    }
+
+    static func offsetRange(_ index: Int) -> ClosedRange<Int> {
+        numberRange("offsets." + ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"][index])
+    }
     static let adhanVolume: (label: String, range: ClosedRange<Int>, step: Int)? =
         contract.controls.first(where: { $0.id == "reminders.volume" }).flatMap { control in
             guard let minimum = control.minimum, let maximum = control.maximum, let step = control.step else { return nil }

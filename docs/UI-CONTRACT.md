@@ -20,12 +20,17 @@ can specify local placement, default and migration version. Storage aliases
 preserve existing values. Disabled controls and individual choices carry a
 state and reason. Add a rendered check on each supported shell.
 
+The entire base catalog requires a binding or a reason on each platform. The
+phone uses native adapters for IANA time zones and private Adhan recordings.
+Its TV companion mode uses the target TV profile for controls that act on that
+TV. Standalone phone-only controls such as widget configuration live in the
+phone profile.
+
 The Appearance editor uses the ordered contract rows. Presets comes first,
 Customize reveals Theme and Background, and Apply theme follows the last
 visible carousel. The phone also inherits the shared display size, clock,
-digits, calculation method, Asr school, scheduled alerts and Adhan volume
-definitions. Migrate independently defined controls as their parity differences
-are addressed.
+digits, language, calculation method, six prayer adjustments, Hijri correction,
+scheduled alerts, Adhan voice and volume, Radio and About definitions.
 The product website
 shows native phone/TV screenshots and a separate simulated TV preview. A static
 screenshot is presentation evidence, not proof of a working native binding.

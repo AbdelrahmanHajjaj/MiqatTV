@@ -8,7 +8,7 @@ struct AdhanSettings: View {
     var body: some View {
         Form {
             AdhanSelectionRows(preferences: preferences, selection: $preferences.adhan.selection)
-            NavigationLink(preferences.prayerNames()[0]) {
+            NavigationLink(preferences.text(PhoneData.actionLabels["reminders.fajr-voice"]!)) {
                 AdhanVoicePicker(preferences: preferences, voice: $preferences.adhan.fajrVoice,
                                  fallbackVoice: PhoneData.defaultFajrVoice)
             }

@@ -20,9 +20,9 @@ export function shortTone() {
   }
   return buffer;
 }
-export function generatePhone() {
+export function generatePhone(platform = 'android') {
   const controls=read('shared/data/ui-contract.json');
-  const contract=resolvePhoneUi(controls,read('shared/data/phone-ui-contract.json'));
+  const contract=resolvePhoneUi(controls,read('shared/data/phone-ui-contract.json'),platform);
   const cities=read('shared/data/cities.json'),voices=read('shared/data/voices.json');
   const backgrounds=['plain',...read('shared/design/appearance.json').scenes],text=phoneText(read('shared/data/strings.json'), controls);
   const choices={methods:read('shared/data/methods.json').map(x=>x.id),voices:[...voices.map(x=>x.id),'custom'],
@@ -36,15 +36,15 @@ export function generatePhone() {
     if(!Number.isInteger(control.since??1)||(control.since??1)<1||(control.since??1)>contract.version)throw Error('Invalid phone control version: '+id);
     if(control.save!==undefined&&(control.save!=='apply'||control.section!=='appearance'||control.kind!=='choice'))throw Error('Invalid phone save rule: '+id);
     if(control.kind==='number') {
-      if(![control.minimum,control.maximum,control.step].every(Number.isInteger)||control.step<1||control.minimum>control.maximum||
-         !/^-?\d+$/.test(control.default)||+control.default<control.minimum||+control.default>control.maximum||(+control.default-control.minimum)%control.step)throw Error('Invalid phone numeric control: '+id);
+      if(!/^-?\d+$/.test(control.default)||(!control.range&&(![control.minimum,control.maximum,control.step].every(Number.isInteger)||control.step<1||control.minimum>control.maximum||
+         +control.default<control.minimum||+control.default>control.maximum||(+control.default-control.minimum)%control.step)))throw Error('Invalid phone numeric control: '+id);
     } else if(control.kind==='choice') {
       const options=Array.isArray(control.choices)?control.choices:choices[control.choices];
       if(!options||!options.includes(control.default)||new Set(options).size!==options.length)throw Error('Invalid phone choices: '+id);
     } else if(control.kind!=='toggle'||!['true','false'].includes(control.default))throw Error('Invalid phone control kind: '+id);
   }
   for(const action of contract.actions??[]) {
-    if(typeof action.id!=='string'||ids.has(action.id)||!['about','audio','radio','appearance'].includes(action.section)||!text[action.label]?.en||!text[action.label]?.ar)throw Error('Invalid phone action: '+action.id);
+    if(typeof action.id!=='string'||ids.has(action.id)||!['about','audio','radio','appearance','calculation','offsets','display','prayers','companion'].includes(action.section)||!text[action.label]?.en||!text[action.label]?.ar)throw Error('Invalid phone action: '+action.id);
     ids.add(action.id);
   }
   const hijriEvents=read('shared/data/hijri-events.json'),eventIds=new Set();
@@ -66,8 +66,13 @@ export function generatePhone() {
 }
 function phoneText(strings, controls) {
   const sharedLabels = new Set(controls.filter(control => control.shared).map(control => control.label));
-  return {...read('companion/strings.json'), ...Object.fromEntries(Object.entries(strings).filter(([key]) =>
+  const text = {...read('companion/strings.json'), ...Object.fromEntries(Object.entries(strings).filter(([key]) =>
     sharedLabels.has(key) || key.startsWith('about') || ['jumuah', 'appearancePresets', 'homeLayout'].includes(key)))};
+  for (const label of sharedLabels) {
+    const [key, index] = label.split(':');
+    if (index !== undefined) text[label] = {ar: strings[key].ar[index], en: strings[key].en[index]};
+  }
+  return text;
 }
 
 export function generate(platforms = ['android','lg']) {

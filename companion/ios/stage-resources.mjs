@@ -20,7 +20,7 @@ copyFileSync(join(root, 'companion/strings.json'), join(destination, 'phone-stri
 copyFileSync(join(root, 'tools/setup-steps.txt'), join(destination, 'android-setup-steps.txt'));
 copyFileSync(join(root, 'tools/clean-catalog.tsv'), join(destination, 'android-clean-catalog.tsv'));
 const { themes, profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage } = generate();
-const { backgrounds, voices, contract } = generatePhone();
+const { backgrounds, voices, contract } = generatePhone('ios');
 writeFileSync(join(destination, 'phone-ui-contract.json'), JSON.stringify(contract));
 const options = id => contract.controls.find(control => control.id === id).choices;
 writeFileSync(join(destination, 'phone-appearance.json'), JSON.stringify({

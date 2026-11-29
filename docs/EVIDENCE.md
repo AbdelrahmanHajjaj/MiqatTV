@@ -1,5 +1,13 @@
 # Validation evidence
 
+## Shared catalog coverage
+
+All 104 base IDs resolve for Android phone and iPhone through actual bindings
+or documented capability overrides. Catalog and projection tests cover the
+six retained offset keys, distinct Android and iPhone options, the station
+catalog and shared alert cancellation. TV binding coverage remains in Android
+instrumentation and the LG browser suite.
+
 ## Appearance editor and shared component migration
 
 Canonical catalog tests cover unavailable phone choices, storage aliases and

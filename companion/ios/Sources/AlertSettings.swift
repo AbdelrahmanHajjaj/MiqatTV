@@ -44,14 +44,14 @@ struct AlertSettings: View {
             Section {
                 if notifications.schedulingTest {
                     ProgressView()
-                    Button(preferences.text("phone_test_cancel"), action: notifications.cancelTest)
+                    Button(preferences.text(PhoneData.actionLabels["tests.cancel"]!), action: notifications.cancelTest)
                 } else if let date = notifications.testDate {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         let seconds = Int(ceil(date.timeIntervalSince(context.date)))
                         if seconds > 0 {
                             Text(preferences.text("phone_test_pending").replacingOccurrences(of: "%s",
                                 with: preferences.displayDigits(String(seconds))))
-                            Button(preferences.text("phone_test_cancel"), action: notifications.cancelTest)
+                            Button(preferences.text(PhoneData.actionLabels["tests.cancel"]!), action: notifications.cancelTest)
                         } else {
                             Text(preferences.text("phone_test_sent"))
                             testButtons
@@ -113,7 +113,7 @@ struct PrayerAlertSettings: View {
                     }
                 }
                 PrayerMinuteControl(preferences: preferences, label: preferences.text("phone_offset"),
-                                    value: $preferences.offsets[index], range: -30...30, preview: time)
+                                    value: $preferences.offsets[index], range: PhoneData.offsetRange(index), preview: time)
                 PrayerMinuteControl(preferences: preferences, label: preferences.text("phone_before"),
                                     value: setting.before, range: 0...60,
                                     preview: before == 0 ? nil : time?.addingTimeInterval(-Double(before * 60)))

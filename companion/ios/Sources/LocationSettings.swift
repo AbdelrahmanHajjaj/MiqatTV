@@ -228,9 +228,9 @@ struct LocationSettings: View {
                 }
                 let sunrise = preferences.locationConfirmed ? schedule.day(at: .now, prefs: preferences)?[1] : nil
                 PrayerMinuteControl(preferences: preferences, label: preferences.text("phone_sunrise_offset"),
-                                    value: $preferences.offsets[1], range: -30...30, preview: sunrise)
-                Stepper(value: $preferences.hijriOffset, in: -2...2) {
-                    Text(preferences.text("phone_hijri_offset") + " · " + preferences.displayDigits(String(preferences.hijriOffset)))
+                                    value: $preferences.offsets[1], range: PhoneData.offsetRange(1), preview: sunrise)
+                Stepper(value: $preferences.hijriOffset, in: PhoneData.numberRange("prayer.hijri")) {
+                    Text(preferences.text(PhoneData.controlLabels["prayer.hijri-offset"]!) + " · " + preferences.displayDigits(String(preferences.hijriOffset)))
                 }
             }
         }

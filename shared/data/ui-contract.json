@@ -5,7 +5,8 @@
     "kind": "choice",
     "label": "location",
     "save": "immediate",
-    "choices": "cities"
+    "choices": "cities",
+    "shared": true
   },
   {
     "id": "prayer.method",
@@ -35,14 +36,16 @@
     "kind": "choice",
     "label": "timeZone",
     "save": "immediate",
-    "choices": "zones"
+    "choices": "zones",
+    "shared": true
   },
   {
     "id": "prayer.offsets",
     "section": "prayer",
     "kind": "action",
     "label": "prayerOffsets",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "prayer.hijri",
@@ -50,7 +53,8 @@
     "kind": "number",
     "label": "hijriAdjust",
     "save": "immediate",
-    "range": "hijri-offset"
+    "range": "hijri-offset",
+    "shared": true
   },
   {
     "id": "prayer.facing",
@@ -58,21 +62,24 @@
     "kind": "number",
     "label": "roomTitle",
     "save": "immediate",
-    "range": "bearing"
+    "range": "bearing",
+    "shared": true
   },
   {
     "id": "prayer.today",
     "section": "prayer",
     "kind": "action",
     "label": "today",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "prayer.online",
     "section": "prayer",
     "kind": "action",
     "label": "checkOnline",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "reminders.enabled",
@@ -95,28 +102,32 @@
       "20",
       "30",
       "0"
-    ]
+    ],
+    "shared": true
   },
   {
     "id": "reminders.spoken",
     "section": "reminders",
     "kind": "toggle",
     "label": "remindVoiceRow",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "reminders.adhan",
     "section": "reminders",
     "kind": "toggle",
     "label": "adhanRow",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "reminders.announce",
     "section": "reminders",
     "kind": "toggle",
     "label": "announceRow",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "reminders.voice",
@@ -124,7 +135,8 @@
     "kind": "choice",
     "label": "voiceRow",
     "save": "immediate",
-    "choices": "voices"
+    "choices": "voices",
+    "shared": true
   },
   {
     "id": "reminders.fajr-voice",
@@ -132,7 +144,8 @@
     "kind": "choice",
     "label": "fajrVoiceRow",
     "save": "immediate",
-    "choices": "voices"
+    "choices": "voices",
+    "shared": true
   },
   {
     "id": "reminders.volume",
@@ -160,21 +173,24 @@
       "5",
       "10"
     ],
-    "component": "segments"
+    "component": "segments",
+    "shared": true
   },
   {
     "id": "reminders.per-prayer",
     "section": "reminders",
     "kind": "action",
     "label": "perPrayerAdhan",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "tests.open",
     "section": "reminders",
     "kind": "action",
     "label": "testPrayerAlerts",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "radio.station",
@@ -182,35 +198,40 @@
     "kind": "choice",
     "label": "stationRow",
     "save": "immediate",
-    "choices": "stations"
+    "choices": "stations",
+    "shared": true
   },
   {
     "id": "radio.playback",
     "section": "radio",
     "kind": "toggle",
     "label": "radio",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "radio.play",
     "section": "radio",
     "kind": "action",
     "label": "radioPlay",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "radio.stop",
     "section": "radio",
     "kind": "action",
     "label": "radioStop",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "radio.resume",
     "section": "radio",
     "kind": "toggle",
     "label": "afterAdhanRow",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "radio.screen-off",
@@ -223,7 +244,8 @@
       "15",
       "-1"
     ],
-    "component": "segments"
+    "component": "segments",
+    "shared": true
   },
   {
     "id": "display.language",
@@ -236,7 +258,8 @@
       "ar",
       "en"
     ],
-    "component": "segments"
+    "component": "segments",
+    "shared": true
   },
   {
     "id": "display.digits",
@@ -285,14 +308,16 @@
     "section": "display",
     "kind": "toggle",
     "label": "hideSystemApps",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "display.quick-labels",
     "section": "display",
     "kind": "toggle",
     "label": "quickLabels",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "display.bar-mode",
@@ -304,7 +329,8 @@
       "hidden",
       "tab",
       "off"
-    ]
+    ],
+    "shared": true
   },
   {
     "id": "display.bar-position",
@@ -316,7 +342,8 @@
       "top",
       "bottom"
     ],
-    "component": "segments"
+    "component": "segments",
+    "shared": true
   },
   {
     "id": "display.bar-timeout",
@@ -330,21 +357,24 @@
       "20",
       "30"
     ],
-    "component": "segments"
+    "component": "segments",
+    "shared": true
   },
   {
     "id": "display.open-bar",
     "section": "display",
     "kind": "action",
     "label": "openDock",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "display.open-clock",
     "section": "display",
     "kind": "action",
     "label": "clockScreen",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "appearance.countdown",
@@ -502,7 +532,8 @@
     "section": "appearance",
     "kind": "toggle",
     "label": "reduceMotion",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "appearance.reset",
@@ -525,98 +556,112 @@
     "section": "network",
     "kind": "action",
     "label": "networkRow",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "device.settings",
     "section": "device",
     "kind": "action",
     "label": "deviceRow",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "device.home",
     "section": "device",
     "kind": "action",
     "label": "homeSettings",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "device.inputs",
     "section": "device",
     "kind": "action",
     "label": "inputsTitle",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "device.apps",
     "section": "device",
     "kind": "action",
     "label": "tvApps",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "device.screensaver",
     "section": "device",
     "kind": "action",
     "label": "screensaver",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "device.remote",
     "section": "device",
     "kind": "action",
     "label": "remoteButtons",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "device.health",
     "section": "device",
     "kind": "action",
     "label": "serviceHealth",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "device.repair",
     "section": "device",
     "kind": "toggle",
     "label": "repairService",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "device.about",
     "section": "device",
     "kind": "action",
     "label": "aboutMiqat",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "about.check-updates",
     "section": "device",
     "kind": "action",
     "label": "aboutCheckUpdates",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "about.changelog",
     "section": "device",
     "kind": "action",
     "label": "aboutChangelog",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "device.startup",
     "section": "device",
     "kind": "toggle",
     "label": "startupLauncher",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "device.startup-show-input",
     "section": "device",
     "kind": "toggle",
     "label": "startupShowInput",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "device.startup-input",
@@ -634,14 +679,16 @@
       "AV_1",
       "AV_2",
       "COMP_1"
-    ]
+    ],
+    "shared": true
   },
   {
     "id": "device.exit-input",
     "section": "device",
     "kind": "action",
     "label": "exitToInput",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "tests.prayer",
@@ -655,63 +702,72 @@
       "3",
       "4",
       "5"
-    ]
+    ],
+    "shared": true
   },
   {
     "id": "tests.banner",
     "section": "tests",
     "kind": "action",
     "label": "testBanner",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "tests.card",
     "section": "tests",
     "kind": "action",
     "label": "testCard",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "tests.adhan-short",
     "section": "tests",
     "kind": "action",
     "label": "testAdhanShort",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "tests.adhan-full",
     "section": "tests",
     "kind": "action",
     "label": "testAdhanFull",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "tests.spoken",
     "section": "tests",
     "kind": "action",
     "label": "testSpoken",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "tests.announcement",
     "section": "tests",
     "kind": "action",
     "label": "testAnnouncement",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "tests.background",
     "section": "tests",
     "kind": "action",
     "label": "testBackground",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "tests.cancel",
     "section": "tests",
     "kind": "action",
     "label": "cancelTest",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "offsets.fajr",
@@ -719,7 +775,8 @@
     "kind": "number",
     "label": "prayerNames:0",
     "save": "immediate",
-    "range": "prayer-offset"
+    "range": "prayer-offset",
+    "shared": true
   },
   {
     "id": "offsets.sunrise",
@@ -727,7 +784,8 @@
     "kind": "number",
     "label": "prayerNames:1",
     "save": "immediate",
-    "range": "prayer-offset"
+    "range": "prayer-offset",
+    "shared": true
   },
   {
     "id": "offsets.dhuhr",
@@ -735,7 +793,8 @@
     "kind": "number",
     "label": "prayerNames:2",
     "save": "immediate",
-    "range": "prayer-offset"
+    "range": "prayer-offset",
+    "shared": true
   },
   {
     "id": "offsets.asr",
@@ -743,7 +802,8 @@
     "kind": "number",
     "label": "prayerNames:3",
     "save": "immediate",
-    "range": "prayer-offset"
+    "range": "prayer-offset",
+    "shared": true
   },
   {
     "id": "offsets.maghrib",
@@ -751,7 +811,8 @@
     "kind": "number",
     "label": "prayerNames:4",
     "save": "immediate",
-    "range": "prayer-offset"
+    "range": "prayer-offset",
+    "shared": true
   },
   {
     "id": "offsets.isha",
@@ -759,146 +820,167 @@
     "kind": "number",
     "label": "prayerNames:5",
     "save": "immediate",
-    "range": "prayer-offset"
+    "range": "prayer-offset",
+    "shared": true
   },
   {
     "id": "offsets.reset",
     "section": "offsets",
     "kind": "action",
     "label": "resetOffsets",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "prayer.adhan-fajr",
     "section": "prayer-day",
     "kind": "toggle",
     "label": "prayerNames:0",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "prayer.adhan-dhuhr",
     "section": "prayer-day",
     "kind": "toggle",
     "label": "prayerNames:2",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "prayer.adhan-asr",
     "section": "prayer-day",
     "kind": "toggle",
     "label": "prayerNames:3",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "prayer.adhan-maghrib",
     "section": "prayer-day",
     "kind": "toggle",
     "label": "prayerNames:4",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "prayer.adhan-isha",
     "section": "prayer-day",
     "kind": "toggle",
     "label": "prayerNames:5",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "favourites.add",
     "section": "favourites",
     "kind": "action",
     "label": "addFavourite",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "favourites.remove",
     "section": "favourites",
     "kind": "action",
     "label": "removeFavourite",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "favourites.move-earlier",
     "section": "favourites",
     "kind": "action",
     "label": "moveEarlier",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "favourites.move-later",
     "section": "favourites",
     "kind": "action",
     "label": "moveLater",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "favourites.replace",
     "section": "favourites",
     "kind": "action",
     "label": "replaceFavourite",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "favourites.cancel",
     "section": "favourites",
     "kind": "action",
     "label": "cancel",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "device.companion",
     "section": "device",
     "kind": "action",
     "label": "companionPhones",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "pairing.open",
     "section": "pairing",
     "kind": "action",
     "label": "pairPhone",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "pairing.cancel",
     "section": "pairing",
     "kind": "action",
     "label": "cancel",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "pairing.approve",
     "section": "pairing",
     "kind": "action",
     "label": "approvePhone",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "pairing.reject",
     "section": "pairing",
     "kind": "action",
     "label": "rejectPhone",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "pairing.revoke",
     "section": "pairing",
     "kind": "action",
     "label": "revokePhone",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "adhan.quiet-input",
     "section": "adhan",
     "kind": "action",
     "label": "adhanMuteInput",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "apps.uninstall",
     "section": "apps",
     "kind": "action",
     "label": "uninstall",
-    "save": "action"
+    "save": "action",
+    "shared": true
   }
 ]

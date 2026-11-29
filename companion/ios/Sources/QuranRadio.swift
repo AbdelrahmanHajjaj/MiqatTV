@@ -196,7 +196,7 @@ struct RadioSettings: View {
             Section {
                 LabeledContent(station.title(preferences), value: station.place(preferences))
                 if let status = radio.status { Text(preferences.text(status)).foregroundStyle(.secondary) }
-                Button(preferences.text(radio.wantsPlay ? "phone_pause" : "phone_resume")) {
+                Button(preferences.text(PhoneData.actionLabels[radio.wantsPlay ? "radio.pause" : "radio.play"]!)) {
                     if radio.wantsPlay { radio.pause() }
                     else {
                         audio.stop(previewOnly: true)
@@ -204,9 +204,9 @@ struct RadioSettings: View {
                     }
                 }
                 .disabled(audio.prayer != nil)
-                if radio.hasSession { Button(preferences.text("phone_radio_stop")) { radio.stop() } }
+                if radio.hasSession { Button(preferences.text(PhoneData.actionLabels["radio.stop"]!)) { radio.stop() } }
             }
-            Section(preferences.text("phone_radio_station")) {
+            Section(preferences.text(PhoneData.actionLabels["radio.station"]!)) {
                 ForEach(RadioStation.catalog.filter(matches)) { option in
                     Button {
                         let playing = radio.wantsPlay

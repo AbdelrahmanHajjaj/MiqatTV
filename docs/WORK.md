@@ -2,12 +2,10 @@
 
 ## Shared UI and Adhan volume
 
-The base contract specifies visual components and the ordered Appearance
-editor on phone, Android TV, LG and preview. The phone inherits the shared
-display, calculation and scheduled-alert controls migrated in this pass.
-See UI-GAPS.md for disabled controls and choices. Continue with radio, About
-and the remaining prayer and alert flows. Native TV audio and iPhone
-acceptance remain open.
+All 104 base controls are bound or explicitly unavailable on each platform.
+The phone inherits Appearance, display, prayer adjustment, Radio, About and
+shared alert controls. See UI-GAPS.md for disabled controls and choices.
+Physical TV playback and native device acceptance remain open.
 
 ## Configurable phone-to-TV sync
 

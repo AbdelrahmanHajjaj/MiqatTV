@@ -36,8 +36,8 @@ final class PhoneTestUi {
                 public void onViewDetachedFromWindow(View v) { status.removeCallbacks(refresh); }
             });
             if (status.isAttachedToWindow()) status.post(refresh);
-            View cancel = a.views.navigationRow(parent, "close", label(a, "tests.phone-cancel"), "", () -> {PhoneAlertTest.cancel(a);a.render();});
-            cancel.setTag("phone.test.cancel");cancel.setTag(R.id.companion_action,"tests.phone-cancel");
+            View cancel = a.views.navigationRow(parent, "close", label(a, "tests.cancel"), "", () -> {PhoneAlertTest.cancel(a);a.render();});
+            cancel.setTag("phone.test.cancel");cancel.setTag(R.id.companion_action,"tests.cancel");
             if (!PhoneAlarms.exact(a)) parent.addView(a.views.text(a.t("phone_alerts_approximate"), 12, a.muted));
         } else {
             String result = PhoneStore.preferences(a).getString("test-result", "");

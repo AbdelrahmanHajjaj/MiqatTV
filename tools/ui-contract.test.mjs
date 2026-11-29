@@ -64,6 +64,7 @@ for (const [, gaps, choices] of profiles) {
   assert.throws(() => validateUiGaps([...gaps, gaps[0]], controls), /Invalid UI gap/);
 }
 profiles.push(['Phone', phone.shared.filter(binding => binding.state), phone.choiceGaps]);
+profiles.push(['Android phone', phone.androidGaps], ['iPhone', phone.iosGaps]);
 const projected = resolvePhoneUi(controls, phone);
 const phoneControl = id => projected.controls.find(c => c.id === id);
 assert.equal(phoneControl('appearance.preset').component, 'carousel');

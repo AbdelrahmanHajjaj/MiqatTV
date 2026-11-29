@@ -149,6 +149,7 @@ function generate() {
   const phone = JSON.parse(read('shared/data/phone-ui-contract.json'));
   resolvePhoneUi(ui, phone);
   profiles.push(['Phone', phone.shared.filter(binding => binding.state), phone.choiceGaps]);
+  profiles.push(['Android phone', phone.androidGaps], ['iPhone', phone.iosGaps]);
   validateCatalog(cities, regions);
   validateStations(stations);
   validateVoices(voices);

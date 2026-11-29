@@ -22,7 +22,7 @@ struct PhoneSettings: View {
                 NavigationLink {
                     PrayerOffsets(preferences: $preferences, schedule: schedule)
                 } label: {
-                    Label(preferences.text("prayerOffsets"), systemImage: "clock")
+                    Label(preferences.text(PhoneData.actionLabels["prayer.offsets"]!), systemImage: "clock")
                 }
                 NavigationLink {
                     AlertSettings(preferences: $preferences, schedule: schedule, notifications: notifications)
@@ -51,7 +51,7 @@ struct PhoneSettings: View {
                 NavigationLink {
                     AboutMiqat(preferences: preferences)
                 } label: {
-                    Label(preferences.text("aboutMiqat"), systemImage: "info.circle")
+                    Label(preferences.text(PhoneData.actionLabels["device.about"]!), systemImage: "info.circle")
                 }
             }
             Section {
@@ -84,10 +84,14 @@ struct DisplaySettings: View {
     @Binding var preferences: PhonePreferences
 
     var body: some View {
-        Picker(preferences.text("language"), selection: $preferences.language) {
-            Text(preferences.text("system")).tag("system")
-            Text("العربية").tag("ar")
-            Text("English").tag("en")
+        let languageLabel = preferences.text(PhoneData.actionLabels["display.language"]!)
+        VStack(alignment: .leading) {
+            Text(languageLabel).accessibilityHidden(true)
+            Picker(languageLabel, selection: $preferences.language) {
+                Text(preferences.text("system")).tag("system")
+                Text("العربية").tag("ar")
+                Text("English").tag("en")
+            }.pickerStyle(.segmented)
         }
         let digitsLabel = preferences.text(PhoneData.controlLabels["display.digits"]!)
         VStack(alignment: .leading) {
@@ -109,12 +113,12 @@ struct DisplaySettings: View {
         Toggle(preferences.text("phone_home_background"), isOn: $preferences.showArtwork)
         let ui = UiContract.shared
         Stepper(value: $preferences.displaySize,
-                in: Int(ui.minimum(id: "display.size"))...Int(ui.maximum(id: "display.size")),
+                in: PhoneData.numberRange("display.size"),
                 step: Int(ui.numberStep(id: "display.size"))) {
             LabeledContent(preferences.text(PhoneData.controlLabels["display.size"]!),
                            value: preferences.displayDigits("\(preferences.displaySize)%"))
         }
-        Toggle(preferences.text("phone_reduce_motion"), isOn: $preferences.reduceMotion)
+        Toggle(preferences.text(PhoneData.actionLabels["appearance.reduce-motion"]!), isOn: $preferences.reduceMotion)
     }
 }
 
@@ -272,10 +276,10 @@ struct PrayerOffsets: View {
         Form {
             ForEach(preferences.prayerNames().indices, id: \.self) { index in
                 PrayerMinuteControl(preferences: preferences, label: preferences.prayerNames()[index],
-                                    value: $preferences.offsets[index], range: -30...30, preview: times?[index])
+                                    value: $preferences.offsets[index], range: PhoneData.offsetRange(index), preview: times?[index])
             }
         }
-        .navigationTitle(preferences.text("prayerOffsets"))
+        .navigationTitle(preferences.text(PhoneData.actionLabels["prayer.offsets"]!))
     }
 }
 
@@ -336,6 +340,6 @@ struct AboutMiqat: View {
                 Link(preferences.text("aboutGithub"), destination: url)
             }
         }
-        .navigationTitle(preferences.text("aboutMiqat"))
+        .navigationTitle(preferences.text(PhoneData.actionLabels["device.about"]!))
     }
 }

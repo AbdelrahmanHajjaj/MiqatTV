@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Phone language uses the same segmented control as TV when the system-language option is available. Prayer time and Hijri adjustments, Radio controls and About labels share the same definitions.
+
 - Phone, Android TV and LG use the same Presets, Customize and Apply theme sequence. iPhone shows clock, digits and Asr school as segmented choices.
 
 - Android TV adds Adhan volume in Settings → Reminders & adhan. Use the remote or Miqat Phone to adjust it in 5% steps.

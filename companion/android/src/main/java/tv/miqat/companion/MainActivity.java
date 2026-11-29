@@ -763,21 +763,16 @@ public final class MainActivity extends Activity {
     }
 
     void languageChoices(LinearLayout parent) {
-        java.util.List<Choices.Option> choices =
-                java.util.Arrays.asList(
-                        new Choices.Option("system", t("system")),
-                        new Choices.Option("ar", "العربية"),
-                        new Choices.Option("en", "English"));
+        java.util.List<Choices.Option> choices = new java.util.ArrayList<>();
+        for (String id : tv.miqat.core.UiContract.INSTANCE.choices("display.language"))
+            choices.add(new Choices.Option(id, id.equals("en") ? "English" : id.equals("ar") ? "العربية" : t("system")));
         String selected = prefs().getString("language", "system");
-        String label = selected.equals("en") ? "English" : selected.equals("ar") ? "العربية" : t("system");
-        LinearLayout row = views.navigationRow(parent, "globe", t("preferences"), label,
-                () -> phoneUi.picker(t("preferences"), choices, selected, value -> {
+        parent.addView(views.text(t(phoneUi.data.actionLabel("display.language")), 14, ink));
+        views.segmentedChoices(parent, "phone.language", choices, selected, value -> {
                     if (value.equals(selected)) return;
                     prefs().edit().putString("language", value).apply();
                     recreate();
-                }));
-        row.setTag("phone.language");
-        views.bindAction(row, "choose-language");
+                });
     }
 
     @Override

@@ -47,8 +47,7 @@ export function validateUiContract(controls, strings) {
             bounds[0] >= bounds[1] || bounds[1] - bounds[0] > 2147483647 || bounds[2] <= 0 ||
             (bounds[1] - bounds[0]) % bounds[2] !== 0
           : range !== undefined || bounds !== undefined) ||
-        shared !== undefined && shared !== true ||
-        shared === true && index !== undefined ||
+        shared !== true ||
         view !== undefined && !components[kind].includes(view) ||
         kind === 'number' && (range === 'bearing') !== (component(control) === 'compass') ||
         screen !== undefined && (section !== 'appearance' || !shared || !['appearance', 'customize'].includes(screen)) ||
@@ -66,37 +65,53 @@ export function validateUiContract(controls, strings) {
   }
 }
 
-export function resolvePhoneUi(controls, phone) {
+export function resolvePhoneUi(controls, phone, platform = 'android') {
   const shared = controls.filter(control => control.shared);
   if (!Array.isArray(phone.shared) || phone.shared.some(binding => !binding || typeof binding.id !== 'string'))
     throw new Error('Missing or invalid phone shared UI bindings');
   const gaps = phone.shared.filter(binding => binding.state !== undefined);
   validateUiGaps(gaps, shared);
+  const iosGaps = phone.iosGaps ?? [];
+  const androidGaps = phone.androidGaps ?? [];
+  const phoneSupported = shared.filter(control => !gaps.some(gap => gap.id === control.id));
+  validateUiGaps(iosGaps, phoneSupported);
+  validateUiGaps(androidGaps, phoneSupported);
   const choiceGaps = phone.choiceGaps ?? [];
   validateUiChoiceGaps(choiceGaps, shared, gaps);
   const bindings = new Map(phone.shared.map(binding => [binding.id, binding]));
   if (bindings.size !== phone.shared.length || bindings.size !== shared.length ||
       shared.some(control => !bindings.has(control.id))) throw new Error('Shared UI requires one phone binding or disabled declaration per ID');
-  const {controls: localControls, actions: localActions, shared: platformBindings, choiceGaps: excludedChoices, ...settings} = phone;
+  const {controls: localControls, actions: localActions, shared: platformBindings, choiceGaps: excludedChoices,
+    iosGaps: iphoneGaps, androidGaps: androidPhoneGaps, ...settings} = phone;
+  const platformGaps = platform === 'ios' ? iosGaps : androidGaps;
+  const available = control => !bindings.get(control.id).state &&
+    !platformGaps.some(gap => gap.id === control.id);
   const result = {...settings, controls: [...localControls], actions: [...localActions],
-    appearanceRows: shared.filter(control => control.screen && !bindings.get(control.id).state)
+    appearanceRows: shared.filter(control => control.screen && available(control))
       .map(control => ({id: control.id, screen: control.screen, label: control.label, component: component(control)}))};
   if ([...localControls, ...localActions].some(control => bindings.has(control.id)))
     throw new Error('A local phone definition shadows a shared UI control');
   for (const definition of shared) {
     const {id, kind, label, save, bounds} = definition;
     const binding = bindings.get(id);
-    if (binding.state) continue;
-    if (Object.keys(binding).some(key => !['id', 'section', 'default', 'since', 'storageId', 'choiceAliases'].includes(key)) ||
+    if (!available(definition)) continue;
+    const {native, choiceSource} = binding;
+    if (Object.keys(binding).some(key => !['id', 'section', 'default', 'since', 'storageId', 'choiceAliases', 'native', 'choiceSource'].includes(key)) ||
         typeof binding.section !== 'string' || !binding.section ||
+        native !== undefined && (native !== true || kind === 'action') ||
+        choiceSource !== undefined && (kind !== 'choice' || !['timezones', 'voices'].includes(choiceSource)) ||
         binding.storageId !== undefined && (kind === 'action' || !/^[a-z]+(?:\.[a-z][a-z0-9-]*)+$/.test(binding.storageId)) ||
         binding.choiceAliases !== undefined && (kind !== 'choice' || !binding.choiceAliases ||
           typeof binding.choiceAliases !== 'object' || Array.isArray(binding.choiceAliases)) ||
-        (kind === 'action' ? binding.default !== undefined || binding.since !== undefined : typeof binding.default !== 'string'))
+        (kind === 'action' || native ? binding.default !== undefined || binding.since !== undefined : typeof binding.default !== 'string'))
       throw new Error('Invalid phone shared UI binding: ' + id);
-    const {storageId, choiceAliases = {}, ...fields} = binding;
+    const {storageId, choiceAliases = {}, native: nativeBinding, choiceSource: shellChoices, ...fields} = binding;
     const control = {...fields, id: storageId ?? id, label, component: component(definition)};
-    if (kind === 'action') {
+    if (kind === 'action' || native) {
+      if (native) {
+        control.kind = kind;
+        if (kind === 'choice') control.choices = uiChoices(definition);
+      }
       result.actions.push(control);
       continue;
     }
@@ -107,11 +122,13 @@ export function resolvePhoneUi(controls, phone) {
       const offered = uiChoices(definition).filter(value => !excluded.includes(value));
       if (Object.entries(choiceAliases).some(([value, alias]) => !offered.includes(value) || typeof alias !== 'string' || !alias))
         throw new Error('Invalid phone choice alias: ' + id);
-      control.choices = offered.map(value => Object.hasOwn(choiceAliases, value) ? choiceAliases[value] : value);
+      control.choices = choiceSource ?? offered.map(value => Object.hasOwn(choiceAliases, value) ? choiceAliases[value] : value);
     }
     if (kind === 'number') {
-      if (!bounds) throw new Error('Shared phone stepper needs explicit bounds: ' + id);
-      [control.minimum, control.maximum, control.step] = bounds;
+      if (bounds) [control.minimum, control.maximum, control.step] = bounds;
+      else if (['prayer-offset', 'hijri-offset'].includes(definition.range)) control.range = definition.range;
+      else throw new Error('Shared phone stepper needs bounds: ' + id);
+      control.semanticId = id;
     }
     result.controls.push(control);
   }
@@ -169,7 +186,8 @@ export function renderUiGaps(profiles) {
     'must account for every other ID; this report alone does not prove implementation.\n' +
     'Migration scope/status live in WORK.md; verification facts live in EVIDENCE.md.\n\n' +
     profiles.map(([name, gaps, choices = []]) => '## ' + name + '\n\n| Control | State | Reason |\n| --- | --- | --- |\n' +
-      gaps.map(gap => '| `' + gap.id + '` | ' + gap.state + ' | ' + gap.reason + ' |').join('\n') + '\n\n' +
-      '### Choice values\n\n| Control | Missing values | State | Reason |\n| --- | --- | --- | --- |\n' +
-      choices.map(gap => '| `' + gap.id + '` | ' + gap.values.map(v => '`' + v + '`').join(', ') + ' | ' + gap.state + ' | ' + gap.reason + ' |').join('\n') + '\n').join('\n');
+      gaps.map(gap => '| `' + gap.id + '` | ' + gap.state + ' | ' + gap.reason + ' |').join('\n') +
+      (choices.length ? '\n\n### Choice values\n\n| Control | Missing values | State | Reason |\n| --- | --- | --- | --- |\n' +
+        choices.map(gap => '| `' + gap.id + '` | ' + gap.values.map(v => '`' + v + '`').join(', ') + ' | ' + gap.state + ' | ' + gap.reason + ' |').join('\n') : '') +
+      '\n').join('\n');
 }
