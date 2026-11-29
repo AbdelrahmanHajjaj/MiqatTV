@@ -48,6 +48,8 @@ public class RemoteKeys extends AccessibilityService {
     static PrayerWatch watch;
     /** The running service, so a new button table applies at once; null while the service is off. */
     private static RemoteKeys running;
+
+    static boolean isRunning() { return running != null; }
     private PrayerDock dock;
 
     static boolean toggleDock() { if (running == null || running.dock == null) return false; running.dock.toggle(); return true; }

@@ -123,8 +123,17 @@ class JavaChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as output:
             subprocess.run([javac, "-encoding", "UTF-8", "-d", output,
                 str(ROOT / "installer/src/main/java/tv/miqat/installer/Safety.java"),
+                str(ROOT / "installer/src/main/java/tv/miqat/installer/Setup.java"),
                 str(ROOT / "tests/SafetyCheck.java")], check=True, capture_output=True)
             subprocess.run([java, "-cp", output, "tv.miqat.installer.SafetyCheck"], check=True, capture_output=True)
+
+    def test_accessibility_recovery_preserves_other_services(self):
+        with tempfile.TemporaryDirectory() as output:
+            subprocess.run([shutil.which("javac"), "-encoding", "UTF-8", "-d", output,
+                str(ROOT / "platforms/android-tv/src/main/java/tv/miqat/home/AccessibilityRecovery.java"),
+                str(ROOT / "tests/AccessibilityRecoveryCheck.java")], check=True, capture_output=True)
+            subprocess.run([shutil.which("java"), "-cp", output, "tv.miqat.home.AccessibilityRecoveryCheck"],
+                           check=True, capture_output=True)
 
     def test_theme_bounds_and_preset_contrast(self):
         import json

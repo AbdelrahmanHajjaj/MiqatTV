@@ -94,6 +94,15 @@ final class Tv {
 
     // Cleanup
 
+    String cleanupFirmware() throws InterruptedException {
+        try {
+            Adb.Result result = adb.shell(Setup.FIRMWARE_QUERY);
+            return result.ok() ? result.out.replace("\r\n", "\n") : "";
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
     Set<String> enabledPackages() throws IOException, InterruptedException {
         Adb.Result result = adb.shell("pm list packages -e --user 0");
         if (!result.ok()) throw new IOException("Could not read enabled TV apps");
@@ -145,8 +154,9 @@ final class Tv {
             String wifi = adb.shell("dumpsys wifi").out;
             if (!wifi.contains("cname=") || wifi.contains("cname=" + pkg)) return false;
         }
-        String details = adb.shell("dumpsys package " + pkg).out;
-        if (details.contains("android.permission.TV_INPUT_HARDWARE")) return false;
+        Adb.Result details = adb.shell("dumpsys package " + pkg);
+        Adb.Result inputs = adb.shell(Safety.TV_INPUT_QUERY + pkg);
+        if (!details.ok() || !inputs.ok() || !Safety.checkedNoTvInput(pkg, details.out, inputs.out)) return false;
         try { recovery.beforeDisable(pkg); } catch (Exception e) { throw new IOException("Backup failed", e); }
         Adb.Result r = adb.shell("pm disable-user --user 0 " + pkg);
         boolean ok = r.ok() && r.out.contains("disabled-user") && disabledPackages().contains(pkg);

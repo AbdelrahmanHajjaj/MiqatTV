@@ -16,6 +16,16 @@ final class Safety {
             || name.contains("bluetooth") || name.contains("inputmethod") || name.contains("networkstack")
             || name.contains("factory") || name.contains("hkcfac");
     }
+    static final String TV_INPUT_QUERY =
+            "cmd package query-services --components --user 0 -a android.media.tv.TvInputService -p ";
+
+    static boolean checkedNoTvInput(String pkg, String details, String services) {
+        return "No services found".equals(services)
+                && details.contains("Package [" + pkg + "]")
+                && !details.contains("TV_INPUT_HARDWARE")
+                && !details.contains("BIND_TV_INPUT")
+                && !details.contains("android.media.tv.TvInputService");
+    }
     static boolean home(String value) {
         if (value == null || !value.matches("[A-Za-z_][\\w.]*/[\\w.$]+")) return false;
         String lower = value.toLowerCase(java.util.Locale.ROOT);

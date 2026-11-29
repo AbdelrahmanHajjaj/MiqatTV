@@ -1,5 +1,18 @@
 # Validation evidence
 
+## Android TV cleanup compatibility — 29 November 2026
+
+Both phone installers use exact board and build profiles for the TCL
+55S450G/55S450G-CA AR24 and Hisense 65U75K Google TV 14 reports. Other builds
+offer the catalog for manual review. Fake-TV and JVM regressions cover input
+services, inconclusive probes, firmware mismatches, and preserving other
+accessibility helpers while restoring Miqat's service.
+
+Android TV and phone debug builds and lint passed. The TV test APK compiled,
+the launcher passed its size budget, and both app APKs declared minimum SDK
+26. Root regressions ran 69 tests with one Bash-only skip on Windows.
+Physical cleanup, reboot, remote and standby recovery checks remain open.
+
 ## Android TV cleanup catalog — 29 November 2026
 
 CleanYourTV revision `c8568fd4` supplies 548 lists across 522 source

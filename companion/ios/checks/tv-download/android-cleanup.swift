@@ -10,16 +10,25 @@ enum AndroidCleanupCheck {
             "com.example.optional", "com.example.favorite", "com.example.remote",
             "com.example.screen", "com.example.hardware", "com.google.android.tungsten.setupwraith",
             "com.android.systemui", "tv.miqat.home", "com.example;reboot", "com.mediatek.tv.service",
+            "com.example.unknown", "com.example.keep",
         ]
-        let catalogue = AndroidTVCleanup.catalog(rows.map { $0 + "\t10\t0\tads\tnote" }.joined(separator: "\n"))
-        precondition(!catalogue.contains(where: { $0.id == "com.mediatek.tv.service" }))
+        let entries = rows.map { $0 + "\t10\t0\tads\tnote" }
+        let profiles = [
+            "# profile\tboard\tBUILD\t5\ttracking\tcom.example.optional",
+            "# profile\tboard\tBUILD\t5\tkeep\tcom.example.keep",
+        ]
+        let catalogue = (entries + profiles).joined(separator: "\n")
+        let unknown = AndroidTVCleanup.catalog(catalogue, firmware: "board\nBUILD\n6")
+        precondition(!unknown.apps.contains(where: { $0.suggested || $0.id == "com.mediatek.tv.service" }))
         let review = try await service.cleanupReview(catalog: catalogue)
         let offered = review.candidates
         precondition(Set(offered.map(\.id)) == [
             "com.example.optional", "com.example.hardware", "com.google.android.tungsten.setupwraith", "com.example.backon",
+            "com.example.unknown",
         ])
         precondition(review.disabledEarlier == ["com.example.earlier"])
         precondition(offered.first(where: { $0.id == "com.example.backon" })?.suggested == false)
+        precondition(offered.first(where: { $0.id == "com.example.optional" })?.suggested == true)
         try await service.undoCleanup(review.disabledEarlier)
         let earlier = await tv.history
         precondition(earlier == ["com.example.backon", "com.android.systemui", "com.mediatek.tv.service"])
@@ -57,7 +66,7 @@ enum AndroidCleanupCheck {
         var enabled: Set<String> = [
             "tv.miqat.home", "com.example.optional", "com.example.favorite", "com.example.remote",
             "com.example.screen", "com.example.hardware", "com.google.android.tungsten.setupwraith", "com.example.backon",
-            "com.mediatek.tv.service",
+            "com.mediatek.tv.service", "com.example.unknown", "com.example.keep",
         ]
         var disabled: Set<String> = ["com.example.earlier", "com.android.systemui"]
         var history: Set<String> = ["com.example.earlier", "com.example.backon", "com.android.systemui", "com.mediatek.tv.service"]
@@ -69,6 +78,7 @@ enum AndroidCleanupCheck {
         func shell(_ command: String) throws -> String {
             switch command {
             case "getprop ro.serialno": return "fake-cleanup"
+            case AndroidTVCleanup.firmwareQuery: return "board\nBUILD\n5"
             case "pm list packages --user 0": return list(enabled.union(disabled))
             case "pm list packages -e --user 0": return list(enabled)
             case "pm list packages -d --user 0": return list(disabled)
@@ -79,8 +89,15 @@ enum AndroidCleanupCheck {
             case "content query --uri content://tv.miqat.home.setup/keys":
                 return #"Row: 0 json=[{"p":"com.example.remote"}]"#
             case "dumpsys wifi | grep -F 'cname='": return "cname=com.google.android.tungsten.setupwraith"
-            case "dumpsys package com.example.hardware": return "android.permission.TV_INPUT_HARDWARE"
+            case "dumpsys package com.example.hardware": return "Package [com.example.hardware]"
             case "dumpsys package com.example.optional": return "Package [com.example.optional]"
+            case "dumpsys package com.example.unknown": return "Package [com.example.unknown]"
+            case "cmd package query-services --components --user 0 -a android.media.tv.TvInputService -p com.example.hardware":
+                return "com.example.hardware/.InputService"
+            case "cmd package query-services --components --user 0 -a android.media.tv.TvInputService -p com.example.optional":
+                return "No services found"
+            case "cmd package query-services --components --user 0 -a android.media.tv.TvInputService -p com.example.unknown":
+                return "Unknown command"
             case "dumpsys activity activities | grep -E 'mResumedActivity|mFocusedApp|topResumedActivity'":
                 return "mResumedActivity: tv.miqat.home/.MainActivity"
             case "pm disable-user --user 0 com.example.optional":

@@ -90,7 +90,7 @@ The optional `surface` field accepts `classic` (default for old files), `glass`,
 
 **Screensaver** lists installed Android dream services and opens the TV's screensaver/photo settings. Choose **Miqat**, a custom installed saver, or Google's Ambient/Backdrop when the firmware provides it. The launcher does not download Google's private photo stream. Installing Miqat preserves your current saver; cleanup protects its package.
 
-**Prayer and reminder service** reports whether the service is running. The optional **Recover prayer service** switch follows CleanYourTV's force-stop recovery pattern when secure-settings access was granted: reopening Home can restore a previously connected service while preserving other accessibility helpers. Deliberately disabling the service clears its recovery marker. This needs a force-stop and physical-remote test on the TV.
+**Prayer and reminder service** reports whether the service is running. With **Recover prayer service** enabled and secure-settings access granted, reopening Home can restore a previously connected service after a force stop or standby crash. Recovery preserves other accessibility helpers. Deliberately disabling the service clears its recovery marker.
 
 ## App lighting, favourites and prayer offsets
 
