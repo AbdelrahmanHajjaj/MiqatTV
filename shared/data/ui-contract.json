@@ -40,14 +40,6 @@
     "shared": true
   },
   {
-    "id": "prayer.offsets",
-    "section": "prayer",
-    "kind": "action",
-    "label": "prayerOffsets",
-    "save": "action",
-    "shared": true
-  },
-  {
     "id": "prayer.hijri",
     "section": "prayer",
     "kind": "number",
@@ -87,6 +79,14 @@
     "kind": "toggle",
     "label": "scheduledAlerts",
     "save": "immediate",
+    "shared": true
+  },
+  {
+    "id": "prayer.offsets",
+    "section": "reminders",
+    "kind": "action",
+    "label": "prayerOffsets",
+    "save": "action",
     "shared": true
   },
   {

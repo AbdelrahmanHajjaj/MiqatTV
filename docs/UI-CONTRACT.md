@@ -164,6 +164,10 @@ preserves it; independent controls cannot reset one another. Focus returns to th
 5%, and Hijri/prayer offsets/lighting by 1. The specialized room-bearing card
 retains its compass behavior and shared 5° horizontal increment.
 
+The Prayer time offsets action belongs to Reminders & adhan on TVs and the
+preview, and to Prayer alerts on phones. It stays available when alerts are off.
+Back returns to the alerts section.
+
 Phone-to-TV sync uses the TV setup timeline. Each selected category has a
 circular status mark, and the overall percentage measures work processed.
 An item waiting for the TV's response shows activity. Recording transfers

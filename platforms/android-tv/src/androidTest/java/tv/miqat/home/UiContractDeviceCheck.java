@@ -131,13 +131,17 @@ final class UiContractDeviceCheck {
                 for (int section = 0; section < 7; section++) {
                     collect(test, active[0], bound, sections[section], offered);
                     trace.append(language).append(':').append(section).append(' ').append(bound).append('\n');
-                    if (section == 0) {
-                        // Enter Prayer, reach adjustments and open its real six-stepper editor.
+                    if (section == 1) {
+                        // Open the six-stepper editor from Reminders & adhan.
                         key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
-                        for (int row = 0; row < 3; row++) key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                         key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
                         collect(test, active[0], bound, "offsets", offered);
                         key(test, active[0], KeyEvent.KEYCODE_BACK);
+                        onMain(test, () -> {
+                            SettingsActivity.Row offset = (SettingsActivity.Row) ((List<?>) field(active[0], "rows")).get(0);
+                            check(offset.contract.getId().equals("prayer.offsets") && offset.tile.isFocused(),
+                                "Back from offsets restores focus in Reminders & adhan");
+                        });
                         key(test, active[0], KeyEvent.KEYCODE_BACK);
                     }
                     if (section < 6) key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);

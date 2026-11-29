@@ -20,11 +20,6 @@ struct PhoneSettings: View {
                     Label(preferences.text("phone_calculation"), systemImage: "location")
                 }
                 NavigationLink {
-                    PrayerOffsets(preferences: $preferences, schedule: schedule)
-                } label: {
-                    Label(preferences.text(PhoneData.actionLabels["prayer.offsets"]!), systemImage: "clock")
-                }
-                NavigationLink {
                     AlertSettings(preferences: $preferences, schedule: schedule, notifications: notifications)
                 } label: {
                     Label(preferences.text("phone_audio"), systemImage: "bell")

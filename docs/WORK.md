@@ -12,6 +12,7 @@ and prayer-service recovery checks with a physical TV remain open.
 All 104 base controls are bound or explicitly unavailable on each platform.
 The phone inherits Appearance, display, prayer adjustment, Radio, About and
 shared alert controls. See UI-GAPS.md for disabled controls and choices.
+Prayer time offsets open from the alerts section, including when alerts are off.
 Local Android phone and TV UI simulation passed. Physical TV playback and
 hardware acceptance remain open.
 

@@ -477,16 +477,6 @@ public class SettingsActivity extends Screen {
                     int selected() { return Prefs.madhab(c) == Madhab.HANAFI ? 1 : 0; }
                     void select(int i) { Prefs.setMadhab(c, i == 1 ? Madhab.HANAFI : Madhab.SHAFI); }
                 },
-                new Row("prayer.offsets", VALUE) {
-                    String label() { return t.prayerOffsets(); }
-                    String help() { return t.prayerOffsetsHelp(); }
-                    String value() {
-                        int changed = 0;
-                        for (int n : Prefs.prayerOffsets(c)) if (n != 0) changed++;
-                        return t.offsetCount(changed);
-                    }
-                    void open() { openPrayerOffsets(); }
-                },
                 new Row("prayer.hijri", STEP) {
                     String label() { return t.hijriAdjust(); }
                     String help() { return t.hijriToday(hijri(day)); }
@@ -510,6 +500,16 @@ public class SettingsActivity extends Screen {
                     void open() { startSafely(new Intent(c, OnlinePrayerActivity.class)); }
                 });
             case REMINDERS: return Arrays.asList(
+                new Row("prayer.offsets", VALUE) {
+                    String label() { return t.prayerOffsets(); }
+                    String help() { return t.prayerOffsetsHelp(); }
+                    String value() {
+                        int changed = 0;
+                        for (int n : Prefs.prayerOffsets(c)) if (n != 0) changed++;
+                        return t.offsetCount(changed);
+                    }
+                    void open() { openPrayerOffsets(); }
+                },
                 new Row("reminders.before", VALUE) {
                     // Six choices are too many for a segmented control: a list, like the adhan voices.
                     final int[] minutes = {5, 10, 15, 20, 30, 0};

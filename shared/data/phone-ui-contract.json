@@ -25,7 +25,7 @@
     {"id":"radio.play","section":"radio"},
     {"id":"radio.stop","section":"radio"},
     {"id":"prayer.today","section":"prayers"},
-    {"id":"prayer.offsets","section":"offsets"},
+    {"id":"prayer.offsets","section":"audio"},
     {"id":"device.companion","state":"unimplemented","reason":"This action hosts the TV pairing screen. The phone manages paired TVs through its own Your TVs entry."},
     {"id":"prayer.location","section":"calculation","native":true},
     {"id":"reminders.fajr-voice","section":"audio","native":true},
