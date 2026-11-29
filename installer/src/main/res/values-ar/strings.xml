@@ -146,7 +146,7 @@
     <string name="clean_kept">يحتفظ به بعض المالكين</string>
     <string name="clean_earlier">%1$s ما زالت متوقفة من تنظيف سابق</string>
     <string name="clean_undo">أعد تشغيلها</string>
-    <string name="clean_credit">القوائم من cleanyourtv، كتبها مالكو ٢٦٠ طرازًا من أجهزة التلفاز.</string>
+    <string name="clean_credit">استنادًا إلى قوائم مجتمع CleanYourTV.</string>
     <string name="kind_tracking">التتبّع والتحليلات</string>
     <string name="kind_ads">الإعلانات والعروض</string>
     <string name="kind_demo">وضع العرض في المتاجر</string>

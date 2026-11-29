@@ -9,19 +9,20 @@ enum AndroidCleanupCheck {
         let rows = [
             "com.example.optional", "com.example.favorite", "com.example.remote",
             "com.example.screen", "com.example.hardware", "com.google.android.tungsten.setupwraith",
-            "com.android.systemui", "tv.miqat.home", "com.example;reboot",
+            "com.android.systemui", "tv.miqat.home", "com.example;reboot", "com.mediatek.tv.service",
         ]
         let catalogue = AndroidTVCleanup.catalog(rows.map { $0 + "\t10\t0\tads\tnote" }.joined(separator: "\n"))
+        precondition(!catalogue.contains(where: { $0.id == "com.mediatek.tv.service" }))
         let review = try await service.cleanupReview(catalog: catalogue)
         let offered = review.candidates
         precondition(Set(offered.map(\.id)) == [
             "com.example.optional", "com.example.hardware", "com.google.android.tungsten.setupwraith", "com.example.backon",
         ])
         precondition(review.disabledEarlier == ["com.example.earlier"])
-        precondition(offered.first(where: { $0.id == "com.example.backon" })?.suggested == true)
+        precondition(offered.first(where: { $0.id == "com.example.backon" })?.suggested == false)
         try await service.undoCleanup(review.disabledEarlier)
         let earlier = await tv.history
-        precondition(earlier == ["com.example.backon", "com.android.systemui"])
+        precondition(earlier == ["com.example.backon", "com.android.systemui", "com.mediatek.tv.service"])
         let selected = Set(offered.map(\.id)).subtracting(["com.example.backon"])
         let turnedOff = try await service.clean(selected, catalog: catalogue)
         precondition(turnedOff == 1)
@@ -38,7 +39,7 @@ enum AndroidCleanupCheck {
         let after = await tv.disabled
         precondition(after == ["com.android.systemui"])
         let retained = await tv.history
-        precondition(retained == ["com.example.backon", "com.android.systemui"])
+        precondition(retained == ["com.example.backon", "com.android.systemui", "com.mediatek.tv.service"])
 
         await tv.changeHome()
         do {
@@ -56,9 +57,10 @@ enum AndroidCleanupCheck {
         var enabled: Set<String> = [
             "tv.miqat.home", "com.example.optional", "com.example.favorite", "com.example.remote",
             "com.example.screen", "com.example.hardware", "com.google.android.tungsten.setupwraith", "com.example.backon",
+            "com.mediatek.tv.service",
         ]
         var disabled: Set<String> = ["com.example.earlier", "com.android.systemui"]
-        var history: Set<String> = ["com.example.earlier", "com.example.backon", "com.android.systemui"]
+        var history: Set<String> = ["com.example.earlier", "com.example.backon", "com.android.systemui", "com.mediatek.tv.service"]
 
         init(path: URL) { self.path = path }
 

@@ -1,39 +1,43 @@
 #!/usr/bin/env python3
-"""Builds tools/clean-catalog.tsv, the list the phone installer offers to disable, from cleanyourtv's per-TV lists.
+"""Build tools/clean-catalog.tsv from CleanYourTV's per-TV lists.
 
 cleanyourtv (github.com/Gathin23/cleanyourtv, MIT) keeps one examples/<tv>/debloat.txt per TV model, written and
-tested by the people who own them. This folds them into one row per package: how many TVs disable it, the kind of
-thing it is (from the section it sits under), and a note. The installer reads the result from this repo's main
-branch, so a refresh here reaches every installer without updating it.
+tested by the people who own them. Primary and alternate lists in one folder count as one source group.
+An explicit keep in any variant counts even if another variant disables the package. Android phones
+download this TSV from main; iPhone bundles it when built.
 
     git clone --depth 1 https://github.com/Gathin23/cleanyourtv /tmp/cleanyourtv
     python3 tools/gen-clean-catalog.py /tmp/cleanyourtv > tools/clean-catalog.tsv
 
-Kinds, in the order they are checked: demo, tracking, ads, launcher, apps, background. "kept" counts the TVs whose
-notes say to keep a package (the installer never ticks those for you); a few packages are never offered (NEVER).
+The "kept" column counts source groups with evidence to leave a package enabled.
 """
 import collections
-import glob
-import os
+from pathlib import Path
 import re
 import subprocess
 import sys
 
-PACKAGE = re.compile(r"^([a-zA-Z][\w]*(?:\.[\w-]+)+)\s*(?:#\s*(.*))?$")
-ANY_PACKAGE = re.compile(r"\b([a-z][\w]*(?:\.[a-z0-9_]+){2,})\b")
+from device import PACKAGE_RE, validate_disable
+
+KEEP = re.compile(r"\bkeep\b", re.I)
+RECOMMENDED_KINDS = {"tracking", "ads", "demo"}
+NOTE_KINDS = {
+    "demo": r"\b(?:retail|store|shop)\b.*\bdemo\b|\bdemo mode\b",
+    "tracking": r"telemetry|analytics|tracking|metrics|usage (?:stats|data|report)|crash report|log upload",
+    "ads": r"\bads?\b|advert|sponsor|promo|recommendation|partner auto-install",
+}
 
 KINDS = [
     ("demo", r"demo|retail|shop mode|hotel|store mode"),
     ("tracking", r"telemetry|track|analytic|metric|\blog|acr\b|attribution|diagnos|feedback|usage report|crash report"),
     ("ads", r"\bads?\b|advert|sponsor|promo|content row|recommend|feed|patchwall|shopping|auto-?install|push"),
-    ("apps", r"preload|streaming|choice|not used|unused|optional|extras|personal|games?\b|owner"),
+    ("apps", r"^apps$|preload|streaming|choice|not used|unused|optional|extras|personal|games?\b|owner"),
     ("background", r"background|service|sync|cloud|google extras|not needed|nobody"),
 ]
 # Never offered, whatever a list says: Miqat itself, and what keeps a TV usable or reachable over ADB.
 NEVER = re.compile(
-    r"^tv\.miqat\.|^android$|^com\.android\.(systemui|settings|tv\.settings|shell|packageinstaller|permissioncontroller|"
-    r"providers\.|inputmethod|externalstorage|webview)|^com\.google\.android\.(gms|gsf|webview|tv\.remote\.service|"
-    r"packageinstaller|permissioncontroller|inputmethod)|inputmethod|tvinput|\.tv\.settings$|bluetooth|wifi|networkstack")
+    r"^com\.cvte\.|^com\.(?:google\.)?android\.webview|"
+    r"inputmethod|tvinput|\.tv\.settings$|bluetooth|wifi|networkstack", re.I)
 
 
 def kind_of(section, package):
@@ -46,40 +50,58 @@ def kind_of(section, package):
     return "background"
 
 
+def read_list(path):
+    disabled = {}
+    kept = set()
+    section = None
+    for raw in path.read_text(encoding="utf-8-sig").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        comment = line.startswith("#")
+        body, _, note = line.removeprefix("#").strip().partition("#")
+        body = body.strip()
+        if comment:
+            if PACKAGE_RE.fullmatch(body):
+                kept.add(body)
+            elif KEEP.search(body):
+                words = (word.rstrip(".") for word in re.findall(r"[\w.]+", body))
+                kept.update(word for word in words if PACKAGE_RE.fullmatch(word))
+            else:
+                section = body.strip("- ")
+        elif PACKAGE_RE.fullmatch(body):
+            disabled.setdefault(body, (kind_of(section, body), note.strip()))
+    return disabled, kept
+
+
 def main(root):
     tvs = collections.Counter()
     kinds = collections.defaultdict(collections.Counter)
     notes = collections.defaultdict(collections.Counter)
     kept = collections.Counter()
-    files = sorted(glob.glob(os.path.join(root, "examples", "*", "debloat.txt")))
+    files = sorted(Path(root).glob("examples/*/debloat*.txt"))
+    if not files:
+        raise SystemExit("No CleanYourTV lists found")
+    groups = collections.defaultdict(list)
     for path in files:
-        lines = open(path, encoding="utf-8").read().split("\n")
-        i = 0
-        while i < len(lines) and lines[i].lstrip().startswith("#"):
-            if re.search(r"\bkeep\b", lines[i], re.I):
-                kept.update(set(ANY_PACKAGE.findall(lines[i])))
-            i += 1
-        section = None
-        seen = set()
-        for raw in lines[i:]:
-            line = raw.strip()
-            if not line:
-                continue
-            if line.startswith("#"):
-                body = line.lstrip("#").strip()
-                if body and not PACKAGE.match(body):
-                    section = body.strip("- ")
-                continue
-            m = PACKAGE.match(line)
-            if not m or m.group(1) in seen:
-                continue
-            package = m.group(1)
-            seen.add(package)
-            tvs[package] += 1
-            kinds[package][kind_of(section, package)] += 1
-            note = (m.group(2) or "").strip()
-            if note:
-                notes[package][note] += 1
+        groups[path.parent].append(path)
+    for paths in groups.values():
+        group_disabled = collections.defaultdict(set)
+        group_kept = set()
+        group_notes = collections.defaultdict(set)
+        for path in paths:
+            disabled, keep = read_list(path)
+            group_kept.update(keep)
+            for package, (kind, note) in disabled.items():
+                group_disabled[package].add(kind)
+                if note:
+                    group_notes[package].add(note)
+        tvs.update(group_disabled.keys())
+        kept.update(group_kept)
+        for package, categories in group_disabled.items():
+            kinds[package].update(sorted(categories))
+        for package, descriptions in group_notes.items():
+            notes[package].update(sorted(descriptions))
 
     try:
         commit = subprocess.run(["git", "-C", root, "rev-parse", "--short", "HEAD"], capture_output=True,
@@ -88,18 +110,31 @@ def main(root):
         commit = ""
     out = sys.stdout
     out.write("# Generated by tools/gen-clean-catalog.py from cleanyourtv (github.com/Gathin23/cleanyourtv, MIT)"
-              f"{' @ ' + commit if commit else ''}: {len(files)} TV lists. Do not edit by hand.\n")
+              f"{' @ ' + commit if commit else ''}: {len(files)} lists across {len(groups)} source groups. "
+              "Do not edit by hand.\n")
     out.write("# package\ttvs\tkept\tkind\tnote\n")
     rows = []
     for package, count in tvs.items():
+        try:
+            validate_disable(package)
+        except ValueError:
+            continue
         if NEVER.search(package):
             continue
-        kind = kinds[package].most_common(1)[0][0]
+        categories = kinds[package].most_common()
+        kind = categories[0][0]
+        # Different sources may use the same package for different jobs.
+        if kind in RECOMMENDED_KINDS:
+            kind = next((category for category, _ in categories if category not in RECOMMENDED_KINDS), kind)
         # The shortest of the commonest notes reads best on a phone.
         note = ""
         if notes[package]:
             top = notes[package].most_common(3)
             note = min((n for n, _ in top), key=len).replace("\t", " ")[:120]
+        # A heading alone can describe a section containing unrelated apps.
+        if kind in RECOMMENDED_KINDS:
+            kind = next((category for category, pattern in NOTE_KINDS.items()
+                         if re.search(pattern, note, re.I)), "background")
         rows.append((package, count, kept[package], kind, note))
     for package, count, keep, kind, note in sorted(rows, key=lambda r: (-r[1], r[0])):
         out.write(f"{package}\t{count}\t{keep}\t{kind}\t{note}\n")

@@ -148,7 +148,7 @@
     <string name="clean_kept">some owners keep this</string>
     <string name="clean_earlier">%1$s still off from an earlier cleanup</string>
     <string name="clean_undo">Turn them back on</string>
-    <string name="clean_credit">Lists from cleanyourtv, written by owners of 260 TV models.</string>
+    <string name="clean_credit">Based on community lists from CleanYourTV.</string>
     <string name="kind_tracking">Tracking and analytics</string>
     <string name="kind_ads">Ads and promos</string>
     <string name="kind_demo">Store demo</string>

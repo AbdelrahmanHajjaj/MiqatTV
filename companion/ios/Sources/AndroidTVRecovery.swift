@@ -133,13 +133,13 @@ struct AndroidTVRecovery {
         let redirects = Set(keys.map(\.p))
         let screensaver = try await setting("screensaver_components") ?? ""
         let extra = history.subtracting(catalog.map(\.id)).sorted().map {
-            AndroidTVCleanup.Candidate(id: $0, kind: "background", suggested: true)
+            AndroidTVCleanup.Candidate(id: $0, kind: "background", suggested: false)
         }
         let candidates = (catalog + extra).compactMap { app -> AndroidTVCleanup.Candidate? in
             let name = app.id
-            guard enabled.contains(name), !favorites.contains(name), !redirects.contains(name),
+            guard AndroidTVCleanup.safePackage(name), enabled.contains(name), !favorites.contains(name), !redirects.contains(name),
                   !screensaver.contains(name + "/") else { return nil }
-            return AndroidTVCleanup.Candidate(id: name, kind: app.kind, suggested: history.contains(name) || app.suggested,
+            return AndroidTVCleanup.Candidate(id: name, kind: app.kind, suggested: app.suggested,
                                              en: labels[name]?.en, ar: labels[name]?.ar)
         }
         return .init(candidates: candidates, disabledEarlier: disabledEarlier)
@@ -231,7 +231,7 @@ struct AndroidTVRecovery {
         let file = Self.cleanupFile
         let content = try await shell("[ ! -L \(file) ] && { if [ -e \(file) ]; then [ -f \(file) ] && head -c 32769 \(file); fi; }")
         guard content.utf8.count <= 32768 else { throw Failure.cleanupNotReady }
-        let entries = Set(content.split(whereSeparator: \.isNewline).map(String.init).filter(AndroidTVCleanup.safePackage))
+        let entries = Set(content.split(whereSeparator: \.isNewline).map(String.init).filter(AndroidTVCleanup.recoverablePackage))
         guard entries.count <= 128 else { throw Failure.cleanupNotReady }
         return entries
     }
@@ -308,7 +308,7 @@ struct AndroidTVRecovery {
         let journal = try JSONDecoder().decode(Journal.self, from: Data(contentsOf: file))
         let disabled = journal.disabledBySetup ?? []
         guard journal.version == 1, journal.device == device, Self.validHome(journal.home),
-              disabled.count <= 128, disabled.allSatisfy(AndroidTVCleanup.safePackage) else { throw Failure.invalidRecord }
+              disabled.count <= 128, disabled.allSatisfy(AndroidTVCleanup.recoverablePackage) else { throw Failure.invalidRecord }
         return journal
     }
 

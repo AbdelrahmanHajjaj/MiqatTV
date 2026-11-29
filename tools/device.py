@@ -26,6 +26,11 @@ CORE_RE = re.compile(
     r"externalstorage|providers\..*|inputmethod\..*|networkstack.*)|"
     r"com\.(?:google\.)?android\.(?:permissioncontroller|packageinstaller|ext\.services|ext\.shared|"
     r"modulemetadata|overlay\.modules.*|gms|gsf|inputmethod\..*|tv\.remote\.service))$")
+CLEANUP_CORE_RE = re.compile(
+    r"tv\.miqat\..*|android\.ext\.(?:services|shared)|com\.android\.location\.fused|"
+    r"com\.(?:google\.)?android\.sdksandbox|com\.cltv\.mal|"
+    r"com\.mediatek\.(?:tis|tv\.service|tv\.agent|backgrounddetection)",
+    re.I)
 FORBIDDEN_HOME = ("factory", "hkcfac", "fallbackhome", "resolveractivity", "setupwraith", "provision")
 SETTINGS = (("secure", "screensaver_components"), ("secure", "screensaver_enabled"),
             ("secure", "sleep_timeout"), ("secure", "enabled_accessibility_services"),
@@ -38,13 +43,20 @@ def validate_package(name):
     return name
 
 
-def validate_disable(name):
+def validate_cleanup_record_package(name):
     if not isinstance(name, str): raise ValueError("Not a package name")
     if name == "android" or CORE_RE.fullmatch(name):
         raise ValueError("Protected package: " + name)
     validate_package(name)
     if any(word in name.lower() for word in ("bluetooth", "inputmethod", "networkstack")):
         raise ValueError("Protected system service: " + name)
+    return name
+
+
+def validate_disable(name):
+    validate_cleanup_record_package(name)
+    if CLEANUP_CORE_RE.fullmatch(name) or any(word in name.lower() for word in ("factory", "hkcfac")):
+        raise ValueError("Protected package: " + name)
     return name
 
 
@@ -303,7 +315,7 @@ class Device:
         if not isinstance(disabled, list) or len(disabled) > 128 or not (disabled or any(record[key] for key in ownership)):
             raise ValueError("Invalid cleanup list in iPhone setup backup.")
         for package in disabled:
-            validate_disable(package)
+            validate_cleanup_record_package(package)
             if len(package) > 255 or package.lower().startswith("com.cvte."):
                 raise ValueError("Protected package in iPhone setup backup.")
         original = record.get("home")

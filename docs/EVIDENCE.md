@@ -1,5 +1,22 @@
 # Validation evidence
 
+## Android TV cleanup catalog — 29 November 2026
+
+CleanYourTV revision `c8568fd4` supplies 548 lists across 522 source
+folders. The Miqat catalog now contains 1,847 package IDs, with 163 added and
+65 omitted compared with the previous catalog. The number eligible for
+default selection fell from 326 to 53. The generator counts alternate lists
+once per folder and retains keep-enabled evidence from any variant. These
+counts describe upstream evidence and Miqat review choices.
+
+Android TV and phone debug builds and phone lint passed. The root Python
+suite reported 67 tests with one Bash-only skip on Windows, including the
+catalog, Java guard and fake-TV recovery checks. Two local catalog builds
+matched byte-for-byte. iPhone resource staging matched the catalog and MIT
+notice byte-for-byte. The iPhone cleanup and recovery fixtures passed on
+[macOS CI](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/runs/46284134786).
+Native TV acceptance remains open.
+
 ## Local release review for the shared UI
 
 On the merged `b10d8a5` code, isolated Android 17 guests passed the phone

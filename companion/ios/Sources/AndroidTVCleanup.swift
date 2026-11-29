@@ -50,6 +50,14 @@ enum AndroidTVCleanup {
     }
 
     static func safePackage(_ name: String) -> Bool {
+        guard recoverablePackage(name) else { return false }
+        let lower = name.lowercased()
+        let protected = #"^(?:android\.ext\.(?:services|shared)|com\.android\.location\.fused|com\.(?:google\.)?android\.sdksandbox|com\.cltv\.mal|com\.mediatek\.(?:tis|tv\.service|tv\.agent|backgrounddetection))$"#
+        return !lower.hasPrefix("tv.miqat.") && lower.range(of: protected, options: .regularExpression) == nil
+            && !["factory", "hkcfac"].contains(where: { lower.contains($0) })
+    }
+
+    static func recoverablePackage(_ name: String) -> Bool {
         guard name.utf8.count <= 255,
               name.range(of: #"\A[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+\z"#, options: .regularExpression) != nil,
               name != AndroidTVPackage.packageID else { return false }
