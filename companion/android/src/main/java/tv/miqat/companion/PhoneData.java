@@ -186,14 +186,16 @@ final class PhoneData {
     }
 
     SettingSpec spec(JSONObject c) throws Exception {
+        String semanticId = c.optString("semanticId");
+        tv.miqat.core.UiContract ui = tv.miqat.core.UiContract.INSTANCE;
         return new SettingSpec(
                 c.getString("id"),
                 c.getString("kind"),
                 "",
                 c.optString("kind").equals("choice") ? options(c) : Collections.emptyList(),
-                c.optInt("minimum"),
-                c.optInt("maximum"),
-                c.optInt("step", 1));
+                semanticId.isEmpty() ? c.optInt("minimum") : ui.minimum(semanticId),
+                semanticId.isEmpty() ? c.optInt("maximum") : ui.maximum(semanticId),
+                semanticId.isEmpty() ? c.optInt("step", 1) : ui.numberStep(semanticId));
     }
 
     Set<String> idsAt(int version) {

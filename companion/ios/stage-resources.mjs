@@ -11,7 +11,7 @@ if (!destination) throw new Error('Missing iOS resource destination');
 
 mkdirSync(join(destination, 'Notices'), { recursive: true });
 for (const name of [
-  'cities', 'methods', 'strings', 'sacred-text', 'phone-ui-contract', 'feedback',
+  'cities', 'methods', 'strings', 'sacred-text', 'feedback',
   'hijri-events', 'stations', 'voices', 'tv-platforms',
 ]) {
   copyFileSync(join(root, 'shared/data', name + '.json'), join(destination, name + '.json'));
@@ -20,10 +20,11 @@ copyFileSync(join(root, 'companion/strings.json'), join(destination, 'phone-stri
 copyFileSync(join(root, 'tools/setup-steps.txt'), join(destination, 'android-setup-steps.txt'));
 copyFileSync(join(root, 'tools/clean-catalog.tsv'), join(destination, 'android-clean-catalog.tsv'));
 const { themes, profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage } = generate();
-const { backgrounds, voices } = generatePhone();
-const themeOrder = JSON.parse(readFileSync(join(root, 'shared/design/themes.json'), 'utf8'));
+const { backgrounds, voices, contract } = generatePhone('ios');
+writeFileSync(join(destination, 'phone-ui-contract.json'), JSON.stringify(contract));
+const options = id => contract.controls.find(control => control.id === id).choices;
 writeFileSync(join(destination, 'phone-appearance.json'), JSON.stringify({
-  themes, backgrounds, themeOrder: themeOrder.filter(id => id in themes),
+  themes, backgrounds, backgroundChoices: options('appearance.background'), themeOrder: options('appearance.preset'),
 }));
 writeFileSync(join(destination, 'tv-profiles.json'), JSON.stringify({ profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage }));
 copyFileSync(join(root, 'companion/protocol/lan.json'), join(destination, 'lan.json'));

@@ -38,12 +38,28 @@ struct CalculationMethod: Identifiable, Codable {
 }
 
 enum PhoneData {
+    struct AppearanceRow: Decodable, Identifiable {
+        let id: String
+        let screen: String
+        let label: String
+        let component: String
+    }
     private struct SacredText: Decodable { let prayerVerse: [String]; let adhanCall: String }
     private struct PhoneContract: Decodable {
-        struct Control: Decodable { let id: String; let `default`: String }
+        struct Control: Decodable {
+            let id: String
+            let `default`: String
+            let label: String
+            let minimum: Int?
+            let maximum: Int?
+            let step: Int?
+        }
+        struct Action: Decodable { let id: String; let label: String }
         let defaultCity: String
         let defaultFajrVoice: String
         let controls: [Control]
+        let actions: [Action]
+        let appearanceRows: [AppearanceRow]
     }
 
     static let cities: [City] = load("cities")
@@ -59,6 +75,23 @@ enum PhoneData {
     static let defaultCity = cities.first(where: { $0.id == contract.defaultCity })!
     static let defaultFajrVoice = contract.defaultFajrVoice
     static let defaults = Dictionary(uniqueKeysWithValues: contract.controls.map { ($0.id, $0.default) })
+    static let appearanceRows = contract.appearanceRows
+    static let controlLabels = Dictionary(uniqueKeysWithValues: contract.controls.map { ($0.id, $0.label) })
+    static let actionLabels = Dictionary(uniqueKeysWithValues: contract.actions.map { ($0.id, $0.label) })
+
+    static func numberRange(_ id: String) -> ClosedRange<Int> {
+        let ui = UiContract.shared
+        return Int(ui.minimum(id: id))...Int(ui.maximum(id: id))
+    }
+
+    static func offsetRange(_ index: Int) -> ClosedRange<Int> {
+        numberRange("offsets." + ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"][index])
+    }
+    static let adhanVolume: (label: String, range: ClosedRange<Int>, step: Int)? =
+        contract.controls.first(where: { $0.id == "reminders.volume" }).flatMap { control in
+            guard let minimum = control.minimum, let maximum = control.maximum, let step = control.step else { return nil }
+            return (control.label, minimum...maximum, step)
+        }
 
     static func load<Value: Decodable>(_ name: String, as type: Value.Type = Value.self) -> Value {
         try! JSONDecoder().decode(type, from: resource(name, "json"))

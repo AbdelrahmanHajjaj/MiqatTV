@@ -38,8 +38,12 @@ in companion/ in this repository; keep phone prayer settings independent of TVs.
   identity uses a fresh installation; do not add legacy aliases.
 - Put deterministic policy in core, with explicit inputs/results. Keep astronomy,
   calendars, persistence, rendering, media, networking and OS APIs in shells.
-- Define TV controls/choices in shared/data/ui-contract.json, phone-only controls
-  in shared/data/phone-ui-contract.json, and behavior in core.
+- Define shared UI controls/choices in shared/data/ui-contract.json with
+  `shared: true`. Set their visual component and the order of shared screen
+  controls in the base contract. Keep phone defaults, capability overrides and
+  existing phone-only controls in shared/data/phone-ui-contract.json. Put behavior in core.
+  Bind new shared controls on phone, Android TV and LG or declare a disabled
+  capability with a reason.
   Reuse shared numeric/choice editors, save/cancel rules, focus and design tokens.
   Declare missing shell capabilities; a catalog entry does not implement a UI.
 - Edit canonical sources and regenerate consumers. Check Android, LG and preview

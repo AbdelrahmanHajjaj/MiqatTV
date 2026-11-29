@@ -74,7 +74,7 @@ recording. Files must play on Android and be at most 20 MB and 10 minutes. Use
 has its own default. You can reuse or delete recordings in the private library.
 A failed import keeps the old selection.
 
-**Adhan level** sets a percentage of the Android media stream's maximum.
+**Adhan volume** sets a percentage of the Android media stream's maximum.
 **Use alarm sound** switches to the alarm stream. Miqat restores temporary
 volume changes when you pause or stop and preserves any manual adjustment
 you make. Zero plays silently without changing system volume. On fixed-volume

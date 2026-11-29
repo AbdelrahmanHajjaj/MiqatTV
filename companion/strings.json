@@ -142,7 +142,6 @@
   "phone_hijri_offset":{"en":"Hijri date adjustment · days","ar":"تعديل التاريخ الهجري · بالأيام"},
   "phone_alerts":{"en":"Prayer alerts","ar":"تنبيهات الصلاة"},
   "phone_voice":{"en":"Default adhan voice","ar":"صوت الأذان الافتراضي"},
-  "phone_volume":{"en":"Adhan level","ar":"مستوى صوت الأذان"},
   "phone_duration":{"en":"Stop adhan after · seconds","ar":"إيقاف الأذان بعد · بالثواني"},
   "phone_digits":{"en":"Digits","ar":"الأرقام"},
   "phone_clock":{"en":"Clock format","ar":"تنسيق الساعة"},

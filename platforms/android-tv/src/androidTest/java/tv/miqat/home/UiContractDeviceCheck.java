@@ -75,7 +75,8 @@ final class UiContractDeviceCheck {
                 }
             }
             for (String language : new String[] {"ar", "en"}) {
-                check(prefs.edit().putString("locale", language).putString("theme", "mihrab").remove("theme_json").commit(), "Set test prerequisites");
+                check(prefs.edit().putString("locale", language).putString("theme", "mihrab")
+                    .remove("theme_json").remove(Prefs.ADHAN_VOLUME).commit(), "Set test prerequisites");
                 active[0] = (SettingsActivity) test.startActivitySync(new Intent(test.getTargetContext(), SettingsActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 test.waitForIdleSync();
@@ -92,12 +93,31 @@ final class UiContractDeviceCheck {
                 onMain(test, () -> check((int) field(active[0], "section") == 2 && ((FocusTile[]) field(active[0], "nav"))[2].isFocused(), "Native sidebar focus previews Radio without OK"));
                 Set<String> previewed = new LinkedHashSet<>();
                 collect(test, active[0], previewed, "radio", new LinkedHashMap<>());
-                check(previewed.contains("radio.station"), "Focused Radio section renders its actual controls");
+                check(previewed.containsAll(List.of("radio.station", "radio.play", "radio.stop")),
+                    "Focused Radio section renders the station picker and separate Play and Stop buttons");
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
                 onMain(test, () -> check((int) field(active[0], "section") == 1 && (boolean) field(active[0], "onNav"), "Up previews Reminders and retains sidebar focus"));
                 key(test, active[0], language.equals("ar") ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT);
                 onMain(test, () -> check(!(boolean) field(active[0], "onNav"), "Content-direction arrow enters the previewed section"));
+                int[] volumeIndex = {-1};
+                onMain(test, () -> {
+                    List<?> rows = (List<?>) field(active[0], "rows");
+                    for (int i = 0; i < rows.size(); i++) {
+                        SettingsActivity.Row row = (SettingsActivity.Row) rows.get(i);
+                        if ("reminders.volume".equals(row.contract.getId())) volumeIndex[0] = i;
+                    }
+                    check(volumeIndex[0] >= 0 && Prefs.adhanVolume(active[0]) == 100,
+                        "Adhan volume renders and preserves the default playback level");
+                });
+                for (int i = 0; i < volumeIndex[0]; i++) key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                key(test, active[0], language.equals("ar") ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT);
+                onMain(test, () -> {
+                    SettingsActivity.Row volume = (SettingsActivity.Row) ((List<?>) field(active[0], "rows")).get(volumeIndex[0]);
+                    check(volume.tile.isFocused() && volume.amount() == 95 && prefs.getInt(Prefs.ADHAN_VOLUME, -1) == 95,
+                        "Adhan volume saves a 5% step immediately and keeps focus");
+                });
                 key(test, active[0], KeyEvent.KEYCODE_BACK);
+                check(prefs.getInt(Prefs.ADHAN_VOLUME, -1) == 95, "Back retains Adhan volume");
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 checkSectionPress(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN, 4);

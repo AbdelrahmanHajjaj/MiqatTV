@@ -374,7 +374,7 @@ final class Text {
     String[] buttonActions() { return ar ? new String[] {"الأصلي", "الرئيسية", "التطبيقات", "المداخل", "الإعدادات", "شريط الصلاة"} : new String[] {"Original", "Home", "All apps", "Inputs", "Settings", "Prayer bar"}; }
     String timeZone() { return ar ? "التوقيت" : "Time zone"; }
     String scheduledAlerts() { return ar ? "التنبيهات المجدولة" : "Scheduled alerts"; }
-    String appVolume() { return ar ? "مستوى صوت التطبيق" : "App audio level"; }
+    String appVolume() { return ar ? "مستوى صوت الأذان" : "Adhan volume"; }
     String perPrayerAdhan() { return ar ? "أذان كل صلاة" : "Per-prayer adhan switches"; }
     String dockAutoHide() { return ar ? "إخفاء الشريط تلقائيًا" : "Hide prayer bar after"; }
     String clockScreen() { return ar ? "شاشة الساعة" : "Clock screen"; }

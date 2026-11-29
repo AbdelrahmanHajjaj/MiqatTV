@@ -210,7 +210,7 @@ final class PhoneUi {
             LinearLayout support = a.views.navigationGroup(a.body);
             a.views.navigationRow(
                     support, "refresh", a.t("setup_again"), "", () -> a.onboarding.open());
-            a.views.navigationRow(support, "book", a.t(data.actionLabel("about.open")), "",
+            a.views.navigationRow(support, "book", a.t(data.actionLabel("device.about")), "",
                     () -> open("about")).setTag("phone.section.about");
             reset(a.body);
             return;
@@ -274,7 +274,8 @@ final class PhoneUi {
     }
 
     private void settingsRow(LinearLayout group, String icon, String section) {
-        a.views.navigationRow(group, icon, a.t("phone_" + section), "", () -> open(section))
+        String label = section.equals("offsets") ? data.actionLabel("prayer.offsets") : "phone_" + section;
+        a.views.navigationRow(group, icon, a.t(label), "", () -> open(section))
                 .setTag("phone.section." + section);
     }
 
@@ -489,7 +490,7 @@ final class PhoneUi {
     }
 
     String sectionTitle() {
-        if (a.section.equals("about")) return a.t(data.actionLabel("about.open"));
+        if (a.section.equals("about")) return a.t(data.actionLabel("device.about"));
         if (a.section.startsWith("days:") || a.section.startsWith("day:"))
             return a.t("phone_day_overrides");
         if (a.section.equals("default-audio")) return a.t("phone_default_audio_title");
@@ -556,7 +557,8 @@ final class PhoneUi {
     }
 
     void control(JSONObject c) throws Exception {
-        control(c, a.t(c.getString("label")));
+        String label = c.getString("id").equals("call.fajr.voice") ? data.actionLabel("reminders.fajr-voice") : c.getString("label");
+        control(c, a.t(label));
     }
 
     private void control(JSONObject c, String label) throws Exception {
@@ -679,7 +681,8 @@ final class PhoneUi {
             return;
         }
         java.util.List<String> options = data.options(c);
-        if (options.size() <= 5 && !id.endsWith(".voice")) {
+        if (c.optString("component").equals("segments")
+                || !c.has("component") && options.size() <= 5 && !id.endsWith(".voice")) {
             java.util.List<Choices.Option> choices = new ArrayList<>();
             for (String option : options)
                 choices.add(new Choices.Option(option, value(id, option)));

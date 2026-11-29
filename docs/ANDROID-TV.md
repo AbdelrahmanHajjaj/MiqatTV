@@ -21,6 +21,11 @@ only the next prayer keeps the highlight outline. [Phone companion mode](../comp
 offers optional setup, pairing and control; it is separate from standalone phone prayers.
 [Current screenshots](screenshots/README.md).
 
+In **Settings → Reminders & adhan**, adjust **Adhan volume** from 0 to 100%
+in 5% steps. It applies to scheduled Adhan, test playback and voice previews.
+At 100%, playback follows the current TV media volume. At 0%, the Adhan is
+silent.
+
 **Settings → Prayer times → Check online** makes one advisory AlAdhan comparison
 for the selected city/method/school and today's civil day. It shows six calculated
 times, six reference times and signed minute differences. Calculated times retain

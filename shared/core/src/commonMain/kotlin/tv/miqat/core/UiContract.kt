@@ -13,7 +13,10 @@ class UiControl(
     val labelKey: String,
     val save: String,
     val range: String,
+    val component: String,
+    internal val screen: String,
     internal val options: Array<String>,
+    internal val bounds: IntArray = intArrayOf(),
 )
 
 @JsExport
@@ -38,16 +41,14 @@ object UiContract {
         return control
     }
 
-    fun minimum(id: String): Int = when (bind(id, "number").range) {
+    fun minimum(id: String): Int = bind(id, "number").bounds.firstOrNull() ?: when (control(id).range) {
         "mihrab-opacity" -> MIHRAB_OPACITY_MIN
-        "ui-scale" -> UiScale.MIN_PERCENT
         "percent", "bearing" -> 0
         else -> -maximum(id)
     }
 
-    fun maximum(id: String): Int = when (bind(id, "number").range) {
+    fun maximum(id: String): Int = bind(id, "number").bounds.getOrNull(1) ?: when (control(id).range) {
         "mihrab-opacity" -> MIHRAB_OPACITY_MAX
-        "ui-scale" -> UiScale.MAX_PERCENT
         "prayer-offset" -> PrayerRules.MAX_OFFSET_MINUTES
         "hijri-offset" -> PrayerRules.MAX_HIJRI_OFFSET_DAYS
         "percent" -> 100
@@ -55,14 +56,13 @@ object UiContract {
         else -> throw IllegalArgumentException("Unknown UI number range: $id")
     }
 
-    fun numberEditor(id: String): String = if (bind(id, "number").range == "bearing") "bearing" else "inline"
+    fun numberEditor(id: String): String = if (bind(id, "number").component == "compass") "bearing" else "inline"
 
     fun numberStep(id: String): Int {
-        bind(id, "number")
+        bind(id, "number").bounds.getOrNull(2)?.let { return it }
         return when (id) {
             "appearance.mihrab-opacity" -> MIHRAB_OPACITY_STEP
-            "display.size" -> UiScale.STEP_PERCENT
-            "reminders.volume", "prayer.facing" -> 5
+            "prayer.facing" -> 5
             else -> 1
         }
     }
@@ -72,8 +72,8 @@ object UiContract {
         val high = maximum(id)
         require(value.isFinite() && value % 1.0 == 0.0) { "Invalid numeric draft: $id" }
         require(direction == -1.0 || direction == 0.0 || direction == 1.0) { "Invalid numeric direction: $id" }
-        val current = value.coerceIn(low.toDouble(), high.toDouble()).toInt()
-        val next = (current + direction.toInt() * numberStep(id)).coerceIn(low, high)
+        val current = value.coerceIn(low.toDouble(), high.toDouble())
+        val next = (current + direction * numberStep(id)).coerceIn(low.toDouble(), high.toDouble()).toInt()
         return if (id == "display.size") UiScale.percent(next.toDouble()) else next
     }
 
@@ -88,17 +88,11 @@ object UiContract {
 
     fun choices(id: String): Array<String> = bind(id, "choice").options.copyOf()
 
-    fun choiceEditor(id: String): String {
-        bind(id, "choice")
-        return when (id) {
-            "prayer.asr", "reminders.close", "radio.screen-off", "display.language",
-            "display.digits", "display.clock", "display.bar-position", "display.bar-timeout",
-            "appearance.countdown", "appearance.position", "appearance.prayers",
-            "appearance.favourites", "appearance.cycle" -> "segments"
-            "appearance.presets", "appearance.theme", "appearance.background" -> "carousel"
-            else -> "list"
-        }
-    }
+    fun choiceEditor(id: String): String = bind(id, "choice").component
+
+    fun appearanceRows(advanced: Boolean): Array<String> = UiCatalog.controls.filter {
+        it.screen == "appearance" || advanced && it.screen == "customize"
+    }.map { it.id }.toTypedArray()
 
     fun validateChoices(id: String, offered: Array<String>) {
         val allowed = bind(id, "choice").options

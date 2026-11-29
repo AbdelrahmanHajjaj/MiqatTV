@@ -5,34 +5,14 @@
     "reason": "Uses the TV time zone; no app-local override editor."
   },
   {
-    "id": "prayer.today",
-    "state": "unimplemented",
-    "reason": "Today/Qibla is available from Home; no second Settings shortcut."
-  },
-  {
     "id": "reminders.enabled",
     "state": "unimplemented",
     "reason": "Native reminder and adhan switches are independent; no master scheduled-alert switch."
   },
   {
-    "id": "reminders.volume",
+    "id": "radio.playback",
     "state": "unimplemented",
-    "reason": "Uses system media volume; no app-local volume editor."
-  },
-  {
-    "id": "reminders.per-prayer",
-    "state": "unimplemented",
-    "reason": "Per-prayer switches are on Today/Qibla; no Settings shortcut."
-  },
-  {
-    "id": "radio.play",
-    "state": "unimplemented",
-    "reason": "The station row uses one playback toggle instead of separate Play/Stop actions."
-  },
-  {
-    "id": "radio.stop",
-    "state": "unimplemented",
-    "reason": "The station row uses one playback toggle instead of separate Play/Stop actions."
+    "reason": "Native Radio settings use separate Play and Stop buttons. The existing toggle is available to paired phones."
   },
   {
     "id": "display.bar-timeout",
@@ -48,11 +28,6 @@
     "id": "appearance.home",
     "state": "unimplemented",
     "reason": "Back returns Home; no separate appearance Home row."
-  },
-  {
-    "id": "device.apps",
-    "state": "unimplemented",
-    "reason": "All apps opens from Home; no Device shortcut."
   },
   {
     "id": "device.startup",

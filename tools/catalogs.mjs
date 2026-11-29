@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderText, validateSacredText } from './strings.mjs';
 import { validateIcons, validatePrayerIcons, validateAppearance } from './design.mjs';
-import { validateUiContract, validateUiGaps, validateUiChoiceGaps, renderUiCatalog, renderUiGaps } from './ui-contract.mjs';
+import { resolvePhoneUi, validateUiContract, validateUiGaps, validateUiChoiceGaps, renderUiCatalog, renderUiGaps } from './ui-contract.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = path => readFileSync(resolve(root, path), 'utf8');
@@ -146,6 +146,10 @@ function generate() {
     validateUiGaps(gaps, ui);
     validateUiChoiceGaps(choices, ui, gaps);
   }
+  const phone = JSON.parse(read('shared/data/phone-ui-contract.json'));
+  resolvePhoneUi(ui, phone);
+  profiles.push(['Phone', phone.shared.filter(binding => binding.state), phone.choiceGaps]);
+  profiles.push(['Android phone', phone.androidGaps], ['iPhone', phone.iosGaps]);
   validateCatalog(cities, regions);
   validateStations(stations);
   validateVoices(voices);

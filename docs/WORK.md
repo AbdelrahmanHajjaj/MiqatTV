@@ -1,5 +1,12 @@
 # Current work
 
+## Shared UI and Adhan volume
+
+All 104 base controls are bound or explicitly unavailable on each platform.
+The phone inherits Appearance, display, prayer adjustment, Radio, About and
+shared alert controls. See UI-GAPS.md for disabled controls and choices.
+Physical TV playback and native device acceptance remain open.
+
 ## Configurable phone-to-TV sync
 
 Use the shared city catalog and saved selections per paired TV. Both phones

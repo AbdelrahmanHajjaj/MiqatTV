@@ -48,8 +48,9 @@ Phone and future TV adapters can also reuse these SDK-free rules:
   then own scheduling, claims, persistence and output.
 
 These contracts do not automatically expose phone-only controls on a TV or imply
-an iOS sensor/widget adapter. Native phone UI metadata remains canonical in
-`shared/data/phone-ui-contract.json`; shared TV controls keep their own catalog.
+an iOS sensor/widget adapter. Shared controls are defined in
+`shared/data/ui-contract.json`. The phone profile provides placement, defaults
+and standalone phone definitions.
 
 `HomeNavigation` defines semantic Home focus slots, initial content focus and
 logical cardinal transitions. Android binds its existing views; LG binds actual
@@ -62,8 +63,9 @@ platform key codes enter the core. See the [UI/input contract](UI-CONTRACT.md).
 Back/Prayer/Settings header. Any first-row column moves Up to Back; native shells
 retain paging and pass the first visible row for the header's Down targets.
 
-`UiContract` exposes the generated semantic settings/action catalog, validates
-binding kinds and checks actual binding IDs plus explicitly declared gaps for
+`UiContract` exposes the generated settings and actions with their visual
+components and the ordered Appearance editor. It validates binding kinds and
+checks actual binding IDs plus explicitly declared gaps for
 complete, nonduplicated coverage. Source definitions and label references live in
 `shared/data/ui-contract.json`. `node tools/ui-contract.mjs --write` regenerates
 only the portable catalog using shared sources; `node tools/catalogs.mjs` also
@@ -72,13 +74,13 @@ keeps core builds standalone. JS consumer builds check freshness before compilin
 Actual native rows, favourite-menu actions/replacement targets and LG rows/carousels carry these IDs. Their conformance checks
 enumerate real views/DOM controls in both languages, rather than a support manifest.
 Shell gap declarations generate the [gap report](UI-GAPS.md).
-Numeric controls reference named ranges; `minimum`/`maximum` reuse `PrayerRules`
-for prayer/Hijri limits and define 0–100 percentages and 0–359° room bearings.
+Numeric controls use explicit bounds or named ranges. `minimum`/`maximum`
+reuse `PrayerRules` for prayer and Hijri limits. The catalog carries the
+shared display size and Adhan volume bounds and increments.
 `numberEditor` selects inline editing or the specialized bearing card;
 `numberStep` and `adjustNumber` supply shared increments and validated/clamped
-draft changes. Android, LG and the browser preview consume these rules. Native
-rows validate their bindings; LG renders every implemented number inline. OK
-commits the row, Back/leaving cancels, and appearance retains its Apply scope.
+draft changes. Android, LG and the browser preview consume these rules. Ordinary
+inline steps save immediately. The Appearance carousels keep their Apply scope.
 Choice values are semantic strings, with catalog references resolved during
 generation. `choices` returns a copy; `validateChoices` rejects unknown/duplicate
 values, while `validateChoiceCoverage` accounts for offered conditional variants

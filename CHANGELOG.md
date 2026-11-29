@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Phone language uses the same segmented control as TV when the system-language option is available. Prayer time and Hijri adjustments, Radio controls and About labels share the same definitions.
+- Android TV Settings adds separate Play and Stop buttons for radio and shortcuts for Today, per-prayer Adhan, and All apps.
+
+- Phone, Android TV and LG use the same Presets, Customize and Apply theme sequence. iPhone shows clock, digits and Asr school as segmented choices.
+
+- Android TV adds Adhan volume in Settings → Reminders & adhan. Use the remote or Miqat Phone to adjust it in 5% steps.
+
 - Choose what to copy to each paired TV in Sync settings. Sync supports prayer settings, Adhan options, appearance, language, display and radio where available. Android TV can also receive the selected custom general and Fajr Adhan recordings.
 
 - Re-running Android TV setup keeps custom prayer calculations and favourites when those choices are unchanged.

@@ -8,7 +8,7 @@ struct AdhanSettings: View {
     var body: some View {
         Form {
             AdhanSelectionRows(preferences: preferences, selection: $preferences.adhan.selection)
-            NavigationLink(preferences.prayerNames()[0]) {
+            NavigationLink(preferences.text(PhoneData.actionLabels["reminders.fajr-voice"]!)) {
                 AdhanVoicePicker(preferences: preferences, voice: $preferences.adhan.fajrVoice,
                                  fallbackVoice: PhoneData.defaultFajrVoice)
             }
@@ -36,8 +36,10 @@ struct AdhanSelectionRows: View {
             LabeledContent(preferences.text("phone_voice"), value: library.name(selection.voice, preferences: preferences))
         }
         if defaultLevelAndLength == nil {
-            Stepper(value: $selection.level, in: 0...100, step: 5) {
-                LabeledContent(preferences.text("phone_volume"), value: preferences.displayDigits("\(selection.level)%"))
+            if let volume = PhoneData.adhanVolume {
+                Stepper(value: $selection.level, in: volume.range, step: volume.step) {
+                    LabeledContent(preferences.text(volume.label), value: preferences.displayDigits("\(selection.level)%"))
+                }
             }
             Stepper(value: $selection.length, in: 5...100, step: 5) {
                 LabeledContent(preferences.text("phone_length"), value: preferences.displayDigits("\(selection.length)%"))

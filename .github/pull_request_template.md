@@ -1,6 +1,7 @@
 ## Change
 
 <!-- Problem, resulting behavior and affected modules/platforms. Include shared control IDs when relevant. -->
+<!-- For shared UI, link the base definition and list the real binding or disabled reason on each supported platform. -->
 
 ## Validation
 

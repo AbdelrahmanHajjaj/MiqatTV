@@ -110,7 +110,6 @@ public class SettingsActivity extends Screen {
         void set(boolean on) {}
 
         /** False for playback actions which are not preference changes. */
-        boolean saves() { return true; }
 
         /** VALUE rows: OK. */
         void open() {}
@@ -501,6 +500,10 @@ public class SettingsActivity extends Screen {
                     String value() { int f = facing(); return f < 0 ? t.notSet() : t.bearingLabel(f); }
                     void open() { startSafely(new Intent(c, PrayerDayActivity.class).putExtra("room", true)); }
                 },
+                new Row("prayer.today", VALUE) {
+                    String label() { return t.today(); }
+                    void open() { startSafely(new Intent(c, PrayerDayActivity.class)); }
+                },
                 new Row("prayer.online", VALUE) {
                     String label() { return t.checkOnline(); }
                     String help() { return t.onlineHelp(); }
@@ -542,6 +545,14 @@ public class SettingsActivity extends Screen {
                     boolean on() { return Prefs.announce(c); }
                     void set(boolean on) { Prefs.setAnnounce(c, on); }
                 },
+                voiceRow(false),
+                voiceRow(true),
+                new Row("reminders.volume", STEP) {
+                    String label() { return t.appVolume(); }
+                    int amount() { return Prefs.adhanVolume(c); }
+                    String valueOf(int n) { return t.d(n + "%"); }
+                    void setAmount(int n) { prefs().edit().putInt(Prefs.ADHAN_VOLUME, n).apply(); }
+                },
                 new Row("reminders.close", SEG) {
                     final int[] minutes = {0, 1, 5, 10};
                     String[] keys() { return numberKeys(minutes); }
@@ -555,8 +566,10 @@ public class SettingsActivity extends Screen {
                     }
                     void select(int i) { Prefs.setCallCloseMinutes(c, minutes[i]); }
                 },
-                voiceRow(false),
-                voiceRow(true),
+                new Row("reminders.per-prayer", VALUE) {
+                    String label() { return t.perPrayerAdhan(); }
+                    void open() { startSafely(new Intent(c, PrayerDayActivity.class)); }
+                },
                 new Row("tests.open", VALUE) {
                     String label() { return t.testPrayerAlerts(); }
                     String help() { return RemoteKeys.watch == null ? t.serviceHelp() : t.testPrayerHelp(); }
@@ -570,13 +583,6 @@ public class SettingsActivity extends Screen {
                     }
                 });
             case RADIO: return Arrays.asList(
-                new Row("radio.playback", TOGGLE) {
-                    String label() { return t.station(Radio.station(c)); }
-                    String help() { return t.radioRowHelp(Radio.station(c)); }
-                    boolean on() { return Radio.on(); }
-                    void set(boolean on) { if (on) Radio.start(c); else Radio.stop(); }
-                    boolean saves() { return false; }
-                },
                 new Row("radio.station", VALUE) {
                     String[] keys() { return Arrays.stream(Radio.STATIONS).map(station -> station.id).toArray(String[]::new); }
                     String label() { return t.stationRow(); }
@@ -587,6 +593,14 @@ public class SettingsActivity extends Screen {
                         // The station list opens once this chooser has closed (closeChooser runs after the pick).
                         openChooser(t.stationRow(), t.stationGroups(), sel, i -> root.post(() -> openStations(i == 1, this::open)));
                     }
+                },
+                new Row("radio.play", VALUE) {
+                    String label() { return t.radioPlay(); }
+                    void open() { Radio.start(c); refresh(); }
+                },
+                new Row("radio.stop", VALUE) {
+                    String label() { return t.radioStop(); }
+                    void open() { Radio.stop(); refresh(); }
                 },
                 new Row("radio.resume", TOGGLE) {
                     String label() { return t.afterAdhanRow(); }
@@ -689,10 +703,10 @@ public class SettingsActivity extends Screen {
                         appearanceAdvanced = !appearanceAdvanced;
                         buildRows();
                         refresh();
-                        focusRow(1);
+                        focusRow(Arrays.asList(UiContract.INSTANCE.appearanceRows(appearanceAdvanced)).indexOf(contract.getId()));
                     }
                 });
-                if (appearanceAdvanced) appearance.addAll(Arrays.asList(
+                appearance.addAll(Arrays.asList(
                 new Row("appearance.theme", CAROUSEL) {
                     String[] keys() { return Arrays.copyOf(Appearance.PRESETS, segs().length); }
                     String label() { return t.themeRow(); }
@@ -723,6 +737,12 @@ public class SettingsActivity extends Screen {
                         showSaved();
                     }
                 });
+                List<Row> editor = new ArrayList<>();
+                for (String id : UiContract.INSTANCE.appearanceRows(appearanceAdvanced)) {
+                    editor.add(appearance.stream().filter(row -> row.contract.getId().equals(id)).findFirst().orElseThrow(
+                        () -> new IllegalArgumentException("Missing appearance row: " + id)));
+                }
+                appearance = editor;
                 appearance.addAll(homeRows());
                 appearance.addAll(Arrays.asList(
                 new Row("appearance.mihrab-opacity", STEP) {
@@ -800,6 +820,10 @@ public class SettingsActivity extends Screen {
                 new Row("device.inputs", VALUE) {
                     String label() { return t.inputsTitle(); }
                     void open() { startSafely(new Intent(c, InputsActivity.class)); }
+                },
+                new Row("device.apps", VALUE) {
+                    String label() { return t.tvApps(); }
+                    void open() { startSafely(new Intent(c, AllAppsActivity.class)); }
                 },
                 new Row("device.screensaver", VALUE) {
                     String label() { return t.screensaver(); }
@@ -1079,7 +1103,7 @@ public class SettingsActivity extends Screen {
                 v.setText(r.value());
                 v.setSingleLine(true);
                 r.control.addView(v);
-                if (r.contract.getId().equals("appearance.advanced")) break;
+                if (r.contract.getComponent().equals("disclosure")) break;
                 Chevron ch = new Chevron(this, ink);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.ipx(22), Ui.ipx(22));
                 lp.setMarginStart(Ui.ipx(12));
@@ -1200,7 +1224,7 @@ public class SettingsActivity extends Screen {
 
     private void toggle(Row row) {
         row.set(!row.on());
-        if (row.saves()) showSaved();
+        showSaved();
         refresh();
     }
 

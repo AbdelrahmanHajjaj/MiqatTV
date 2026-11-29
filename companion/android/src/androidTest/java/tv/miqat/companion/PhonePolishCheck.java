@@ -9,11 +9,9 @@ final class PhonePolishCheck {
     static void run(Instrumentation test, MainActivity a, String lang, boolean capture) throws Exception {
         PhoneUiCheck.on(test, () -> {
             a.tab("phone-settings");
-            a.body.findViewWithTag("phone.language").performClick();
-            PhoneUiCheck.check(a.phoneUi.choiceDialog != null, "Language must open its compact picker");
-            ListView choices = a.phoneUi.choiceDialog.getWindow().getDecorView().findViewWithTag("phone.choice.list");
-            PhoneUiCheck.check(choices.getCount() == 3, "Language picker must retain all supported modes");
-            a.phoneUi.choiceDialog.dismiss();
+            RadioGroup choices = a.body.findViewWithTag("phone.language");
+            PhoneUiCheck.check(choices != null && choices.getChildCount() == 3 && choices.getCheckedRadioButtonId() != -1,
+                    "The language row renders all three segments with the current language selected");
             AlertDialog dialog = a.views.dialog().setTitle(a.t("coming_soon"))
                     .setPositiveButton(a.t("done"), null).create();
             PhoneUiCheck.check((dialog.getWindow().getAttributes().gravity & Gravity.VERTICAL_GRAVITY_MASK) == Gravity.BOTTOM,

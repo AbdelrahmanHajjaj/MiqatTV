@@ -47,7 +47,8 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.deepEqual(Object.keys(generate(['lg']).profiles),['lg']);
   assert.deepEqual(generate(['lg']).profiles.lg,data.profiles.lg);
   const item=(profile,id)=>data.profiles[profile].find(x=>x.id===id);
-  assert.equal(item('android','reminders.volume').available,false);
+  assert.equal(item('android','reminders.volume').available,true);
+  assert.equal(item('android','reminders.volume').default,'100');
   assert.equal(item('lg','reminders.volume').available,true);
   assert.equal(item('android','device.remote').available,true);
   assert.equal(item('lg','device.remote').available,false);
@@ -147,7 +148,7 @@ test('phone event dates and prayer verse preserve their canonical sources',()=>{
 
 test('phone test actions are canonical and obsolete motion has no ordinary settings section',()=>{
  const {contract}=generatePhone();
- assert.deepEqual(contract.actions.filter(a=>a.section==='audio').map(a=>a.id),['playback.controls','tests.phone-adhan','tests.phone-notification','tests.phone-cancel']);
+ assert.deepEqual(contract.actions.filter(a=>a.id.startsWith('tests.')).map(a=>a.id),['tests.phone-adhan','tests.phone-notification','tests.cancel']);
  assert.equal(contract.controls.find(c=>c.id==='display.reduce-motion').section,'legacy-display');
  });
 
@@ -155,6 +156,17 @@ test('phone radio uses the canonical station catalog and playback actions',()=>{
  const {contract,stations}=generatePhone();
  const source=JSON.parse(readFileSync(new URL('../shared/data/stations.json',import.meta.url),'utf8'));
  assert.deepEqual(stations,source);
- assert.deepEqual(contract.actions.filter(a=>a.section==='radio').map(a=>a.id),
-   ['radio.station','radio.play','radio.pause','radio.stop']);
+ const actions=contract.actions.filter(a=>a.section==='radio');
+ assert.deepEqual(actions.map(a=>a.id).sort(),['radio.pause','radio.play','radio.station','radio.stop']);
+ assert.deepEqual(actions.find(a=>a.id==='radio.station').choices,source.map(s=>s.id));
+});
+
+test('phone variants keep real platform differences and the six existing offset keys',()=>{
+ const android=generatePhone().contract, ios=generatePhone('ios').contract;
+ const has=(contract,id)=>contract.actions.some(action=>action.id===id);
+ assert.ok(has(android,'about.check-updates') && !has(ios,'about.check-updates'));
+ assert.ok(!has(android,'appearance.reduce-motion') && has(ios,'appearance.reduce-motion'));
+ const offsets=android.controls.filter(c=>c.range==='prayer-offset');
+ assert.deepEqual(offsets.map(c=>c.id),['call.fajr.offset','prayer.sunrise-offset','call.dhuhr.offset','call.asr.offset','call.maghrib.offset','call.isha.offset']);
+ assert.ok(!android.perPrayer.some(c=>c.suffix==='offset'));
 });

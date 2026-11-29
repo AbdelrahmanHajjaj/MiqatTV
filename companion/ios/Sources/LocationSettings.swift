@@ -182,7 +182,7 @@ struct LocationSettings: View {
             }
             if setup {
                 Section {
-                    Toggle(preferences.text("phone_alerts"), isOn: Binding(
+                    Toggle(preferences.text(PhoneData.controlLabels["reminders.enabled"]!), isOn: Binding(
                         get: { preferences.setupAlerts ?? true },
                         set: { preferences.setupAlerts = $0 }
                     ))
@@ -207,14 +207,19 @@ struct LocationSettings: View {
                 }
             }
             Section {
-                Picker(preferences.text("phone_method"), selection: $preferences.method) {
+                Picker(preferences.text(PhoneData.controlLabels["prayer.method"]!), selection: $preferences.method) {
                     ForEach(PhoneData.methods) { method in
                         Text(preferences.arabic ? method.ar : method.en).tag(method.id)
                     }
                 }
-                Picker(preferences.text("phone_asr"), selection: $preferences.hanafi) {
-                    Text(preferences.arabic ? "الجمهور (شافعي)" : "Standard (Shafi‘i)").tag(false)
-                    Text(preferences.arabic ? "حنفي" : "Hanafi").tag(true)
+                let schoolLabel = preferences.text(PhoneData.controlLabels["prayer.asr"]!)
+                VStack(alignment: .leading) {
+                    Text(schoolLabel).accessibilityHidden(true)
+                    Picker(schoolLabel, selection: $preferences.hanafi) {
+                        let schools = PhoneData.list("asrSchools", arabic: preferences.arabic)
+                        Text(schools[0]).tag(false)
+                        Text(schools[1]).tag(true)
+                    }.pickerStyle(.segmented)
                 }
                 Picker(preferences.text("phone_high_latitude"), selection: $preferences.highLatitude) {
                     ForEach(["middle", "seventh", "angle"], id: \.self) { option in
@@ -223,9 +228,9 @@ struct LocationSettings: View {
                 }
                 let sunrise = preferences.locationConfirmed ? schedule.day(at: .now, prefs: preferences)?[1] : nil
                 PrayerMinuteControl(preferences: preferences, label: preferences.text("phone_sunrise_offset"),
-                                    value: $preferences.offsets[1], range: -30...30, preview: sunrise)
-                Stepper(value: $preferences.hijriOffset, in: -2...2) {
-                    Text(preferences.text("phone_hijri_offset") + " · " + preferences.displayDigits(String(preferences.hijriOffset)))
+                                    value: $preferences.offsets[1], range: PhoneData.offsetRange(1), preview: sunrise)
+                Stepper(value: $preferences.hijriOffset, in: PhoneData.numberRange("prayer.hijri")) {
+                    Text(preferences.text(PhoneData.controlLabels["prayer.hijri-offset"]!) + " · " + preferences.displayDigits(String(preferences.hijriOffset)))
                 }
             }
         }

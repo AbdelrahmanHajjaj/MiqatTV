@@ -5,8 +5,33 @@ and priority live in [WORK.md](WORK.md); verification
 facts live in [EVIDENCE.md](EVIDENCE.md). The approved Android phone design is the common presentation and editing
 reference; platform renderers, OS APIs and saved preference keys remain separate.
 
-The phone's independent prayer controls use phone-ui-contract.json; its TV
-companion controls use the common TV contract/capabilities. The product website
+Use [ui-contract.json](../shared/data/ui-contract.json) for new common controls,
+and mark them `shared: true`. Define the shared label, value kind, visual
+component, options or numeric bounds, and save behavior once. A choice can use
+segments, a list picker or a carousel. The default components for toggles,
+numbers and actions are switches, steppers and buttons. A disclosure opens
+inline content, and the room direction editor uses a compass. Use
+[shared design](DESIGN.md) for typography, colours, shapes and spacing, and
+[core rules](CORE.md) for interaction policy. Every shell must
+bind a shared control or declare why it is disabled. Android TV and LG use the
+existing [gap declarations](UI-GAPS.md). The [phone profile](../shared/data/phone-ui-contract.json)
+requires exactly one binding or disabled declaration per shared ID. A binding
+can specify local placement, default and migration version. Storage aliases
+preserve existing values. Disabled controls and individual choices carry a
+state and reason. Add a rendered check on each supported shell.
+
+The entire base catalog requires a binding or a reason on each platform. The
+phone uses native adapters for IANA time zones and private Adhan recordings.
+Its TV companion mode uses the target TV profile for controls that act on that
+TV. Standalone phone-only controls such as widget configuration live in the
+phone profile.
+
+The Appearance editor uses the ordered contract rows. Presets comes first,
+Customize reveals Theme and Background, and Apply theme follows the last
+visible carousel. The phone also inherits the shared display size, clock,
+digits, language, calculation method, six prayer adjustments, Hijri correction,
+scheduled alerts, Adhan voice and volume, Radio and About definitions.
+The product website
 shows native phone/TV screenshots and a separate simulated TV preview. A static
 screenshot is presentation evidence, not proof of a working native binding.
 See [website source](../site/README.md) and [capture sources](screenshots/README.md).
@@ -139,15 +164,14 @@ preserves it; independent controls cannot reset one another. Focus returns to th
 5%, and Hijri/prayer offsets/lighting by 1. The specialized room-bearing card
 retains its compass behavior and shared 5° horizontal increment.
 
-The audio-level percentage is stored unchanged by native adapters and describes
-the full range of the controlled output, independent of its captured level.
-For the old LG native-TV adapter, 30% means TV volume 30/100; the captured level
-is only the restoration target. Newer supported SDKs use the full media-element
-range (0–1), which is distinct from an absolute TV master level and is not yet
-hardware-validated. Android currently declares the app-local editor unimplemented
-and uses system media volume. Stop/end/error/suspend restores
-the owned level, with manual changes retained. Crash recovery waits for a silent
-new app instance rather than raising volume over potentially frozen playback.
+Adhan volume uses the same bilingual label, 0–100% bounds, 5% step and
+immediate-save behavior on phone, Android TV and LG. Android TV applies gain
+to Miqat's Adhan player for built-in and custom recordings. It starts at 100% on
+existing installs, preserving the current playback level. The phone and LG
+keep their existing audio adapters and saved defaults. Older LG models set an
+absolute TV level and conditionally restore the previous level. Newer supported
+LG SDKs use the media-element range (0–1). The existing LG app audio level also
+applies to radio and other audio it plays.
 
 Common product concepts include location/calculation, six prayer adjustments,
 Hijri correction, Qibla orientation, reminders/adhan/voices, station/resume behavior,

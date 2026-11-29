@@ -1,5 +1,41 @@
 # Validation evidence
 
+## Shared catalog coverage
+
+All 104 base IDs resolve for Android phone and iPhone through actual bindings
+or documented capability overrides. Catalog and projection tests cover the
+six retained offset keys, distinct Android and iPhone options, the station
+catalog and shared alert cancellation. TV binding coverage remains in Android
+instrumentation and the LG browser suite.
+
+## Appearance editor and shared component migration
+
+Canonical catalog tests cover unavailable phone choices, storage aliases and
+the projected Appearance components. JVM and ES5 tests exercise the collapsed
+and expanded editor order. Android and Android TV app and test APKs compile
+and lint, and the TV APK passes its size budget. Repository regressions ran 66
+tests with one Bash-only skip. LG service and browser checks passed. The focused
+browser mock verified rendered row order and Apply behavior in Arabic and
+English. Site regressions, the static build and bilingual preview browser
+checks passed. iPhone resource
+staging verified the ordered editor and the supported backgrounds while
+retaining the asset order used by existing labels. The iPhone build and native
+device execution remain pending.
+
+## Shared UI and Adhan volume
+
+Canonical catalog and phone projection checks pass, including rejection of a
+missing phone binding or an override of shared numeric metadata. The shared JVM
+and ES5 checks pass. Android TV and phone debug and test APKs compile and lint,
+and the TV APK passes its size budget. LG's service and bilingual browser mocks
+pass, including the volume label and 5% steps. The site tests and static build
+pass. Repository regressions report 66 tests with one Bash-only skip on Windows.
+The iPhone resource staging check confirms the shared numeric editor and
+appearance actions.
+
+The Android TV UI and paired-phone volume regressions compiled. Their native
+execution, physical TV audio and the iPhone build and runtime remain pending.
+
 ## Configurable phone-to-TV sync
 
 The portable regressions cover updating the city without resetting the TV's

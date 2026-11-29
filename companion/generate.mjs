@@ -1,7 +1,7 @@
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {uiChoices, validateUiContract} from '../tools/ui-contract.mjs';
+import {resolvePhoneUi, uiChoices, validateUiContract} from '../tools/ui-contract.mjs';
 import {vectorIcon} from './icons.mjs';
 import {validateStations} from '../tools/catalogs.mjs';
 
@@ -20,9 +20,11 @@ export function shortTone() {
   }
   return buffer;
 }
-export function generatePhone() {
-  const contract=read('shared/data/phone-ui-contract.json'),cities=read('shared/data/cities.json'),voices=read('shared/data/voices.json');
-  const backgrounds=['plain',...read('shared/design/appearance.json').scenes],text=phoneText(read('shared/data/strings.json'));
+export function generatePhone(platform = 'android') {
+  const controls=read('shared/data/ui-contract.json');
+  const contract=resolvePhoneUi(controls,read('shared/data/phone-ui-contract.json'),platform);
+  const cities=read('shared/data/cities.json'),voices=read('shared/data/voices.json');
+  const backgrounds=['plain',...read('shared/design/appearance.json').scenes],text=phoneText(read('shared/data/strings.json'), controls);
   const choices={methods:read('shared/data/methods.json').map(x=>x.id),voices:[...voices.map(x=>x.id),'custom'],
     prayerVoices:['inherit',...voices.map(x=>x.id),'custom'],timezones:['system'],themes:read('shared/design/themes.json').filter(x=>x!=='custom'),backgrounds};
   if(contract.version!==12||!cities.some(c=>c.id===contract.defaultCity)||!voices.some(v=>v.id===contract.defaultFajrVoice))throw Error('Invalid phone catalog version/location');
@@ -34,15 +36,15 @@ export function generatePhone() {
     if(!Number.isInteger(control.since??1)||(control.since??1)<1||(control.since??1)>contract.version)throw Error('Invalid phone control version: '+id);
     if(control.save!==undefined&&(control.save!=='apply'||control.section!=='appearance'||control.kind!=='choice'))throw Error('Invalid phone save rule: '+id);
     if(control.kind==='number') {
-      if(![control.minimum,control.maximum,control.step].every(Number.isInteger)||control.step<1||control.minimum>control.maximum||
-         !/^-?\d+$/.test(control.default)||+control.default<control.minimum||+control.default>control.maximum||(+control.default-control.minimum)%control.step)throw Error('Invalid phone numeric control: '+id);
+      if(!/^-?\d+$/.test(control.default)||(!control.range&&(![control.minimum,control.maximum,control.step].every(Number.isInteger)||control.step<1||control.minimum>control.maximum||
+         +control.default<control.minimum||+control.default>control.maximum||(+control.default-control.minimum)%control.step)))throw Error('Invalid phone numeric control: '+id);
     } else if(control.kind==='choice') {
       const options=Array.isArray(control.choices)?control.choices:choices[control.choices];
       if(!options||!options.includes(control.default)||new Set(options).size!==options.length)throw Error('Invalid phone choices: '+id);
     } else if(control.kind!=='toggle'||!['true','false'].includes(control.default))throw Error('Invalid phone control kind: '+id);
   }
   for(const action of contract.actions??[]) {
-    if(typeof action.id!=='string'||ids.has(action.id)||!['about','audio','radio','appearance'].includes(action.section)||!text[action.label]?.en||!text[action.label]?.ar)throw Error('Invalid phone action: '+action.id);
+    if(typeof action.id!=='string'||ids.has(action.id)||!['about','audio','radio','appearance','calculation','offsets','display','prayers','companion'].includes(action.section)||!text[action.label]?.en||!text[action.label]?.ar)throw Error('Invalid phone action: '+action.id);
     ids.add(action.id);
   }
   const hijriEvents=read('shared/data/hijri-events.json'),eventIds=new Set();
@@ -62,9 +64,15 @@ export function generatePhone() {
   validateStations(stations);
   return {contract,cities,voices,stations,backgrounds,hijriEvents,prayerVerse:read('shared/data/sacred-text.json').prayerVerse};
 }
-function phoneText(strings) {
-  return {...read('companion/strings.json'), ...Object.fromEntries(Object.entries(strings).filter(([key]) =>
-    key.startsWith('about') || ['jumuah', 'appearancePresets', 'customizeAppearance', 'applyAppearance', 'homeLayout'].includes(key)))};
+function phoneText(strings, controls) {
+  const sharedLabels = new Set(controls.filter(control => control.shared).map(control => control.label));
+  const text = {...read('companion/strings.json'), ...Object.fromEntries(Object.entries(strings).filter(([key]) =>
+    sharedLabels.has(key) || key.startsWith('about') || ['jumuah', 'appearancePresets', 'homeLayout'].includes(key)))};
+  for (const label of sharedLabels) {
+    const [key, index] = label.split(':');
+    if (index !== undefined) text[label] = {ar: strings[key].ar[index], en: strings[key].en[index]};
+  }
+  return text;
 }
 
 export function generate(platforms = ['android','lg']) {
@@ -134,14 +142,17 @@ export function generate(platforms = ['android','lg']) {
     const gaps = read(gapPath + 'ui-gaps.json'), choiceGaps = read(gapPath + 'ui-choice-gaps.json');
     const unsupported = new Set(gaps.map(x=>x.id));
     const localAppearance = id => ['appearance.advanced', 'appearance.apply', 'appearance.presets'].includes(id);
-    // These Android features exist behind Home or a combined control, despite missing catalog shortcuts.
-    if (platform === 'android') ['prayer.today','reminders.per-prayer','device.apps','tests.prayer','radio.play','radio.stop'].forEach(id=>unsupported.delete(id));
+    // Keep the paired-phone playback setting for older clients, alongside native Play and Stop.
+    if (platform === 'android') ['tests.prayer','radio.playback'].forEach(id=>unsupported.delete(id));
     const entries = all.map(c=>{
       const missing = choiceGaps.find(x=>x.id===c.id)?.values || [];
       let options = c.options.filter(x=>!missing.includes(x.value));
       // The phone exposes the two independently persisted positions as separate editors.
       if(c.id==='appearance.position')options=options.filter(x=>!['top','bottom'].includes(x.value));
-      const def = platform==='lg' && c.id==='appearance.background' ? read('shared/design/appearance.json').defaultBackground : platform==='lg' && c.id==='display.language' ? 'ar' : defaults[c.id];
+      let def = defaults[c.id];
+      if (platform === 'lg' && c.id === 'appearance.background') def = read('shared/design/appearance.json').defaultBackground;
+      if (platform === 'lg' && c.id === 'display.language') def = 'ar';
+      if (platform === 'android' && c.id === 'reminders.volume') def = String(c.bounds[1]);
       const save = c.id === 'appearance.theme' || c.id === 'appearance.background' ? 'immediate' : c.save;
       return {...c, save, options, default:def ?? (c.kind==='toggle' ? String(trueIds.includes(c.id)) : c.kind==='number' ? '0' : options[0]?.value || ''),
         available:!unsupported.has(c.id) && !localAppearance(c.id),
@@ -160,7 +171,7 @@ export function generate(platforms = ['android','lg']) {
     favourites:pair('التطبيقات المفضلة','Favourite apps'),apps:pair('التطبيقات','Apps'),remote:pair('أزرار الريموت','Remote buttons'),pairing:label('companionPhones')};
   const commands=read('companion/protocol/lan.json').commands;
   for(const id of commands)if(!all.some(c=>c.id===id&&c.kind==='action'))throw Error('Unknown canonical command: '+id);
-  return {version:1,setupPlatforms:read('shared/data/tv-platforms.json'),commands,profiles,demoSystemLanguage:'ar',sections,colors,themeKeys:read('shared/design/appearance.json').colors,themeSurfaces:read('shared/design/appearance.json').surfaces,themes:themeData,appOptions,prayerNames:strings.prayerNames,text:phoneText(strings), cities:cities.map(c=>({id:c.id,method:c.method,asr:c.hanafi?'hanafi':'shafi'}))};
+  return {version:1,setupPlatforms:read('shared/data/tv-platforms.json'),commands,profiles,demoSystemLanguage:'ar',sections,colors,themeKeys:read('shared/design/appearance.json').colors,themeSurfaces:read('shared/design/appearance.json').surfaces,themes:themeData,appOptions,prayerNames:strings.prayerNames,text:phoneText(strings,controls), cities:cities.map(c=>({id:c.id,method:c.method,asr:c.hanafi?'hanafi':'shafi'}))};
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

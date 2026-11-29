@@ -1,7 +1,7 @@
 # Architecture
 
-The Android, LG and browser shells share rules, data and design sources. Each
-shell owns its interface and OS integration.
+The phone, Android TV, LG and browser shells share rules, data and design
+sources. Each shell owns native rendering and OS integration.
 
 ```mermaid
 flowchart TD
@@ -37,9 +37,11 @@ storage, renderer or clock dependency. The JVM artifact is tv.miqat:core; JS
 emits ES5 UMD under tv.miqat:core and exposes a private @miqat/core package.
 Load kotlin-kotlin-stdlib.js before Miqat-core.js in browser hosts.
 
-Define common TV controls and choices in shared/data/ui-contract.json and
-phone-only controls in shared/data/phone-ui-contract.json, then bind real
-views/DOM in each shell. Core owns logical focus transitions and editor policy;
+Define common controls and choices in shared/data/ui-contract.json. A control
+marked `shared` also projects to both phones through their phone profile. The
+phone profile holds defaults, placement, disabled declarations and legacy
+phone-only definitions. Bind real views or DOM in each shell.
+Core owns logical focus transitions and editor policy;
 shells translate physical RTL input once and implement rendering, scrolling and
 save scopes. Unsupported controls/options have explicit [gaps](UI-GAPS.md).
 
