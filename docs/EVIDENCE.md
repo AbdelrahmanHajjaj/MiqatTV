@@ -12,7 +12,10 @@ Android regression passed after that change.
 
 The Android TV and phone APK builds, phone lint and bilingual copy checks
 passed. Both APKs declare minimum SDK 26. The root suite ran 69 tests with
-one Bash-only check skipped on Windows. The iPhone fixture and build results
+one Bash-only check skipped on Windows. The Android 17 emulator also passed
+the bilingual setup journey and full native phone smoke suite. A retry with
+instrumentation started in the emulator avoided an intermittent host ADB
+disconnect. The iPhone fixture and build results
 are recorded in the [development workflow](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/runs/46296823916).
 
 The real TV returned consistent installed, enabled and disabled inventories
