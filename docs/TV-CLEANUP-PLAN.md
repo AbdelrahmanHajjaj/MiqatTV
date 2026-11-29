@@ -24,3 +24,12 @@ on Android and iPhone. Keep Android 8 as the minimum.
    restore, stale history, disconnection, localization and accessibility.
    Exercise emulator fixtures before physical TV checks. Keep private evidence
    in ignored state and verified results in [EVIDENCE.md](EVIDENCE.md).
+
+The targeted Android check is `CompanionCheck` with `-e suite guided-tv-cleanup`.
+Use disposable phone and Android 8 TV emulators with Miqat selected as Home on
+the TV. Install `org.miqat.fixture.optional` and `org.miqat.fixture.input` on
+the TV. Give only the input fixture a registered Android TV input service. On
+the phone emulator, reverse TCP port 15555 to the TV emulator's host ADB port.
+The check verifies the TV before making changes. The iPhone fake-TV check runs
+in the iOS development workflow under **Check TV packages and installation
+sequences**.

@@ -2,8 +2,9 @@
 
 ## Guided Android TV cleanup
 
-Implement the approved [cleanup plan](TV-CLEANUP-PLAN.md) on both phones.
-Validate the review and recovery paths before hardware acceptance.
+Both phones have the guided review, deferred cleanup and per-app recovery in
+the [approved plan](TV-CLEANUP-PLAN.md). See [validation](EVIDENCE.md) for the
+emulator and live TV checks. Physical disable and restore acceptance is open.
 
 ## Android TV cleanup catalog
 
