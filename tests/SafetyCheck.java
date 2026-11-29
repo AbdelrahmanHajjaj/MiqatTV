@@ -25,6 +25,8 @@ public final class SafetyCheck {
         String catalogue = "com.example.optional\t4\t0\tbackground\ttest\n"
                 + "com.example.keep\t4\t0\tads\ttest\n"
                 + "com.example.conflict\t4\t1\tads\ttest\n"
+                + "# guide\tcom.example.optional\tPrinting support\tدعم الطباعة\n"
+                + "# guide\tcom.example.conflict\tMissing translation\t\n"
                 + "# profile\tboard\tBUILD\t5\ttracking\tcom.example.optional\n"
                 + "# profile\tboard\tBUILD\t5\tkeep\tcom.example.keep\n"
                 + "# profile\tboard\tBUILD\t5\tdemo\tcom.example.conflict\n";
@@ -36,6 +38,10 @@ public final class SafetyCheck {
             Setup.Catalogue unmatched = Setup.parseCatalogue(catalogue, unknown);
             if (unmatched.apps.size() != 3 || unmatched.apps.stream().anyMatch(app -> app.suggested))
                 throw new AssertionError("Unmatched firmware must be review-only");
+            Setup.Guidance guide = unmatched.apps.get(0).guidance;
+            if (guide == null || !guide.text(false).equals("Printing support") || !guide.text(true).equals("دعم الطباعة")
+                    || unmatched.apps.get(2).guidance != null)
+                throw new AssertionError("Manual choice must use bilingual guidance only when both descriptions exist");
         }
     }
 }

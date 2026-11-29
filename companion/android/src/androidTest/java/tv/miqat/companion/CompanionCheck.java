@@ -94,7 +94,7 @@ public final class CompanionCheck extends Instrumentation {
         int count = 0;
         try {
             if (guidedCleanup) {
-                tv.miqat.installer.AndroidTVCleanupCheck.run(getTargetContext());
+                tv.miqat.installer.AndroidTVCleanupCheck.run(this);
                 result.putString("stream", "\nPASS: phone verified Android 8 TV cleanup and selected app recovery\n");
                 finish(-1, result);
                 return;

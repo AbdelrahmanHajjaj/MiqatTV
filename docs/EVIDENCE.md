@@ -1,5 +1,18 @@
 # Validation evidence
 
+## Manual Android TV cleanup guidance
+
+An Android 17 phone emulator opened the manual review against an Android 8 TV
+emulator with unmatched firmware. A reviewed app showed its explanation before
+selection, and entries without guidance showed the unverified-effects message.
+The reviewed app started unchecked and stayed on after selection. The existing
+fixture then verified TV input protection, optional disable and restore.
+
+The pinned catalog regeneration added 31 bilingual explanations. Android
+builds and lint, the root suite (69 tests with one Windows skip) and 15 phone
+catalog checks passed. The iPhone fixture and build evidence is in the
+[development workflow](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/runs/46303689825).
+
 ## Guided Android TV cleanup — 29 November 2026
 
 The Android 17 phone emulator connected to a disposable Android 8 TV emulator

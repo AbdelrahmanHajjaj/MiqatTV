@@ -70,8 +70,9 @@ In Miqat Phone, choose **Review apps** during setup or **Do this later**. Return
 via **Your TVs → your Android TV → Manage TV apps**. If the debugging connection
 is off, re-enable it in the TV's Developer options and reconnect to the same TV.
 Miqat preselects recommendations only for an exact device and build profile.
-Open **Review other apps** for additional choices and **Package details** for
-the Android package ID. Confirm the selected apps before turning them off.
+Open **Choose apps manually** to see what each reviewed app does and what
+turning it off may affect. Unverified effects are marked, and **Package details**
+shows the Android package ID. Confirm the selected apps before turning them off.
 Miqat leaves a package enabled when it detects a TV input service or cannot
 confirm the package is clear of TV input dependencies. Keep apps your household
 uses, including casting, voice search and the firmware updater.
@@ -128,6 +129,8 @@ Review the recommendation changes before merging. Both phone builds bundle
 the catalog with its MIT notice.
 Add reviewed device and build decisions in
 [tools/clean-profiles.tsv](../tools/clean-profiles.tsv) before regenerating.
+Maintain bilingual explanations in
+[android-tv-cleanup-guidance.tsv](../shared/data/android-tv-cleanup-guidance.tsv).
 
 
 ### Device-test cleanup

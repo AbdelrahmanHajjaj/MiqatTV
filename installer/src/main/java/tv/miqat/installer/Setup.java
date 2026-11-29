@@ -55,17 +55,20 @@ final class Setup {
         return out;
     }
 
+    record Guidance(String en, String ar) {
+        String text(boolean arabic) { return arabic ? ar : en; }
+    }
+
     /** One package the cleanup may offer (a line of tools/clean-catalog.tsv). */
     static final class Bloat {
-        final String pkg, kind, note;
-        final int kept;
+        final String pkg, kind;
         final boolean suggested;
-        Bloat(String pkg, int kept, String kind, String note, boolean suggested) {
+        final Guidance guidance;
+        Bloat(String pkg, String kind, boolean suggested, Guidance guidance) {
             this.pkg = pkg;
-            this.kept = kept;
             this.kind = kind;
-            this.note = note;
             this.suggested = suggested;
+            this.guidance = guidance;
         }
     }
 
@@ -81,7 +84,16 @@ final class Setup {
         out.available = true;
         String[] lines = text.split("\\r?\\n");
         Map<String, String> profile = new HashMap<>();
+        Map<String, Guidance> guidance = new HashMap<>();
         for (String line : lines) {
+            if (line.startsWith("# guide\t")) {
+                String[] fields = line.split("\\t", -1);
+                if (fields.length == 4 && Safety.packageName(fields[1])
+                        && !fields[2].trim().isEmpty() && !fields[3].trim().isEmpty()) {
+                    guidance.putIfAbsent(fields[1], new Guidance(fields[2], fields[3]));
+                }
+                continue;
+            }
             if (!line.startsWith("# profile\t")) continue;
             String[] f = line.split("\t", -1);
             if (f.length != 6 || !firmware.equals(f[1] + "\n" + f[2] + "\n" + f[3])
@@ -99,8 +111,8 @@ final class Setup {
                 int kept = Integer.parseInt(f[2]);
                 if (count < 0 || kept < 0) continue;
                 String specificKind = count > 0 && kept == 0 ? profile.get(f[0]) : null;
-                out.apps.add(new Bloat(f[0], kept, specificKind == null ? f[3] : specificKind,
-                        f.length > 4 ? f[4] : "", specificKind != null));
+                out.apps.add(new Bloat(f[0], specificKind == null ? f[3] : specificKind,
+                        specificKind != null, guidance.get(f[0])));
             } catch (NumberFormatException ignored) {
                 // A line from a future format; skip it.
             }

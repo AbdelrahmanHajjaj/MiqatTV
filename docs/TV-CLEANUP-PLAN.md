@@ -6,7 +6,9 @@ on Android and iPhone. Keep Android 8 as the minimum.
 1. Finish setup with **Do this later** or open one review. Lead with
    recommendations for the exact firmware. Explain purpose and effects in
    English and Arabic. Keep other apps collapsed and leave them unselected.
-   With no match, leave every choice unselected and make deferring the main path.
+   With no match, leave every choice unselected and offer **Choose apps manually**
+   alongside deferring. Show reviewed app purpose and likely impact before the
+   user selects it. When an app has no reviewed explanation, state that plainly.
 2. Add **Manage TV apps** under a paired Android TV. Reuse the authorized
    debugging connection or show how to reconnect to that TV. Keep installation,
    personalization and companion pairing out of this entry.

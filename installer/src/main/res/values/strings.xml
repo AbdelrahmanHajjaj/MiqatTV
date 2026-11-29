@@ -128,12 +128,12 @@
     <string name="cleanup_later">Do this later</string>
     <string name="cleanup_done">Done</string>
     <string name="cleanup_reconnect">Connect to this TV again. Turn on its debugging connection in Developer options if needed.</string>
-    <string name="cleanup_no_profile">No recommendations for this TV software. You can leave everything on.</string>
+    <string name="cleanup_no_profile">No recommendations for this TV software. You can choose apps manually.</string>
     <string name="cleanup_no_recommendations">No installed apps are recommended for this TV right now.</string>
     <string name="cleanup_exact">Recommendations match this TV’s software. Review what each change does before you apply it.</string>
     <string name="cleanup_off_heading">Apps that are off or couldn’t be checked</string>
     <string name="cleanup_undo_last">Undo last cleanup</string>
-    <string name="cleanup_other">Review other apps</string>
+    <string name="cleanup_other">Choose apps manually</string>
     <string name="cleanup_hide_other">Hide other apps</string>
     <string name="cleanup_restore_one">Turn back on</string>
     <string name="cleanup_unknown">Couldn’t check · Refresh to verify</string>
@@ -144,8 +144,7 @@
     <string name="cleanup_impact_tracking">Reports usage or diagnostics. Turning it off can stop those reports.</string>
     <string name="cleanup_impact_ads">Supports ads or promotions. Turning it off may remove some promotions.</string>
     <string name="cleanup_impact_demo">Supports store demonstrations. Leave it on if you use demo mode.</string>
-    <string name="cleanup_impact_home">Supports the original Home screen. Turning it off may affect remote shortcuts.</string>
-    <string name="cleanup_impact_optional">Leave it on if you use this app or are unsure what it does.</string>
+    <string name="cleanup_impact_optional">Miqat hasn’t verified what turning this off affects. Leave it on if you’re unsure.</string>
     <string name="cleanup_confirm_turn_off">Turn off selected apps</string>
     <string name="cleanup_results">Cleanup results</string>
     <string name="cleanup_unchanged">No change · Review the current app status</string>
