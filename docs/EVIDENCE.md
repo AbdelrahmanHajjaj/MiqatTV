@@ -8,6 +8,14 @@ promotion service were already disabled on the live TV. Both are documented
 in the matching firmware reports and have no keep entries in the pinned
 catalog. Package disable and recovery on the live TV remain open.
 
+The generated catalog offered exactly two suggestions for the full fingerprint.
+A missing or different fingerprint and AR05 stayed manual, and AR24 retained
+its existing match. Android debug builds, phone lint and the native Android 17
+phone to Android 8 TV cleanup and recovery test passed. The root suite ran 69
+tests with one Windows skip. See the
+[iPhone development workflow](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/runs/46306779522)
+for the Apple fixture and build evidence.
+
 ## Manual Android TV cleanup guidance
 
 An Android 17 phone emulator opened the manual review against an Android 8 TV
