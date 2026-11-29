@@ -25,7 +25,7 @@ export function generatePhone() {
   const backgrounds=['plain',...read('shared/design/appearance.json').scenes],text=phoneText(read('shared/data/strings.json'));
   const choices={methods:read('shared/data/methods.json').map(x=>x.id),voices:[...voices.map(x=>x.id),'custom'],
     prayerVoices:['inherit',...voices.map(x=>x.id),'custom'],timezones:['system'],themes:read('shared/design/themes.json').filter(x=>x!=='custom'),backgrounds};
-  if(contract.version!==11||!cities.some(c=>c.id===contract.defaultCity)||!voices.some(v=>v.id===contract.defaultFajrVoice))throw Error('Invalid phone catalog version/location');
+  if(contract.version!==12||!cities.some(c=>c.id===contract.defaultCity)||!voices.some(v=>v.id===contract.defaultFajrVoice))throw Error('Invalid phone catalog version/location');
   const ids=new Set();
   for(const control of [...contract.controls,...contract.perPrayer]) {
     const id=control.id??control.suffix;
@@ -41,7 +41,7 @@ export function generatePhone() {
     } else if(control.kind!=='toggle'||!['true','false'].includes(control.default))throw Error('Invalid phone control kind: '+id);
   }
   for(const action of contract.actions??[]) {
-    if(typeof action.id!=='string'||ids.has(action.id)||!['about','audio','radio'].includes(action.section)||!text[action.label]?.en||!text[action.label]?.ar)throw Error('Invalid phone action: '+action.id);
+    if(typeof action.id!=='string'||ids.has(action.id)||!['about','audio','radio','appearance'].includes(action.section)||!text[action.label]?.en||!text[action.label]?.ar)throw Error('Invalid phone action: '+action.id);
     ids.add(action.id);
   }
   const hijriEvents=read('shared/data/hijri-events.json'),eventIds=new Set();
@@ -62,7 +62,8 @@ export function generatePhone() {
   return {contract,cities,voices,stations,backgrounds,hijriEvents,prayerVerse:read('shared/data/sacred-text.json').prayerVerse};
 }
 function phoneText(strings) {
-  return {...read('companion/strings.json'), ...Object.fromEntries(Object.entries(strings).filter(([key]) => key.startsWith('about') || key === 'jumuah'))};
+  return {...read('companion/strings.json'), ...Object.fromEntries(Object.entries(strings).filter(([key]) =>
+    key.startsWith('about') || ['jumuah', 'appearancePresets', 'customizeAppearance', 'applyAppearance', 'homeLayout'].includes(key)))};
 }
 
 export function generate(platforms = ['android','lg']) {
@@ -131,7 +132,7 @@ export function generate(platforms = ['android','lg']) {
     const gapPath = platform === 'android' ? 'platforms/android-tv/src/androidTest/assets/' : 'platforms/webos/';
     const gaps = read(gapPath + 'ui-gaps.json'), choiceGaps = read(gapPath + 'ui-choice-gaps.json');
     const unsupported = new Set(gaps.map(x=>x.id));
-    const localAppearance = id => platform === 'android' && ['appearance.advanced', 'appearance.apply', 'appearance.presets'].includes(id);
+    const localAppearance = id => ['appearance.advanced', 'appearance.apply', 'appearance.presets'].includes(id);
     // These Android features exist behind Home or a combined control, despite missing catalog shortcuts.
     if (platform === 'android') ['prayer.today','reminders.per-prayer','device.apps','tests.prayer','radio.play','radio.stop'].forEach(id=>unsupported.delete(id));
     const entries = all.map(c=>{

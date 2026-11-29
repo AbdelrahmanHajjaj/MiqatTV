@@ -110,10 +110,11 @@ Android, LG and the browser preview bind this rule and translate RTL once.
 catalog lists. Android validates its actual Row kind against it; LG renders and
 edits short choices inline, while long lists retain pickers. Explicit horizontal
 adjustments and pointer selections save immediately, with RTL translated once.
-On Android TV, Home & appearance starts with the Presets carousel. Customize
-reveals independent Theme and Background carousels. Focus highlights one card.
-Apply theme saves the previewed theme and background. Leaving the section
-discards an unapplied preview. The Home layout section saves changes immediately.
+Home & appearance on TV, phone and the web preview starts with Presets.
+Customize reveals independent Theme and Background carousels. The preview
+keeps the last chosen preset in place while either control changes. Apply theme
+saves the previewed theme and background. Leaving discards an unapplied preview.
+The Home layout section saves changes immediately.
 Declared missing options remain missing rather than becoming placeholder segments.
 
 Switches and segments use canonical design dimensions, typefaces, focus colors

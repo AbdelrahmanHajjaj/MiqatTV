@@ -86,11 +86,11 @@ body, button { font: {{font.size.body}} Alexandria, sans-serif; color: {{color.p
 .next-chip { border-color: {{color.gold-400}}; border-radius: 36px; height: 72px; min-height: 72px; margin: 0 24px; }
 .next-chip span { margin: 0 8px; }
 .next-chip [data-app-time] { display: inline-block; direction: ltr; }
-.appearance-preview { position: absolute; top: 180px; left: 584px; width: 1240px; height: 396px; }
+.appearance-preview { position: absolute; top: 142px; left: 584px; width: 1240px; height: 270px; }
 [dir=rtl] .appearance-preview { left: 96px; }
-.appearance-model { display: inline-block; width: 57%; vertical-align: middle; }
+.appearance-model { display: inline-block; width: 43%; vertical-align: middle; }
 /* WebKit 538 keeps an inline SVG's full intrinsic height when CSS height is auto. */
-.appearance-model svg { display: block; width: 100%; height: 396px; border: 2px solid {{color.lapis-700}}; border-radius: 12px; }
+.appearance-model svg { display: block; width: 100%; height: 270px; border: 2px solid {{color.lapis-700}}; border-radius: 12px; }
 .appearance-caption { display: inline-block; width: 42%; padding: 0 36px; vertical-align: middle; }
 .appearance-caption h2 { font-size: 36px; font-weight: normal; margin: 0 0 16px; }
 .swatches span { display: inline-block; width: 48px; height: 48px; border: 1px solid {{color.mist-400}}; border-radius: 24px; margin: 0 8px; }
@@ -208,7 +208,7 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 #stage[data-large-ui=true][data-quick-labels=true] .home-quick .quick-button { height: {{layout.home.quick-label-height}}; padding: 8px; margin: 0 4px; vertical-align: top; }
 #stage[data-large-ui=true][data-quick-labels=true] .home-quick .quick-button svg { float: none; display: block; margin: 0 auto 8px; }
 #stage[data-large-ui=true][data-quick-labels=true] .quick-caption { margin: 0; line-height: 1.2; text-align: center; white-space: normal; }
-.appearance-settings .settings-rows { top: 602px; height: 370px; }
+.appearance-settings .settings-rows { top: 440px; height: 552px; }
 .carousel-row { position: relative; margin-bottom: 16px; }
 .settings-rows .carousel-main { margin: 0; padding-right: 580px; }
 [dir=rtl] .settings-rows .carousel-main { padding-left: 580px; padding-right: 28px; }
@@ -387,6 +387,9 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 .carousel-card { display:table-cell;background:{{color.lapis-800}};border:1px solid {{color.line-soft}};border-radius:{{radius.row}};padding:8px;vertical-align:top;text-align:center;color:{{color.plaster-100}}; }
 .carousel-card.selected { border:3px solid {{color.gold-400}};color:{{color.gold-400}}; }
 .carousel-art { display:block;height:92px;background-size:cover;background-position:center; }
+.carousel-swatches span { display:inline-block;width:25%;height:100%; }
+.settings-rows .carousel-main, .settings-rows .carousel-main:focus { background:transparent;border-color:transparent;box-shadow:none;outline:none; }
+.carousel-main:focus .carousel-card.current { outline:3px solid {{color.plaster-100}}; }
 .carousel-choice, [dir=rtl] .carousel-choice, #stage[data-large-ui=true] .carousel-choice { position:static;display:block;width:auto;white-space:normal;line-height:1.5;font-size:22px;margin-top:8px; }
 .carousel-neighbor { display:block;font-size:22px;line-height:1.5;margin-top:8px; }
 .carousel-main:focus .carousel-choice { color:{{color.gold-400}}; }

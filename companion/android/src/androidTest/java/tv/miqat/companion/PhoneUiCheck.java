@@ -295,9 +295,9 @@ final class PhoneUiCheck {
         for(String id:new String[]{"reminders.voice","reminders.volume","reminders.length-percent"})
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing default audio control "+id);
         a.phoneUi.open("appearance");
+        a.body.findViewWithTag("phone.appearance.advanced").performClick();
         for(JSONObject control:a.phoneUi.data.controls.values()) if(control.optString("section").equals("appearance")) {
             String id=control.optString("id");
-            if(id.equals("appearance.theme")||id.equals("appearance.background"))a.body.findViewWithTag("appearance.tab."+id).performClick();
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing appearance control "+id);
         }
         for(String prayer:new String[]{"fajr","dhuhr","asr","maghrib","isha"}) {

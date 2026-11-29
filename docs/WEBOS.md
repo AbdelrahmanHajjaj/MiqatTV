@@ -142,11 +142,12 @@ remote or revoke access. The listener runs while the app is in the foreground.
 
 ## Appearance
 
-Choose a preset or customize its background and palette in **Appearance**.
-Changes save immediately. The Miqat preset restores the Signature background.
+Choose a preset, or open **Customize** to preview a theme and background
+independently. **Apply theme** saves the preview. The Miqat preset previews the
+Signature background.
 LG includes six illustrated landscapes. If a preset's procedural background
 is unavailable on LG, it uses a plain fill.
 
-Adjust **Home mihrab fill opacity** from 50% to 100% in steps of 5%. A preset
-change restores 85%. The setting controls the panel fill. Text and outlines
+Adjust **Home mihrab fill opacity** from 50% to 100% in steps of 5%. It saves
+immediately and controls the panel fill. Text and outlines
 stay opaque. [Themes and backgrounds](THEMES.md)

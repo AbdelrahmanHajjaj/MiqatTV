@@ -96,10 +96,14 @@ feedbackQr.make();
   .settings .about-demo-qr svg { display:block; width:100%; background:white; }
   .settings .about-demo-body button:disabled { color:var(--color-mist-400); font:inherit; text-align:start; }
   .settings .rows.scrolling:not(.appearance) { top:calc(var(--layout-settings-rows-top) - var(--layout-settings-scroll-padding));height:calc(100% - var(--layout-settings-rows-top) - var(--space-safe-block)); }
-  .settings .slide { width: var(--layout-settings-carousel-width); height: var(--layout-settings-carousel-height); padding: 0 12px; display: grid; place-items: center; overflow: hidden; white-space: nowrap; font-size: var(--font-size-label); opacity: .65; }
-  .settings .slide.home-choice { width:var(--layout-settings-home-arrow-width); }
-  .settings .slide.home-choice.on { width:var(--layout-settings-home-choice-width); }
-  .settings .slide.on { border-radius: 26px; background: var(--color-lapis-700); color: var(--color-plaster-100); opacity: 1; }
+  .settings .srow[data-kind=carousel] { height:auto; flex-direction:column; align-items:stretch; gap:12px; padding-block:16px; }
+  .settings .srow[data-kind=carousel]:focus { background:transparent;outline:none;box-shadow:none;transform:none;color:var(--color-plaster-100); }
+  .settings .srow[data-kind=carousel] .ctl { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px; }
+  .settings .slide { display:grid;gap:8px;padding:8px;border-radius:var(--radius-row);background:var(--color-lapis-800);font-size:var(--font-size-label);text-align:center; }
+  .settings .slide.on { box-shadow:inset 0 0 0 3px var(--color-gold-400); }
+  .settings .srow:focus .slide.current { outline:4px solid var(--color-plaster-100);outline-offset:-4px; }
+  .settings [data-appearance-art] { height:92px;background:var(--scene-image) center/cover var(--color-lapis-900); }
+  .settings [data-appearance-art=theme] { background:linear-gradient(90deg,var(--color-lapis-900) 25%,var(--color-lapis-800) 25% 50%,var(--color-gold-400) 50% 75%,var(--color-plaster-100) 75%); }
 
   .settings .appearance-preview { position: absolute; inset-inline-start: var(--layout-settings-content-start); top: var(--layout-settings-rows-top); width: var(--layout-settings-row-width); height: var(--layout-settings-preview-height); display: flex; align-items: center; gap: calc(var(--layout-settings-row-width) - var(--layout-settings-preview-width) - var(--layout-settings-appearance-caption-width)); }
   .settings .appearance-preview[hidden] { display: none; }

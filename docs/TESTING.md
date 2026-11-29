@@ -223,7 +223,7 @@ The runner/toolchain is recorded in [GitHub's macOS 15 ARM64 image](https://gith
 
 
 Phone journey: `-e suite phone-journey` exercises fresh/resumable first use,
-immediate appearance persistence, a temporary native AppWidgetHost bind/update and the
+appearance previews and Apply, a temporary native AppWidgetHost bind/update and the
 common TV platform/preparation/source flow, plus rejecting a late cancelled job.
 The widget fixture requires API 29+ and releases its test-owned host and scoped
 shell binding permission in finally. No physical TV or public release is used.

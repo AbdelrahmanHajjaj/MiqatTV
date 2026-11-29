@@ -313,7 +313,8 @@ const server = http.createServer((req, res) => {
         assert.equal(await page.locator('[data-action=volume] strong').innerText(),lang === 'ar' ? '٤٠%' : '40%', 'reload reads the actual value');
         await page.locator('[data-action=section][data-value=appearance]').click();
         await page.evaluate(() => { const state=JSON.parse(localStorage.getItem('fixture')); state.prefs.homeLayout='compact'; localStorage.setItem('fixture',JSON.stringify(state)); });
-        await page.locator('[data-action=carousel-step][data-value="theme:1"]').click();
+        await page.locator('[data-action=carousel-step][data-value="preset:1"]').click();
+        await page.locator('[data-action=appearance-apply]').click();
         await page.locator('[data-action=reload-settings]').waitFor();
         assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs.theme),'mihrab','a conflicting theme edit preserves the current appearance group');
         await page.locator('[data-action=reload-settings]').click(); await page.locator('[data-action=reload-settings]').waitFor({state:'detached'});
@@ -341,9 +342,12 @@ const server = http.createServer((req, res) => {
         assert.equal(await page.locator('.card-metadata .city-name').count(),1,'city and date share card metadata');
         if(capture)await page.screenshot({path:path.join(shots,'aligned-home-'+lang+'.png')});
         await page.locator('[data-action=settings]').click();await page.locator('[data-action=section][data-value=appearance]').click();
+        assert.equal(await page.locator('[data-ui="appearance.theme"]').count(),0,'Customize starts folded');
+        assert.equal(await page.locator('[data-ui="appearance.presets"] .carousel-card').count(),3);
+        await page.locator('[data-action=appearance-customize]').click();
         assert.equal(JSON.parse(await page.locator('[data-ui="appearance.theme"]').getAttribute('data-ui-values'))[0],'mihrab');
         assert.equal(JSON.parse(await page.locator('[data-ui="appearance.background"]').getAttribute('data-ui-values'))[0],'miqat_signature');
-        assert.equal(await page.locator('[data-action=apply-appearance],[data-action=cancel-appearance]').count(),0);
+        assert.equal(await page.locator('[data-action=appearance-apply]').count(),1);
         assert.equal(await page.locator('[data-action=homeLayout] .segment').count(),3,'short choices are segmented');
         assert.equal(await page.locator('[data-action=prayerMode] .segment').count(),5);
         await page.locator('[data-action=prayerMode]').focus();await page.keyboard.press(lang==='ar'?'ArrowLeft':'ArrowRight');
@@ -639,6 +643,7 @@ const server = http.createServer((req, res) => {
       }
       for (const section of ['prayer', 'reminders', 'radio', 'display', 'appearance', 'device', 'tests']) {
         await page.locator('[data-action=section][data-value=' + section + ']').click();
+        if(section === 'appearance') await page.locator('[data-action=appearance-customize]').click();
         await collect(section);
       }
       await pairingControls(async()=>{
@@ -649,6 +654,7 @@ const server = http.createServer((req, res) => {
         }
       });
       await page.locator('[data-action=section][data-value=appearance]').click();
+      await page.locator('[data-action=appearance-customize]').click();
       const countdown = page.locator('[data-action=homeLayout]');
       const rtl = await page.locator('html').getAttribute('dir') === 'rtl';
       await countdown.focus();
@@ -1091,32 +1097,37 @@ const server = http.createServer((req, res) => {
     await page.locator('[data-action=section][data-value=appearance]').click();
     await page.waitForSelector('#notice', {state: 'hidden'});
     assert.equal(await page.locator('.appearance-preview svg').count(), 1);
-    assert.equal((await page.locator('.appearance-preview svg').boundingBox()).height, 396, 'larger preview stays within the reserved panel');
-    const carousel = key => page.locator(['theme','background'].includes(key) ? '[data-action=carousel][data-value=' + key + ']' : '[data-action=' + key + ']');
+    assert.equal((await page.locator('.appearance-preview svg').boundingBox()).height, 270, 'preview leaves room for the first settings controls');
+    const carousel = key => page.locator(['theme','background','preset'].includes(key) ? '[data-action=carousel][data-value=' + key + ']' : '[data-action=' + key + ']');
+    const currentCard = key => carousel(key).locator('.carousel-card.current');
+    await page.locator('[data-action=appearance-customize]').click();
     await carousel('theme').focus();
     for (let i = 0; i < 19; i++) await page.keyboard.press('ArrowRight');
-    assert.equal(await carousel('theme').locator('.carousel-choice').innerText(), 'Mosaic', 'remote reaches all 20 themes inline');
+    assert.equal(await currentCard('theme').getAttribute('data-card'), 'mosaic', 'remote reaches all 20 themes inline');
+    assert.equal(await currentCard('preset').getAttribute('data-card'), 'mihrab', 'Theme keeps Presets in place');
     assert.match(await page.locator('.appearance-preview').innerText(), /Mosaic/);
     await page.keyboard.press('ArrowRight');
-    assert.equal(await carousel('theme').locator('.carousel-choice').innerText(), 'Mosaic', 'carousel clamps at the end');
-    assert.equal(await page.locator('#theme-style').getAttribute('href'), 'theme-mosaic.css', 'theme saves immediately and styles the whole page');
+    assert.equal(await currentCard('theme').getAttribute('data-card'), 'mosaic', 'carousel clamps at the end');
+    assert.equal(await page.locator('#theme-style').getAttribute('href'), 'style.css', 'preview does not recolour Settings');
+    await page.locator('[data-action=appearance-apply]').click();
+    await page.waitForFunction(() => document.querySelector('#theme-style').getAttribute('href') === 'theme-mosaic.css');
+    await carousel('theme').focus();
     if(capture)await page.screenshot({path: path.join(shots, 'themes-en.png')});
     await page.keyboard.press('ArrowDown');
     assert.equal(await page.locator(':focus').getAttribute('data-value'), 'background', 'Down moves between carousel rows');
     await page.keyboard.press('Escape');
-    assert.equal(await carousel('theme').locator('.carousel-choice').innerText(), 'Mosaic', 'Back retains the selected theme');
+    assert.equal(await currentCard('theme').getAttribute('data-card'), 'mosaic', 'Back retains the applied theme');
     await carousel('theme').focus(); for(let i=0;i<19;i++) await page.keyboard.press('ArrowLeft');
     await page.locator('[data-action=carousel-step][data-value="theme:1"]').click();
-    assert.notEqual(await carousel('theme').locator('.carousel-choice').innerText(), 'Miqat', 'pointer arrow updates the preview inline');
+    assert.notEqual(await currentCard('theme').getAttribute('data-card'), 'mihrab', 'pointer arrow updates the preview inline');
     await page.locator('[data-action=reset-layout]').click();
-    assert.equal(await carousel('theme').locator('.carousel-choice').innerText(), await page.evaluate(()=>window.MiqatData.strings.themeNames.en[1]));
-    await carousel('theme').focus(); await page.keyboard.press('ArrowLeft');
+    assert.equal(await currentCard('theme').getAttribute('data-card'), 'aurora');
     const backgroundBeforePreset = await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs.background);
     const forestIndex = await page.evaluate(() => window.MiqatData.themes.indexOf('forest'));
-    await carousel('theme').focus();
+    await carousel('preset').focus();
     for (let i = 0; i < forestIndex; i++) await page.keyboard.press('ArrowRight');
     assert.match(await page.locator('.appearance-model svg').evaluate(el => getComputedStyle(el).backgroundImage), /backgrounds\/tea_hills.jpg/, 'scenic theme chooses its paired landscape in the draft');
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs.background), 'tea_hills', 'theme selection saves its paired background');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs.background), backgroundBeforePreset, 'preset browsing leaves the saved background alone');
     await carousel('background').focus();
     for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
@@ -1143,8 +1154,8 @@ const server = http.createServer((req, res) => {
     for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
     await carousel('theme').focus();
     if(capture)await page.screenshot({path: path.join(shots, 'appearance-en.png')});
+    await page.locator('[data-action=appearance-apply]').click();
     await page.waitForFunction(() => document.getElementById('theme-style').getAttribute('href') === 'theme-forest.css');
-    assert.match(await page.locator('.settings-page').evaluate(el => getComputedStyle(el).backgroundImage), /eight_point_stars/, 'the whole appearance page previews its saved background');
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs.prayerMode), 'both');
     await page.waitForSelector('[data-action=home]');
     await page.locator('[data-action=home]').click();
@@ -1186,11 +1197,12 @@ const server = http.createServer((req, res) => {
     await inputRestored();
     assert.equal(await page.locator(':focus').getAttribute('data-action'), 'test-adhan');
     await page.locator('[data-action=section][data-value=appearance]').click();
+    await page.locator('[data-action=appearance-customize]').click();
     await carousel('theme').focus();
     await page.keyboard.press('ArrowLeft');
-    const rtlTheme = await carousel('theme').locator('.carousel-choice').innerText();
+    const rtlTheme = await currentCard('theme').getAttribute('data-card');
     await page.keyboard.press('ArrowRight');
-    assert.notEqual(await carousel('theme').locator('.carousel-choice').innerText(), rtlTheme, 'Arabic carousel arrows follow RTL');
+    assert.notEqual(await currentCard('theme').getAttribute('data-card'), rtlTheme, 'Arabic carousel arrows follow RTL');
     if(capture)await page.screenshot({path: path.join(shots, 'themes-ar.png')});
     await page.keyboard.press('Escape');
     await page.locator('[data-action=section][data-value=display]').click();
@@ -1684,7 +1696,7 @@ const server = http.createServer((req, res) => {
       await opacity.focus();await page.keyboard.press('Enter');for(let i=0;i<20;i++)await page.keyboard.press(next);await page.keyboard.press('Enter');
       assert.equal(await alpha(),'1','100% is fully solid');
       assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('fixture')).prefs.mihrabOpacity),100,'no Apply is needed');
-      assert.equal(await page.locator('[data-action=apply-appearance],[data-action=cancel-appearance]').count(),0,'immediate appearance has no Apply or Cancel');
+      assert.equal(await page.locator('[data-action=appearance-apply]').count(),1,'theme Apply remains separate from saved opacity');
       await opacity.focus();await page.keyboard.press('Enter');for(let i=0;i<20;i++)await page.keyboard.press(previous);await page.keyboard.press('Enter');
       assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('fixture')).prefs.mihrabOpacity),50);
       await page.locator('[data-action=home]').click();assert.equal(await page.locator('.arch-shape .outer').evaluate(el=>getComputedStyle(el).fillOpacity),'0.5');

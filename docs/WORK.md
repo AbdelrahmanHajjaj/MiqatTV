@@ -8,7 +8,8 @@ remote. Android cleanup reviews each category and points to the TV's uninstall
 confirmation for eligible apps. Finish the PR checks before preparing a release.
 
 Home & appearance starts with a Presets carousel and a Customize foldout for
-Theme and Background. Apply theme sits above the Home layout section. Afnon has
+Theme and Background. Apply theme sits above the Home layout section. The shared
+appearance flow is the parity target for LG, both phone apps and the web preview. Afnon has
 been removed and Miqat is the default launcher on the tested Android TV.
 
 A third-party tester will validate LG hardware after an update is released.
