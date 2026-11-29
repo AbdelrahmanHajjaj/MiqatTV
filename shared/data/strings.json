@@ -1056,8 +1056,8 @@
     "en": "Scheduled alerts"
   },
   "appVolume": {
-    "ar": "مستوى صوت التطبيق",
-    "en": "App audio level"
+    "ar": "مستوى صوت الأذان",
+    "en": "Adhan volume"
   },
   "perPrayerAdhan": {
     "ar": "أذان كل صلاة",

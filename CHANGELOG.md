@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Android TV adds Adhan volume in Settings → Reminders & adhan. Use the remote or Miqat Phone to adjust it in 5% steps.
+
 - Choose what to copy to each paired TV in Sync settings. Sync supports prayer settings, Adhan options, appearance, language, display and radio where available. Android TV can also receive the selected custom general and Fajr Adhan recordings.
 
 - Re-running Android TV setup keeps custom prayer calculations and favourites when those choices are unchanged.

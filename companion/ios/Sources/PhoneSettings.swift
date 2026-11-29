@@ -160,7 +160,7 @@ struct PhoneAppearanceEditor: View {
                     PhoneBackdrop(ground: PhoneAppearance.color(PhoneAppearance.catalog.themes[id]?.colors["lapis-900"]) ?? ground,
                                   scene: presetBackground(id), shade: 0, portrait: false, maxPixelSize: 240)
                 }
-                DisclosureGroup(preferences.text("customizeAppearance"), isExpanded: $advanced) {
+                DisclosureGroup(preferences.text(PhoneData.actionLabels["appearance.advanced"]!), isExpanded: $advanced) {
                     Text(preferences.text("phone_theme")).font(.headline)
                     rail("theme", selected: current.theme, anchor: current.theme, ids: PhoneAppearance.catalog.themeOrder,
                          name: { PhoneAppearance.themeName($0, preferences: preferences) },
@@ -179,7 +179,7 @@ struct PhoneAppearanceEditor: View {
                         PhoneBackdrop(ground: ground, scene: id, shade: 0, portrait: false, maxPixelSize: 240)
                     }
                 }.accessibilityIdentifier("appearance.customize")
-                Button(preferences.text("applyAppearance")) {
+                Button(preferences.text(PhoneData.actionLabels["appearance.apply"]!)) {
                     preferences = preview
                     draft = nil
                 }.accessibilityIdentifier("appearance.apply").disabled(draft == nil)

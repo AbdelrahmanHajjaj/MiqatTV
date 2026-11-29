@@ -378,11 +378,11 @@ final class TvSettingsUi {
                 label.setCompoundDrawablePadding(a.views.dp(10));
             }
             top.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
-            if (!c.optBoolean("available")) {
+            String value = values().get(id);
+            if (!c.optBoolean("available") || value == null) {
                 row.addView(a.views.text(a.t("unavailable"), 12, a.muted));
                 continue;
             }
-            String value = values().get(id);
             if (kind.equals("toggle")) {
                 Switch toggle = new Switch(a);
                 toggle.setMinHeight(a.views.dp(48));

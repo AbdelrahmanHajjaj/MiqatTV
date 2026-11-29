@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { validateCatalog, validateMethods, validateStations, validateVoices, validateThemes } from './catalogs.mjs';
 import { validateStrings, validateFormatText, validateSacredText } from './strings.mjs';
 import { validateIcons, validatePrayerIcons, validateAppearance } from './design.mjs';
-import { validateUiContract } from './ui-contract.mjs';
+import { resolvePhoneUi, validateUiContract } from './ui-contract.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const json = path => JSON.parse(readFileSync(resolve(root, path), 'utf8'));
@@ -15,7 +15,9 @@ export function validateShared() {
   validateStations(json('shared/data/stations.json'));
   validateVoices(json('shared/data/voices.json'));
   validateStrings(json('shared/data/strings.json'));
-  validateUiContract(json('shared/data/ui-contract.json'), json('shared/data/strings.json'));
+  const ui = json('shared/data/ui-contract.json');
+  validateUiContract(ui, json('shared/data/strings.json'));
+  resolvePhoneUi(ui, json('shared/data/phone-ui-contract.json'));
   validateFormatText(json('shared/data/format-text.json'));
   validateSacredText(json('shared/data/sacred-text.json'));
   validateThemes(json('shared/design/themes.json'));

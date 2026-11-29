@@ -14,6 +14,7 @@ class UiControl(
     val save: String,
     val range: String,
     internal val options: Array<String>,
+    internal val bounds: IntArray = intArrayOf(),
 )
 
 @JsExport
@@ -38,14 +39,14 @@ object UiContract {
         return control
     }
 
-    fun minimum(id: String): Int = when (bind(id, "number").range) {
+    fun minimum(id: String): Int = bind(id, "number").bounds.firstOrNull() ?: when (control(id).range) {
         "mihrab-opacity" -> MIHRAB_OPACITY_MIN
         "ui-scale" -> UiScale.MIN_PERCENT
         "percent", "bearing" -> 0
         else -> -maximum(id)
     }
 
-    fun maximum(id: String): Int = when (bind(id, "number").range) {
+    fun maximum(id: String): Int = bind(id, "number").bounds.getOrNull(1) ?: when (control(id).range) {
         "mihrab-opacity" -> MIHRAB_OPACITY_MAX
         "ui-scale" -> UiScale.MAX_PERCENT
         "prayer-offset" -> PrayerRules.MAX_OFFSET_MINUTES
@@ -58,11 +59,11 @@ object UiContract {
     fun numberEditor(id: String): String = if (bind(id, "number").range == "bearing") "bearing" else "inline"
 
     fun numberStep(id: String): Int {
-        bind(id, "number")
+        bind(id, "number").bounds.getOrNull(2)?.let { return it }
         return when (id) {
             "appearance.mihrab-opacity" -> MIHRAB_OPACITY_STEP
             "display.size" -> UiScale.STEP_PERCENT
-            "reminders.volume", "prayer.facing" -> 5
+            "prayer.facing" -> 5
             else -> 1
         }
     }
@@ -72,8 +73,8 @@ object UiContract {
         val high = maximum(id)
         require(value.isFinite() && value % 1.0 == 0.0) { "Invalid numeric draft: $id" }
         require(direction == -1.0 || direction == 0.0 || direction == 1.0) { "Invalid numeric direction: $id" }
-        val current = value.coerceIn(low.toDouble(), high.toDouble()).toInt()
-        val next = (current + direction.toInt() * numberStep(id)).coerceIn(low, high)
+        val current = value.coerceIn(low.toDouble(), high.toDouble())
+        val next = (current + direction * numberStep(id)).coerceIn(low.toDouble(), high.toDouble()).toInt()
         return if (id == "display.size") UiScale.percent(next.toDouble()) else next
     }
 

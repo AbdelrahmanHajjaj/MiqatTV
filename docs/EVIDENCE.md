@@ -1,5 +1,19 @@
 # Validation evidence
 
+## Shared UI and Adhan volume
+
+Canonical catalog and phone projection checks pass, including rejection of a
+missing phone binding or an override of shared numeric metadata. The shared JVM
+and ES5 checks pass. Android TV and phone debug and test APKs compile and lint,
+and the TV APK passes its size budget. LG's service and bilingual browser mocks
+pass, including the volume label and 5% steps. The site tests and static build
+pass. Repository regressions report 66 tests with one Bash-only skip on Windows.
+The iPhone resource staging check confirms the shared numeric editor and
+appearance actions.
+
+The Android TV UI and paired-phone volume regressions compiled. Their native
+execution, physical TV audio and the iPhone build and runtime remain pending.
+
 ## Configurable phone-to-TV sync
 
 The portable regressions cover updating the city without resetting the TV's

@@ -24,9 +24,11 @@ on WebKit 538.2 / Node 0.10.25. Build tools use JDK 17 and Node 24.
 Keep Arabic/English, RTL/LTR, joined Arabic, focus and clipping correct at supported
 sizes. Ordinary numbers edit inline with shared immediate-save semantics. Use the
 shared choice policy and design tokens. Declare missing platform capabilities.
-Keep touch and remote journeys appropriate to their shells. Phone-only controls
-belong in shared/data/phone-ui-contract.json; common TV controls remain in
-shared/data/ui-contract.json. The phone's TV companion mode is part of this repository.
+Register new shared controls in shared/data/ui-contract.json with `shared: true`.
+Keep labels, value rules and save behavior in that definition. Each shell binds
+the control or records why its capability is disabled. The phone profile in
+shared/data/phone-ui-contract.json supplies placement and defaults for the
+standalone phone apps. Keep touch and remote journeys appropriate to their shells.
 
 Preserve exact religious text and complete adhan wording. Cite surah/ayah and a
 verified source when changing Quranic text. Calculation changes need a dated

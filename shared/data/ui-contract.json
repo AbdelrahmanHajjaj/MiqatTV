@@ -136,7 +136,9 @@
     "kind": "number",
     "label": "appVolume",
     "save": "immediate",
-    "range": "percent"
+    "range": "percent",
+    "bounds": [0, 100, 5],
+    "shared": true
   },
   {
     "id": "reminders.close",
@@ -450,14 +452,16 @@
     "section": "appearance",
     "kind": "action",
     "label": "customizeAppearance",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "appearance.apply",
     "section": "appearance",
     "kind": "action",
     "label": "applyAppearance",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "appearance.home",

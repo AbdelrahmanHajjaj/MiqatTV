@@ -26,14 +26,22 @@ export function validateUiContract(controls, strings) {
   if (!Array.isArray(controls) || !controls.length) throw new Error('Missing UI contract');
   const ids = new Set();
   for (const control of controls) {
-    const {id, section, kind, label, save, range, choices} = control || {};
+    const {id, section, kind, label, save, range, choices, bounds, shared, ...extra} = control || {};
     const [key, index] = typeof label === 'string' ? label.split(':') : [];
     const text = strings[key];
     if (typeof id !== 'string' || !/^[a-z]+(?:\.[a-z][a-z0-9-]*)+$/.test(id) || ids.has(id) ||
         !sections.includes(section) || !kinds.includes(kind) ||
         !['immediate', 'action', 'apply'].includes(save) || (kind === 'action') !== (save === 'action') ||
         (save === 'apply' && kind !== 'choice') ||
-        (kind === 'number' ? !['prayer-offset', 'hijri-offset', 'percent', 'bearing', 'ui-scale', 'mihrab-opacity'].includes(range) : range !== undefined) ||
+        (kind === 'number' ? bounds === undefined
+          ? !['prayer-offset', 'hijri-offset', 'percent', 'bearing', 'ui-scale', 'mihrab-opacity'].includes(range)
+          : (range !== undefined && range !== 'percent') || !Array.isArray(bounds) || bounds.length !== 3 ||
+            !bounds.every(value => Number.isInteger(value) && Math.abs(value) <= 2147483647) ||
+            bounds[0] >= bounds[1] || bounds[1] - bounds[0] > 2147483647 || bounds[2] <= 0 ||
+            (bounds[1] - bounds[0]) % bounds[2] !== 0
+          : range !== undefined || bounds !== undefined) ||
+        shared !== undefined && shared !== true ||
+        shared === true && (index !== undefined || kind === 'number' && bounds === undefined) ||
         (kind === 'choice' ? !uiChoices(control).length ||
           uiChoices(control).some(value => typeof value !== 'string' || !/^-?[a-zA-Z0-9_][a-zA-Z0-9_-]*$/.test(value)) ||
           new Set(uiChoices(control)).size !== uiChoices(control).length : choices !== undefined) ||
@@ -41,12 +49,45 @@ export function validateUiContract(controls, strings) {
         !text || !['ar', 'en'].every(lang => index === undefined
           ? typeof text[lang] === 'string' && !/[{}]/.test(text[lang])
           : /^[0-5]$/.test(index) && Array.isArray(text[lang]) && typeof text[lang][Number(index)] === 'string') ||
-        Object.keys(control).sort().join(',') !== (kind === 'number' ? 'id,kind,label,range,save,section'
-          : kind === 'choice' ? 'choices,id,kind,label,save,section' : 'id,kind,label,save,section')) {
+        Object.keys(extra).length) {
       throw new Error('Invalid UI control: ' + id);
     }
     ids.add(id);
   }
+}
+
+export function resolvePhoneUi(controls, phone) {
+  const shared = controls.filter(control => control.shared);
+  if (!Array.isArray(phone.shared) || phone.shared.some(binding => !binding || typeof binding.id !== 'string'))
+    throw new Error('Missing or invalid phone shared UI bindings');
+  const gaps = phone.shared.filter(binding => binding.state !== undefined);
+  validateUiGaps(gaps, shared);
+  const bindings = new Map(phone.shared.map(binding => [binding.id, binding]));
+  if (bindings.size !== phone.shared.length || bindings.size !== shared.length ||
+      shared.some(control => !bindings.has(control.id))) throw new Error('Shared UI requires one phone binding or disabled declaration per ID');
+  const {controls: localControls, actions: localActions, shared: platformBindings, ...settings} = phone;
+  const result = {...settings, controls: [...localControls], actions: [...localActions]};
+  if ([...localControls, ...localActions].some(control => bindings.has(control.id)))
+    throw new Error('A local phone definition shadows a shared UI control');
+  for (const {id, kind, label, save, choices, bounds} of shared) {
+    const binding = bindings.get(id);
+    if (binding.state) continue;
+    if (Object.keys(binding).some(key => !['id', 'section', 'default', 'since'].includes(key)) ||
+        typeof binding.section !== 'string' || !binding.section ||
+        (kind === 'action' ? binding.default !== undefined || binding.since !== undefined : typeof binding.default !== 'string'))
+      throw new Error('Invalid phone shared UI binding: ' + id);
+    const control = {...binding, label};
+    if (kind === 'action') {
+      result.actions.push(control);
+      continue;
+    }
+    control.kind = kind;
+    if (save === 'apply') control.save = save;
+    if (kind === 'choice') control.choices = uiChoices({choices});
+    if (kind === 'number') [control.minimum, control.maximum, control.step] = bounds;
+    result.controls.push(control);
+  }
+  return result;
 }
 
 export function validateUiGaps(gaps, controls) {
@@ -77,7 +118,8 @@ export function renderUiCatalog(controls) {
   return '// Generated from shared/data/ui-contract.json and its canonical catalogs by tools/ui-contract.mjs. Do not edit.\n' +
     'package tv.miqat.core\n\ninternal object UiCatalog {\n    val controls = arrayOf(\n' +
     controls.map(c => '        UiControl(' + [c.id, c.section, c.kind, c.label, c.save, c.range || ''].map(value => JSON.stringify(value)).join(', ') +
-      ', ' + (c.kind === 'choice' ? 'arrayOf(' + uiChoices(c).map(value => JSON.stringify(value)).join(', ') + ')' : 'emptyArray()') + '),').join('\n') +
+      ', ' + (c.kind === 'choice' ? 'arrayOf(' + uiChoices(c).map(value => JSON.stringify(value)).join(', ') + ')' : 'emptyArray()') +
+      (c.bounds ? ', intArrayOf(' + c.bounds.join(', ') + ')' : '') + '),').join('\n') +
     '\n    )\n}\n';
 }
 

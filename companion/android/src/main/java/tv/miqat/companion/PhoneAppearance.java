@@ -151,7 +151,7 @@ final class PhoneAppearance {
         rail(parent, "appearance.preset", current.getPreset(),
                 current.matchesPreset(presetBackground(current.getPreset())), false, preview,
                 id -> stage(current.pickPreset(id, presetBackground(id))));
-        Button customize = a.views.button(parent, a.t("customizeAppearance") + (advanced ? "  −" : "  +"),
+        Button customize = a.views.button(parent, a.t(a.phoneUi.data.actionLabel("appearance.advanced")) + (advanced ? "  −" : "  +"),
                 () -> { advanced = !advanced; a.render(); });
         customize.setTag("phone.appearance.advanced");
         if (advanced) {
@@ -162,7 +162,7 @@ final class PhoneAppearance {
             rail(parent, "appearance.background", current.getBackground(), true, false, preview,
                     id -> stage(current.pickBackground(id)));
         }
-        Button apply = a.views.button(parent, a.t("applyAppearance"), () -> {
+        Button apply = a.views.button(parent, a.t(a.phoneUi.data.actionLabel("appearance.apply")), () -> {
             if (draft == null) return;
             AppearanceDraft selected = draft;
             draft = null;

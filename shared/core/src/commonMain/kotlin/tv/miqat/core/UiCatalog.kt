@@ -19,7 +19,7 @@ internal object UiCatalog {
         UiControl("reminders.announce", "reminders", "toggle", "announceRow", "immediate", "", emptyArray()),
         UiControl("reminders.voice", "reminders", "choice", "voiceRow", "immediate", "", arrayOf("almalki", "alarkani", "chebae_fajr", "alhamathani", "alzahrani", "deghreri", "alqatami", "khatba", "menshawy", "refaat", "abdulbasit", "nuyne", "makkah")),
         UiControl("reminders.fajr-voice", "reminders", "choice", "fajrVoiceRow", "immediate", "", arrayOf("almalki", "alarkani", "chebae_fajr", "alhamathani", "alzahrani", "deghreri", "alqatami", "khatba", "menshawy", "refaat", "abdulbasit", "nuyne", "makkah")),
-        UiControl("reminders.volume", "reminders", "number", "appVolume", "immediate", "percent", emptyArray()),
+        UiControl("reminders.volume", "reminders", "number", "appVolume", "immediate", "percent", emptyArray(), intArrayOf(0, 100, 5)),
         UiControl("reminders.close", "reminders", "choice", "callCloseRow", "immediate", "", arrayOf("0", "1", "5", "10")),
         UiControl("reminders.per-prayer", "reminders", "action", "perPrayerAdhan", "action", "", emptyArray()),
         UiControl("tests.open", "reminders", "action", "testPrayerAlerts", "action", "", emptyArray()),

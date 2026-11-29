@@ -2,6 +2,11 @@
   "version": 12,
   "defaultCity": "cairo",
   "defaultFajrVoice": "chebae_fajr",
+  "shared": [
+    {"id":"reminders.volume","section":"audio","default":"70"},
+    {"id":"appearance.advanced","section":"appearance"},
+    {"id":"appearance.apply","section":"appearance"}
+  ],
   "actions": [
     {"id":"about.open","section":"about","label":"aboutMiqat"},
     {"id":"about.github","section":"about","label":"aboutGithub"},
@@ -11,8 +16,6 @@
     {"id":"playback.controls","section":"audio","label":"phone_adhan_controls"},
     {"id":"tests.phone-adhan","section":"audio","label":"phone_test_adhan"},
     {"id":"tests.phone-notification","section":"audio","label":"phone_test_notification"},
-    {"id":"appearance.advanced","section":"appearance","label":"customizeAppearance"},
-    {"id":"appearance.apply","section":"appearance","label":"applyAppearance"},
     {"id":"tests.phone-cancel","section":"audio","label":"phone_test_cancel"},
     {"id":"radio.station","section":"radio","label":"phone_radio_station","choices":"stations"},
     {"id":"radio.play","section":"radio","label":"phone_resume"},
@@ -43,7 +46,6 @@
     {"id":"reminders.full-screen","section":"audio","kind":"toggle","label":"phone_full_screen","default":"false","since":3},
     {"id":"reminders.volume-keys","section":"audio","kind":"toggle","label":"phone_volume_keys","default":"false","since":3},
     {"id":"reminders.voice","section":"audio","kind":"choice","label":"phone_voice","choices":"voices","default":"almalki"},
-    {"id":"reminders.volume","section":"audio","kind":"number","label":"phone_volume","minimum":0,"maximum":100,"step":5,"default":"70"},
     {"id":"reminders.duration","section":"audio","kind":"number","label":"phone_duration","minimum":0,"maximum":600,"step":30,"default":"0"},
     {"id":"display.digits","section":"appearance","kind":"choice","label":"phone_digits","choices":["auto","western","eastern"],"default":"auto"},
     {"id":"display.clock","section":"appearance","kind":"choice","label":"phone_clock","choices":["12","24"],"default":"12"},
@@ -69,7 +71,7 @@
     {"suffix":"after","kind":"number","label":"phone_after","minimum":0,"maximum":60,"step":1,"default":"0"},
     {"suffix":"vibrate","kind":"toggle","label":"phone_vibrate","default":"false"},
     {"suffix":"default-audio","kind":"toggle","label":"phone_default_audio","default":"true","since":2},
-    {"suffix":"volume","kind":"number","label":"phone_volume","minimum":0,"maximum":100,"step":5,"default":"70","since":2},
+    {"suffix":"volume","kind":"number","label":"appVolume","minimum":0,"maximum":100,"step":5,"default":"70","since":2},
     {"suffix":"duration","kind":"number","label":"phone_duration","minimum":0,"maximum":600,"step":30,"default":"0","since":2},
     {"suffix":"weekdays","kind":"number","editor":"weekdays","label":"phone_weekdays","minimum":0,"maximum":127,"step":1,"default":"127","since":2},
     {"suffix":"enabled","kind":"toggle","label":"phone_prayer_enabled","default":"true","since":4},

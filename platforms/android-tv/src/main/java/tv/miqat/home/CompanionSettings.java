@@ -38,7 +38,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
             "radio.station","station","display.language","locale","display.digits","digits","display.clock","clock","display.bar-mode","dock_mode",
             "display.bar-position","dock_position","appearance.favourites","home_layout","appearance.theme","theme","appearance.background","background",
             "appearance.custom-theme","theme_json","device.redirects","redirects");
-        map(numbers,"prayer.hijri","hijri_offset","prayer.facing","facing","reminders.before","remind","reminders.close","call_close",
+        map(numbers,"prayer.hijri","hijri_offset","prayer.facing","facing","reminders.before","remind","reminders.close","call_close","reminders.volume",Prefs.ADHAN_VOLUME,
             "radio.screen-off","radio_dark","display.size","ui_scale","appearance.mihrab-opacity","mihrab_opacity","appearance.lighting","lighting","appearance.cycle","appearance_cycle");
         map(toggles,"reminders.spoken","remind_voice","reminders.adhan","adhan","reminders.announce","announce","radio.resume","radio_resume",
             "display.hide-system-apps","hide_system_apps","display.quick-labels","quick_labels","appearance.focus-lighting","focus_lighting",
@@ -176,6 +176,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         if(id.equals("display.size"))return String.valueOf(Prefs.uiScale(app));
         if(id.equals("reminders.spoken"))return String.valueOf(Prefs.remindVoice(app));
         if(id.equals("reminders.close"))return String.valueOf(Prefs.callCloseMinutes(app));
+        if(id.equals("reminders.volume"))return String.valueOf(Prefs.adhanVolume(app));
         if(id.equals("radio.playback"))return String.valueOf(Radio.on());
         if(id.equals("favourites.order"))return String.join(",",Apps.favourites(app));
         if(remote.containsKey(id))return mappings.getOrDefault(remote.get(id),"@default");
@@ -250,7 +251,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
             case "toggle":if(!value.equals("true")&&!value.equals("false"))throw new IllegalArgumentException();break;
             case "number":
                 if(!value.matches("-?(0|[1-9][0-9]*)"))throw new IllegalArgumentException();int number=Integer.parseInt(value);
-                if(number<UiContract.INSTANCE.minimum(id)||number>UiContract.INSTANCE.maximum(id)||(id.equals("display.size")||id.equals("appearance.mihrab-opacity"))&&(number-UiContract.INSTANCE.minimum(id))%UiContract.INSTANCE.numberStep(id)!=0)throw new IllegalArgumentException();break;
+                if(number<UiContract.INSTANCE.minimum(id)||number>UiContract.INSTANCE.maximum(id)||(id.equals("display.size")||id.equals("appearance.mihrab-opacity")||id.equals("reminders.volume"))&&(number-UiContract.INSTANCE.minimum(id))%UiContract.INSTANCE.numberStep(id)!=0)throw new IllegalArgumentException();break;
             case "choice":
                 if(!options(c).contains(value) || remote.containsKey(id)&&!value.startsWith("@")&&Apps.launchIntent(app,value)==null)throw new IllegalArgumentException();break;
             case "list":List<String> items=value.isEmpty()?Collections.emptyList():Arrays.asList(value.split(",",-1));

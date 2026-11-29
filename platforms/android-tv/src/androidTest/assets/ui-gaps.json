@@ -15,11 +15,6 @@
     "reason": "Native reminder and adhan switches are independent; no master scheduled-alert switch."
   },
   {
-    "id": "reminders.volume",
-    "state": "unimplemented",
-    "reason": "Uses system media volume; no app-local volume editor."
-  },
-  {
     "id": "reminders.per-prayer",
     "state": "unimplemented",
     "reason": "Per-prayer switches are on Today/Qibla; no Settings shortcut."

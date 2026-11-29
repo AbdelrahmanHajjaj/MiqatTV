@@ -542,6 +542,14 @@ public class SettingsActivity extends Screen {
                     boolean on() { return Prefs.announce(c); }
                     void set(boolean on) { Prefs.setAnnounce(c, on); }
                 },
+                voiceRow(false),
+                voiceRow(true),
+                new Row("reminders.volume", STEP) {
+                    String label() { return t.appVolume(); }
+                    int amount() { return Prefs.adhanVolume(c); }
+                    String valueOf(int n) { return t.d(n + "%"); }
+                    void setAmount(int n) { prefs().edit().putInt(Prefs.ADHAN_VOLUME, n).apply(); }
+                },
                 new Row("reminders.close", SEG) {
                     final int[] minutes = {0, 1, 5, 10};
                     String[] keys() { return numberKeys(minutes); }
@@ -555,8 +563,6 @@ public class SettingsActivity extends Screen {
                     }
                     void select(int i) { Prefs.setCallCloseMinutes(c, minutes[i]); }
                 },
-                voiceRow(false),
-                voiceRow(true),
                 new Row("tests.open", VALUE) {
                     String label() { return t.testPrayerAlerts(); }
                     String help() { return RemoteKeys.watch == null ? t.serviceHelp() : t.testPrayerHelp(); }

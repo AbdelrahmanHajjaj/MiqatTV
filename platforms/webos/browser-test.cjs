@@ -1450,6 +1450,7 @@ const server = http.createServer((req, res) => {
       assert.deepEqual(saved.startup, beforeSize.startup); assert.equal(saved.input, beforeSize.input);
       await page.locator('[data-action=section][data-value=reminders]').click();
       const volumeRow = page.locator('[data-ui="reminders.volume"]');
+      assert.equal(await volumeRow.locator('.row-label').innerText(), lang === 'ar' ? 'مستوى صوت الأذان' : 'Adhan volume');
       await volumeRow.click();
       assert.equal(await page.locator('.settings-page').count(), 1, 'volume editing stays in its settings row');
       assert.equal(await page.locator('.picker,.stepper').count(), 0, 'no separate numeric editor page');

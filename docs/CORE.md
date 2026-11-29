@@ -48,8 +48,9 @@ Phone and future TV adapters can also reuse these SDK-free rules:
   then own scheduling, claims, persistence and output.
 
 These contracts do not automatically expose phone-only controls on a TV or imply
-an iOS sensor/widget adapter. Native phone UI metadata remains canonical in
-`shared/data/phone-ui-contract.json`; shared TV controls keep their own catalog.
+an iOS sensor/widget adapter. Shared controls are defined in
+`shared/data/ui-contract.json`. The phone profile provides placement, defaults
+and standalone phone definitions.
 
 `HomeNavigation` defines semantic Home focus slots, initial content focus and
 logical cardinal transitions. Android binds its existing views; LG binds actual

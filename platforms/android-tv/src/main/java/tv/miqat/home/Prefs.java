@@ -223,6 +223,12 @@ final class Prefs {
         of(c).edit().putBoolean("adhan", on).apply();
     }
 
+    static final String ADHAN_VOLUME = "adhan_volume";
+
+    static int adhanVolume(Context c) {
+        return of(c).getInt(ADHAN_VOLUME, tv.miqat.core.UiContract.INSTANCE.maximum("reminders.volume"));
+    }
+
     /**
      * Each prayer's own adhan bell (Prayer day); on by default except Sunrise, which has no adhan.
      */

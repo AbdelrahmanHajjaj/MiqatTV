@@ -1,5 +1,13 @@
 # Current work
 
+## Shared UI and Adhan volume
+
+Adhan volume and the Customize and Apply theme actions use the base UI
+contract on phone, Android TV and LG. Android TV saves Adhan volume in native
+Settings and accepts it from paired phones. Native TV audio and iPhone
+acceptance remain open. The next parity pass moves existing shared screens
+and controls onto the base contract as their differences are resolved.
+
 ## Configurable phone-to-TV sync
 
 Use the shared city catalog and saved selections per paired TV. Both phones

@@ -53,6 +53,8 @@ final class Adhans {
                 mp.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
             }
             mp.prepare();
+            float volume = Prefs.adhanVolume(c) / 100f;
+            mp.setVolume(volume, volume);
             mp.start();
             return mp;
         } catch (IOException | RuntimeException e) {

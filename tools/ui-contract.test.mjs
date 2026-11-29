@@ -1,11 +1,20 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { validateUiContract, validateUiGaps, validateUiChoiceGaps, uiChoices, renderUiCatalog, renderUiGaps } from './ui-contract.mjs';
+import { resolvePhoneUi, validateUiContract, validateUiGaps, validateUiChoiceGaps, uiChoices, renderUiCatalog, renderUiGaps } from './ui-contract.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const json = path => JSON.parse(read(path));
 const controls = json('shared/data/ui-contract.json'), strings = json('shared/data/strings.json');
 validateUiContract(controls, strings);
+const phone = json('shared/data/phone-ui-contract.json');
+const sharedVolume = controls.find(c => c.id === 'reminders.volume');
+const phoneVolume = resolvePhoneUi(controls, phone).controls.find(c => c.id === sharedVolume.id);
+assert.deepEqual([phoneVolume.minimum, phoneVolume.maximum, phoneVolume.step], sharedVolume.bounds);
+assert.equal(phoneVolume.label, sharedVolume.label);
+assert.throws(() => resolvePhoneUi(controls, {...phone, shared: phone.shared.slice(1)}), /requires one phone binding/);
+const gaps = [{id: sharedVolume.id, state: 'unimplemented', reason: 'No phone playback implementation.'}, ...phone.shared.slice(1)];
+assert.equal(resolvePhoneUi(controls, {...phone, shared: gaps}).controls.some(c => c.id === sharedVolume.id), false);
+assert.throws(() => resolvePhoneUi(controls, {...phone, shared: [{...phone.shared[0], step: 10}, ...phone.shared.slice(1)]}), /Invalid phone shared UI binding/);
 for (const change of [
   c => { c.id = '../invalid'; },
   c => { c.id = ['prayer.location']; },

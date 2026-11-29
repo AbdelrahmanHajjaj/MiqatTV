@@ -13,7 +13,6 @@ Migration scope/status live in WORK.md; verification facts live in EVIDENCE.md.
 | `prayer.zone` | unimplemented | Uses the TV time zone; no app-local override editor. |
 | `prayer.today` | unimplemented | Today/Qibla is available from Home; no second Settings shortcut. |
 | `reminders.enabled` | unimplemented | Native reminder and adhan switches are independent; no master scheduled-alert switch. |
-| `reminders.volume` | unimplemented | Uses system media volume; no app-local volume editor. |
 | `reminders.per-prayer` | unimplemented | Per-prayer switches are on Today/Qibla; no Settings shortcut. |
 | `radio.play` | unimplemented | The station row uses one playback toggle instead of separate Play/Stop actions. |
 | `radio.stop` | unimplemented | The station row uses one playback toggle instead of separate Play/Stop actions. |

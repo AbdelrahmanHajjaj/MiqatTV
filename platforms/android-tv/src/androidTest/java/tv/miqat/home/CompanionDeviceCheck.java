@@ -158,6 +158,10 @@ final class CompanionDeviceCheck {
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("appearance.mihrab-opacity","70")),credential).body.getString("status").equals("saved")&&Prefs.of(app).getInt("mihrab_opacity",0)==70,"Opacity persists through actual companion adapter");
             base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("appearance.mihrab-opacity","86")),credential).status==400,"Off-step opacity rejected");
+            check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("reminders.volume","71")),credential).status==400,"Off-step Adhan volume rejected");
+            check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("reminders.volume","70")),credential).body.getString("status").equals("saved")
+                &&Prefs.adhanVolume(app)==70,"Adhan volume updates the same preference as the native row");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
 
             JSONObject edit=new JSONObject().put("expected",base).put("changes",Json.object("display.size","110"));
             check(client.call("POST","/v1/settings",edit,credential).body.getString("status").equals("saved")&&Prefs.uiScale(app)==110,"Actual settings apply");

@@ -1,7 +1,7 @@
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {uiChoices, validateUiContract} from '../tools/ui-contract.mjs';
+import {resolvePhoneUi, uiChoices, validateUiContract} from '../tools/ui-contract.mjs';
 import {vectorIcon} from './icons.mjs';
 import {validateStations} from '../tools/catalogs.mjs';
 
@@ -21,8 +21,10 @@ export function shortTone() {
   return buffer;
 }
 export function generatePhone() {
-  const contract=read('shared/data/phone-ui-contract.json'),cities=read('shared/data/cities.json'),voices=read('shared/data/voices.json');
-  const backgrounds=['plain',...read('shared/design/appearance.json').scenes],text=phoneText(read('shared/data/strings.json'));
+  const controls=read('shared/data/ui-contract.json');
+  const contract=resolvePhoneUi(controls,read('shared/data/phone-ui-contract.json'));
+  const cities=read('shared/data/cities.json'),voices=read('shared/data/voices.json');
+  const backgrounds=['plain',...read('shared/design/appearance.json').scenes],text=phoneText(read('shared/data/strings.json'), controls);
   const choices={methods:read('shared/data/methods.json').map(x=>x.id),voices:[...voices.map(x=>x.id),'custom'],
     prayerVoices:['inherit',...voices.map(x=>x.id),'custom'],timezones:['system'],themes:read('shared/design/themes.json').filter(x=>x!=='custom'),backgrounds};
   if(contract.version!==12||!cities.some(c=>c.id===contract.defaultCity)||!voices.some(v=>v.id===contract.defaultFajrVoice))throw Error('Invalid phone catalog version/location');
@@ -62,9 +64,10 @@ export function generatePhone() {
   validateStations(stations);
   return {contract,cities,voices,stations,backgrounds,hijriEvents,prayerVerse:read('shared/data/sacred-text.json').prayerVerse};
 }
-function phoneText(strings) {
+function phoneText(strings, controls) {
+  const sharedLabels = new Set(controls.filter(control => control.shared).map(control => control.label));
   return {...read('companion/strings.json'), ...Object.fromEntries(Object.entries(strings).filter(([key]) =>
-    key.startsWith('about') || ['jumuah', 'appearancePresets', 'customizeAppearance', 'applyAppearance', 'homeLayout'].includes(key)))};
+    sharedLabels.has(key) || key.startsWith('about') || ['jumuah', 'appearancePresets', 'homeLayout'].includes(key)))};
 }
 
 export function generate(platforms = ['android','lg']) {
@@ -141,7 +144,10 @@ export function generate(platforms = ['android','lg']) {
       let options = c.options.filter(x=>!missing.includes(x.value));
       // The phone exposes the two independently persisted positions as separate editors.
       if(c.id==='appearance.position')options=options.filter(x=>!['top','bottom'].includes(x.value));
-      const def = platform==='lg' && c.id==='appearance.background' ? read('shared/design/appearance.json').defaultBackground : platform==='lg' && c.id==='display.language' ? 'ar' : defaults[c.id];
+      let def = defaults[c.id];
+      if (platform === 'lg' && c.id === 'appearance.background') def = read('shared/design/appearance.json').defaultBackground;
+      if (platform === 'lg' && c.id === 'display.language') def = 'ar';
+      if (platform === 'android' && c.id === 'reminders.volume') def = String(c.bounds[1]);
       const save = c.id === 'appearance.theme' || c.id === 'appearance.background' ? 'immediate' : c.save;
       return {...c, save, options, default:def ?? (c.kind==='toggle' ? String(trueIds.includes(c.id)) : c.kind==='number' ? '0' : options[0]?.value || ''),
         available:!unsupported.has(c.id) && !localAppearance(c.id),
@@ -160,7 +166,7 @@ export function generate(platforms = ['android','lg']) {
     favourites:pair('التطبيقات المفضلة','Favourite apps'),apps:pair('التطبيقات','Apps'),remote:pair('أزرار الريموت','Remote buttons'),pairing:label('companionPhones')};
   const commands=read('companion/protocol/lan.json').commands;
   for(const id of commands)if(!all.some(c=>c.id===id&&c.kind==='action'))throw Error('Unknown canonical command: '+id);
-  return {version:1,setupPlatforms:read('shared/data/tv-platforms.json'),commands,profiles,demoSystemLanguage:'ar',sections,colors,themeKeys:read('shared/design/appearance.json').colors,themeSurfaces:read('shared/design/appearance.json').surfaces,themes:themeData,appOptions,prayerNames:strings.prayerNames,text:phoneText(strings), cities:cities.map(c=>({id:c.id,method:c.method,asr:c.hanafi?'hanafi':'shafi'}))};
+  return {version:1,setupPlatforms:read('shared/data/tv-platforms.json'),commands,profiles,demoSystemLanguage:'ar',sections,colors,themeKeys:read('shared/design/appearance.json').colors,themeSurfaces:read('shared/design/appearance.json').surfaces,themes:themeData,appOptions,prayerNames:strings.prayerNames,text:phoneText(strings,controls), cities:cities.map(c=>({id:c.id,method:c.method,asr:c.hanafi?'hanafi':'shafi'}))};
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
