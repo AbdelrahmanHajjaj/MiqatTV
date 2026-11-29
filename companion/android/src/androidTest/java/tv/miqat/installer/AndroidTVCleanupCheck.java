@@ -1,11 +1,20 @@
 package tv.miqat.installer;
 
+import android.app.Instrumentation;
 import android.content.Context;
+import android.content.Intent;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.CheckBox;
+import android.widget.TextView;
 
 import java.io.File;
 import java.nio.file.Files;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+
+import tv.miqat.companion.SetupActivity;
 
 /** Uses a disposable TV AVD with the optional and input fixtures installed. */
 public final class AndroidTVCleanupCheck {
@@ -14,7 +23,8 @@ public final class AndroidTVCleanupCheck {
 
     private AndroidTVCleanupCheck() {}
 
-    public static void run(Context context) throws Exception {
+    public static void run(Instrumentation test) throws Exception {
+        Context context = test.getTargetContext();
         File backup = Files.createTempDirectory(context.getCacheDir().toPath(), "tv-cleanup-").toFile();
         Adb adb = new Adb(context);
         adb.setTimeout(15, TimeUnit.SECONDS);
@@ -31,6 +41,7 @@ public final class AndroidTVCleanupCheck {
             Setup.Catalogue catalogue = CleanupUi.catalogue(context, tv.cleanupFirmware());
             check(catalogue.available && !catalogue.matched && catalogue.apps.stream().noneMatch(app -> app.suggested),
                 "The bundled catalogue must offer no exact recommendations on the generic TV image");
+            reviewManualChoices(test, tv, catalogue);
             tv.recovery = new Recovery(adb, backup, "emulator-tv", tv);
             tv.recovery.beginCleanup();
             try {
@@ -49,6 +60,57 @@ public final class AndroidTVCleanupCheck {
         } finally {
             adb.disconnect();
         }
+    }
+
+    private static void reviewManualChoices(Instrumentation test, Tv tv, Setup.Catalogue catalogue) throws Exception {
+        Tv.Inventory inventory = tv.inventory();
+        Set<String> protectedApps = tv.wantedApps();
+        String screensaver = tv.screensaverPackage();
+        Setup.Bloat sample = catalogue.apps.stream()
+            .filter(app -> app.guidance != null && inventory.state(app.pkg) == Tv.AppState.ON
+                && !protectedApps.contains(app.pkg) && !app.pkg.equals(screensaver))
+            .findFirst().orElseThrow(() -> new AssertionError("Expected an enabled app with reviewed guidance"));
+        Intent intent = new Intent(test.getTargetContext(), SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        MainActivity activity = (MainActivity) test.startActivitySync(intent);
+        try {
+            test.runOnMainSync(() -> activity.openCleanup(tv, false, activity::finish));
+            String title = activity.getString(R.string.cleanup_other);
+            long deadline = SystemClock.elapsedRealtime() + 20000;
+            boolean[] reviewed = {false};
+            while (!reviewed[0] && SystemClock.elapsedRealtime() < deadline) {
+                test.runOnMainSync(() -> {
+                    View group = activity.getWindow().getDecorView();
+                    TextView disclosure = visibleText(group, title);
+                    if (disclosure == null) return;
+                    disclosure.performClick();
+                    TextView guidance = visibleText(group, sample.guidance.text(Ui.arabic(activity)));
+                    check(guidance != null, "Reviewed purpose and impact should be visible before selection");
+                    check(visibleText(group, activity.getString(R.string.cleanup_impact_optional)) != null,
+                        "Manual apps without an explanation should say their effects are unverified");
+                    ViewGroup row = (ViewGroup) guidance.getParent();
+                    CheckBox choice = (CheckBox) row.getChildAt(0);
+                    check(!choice.isChecked(), "Unknown firmware must leave the reviewed app unselected");
+                    choice.performClick();
+                    check(choice.isChecked(), "The household can still select the app manually");
+                    reviewed[0] = true;
+                });
+                if (!reviewed[0]) SystemClock.sleep(150);
+            }
+            check(reviewed[0], "Manual cleanup review did not load");
+            check(tv.inventory().state(sample.pkg) == Tv.AppState.ON, "Selection must wait for explicit confirmation");
+        } finally {
+            test.runOnMainSync(activity::finish);
+        }
+    }
+
+    private static TextView visibleText(View view, String label) {
+        if (!view.isShown()) return null;
+        if (view instanceof TextView text && label.contentEquals(text.getText())) return text;
+        if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) {
+            TextView match = visibleText(group.getChildAt(i), label);
+            if (match != null) return match;
+        }
+        return null;
     }
 
     private static void check(boolean condition, String message) {
