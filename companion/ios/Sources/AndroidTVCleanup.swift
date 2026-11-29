@@ -1,12 +1,21 @@
 import Foundation
 
 enum AndroidTVCleanup {
+    enum State: String, Sendable {
+        case on, protected, miqatOff = "miqat_off", alreadyOff = "already_off", unknown
+    }
+
+    enum Outcome: String, Sendable {
+        case miqatOff = "miqat_off", on, protected, unchanged, unknown
+    }
+
     struct Candidate: Identifiable, Sendable {
         let id: String
         let kind: String
         let suggested: Bool
         var en: String? = nil
         var ar: String? = nil
+        var state: State = .on
 
         func label(arabic: Bool) -> String {
             if let name = arabic ? ar : en, !name.isEmpty, name != id { return name }
@@ -24,7 +33,11 @@ enum AndroidTVCleanup {
 
     struct Review: Sendable {
         let candidates: [Candidate]
-        let disabledEarlier: [String]
+        let other: [Candidate]
+        let lastCleanup: Set<String>
+        let matched: Bool
+        let canChange: Bool
+        var disabledEarlier: [String] { other.filter { $0.state == .miqatOff }.map(\.id) }
     }
 
     static let firmwareQuery = "getprop ro.product.device && getprop ro.build.id && getprop ro.build.version.incremental"
@@ -38,6 +51,7 @@ enum AndroidTVCleanup {
     struct Catalog {
         let apps: [Candidate]
         let keepEnabled: Set<String>
+        let matched: Bool
     }
 
     static func catalog(_ text: String, firmware: String) -> Catalog {
@@ -46,10 +60,12 @@ enum AndroidTVCleanup {
         let lines = text.split(whereSeparator: \.isNewline)
         var keepEnabled = Set<String>()
         var profile = [String: String]()
+        var matched = false
         for line in lines where line.hasPrefix("# profile\t") {
             let parts = line.split(separator: "\t", omittingEmptySubsequences: false)
             guard parts.count == 6, parts[1...3].joined(separator: "\n") == firmware,
                   safePackage(String(parts[5])) else { continue }
+            matched = true
             let name = String(parts[5])
             if parts[4] == "keep" { keepEnabled.insert(name) }
             else if recommended.contains(String(parts[4])) { profile[name] = String(parts[4]) }
@@ -65,7 +81,7 @@ enum AndroidTVCleanup {
             let specificKind = count > 0 && kept == 0 ? profile[name] : nil
             return Candidate(id: name, kind: specificKind ?? String(parts[3]), suggested: specificKind != nil)
         }
-        return Catalog(apps: apps, keepEnabled: keepEnabled)
+        return Catalog(apps: apps, keepEnabled: keepEnabled, matched: matched)
     }
 
     static func safePackage(_ name: String) -> Bool {

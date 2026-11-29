@@ -31,6 +31,9 @@ final class TvRemoteUi {
         if (a.real() != null)
             a.views.navigationRow(a.body, "gear", a.t("aboutCheckUpdates"), "", a.tvUpdates::open)
                     .setTag("tv.updates");
+        if (a.real() != null && a.real().phone.profile.equals("android"))
+            a.views.navigationRow(a.body, "gear", a.t("tv_adb_cleanup_manage"), "", a.tvUpdates::openApps)
+                    .setTag("tv.cleanup");
         LinearLayout options = a.views.horizontal(a.body);
         options.setGravity(Gravity.END);
         a.views.iconButton(

@@ -16,6 +16,7 @@ struct AndroidTVRecovery {
         var services: String?
         var enabled: String?
         var disabledBySetup: [String]?
+        var lastCleanup: [String]?
         var hasChanges: Bool { homeChanged || remoteAdded || enabledBySetup || !(disabledBySetup ?? []).isEmpty }
     }
 
@@ -109,42 +110,64 @@ struct AndroidTVRecovery {
         journal.remoteAdded = false
         journal.enabledBySetup = false
         journal.disabledBySetup = nil
+        journal.lastCleanup = nil
         try save(journal, to: file)
     }
 
     func cleanupReview(catalog: String) async throws -> AndroidTVCleanup.Review {
-        let home = try await currentHome()
         let installed = try await packages("")
-        guard Self.sameHome(home, Self.miqat), !installed.contains(where: { $0.hasPrefix("com.cvte.") }) else {
-            throw Failure.cleanupNotReady
-        }
+        guard !installed.isEmpty else { throw Failure.unconfirmed }
         let enabled = try await packages("-e")
-        guard enabled.contains(AndroidTVPackage.packageID) else { throw Failure.cleanupNotReady }
+        let disabled = try await packages("-d")
         let history = try await cleanupHistory()
-        let disabledEarlier = history.intersection(try await packages("-d")).sorted()
+        let last: Set<String>
+        if let device = try? await deviceID(), let journal = try load(journalURL(device), device: device) {
+            last = Set(journal.lastCleanup ?? [])
+        } else {
+            last = []
+        }
 
         struct App: Decodable { let p: String; let fav: Int; let en: String?; let ar: String? }
         struct Key: Decodable { let p: String }
         let provider = AndroidTVSetupProvider(shell: shell)
-        let apps = try await provider.query([App].self, path: "apps")
-        let keys = try await provider.query([Key].self, path: "keys")
-        let favorites = Set(apps.filter { $0.fav >= 0 }.map(\.p))
-        let labels = Dictionary(apps.map { ($0.p, $0) }, uniquingKeysWith: { first, _ in first })
-        let redirects = Set(keys.map(\.p))
-        let screensaver = try await setting("screensaver_components") ?? ""
+        let apps = try? await provider.query([App].self, path: "apps")
+        let keys = try? await provider.query([Key].self, path: "keys")
+        let favorites = Set((apps ?? []).filter { $0.fav >= 0 }.map(\.p))
+        let labels = Dictionary((apps ?? []).map { ($0.p, $0) }, uniquingKeysWith: { first, _ in first })
+        let redirects = Set((keys ?? []).map(\.p))
+        let screensaver = try? await shell("settings get secure screensaver_components")
+        let home = try? await currentHome()
+        let canChange = home.map { Self.sameHome($0, Self.miqat) } == true
+            && enabled.contains(AndroidTVPackage.packageID) && apps != nil && keys != nil && screensaver != nil
+            && !installed.contains(where: { $0.hasPrefix("com.cvte.") })
         let firmware = (try? await shell(AndroidTVCleanup.firmwareQuery)) ?? ""
-        let review = AndroidTVCleanup.catalog(catalog, firmware: firmware.replacingOccurrences(of: "\r\n", with: "\n"))
-        let extra = history.subtracting(review.apps.map(\.id)).subtracting(review.keepEnabled).sorted().map {
+        let catalogReview = AndroidTVCleanup.catalog(catalog, firmware: firmware.replacingOccurrences(of: "\r\n", with: "\n"))
+        let entries = Dictionary(uniqueKeysWithValues: catalogReview.apps.map { ($0.id, $0) })
+        let extras = history.union(disabled).union(catalogReview.keepEnabled).subtracting(entries.keys).sorted()
+        let rows = catalogReview.apps + extras.filter(AndroidTVCleanup.recoverablePackage).map {
             AndroidTVCleanup.Candidate(id: $0, kind: "background", suggested: false)
         }
-        let candidates = (review.apps + extra).compactMap { app -> AndroidTVCleanup.Candidate? in
+        var candidates: [AndroidTVCleanup.Candidate] = []
+        var other: [AndroidTVCleanup.Candidate] = []
+        for app in rows {
             let name = app.id
-            guard AndroidTVCleanup.safePackage(name), enabled.contains(name), !favorites.contains(name), !redirects.contains(name),
-                  !screensaver.contains(name + "/") else { return nil }
-            return AndroidTVCleanup.Candidate(id: name, kind: app.kind, suggested: app.suggested,
-                                             en: labels[name]?.en, ar: labels[name]?.ar)
+            guard installed.contains(name) || history.contains(name) else { continue }
+            var row = app
+            row.en = labels[name]?.en
+            row.ar = labels[name]?.ar
+            if !installed.contains(name) || enabled.contains(name) == disabled.contains(name) {
+                row.state = .unknown
+            } else if disabled.contains(name) {
+                row.state = history.contains(name) ? .miqatOff : .alreadyOff
+            } else if !canChange || !AndroidTVCleanup.safePackage(name) || favorites.contains(name)
+                        || redirects.contains(name) || (screensaver ?? "").contains(name + "/")
+                        || catalogReview.keepEnabled.contains(name) || (entries[name] == nil && !history.contains(name)) {
+                row.state = .protected
+            }
+            if row.state == .on { candidates.append(row) } else { other.append(row) }
         }
-        return .init(candidates: candidates, disabledEarlier: disabledEarlier)
+        return .init(candidates: candidates, other: other, lastCleanup: last, matched: catalogReview.matched,
+                     canChange: canChange)
     }
 
     func undoCleanup(_ reviewed: [String]) async throws {
@@ -157,6 +180,7 @@ struct AndroidTVRecovery {
         try await reenable(selected)
         if var saved = journal {
             saved.disabledBySetup = saved.disabledBySetup?.filter { !selected.contains($0) }
+            saved.lastCleanup = saved.lastCleanup?.filter { !selected.contains($0) }
             try save(saved, to: journalFile)
         }
         try await forgetCleanup(selected)
@@ -180,11 +204,11 @@ struct AndroidTVRecovery {
         guard try await cleanupHistory().isDisjoint(with: selected) else { throw Failure.unconfirmed }
     }
 
-    func clean(_ selection: Set<String>, catalog: String) async throws -> Int {
+    func clean(_ selection: Set<String>, catalog: String) async throws -> [String: AndroidTVCleanup.Outcome] {
         guard !selection.isEmpty, selection.count <= 128 else { throw Failure.cleanupNotReady }
         let review = try await cleanupReview(catalog: catalog)
         let available = Set(review.candidates.map(\.id))
-        guard selection.isSubset(of: available), selection.allSatisfy(AndroidTVCleanup.safePackage) else {
+        guard review.canChange, selection.allSatisfy(AndroidTVCleanup.safePackage) else {
             throw Failure.cleanupNotReady
         }
         let device = try await deviceID()
@@ -197,46 +221,73 @@ struct AndroidTVRecovery {
             throw Failure.cleanupNotReady
         }
 
-        var count = 0
+        var results: [String: AndroidTVCleanup.Outcome] = [:]
+        var batch: [String] = []
         for name in selection.sorted() {
-            let current = try await currentHome()
-            guard Self.sameHome(current, Self.miqat), try await packages("-e").contains(name) else {
-                throw Failure.cleanupNotReady
-            }
-            let currentScreensaver = try await setting("screensaver_components") ?? ""
-            if currentScreensaver.contains(name + "/") { continue }
-            if name == "com.google.android.tungsten.setupwraith" {
-                let wifi = try await shell("dumpsys wifi | grep -F 'cname='")
-                if wifi.isEmpty || wifi.contains("cname=" + name) { continue }
-            }
-            let details: String
-            let services: String
+            try Task.checkCancellation()
+            guard available.contains(name) else { results[name] = .protected; continue }
             do {
-                details = try await shell("dumpsys package \(name)")
-                services = try await shell("cmd package query-services --components --user 0 -a android.media.tv.TvInputService -p \(name)")
+                let current = try await currentHome()
+                guard Self.sameHome(current, Self.miqat), try await packages("-e").contains(name) else {
+                    results[name] = .unchanged
+                    continue
+                }
+                let currentScreensaver = try await setting("screensaver_components") ?? ""
+                guard !currentScreensaver.contains(name + "/") else { results[name] = .protected; continue }
+                if name == "com.google.android.tungsten.setupwraith" {
+                    let wifi = try await shell("dumpsys wifi | grep -F 'cname='")
+                    if wifi.isEmpty || wifi.contains("cname=" + name) { results[name] = .protected; continue }
+                }
+                let details = try await shell("dumpsys package \(name)")
+                let services = try await shell("cmd package query-services --components --user 0 -a android.media.tv.TvInputService -p \(name)")
+                guard services == "No services found", details.contains("Package [\(name)]"),
+                      !["TV_INPUT_HARDWARE", "BIND_TV_INPUT", "android.media.tv.TvInputService"]
+                        .contains(where: { details.contains($0) }) else { results[name] = .protected; continue }
+                guard try await packages("-e").contains(name) else { results[name] = .unchanged; continue }
+                let owned = try await cleanupHistory().contains(name)
+                let disabled = Set(journal.disabledBySetup ?? []).union([name])
+                guard disabled.count <= 128 else { results[name] = .unchanged; continue }
+                batch.append(name)
+                journal.disabledBySetup = disabled.sorted()
+                journal.lastCleanup = batch
+                try save(journal, to: file)
+                if !owned { try await rememberCleanup(name) }
+                _ = try? await shell("pm disable-user --user 0 \(name)")
+                try Task.checkCancellation()
+                if try await packages("-d").contains(name) {
+                    results[name] = .miqatOff
+                } else if try await packages("-e").contains(name) {
+                    if !owned {
+                        try await forgetCleanup([name])
+                        journal.disabledBySetup?.removeAll(where: { $0 == name })
+                    }
+                    batch.removeAll(where: { $0 == name })
+                    journal.lastCleanup = batch
+                    try save(journal, to: file)
+                    results[name] = .unchanged
+                } else {
+                    results[name] = .unknown
+                }
             } catch {
                 try Task.checkCancellation()
-                continue
+                results[name] = .unknown
             }
-            guard services == "No services found", details.contains("Package [\(name)]"),
-                  !["TV_INPUT_HARDWARE", "BIND_TV_INPUT", "android.media.tv.TvInputService"]
-                    .contains(where: { details.contains($0) }) else { continue }
-            let disabled = Set(journal.disabledBySetup ?? []).union([name])
-            guard disabled.count <= 128 else { throw Failure.cleanupNotReady }
-            journal.disabledBySetup = disabled.sorted()
-            try save(journal, to: file)
-            let result = try await shell("pm disable-user --user 0 \(name)")
-            guard result.contains("disabled-user"), try await packages("-d").contains(name) else {
-                throw Failure.unconfirmed
-            }
-            let file = Self.cleanupFile
-            let quoted = Self.quote(name)
-            _ = try await shell("[ ! -L \(file) ] && { grep -qxF \(quoted) \(file) 2>/dev/null "
-                                + "|| printf '%s\\n' \(quoted) >> \(file); }")
-            guard try await cleanupHistory().contains(name) else { throw Failure.unconfirmed }
-            count += 1
         }
-        return count
+        return results
+    }
+
+    func restoreCleanupApp(_ name: String) async throws -> AndroidTVCleanup.Outcome {
+        guard try await packages("-d").contains(name) else { return .unchanged }
+        try await undoCleanup([name])
+        return .on
+    }
+
+    private func rememberCleanup(_ name: String) async throws {
+        let file = Self.cleanupFile
+        let quoted = Self.quote(name)
+        _ = try await shell("[ ! -L \(file) ] && { grep -qxF \(quoted) \(file) 2>/dev/null "
+                            + "|| printf '%s\\n' \(quoted) >> \(file); }")
+        guard try await cleanupHistory().contains(name) else { throw Failure.unconfirmed }
     }
 
     private func cleanupHistory() async throws -> Set<String> {
@@ -263,12 +314,13 @@ struct AndroidTVRecovery {
         }
         // Version 2 identifies the iPhone's scoped Home and accessibility restore.
         journal.version = 2
+        journal.lastCleanup = nil
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(journal)
     }
 
-    private func deviceID() async throws -> String {
+    func deviceID() async throws -> String {
         let serial = try await shell("getprop ro.serialno")
         guard (1...128).contains(serial.utf8.count), !serial.contains(where: \.isWhitespace),
               serial.lowercased() != "unknown", !serial.allSatisfy({ $0 == "0" }) else { throw Failure.unsupportedTV }
@@ -319,7 +371,8 @@ struct AndroidTVRecovery {
         guard (1...65536).contains(size) else { throw Failure.invalidRecord }
         let journal = try JSONDecoder().decode(Journal.self, from: Data(contentsOf: file))
         let disabled = journal.disabledBySetup ?? []
-        guard journal.version == 1, journal.device == device, Self.validHome(journal.home),
+        let batch = journal.lastCleanup ?? []
+        guard batch.count <= 128, batch.allSatisfy(AndroidTVCleanup.recoverablePackage), journal.version == 1, journal.device == device, Self.validHome(journal.home),
               disabled.count <= 128, disabled.allSatisfy(AndroidTVCleanup.recoverablePackage) else { throw Failure.invalidRecord }
         return journal
     }

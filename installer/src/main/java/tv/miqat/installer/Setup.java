@@ -80,6 +80,7 @@ final class Setup {
     static final class Catalogue {
         final List<Bloat> apps = new ArrayList<>();
         final Set<String> keepEnabled = new HashSet<>();
+        boolean available, matched;
     }
 
     /** The clean catalogue; empty when GitHub can't be reached. */
@@ -90,6 +91,7 @@ final class Setup {
     static Catalogue parseCatalogue(String text, String firmware) {
         Catalogue out = new Catalogue();
         if (text == null) return out;
+        out.available = true;
         String[] lines = text.split("\\r?\\n");
         Map<String, String> profile = new HashMap<>();
         for (String line : lines) {
@@ -97,6 +99,7 @@ final class Setup {
             String[] f = line.split("\t", -1);
             if (f.length != 6 || !firmware.equals(f[1] + "\n" + f[2] + "\n" + f[3])
                     || !Safety.packageName(f[5])) continue;
+            out.matched = true;
             if (f[4].equals("keep")) out.keepEnabled.add(f[5]);
             else if (f[4].matches("tracking|ads|demo")) profile.put(f[5], f[4]);
         }

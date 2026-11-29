@@ -35,6 +35,19 @@ final class TvUpdates {
         check();
     }
 
+    void openApps() {
+        LanTv target = a.real();
+        if (target == null || !target.phone.profile.equals("android") || a.networkBusy) return;
+        String host = URI.create(target.phone.url).getHost();
+        a.network(() -> {
+            verify(target, host);
+            return host;
+        }, verified -> {
+            if (a.real() != target || a.isFinishing()) return;
+            a.startActivity(new android.content.Intent(a, SetupActivity.class).putExtra("manage-tv-apps", verified));
+        }, () -> a.notice("disconnected"));
+    }
+
     void render() {
         a.views.segmentedChoices(a.body, "updates.channel", Arrays.asList(
                 new Choices.Option("production", a.t("tv_channel_production")),

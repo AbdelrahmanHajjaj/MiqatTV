@@ -12,6 +12,7 @@ struct TVPackageView: View {
     private static let platforms: [Platform] = PhoneData.load("tv-platforms")
     let preferences: PhonePreferences
     private let setup: TVPackagePlatform?
+    private let managedTV: PairedTV?
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var lg = LGSetup()
     @StateObject private var android: AndroidTVSetup
@@ -29,22 +30,29 @@ struct TVPackageView: View {
     @State private var selectedOption: AndroidTVOptions.Step?
     @State private var exportingRecovery = false
     @State private var confirmingCleanup = false
-    @State private var confirmingCleanupUndo = false
+    @State private var cleanupRestore: [String] = []
+    @State private var finishCleanupSetup = false
+    @State private var showOtherApps = false
+    @State private var showOtherStatus = false
+    @State private var manageVerified = false
+    @State private var manageRetry = 0
     @State private var cleanupPackage: String?
 
     init(preferences: PhonePreferences, setup: TVPackagePlatform? = nil, host: String = "", port: Int = 5555,
-         wireless: Bool = false, pairingPort: Int? = nil) {
+         wireless: Bool = false, pairingPort: Int? = nil, managedTV: PairedTV? = nil) {
         self.preferences = preferences
-        self.setup = setup
-        _android = StateObject(wrappedValue: AndroidTVSetup(address: host, port: port, wireless: wireless,
-                                                           pairingPort: pairingPort))
-        _platform = State(initialValue: setup ?? .android)
+        self.setup = managedTV == nil ? setup : .android
+        self.managedTV = managedTV
+        _android = StateObject(wrappedValue: AndroidTVSetup(address: managedTV?.endpoint.url.host ?? host,
+                                                           port: port, wireless: wireless, pairingPort: pairingPort))
+        _platform = State(initialValue: managedTV == nil ? setup ?? .android : .android)
     }
 
     private var connected: Bool { setup == .lg ? lg.connected : android.connected }
     private var setupBusy: Bool { setup == .lg ? lg.busy : android.busy }
     private var title: String {
-        switch setup {
+        if managedTV != nil { return "tv_adb_cleanup_manage" }
+        return switch setup {
         case .lg: "lg_intro"
         case .android: "tv_adb_setup"
         case nil: "tv_public"
@@ -67,45 +75,70 @@ struct TVPackageView: View {
                 }
                 .disabled(task != nil)
             }
-            Picker(preferences.text("tv_public"), selection: $channel) {
-                ForEach(TVPackageChannel.allCases, id: \.self) { value in
-                    Text(preferences.text("tv_channel_" + value.rawValue)).tag(value)
+            if managedTV != nil, let status {
+                Text(preferences.text(status)).foregroundStyle(.secondary)
+                if !manageVerified {
+                    Button(preferences.text("refresh")) { manageRetry += 1 }
                 }
             }
-            .disabled(task != nil || setupBusy)
-            if let progress {
-                switch progress {
-                case .lookup: ProgressView(preferences.text("tv_public_lookup"))
-                case .receiving(let fraction): ProgressView(preferences.text("tv_public_downloading"), value: fraction)
-                case .verifying: ProgressView(preferences.text("tv_public_verifying"))
+            if managedTV == nil {
+                Picker(preferences.text("tv_public"), selection: $channel) {
+                    ForEach(TVPackageChannel.allCases, id: \.self) { value in
+                        Text(preferences.text("tv_channel_" + value.rawValue)).tag(value)
+                    }
                 }
-            }
-            if let status { Text(preferences.text(status)).foregroundStyle(.secondary) }
-            if let package {
-                LabeledContent(package.url.lastPathComponent, value: setup != nil ? (package.version ?? package.tag) : package.tag)
-                if setup != nil {
-                    Button(preferences.text("lg_install")) { confirmingInstall = true }
-                        .disabled(!connected || setupBusy || package.version == nil)
-                        .confirmationDialog(preferences.text("lg_install_confirm"), isPresented: $confirmingInstall,
-                                            titleVisibility: .visible) {
-                            Button(preferences.text("lg_install")) {
-                                if setup == .lg { lg.install(package) }
-                                else { android.install(package) }
+                .disabled(task != nil || setupBusy)
+                if let progress {
+                    switch progress {
+                    case .lookup: ProgressView(preferences.text("tv_public_lookup"))
+                    case .receiving(let fraction): ProgressView(preferences.text("tv_public_downloading"), value: fraction)
+                    case .verifying: ProgressView(preferences.text("tv_public_verifying"))
+                    }
+                }
+                if let status { Text(preferences.text(status)).foregroundStyle(.secondary) }
+                if let package {
+                    LabeledContent(package.url.lastPathComponent, value: setup != nil ? (package.version ?? package.tag) : package.tag)
+                    if setup != nil {
+                        Button(preferences.text("lg_install")) { confirmingInstall = true }
+                            .disabled(!connected || setupBusy || package.version == nil)
+                            .confirmationDialog(preferences.text("lg_install_confirm"), isPresented: $confirmingInstall,
+                                                titleVisibility: .visible) {
+                                Button(preferences.text("lg_install")) {
+                                    if setup == .lg { lg.install(package) }
+                                    else { android.install(package) }
+                                }
+                                Button(preferences.text("cancel"), role: .cancel) {}
                             }
-                            Button(preferences.text("cancel"), role: .cancel) {}
-                        }
+                    }
+                    ShareLink(item: package.url).disabled(setupBusy)
                 }
-                ShareLink(item: package.url).disabled(setupBusy)
-            }
-            if let task {
-                Button(preferences.text("cancel")) { task.cancel() }
-            } else if !setupBusy {
-                Button(preferences.text("tv_public_download")) { start() }
-                    .disabled(setup != nil && !connected)
-                Button(preferences.text("tv_local")) { importing = true }
+                if let task {
+                    Button(preferences.text("cancel")) { task.cancel() }
+                } else if !setupBusy {
+                    Button(preferences.text("tv_public_download")) { start() }
+                        .disabled(setup != nil && !connected)
+                    Button(preferences.text("tv_local")) { importing = true }
+                }
             }
         }
         .navigationTitle(preferences.text(title))
+        .navigationDestination(isPresented: $finishCleanupSetup) { TVPairing(preferences: preferences) }
+        .task(id: scenePhase == .active ? manageRetry : -1) {
+            guard let managedTV else { return }
+            manageVerified = false
+            guard scenePhase == .active else { return }
+            do {
+                let link = try TVConnection(managedTV.endpoint)
+                defer { link.close() }
+                _ = try await link.request("settings", as: TVSettingsState.self, credential: managedTV.credential)
+                try Task.checkCancellation()
+                status = nil
+                manageVerified = true
+                android.reconnectCleanup()
+            } catch {
+                if !Task.isCancelled { status = "tv_adb_cleanup_reconnect" }
+            }
+        }
         .onChange(of: platform) { _, _ in clearPackage() }
         .onChange(of: channel) { _, _ in clearPackage() }
         .onAppear { if setup == .lg { lg.refreshIdentity() } }
@@ -121,11 +154,12 @@ struct TVPackageView: View {
             confirmingRestore = false
             selectedOption = nil
             confirmingCleanup = false
-            confirmingCleanupUndo = false
+            cleanupRestore = []
             stopSetup()
         }
         .onChange(of: connected) { _, connected in
-            if setup != nil && connected && package == nil && !importing && task == nil { start() }
+            if connected && managedTV != nil { android.reviewCleanup() }
+            else if setup != nil && connected && package == nil && !importing && task == nil { start() }
         }
         .onChange(of: android.recoveryBackup) { _, backup in
             exportingRecovery = backup != nil
@@ -172,13 +206,17 @@ struct TVPackageView: View {
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .environment(\.layoutDirection, .leftToRight)
-                    .disabled(android.busy || android.wirelessApproval != nil)
+                    .disabled(managedTV != nil || android.busy || android.wirelessApproval != nil)
                     .onChange(of: android.address) { _, _ in android.pairingCode = "" }
                 TextField(preferences.text(android.wireless ? "tv_adb_wireless_port" : "tv_adb_port"),
                           text: android.wireless ? $android.wirelessPort : $android.port)
                     .keyboardType(.numberPad)
                     .environment(\.layoutDirection, .leftToRight)
                     .disabled(android.busy || android.wirelessApproval != nil)
+                if android.wireless && android.paired {
+                    Button(preferences.text("tv_adb_pair_wireless")) { android.pairAgain() }
+                        .disabled(android.busy)
+                }
                 if android.wireless && !android.paired {
                     TextField(preferences.text("tv_adb_pairing_port"), text: $android.pairingPort)
                         .keyboardType(.numberPad)
@@ -198,6 +236,7 @@ struct TVPackageView: View {
                 LabeledContent(preferences.text("lg_address"), value: android.address)
                 if let version = android.installed {
                     LabeledContent(preferences.text("tv_adb_version"), value: String(version))
+                    if managedTV == nil {
                     Button(preferences.text("lg_launch")) { android.launch() }.disabled(task != nil)
                     Button(preferences.text("tv_adb_configure")) { confirmingSetup = true }
                         .disabled(task != nil)
@@ -208,10 +247,12 @@ struct TVPackageView: View {
                         }
                     androidOptions
                     Button(preferences.text("tv_adb_personal")) { android.reviewPersonalization() }.disabled(task != nil)
+                    }
                     androidCleanup
                 } else {
                     Text(preferences.text("lg_not_installed")).foregroundStyle(.secondary)
                 }
+                if managedTV == nil {
                 Button(preferences.text("tv_adb_restore")) { confirmingRestore = true }
                     .disabled(task != nil)
                     .confirmationDialog(preferences.text("tv_adb_restore_info"), isPresented: $confirmingRestore,
@@ -221,15 +262,17 @@ struct TVPackageView: View {
                     }
                 Button(preferences.text("tv_adb_export")) { android.prepareRecoveryBackup() }
                     .disabled(task != nil)
+                }
                 Button(preferences.text("lg_disconnect")) { stopSetup() }
             } else if android.wireless && !android.paired {
                 Button(preferences.text("tv_adb_pair_wireless")) { android.pair() }
-                    .disabled(task != nil || importing || android.pairingCode.isEmpty)
+                    .disabled(task != nil || importing || android.pairingCode.isEmpty || (managedTV != nil && !manageVerified))
             } else {
-                Button(preferences.text("lg_connect")) { android.connect() }.disabled(task != nil || importing)
+                Button(preferences.text("lg_connect")) { android.connect() }
+                    .disabled(task != nil || importing || (managedTV != nil && !manageVerified))
             }
             if let status = android.status { Text(preferences.text(status)).foregroundStyle(.secondary) }
-            if ["lg_installed", "lg_launched", "tv_adb_configured", "tv_adb_personal_saved"].contains(android.status ?? "") {
+            if managedTV == nil && ["lg_installed", "lg_launched", "tv_adb_configured", "tv_adb_personal_saved"].contains(android.status ?? "") {
                 NavigationLink(preferences.text("tv_already")) { TVPairing(preferences: preferences) }
             }
         }
@@ -243,64 +286,127 @@ struct TVPackageView: View {
     }
 
     private var androidCleanup: some View {
-        DisclosureGroup(preferences.text("tv_adb_cleanup")) {
-            Button(preferences.text("tv_adb_cleanup_scan")) { android.reviewCleanup() }
-            if let count = android.cleanupResult {
-                LabeledContent(preferences.text("tv_adb_cleanup_disabled"), value: String(count))
-            }
-            if !android.cleanupDisabledEarlier.isEmpty {
-                DisclosureGroup(preferences.text("tv_adb_cleanup_earlier")) {
-                    ForEach(android.cleanupDisabledEarlier, id: \.self) { package in
-                        Text(AndroidTVCleanup.packageLabel(package))
-                            .contextMenu {
-                                Button(preferences.text("tv_adb_cleanup_package_details")) { cleanupPackage = package }
-                            }
-                    }
-                    Button(preferences.text("tv_adb_cleanup_undo")) { confirmingCleanupUndo = true }
-                        .confirmationDialog(preferences.text("tv_adb_cleanup_undo"), isPresented: $confirmingCleanupUndo,
-                                            titleVisibility: .visible) {
-                            Button(preferences.text("tv_adb_cleanup_undo")) { android.undoCleanup() }
-                            Button(preferences.text("cancel"), role: .cancel) {}
-                        }
+        Group {
+            if let review = android.cleanupReview {
+                let recommended = review.candidates.filter(\.suggested)
+                let optional = review.candidates.filter { !$0.suggested }
+                let previouslyOff = review.other.filter { $0.state == .miqatOff }
+                let otherStatus = review.other.filter { $0.state != .miqatOff }
+                Text(preferences.text(!review.matched ? "tv_adb_cleanup_no_profile"
+                    : recommended.isEmpty ? "tv_adb_cleanup_no_recommendations" : "tv_adb_cleanup_exact"))
+                    .foregroundStyle(.secondary)
+                    .accessibilityAddTraits(.updatesFrequently)
+                if managedTV == nil && recommended.isEmpty { cleanupLater }
+                if !recommended.isEmpty {
+                    Text(preferences.text("tv_adb_cleanup_recommended")).font(.headline)
+                    ForEach(recommended) { cleanupRow($0) }
                 }
-            }
-            if let candidates = android.cleanupCandidates {
-                if candidates.isEmpty {
-                    Text(preferences.text("tv_adb_cleanup_empty")).foregroundStyle(.secondary)
+                ForEach(previouslyOff) { cleanupRow($0) }
+                let last = previouslyOff.filter { review.lastCleanup.contains($0.id) }.map(\.id)
+                if !last.isEmpty {
+                    Button(preferences.text("tv_adb_cleanup_undo_last")) { cleanupRestore = last }
                 }
-                ForEach(candidates) { app in
-                    Toggle(isOn: Binding(get: { android.cleanupSelection.contains(app.id) }, set: { value in
-                        if value { android.cleanupSelection.insert(app.id) }
-                        else { android.cleanupSelection.remove(app.id) }
-                    })) {
-                        VStack(alignment: .leading) {
-                            Text(app.label(arabic: preferences.arabic))
-                            Text(preferences.text("tv_adb_cleanup_" + app.kind)).font(.footnote).foregroundStyle(.secondary)
-                            if app.suggested {
-                                Text(preferences.text("tv_adb_cleanup_recommended")).font(.footnote).foregroundStyle(.secondary)
+                if !optional.isEmpty {
+                    DisclosureGroup(preferences.text("tv_adb_cleanup_other"), isExpanded: $showOtherApps) {
+                        ForEach(optional) { cleanupRow($0) }
+                    }
+                }
+                if !otherStatus.isEmpty {
+                    DisclosureGroup(preferences.text("tv_adb_cleanup_off_heading"), isExpanded: $showOtherStatus) {
+                        ForEach(otherStatus) { cleanupRow($0) }
+                    }
+                }
+                if review.candidates.isEmpty && review.other.isEmpty {
+                    Text(preferences.text("tv_adb_cleanup_empty_review")).foregroundStyle(.secondary)
+                }
+                if !android.cleanupResult.isEmpty {
+                    Text(preferences.text("tv_adb_cleanup_results")).font(.headline)
+                    ForEach(android.cleanupResult.keys.sorted(), id: \.self) { id in
+                        if let outcome = android.cleanupResult[id] {
+                            VStack(alignment: .leading) {
+                                Text(cleanupName(id))
+                                Text(preferences.text("tv_adb_cleanup_" + outcome.rawValue)).foregroundStyle(.secondary)
+                                if outcome == .miqatOff {
+                                    Button(preferences.text("tv_adb_cleanup_restore_one")) { cleanupRestore = [id] }
+                                }
                             }
                         }
-                    }
-                    .contextMenu {
-                        Button(preferences.text("tv_adb_cleanup_package_details")) { cleanupPackage = app.id }
                     }
                 }
                 Button(preferences.text("tv_adb_cleanup_apply")) { confirmingCleanup = true }
                     .disabled(android.cleanupSelection.isEmpty)
-                    .confirmationDialog(preferences.text("tv_adb_cleanup_confirm"), isPresented: $confirmingCleanup,
-                                        titleVisibility: .visible) {
-                        Button(preferences.text("tv_adb_cleanup_apply")) { android.applyCleanup() }
-                        Button(preferences.text("cancel"), role: .cancel) {}
-                    }
+                Button(preferences.text("refresh")) { android.reviewCleanup() }
+                if managedTV == nil && !recommended.isEmpty { cleanupLater }
+            } else {
+                if managedTV == nil { Text(preferences.text("tv_adb_cleanup_intro")).foregroundStyle(.secondary) }
+                Button(preferences.text("tv_adb_cleanup_review")) { android.reviewCleanup() }
+                if managedTV == nil { cleanupLater }
             }
         }
         .disabled(task != nil)
+        .confirmationDialog(preferences.text("tv_adb_cleanup_apply"), isPresented: $confirmingCleanup,
+                            titleVisibility: .visible) {
+            Button(preferences.text("tv_adb_cleanup_confirm_turn_off")) { android.applyCleanup() }
+            Button(preferences.text("cancel"), role: .cancel) {}
+        } message: {
+            Text(android.cleanupSelection.sorted().map(cleanupName).joined(separator: "\n"))
+        }
+        .confirmationDialog(preferences.text(cleanupRestore.count > 1 ? "tv_adb_cleanup_undo_last" : "tv_adb_cleanup_restore_one"),
+                            isPresented: Binding(get: { !cleanupRestore.isEmpty }, set: { if !$0 { cleanupRestore = [] } }),
+                            titleVisibility: .visible, presenting: cleanupRestore) { names in
+            Button(preferences.text("tv_adb_cleanup_restore_one")) { android.undoCleanup(names) }
+            Button(preferences.text("cancel"), role: .cancel) {}
+        } message: { names in
+            Text(names.map(cleanupName).joined(separator: "\n"))
+        }
         .alert(preferences.text("tv_adb_cleanup_package_details"), isPresented: Binding(
             get: { cleanupPackage != nil }, set: { if !$0 { cleanupPackage = nil } }
         )) {
             Button(preferences.text("done"), role: .cancel) {}
         } message: {
             Text(cleanupPackage ?? "")
+        }
+    }
+
+    private var cleanupLater: some View {
+        Button(preferences.text(android.cleanupResult.isEmpty ? "tv_adb_cleanup_later" : "tv_adb_cleanup_done")) {
+            finishCleanupSetup = true
+        }
+    }
+
+    private func cleanupName(_ package: String) -> String {
+        let review = android.cleanupReview
+        let row = review?.candidates.first(where: { $0.id == package }) ?? review?.other.first(where: { $0.id == package })
+        return row?.label(arabic: preferences.arabic) ?? AndroidTVCleanup.packageLabel(package)
+    }
+
+    private func cleanupRow(_ app: AndroidTVCleanup.Candidate) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if app.state == .on {
+                Toggle(isOn: Binding(get: { android.cleanupSelection.contains(app.id) }, set: { checked in
+                    if checked { android.cleanupSelection.insert(app.id) }
+                    else { android.cleanupSelection.remove(app.id) }
+                })) {
+                    VStack(alignment: .leading) {
+                        Text(app.label(arabic: preferences.arabic))
+                        Text(preferences.text("tv_adb_cleanup_on")).foregroundStyle(.secondary)
+                    }
+                }
+                let kind = ["tracking", "ads", "demo", "launcher"].contains(app.kind) ? app.kind : "optional"
+                Text(preferences.text("tv_adb_cleanup_impact_" + (kind == "launcher" ? "home" : kind)))
+                    .font(.footnote).foregroundStyle(.secondary)
+            } else {
+                Text(app.label(arabic: preferences.arabic))
+                Text(preferences.text("tv_adb_cleanup_" + app.state.rawValue)).foregroundStyle(.secondary)
+            }
+            Button(preferences.text("tv_adb_cleanup_package_details")) { cleanupPackage = app.id }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(app.label(arabic: preferences.arabic) + " · " + preferences.text("tv_adb_cleanup_package_details"))
+            if app.state == .miqatOff {
+                Button(preferences.text("tv_adb_cleanup_restore_one")) { cleanupRestore = [app.id] }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(preferences.text("tv_adb_cleanup_restore_one") + " · " + app.label(arabic: preferences.arabic))
+            }
         }
     }
 

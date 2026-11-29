@@ -50,6 +50,8 @@ public abstract class MainActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private Finder finder, pairFinder;
     private Adb adb;
+    private String manageHost;
+    private CleanupUi cleanup;
 
     private LinearLayout stages, footer;
     LinearLayout content;
@@ -99,7 +101,12 @@ public abstract class MainActivity extends Activity {
         hero = new Hero(this);
         finder = new Finder(this, tvs -> runOnUiThread(() -> showTvs(tvs)));
 
-        if(getIntent().getBooleanExtra("choose-local",false)){showGuide();chooseLocal();}
+        manageHost = getIntent().getStringExtra("manage-tv-apps");
+        if (manageHost != null) {
+            int port = PairedAndroidUpdate.rememberedPort(this, manageHost);
+            if (port > 0) typed(manageHost + ":" + port); else showFind();
+        }
+        else if(getIntent().getBooleanExtra("choose-local",false)){showGuide();chooseLocal();}
         else if(getIntent().getBooleanExtra("prepared",false))showFind();
         else showGuide();
     }
@@ -107,6 +114,17 @@ public abstract class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (back != null) back.run();
+    }
+
+    @Override
+    protected void onStop() {
+        if (cleanup != null) cleanup.pause();
+        super.onStop();
+    }
+
+    void openCleanup(Tv target, boolean setup, Runnable done) {
+        cleanup = new CleanupUi(this, target, setup, done);
+        cleanup.open();
     }
 
     @Override
@@ -182,14 +200,15 @@ public abstract class MainActivity extends Activity {
     private void showFind() {
         if(getIntent().getBooleanExtra("choose-local",false)&&localApk==null){chooseLocal();return;}
         stopFinders();
-        back = this::leavePreparation;
+        back = manageHost == null ? this::leavePreparation : this::finish;
         if (Finder.phoneAddress(this) == null) {
             frame(CONNECT, Hero.Mode.PROBLEM, getString(R.string.not_wifi_title), getString(R.string.not_wifi));
             foot(Ui.primary(this, getString(R.string.try_again), v -> go(this::showFind)));
             foot(Ui.secondary(this, getString(R.string.back), v -> back.run()));
             return;
         }
-        frame(CONNECT, Hero.Mode.SEARCH, getString(R.string.find_title), getString(R.string.find_lead));
+        frame(CONNECT, Hero.Mode.SEARCH, getString(manageHost == null ? R.string.find_title : R.string.cleanup_manage),
+                getString(manageHost == null ? R.string.find_lead : R.string.cleanup_reconnect));
         LinearLayout heading = Ui.row(this);
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(14), dp(14));
         sp.setMarginEnd(dp(8));
@@ -214,13 +233,14 @@ public abstract class MainActivity extends Activity {
                 if(motionEnabled())help.animate().alpha(1f).setDuration(300).start();
             }
         }, 8000);
-        finder.start();
+        if (manageHost == null) finder.start(); else finder.startWireless();
     }
 
     private void showTvs(List<Finder.Tv> tvs) {
         if (tvList == null || tvList.getParent() == null) return;
         tvList.removeAllViews();
         for (Finder.Tv t : tvs) {
+            if (manageHost != null && !manageHost.equals(t.host)) continue;
             if (t.classic == 0 && t.tls == 0 && t.pairing == 0) continue;
             tvList.addView(tvCard(t), Ui.wide(this, tvList.getChildCount() == 0 ? 8 : 10));
         }
@@ -293,7 +313,7 @@ public abstract class MainActivity extends Activity {
         field.setBackground(Ui.round(Ui.palette(this).ground, 12, this));
         field.setPadding(dp(14), dp(12), dp(14), dp(12));
         Ui.latin(field);
-        field.setText(getPreferences(MODE_PRIVATE).getString("last_tv", ""));
+        field.setText(manageHost == null ? getPreferences(MODE_PRIVATE).getString("last_tv", "") : manageHost + ":5555");
         row.addView(field, Ui.fill(this));
         TextView go = Ui.primary(this, getString(R.string.connect), v -> typed(field.getText().toString()));
         go.setMinHeight(dp(46));
@@ -314,6 +334,10 @@ public abstract class MainActivity extends Activity {
         String s = text.trim().replace(" ", "");
         if (s.isEmpty()) return;
         int colon = s.lastIndexOf(':');
+        if (manageHost != null && (colon <= 0 || !manageHost.equals(s.substring(0, colon)))) {
+            fieldMismatch();
+            return;
+        }
         if (colon > 0) {
             int port;
             try {
@@ -327,6 +351,10 @@ public abstract class MainActivity extends Activity {
         } else {
             go(() -> scan(s));
         }
+    }
+
+    private void fieldMismatch() {
+        android.widget.Toast.makeText(this, R.string.cleanup_reconnect, android.widget.Toast.LENGTH_LONG).show();
     }
 
     /** No port given: try 5555 and every port Wireless debugging may use. */
@@ -552,7 +580,28 @@ public abstract class MainActivity extends Activity {
     private void connected(int generation, int port) {
         post(generation, () -> {
             connectedPort = port;
-            install();
+            if (manageHost == null) install(); else manage(port);
+        });
+    }
+
+    private void manage(int port) {
+        stopFinders();
+        frame(CONNECT, Hero.Mode.SEARCH, getString(R.string.cleanup_manage), getString(R.string.clean_loading));
+        back = () -> go(this::finish);
+        int generation = gen;
+        work.execute(() -> {
+            try {
+                Adb connection = adb();
+                PairedAndroidUpdate.verifyRemembered(this, manageHost, connection);
+                Tv target = new Tv(connection);
+                if (Integer.parseInt(connection.shell("getprop ro.build.version.sdk").out) < 26
+                        || target.miqatVersion() == null) throw new IOException("Miqat Android TV is unavailable");
+                target.recovery = new Recovery(connection, getFilesDir(), manageHost, target);
+                PairedAndroidUpdate.remember(this, manageHost, port, connection);
+                post(generation, () -> openCleanup(target, false, this::finish));
+            } catch (Exception error) {
+                fail(generation, getString(R.string.cleanup_reconnect));
+            }
         });
     }
 
@@ -843,9 +892,9 @@ public abstract class MainActivity extends Activity {
             card.addView(Ui.small(this, getString(R.string.check_body)), Ui.wide(this, 8));
             add(card, 20);
             foot(Ui.primary(this, getString(R.string.try_again), v -> go(this::showFind)));
-            foot(Ui.secondary(this, getString(R.string.back), v -> leavePreparation()));
-            recoveryActions();
-            back = this::leavePreparation;
+            foot(Ui.secondary(this, getString(R.string.back), v -> back.run()));
+            if (manageHost == null) recoveryActions();
+            back = manageHost == null ? this::leavePreparation : this::finish;
         });
     }
 
@@ -900,6 +949,8 @@ public abstract class MainActivity extends Activity {
     /** Prepare · Connect · Install: done in plaster, now in gold, to come in lapis. */
     private void stages(int now) {
         stages.removeAllViews();
+        stages.setVisibility(manageHost == null ? View.VISIBLE : View.GONE);
+        if (manageHost != null) return;
         int[] names = {R.string.stage_prepare, R.string.stage_connect, R.string.stage_install, R.string.stage_personal};
         for (int i = 0; i < names.length; i++) {
             LinearLayout s = Ui.column(this);

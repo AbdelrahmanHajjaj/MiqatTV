@@ -1,0 +1,322 @@
+package tv.miqat.installer;
+
+import android.app.AlertDialog;
+import android.view.View;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Review and recovery, shared by the setup and paired TV entry points. */
+final class CleanupUi {
+    private record Row(String id, String name, Setup.Bloat app, Tv.AppState state, boolean owned, boolean protectedApp) {
+        boolean selectable() { return state == Tv.AppState.ON && !protectedApp && app != null; }
+        boolean recommended() { return selectable() && app.suggested; }
+        boolean restorable() { return state == Tv.AppState.OFF && owned; }
+    }
+
+    private record Review(List<Row> rows, Set<String> last, boolean matched, boolean available) {}
+
+    private final MainActivity a;
+    private final Tv tv;
+    private final Runnable exit;
+    private final boolean setup;
+    private final Set<String> selected = new LinkedHashSet<>();
+    private boolean expanded;
+    private boolean statusExpanded;
+    private boolean attempted;
+    private volatile boolean paused;
+    private TextView apply;
+    private volatile Setup.Catalogue catalogue;
+    private volatile String reviewedFirmware;
+
+    CleanupUi(MainActivity a, Tv tv, boolean setup, Runnable exit) {
+        this.a = a;
+        this.tv = tv;
+        this.setup = setup;
+        this.exit = exit;
+    }
+
+    void open() {
+        if (!setup) { scan(); return; }
+        frame(R.string.cleanup_intro);
+        a.foot(Ui.primary(a, a.getString(R.string.cleanup_review), v -> a.go(this::scan)));
+        finishAction();
+    }
+
+    void pause() { paused = true; }
+
+    private void scan() {
+        frame(R.string.clean_loading);
+        a.add(a.waiting(a.getString(R.string.clean_loading)), 18);
+        finishAction();
+        int generation = a.gen;
+        a.work.execute(() -> {
+            try {
+                Review review = read();
+                a.post(generation, () -> {
+                    selected.clear();
+                    for (Row row : review.rows()) if (row.recommended()) selected.add(row.id());
+                    render(review);
+                });
+            } catch (Exception unavailable) {
+                a.post(generation, () -> {
+                    frame(R.string.clean_connection);
+                    a.foot(Ui.primary(a, a.getString(R.string.try_again), v -> a.go(this::scan)));
+                    finishAction();
+                });
+            }
+        });
+    }
+
+    private Review read() throws Exception {
+        Tv.Inventory inventory = tv.inventory();
+        String firmware = tv.cleanupFirmware();
+        Setup.Catalogue source = Setup.catalogue(firmware);
+        catalogue = source;
+        reviewedFirmware = firmware;
+        Map<String, String> names = new HashMap<>();
+        Set<String> protectedApps = new LinkedHashSet<>(source.keepEnabled);
+        boolean applyAvailable;
+        try {
+            boolean miqatHome = Safety.sameHome(tv.home(), "tv.miqat.home/.MainActivity");
+            Set<String> wanted = tv.wantedApps();
+            String screensaver = tv.screensaverPackage();
+            protectedApps.addAll(wanted);
+            protectedApps.add(screensaver);
+            applyAvailable = miqatHome && inventory.installed().stream().noneMatch(pkg -> pkg.startsWith("com.cvte."));
+        } catch (Exception unavailable) {
+            applyAvailable = false;
+        }
+        try {
+            JSONArray list = tv.list("apps");
+            boolean ar = Ui.arabic(a);
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject app = list.getJSONObject(i);
+                String label = app.optString(ar ? "ar" : "en");
+                if (!label.trim().isEmpty()) names.put(app.getString("p"), label);
+            }
+        } catch (Exception unavailable) {
+            // Package names remain available for recovery.
+        }
+        Map<String, Setup.Bloat> relevant = new LinkedHashMap<>();
+        for (Setup.Bloat app : source.apps) if (inventory.installed().contains(app.pkg)) relevant.put(app.pkg, app);
+        for (String pkg : source.keepEnabled) if (inventory.installed().contains(pkg)) relevant.putIfAbsent(pkg, null);
+        for (String pkg : inventory.disabled()) if (Safety.packageName(pkg)) relevant.putIfAbsent(pkg, null);
+        for (String pkg : inventory.history()) relevant.putIfAbsent(pkg, null);
+        List<Row> rows = new ArrayList<>();
+        for (Map.Entry<String, Setup.Bloat> item : relevant.entrySet()) {
+            String pkg = item.getKey();
+            rows.add(new Row(pkg, names.getOrDefault(pkg, fallbackName(pkg)), item.getValue(), inventory.state(pkg),
+                    inventory.history().contains(pkg), !applyAvailable || protectedApps.contains(pkg) || Safety.protectedPackage(pkg)));
+        }
+        Set<String> last = tv.recovery == null ? Collections.emptySet() : tv.recovery.lastCleanup();
+        return new Review(rows, last, source.matched, source.available);
+    }
+
+    private void render(Review review) {
+        List<Row> recommended = new ArrayList<>(), optional = new ArrayList<>(), off = new ArrayList<>();
+        for (Row row : review.rows()) {
+            if (row.recommended()) recommended.add(row);
+            else if (row.state() != Tv.AppState.ON) off.add(row);
+            else optional.add(row);
+        }
+        frame(!review.available() ? R.string.clean_offline : !review.matched() ? R.string.cleanup_no_profile
+                : recommended.isEmpty() ? R.string.cleanup_no_recommendations : R.string.cleanup_exact);
+        if (!recommended.isEmpty()) section(R.string.clean_recommended, recommended);
+        List<Row> owned = new ArrayList<>(), previous = new ArrayList<>();
+        for (Row row : off) {
+            if (row.restorable()) owned.add(row);
+            else previous.add(row);
+        }
+        if (!owned.isEmpty()) section(R.string.cleanup_miqat_off, owned);
+        if (!previous.isEmpty()) disclosure(previous, true);
+        List<Row> last = new ArrayList<>();
+        for (Row row : off) if (row.restorable() && review.last().contains(row.id())) last.add(row);
+        if (!last.isEmpty()) a.add(Ui.secondary(a, a.getString(R.string.cleanup_undo_last),
+                v -> confirm(R.string.cleanup_undo_last, last, true)), 12);
+        if (!optional.isEmpty()) disclosure(optional, false);
+        if (review.rows().isEmpty() && review.available())
+            a.add(Ui.small(a, a.getString(R.string.cleanup_empty_review)), 14);
+        apply = Ui.primary(a, a.getString(R.string.clean_review), v -> {
+            List<Row> changes = new ArrayList<>();
+            for (Row row : review.rows()) if (row.selectable() && selected.contains(row.id())) changes.add(row);
+            if (!changes.isEmpty()) confirm(R.string.clean_review, changes, false);
+        });
+        updateApply();
+        if (setup && recommended.isEmpty()) finishAction();
+        a.foot(apply);
+        if (!setup || !recommended.isEmpty()) finishAction();
+        if (!setup) a.add(Ui.secondary(a, a.getString(R.string.try_again), v -> a.go(this::scan)), 10);
+    }
+
+    private void disclosure(List<Row> rows, boolean status) {
+        LinearLayout extra = Ui.column(a);
+        boolean open = status ? statusExpanded : expanded;
+        int title = status ? R.string.cleanup_off_heading : R.string.cleanup_other;
+        TextView disclosure = Ui.secondary(a, a.getString(title), v -> {
+            boolean opening = extra.getVisibility() != View.VISIBLE;
+            if (status) statusExpanded = opening; else expanded = opening;
+            v.setSelected(opening);
+            extra.setVisibility(opening ? View.VISIBLE : View.GONE);
+        });
+        disclosure.setSelected(open);
+        a.add(disclosure, 16);
+        for (Row row : rows) extra.addView(row(row), Ui.wide(a, 8));
+        extra.setVisibility(open ? View.VISIBLE : View.GONE);
+        a.add(extra, 0);
+    }
+
+    private void section(int heading, List<Row> rows) {
+        LinearLayout card = Ui.card(a);
+        card.addView(Ui.label(a, a.getString(heading)));
+        for (Row row : rows) card.addView(row(row), Ui.wide(a, 8));
+        a.add(card, 14);
+    }
+
+    private View row(Row row) {
+        LinearLayout box = Ui.column(a);
+        if (row.selectable()) {
+            CheckBox choice = new CheckBox(a);
+            choice.setText(row.name());
+            choice.setContentDescription(row.name() + " · " + a.getString(R.string.cleanup_on));
+            choice.setTextColor(Ui.palette(a).ink);
+            choice.setMinHeight(Ui.dp(a, 48));
+            choice.setChecked(selected.contains(row.id()));
+            choice.setOnCheckedChangeListener((button, checked) -> {
+                if (checked) selected.add(row.id()); else selected.remove(row.id());
+                updateApply();
+            });
+            box.addView(choice);
+        } else box.addView(Ui.label(a, row.name()));
+        box.addView(Ui.small(a, a.getString(status(row))));
+        if (row.selectable()) box.addView(Ui.small(a, a.getString(impact(row.app().kind))), Ui.wide(a, 2));
+        box.addView(Ui.secondary(a, a.getString(R.string.clean_package_details), v -> {
+            String note = row.app() == null || Ui.arabic(a) ? "" : row.app().note;
+            new AlertDialog.Builder(a).setTitle(row.name()).setMessage(note.isEmpty() ? row.id() : row.id() + "\n\n" + note)
+                    .setPositiveButton(android.R.string.ok, null).show();
+        }), Ui.wide(a, 4));
+        if (row.restorable()) box.addView(Ui.secondary(a, a.getString(R.string.cleanup_restore_one),
+                v -> confirm(R.string.cleanup_restore_one, Collections.singletonList(row), true)), Ui.wide(a, 4));
+        return box;
+    }
+
+    private int status(Row row) {
+        return switch (row.state()) {
+            case UNKNOWN -> R.string.cleanup_unknown;
+            case OFF -> row.owned() ? R.string.cleanup_miqat_off : R.string.cleanup_already_off;
+            case ON -> row.protectedApp() ? R.string.cleanup_protected : R.string.cleanup_on;
+        };
+    }
+
+    private static int impact(String kind) {
+        return switch (kind) {
+            case "tracking" -> R.string.cleanup_impact_tracking;
+            case "ads" -> R.string.cleanup_impact_ads;
+            case "demo" -> R.string.cleanup_impact_demo;
+            case "launcher" -> R.string.cleanup_impact_home;
+            default -> R.string.cleanup_impact_optional;
+        };
+    }
+
+    private void updateApply() {
+        if (apply == null) return;
+        apply.setEnabled(!selected.isEmpty());
+        apply.setText(selected.isEmpty() ? a.getString(R.string.clean_review)
+                : a.getString(R.string.clean_button, String.valueOf(selected.size())));
+    }
+
+    private void confirm(int title, List<Row> rows, boolean restoring) {
+        List<String> names = new ArrayList<>();
+        for (Row row : rows) names.add(row.name());
+        new AlertDialog.Builder(a).setTitle(title).setItems(names.toArray(new String[0]), null)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(restoring ? R.string.cleanup_restore_one : R.string.cleanup_confirm_turn_off,
+                        (dialog, which) -> a.go(() -> change(rows, restoring))).show();
+    }
+
+    private void change(List<Row> rows, boolean restoring) {
+        attempted = true;
+        paused = false;
+        frame(restoring ? R.string.restoring_title : R.string.cleaning_title);
+        a.back = null;
+        a.add(a.waiting(a.getString(R.string.clean_loading)), 14);
+        int generation = a.gen;
+        a.work.execute(() -> {
+            Map<Row, Tv.Outcome> results = new LinkedHashMap<>();
+            if (!restoring && tv.recovery != null) tv.recovery.beginCleanup();
+            try {
+                for (Row row : rows) {
+                    Tv.Outcome outcome;
+                    try {
+                        if (paused || Thread.currentThread().isInterrupted()) outcome = Tv.Outcome.NOT_CHANGED;
+                        else if (restoring) outcome = tv.restoreCleaned(row.id());
+                        else if (!reviewedFirmware.equals(tv.cleanupFirmware())) outcome = Tv.Outcome.UNKNOWN;
+                        else if (catalogue.keepEnabled.contains(row.id())) outcome = Tv.Outcome.PROTECTED;
+                        else outcome = tv.disable(row.id());
+                    } catch (Exception unavailable) { outcome = Tv.Outcome.UNKNOWN; }
+                    results.put(row, outcome);
+                }
+            } finally {
+                if (!restoring && tv.recovery != null) tv.recovery.endCleanup();
+            }
+            a.post(generation, () -> result(results));
+        });
+    }
+
+    private void result(Map<Row, Tv.Outcome> results) {
+        frame(R.string.cleanup_results);
+        for (Map.Entry<Row, Tv.Outcome> entry : results.entrySet()) {
+            Row row = entry.getKey();
+            LinearLayout card = Ui.card(a);
+            card.addView(Ui.label(a, row.name()));
+            card.addView(Ui.small(a, a.getString(switch (entry.getValue()) {
+                case OFF -> R.string.cleanup_miqat_off;
+                case ON -> R.string.cleanup_on;
+                case PROTECTED -> R.string.cleanup_protected;
+                case NOT_CHANGED -> R.string.cleanup_unchanged;
+                case UNKNOWN -> R.string.cleanup_unknown;
+            })));
+            if (entry.getValue() == Tv.Outcome.OFF) card.addView(Ui.secondary(a,
+                    a.getString(R.string.cleanup_restore_one), v -> confirm(R.string.cleanup_restore_one, Collections.singletonList(row), true)));
+            a.add(card, 10);
+        }
+        a.foot(Ui.primary(a, a.getString(R.string.cleanup_review), v -> a.go(this::scan)));
+        finishAction();
+    }
+
+    private String fallbackName(String pkg) {
+        return switch (pkg) {
+            case "com.google.android.feedback" -> a.getString(R.string.clean_name_feedback);
+            case "com.google.android.tvrecommendations" -> a.getString(R.string.clean_name_recommendations);
+            case "com.google.android.partnersetup" -> a.getString(R.string.clean_name_partner);
+            case "com.google.android.tungsten.setupwraith" -> a.getString(R.string.clean_name_tv_setup);
+            case "com.google.android.katniss" -> a.getString(R.string.clean_name_assistant);
+            default -> pkg.substring(pkg.lastIndexOf('.') + 1).replace('_', ' ')
+                    .replaceAll("(?<=[a-z])(?=[A-Z])", " ");
+        };
+    }
+
+    private void frame(int lead) {
+        apply = null;
+        a.frame(MainActivity.PERSONAL, Hero.Mode.CLEAN, a.getString(R.string.cleanup_manage), a.getString(lead));
+        View status = a.leadView;
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        a.back = exit;
+    }
+
+    private void finishAction() {
+        a.foot(Ui.secondary(a, a.getString(setup && !attempted ? R.string.cleanup_later : R.string.cleanup_done), v -> a.go(exit)));
+    }
+}

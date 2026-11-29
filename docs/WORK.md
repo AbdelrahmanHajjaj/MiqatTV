@@ -1,5 +1,10 @@
 # Current work
 
+## Guided Android TV cleanup
+
+Implement the approved [cleanup plan](TV-CLEANUP-PLAN.md) on both phones.
+Validate the review and recovery paths before hardware acceptance.
+
 ## Android TV cleanup catalog
 
 Cleanup checks for TV input services before disabling apps. Both phones use

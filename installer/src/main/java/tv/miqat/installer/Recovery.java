@@ -16,6 +16,7 @@ final class Recovery {
     final JSONObject record;
     private final Adb adb;
     private final AtomicFile atomic;
+    private JSONArray cleanupBatch;
     static final String[] SETTINGS = {"secure/screensaver_components", "secure/screensaver_enabled",
         "secure/sleep_timeout", "secure/enabled_accessibility_services", "secure/accessibility_enabled", "global/CustomKeyList"};
 
@@ -77,9 +78,39 @@ final class Recovery {
 
     void beforeDisable(String pkg) throws Exception {
         JSONArray changed = record.getJSONArray("packages_changed");
-        for (int i = 0; i < changed.length(); i++) if (pkg.equals(changed.getString(i))) return;
-        changed.put(pkg);
+        if (!contains(changed, pkg)) changed.put(pkg);
+        if (cleanupBatch != null) {
+            cleanupBatch.put(pkg);
+            record.put("cleanup_last", cleanupBatch);
+        }
         save();
+    }
+
+    void beginCleanup() { cleanupBatch = new JSONArray(); }
+    void endCleanup() { cleanupBatch = null; }
+
+    java.util.Set<String> lastCleanup() {
+        java.util.Set<String> apps = new java.util.LinkedHashSet<>();
+        JSONArray items = record.optJSONArray("cleanup_last");
+        if (items != null) for (int i = 0; i < items.length(); i++) {
+            String pkg = items.optString(i);
+            if (Safety.packageName(pkg)) apps.add(pkg);
+        }
+        return apps;
+    }
+
+    void afterRestore(String pkg) throws Exception {
+        for (String key : new String[]{"packages_changed", "cleanup_last"}) {
+            JSONArray items = record.optJSONArray(key);
+            if (items != null) for (int i = items.length() - 1; i >= 0; i--)
+                if (pkg.equals(items.optString(i))) items.remove(i);
+        }
+        save();
+    }
+
+    private static boolean contains(JSONArray list, String name) {
+        for (int i = 0; i < list.length(); i++) if (name.equals(list.optString(i))) return true;
+        return false;
     }
 
     void save() throws IOException {
