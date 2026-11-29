@@ -70,6 +70,7 @@ In Miqat Phone, choose **Review apps** during setup or **Do this later**. Return
 via **Your TVs → your Android TV → Manage TV apps**. If the debugging connection
 is off, re-enable it in the TV's Developer options and reconnect to the same TV.
 Miqat preselects recommendations only for an exact device and build profile.
+The TCL BeyondTV6 AR10 profile also requires its full firmware fingerprint.
 Open **Choose apps manually** to see what each reviewed app does and what
 turning it off may affect. Unverified effects are marked, and **Package details**
 shows the Android package ID. Confirm the selected apps before turning them off.

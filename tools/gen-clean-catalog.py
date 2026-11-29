@@ -154,15 +154,18 @@ def main(root):
     for record in Path(__file__).with_name("clean-profiles.tsv").read_text(encoding="utf-8").splitlines():
         if not record or record.startswith("#"):
             continue
-        source, device, build, incremental, decision, package = record.split("\t")
+        source, device, build, incremental, decision, package, *fingerprint = record.split("\t")
         primary = Path(root) / "examples" / source / "debloat.txt"
         if not primary.is_file():
             continue
+        if fingerprint and (len(fingerprint) != 1 or not fingerprint[0]
+                            or fingerprint[0] not in primary.read_text(encoding="utf-8-sig")):
+            raise SystemExit(f"Profile fingerprint lacks matching device list evidence: {source}")
         if decision != "keep":
             disabled, _ = read_list(primary)
             if decision not in RECOMMENDED_KINDS or package not in available or package not in disabled:
                 raise SystemExit(f"Profile recommendation lacks a matching catalog and device list entry: {package}")
-        out.write("\t".join(("# profile", device, build, incremental, decision, package)) + "\n")
+        out.write("\t".join(("# profile", device, build, incremental, decision, package, *fingerprint)) + "\n")
 
 
 if __name__ == "__main__":
