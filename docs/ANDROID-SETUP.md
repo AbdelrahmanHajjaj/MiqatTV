@@ -124,8 +124,8 @@ Check Home from another app and after reboot, HDMI/source selection, held volume
 To refresh the catalog, run
 `python -X utf8 -S -B tools/gen-clean-catalog.py <CleanYourTV-checkout>` and save
 its output as UTF-8 to [tools/clean-catalog.tsv](../tools/clean-catalog.tsv).
-Review the recommendation changes before merging. Android phones download
-the catalog from main. The iPhone build bundles it with its MIT notice.
+Review the recommendation changes before merging. Both phone builds bundle
+the catalog with its MIT notice.
 Add reviewed device and build decisions in
 [tools/clean-profiles.tsv](../tools/clean-profiles.tsv) before regenerating.
 

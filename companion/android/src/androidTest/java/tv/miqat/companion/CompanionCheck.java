@@ -25,6 +25,7 @@ public final class CompanionCheck extends Instrumentation {
     boolean calendarReturn, phoneControls, phoneDialog, phoneTests, phoneLibrary, phoneAudioRoute, setupLocation, widgetSmall;
     boolean mapNetwork, phoneFasting, phoneFocus;
     boolean updateInstall;
+    boolean guidedCleanup;
     String radio = "";
     boolean journey,
             customCheck,
@@ -66,6 +67,7 @@ public final class CompanionCheck extends Instrumentation {
         customCheck = suite.equals("phone-custom");
         releaseCheck = suite.equals("public-release");
         updateInstall = suite.equals("update-install");
+        guidedCleanup = suite.equals("guided-tv-cleanup");
         locationApprox = suite.equals("phone-location-approx");
         phoneLocation = suite.equals("phone-location");
         locationDenied = suite.equals("phone-location-denied");
@@ -91,6 +93,12 @@ public final class CompanionCheck extends Instrumentation {
         Bundle result = new Bundle();
         int count = 0;
         try {
+            if (guidedCleanup) {
+                tv.miqat.installer.AndroidTVCleanupCheck.run(getTargetContext());
+                result.putString("stream", "\nPASS: phone verified Android 8 TV cleanup and selected app recovery\n");
+                finish(-1, result);
+                return;
+            }
             if (updateInstall) {
                 tv.miqat.companion.about.UpdateMetadataCheck.install(this);
                 result.putString("stream", "PASS: APK identity and Android update confirmation\n");

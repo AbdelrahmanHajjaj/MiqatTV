@@ -1,6 +1,12 @@
 // Android TV setup and recovery for Miqat Phone.
 plugins { id 'com.android.library' }
 
+def cleanupAssets = layout.buildDirectory.dir('generated/cleanup-assets')
+def bundleCleanupCatalog = tasks.register('bundleCleanupCatalog', Sync) {
+    from rootProject.file('tools/clean-catalog.tsv')
+    into cleanupAssets
+}
+
 android {
     namespace 'tv.miqat.installer'
     compileSdk 34
@@ -13,8 +19,11 @@ android {
         java.srcDirs = ['../src/main/java']
         res.srcDirs = ['../src/main/res']
         assets.srcDirs = ['../src/main/assets']
+        assets.srcDir cleanupAssets
     }
 }
+
+tasks.named('preBuild') { dependsOn bundleCleanupCatalog }
 
 dependencies {
     implementation 'com.github.MuntashirAkon:libadb-android:3.1.1'

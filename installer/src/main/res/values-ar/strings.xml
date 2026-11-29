@@ -154,7 +154,7 @@
     <string name="saving">جارٍ الحفظ على التلفاز…</string>
     <string name="personal_save_failed">تعذّر تأكيد الحفظ. تحقّق من الاتصال بالتلفاز وحاول مجددًا.</string>
     <string name="clean_none">لا شيء للتنظيف: التلفاز نظيف بالفعل.</string>
-    <string name="clean_offline">تعذّر تنزيل قائمة التنظيف. تحقّق من إنترنت الهاتف وحاول لاحقًا.</string>
+    <string name="clean_offline">تعذّر فتح قائمة التنظيف. لا يزال بإمكانك إعادة تفعيل التطبيقات التي أوقفها ميقات.</string>
     <string name="clean_connection">تعذّر قراءة تطبيقات التلفاز. تحقّق من الاتصال بالتلفاز وحاول مجددًا.</string>
     <string name="clean_button">أوقف %1$s</string>
     <string name="clean_step">الخطوة %1$d من %2$d</string>

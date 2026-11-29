@@ -1,6 +1,7 @@
 package tv.miqat.installer;
 
 import android.app.AlertDialog;
+import android.content.Context;
 import android.view.View;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
@@ -9,6 +10,10 @@ import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -83,7 +88,7 @@ final class CleanupUi {
     private Review read() throws Exception {
         Tv.Inventory inventory = tv.inventory();
         String firmware = tv.cleanupFirmware();
-        Setup.Catalogue source = Setup.catalogue(firmware);
+        Setup.Catalogue source = catalogue(a, firmware);
         catalogue = source;
         reviewedFirmware = firmware;
         Map<String, String> names = new HashMap<>();
@@ -125,6 +130,17 @@ final class CleanupUi {
         return new Review(rows, last, source.matched, source.available);
     }
 
+    static Setup.Catalogue catalogue(Context context, String firmware) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                context.getAssets().open("clean-catalog.tsv"), StandardCharsets.UTF_8))) {
+            StringBuilder text = new StringBuilder();
+            for (String line; (line = reader.readLine()) != null;) text.append(line).append('\n');
+            return Setup.parseCatalogue(text.toString(), firmware);
+        } catch (IOException unavailable) {
+            return Setup.parseCatalogue(null, firmware);
+        }
+    }
+
     private void render(Review review) {
         List<Row> recommended = new ArrayList<>(), optional = new ArrayList<>(), off = new ArrayList<>();
         for (Row row : review.rows()) {
@@ -155,7 +171,7 @@ final class CleanupUi {
             if (!changes.isEmpty()) confirm(R.string.clean_review, changes, false);
         });
         updateApply();
-        if (setup && recommended.isEmpty()) finishAction();
+        if (setup && recommended.isEmpty()) finishAction(true);
         a.foot(apply);
         if (!setup || !recommended.isEmpty()) finishAction();
         if (!setup) a.add(Ui.secondary(a, a.getString(R.string.try_again), v -> a.go(this::scan)), 10);
@@ -317,6 +333,11 @@ final class CleanupUi {
     }
 
     private void finishAction() {
-        a.foot(Ui.secondary(a, a.getString(setup && !attempted ? R.string.cleanup_later : R.string.cleanup_done), v -> a.go(exit)));
+        finishAction(false);
+    }
+
+    private void finishAction(boolean primary) {
+        String label = a.getString(setup && !attempted ? R.string.cleanup_later : R.string.cleanup_done);
+        a.foot(primary ? Ui.primary(a, label, v -> a.go(exit)) : Ui.secondary(a, label, v -> a.go(exit)));
     }
 }
