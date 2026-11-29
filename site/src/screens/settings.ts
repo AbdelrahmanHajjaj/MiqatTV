@@ -132,16 +132,24 @@ export function rowsFor(c: Ctx, section: number, radioOn = false, offsetsPage = 
     ];
     case APPEARANCE: {
       const draft = openAppearance(p);
-      return [
+      const appearance: Record<string, Row> = {
+      'appearance.presets':
       { id: 'preset', kind: 'carousel', label: t.s('appearancePresets'), help: '', segs: t.list('themeNames').slice(0, THEMES.length),
         selected: Math.max(0, THEMES.indexOf(draft.preset)),
         presetMatches: draft.matchesPreset(backgroundOf({ ...p, theme: draft.preset, background: 'theme' })) },
+      'appearance.advanced':
       { id: 'customize', kind: 'value', label: t.s('customizeAppearance'), help: '', value: advanced ? '−' : '+' },
-      ...(advanced ? [
-        { id: 'theme', kind: 'carousel' as const, label: t.s('themeRow'), help: '', segs: t.list('themeNames').slice(0, THEMES.length), selected: Math.max(0, THEMES.indexOf(p.theme ?? 'mihrab')) },
-        { id: 'background', kind: 'carousel' as const, label: t.s('backgroundRow'), help: '', segs: BACKGROUNDS.map(id => t.list('backgroundNames')[['theme', ...design.proceduralBackgrounds, ...design.patterns, ...design.scenes].indexOf(id)]), selected: Math.max(0, BACKGROUNDS.indexOf(p.background ?? 'theme')) },
-      ] : []),
+      'appearance.theme':
+      { id: 'theme', kind: 'carousel', label: t.s('themeRow'), help: '', segs: t.list('themeNames').slice(0, THEMES.length), selected: Math.max(0, THEMES.indexOf(p.theme ?? 'mihrab')) },
+      'appearance.background':
+      { id: 'background', kind: 'carousel', label: t.s('backgroundRow'), help: '', segs: BACKGROUNDS.map(id => t.list('backgroundNames')[['theme', ...design.proceduralBackgrounds, ...design.patterns, ...design.scenes].indexOf(id)]), selected: Math.max(0, BACKGROUNDS.indexOf(p.background ?? 'theme')) },
+      'appearance.apply':
       { id: 'applyTheme', kind: 'value', label: t.s('applyAppearance'), help: '' },
+      };
+      return [
+      ...uiContract.appearanceRows(advanced).map((id: string) => ({
+        ...appearance[id], label: t.s(uiContract.control(id).labelKey),
+      })),
       { id: 'homeCountdown', kind: 'seg', label: t.s('homeCountdown'), help: '', segs: t.list('homeCountdowns'), selected: mode },
       { id: 'homePosition', kind: 'seg', label: t.s('homePosition'), help: '', segs: mode === 2 ? ['—'] : t.list(mode === 1 ? 'homeBars' : 'homeSides'), selected: mode === 2 ? 0 : homeChoice(mode === 1 ? p.homeBar : p.homeSide, mode === 1 ? 1 : 2) },
       { id: 'homePrayers', kind: 'seg', label: t.s('homePrayers'), help: '', segs: t.list('homePrayerModes'), selected: homeChoice(p.homePrayers, 4) },

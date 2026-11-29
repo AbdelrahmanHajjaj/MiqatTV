@@ -89,18 +89,30 @@ struct DisplaySettings: View {
             Text("العربية").tag("ar")
             Text("English").tag("en")
         }
-        Picker(preferences.text("phone_digits"), selection: $preferences.digits) {
-            Text(preferences.arabic ? "حسب اللغة" : "Follow language").tag("auto")
-            Text("123").tag("western")
-            Text("١٢٣").tag("eastern")
+        let digitsLabel = preferences.text(PhoneData.controlLabels["display.digits"]!)
+        VStack(alignment: .leading) {
+            Text(digitsLabel).accessibilityHidden(true)
+            Picker(digitsLabel, selection: $preferences.digits) {
+                Text(preferences.arabic ? "حسب اللغة" : "Follow language").tag("auto")
+                Text("123").tag("western")
+                Text("١٢٣").tag("eastern")
+            }.pickerStyle(.segmented)
         }
-        Picker(preferences.text("phone_clock"), selection: $preferences.clock) {
-            Text(preferences.displayDigits("12")).tag("12")
-            Text(preferences.displayDigits("24")).tag("24")
+        let clockLabel = preferences.text(PhoneData.controlLabels["display.clock"]!)
+        VStack(alignment: .leading) {
+            Text(clockLabel).accessibilityHidden(true)
+            Picker(clockLabel, selection: $preferences.clock) {
+                Text(preferences.displayDigits("12")).tag("12")
+                Text(preferences.displayDigits("24")).tag("24")
+            }.pickerStyle(.segmented)
         }
         Toggle(preferences.text("phone_home_background"), isOn: $preferences.showArtwork)
-        Stepper(value: $preferences.displaySize, in: 80...150, step: 10) {
-            LabeledContent(preferences.text("phone_size"), value: preferences.displayDigits("\(preferences.displaySize)%"))
+        let ui = UiContract.shared
+        Stepper(value: $preferences.displaySize,
+                in: Int(ui.minimum(id: "display.size"))...Int(ui.maximum(id: "display.size")),
+                step: Int(ui.numberStep(id: "display.size"))) {
+            LabeledContent(preferences.text(PhoneData.controlLabels["display.size"]!),
+                           value: preferences.displayDigits("\(preferences.displaySize)%"))
         }
         Toggle(preferences.text("phone_reduce_motion"), isOn: $preferences.reduceMotion)
     }
@@ -151,38 +163,24 @@ struct PhoneAppearanceEditor: View {
                     }
                     .clipShape(.rect(cornerRadius: 16))
             }
-            Section(preferences.text("appearancePresets")) {
-                rail("preset", selected: current.matchesPreset(presetBackground: presetBackground(current.preset)) ? current.preset : nil,
-                     anchor: current.preset,
-                     ids: PhoneAppearance.catalog.themeOrder,
-                     name: { PhoneAppearance.themeName($0, preferences: preferences) },
-                     change: { draft = current.pickPreset(id: $0, background: presetBackground($0)) }) { id in
-                    PhoneBackdrop(ground: PhoneAppearance.color(PhoneAppearance.catalog.themes[id]?.colors["lapis-900"]) ?? ground,
-                                  scene: presetBackground(id), shade: 0, portrait: false, maxPixelSize: 240)
-                }
-                DisclosureGroup(preferences.text(PhoneData.actionLabels["appearance.advanced"]!), isExpanded: $advanced) {
-                    Text(preferences.text("phone_theme")).font(.headline)
-                    rail("theme", selected: current.theme, anchor: current.theme, ids: PhoneAppearance.catalog.themeOrder,
-                         name: { PhoneAppearance.themeName($0, preferences: preferences) },
-                         change: { draft = current.pickTheme(id: $0, resolvedBackground: current.background) }) { id in
-                        let colors = PhoneAppearance.catalog.themes[id]?.colors
-                        HStack(spacing: 0) {
-                            ForEach(["lapis-900", "lapis-800", "gold-400", "plaster-100"], id: \.self) { role in
-                                PhoneAppearance.color(colors?[role]) ?? ground
+            Section {
+                ForEach(PhoneData.appearanceRows.filter { $0.screen == "appearance" }) { row in
+                    switch (row.id, row.component) {
+                    case ("appearance.advanced", "disclosure"):
+                        DisclosureGroup(preferences.text(row.label), isExpanded: $advanced) {
+                            ForEach(PhoneData.appearanceRows.filter { $0.screen == "customize" }) { item in
+                                appearanceRail(item, current: current, ground: ground)
                             }
-                        }
+                        }.accessibilityIdentifier("appearance.customize")
+                    case ("appearance.apply", "button"):
+                        Button(preferences.text(row.label)) {
+                            preferences = preview
+                            draft = nil
+                        }.accessibilityIdentifier(row.id).disabled(draft == nil)
+                    default:
+                        appearanceRail(row, current: current, ground: ground)
                     }
-                    Text(preferences.text("phone_background")).font(.headline)
-                    rail("background", selected: current.background, anchor: current.background, ids: PhoneAppearance.catalog.backgrounds,
-                         name: { PhoneAppearance.backgroundName($0, preferences: preferences) },
-                         change: { draft = current.pickBackground(id: $0) }) { id in
-                        PhoneBackdrop(ground: ground, scene: id, shade: 0, portrait: false, maxPixelSize: 240)
-                    }
-                }.accessibilityIdentifier("appearance.customize")
-                Button(preferences.text(PhoneData.actionLabels["appearance.apply"]!)) {
-                    preferences = preview
-                    draft = nil
-                }.accessibilityIdentifier("appearance.apply").disabled(draft == nil)
+                }
             }
             Section(preferences.text("homeLayout")) { DisplaySettings(preferences: $preferences) }
             if let finish { Button(preferences.text("setup_finish"), action: finish) }
@@ -193,6 +191,40 @@ struct PhoneAppearanceEditor: View {
         .toolbarBackground(ground, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
+    }
+
+    @ViewBuilder
+    private func appearanceRail(_ row: PhoneData.AppearanceRow, current: AppearanceDraft, ground: Color) -> some View {
+        Text(preferences.text(row.label)).font(.headline)
+        switch (row.id, row.component) {
+        case ("appearance.presets", "carousel"):
+            rail("preset", selected: current.matchesPreset(presetBackground: presetBackground(current.preset)) ? current.preset : nil,
+                 anchor: current.preset, ids: PhoneAppearance.catalog.themeOrder,
+                 name: { PhoneAppearance.themeName($0, preferences: preferences) },
+                 change: { draft = current.pickPreset(id: $0, background: presetBackground($0)) }) { id in
+                PhoneBackdrop(ground: PhoneAppearance.color(PhoneAppearance.catalog.themes[id]?.colors["lapis-900"]) ?? ground,
+                              scene: presetBackground(id), shade: 0, portrait: false, maxPixelSize: 240)
+            }
+        case ("appearance.theme", "carousel"):
+            rail("theme", selected: current.theme, anchor: current.theme, ids: PhoneAppearance.catalog.themeOrder,
+                 name: { PhoneAppearance.themeName($0, preferences: preferences) },
+                 change: { draft = current.pickTheme(id: $0, resolvedBackground: current.background) }) { id in
+                let colors = PhoneAppearance.catalog.themes[id]?.colors
+                HStack(spacing: 0) {
+                    ForEach(["lapis-900", "lapis-800", "gold-400", "plaster-100"], id: \.self) { role in
+                        PhoneAppearance.color(colors?[role]) ?? ground
+                    }
+                }
+            }
+        case ("appearance.background", "carousel"):
+            rail("background", selected: current.background, anchor: current.background, ids: PhoneAppearance.catalog.backgroundChoices,
+                 name: { PhoneAppearance.backgroundName($0, preferences: preferences) },
+                 change: { draft = current.pickBackground(id: $0) }) { id in
+                PhoneBackdrop(ground: ground, scene: id, shade: 0, portrait: false, maxPixelSize: 240)
+            }
+        default:
+            EmptyView()
+        }
     }
 
     private func rail<Swatch: View>(_ kind: String, selected: String?, anchor: String, ids: [String], name: @escaping (String) -> String,

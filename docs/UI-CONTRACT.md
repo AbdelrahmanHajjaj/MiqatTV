@@ -6,17 +6,26 @@ facts live in [EVIDENCE.md](EVIDENCE.md). The approved Android phone design is t
 reference; platform renderers, OS APIs and saved preference keys remain separate.
 
 Use [ui-contract.json](../shared/data/ui-contract.json) for new common controls,
-and mark them `shared: true`. Define the shared label, kind, options or numeric
-bounds, and save behavior once. Use [shared design](DESIGN.md) for the visual
-components and [core rules](CORE.md) for interaction policy. Every shell must
+and mark them `shared: true`. Define the shared label, value kind, visual
+component, options or numeric bounds, and save behavior once. A choice can use
+segments, a list picker or a carousel. The default components for toggles,
+numbers and actions are switches, steppers and buttons. A disclosure opens
+inline content, and the room direction editor uses a compass. Use
+[shared design](DESIGN.md) for typography, colours, shapes and spacing, and
+[core rules](CORE.md) for interaction policy. Every shell must
 bind a shared control or declare why it is disabled. Android TV and LG use the
 existing [gap declarations](UI-GAPS.md). The [phone profile](../shared/data/phone-ui-contract.json)
 requires exactly one binding or disabled declaration per shared ID. A binding
-can specify placement, default and migration version. A disabled declaration
-specifies its state and reason. Add a rendered check on each supported shell.
+can specify local placement, default and migration version. Storage aliases
+preserve existing values. Disabled controls and individual choices carry a
+state and reason. Add a rendered check on each supported shell.
 
-Adhan volume and the Customize and Apply theme actions use this path. Migrate
-existing independently defined controls as their parity differences are addressed.
+The Appearance editor uses the ordered contract rows. Presets comes first,
+Customize reveals Theme and Background, and Apply theme follows the last
+visible carousel. The phone also inherits the shared display size, clock,
+digits, calculation method, Asr school, scheduled alerts and Adhan volume
+definitions. Migrate independently defined controls as their parity differences
+are addressed.
 The product website
 shows native phone/TV screenshots and a separate simulated TV preview. A static
 screenshot is presentation evidence, not proof of a working native binding.

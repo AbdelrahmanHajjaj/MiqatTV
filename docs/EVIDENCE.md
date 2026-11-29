@@ -1,5 +1,19 @@
 # Validation evidence
 
+## Appearance editor and shared component migration
+
+Canonical catalog tests cover unavailable phone choices, storage aliases and
+the projected Appearance components. JVM and ES5 tests exercise the collapsed
+and expanded editor order. Android and Android TV app and test APKs compile
+and lint, and the TV APK passes its size budget. Repository regressions ran 66
+tests with one Bash-only skip. LG service and browser checks passed. The focused
+browser mock verified rendered row order and Apply behavior in Arabic and
+English. Site regressions, the static build and bilingual preview browser
+checks passed. iPhone resource
+staging verified the ordered editor and the supported backgrounds while
+retaining the asset order used by existing labels. The iPhone build and native
+device execution remain pending.
+
 ## Shared UI and Adhan volume
 
 Canonical catalog and phone projection checks pass, including rejection of a

@@ -39,8 +39,9 @@ in companion/ in this repository; keep phone prayer settings independent of TVs.
 - Put deterministic policy in core, with explicit inputs/results. Keep astronomy,
   calendars, persistence, rendering, media, networking and OS APIs in shells.
 - Define shared UI controls/choices in shared/data/ui-contract.json with
-  `shared: true`. Keep phone defaults and capability overrides, and existing
-  phone-only controls, in shared/data/phone-ui-contract.json. Put behavior in core.
+  `shared: true`. Set their visual component and the order of shared screen
+  controls in the base contract. Keep phone defaults, capability overrides and
+  existing phone-only controls in shared/data/phone-ui-contract.json. Put behavior in core.
   Bind new shared controls on phone, Android TV and LG or declare a disabled
   capability with a reason.
   Reuse shared numeric/choice editors, save/cancel rules, focus and design tokens.

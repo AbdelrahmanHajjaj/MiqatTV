@@ -1,7 +1,8 @@
 # Miqat phone app delivery ledger
 
-The phone apps consume the shared Adhan volume definition and the Customize and
-Apply theme action definitions. Their standalone prayer settings stay local.
+The phone apps consume the shared Appearance editor order and components,
+display size, clock, digits, calculation method, Asr school, scheduled-alert
+switch and Adhan volume. Their standalone prayer settings stay local.
 
 The 29 November phone feedback changes and remaining TV acceptance are tracked
 in [WORK.md](WORK.md).

@@ -147,29 +147,47 @@ final class PhoneAppearance {
                 saved.value("appearance.theme"), saved.value("appearance.background")) : draft;
         PhoneStore preview = saved.changed(values(current));
         preview(parent, preview);
-        parent.addView(a.views.text(a.t("appearancePresets"), 18, a.ink));
-        rail(parent, "appearance.preset", current.getPreset(),
-                current.matchesPreset(presetBackground(current.getPreset())), false, preview,
-                id -> stage(current.pickPreset(id, presetBackground(id))));
-        Button customize = a.views.button(parent, a.t(a.phoneUi.data.actionLabel("appearance.advanced")) + (advanced ? "  −" : "  +"),
-                () -> { advanced = !advanced; a.render(); });
-        customize.setTag("phone.appearance.advanced");
-        if (advanced) {
-            parent.addView(a.views.text(a.t("phone_theme"), 18, a.ink));
-            rail(parent, "appearance.theme", current.getTheme(), true, false, preview,
-                    id -> stage(current.pickTheme(id, current.getBackground())));
-            parent.addView(a.views.text(a.t("phone_background"), 18, a.ink));
-            rail(parent, "appearance.background", current.getBackground(), true, false, preview,
-                    id -> stage(current.pickBackground(id)));
+        org.json.JSONArray rows = a.phoneUi.data.source.getJSONObject("contract").getJSONArray("appearanceRows");
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.getJSONObject(i);
+            if (!advanced && row.getString("screen").equals("customize")) continue;
+            String id = row.getString("id");
+            String label = a.t(row.getString("label"));
+            switch (id) {
+                case "appearance.presets":
+                    parent.addView(a.views.text(label, 18, a.ink));
+                    rail(parent, "appearance.preset", current.getPreset(),
+                            current.matchesPreset(presetBackground(current.getPreset())), false, preview,
+                            option -> stage(current.pickPreset(option, presetBackground(option))));
+                    break;
+                case "appearance.advanced":
+                    Button customize = a.views.button(parent, label + (advanced ? "  −" : "  +"),
+                            () -> { advanced = !advanced; a.render(); });
+                    customize.setTag("phone." + id);
+                    break;
+                case "appearance.theme":
+                    parent.addView(a.views.text(label, 18, a.ink));
+                    rail(parent, id, current.getTheme(), true, false, preview,
+                            option -> stage(current.pickTheme(option, current.getBackground())));
+                    break;
+                case "appearance.background":
+                    parent.addView(a.views.text(label, 18, a.ink));
+                    rail(parent, id, current.getBackground(), true, false, preview,
+                            option -> stage(current.pickBackground(option)));
+                    break;
+                case "appearance.apply":
+                    Button apply = a.views.button(parent, label, () -> {
+                        if (draft == null) return;
+                        AppearanceDraft selected = draft;
+                        draft = null;
+                        if (!a.phoneUi.save(values(selected), false)) draft = selected;
+                    });
+                    apply.setTag("phone." + id);
+                    apply.setEnabled(draft != null);
+                    break;
+                default: throw new IllegalArgumentException("Missing appearance row: " + id);
+            }
         }
-        Button apply = a.views.button(parent, a.t(a.phoneUi.data.actionLabel("appearance.apply")), () -> {
-            if (draft == null) return;
-            AppearanceDraft selected = draft;
-            draft = null;
-            if (!a.phoneUi.save(values(selected), false)) draft = selected;
-        });
-        apply.setTag("phone.appearance.apply");
-        apply.setEnabled(draft != null);
         if (!guided) {
             parent.addView(a.views.text(a.t("homeLayout"), 18, a.ink));
             a.phoneUi.control(a.phoneUi.data.controls.get("appearance.home-background"));

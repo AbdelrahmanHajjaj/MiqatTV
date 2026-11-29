@@ -13,7 +13,8 @@
     "kind": "choice",
     "label": "method",
     "save": "immediate",
-    "choices": "methods"
+    "choices": "methods",
+    "shared": true
   },
   {
     "id": "prayer.asr",
@@ -24,7 +25,9 @@
     "choices": [
       "shafi",
       "hanafi"
-    ]
+    ],
+    "component": "segments",
+    "shared": true
   },
   {
     "id": "prayer.zone",
@@ -76,7 +79,8 @@
     "section": "reminders",
     "kind": "toggle",
     "label": "scheduledAlerts",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "reminders.before",
@@ -137,7 +141,11 @@
     "label": "appVolume",
     "save": "immediate",
     "range": "percent",
-    "bounds": [0, 100, 5],
+    "bounds": [
+      0,
+      100,
+      5
+    ],
     "shared": true
   },
   {
@@ -151,7 +159,8 @@
       "1",
       "5",
       "10"
-    ]
+    ],
+    "component": "segments"
   },
   {
     "id": "reminders.per-prayer",
@@ -213,7 +222,8 @@
       "0",
       "15",
       "-1"
-    ]
+    ],
+    "component": "segments"
   },
   {
     "id": "display.language",
@@ -225,7 +235,8 @@
       "system",
       "ar",
       "en"
-    ]
+    ],
+    "component": "segments"
   },
   {
     "id": "display.digits",
@@ -237,7 +248,9 @@
       "auto",
       "western",
       "eastern"
-    ]
+    ],
+    "component": "segments",
+    "shared": true
   },
   {
     "id": "display.clock",
@@ -249,7 +262,9 @@
       "system",
       "12",
       "24"
-    ]
+    ],
+    "component": "segments",
+    "shared": true
   },
   {
     "id": "display.size",
@@ -257,7 +272,13 @@
     "kind": "number",
     "label": "uiSize",
     "save": "immediate",
-    "range": "ui-scale"
+    "range": "ui-scale",
+    "shared": true,
+    "bounds": [
+      80,
+      150,
+      10
+    ]
   },
   {
     "id": "display.hide-system-apps",
@@ -294,7 +315,8 @@
     "choices": [
       "top",
       "bottom"
-    ]
+    ],
+    "component": "segments"
   },
   {
     "id": "display.bar-timeout",
@@ -307,7 +329,8 @@
       "10",
       "20",
       "30"
-    ]
+    ],
+    "component": "segments"
   },
   {
     "id": "display.open-bar",
@@ -333,7 +356,9 @@
       "mihrab",
       "compact",
       "hidden"
-    ]
+    ],
+    "component": "segments",
+    "shared": true
   },
   {
     "id": "appearance.position",
@@ -347,7 +372,9 @@
       "right",
       "top",
       "bottom"
-    ]
+    ],
+    "component": "segments",
+    "shared": true
   },
   {
     "id": "appearance.prayers",
@@ -361,7 +388,9 @@
       "next",
       "both",
       "none"
-    ]
+    ],
+    "component": "segments",
+    "shared": true
   },
   {
     "id": "appearance.favourites",
@@ -372,7 +401,30 @@
     "choices": [
       "two_rows",
       "classic"
-    ]
+    ],
+    "component": "segments",
+    "shared": true
+  },
+  {
+    "id": "appearance.presets",
+    "section": "appearance",
+    "kind": "choice",
+    "label": "appearancePresets",
+    "save": "apply",
+    "choices": "presets",
+    "screen": "appearance",
+    "shared": true,
+    "component": "carousel"
+  },
+  {
+    "id": "appearance.advanced",
+    "section": "appearance",
+    "kind": "action",
+    "label": "customizeAppearance",
+    "save": "action",
+    "shared": true,
+    "screen": "appearance",
+    "component": "disclosure"
   },
   {
     "id": "appearance.theme",
@@ -380,7 +432,10 @@
     "kind": "choice",
     "label": "themeRow",
     "save": "apply",
-    "choices": "themes"
+    "choices": "themes",
+    "screen": "customize",
+    "shared": true,
+    "component": "carousel"
   },
   {
     "id": "appearance.background",
@@ -388,7 +443,19 @@
     "kind": "choice",
     "label": "backgroundRow",
     "save": "apply",
-    "choices": "backgrounds"
+    "choices": "backgrounds",
+    "screen": "customize",
+    "shared": true,
+    "component": "carousel"
+  },
+  {
+    "id": "appearance.apply",
+    "section": "appearance",
+    "kind": "action",
+    "label": "applyAppearance",
+    "save": "action",
+    "shared": true,
+    "screen": "appearance"
   },
   {
     "id": "appearance.mihrab-opacity",
@@ -396,7 +463,8 @@
     "kind": "number",
     "label": "mihrabOpacity",
     "save": "immediate",
-    "range": "mihrab-opacity"
+    "range": "mihrab-opacity",
+    "shared": true
   },
   {
     "id": "appearance.lighting",
@@ -404,7 +472,8 @@
     "kind": "number",
     "label": "lightingRow",
     "save": "immediate",
-    "range": "percent"
+    "range": "percent",
+    "shared": true
   },
   {
     "id": "appearance.cycle",
@@ -416,14 +485,17 @@
       "0",
       "15",
       "30"
-    ]
+    ],
+    "component": "segments",
+    "shared": true
   },
   {
     "id": "appearance.focus-lighting",
     "section": "appearance",
     "kind": "toggle",
     "label": "focusLighting",
-    "save": "immediate"
+    "save": "immediate",
+    "shared": true
   },
   {
     "id": "appearance.reduce-motion",
@@ -437,29 +509,6 @@
     "section": "appearance",
     "kind": "action",
     "label": "homeReset",
-    "save": "action"
-  },
-  {
-    "id": "appearance.presets",
-    "section": "appearance",
-    "kind": "choice",
-    "label": "appearancePresets",
-    "save": "apply",
-    "choices": "presets"
-  },
-  {
-    "id": "appearance.advanced",
-    "section": "appearance",
-    "kind": "action",
-    "label": "customizeAppearance",
-    "save": "action",
-    "shared": true
-  },
-  {
-    "id": "appearance.apply",
-    "section": "appearance",
-    "kind": "action",
-    "label": "applyAppearance",
     "save": "action",
     "shared": true
   },
@@ -468,7 +517,8 @@
     "section": "appearance",
     "kind": "action",
     "label": "home",
-    "save": "action"
+    "save": "action",
+    "shared": true
   },
   {
     "id": "network.settings",
@@ -574,7 +624,17 @@
     "kind": "choice",
     "label": "startupInput",
     "save": "immediate",
-    "choices": ["DTV", "ATV", "HDMI_1", "HDMI_2", "HDMI_3", "HDMI_4", "AV_1", "AV_2", "COMP_1"]
+    "choices": [
+      "DTV",
+      "ATV",
+      "HDMI_1",
+      "HDMI_2",
+      "HDMI_3",
+      "HDMI_4",
+      "AV_1",
+      "AV_2",
+      "COMP_1"
+    ]
   },
   {
     "id": "device.exit-input",

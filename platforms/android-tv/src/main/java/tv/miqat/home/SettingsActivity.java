@@ -695,10 +695,10 @@ public class SettingsActivity extends Screen {
                         appearanceAdvanced = !appearanceAdvanced;
                         buildRows();
                         refresh();
-                        focusRow(1);
+                        focusRow(Arrays.asList(UiContract.INSTANCE.appearanceRows(appearanceAdvanced)).indexOf(contract.getId()));
                     }
                 });
-                if (appearanceAdvanced) appearance.addAll(Arrays.asList(
+                appearance.addAll(Arrays.asList(
                 new Row("appearance.theme", CAROUSEL) {
                     String[] keys() { return Arrays.copyOf(Appearance.PRESETS, segs().length); }
                     String label() { return t.themeRow(); }
@@ -729,6 +729,12 @@ public class SettingsActivity extends Screen {
                         showSaved();
                     }
                 });
+                List<Row> editor = new ArrayList<>();
+                for (String id : UiContract.INSTANCE.appearanceRows(appearanceAdvanced)) {
+                    editor.add(appearance.stream().filter(row -> row.contract.getId().equals(id)).findFirst().orElseThrow(
+                        () -> new IllegalArgumentException("Missing appearance row: " + id)));
+                }
+                appearance = editor;
                 appearance.addAll(homeRows());
                 appearance.addAll(Arrays.asList(
                 new Row("appearance.mihrab-opacity", STEP) {
@@ -1085,7 +1091,7 @@ public class SettingsActivity extends Screen {
                 v.setText(r.value());
                 v.setSingleLine(true);
                 r.control.addView(v);
-                if (r.contract.getId().equals("appearance.advanced")) break;
+                if (r.contract.getComponent().equals("disclosure")) break;
                 Chevron ch = new Chevron(this, ink);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.ipx(22), Ui.ipx(22));
                 lp.setMarginStart(Ui.ipx(12));

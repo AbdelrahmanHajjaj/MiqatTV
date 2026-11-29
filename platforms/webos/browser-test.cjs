@@ -348,6 +348,9 @@ const server = http.createServer((req, res) => {
         assert.equal(JSON.parse(await page.locator('[data-ui="appearance.theme"]').getAttribute('data-ui-values'))[0],'mihrab');
         assert.equal(JSON.parse(await page.locator('[data-ui="appearance.background"]').getAttribute('data-ui-values'))[0],'miqat_signature');
         assert.equal(await page.locator('[data-action=appearance-apply]').count(),1);
+        const editorRows = await page.locator('[data-ui="appearance.presets"],[data-ui="appearance.advanced"],[data-ui="appearance.theme"],[data-ui="appearance.background"],[data-ui="appearance.apply"]')
+          .evaluateAll(rows => rows.map(row => row.getAttribute('data-ui')));
+        assert.deepEqual(editorRows, ['appearance.presets','appearance.advanced','appearance.theme','appearance.background','appearance.apply']);
         const preset = page.locator('[data-ui="appearance.presets"]');
         const theme = page.locator('[data-ui="appearance.theme"]');
         await preset.locator('[data-card=aurora]').click();

@@ -80,3 +80,27 @@ Migration scope/status live in WORK.md; verification facts live in EVIDENCE.md.
 | `display.clock` | `system` | unimplemented | The clock editor offers 12/24-hour formats without TV-format following. |
 | `appearance.theme` | `custom` | unimplemented | Imported custom themes are not implemented; the shared preset catalog remains available. |
 | `appearance.background` | `theme`, `lattice`, `panorama`, `daylight`, `mountains`, `dunes`, `halo`, `night_sky` | unimplemented | The renderer offers plain solid fill, shared pattern masks and static landscapes; Android procedural backgrounds are not ported. |
+
+## Phone
+
+| Control | State | Reason |
+| --- | --- | --- |
+| `appearance.countdown` | unimplemented | The standalone phone prayer page has no TV countdown layout picker. |
+| `appearance.position` | unimplemented | The phone prayer page uses a responsive portrait layout and has no TV edge-position editor. |
+| `appearance.prayers` | unimplemented | Phone prayer presentation has its own grid and timetable, with no TV prayer-list mode editor. |
+| `appearance.favourites` | unimplemented | Miqat Phone does not host the TV launcher app grid or its favourite slots. |
+| `appearance.mihrab-opacity` | unimplemented | The phone prayer page has no independent mihrab opacity editor. |
+| `appearance.lighting` | unimplemented | The phone appearance renderer has no adjustable ambient lighting. |
+| `appearance.cycle` | unimplemented | Phone appearance supports saved selections and has no automatic appearance cycle. |
+| `appearance.focus-lighting` | unimplemented | The phone prayer page does not host TV app tiles with directional focus lighting. |
+| `appearance.reset` | unimplemented | Phone settings have no appearance-only reset action. |
+| `appearance.home` | unimplemented | The phone prayer page is available through its navigation, with no separate Home shortcut in Appearance. |
+
+### Choice values
+
+| Control | Missing values | State | Reason |
+| --- | --- | --- | --- |
+| `appearance.theme` | `custom` | unimplemented | Phone appearance uses bundled themes and has no theme import. |
+| `appearance.background` | `theme`, `lattice`, `panorama`, `daylight`, `mountains`, `dunes`, `halo`, `night_sky`, `arches`, `eight_point_stars`, `mashrabiya`, `arabesque`, `star_tiles`, `rosettes`, `octagon_lattice`, `corner_medallions` | unimplemented | Phone backgrounds support solid fill and bundled artwork. TV procedural and pattern backgrounds have no phone renderer. |
+| `display.clock` | `system` | unimplemented | Phone prayer clocks offer explicit 12- and 24-hour formats. Following the OS clock setting is not implemented. |
+| `prayer.method` | `city-default` | unimplemented | Selecting a phone city applies its calculation defaults. A persistent city-default method choice is not implemented. |

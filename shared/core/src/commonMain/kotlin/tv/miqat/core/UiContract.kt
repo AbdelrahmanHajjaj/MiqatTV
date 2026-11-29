@@ -13,6 +13,8 @@ class UiControl(
     val labelKey: String,
     val save: String,
     val range: String,
+    val component: String,
+    internal val screen: String,
     internal val options: Array<String>,
     internal val bounds: IntArray = intArrayOf(),
 )
@@ -41,14 +43,12 @@ object UiContract {
 
     fun minimum(id: String): Int = bind(id, "number").bounds.firstOrNull() ?: when (control(id).range) {
         "mihrab-opacity" -> MIHRAB_OPACITY_MIN
-        "ui-scale" -> UiScale.MIN_PERCENT
         "percent", "bearing" -> 0
         else -> -maximum(id)
     }
 
     fun maximum(id: String): Int = bind(id, "number").bounds.getOrNull(1) ?: when (control(id).range) {
         "mihrab-opacity" -> MIHRAB_OPACITY_MAX
-        "ui-scale" -> UiScale.MAX_PERCENT
         "prayer-offset" -> PrayerRules.MAX_OFFSET_MINUTES
         "hijri-offset" -> PrayerRules.MAX_HIJRI_OFFSET_DAYS
         "percent" -> 100
@@ -56,13 +56,12 @@ object UiContract {
         else -> throw IllegalArgumentException("Unknown UI number range: $id")
     }
 
-    fun numberEditor(id: String): String = if (bind(id, "number").range == "bearing") "bearing" else "inline"
+    fun numberEditor(id: String): String = if (bind(id, "number").component == "compass") "bearing" else "inline"
 
     fun numberStep(id: String): Int {
         bind(id, "number").bounds.getOrNull(2)?.let { return it }
         return when (id) {
             "appearance.mihrab-opacity" -> MIHRAB_OPACITY_STEP
-            "display.size" -> UiScale.STEP_PERCENT
             "prayer.facing" -> 5
             else -> 1
         }
@@ -89,17 +88,11 @@ object UiContract {
 
     fun choices(id: String): Array<String> = bind(id, "choice").options.copyOf()
 
-    fun choiceEditor(id: String): String {
-        bind(id, "choice")
-        return when (id) {
-            "prayer.asr", "reminders.close", "radio.screen-off", "display.language",
-            "display.digits", "display.clock", "display.bar-position", "display.bar-timeout",
-            "appearance.countdown", "appearance.position", "appearance.prayers",
-            "appearance.favourites", "appearance.cycle" -> "segments"
-            "appearance.presets", "appearance.theme", "appearance.background" -> "carousel"
-            else -> "list"
-        }
-    }
+    fun choiceEditor(id: String): String = bind(id, "choice").component
+
+    fun appearanceRows(advanced: Boolean): Array<String> = UiCatalog.controls.filter {
+        it.screen == "appearance" || advanced && it.screen == "customize"
+    }.map { it.id }.toTypedArray()
 
     fun validateChoices(id: String, offered: Array<String>) {
         val allowed = bind(id, "choice").options

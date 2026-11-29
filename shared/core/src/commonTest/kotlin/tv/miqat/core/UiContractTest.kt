@@ -7,6 +7,16 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 
 class UiContractTest {
+    @Test fun appearanceKeepsCustomizationInsideTheDisclosureAndApplyLast() {
+        assertContentEquals(
+            arrayOf("appearance.presets", "appearance.advanced", "appearance.apply"),
+            UiContract.appearanceRows(false),
+        )
+        assertContentEquals(
+            arrayOf("appearance.presets", "appearance.advanced", "appearance.theme", "appearance.background", "appearance.apply"),
+            UiContract.appearanceRows(true),
+        )
+    }
     @Test fun mihrabOpacityKeepsUserBoundsAndRecommendedDefault() {
         assertEquals(85, UiContract.MIHRAB_OPACITY_DEFAULT)
         assertEquals(50, UiContract.minimum("appearance.mihrab-opacity"))

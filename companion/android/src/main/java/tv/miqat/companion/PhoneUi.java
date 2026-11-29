@@ -679,7 +679,8 @@ final class PhoneUi {
             return;
         }
         java.util.List<String> options = data.options(c);
-        if (options.size() <= 5 && !id.endsWith(".voice")) {
+        if (c.optString("component").equals("segments")
+                || !c.has("component") && options.size() <= 5 && !id.endsWith(".voice")) {
             java.util.List<Choices.Option> choices = new ArrayList<>();
             for (String option : options)
                 choices.add(new Choices.Option(option, value(id, option)));

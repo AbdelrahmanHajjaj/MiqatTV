@@ -9,7 +9,7 @@ struct AlertSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle(preferences.text("phone_alerts"), isOn: $preferences.alertsEnabled)
+                Toggle(preferences.text(PhoneData.controlLabels["reminders.enabled"]!), isOn: $preferences.alertsEnabled)
                 if notifications.permissionMissing {
                     AlertPermissionRepair(preferences: preferences)
                 }

@@ -11,10 +11,13 @@ const sharedVolume = controls.find(c => c.id === 'reminders.volume');
 const phoneVolume = resolvePhoneUi(controls, phone).controls.find(c => c.id === sharedVolume.id);
 assert.deepEqual([phoneVolume.minimum, phoneVolume.maximum, phoneVolume.step], sharedVolume.bounds);
 assert.equal(phoneVolume.label, sharedVolume.label);
-assert.throws(() => resolvePhoneUi(controls, {...phone, shared: phone.shared.slice(1)}), /requires one phone binding/);
-const gaps = [{id: sharedVolume.id, state: 'unimplemented', reason: 'No phone playback implementation.'}, ...phone.shared.slice(1)];
+assert.throws(() => resolvePhoneUi(controls, {...phone, shared: phone.shared.filter(binding => binding.id !== sharedVolume.id)}),
+  /requires one phone binding/);
+const gaps = phone.shared.map(binding => binding.id === sharedVolume.id
+  ? {id: binding.id, state: 'unimplemented', reason: 'No phone playback implementation.'} : binding);
 assert.equal(resolvePhoneUi(controls, {...phone, shared: gaps}).controls.some(c => c.id === sharedVolume.id), false);
-assert.throws(() => resolvePhoneUi(controls, {...phone, shared: [{...phone.shared[0], step: 10}, ...phone.shared.slice(1)]}), /Invalid phone shared UI binding/);
+assert.throws(() => resolvePhoneUi(controls, {...phone, shared: phone.shared.map(binding =>
+  binding.id === sharedVolume.id ? {...binding, step: 10} : binding)}), /Invalid phone shared UI binding/);
 for (const change of [
   c => { c.id = '../invalid'; },
   c => { c.id = ['prayer.location']; },
@@ -31,6 +34,7 @@ for (const change of [
   c => { c.choices = '__proto__'; },
   c => { c.choices = ['same', 'same']; },
   c => { c.choices = ['bad/value']; },
+  c => { c.component = 'toggle'; },
 ]) {
   const modified = structuredClone(controls); change(modified[0]);
   assert.throws(() => validateUiContract(modified, strings), /Invalid UI control/);
@@ -59,6 +63,14 @@ for (const [, gaps, choices] of profiles) {
   }
   assert.throws(() => validateUiGaps([...gaps, gaps[0]], controls), /Invalid UI gap/);
 }
+profiles.push(['Phone', phone.shared.filter(binding => binding.state), phone.choiceGaps]);
+const projected = resolvePhoneUi(controls, phone);
+const phoneControl = id => projected.controls.find(c => c.id === id);
+assert.equal(phoneControl('appearance.preset').component, 'carousel');
+assert.deepEqual(phoneControl('display.clock').choices, ['12', '24']);
+assert.ok(phoneControl('appearance.background').choices.includes('plain'));
+assert.ok(!phoneControl('appearance.background').choices.includes('lattice'));
+assert.deepEqual(projected.appearanceRows.map(row => row.component), ['carousel', 'disclosure', 'carousel', 'carousel', 'button']);
 for (const [id, source] of [['prayer.location', 'cities'], ['reminders.voice', 'voices'], ['radio.station', 'stations']]) {
   assert.deepEqual(uiChoices(controls.find(c => c.id === id)), json('shared/data/' + source + '.json').map(c => c.id));
 }

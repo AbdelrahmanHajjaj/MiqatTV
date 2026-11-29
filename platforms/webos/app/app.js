@@ -436,11 +436,16 @@
         row('display.bar-timeout', 'dockAutoHide', prefs.dockAutoHide ? digits(prefs.dockAutoHide) + t(' ثانية', ' sec') : t('يدويًا', 'Manually'), 'choice') +
         row('display.open-bar', 'bar', '') + row('display.open-clock', 'clock-view', '');
     } else if (section === 'appearance') {
-      result = carousel('appearance.presets', 'preset') +
-        button('appearance-customize', s('customizeAppearance') + '<span class="value">' + (appearanceAdvanced ? '−' : '+') + '</span>',
-          '', '', '', uiContract.bind('appearance.advanced', 'action'), null, null, appearanceAdvanced) +
-        (appearanceAdvanced ? carousel('appearance.theme', 'theme') + carousel('appearance.background', 'background') : '') +
-        row('appearance.apply', 'appearance-apply', '') + '<h3 class="appearance-group">' + escape(s('homeLayout')) + '</h3>' +
+      result = uiContract.appearanceRows(appearanceAdvanced).map(function (id) {
+        var control = uiContract.control(id);
+        if (control.component === 'carousel') { return carousel(id, id === 'appearance.presets' ? 'preset' : id.split('.')[1]); }
+        if (control.component === 'disclosure') {
+          return button('appearance-customize', escape(controlLabel(control)) + '<span class="value">' + (appearanceAdvanced ? '−' : '+') + '</span>',
+            '', '', '', control, null, null, appearanceAdvanced);
+        }
+        if (id === 'appearance.apply') { return row(id, 'appearance-apply', ''); }
+        throw new Error('Missing appearance row: ' + id);
+      }).join('') + '<h3 class="appearance-group">' + escape(s('homeLayout')) + '</h3>' +
         row('appearance.countdown', 'homeLayout', '', 'choice') +
         (prefs.homeLayout === 'compact' ? row('appearance.position', 'homeBar', '', 'choice') :
           prefs.homeLayout === 'mihrab' ? row('appearance.position', 'archSide', '', 'choice') : '') +
