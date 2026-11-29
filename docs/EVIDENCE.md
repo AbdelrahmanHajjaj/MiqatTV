@@ -32,6 +32,9 @@ The hosted screen crop changed with reduced motion enabled, while the local
 screen crop stayed identical with motion enabled. The test now compares the
 laid-out wave's rendered frames during active Adhan. Three local runs verified
 that the wave changes with motion enabled and stays still with reduced motion.
+The local full runtime check also showed Android shedding a notification
+update after rapid preview posts. The fixture now spaces its two mode posts
+apart and still requires both notification channels to appear.
 
 ## Shared catalog coverage
 

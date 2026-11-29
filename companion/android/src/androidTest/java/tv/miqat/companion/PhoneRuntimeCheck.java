@@ -415,6 +415,9 @@ final class PhoneRuntimeCheck {
                 beforeDraft.save(c);
             }
             for (String mode : new String[] {"vibration", "silent"}) {
+                // Space these posts apart from the rapid preview notifications and each other.
+                // Android can shed notification updates when a fixture posts them back to back.
+                SystemClock.sleep(1000);
                 PhoneStore.read(c)
                         .changed(Collections.singletonMap("call.fajr.mode", mode))
                         .save(c);
