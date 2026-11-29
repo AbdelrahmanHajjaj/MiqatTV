@@ -24,6 +24,19 @@ the launcher passed its size budget, and both app APKs declared minimum SDK
 26. Root regressions ran 69 tests with one Bash-only skip on Windows.
 Physical cleanup, reboot, remote and standby recovery checks remain open.
 
+Emulator follow-up on merge `0e04a4e`: both APKs installed and launched on
+the Android 8 (API 26) x86 Android TV image. The desktop cleanup command
+left a registered TV input fixture enabled, disabled a regular fixture and
+restored it from the backup. A native test staged the listed-but-off service
+state, preserved another helper's settings entry, and observed Miqat's
+service binding.
+
+On the Android 17 phone emulator, the bilingual setup journey passed.
+The full phone UI suite passed at native portrait size. A TV-sized override
+inherited from the AVD produced setup focus failures in the merged and
+pre-change builds. The firmware matches and OEM standby behavior still
+need physical TV acceptance.
+
 ## Android TV cleanup catalog — 29 November 2026
 
 CleanYourTV revision `c8568fd4` supplies 548 lists across 522 source
