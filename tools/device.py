@@ -194,9 +194,12 @@ class Device:
         if any(entry.partition("/")[0] == package for entry in dream.split(",")):
             raise ValueError("This package provides the selected screensaver; it stays enabled.")
         details = self.adb.shell("dumpsys package " + package)
-        requested = details.partition("requested permissions:")[2].split("install permissions:")[0]
-        if "android.permission.TV_INPUT_HARDWARE" in requested:
-            raise ValueError("Package may drive HDMI/AV/Live TV inputs; it stays enabled.")
+        services = self.adb.shell(
+            "cmd package query-services --components --user 0 -a android.media.tv.TvInputService -p " + package)
+        if (services != "No services found" or "Package [" + package + "]" not in details
+                or any(marker in details for marker in ("TV_INPUT_HARDWARE", "BIND_TV_INPUT",
+                                                        "android.media.tv.TvInputService"))):
+            raise ValueError("Could not rule out HDMI/AV/Live TV input support; package stays enabled.")
         record = self.backup()
         if package not in record["packages_changed"]:
             record["packages_changed"].append(package)

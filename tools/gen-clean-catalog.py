@@ -138,6 +138,19 @@ def main(root):
         rows.append((package, count, kept[package], kind, note))
     for package, count, keep, kind, note in sorted(rows, key=lambda r: (-r[1], r[0])):
         out.write(f"{package}\t{count}\t{keep}\t{kind}\t{note}\n")
+    available = {row[0] for row in rows}
+    for record in Path(__file__).with_name("clean-profiles.tsv").read_text(encoding="utf-8").splitlines():
+        if not record or record.startswith("#"):
+            continue
+        source, device, build, incremental, decision, package = record.split("\t")
+        primary = Path(root) / "examples" / source / "debloat.txt"
+        if not primary.is_file():
+            continue
+        if decision != "keep":
+            disabled, _ = read_list(primary)
+            if decision not in RECOMMENDED_KINDS or package not in available or package not in disabled:
+                raise SystemExit(f"Profile recommendation lacks a matching catalog and device list entry: {package}")
+        out.write("\t".join(("# profile", device, build, incremental, decision, package)) + "\n")
 
 
 if __name__ == "__main__":

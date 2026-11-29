@@ -27,26 +27,45 @@ enum AndroidTVCleanup {
         let disabledEarlier: [String]
     }
 
-    static let bundled: [Candidate] = {
+    static let firmwareQuery = "getprop ro.product.device && getprop ro.build.id && getprop ro.build.version.incremental"
+
+    static let bundled: String = {
         guard let file = Bundle.main.url(forResource: "android-clean-catalog", withExtension: "tsv"),
-              let text = try? String(contentsOf: file, encoding: .utf8) else { return [] }
-        return catalog(text)
+              let text = try? String(contentsOf: file, encoding: .utf8) else { return "" }
+        return text
     }()
 
-    static func catalog(_ text: String) -> [Candidate] {
+    struct Catalog {
+        let apps: [Candidate]
+        let keepEnabled: Set<String>
+    }
+
+    static func catalog(_ text: String, firmware: String) -> Catalog {
         let kinds = Set(["tracking", "ads", "demo", "launcher", "apps", "background"])
+        let recommended = Set(["tracking", "ads", "demo"])
+        let lines = text.split(whereSeparator: \.isNewline)
+        var keepEnabled = Set<String>()
+        var profile = [String: String]()
+        for line in lines where line.hasPrefix("# profile\t") {
+            let parts = line.split(separator: "\t", omittingEmptySubsequences: false)
+            guard parts.count == 6, parts[1...3].joined(separator: "\n") == firmware,
+                  safePackage(String(parts[5])) else { continue }
+            let name = String(parts[5])
+            if parts[4] == "keep" { keepEnabled.insert(name) }
+            else if recommended.contains(String(parts[4])) { profile[name] = String(parts[4]) }
+        }
         var names = Set<String>()
-        return text.split(whereSeparator: \.isNewline).compactMap { line in
+        let apps = lines.compactMap { line -> Candidate? in
             guard !line.hasPrefix("#") else { return nil }
             let parts = line.split(separator: "\t", maxSplits: 4, omittingEmptySubsequences: false)
             guard parts.count >= 4, let count = Int(parts[1]), let kept = Int(parts[2]), count >= 0,
                   kept >= 0, kinds.contains(String(parts[3])) else { return nil }
             let name = String(parts[0])
-            guard safePackage(name), names.insert(name).inserted else { return nil }
-            let kind = String(parts[3])
-            let suggested = count >= 2 && kept == 0 && ["tracking", "ads", "demo"].contains(kind)
-            return Candidate(id: name, kind: kind, suggested: suggested)
+            guard safePackage(name), !keepEnabled.contains(name), names.insert(name).inserted else { return nil }
+            let specificKind = count > 0 && kept == 0 ? profile[name] : nil
+            return Candidate(id: name, kind: specificKind ?? String(parts[3]), suggested: specificKind != nil)
         }
+        return Catalog(apps: apps, keepEnabled: keepEnabled)
     }
 
     static func safePackage(_ name: String) -> Bool {

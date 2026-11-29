@@ -1847,3 +1847,19 @@ video.laminar.tv.chaupal.android	1	0	apps	Chaupal
 yo.app	1	0	apps	
 zeasn.open.technical.tv.store	1	0	apps	Zeasn app store; Google Play stays
 zeasn.open.technical.tv.store.stellamore.tv	1	0	background	"App Store" home tile - ships Google Ads (doubleclick)
+# profile	BeyondTV4	RP1A.200622.001	AR24	tracking	com.tcl.bi
+# profile	BeyondTV4	RP1A.200622.001	AR24	keep	com.google.android.apps.tv.launcherx
+# profile	BeyondTV4	RP1A.200622.001	AR24	keep	com.google.android.apps.mediashell
+# profile	BeyondTV4	RP1A.200622.001	AR24	keep	com.tcl.suspension
+# profile	BeyondTV4	RP1A.200622.001	AR24	keep	com.tcl.versionUpdateApp
+# profile	hengshan	UKN4.250714.107	00.00.00.193	tracking	com.vt.tv.evservice
+# profile	hengshan	UKN4.250714.107	00.00.00.193	keep	com.google.android.apps.tv.launcherx
+# profile	hengshan	UKN4.250714.107	00.00.00.193	keep	com.google.android.apps.mediashell
+# profile	hengshan	UKN4.250714.107	00.00.00.193	keep	com.vt.tv.tvcenter
+# profile	hengshan	UKN4.250714.107	00.00.00.193	keep	com.vt.tv.ota
+# profile	hengshan	UKN4.250714.107	00.00.00.193	keep	com.vt.tv.smartsense
+# profile	hengshan	UKN4.250714.107	00.00.00.193	keep	com.vt.tv.smartsense.ui
+# profile	hengshan	UKN4.250714.107	00.00.00.193	keep	com.vt.tv.ai_sense
+# profile	hengshan	UKN4.250714.107	00.00.00.193	keep	com.vt.tv.aiot
+# profile	hengshan	UKN4.250714.107	00.00.00.193	keep	com.vt.tv.aiotprotocolapp
+# profile	hengshan	UKN4.250714.107	00.00.00.193	keep	com.vt.tv.aiotsystemservice

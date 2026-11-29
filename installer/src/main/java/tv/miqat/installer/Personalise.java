@@ -329,23 +329,23 @@ final class Personalise {
         int g = a.gen;
         a.work.execute(() -> {
             try {
-                List<Setup.Bloat> catalogue = Setup.catalogue();
+                Setup.Catalogue catalogue = Setup.catalogue(tv.cleanupFirmware());
                 Set<String> enabled = tv.enabledPackages();
                 Tv.Cleaned earlier = tv.cleaned();
                 List<Setup.Bloat> offered = new ArrayList<>();
-                for (Setup.Bloat b : catalogue) {
+                for (Setup.Bloat b : catalogue.apps) {
                     // Never the apps just chosen as favourites or for a button.
                     if (enabled.contains(b.pkg) && cleanupCandidate(b.pkg)) offered.add(b);
                 }
                 // Firmware can re-enable an app. Offer it again for review.
                 for (String p : earlier.backOn) {
-                    if (!cleanupCandidate(p)) continue;
+                    if (!cleanupCandidate(p) || catalogue.keepEnabled.contains(p)) continue;
                     boolean listed = false;
                     for (Setup.Bloat b : offered) listed |= b.pkg.equals(p);
-                    if (!listed) offered.add(new Setup.Bloat(p, 0, 0, "background", ""));
+                    if (!listed) offered.add(new Setup.Bloat(p, 0, "background", "", false));
                 }
                 a.post(g, () -> showClean(offered, earlier,
-                        catalogue.isEmpty() ? R.string.clean_offline : R.string.clean_none));
+                        catalogue.apps.isEmpty() ? R.string.clean_offline : R.string.clean_none));
             } catch (Exception e) {
                 a.post(g, () -> showClean(new ArrayList<>(), new Tv.Cleaned(), R.string.clean_connection));
             }
@@ -363,7 +363,7 @@ final class Personalise {
     private void showClean(List<Setup.Bloat> offered, Tv.Cleaned earlier, int emptyMessage) {
         a.frame(MainActivity.PERSONAL, Hero.Mode.CLEAN, a.getString(R.string.clean_title), a.getString(R.string.clean_lead));
         List<String> chosen = new ArrayList<>();
-        for (Setup.Bloat b : offered) if (b.suggested()) chosen.add(b.pkg);
+        for (Setup.Bloat b : offered) if (b.suggested) chosen.add(b.pkg);
 
         if (!earlier.off.isEmpty()) {
             // Still off from an earlier cleanup: checked, with the way back.
@@ -480,7 +480,7 @@ final class Personalise {
         String label = cleanupName(b.pkg);
         words.addView(Ui.text(a, label, Ui.palette(a).ink, 14, Ui.medium()));
         StringBuilder sub = new StringBuilder();
-        if (b.suggested()) sub.append(a.getString(R.string.clean_recommended));
+        if (b.suggested) sub.append(a.getString(R.string.clean_recommended));
         if (!b.note.isEmpty() && !ar) sub.append(sub.length() > 0 ? " · " : "").append(b.note);
         if (b.kept > 0) sub.append(sub.length() > 0 ? " · " : "").append(a.getString(R.string.clean_kept));
         if (sub.length() > 0) {

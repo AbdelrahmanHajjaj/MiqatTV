@@ -1,0 +1,18 @@
+# Exact ro.product.device, ro.build.id and ro.build.version.incremental. Package evidence from CleanYourTV c8568fd4.
+# source-folder	device	build	incremental	decision	package
+tcl-55s450g	BeyondTV4	RP1A.200622.001	AR24	tracking	com.tcl.bi
+tcl-55s450g	BeyondTV4	RP1A.200622.001	AR24	keep	com.google.android.apps.tv.launcherx
+tcl-55s450g	BeyondTV4	RP1A.200622.001	AR24	keep	com.google.android.apps.mediashell
+tcl-55s450g	BeyondTV4	RP1A.200622.001	AR24	keep	com.tcl.suspension
+tcl-55s450g	BeyondTV4	RP1A.200622.001	AR24	keep	com.tcl.versionUpdateApp
+hisense-u75-hengshan-android14	hengshan	UKN4.250714.107	00.00.00.193	tracking	com.vt.tv.evservice
+hisense-u75-hengshan-android14	hengshan	UKN4.250714.107	00.00.00.193	keep	com.google.android.apps.tv.launcherx
+hisense-u75-hengshan-android14	hengshan	UKN4.250714.107	00.00.00.193	keep	com.google.android.apps.mediashell
+hisense-u75-hengshan-android14	hengshan	UKN4.250714.107	00.00.00.193	keep	com.vt.tv.tvcenter
+hisense-u75-hengshan-android14	hengshan	UKN4.250714.107	00.00.00.193	keep	com.vt.tv.ota
+hisense-u75-hengshan-android14	hengshan	UKN4.250714.107	00.00.00.193	keep	com.vt.tv.smartsense
+hisense-u75-hengshan-android14	hengshan	UKN4.250714.107	00.00.00.193	keep	com.vt.tv.smartsense.ui
+hisense-u75-hengshan-android14	hengshan	UKN4.250714.107	00.00.00.193	keep	com.vt.tv.ai_sense
+hisense-u75-hengshan-android14	hengshan	UKN4.250714.107	00.00.00.193	keep	com.vt.tv.aiot
+hisense-u75-hengshan-android14	hengshan	UKN4.250714.107	00.00.00.193	keep	com.vt.tv.aiotprotocolapp
+hisense-u75-hengshan-android14	hengshan	UKN4.250714.107	00.00.00.193	keep	com.vt.tv.aiotsystemservice
