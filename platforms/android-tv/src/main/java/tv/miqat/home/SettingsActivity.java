@@ -56,6 +56,7 @@ public class SettingsActivity extends Screen {
         TextView label, help;
         LinearLayout control;
         String artworkKey;
+        GradientDrawable carouselSelection;
 
         Row(String id, int kind) {
             this.kind = kind;
@@ -987,8 +988,7 @@ public class SettingsActivity extends Screen {
         if (r.kind == CAROUSEL) {
             String key = r.selected() + ":" + themeChoice + ":" + r.hasSelection();
             if (key.equals(r.artworkKey)) {
-                GradientDrawable selected = (GradientDrawable) r.control.getChildAt(1).getBackground();
-                styleCarouselCard(selected, r.hasSelection(), focused);
+                styleCarouselCard(r.carouselSelection, r.hasSelection(), focused);
                 return;
             }
             r.artworkKey = key;
@@ -998,22 +998,23 @@ public class SettingsActivity extends Screen {
             case CAROUSEL: {
                 String[] names = r.segs();
                 int selected = r.selected();
+                int start = Math.max(0, Math.min(selected - 1, names.length - 3));
+                int end = Math.min(names.length, start + 3);
                 boolean presetPicker = r.contract.getId().equals("appearance.presets");
                 boolean themePicker = r.contract.getId().equals("appearance.theme");
-                for (int i = selected - 1; i <= selected + 1; i++) {
+                for (int i = start; i < end; i++) {
                     LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(0, -2, 1);
-                    size.setMarginStart(Ui.ipx(6)); size.setMarginEnd(Ui.ipx(6));
-                    if (i < 0 || i >= names.length) {
-                        r.control.addView(new View(this), size);
-                        continue;
-                    }
+                    if (i > start) size.setMarginStart(Ui.ipx(12));
                     final int choice = i;
                     LinearLayout card = new LinearLayout(this);
                     card.setOrientation(LinearLayout.VERTICAL);
                     card.setPadding(Ui.ipx(8), Ui.ipx(8), Ui.ipx(8), Ui.ipx(8));
                     GradientDrawable fill = round(Palette.LAPIS_800, Tokens.RADIUS_ROW);
                     boolean checked = i == selected && r.hasSelection();
-                    if (i == selected) styleCarouselCard(fill, checked, focused);
+                    if (i == selected) {
+                        r.carouselSelection = fill;
+                        styleCarouselCard(fill, checked, focused);
+                    }
                     card.setBackground(fill);
                     String theme = Appearance.PRESETS[themePicker || presetPicker ? i : themeChoice];
                     String background = themePicker ? "solid" : presetPicker ? "theme" : BACKGROUNDS[i];
