@@ -146,7 +146,7 @@ enum AndroidCleanupCheck {
             default:
                 if command.hasPrefix("cmd package resolve-activity ") { return home }
                 if command.hasPrefix("am start -W ") { return "Status: ok" }
-                if command.contains("head -c 32769") { return history.sorted().joined(separator: "\n") }
+                if command.contains("bs=32769 count=1") { return history.sorted().joined(separator: "\n") }
                 if command.contains("grep -qxF 'com.example.optional'") {
                     precondition(enabled.contains("com.example.optional"))
                     history.insert("com.example.optional")

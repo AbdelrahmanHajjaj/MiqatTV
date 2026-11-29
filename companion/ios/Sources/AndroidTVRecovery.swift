@@ -293,7 +293,8 @@ struct AndroidTVRecovery {
 
     private func cleanupHistory() async throws -> Set<String> {
         let file = Self.cleanupFile
-        let content = try await shell("[ ! -L \(file) ] && { if [ -e \(file) ]; then [ -f \(file) ] && head -c 32769 \(file); fi; }")
+        // Android 8's head supports a line count only.
+        let content = try await shell("[ ! -L \(file) ] && { if [ -e \(file) ]; then [ -f \(file) ] && dd if=\(file) bs=32769 count=1 2>/dev/null; fi; }")
         guard content.utf8.count <= 32768 else { throw Failure.cleanupNotReady }
         let entries = Set(content.split(whereSeparator: \.isNewline).map(String.init).filter(AndroidTVCleanup.recoverablePackage))
         guard entries.count <= 128 else { throw Failure.cleanupNotReady }

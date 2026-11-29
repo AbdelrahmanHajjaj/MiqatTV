@@ -19,7 +19,7 @@ public final class AndroidTVCleanupCheck {
         Adb adb = new Adb(context);
         adb.setTimeout(15, TimeUnit.SECONDS);
         try {
-            check(adb.connect("10.0.2.2", 15555), "Connect the TV emulator using the host redirect");
+            check(adb.connect("127.0.0.1", 15555), "Connect the TV emulator using the phone's ADB reverse bridge");
             check(adb.shell("getprop ro.kernel.qemu").out.equals("1")
                 && adb.shell("getprop ro.build.version.sdk").out.equals("26")
                 && adb.shell("pm list features").out.contains("feature:android.software.leanback"),

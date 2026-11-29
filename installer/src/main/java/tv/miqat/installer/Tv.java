@@ -148,8 +148,9 @@ final class Tv {
     }
 
     Set<String> history() throws IOException, InterruptedException {
+        // Android 8's head supports a line count only.
         Adb.Result result = adb.shell("[ ! -L " + CLEANED + " ] && { if [ -e " + CLEANED
-                + " ]; then [ -f " + CLEANED + " ] && head -c 32769 " + CLEANED + "; fi; }");
+                + " ]; then [ -f " + CLEANED + " ] && dd if=" + CLEANED + " bs=32769 count=1 2>/dev/null; fi; }");
         if (!result.ok() || result.out.length() > 32768) throw new IOException("Could not read cleanup history");
         Set<String> listed = new LinkedHashSet<>();
         for (String line : result.out.split("\n")) {
