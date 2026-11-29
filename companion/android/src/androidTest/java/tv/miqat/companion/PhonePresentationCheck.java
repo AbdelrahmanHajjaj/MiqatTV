@@ -2,6 +2,8 @@ package tv.miqat.companion;
 
 import android.app.*;
 import android.content.*;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.os.SystemClock;
 import android.view.*;
@@ -58,13 +60,18 @@ final class PhonePresentationCheck {
             } finally {button.recycle();}
         } finally {if(row!=null)row.recycle();}
     }
-    private static android.graphics.Bitmap wave(Instrumentation test,MainActivity a) throws Exception {
-        Rect bounds=new Rect();on(test,()->a.body.findViewWithTag("phone.playback-wave").getGlobalVisibleRect(bounds));
-        SystemClock.sleep(100);
-        android.graphics.Bitmap screen=test.getUiAutomation().takeScreenshot();
-        check(screen!=null && !bounds.isEmpty(),"Playing wave did not render");
-        try{return android.graphics.Bitmap.createBitmap(screen,bounds.left,bounds.top,bounds.width(),bounds.height());}
-        finally{screen.recycle();}
+    private static Bitmap wave(Instrumentation test, MainActivity a) {
+        Bitmap[] frame = {null};
+        on(test, () -> {
+            View band = a.body.findViewWithTag("phone.playback-wave");
+            check(band != null && band.isShown() && band.getWidth() > 0 && band.getHeight() > 0,
+                    "Playing wave did not render");
+            check(PhonePlayback.outputStarted(), "Adhan stopped during the wave check");
+            // Sample the laid-out view on the UI thread. Composited screenshots can include an older window frame.
+            frame[0] = Bitmap.createBitmap(band.getWidth(), band.getHeight(), Bitmap.Config.ARGB_8888);
+            band.draw(new Canvas(frame[0]));
+        });
+        return frame[0];
     }
     static void run(Instrumentation test,String selected,boolean capture) throws Exception {
         check(Arrays.asList("all","home","dismiss","screen","actions","actions-ar").contains(selected),"Unknown presentation case");
@@ -142,13 +149,13 @@ final class PhonePresentationCheck {
                                     "Playing wave does not span the card's bottom edge: "+band+" card="+card);
                         });
                         PhoneUiCheck.capture(test,c,"adhan-home-wave",capture);
-                        android.graphics.Bitmap moving=wave(test,a);SystemClock.sleep(250);
-                        android.graphics.Bitmap advanced=wave(test,a);
+                        Bitmap moving=wave(test,a);SystemClock.sleep(250);
+                        Bitmap advanced=wave(test,a);
                         try {check(!moving.sameAs(advanced),"Playing wave did not animate");}finally{moving.recycle();advanced.recycle();}
                         PhoneStore.read(c).changed(Collections.singletonMap("display.reduce-motion","true")).save(c);
                         on(test,a::render);
-                        android.graphics.Bitmap still=wave(test,a);SystemClock.sleep(250);
-                        android.graphics.Bitmap unchanged=wave(test,a);
+                        Bitmap still=wave(test,a);SystemClock.sleep(250);
+                        Bitmap unchanged=wave(test,a);
                         try {check(still.sameAs(unchanged),"Playing wave ignored reduced motion");}finally{still.recycle();unchanged.recycle();}
                         PhoneStore.read(c).changed(Collections.singletonMap("display.reduce-motion","false")).save(c);
                         on(test,a::render);
