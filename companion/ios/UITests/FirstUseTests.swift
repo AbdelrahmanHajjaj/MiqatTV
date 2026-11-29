@@ -367,8 +367,9 @@ final class FirstUseTests: XCTestCase {
         app.terminate()
         app.launch()
         tap(app.tabBars.buttons["Settings"])
+        XCTAssertFalse(app.buttons["Prayer time offsets"].exists)
         tap(app.buttons["Prayer alerts"])
-        let alerts = app.switches["Prayer alerts"]
+        let alerts = app.switches["Scheduled alerts"]
         XCTAssertTrue(alerts.waitForExistence(timeout: 10))
         XCTAssertEqual(alerts.value as? String, allow ? "1" : "0")
         let offsets = app.buttons["Prayer time offsets"]
@@ -377,7 +378,7 @@ final class FirstUseTests: XCTestCase {
         let page = app.navigationBars["Prayer time offsets"]
         XCTAssertTrue(page.waitForExistence(timeout: 10))
         tap(page.buttons.firstMatch)
-        XCTAssertTrue(app.navigationBars["Prayer alerts"].exists)
+        XCTAssertTrue(app.navigationBars["Prayer alerts"].waitForExistence(timeout: 10))
     }
 
     @MainActor
