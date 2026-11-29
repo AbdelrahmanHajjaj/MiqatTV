@@ -1,5 +1,28 @@
 # Validation evidence
 
+## Guided Android TV cleanup — 29 November 2026
+
+The Android 17 phone emulator connected to a disposable Android 8 TV emulator
+using the installer’s ADB client. The bundled catalog had no exact match and
+offered no preselected apps. The cleanup protected a registered TV input,
+turned off an optional fixture, found the latest batch after reopening the
+backup, and restored the selected fixture. Android 8 rejected `head -c` on the
+first run. A bounded `dd` read fixed the history check on both phones, and the
+Android regression passed after that change.
+
+The Android TV and phone APK builds, phone lint and bilingual copy checks
+passed. Both APKs declare minimum SDK 26. The root suite ran 69 tests with
+one Bash-only check skipped on Windows. The Android 17 emulator also passed
+the bilingual setup journey and full native phone smoke suite. A retry with
+instrumentation started in the emulator avoided an intermittent host ADB
+disconnect. The iPhone fixture and build results
+are recorded in the [development workflow](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/runs/46298092586).
+
+The real TV returned consistent installed, enabled and disabled inventories
+and both Miqat setup provider payloads. Its firmware did not match a catalog
+profile. The physical check made no changes. Real-TV disable and restore and
+remote, picture, sound and standby behavior remain open.
+
 ## Prayer time offsets navigation
 
 An isolated Android 17 emulator passed the phone numeric-controls suite,

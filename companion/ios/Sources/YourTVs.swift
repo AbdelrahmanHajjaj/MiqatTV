@@ -187,6 +187,12 @@ struct TVDetails: View {
             .pickerStyle(.segmented)
             if let status { Text(preferences.text(status)).foregroundStyle(.secondary) }
             if action != nil { ProgressView() }
+            if page == "settings", profile == "android", let tv {
+                NavigationLink(preferences.text("tv_adb_cleanup_manage")) {
+                    TVPackageView(preferences: preferences, managedTV: tv)
+                }
+                .disabled(action != nil || pendingEdit != nil)
+            }
             if page == "settings", let snapshot {
                 if let tv {
                     Button {

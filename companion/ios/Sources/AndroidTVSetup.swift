@@ -25,13 +25,28 @@ final class AndroidTVSetup: ObservableObject {
     @Published private(set) var fraction: Double?
     @Published private(set) var optionStatus: [AndroidTVOptions.ID: Bool] = [:]
     @Published private(set) var recoveryBackup: Data?
-    @Published private(set) var cleanupCandidates: [AndroidTVCleanup.Candidate]?
-    @Published private(set) var cleanupDisabledEarlier: [String] = []
+    @Published private(set) var cleanupReview: AndroidTVCleanup.Review?
     @Published var cleanupSelection: Set<String> = []
-    @Published private(set) var cleanupResult: Int?
+    @Published private(set) var cleanupResult: [String: AndroidTVCleanup.Outcome] = [:]
     @Published var personalization: AndroidTVPersonalization.Snapshot?
     private var client: AndroidADB?
     private var pairedGUID: String?
+    private var rememberedPin: String?
+
+    private struct DebuggingConnection: Codable {
+        let port: Int
+        let wireless: Bool
+        let device: String
+        let guid: String?
+        let pin: String?
+    }
+
+    private var connectionKey: String { "android-debugging." + host }
+
+    private var remembered: DebuggingConnection? {
+        guard let data = UserDefaults.standard.data(forKey: connectionKey) else { return nil }
+        return try? JSONDecoder().decode(DebuggingConnection.self, from: data)
+    }
     private var task: Task<Void, Never>?
 
     var busy: Bool { stage != nil }
@@ -46,6 +61,27 @@ final class AndroidTVSetup: ObservableObject {
         self.pairingPort = pairingPort.map { String($0) } ?? ""
     }
 
+    func reconnectCleanup() {
+        guard let saved = remembered, !connected, !busy else { return }
+        wireless = saved.wireless
+        rememberedPin = saved.pin
+        if saved.wireless {
+            wirelessPort = String(saved.port)
+            pairedHost = host
+            pairedGUID = saved.guid
+        } else {
+            port = String(saved.port)
+        }
+        connect()
+    }
+
+    func pairAgain() {
+        pairedHost = nil
+        pairedGUID = nil
+        rememberedPin = nil
+        pairingCode = ""
+    }
+
     func pair() {
         guard wireless, !connected, !busy, wirelessApproval == nil else { return }
         let host = self.host
@@ -57,6 +93,7 @@ final class AndroidTVSetup: ObservableObject {
         pairingCode = ""
         pairedHost = nil
         pairedGUID = nil
+        rememberedPin = nil
         run("tv_adb_pairing") {
             do {
                 let guid = try await AndroidADBPairing.pair(host: host, port: port, code: code)
@@ -91,9 +128,14 @@ final class AndroidTVSetup: ObservableObject {
                     let found = try await Self.installer(candidate.client).shell("getprop persist.adb.wifi.guid")
                     guard found == guid else { throw AndroidADB.Failure.authorization }
                     try Task.checkCancellation()
+                    let pin = candidate.digest.map { String(format: "%02X", $0) }.joined(separator: ":")
+                    if pin == self.rememberedPin {
+                        try await self.finishConnect(candidate.client, pin: pin)
+                        return
+                    }
                     self.wirelessApproval = WirelessApproval(
                         endpoint: "\(host):\(number)",
-                        fingerprint: candidate.digest.map { String(format: "%02X", $0) }.joined(separator: ":"),
+                        fingerprint: pin,
                         client: candidate.client
                     )
                 } catch {
@@ -111,13 +153,22 @@ final class AndroidTVSetup: ObservableObject {
         guard !connected, !busy, wireless, paired,
               candidate.endpoint == "\(host):\(Int(wirelessPort) ?? 0)" else { return }
         wirelessApproval = nil
-        run("tv_adb_connecting") { try await self.finishConnect(candidate.client) }
+        run("tv_adb_connecting") { try await self.finishConnect(candidate.client, pin: candidate.fingerprint) }
     }
 
-    private func finishConnect(_ opened: AndroidADB) async throws {
+    private func finishConnect(_ opened: AndroidADB, pin: String? = nil) async throws {
         do {
-            let version = try await Self.installer(opened).installedVersion()
+            let installer = Self.installer(opened)
+            let version = try await installer.installedVersion()
+            let device = try? await Self.recovery(opened).deviceID()
+            if let saved = remembered, device != saved.device { throw AndroidADB.Failure.authorization }
             try Task.checkCancellation()
+            if let device,
+               let number = Int(wireless ? wirelessPort : port),
+               let encoded = try? JSONEncoder().encode(DebuggingConnection(
+                    port: number, wireless: wireless, device: device, guid: wireless ? pairedGUID : nil, pin: pin)) {
+                UserDefaults.standard.set(encoded, forKey: connectionKey)
+            }
             client = opened
             installed = version
             connected = true
@@ -172,31 +223,35 @@ final class AndroidTVSetup: ObservableObject {
         run("tv_adb_cleanup_loading") {
             let review = try await Self.recovery(client).cleanupReview(catalog: AndroidTVCleanup.bundled)
             try Task.checkCancellation()
-            self.cleanupCandidates = review.candidates
-            self.cleanupDisabledEarlier = review.disabledEarlier
+            self.cleanupReview = review
             self.cleanupSelection = Set(review.candidates.filter(\.suggested).map(\.id))
         }
     }
 
-    func undoCleanup() {
-        guard let client, !busy, !cleanupDisabledEarlier.isEmpty else { return }
-        let reviewed = cleanupDisabledEarlier
+    func undoCleanup(_ names: [String]) {
+        guard let client, !busy, !names.isEmpty else { return }
         run("tv_adb_restoring") {
-            try await Self.recovery(client).undoCleanup(reviewed)
+            self.cleanupResult = [:]
+            for name in names {
+                try Task.checkCancellation()
+                self.cleanupResult[name] = (try? await Self.recovery(client).restoreCleanupApp(name)) ?? .unknown
+            }
             try Task.checkCancellation()
-            self.resetCleanup()
-            self.status = "tv_adb_cleanup_restored"
+            self.cleanupReview = try? await Self.recovery(client).cleanupReview(catalog: AndroidTVCleanup.bundled)
+            self.cleanupSelection = []
         }
     }
 
     func applyCleanup() {
         guard let client, installed != nil, !busy, !cleanupSelection.isEmpty else { return }
         let selection = cleanupSelection
-        resetCleanup()
         run("tv_adb_cleanup_working") {
-            let count = try await Self.recovery(client).clean(selection, catalog: AndroidTVCleanup.bundled)
+            let outcomes = try await Self.recovery(client).clean(selection, catalog: AndroidTVCleanup.bundled)
             try Task.checkCancellation()
-            self.cleanupResult = count
+            self.cleanupResult = outcomes
+            self.cleanupReview = try? await Self.recovery(client).cleanupReview(catalog: AndroidTVCleanup.bundled)
+            try Task.checkCancellation()
+            self.cleanupSelection = []
         }
     }
 
@@ -284,10 +339,9 @@ final class AndroidTVSetup: ObservableObject {
     }
 
     private func resetCleanup() {
-        cleanupCandidates = nil
-        cleanupDisabledEarlier = []
+        cleanupReview = nil
         cleanupSelection = []
-        cleanupResult = nil
+        cleanupResult = [:]
     }
 
     private func run(_ label: String, operation: @escaping @MainActor () async throws -> Void) {

@@ -1,11 +1,5 @@
 package tv.miqat.installer;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -14,7 +8,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Optional project APK and clean catalogue downloads. Setup commands are bundled and never fetched for execution.
+ * Parses the bundled setup commands and cleanup catalogue.
  */
 final class Setup {
     private Setup() {}
@@ -22,8 +16,6 @@ final class Setup {
     static final String PACKAGE = "tv.miqat.home";
     static final String FIRMWARE_QUERY =
             "getprop ro.product.device && getprop ro.build.id && getprop ro.build.version.incremental";
-    private static final String REPO = "AbdelrahmanHajjaj/MiqatTV";
-    private static final String RAW = "https://raw.githubusercontent.com/" + REPO + "/";
 
     /** One setup command (a line of tools/setup-steps.txt) and its check ("?|" line after it), if any. */
     static final class Step {
@@ -80,16 +72,13 @@ final class Setup {
     static final class Catalogue {
         final List<Bloat> apps = new ArrayList<>();
         final Set<String> keepEnabled = new HashSet<>();
-    }
-
-    /** The clean catalogue; empty when GitHub can't be reached. */
-    static Catalogue catalogue(String firmware) {
-        return parseCatalogue(fetch(RAW + "main/tools/clean-catalog.tsv"), firmware);
+        boolean available, matched;
     }
 
     static Catalogue parseCatalogue(String text, String firmware) {
         Catalogue out = new Catalogue();
         if (text == null) return out;
+        out.available = true;
         String[] lines = text.split("\\r?\\n");
         Map<String, String> profile = new HashMap<>();
         for (String line : lines) {
@@ -97,6 +86,7 @@ final class Setup {
             String[] f = line.split("\t", -1);
             if (f.length != 6 || !firmware.equals(f[1] + "\n" + f[2] + "\n" + f[3])
                     || !Safety.packageName(f[5])) continue;
+            out.matched = true;
             if (f[4].equals("keep")) out.keepEnabled.add(f[5]);
             else if (f[4].matches("tracking|ads|demo")) profile.put(f[5], f[4]);
         }
@@ -118,26 +108,4 @@ final class Setup {
         return out;
     }
 
-    /** A small text file from GitHub, or null. */
-    private static String fetch(String url) {
-        try {
-            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-            c.setConnectTimeout(15_000);
-            c.setReadTimeout(20_000);
-            try {
-                if (c.getResponseCode() != 200) return null;
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                try (InputStream in = c.getInputStream()) {
-                    byte[] buf = new byte[16 * 1024];
-                    int n;
-                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                }
-                return new String(out.toByteArray(), StandardCharsets.UTF_8);
-            } finally {
-                c.disconnect();
-            }
-        } catch (IOException e) {
-            return null;
-        }
-    }
 }

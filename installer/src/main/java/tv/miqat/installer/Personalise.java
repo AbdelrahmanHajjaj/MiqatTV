@@ -24,7 +24,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * "Make it yours", after the install: the city and prayer settings, the favourites, the remote's app buttons
@@ -47,7 +46,6 @@ final class Personalise {
     /** The remote's app buttons (key without KEYCODE_ to package), read so the cleanup never offers their apps. */
     private final Map<String, String> keys = new LinkedHashMap<>();
     private final Map<String, byte[]> icons = new HashMap<>();
-    private int cleanedCount = -1;
 
     Personalise(MainActivity a, Tv tv) {
         this.a = a;
@@ -319,305 +317,8 @@ final class Personalise {
         }).start();
     }
 
-    // Cleanup: tick, turn off (done), confirm off (checked)
-
     private void clean() {
-        a.frame(MainActivity.PERSONAL, Hero.Mode.CLEAN, a.getString(R.string.clean_title), a.getString(R.string.clean_lead));
-        View wait = a.waiting(a.getString(R.string.clean_loading));
-        a.add(wait, 20);
-        a.back = null;
-        int g = a.gen;
-        a.work.execute(() -> {
-            try {
-                Setup.Catalogue catalogue = Setup.catalogue(tv.cleanupFirmware());
-                Set<String> enabled = tv.enabledPackages();
-                Tv.Cleaned earlier = tv.cleaned();
-                List<Setup.Bloat> offered = new ArrayList<>();
-                for (Setup.Bloat b : catalogue.apps) {
-                    // Never the apps just chosen as favourites or for a button.
-                    if (enabled.contains(b.pkg) && cleanupCandidate(b.pkg)) offered.add(b);
-                }
-                // Firmware can re-enable an app. Offer it again for review.
-                for (String p : earlier.backOn) {
-                    if (!cleanupCandidate(p) || catalogue.keepEnabled.contains(p)) continue;
-                    boolean listed = false;
-                    for (Setup.Bloat b : offered) listed |= b.pkg.equals(p);
-                    if (!listed) offered.add(new Setup.Bloat(p, 0, "background", "", false));
-                }
-                a.post(g, () -> showClean(offered, earlier,
-                        catalogue.apps.isEmpty() ? R.string.clean_offline : R.string.clean_none));
-            } catch (Exception e) {
-                a.post(g, () -> showClean(new ArrayList<>(), new Tv.Cleaned(), R.string.clean_connection));
-            }
-        });
-    }
-
-    private boolean cleanupCandidate(String pkg) {
-        return !Safety.protectedPackage(pkg) && !favourites.contains(pkg) && !keys.containsValue(pkg);
-    }
-
-    private static final String[] KINDS = {"tracking", "ads", "demo", "launcher", "apps", "background"};
-    private static final int[] KIND_NAMES = {R.string.kind_tracking, R.string.kind_ads, R.string.kind_demo,
-            R.string.kind_launcher, R.string.kind_apps, R.string.kind_background};
-
-    private void showClean(List<Setup.Bloat> offered, Tv.Cleaned earlier, int emptyMessage) {
-        a.frame(MainActivity.PERSONAL, Hero.Mode.CLEAN, a.getString(R.string.clean_title), a.getString(R.string.clean_lead));
-        List<String> chosen = new ArrayList<>();
-        for (Setup.Bloat b : offered) if (b.suggested) chosen.add(b.pkg);
-
-        if (!earlier.off.isEmpty()) {
-            // Still off from an earlier cleanup: checked, with the way back.
-            LinearLayout card = Ui.card(a);
-            LinearLayout head = Ui.row(a);
-            LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(Ui.dp(a, 18), Ui.dp(a, 18));
-            mp.setMarginEnd(Ui.dp(a, 10));
-            head.addView(Timeline.mark(a, Timeline.State.CHECKED), mp);
-            head.addView(Ui.label(a, a.getString(R.string.clean_earlier, String.format(Locale.US, "%d", earlier.off.size()))),
-                    Ui.fill(a));
-            card.addView(head);
-            card.addView(Ui.small(a, a.getString(R.string.clean_still_off)), Ui.wide(a, 6));
-            card.addView(Ui.secondary(a, a.getString(R.string.clean_undo), v -> a.go(() -> restore(earlier.off))),
-                    Ui.wide(a, 12));
-            a.add(card, 20);
-        }
-        if (offered.isEmpty()) {
-            LinearLayout card = Ui.card(a);
-            card.addView(Ui.small(a, a.getString(emptyMessage)));
-            a.add(card, 20);
-        }
-        Map<Integer, List<Setup.Bloat>> groups = new LinkedHashMap<>();
-        for (int k = 0; k < KINDS.length; k++) {
-            List<Setup.Bloat> group = new ArrayList<>();
-            for (Setup.Bloat b : offered) if (b.kind.equals(KINDS[k])) group.add(b);
-            if (!group.isEmpty()) groups.put(KIND_NAMES[k], group);
-        }
-        TextView credit = Ui.small(a, a.getString(R.string.clean_credit));
-        credit.setGravity(Gravity.CENTER);
-        a.add(credit, 16);
-
-        if (emptyMessage == R.string.clean_connection) {
-            a.foot(Ui.primary(a, a.getString(R.string.try_again), v -> a.go(this::clean)));
-            a.foot(Ui.secondary(a, a.getString(R.string.skip), v -> a.go(this::done)));
-        } else if (groups.isEmpty()) a.foot(Ui.primary(a, a.getString(R.string.continue_), v -> a.go(this::done)));
-        else {
-            List<Integer> categories = new ArrayList<>(groups.keySet());
-            a.foot(Ui.primary(a, a.getString(R.string.continue_), v -> a.go(() ->
-                    reviewCleanup(0, categories, groups, chosen, earlier.backOn))));
-            a.foot(Ui.secondary(a, a.getString(R.string.skip), v -> a.go(this::done)));
-        }
-        a.back = null;
-    }
-
-    private void reviewCleanup(int step, List<Integer> categories, Map<Integer, List<Setup.Bloat>> groups,
-            List<String> chosen, List<String> backOn) {
-        boolean confirm = step == categories.size();
-        a.frame(MainActivity.PERSONAL, Hero.Mode.CLEAN, a.getString(R.string.clean_title),
-                a.getString(R.string.clean_step, step + 1, categories.size() + 1));
-        if (confirm) {
-            LinearLayout card = Ui.card(a);
-            card.addView(Ui.label(a, a.getString(R.string.clean_review)));
-            for (String app : chosen) card.addView(Ui.small(a, cleanupName(app)), Ui.wide(a, 6));
-            a.add(card, 14);
-        } else {
-            int title = categories.get(step);
-            a.add(cleanGroup(title, groups.get(title), chosen, backOn), 14);
-        }
-        String action = confirm && !chosen.isEmpty()
-                ? a.getString(R.string.clean_button, String.format(Locale.US, "%d", chosen.size()))
-                : a.getString(R.string.continue_);
-        a.foot(Ui.primary(a, action, v -> a.go(() -> {
-            if (!confirm) reviewCleanup(step + 1, categories, groups, chosen, backOn);
-            else if (chosen.isEmpty()) done();
-            else cleaning(new ArrayList<>(chosen));
-        })));
-        if (step > 0) {
-            a.back = () -> a.go(() -> reviewCleanup(step - 1, categories, groups, chosen, backOn));
-            a.foot(Ui.secondary(a, a.getString(R.string.back), v -> a.back.run()));
-        } else {
-            a.back = () -> a.go(this::done);
-            a.foot(Ui.secondary(a, a.getString(R.string.skip), v -> a.back.run()));
-        }
-    }
-
-    private View cleanGroup(int title, List<Setup.Bloat> group, List<String> chosen, List<String> backOn) {
-        LinearLayout card = Ui.card(a);
-        LinearLayout head = Ui.row(a);
-        head.addView(Ui.label(a, a.getString(title)), Ui.fill(a));
-        head.addView(Ui.latin(Ui.chip(a, String.format(Locale.US, "%d", group.size()), false)));
-        card.addView(head);
-        LinearLayout rows = Ui.column(a);
-        card.addView(rows, Ui.wide(a, 6));
-        int shown = Math.min(group.size(), 6);
-        for (int i = 0; i < group.size(); i++) {
-            View r = bloatRow(group.get(i), chosen, backOn.contains(group.get(i).pkg));
-            if (i >= shown) r.setVisibility(View.GONE);
-            rows.addView(r, Ui.wide(a, 4));
-        }
-        if (group.size() > shown) {
-            TextView more = Ui.text(a, a.getString(R.string.clean_more, String.format(Locale.US, "%d", group.size() - shown)),
-                    Ui.palette(a).accent, 14, Ui.medium());
-            more.setPadding(0, Ui.dp(a, 10), 0, 0);
-            more.setOnClickListener(v -> {
-                for (int i = 0; i < rows.getChildCount(); i++) rows.getChildAt(i).setVisibility(View.VISIBLE);
-                more.setVisibility(View.GONE);
-            });
-            card.addView(more);
-        }
-        return card;
-    }
-
-    private View bloatRow(Setup.Bloat b, List<String> chosen, boolean backOn) {
-        LinearLayout row = Ui.row(a);
-        row.setGravity(Gravity.TOP);
-        row.setPadding(0, Ui.dp(a, 8), 0, Ui.dp(a, 4));
-        TextView box = Ui.text(a, "", Ui.palette(a).ground, 13, Ui.semibold());
-        box.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(Ui.dp(a, 22), Ui.dp(a, 22));
-        bp.setMarginEnd(Ui.dp(a, 12));
-        bp.topMargin = Ui.dp(a, 1);
-        row.addView(box, bp);
-        LinearLayout words = Ui.column(a);
-        String label = cleanupName(b.pkg);
-        words.addView(Ui.text(a, label, Ui.palette(a).ink, 14, Ui.medium()));
-        StringBuilder sub = new StringBuilder();
-        if (b.suggested) sub.append(a.getString(R.string.clean_recommended));
-        if (!b.note.isEmpty() && !ar) sub.append(sub.length() > 0 ? " · " : "").append(b.note);
-        if (b.kept > 0) sub.append(sub.length() > 0 ? " · " : "").append(a.getString(R.string.clean_kept));
-        if (sub.length() > 0) {
-            TextView s = Ui.small(a, sub.toString());
-            s.setTextSize(12);
-            words.addView(s, Ui.wide(a, 2));
-        }
-        if (backOn) {
-            TextView s = Ui.small(a, a.getString(R.string.clean_back_on));
-            s.setTextSize(12);
-            s.setTextColor(Ui.palette(a).accentLight);
-            words.addView(s, Ui.wide(a, 2));
-        }
-        TextView details = Ui.small(a, a.getString(R.string.clean_package_details));
-        details.setTextColor(Ui.palette(a).accentLight);
-        details.setMinHeight(Ui.dp(a, 48));
-        details.setGravity(Gravity.CENTER_VERTICAL);
-        details.setContentDescription(label + " · " + a.getString(R.string.clean_package_details));
-        details.setOnClickListener(v -> new android.app.AlertDialog.Builder(a)
-                .setTitle(label).setMessage(b.pkg)
-                .setPositiveButton(android.R.string.ok, null).show());
-        words.addView(details, Ui.wide(a, 2));
-        row.addView(words, Ui.fill(a));
-        Runnable paint = () -> {
-            boolean on = chosen.contains(b.pkg);
-            GradientDrawable g = Ui.round(on ? Ui.palette(a).accent : 0, 6, a);
-            g.setStroke(Ui.dp(a, 2), on ? Ui.palette(a).accent : Ui.alpha(Ui.palette(a).muted, 0x99));
-            box.setBackground(g);
-            box.setText(on ? "✓" : "");
-        };
-        paint.run();
-        row.setClickable(true);
-        row.setOnClickListener(v -> {
-            if (chosen.contains(b.pkg)) chosen.remove(b.pkg);
-            else chosen.add(b.pkg);
-            paint.run();
-        });
-        return row;
-    }
-
-    /** Each chosen package: turned off (done), then confirmed off on the TV (checked). */
-    private void cleaning(List<String> pkgs) {
-        a.frame(MainActivity.PERSONAL, Hero.Mode.CLEAN, a.getString(R.string.cleaning_title),
-                a.getString(R.string.cleaning, "0", String.format(Locale.US, "%d", pkgs.size())));
-        Timeline list = packageTimeline(pkgs);
-        a.add(list, 20);
-        a.add(Timeline.legend(a), 12);
-        a.back = null;
-        int g = a.gen;
-        a.work.execute(() -> {
-            for (int i = 0; i < pkgs.size(); i++) {
-                int row = i;
-                a.post(g, () -> list.set(row, Timeline.State.WORKING));
-                boolean ran;
-                try {
-                    ran = tv.disable(pkgs.get(i));
-                } catch (Exception e) {
-                    ran = false;
-                }
-                boolean r = ran;
-                int d = i + 1;
-                a.post(g, () -> {
-                    list.set(row, r ? Timeline.State.DONE : Timeline.State.FAILED);
-                    a.hero.progress((float) d / pkgs.size());
-                    a.leadView.setText(a.getString(R.string.cleaning, String.format(Locale.US, "%d", d),
-                            String.format(Locale.US, "%d", pkgs.size())));
-                });
-            }
-            // Checked: what the TV itself lists as off now.
-            Set<String> off;
-            try {
-                off = tv.disabledPackages();
-            } catch (Exception e) {
-                off = new java.util.HashSet<>();
-            }
-            int ok = 0;
-            for (int i = 0; i < pkgs.size(); i++) {
-                boolean isOff = off.contains(pkgs.get(i));
-                if (isOff) ok++;
-                int row = i;
-                a.post(g, () -> list.set(row, isOff ? Timeline.State.CHECKED : Timeline.State.FAILED));
-            }
-            cleanedCount = ok;
-            a.post(g, () -> {
-                a.leadView.setText(a.getString(R.string.cleaned_checked, String.format(Locale.US, "%d", cleanedCount),
-                        String.format(Locale.US, "%d", pkgs.size())));
-                a.foot(Ui.primary(a, a.getString(R.string.continue_), v -> a.go(this::done)));
-            });
-        });
-    }
-
-    private Timeline packageTimeline(List<String> pkgs) {
-        String[] labels = new String[pkgs.size()];
-        for (int i = 0; i < pkgs.size(); i++) labels[i] = cleanupName(pkgs.get(i));
-        return new Timeline(a, labels);
-    }
-
-    /** Turns earlier-cleaned apps back on, each confirmed on (checked). */
-    private void restore(List<String> pkgs) {
-        a.frame(MainActivity.PERSONAL, Hero.Mode.CLEAN, a.getString(R.string.restoring_title), "");
-        Timeline list = packageTimeline(pkgs);
-        a.add(list, 20);
-        a.back = null;
-        int g = a.gen;
-        a.work.execute(() -> {
-            for (int i = 0; i < pkgs.size(); i++) {
-                int row = i;
-                a.post(g, () -> list.set(row, Timeline.State.WORKING));
-                try {
-                    tv.enable(pkgs.get(i));
-                } catch (Exception ignored) {
-                    // Checked below.
-                }
-                a.post(g, () -> list.set(row, Timeline.State.DONE));
-            }
-            Set<String> on;
-            try {
-                on = tv.enabledPackages();
-            } catch (Exception e) {
-                on = new java.util.HashSet<>();
-            }
-            boolean all = true;
-            for (int i = 0; i < pkgs.size(); i++) {
-                boolean isOn = on.contains(pkgs.get(i));
-                all &= isOn;
-                int row = i;
-                a.post(g, () -> list.set(row, isOn ? Timeline.State.CHECKED : Timeline.State.FAILED));
-            }
-            if (all) {
-                try {
-                    tv.forgetCleaned();
-                } catch (Exception ignored) {
-                    // The list stays; restoring again is harmless.
-                }
-            }
-            a.post(g, () -> a.foot(Ui.primary(a, a.getString(R.string.continue_), v -> a.go(this::clean))));
-        });
+        a.openCleanup(tv, true, this::done);
     }
 
     // Done
@@ -633,7 +334,6 @@ final class Personalise {
                 summary.add(a.getString(R.string.sum_favourites, String.join(ar ? "، " : ", ", names)));
             }
         }
-        if (cleanedCount > 0) summary.add(a.getString(R.string.sum_cleaned, String.format(Locale.US, "%d", cleanedCount)));
         a.showDone(summary, info == null);
         // Back to Home, so the TV shows the result.
         a.work.execute(() -> {
@@ -697,28 +397,6 @@ final class Personalise {
             }
         }
         return pkg;
-    }
-
-    private String cleanupName(String pkg) {
-        String label = appName(pkg);
-        if (!label.equals(pkg) && !label.trim().isEmpty()) return label;
-        return switch (pkg) {
-            case "com.google.android.feedback" -> a.getString(R.string.clean_name_feedback);
-            case "com.google.android.tvrecommendations" -> a.getString(R.string.clean_name_recommendations);
-            case "com.google.android.partnersetup" -> a.getString(R.string.clean_name_partner);
-            case "com.google.android.tungsten.setupwraith" -> a.getString(R.string.clean_name_tv_setup);
-            case "com.google.android.syncadapters.calendar" -> a.getString(R.string.clean_name_calendar);
-            case "com.google.android.katniss" -> a.getString(R.string.clean_name_assistant);
-            case "com.android.printspooler" -> a.getString(R.string.clean_name_printing);
-            case "com.google.android.play.games" -> "Google Play Games";
-            case "com.google.android.videos" -> "Google TV";
-            case "com.google.android.youtube.tvmusic" -> "YouTube Music";
-            default -> {
-                String leaf = pkg.substring(pkg.lastIndexOf('.') + 1);
-                yield leaf.substring(0, 1).toUpperCase(Locale.ROOT)
-                        + leaf.substring(1).replace('_', ' ').replaceAll("(?<=[a-z])(?=[A-Z])", " ");
-            }
-        };
     }
 
     private static String strip(String key) {

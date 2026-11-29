@@ -137,12 +137,12 @@ use `python -S -B tools/device.py --backup-dir <folder> restore` against the sam
 Under **Optional TV setup**, you can enable the TV app's radio level and
 sleep-timer permissions, startup on supported models, or Wi-Fi name display.
 Miqat checks each option after applying it. Once Miqat is the active Home,
-**Review TV apps** uses the bundled cleanup catalogue to offer optional apps.
-Review the selection before turning apps off. Restore or export the saved
-setup to re-enable apps turned off by this iPhone. **Apps turned off earlier**
-uses the TV's cleanup history to show apps still off from another Miqat
-installer. **Turn these apps back on** restores those apps. If the TV has
-turned an app back on, review it alongside the current recommendations.
+**Review apps** uses the bundled cleanup catalog to show recommended and
+optional apps. Choose **Do this later** to continue to pairing. Return through
+**Your TVs → your Android TV → Manage TV apps**. Reconnect debugging if needed.
+The app shows verified package state. **Turn back on** restores an app Miqat
+turned off. **Undo last cleanup** restores the batch recorded on this phone.
+**Restore saved TV setup** also restores the setup changes recorded by this phone.
 
 **Personalise Android TV** sets the TV's prayer city, language, Adhan,
 spoken reminders and ordered Home favourites before companion pairing.

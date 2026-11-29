@@ -116,52 +116,132 @@ final class Tv {
     }
 
     Set<String> disabledPackages() throws IOException, InterruptedException {
+        return packages("-d ");
+    }
+
+    private Set<String> packages(String flags) throws IOException, InterruptedException {
+        Adb.Result result = adb.shell("pm list packages " + flags + "--user 0");
+        if (!result.ok()) throw new IOException("Could not read TV apps");
         Set<String> out = new HashSet<>();
-        for (String line : adb.shell("pm list packages -d --user 0").out.split("\n")) {
+        for (String line : result.out.split("\n")) {
             line = line.trim();
-            if (line.startsWith("package:")) out.add(line.substring(8));
+            if (line.isEmpty()) continue;
+            if (!line.startsWith("package:") || !Safety.packageName(line.substring(8)) && !line.equals("package:android"))
+                throw new IOException("Invalid TV app inventory");
+            out.add(line.substring(8));
         }
         return out;
     }
 
-    /** What earlier cleanups turned off: still off (checked), and back on since (a firmware update, say). */
-    static final class Cleaned {
-        final List<String> off = new ArrayList<>(), backOn = new ArrayList<>();
+    enum AppState { ON, OFF, UNKNOWN }
+    record Inventory(Set<String> installed, Set<String> enabled, Set<String> disabled, Set<String> history) {
+        AppState state(String pkg) {
+            if (!installed.contains(pkg) || enabled.contains(pkg) == disabled.contains(pkg)) return AppState.UNKNOWN;
+            return enabled.contains(pkg) ? AppState.ON : AppState.OFF;
+        }
     }
 
-    Cleaned cleaned() throws IOException, InterruptedException {
-        Cleaned out = new Cleaned();
+    Inventory inventory() throws IOException, InterruptedException {
+        Set<String> installed = packages("");
+        if (installed.isEmpty()) throw new IOException("Could not read installed TV apps");
+        return new Inventory(installed, enabledPackages(), disabledPackages(), history());
+    }
+
+    Set<String> history() throws IOException, InterruptedException {
+        // Android 8's head supports a line count only.
+        Adb.Result result = adb.shell("[ ! -L " + CLEANED + " ] && { if [ -e " + CLEANED
+                + " ]; then [ -f " + CLEANED + " ] && dd if=" + CLEANED + " bs=32769 count=1 2>/dev/null; fi; }");
+        if (!result.ok() || result.out.length() > 32768) throw new IOException("Could not read cleanup history");
         Set<String> listed = new LinkedHashSet<>();
-        for (String line : adb.shell("cat " + CLEANED + " 2>/dev/null").out.split("\n")) {
-            if (!line.trim().isEmpty()) listed.add(line.trim());
+        for (String line : result.out.split("\n")) {
+            String pkg = line.trim();
+            if (Safety.packageName(pkg) && !pkg.startsWith("tv.miqat.")) listed.add(pkg);
         }
-        if (listed.isEmpty()) return out;
-        Set<String> enabled = enabledPackages();
-        for (String p : listed) (enabled.contains(p) ? out.backOn : out.off).add(p);
-        return out;
+        return listed;
     }
+
+    enum Outcome { OFF, ON, PROTECTED, NOT_CHANGED, UNKNOWN }
 
     /** Turns one package off for the TV's user (not uninstalled) and notes it for undo. */
-    boolean disable(String pkg) throws IOException, InterruptedException {
-        if (Safety.protectedPackage(pkg)) throw new IOException("Protected package");
-        if (!enabledPackages().contains(pkg)) return true;
+    Outcome disable(String pkg) throws IOException, InterruptedException, JSONException {
+        if (Safety.protectedPackage(pkg)) return Outcome.PROTECTED;
+        Set<String> enabled = enabledPackages();
+        if (!enabled.contains(pkg)) return Outcome.NOT_CHANGED;
+        if (enabled.stream().anyMatch(name -> name.startsWith("com.cvte."))) return Outcome.PROTECTED;
         if (recovery == null) throw new IOException("Create the phone backup first");
         requireHome();
-        if (pkg.equals(home().split("/")[0])) return false;
-        String dreams = adb.shell("settings get secure screensaver_components").out;
-        if (dreams.contains(pkg + "/")) return false;
+        if (pkg.equals(home().split("/")[0]) || wantedApps().contains(pkg)) return Outcome.PROTECTED;
+        Adb.Result dreams = adb.shell("settings get secure screensaver_components");
+        if (!dreams.ok() || dreams.out.contains(pkg + "/")) return Outcome.PROTECTED;
         if (pkg.equals("com.google.android.tungsten.setupwraith")) {
-            String wifi = adb.shell("dumpsys wifi").out;
-            if (!wifi.contains("cname=") || wifi.contains("cname=" + pkg)) return false;
+            Adb.Result wifi = adb.shell("dumpsys wifi");
+            if (!wifi.ok() || !wifi.out.contains("cname=") || wifi.out.contains("cname=" + pkg)) return Outcome.PROTECTED;
         }
         Adb.Result details = adb.shell("dumpsys package " + pkg);
         Adb.Result inputs = adb.shell(Safety.TV_INPUT_QUERY + pkg);
-        if (!details.ok() || !inputs.ok() || !Safety.checkedNoTvInput(pkg, details.out, inputs.out)) return false;
+        if (!details.ok() || !inputs.ok() || !Safety.checkedNoTvInput(pkg, details.out, inputs.out)) return Outcome.PROTECTED;
+        if (!enabledPackages().contains(pkg)) return Outcome.NOT_CHANGED;
         try { recovery.beforeDisable(pkg); } catch (Exception e) { throw new IOException("Backup failed", e); }
-        Adb.Result r = adb.shell("pm disable-user --user 0 " + pkg);
-        boolean ok = r.ok() && r.out.contains("disabled-user") && disabledPackages().contains(pkg);
-        if (ok) adb.shell("grep -qxF " + quote(pkg) + " " + CLEANED + " 2>/dev/null || echo " + quote(pkg) + " >> " + CLEANED);
-        return ok;
+        boolean recorded = history().contains(pkg);
+        if (!recorded) rememberDisable(pkg);
+        adb.shell("pm disable-user --user 0 " + pkg);
+        if (disabledPackages().contains(pkg)) return Outcome.OFF;
+        if (enabledPackages().contains(pkg)) {
+            if (!recorded) {
+                forgetCleaned(pkg);
+                try { recovery.afterRestore(pkg); } catch (Exception e) { throw new IOException("Backup failed", e); }
+            }
+            return Outcome.NOT_CHANGED;
+        }
+        return Outcome.UNKNOWN;
+    }
+
+    Set<String> wantedApps() throws IOException, InterruptedException, JSONException {
+        Set<String> protectedApps = new HashSet<>();
+        JSONArray apps = requiredCleanupList("apps"), keys = requiredCleanupList("keys");
+        for (int i = 0; i < apps.length(); i++) {
+            JSONObject app = apps.getJSONObject(i);
+            if (app.optInt("fav", -1) >= 0) protectedApps.add(app.getString("p"));
+        }
+        for (int i = 0; i < keys.length(); i++) protectedApps.add(keys.getJSONObject(i).getString("p"));
+        return protectedApps;
+    }
+
+    private JSONArray requiredCleanupList(String path) throws IOException, InterruptedException, JSONException {
+        Adb.Result result = adb.shell("content query --uri " + SETUP + path);
+        int marker = result.out.indexOf("json=");
+        if (!result.ok() || marker < 0) throw new IOException("Could not verify apps in use");
+        return new JSONArray(result.out.substring(marker + 5).trim());
+    }
+
+    String screensaverPackage() throws IOException, InterruptedException {
+        Adb.Result result = adb.shell("settings get secure screensaver_components");
+        if (!result.ok()) throw new IOException("Could not read TV screensaver");
+        return result.out.split("/", 2)[0];
+    }
+
+    private void rememberDisable(String pkg) throws IOException, InterruptedException {
+        if (!adb.shell("[ ! -L " + CLEANED + " ] && { [ ! -e " + CLEANED + " ] || [ -f " + CLEANED
+                + " ]; } && printf '%s\\n' " + quote(pkg) + " >> " + CLEANED).ok() || !history().contains(pkg))
+            throw new IOException("Could not record cleanup recovery");
+    }
+
+    Outcome restoreCleaned(String pkg) throws IOException, InterruptedException {
+        if (!Safety.packageName(pkg) || !history().contains(pkg)) return Outcome.NOT_CHANGED;
+        if (!disabledPackages().contains(pkg)) return Outcome.NOT_CHANGED;
+        if (!enable(pkg)) return Outcome.UNKNOWN;
+        forgetCleaned(pkg);
+        if (recovery != null) {
+            try { recovery.afterRestore(pkg); } catch (Exception e) { throw new IOException("Backup failed", e); }
+        }
+        return Outcome.ON;
+    }
+
+    private void forgetCleaned(String pkg) throws IOException, InterruptedException {
+        String filter = "grep -vxF -e " + quote(pkg) + " " + CLEANED + " > \"$tmp\"; rc=$?; [ \"$rc\" -le 1 ]";
+        if (!adb.shell("[ ! -L " + CLEANED + " ] && tmp=$(mktemp " + CLEANED + ".XXXXXX) && { { "
+                + filter + "; } && mv \"$tmp\" " + CLEANED + " || { rm -f \"$tmp\"; false; }; }").ok()
+                || history().contains(pkg)) throw new IOException("Could not confirm cleanup history");
     }
 
     boolean enable(String pkg) throws IOException, InterruptedException {
@@ -198,9 +278,6 @@ final class Tv {
         if (!r.ok() || !r.out.contains("restored=true")) throw new IOException("Remote mappings could not be restored; keep the backup");
     }
 
-    void forgetCleaned() throws IOException, InterruptedException {
-        adb.shell("rm -f " + CLEANED);
-    }
 
     static String quote(String s) {
         return "'" + s.replace("'", "'\\''") + "'";

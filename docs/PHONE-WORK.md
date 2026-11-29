@@ -5,6 +5,8 @@ prayer offset rules, scheduling controls, Radio and About definitions.
 Android phone and iPhone capability differences are declared separately.
 Standalone phone settings stay local.
 Both phones open the six time offsets from Prayer alerts, even when alerts are off.
+Both phone installers let users defer Android TV cleanup and open **Manage TV
+apps** from a paired TV. See the [cleanup plan](TV-CLEANUP-PLAN.md).
 
 The 29 November phone feedback changes and remaining TV acceptance are tracked
 in [WORK.md](WORK.md).

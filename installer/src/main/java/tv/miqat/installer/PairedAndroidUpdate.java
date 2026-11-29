@@ -30,6 +30,15 @@ public final class PairedAndroidUpdate implements AutoCloseable {
         settings(context).edit().putInt("port-" + host, port).putString("serial-" + host, serial).apply();
     }
 
+    static int rememberedPort(Context context, String host) {
+        return settings(context).getInt("port-" + host, 0);
+    }
+
+    static void verifyRemembered(Context context, String host, Adb adb) throws IOException, InterruptedException {
+        String expected = settings(context).getString("serial-" + host, "");
+        if (!expected.isEmpty() && !expected.equals(serial(adb))) throw new IOException("TV debugging identity changed");
+    }
+
     public PairedAndroidUpdate(Context context, String host, String previousHost) throws Exception {
         if (!remembered(context, host, previousHost)) throw new IOException("No remembered Android TV connection");
         int port = settings(context).getInt("port-" + host, 0);
@@ -43,8 +52,7 @@ public final class PairedAndroidUpdate implements AutoCloseable {
                 else if (port != Finder.CLASSIC_PORT && connect(host, Finder.CLASSIC_PORT)) port = Finder.CLASSIC_PORT;
                 else throw new IOException("TV debugging is unavailable");
             }
-            String expected = settings(context).getString("serial-" + host, "");
-            if (!expected.isEmpty() && !expected.equals(serial(adb))) throw new IOException("TV debugging identity changed");
+            verifyRemembered(context, host, adb);
             if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
             remember(context, host, port, adb);
         } catch (Exception failure) {

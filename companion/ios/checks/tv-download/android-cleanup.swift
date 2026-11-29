@@ -27,28 +27,45 @@ enum AndroidCleanupCheck {
             "com.example.unknown",
         ])
         precondition(review.disabledEarlier == ["com.example.earlier"])
+        precondition(review.other.first(where: { $0.id == "com.example.external" })?.state == .alreadyOff)
+        precondition(review.other.first(where: { $0.id == "com.example.removed" })?.state == .unknown)
+        precondition(review.other.first(where: { $0.id == "com.example.favorite" })?.state == .protected)
         precondition(offered.first(where: { $0.id == "com.example.backon" })?.suggested == false)
         precondition(offered.first(where: { $0.id == "com.example.optional" })?.suggested == true)
         try await service.undoCleanup(review.disabledEarlier)
         let earlier = await tv.history
-        precondition(earlier == ["com.example.backon", "com.android.systemui", "com.mediatek.tv.service"])
+        precondition(earlier == ["com.example.backon", "com.android.systemui", "com.mediatek.tv.service", "com.example.removed"])
         let selected = Set(offered.map(\.id)).subtracting(["com.example.backon"])
         let turnedOff = try await service.clean(selected, catalog: catalogue)
-        precondition(turnedOff == 1)
+        precondition(turnedOff["com.example.optional"] == .miqatOff)
+        precondition(turnedOff["com.example.hardware"] == .protected)
+        precondition(turnedOff["com.google.android.tungsten.setupwraith"] == .protected)
         let disabled = await tv.disabled
-        precondition(disabled == ["com.example.optional", "com.android.systemui"])
+        precondition(disabled == ["com.example.optional", "com.android.systemui", "com.example.external"])
         let updated = await tv.history
         precondition(updated.contains("com.example.optional"))
         let backup = try await service.export()
         let exported = try JSONSerialization.jsonObject(with: backup) as? [String: Any]
         precondition(exported?["disabledBySetup"] as? [String] == ["com.example.optional"])
-        try await service.restore()
+        let afterCleanup = try await service.cleanupReview(catalog: catalogue)
+        precondition(afterCleanup.lastCleanup == ["com.example.optional"])
+        let singleRestore = try await service.restoreCleanupApp("com.example.optional")
+        precondition(singleRestore == .on)
         let enabled = await tv.enabled
         precondition(enabled.contains("com.example.optional"))
         let after = await tv.disabled
-        precondition(after == ["com.android.systemui"])
+        precondition(after == ["com.android.systemui", "com.example.external"])
         let retained = await tv.history
-        precondition(retained == ["com.example.backon", "com.android.systemui", "com.mediatek.tv.service"])
+        precondition(retained == ["com.example.backon", "com.android.systemui", "com.mediatek.tv.service", "com.example.removed"])
+
+        await tv.interruptAfterDisable()
+        let interrupted = try await service.clean(["com.example.optional"], catalog: catalogue)
+        precondition(interrupted["com.example.optional"] == .unknown)
+        await tv.reconnect()
+        let recovered = try await service.cleanupReview(catalog: catalogue)
+        precondition(recovered.disabledEarlier.contains("com.example.optional"))
+        precondition(recovered.lastCleanup == ["com.example.optional"])
+        try await service.restore()
 
         await tv.changeHome()
         do {
@@ -56,7 +73,7 @@ enum AndroidCleanupCheck {
             preconditionFailure("Do not clean with another Home active.")
         } catch AndroidTVRecovery.Failure.cleanupNotReady {}
         let unchanged = await tv.disabled
-        precondition(unchanged == ["com.android.systemui"])
+        precondition(unchanged == ["com.android.systemui", "com.example.external"])
         print("Android cleanup fixture protected selected apps and verified journaled disable and restore.")
     }
 
@@ -68,14 +85,20 @@ enum AndroidCleanupCheck {
             "com.example.screen", "com.example.hardware", "com.google.android.tungsten.setupwraith", "com.example.backon",
             "com.mediatek.tv.service", "com.example.unknown", "com.example.keep",
         ]
-        var disabled: Set<String> = ["com.example.earlier", "com.android.systemui"]
-        var history: Set<String> = ["com.example.earlier", "com.example.backon", "com.android.systemui", "com.mediatek.tv.service"]
+        var disabled: Set<String> = ["com.example.earlier", "com.android.systemui", "com.example.external"]
+        var history: Set<String> = ["com.example.earlier", "com.example.backon", "com.android.systemui",
+                                    "com.mediatek.tv.service", "com.example.removed"]
+        var interrupt = false
+        var disconnected = false
 
         init(path: URL) { self.path = path }
 
         func changeHome() { home = "com.vendor.home/.Main" }
+        func interruptAfterDisable() { interrupt = true }
+        func reconnect() { disconnected = false }
 
         func shell(_ command: String) throws -> String {
+            if disconnected { throw AndroidTVRecovery.Failure.unconfirmed }
             switch command {
             case "getprop ro.serialno": return "fake-cleanup"
             case AndroidTVCleanup.firmwareQuery: return "board\nBUILD\n5"
@@ -106,8 +129,14 @@ enum AndroidCleanupCheck {
                 let data = try Data(contentsOf: files[0])
                 let record = try JSONSerialization.jsonObject(with: data) as? [String: Any]
                 precondition(record?["disabledBySetup"] as? [String] == ["com.example.optional"])
+                precondition(history.contains("com.example.optional"))
                 enabled.remove("com.example.optional")
                 disabled.insert("com.example.optional")
+                if interrupt {
+                    disconnected = true
+                    interrupt = false
+                    throw AndroidTVRecovery.Failure.unconfirmed
+                }
                 return "com.example.optional new state: disabled-user"
             case "pm enable --user 0 com.example.optional", "pm enable --user 0 com.example.earlier":
                 let name = String(command.split(separator: " ").last!)
@@ -117,9 +146,9 @@ enum AndroidCleanupCheck {
             default:
                 if command.hasPrefix("cmd package resolve-activity ") { return home }
                 if command.hasPrefix("am start -W ") { return "Status: ok" }
-                if command.contains("head -c 32769") { return history.sorted().joined(separator: "\n") }
+                if command.contains("bs=32769 count=1") { return history.sorted().joined(separator: "\n") }
                 if command.contains("grep -qxF 'com.example.optional'") {
-                    precondition(disabled.contains("com.example.optional"))
+                    precondition(enabled.contains("com.example.optional"))
                     history.insert("com.example.optional")
                     return ""
                 }
