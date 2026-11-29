@@ -124,7 +124,7 @@ final class PairingUi {
         scan.setEnabled(!a.vaultFailed);
         scan.setTag("pair.scan");
         a.views.leadingIcon(scan, "scan");
-        if (a.prefs().getBoolean("show-demo", false))
+        if (a.showDemoTvs())
             a.views.bindAction(
                     a.views.button(
                             a.body,

@@ -5,6 +5,21 @@ enum AndroidTVCleanup {
         let id: String
         let kind: String
         let suggested: Bool
+        var en: String? = nil
+        var ar: String? = nil
+
+        func label(arabic: Bool) -> String {
+            if let name = arabic ? ar : en, !name.isEmpty, name != id { return name }
+            return AndroidTVCleanup.packageLabel(id)
+        }
+    }
+
+    static func packageLabel(_ id: String) -> String {
+        return id.split(separator: ".").last.map {
+            String($0).replacingOccurrences(of: "_", with: " ")
+                .replacingOccurrences(of: "(?<=[a-z])(?=[A-Z])", with: " ", options: .regularExpression)
+                .capitalized
+        } ?? id
     }
 
     struct Review: Sendable {

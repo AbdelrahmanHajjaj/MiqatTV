@@ -16,8 +16,11 @@ final class PhoneUiCheck {
         Context context=test.getTargetContext();SharedPreferences prefs=PhoneStore.preferences(context);
         tv.miqat.companion.about.UpdateMetadataCheck.releaseNotes(context);
         Map<String,?> original=new LinkedHashMap<>(prefs.getAll());String language=context.getSharedPreferences("companion",0).getString("language","system");
+        SharedPreferences companion = context.getSharedPreferences("companion", 0);
+        Boolean originalDemo = companion.contains("show-demo") ? companion.getBoolean("show-demo", false) : null;
         MainActivity[] current={null};
         try {
+            companion.edit().remove("show-demo").commit();
             PhoneAlarms.cancel(context);prefs.edit().clear().putBoolean("onboarding-seen",true).commit();
             for(String lang:new String[]{"en","ar"}) {
                 context.getSharedPreferences("companion",0).edit().putString("language",lang).commit();
@@ -32,6 +35,13 @@ final class PhoneUiCheck {
                 capture(test,a,lang+"-phone-home",capture);
                 String installedVersion = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
                 on(test, () -> {
+                    a.tab("tvs");
+                    Switch demo = a.body.findViewWithTag("tv.demo.toggle");
+                    check(demo != null && !demo.isChecked(), "Development demos start off");
+                    demo.performClick();
+                    check(a.body.findViewWithTag("tv.demo.0") != null, "Turning demos on shows demo TVs");
+                    a.body.findViewWithTag("tv.demo.toggle").performClick();
+                    check(a.body.findViewWithTag("tv.demo.0") == null, "Turning demos off hides demo TVs");
                     a.tab("phone-settings");
                     a.body.findViewWithTag("phone.section.about").performClick();
                     TextView version = a.body.findViewWithTag("phone.about.version");
@@ -186,6 +196,8 @@ final class PhoneUiCheck {
             PhonePlayback.stop(context);PhoneAlarms.cancel(context);SharedPreferences.Editor restore=prefs.edit().clear();
             for(Map.Entry<String,?> e:original.entrySet()){Object value=e.getValue();if(value instanceof String)restore.putString(e.getKey(),(String)value);else if(value instanceof Boolean)restore.putBoolean(e.getKey(),(Boolean)value);else if(value instanceof Integer)restore.putInt(e.getKey(),(Integer)value);else if(value instanceof Long)restore.putLong(e.getKey(),(Long)value);}
             check(restore.commit(),"Cannot restore phone fixture");context.getSharedPreferences("companion",0).edit().putString("language",language).commit();PhoneAlarms.rebuild(context);
+            if (originalDemo == null) companion.edit().remove("show-demo").commit();
+            else companion.edit().putBoolean("show-demo", originalDemo).commit();
         }
     }
     private static void testControls(Instrumentation test, MainActivity a, String lang, boolean capture) throws Exception {

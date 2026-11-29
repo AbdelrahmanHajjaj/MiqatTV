@@ -6,9 +6,11 @@ struct YourTVs: View {
     let preferences: PhonePreferences
     @State private var forget: PairedTV?
     @State private var forgetFailed = false
+#if DEBUG
     @AppStorage("show-demo-tvs") private var demo = false
     @AppStorage("demo-tv-name-android") private var androidName = "Android / Google TV"
     @AppStorage("demo-tv-name-lg") private var lgName = "LG webOS"
+#endif
 
     var body: some View {
         List {
@@ -18,7 +20,9 @@ struct YourTVs: View {
                 NavigationLink(preferences.text("tv_find_search")) { TVSetupDiscoveryView(preferences: preferences) }
                 NavigationLink(preferences.text("tv_adb_setup")) { TVPackageView(preferences: preferences, setup: .android) }
                 NavigationLink(preferences.text("lg_intro")) { TVPackageView(preferences: preferences, setup: .lg) }
-                Toggle(preferences.text("demo"), isOn: $demo)
+#if DEBUG
+                Toggle(preferences.text("try_demo"), isOn: $demo)
+#endif
             }
             Section {
                 ForEach(store.records.filter { !$0.pending }) { tv in
@@ -27,12 +31,14 @@ struct YourTVs: View {
                             Button(preferences.text("forget_tv"), role: .destructive) { forget = tv }
                         }
                 }
+#if DEBUG
                 if demo {
                     NavigationLink(androidName) {
                         TVDetails(preferences: preferences, tv: nil, profile: "android", demoName: $androidName)
                     }
                     NavigationLink(lgName) { TVDetails(preferences: preferences, tv: nil, profile: "lg", demoName: $lgName) }
                 }
+#endif
             }
             if forgetFailed || store.inaccessible {
                 Text(preferences.text("phone_save_failed")).foregroundStyle(.secondary)

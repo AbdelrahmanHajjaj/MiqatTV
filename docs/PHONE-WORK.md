@@ -1,6 +1,6 @@
 # Miqat phone app delivery ledger
 
-The 28 November Android feedback changes and remaining TV acceptance are tracked
+The 29 November phone feedback changes and remaining TV acceptance are tracked
 in [WORK.md](WORK.md).
 
 Android and iPhone use Presets, Customize and Apply theme in their local

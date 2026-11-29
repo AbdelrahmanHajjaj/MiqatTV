@@ -1,5 +1,12 @@
 # Current work
 
+## Phone and TV feedback — 29 November 2026
+
+Android TV setup now preserves unchanged city, prayer and favourite choices.
+Phone cleanup uses readable names and recommendation labels. Settings groups
+and the Development-only demo switch are shared behavior across both phone apps.
+Live TV upgrade and cleanup acceptance remain open.
+
 ## Phone and TV feedback — 28 November 2026
 
 The signed Android TV update preserved the migrated favourites, remote mappings

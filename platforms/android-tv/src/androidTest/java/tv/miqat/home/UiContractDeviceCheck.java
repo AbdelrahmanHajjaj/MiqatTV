@@ -2,14 +2,17 @@ package tv.miqat.home;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
+import com.batoulapps.adhan.Madhab;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.LinkedHashSet;
@@ -32,6 +35,23 @@ final class UiContractDeviceCheck {
         SettingsActivity[] active = new SettingsActivity[1];
         StringBuilder trace = new StringBuilder();
         try {
+            Prefs.City city = Prefs.city(test.getTargetContext());
+            PrayerMethod customMethod = city.method == Prefs.METHODS[0] ? Prefs.METHODS[1] : Prefs.METHODS[0];
+            prefs.edit().putString("city", city.id).putString("method", customMethod.name())
+                .putString("madhab", city.madhab == Madhab.HANAFI ? "shafi" : "hanafi").commit();
+            Map<String, ?> customPrayer = prefs.getAll();
+            Uri setup = Uri.parse("content://tv.miqat.home.setup/settings");
+            ContentValues location = new ContentValues();
+            location.put("name", "city");
+            location.put("value", city.id);
+            check(setup.equals(test.getTargetContext().getContentResolver().insert(setup, location)),
+                "Setup accepts the current city");
+            check(prefs.getAll().equals(customPrayer), "Keeping the current city preserves the custom prayer settings");
+            int differentCity = (Prefs.cityIndex(test.getTargetContext()) + 1) % Prefs.CITIES.length;
+            Prefs.setCity(test.getTargetContext(), differentCity);
+            check(Prefs.method(test.getTargetContext()) == Prefs.CITIES[differentCity].method
+                && Prefs.madhab(test.getTargetContext()) == Prefs.CITIES[differentCity].madhab,
+                "A different city takes its calculation defaults");
             String[] gaps;
             Map<String, String[]> choiceGaps = new LinkedHashMap<>();
             try (InputStream input = test.getContext().getAssets().open("ui-gaps.json");

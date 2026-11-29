@@ -15,6 +15,7 @@ def unpackAdhan = tasks.register('unpackAdhanSources', Sync) {
 
 android {
     namespace 'tv.miqat.companion'
+    buildFeatures { buildConfig true }
     compileSdk 34
     defaultConfig {
         applicationId 'tv.miqat.companion'

@@ -123,12 +123,13 @@ struct AndroidTVRecovery {
         let history = try await cleanupHistory()
         let disabledEarlier = history.intersection(try await packages("-d")).sorted()
 
-        struct App: Decodable { let p: String; let fav: Int }
+        struct App: Decodable { let p: String; let fav: Int; let en: String?; let ar: String? }
         struct Key: Decodable { let p: String }
         let provider = AndroidTVSetupProvider(shell: shell)
         let apps = try await provider.query([App].self, path: "apps")
         let keys = try await provider.query([Key].self, path: "keys")
         let favorites = Set(apps.filter { $0.fav >= 0 }.map(\.p))
+        let labels = Dictionary(apps.map { ($0.p, $0) }, uniquingKeysWith: { first, _ in first })
         let redirects = Set(keys.map(\.p))
         let screensaver = try await setting("screensaver_components") ?? ""
         let extra = history.subtracting(catalog.map(\.id)).sorted().map {
@@ -138,7 +139,8 @@ struct AndroidTVRecovery {
             let name = app.id
             guard enabled.contains(name), !favorites.contains(name), !redirects.contains(name),
                   !screensaver.contains(name + "/") else { return nil }
-            return AndroidTVCleanup.Candidate(id: name, kind: app.kind, suggested: history.contains(name) || app.suggested)
+            return AndroidTVCleanup.Candidate(id: name, kind: app.kind, suggested: history.contains(name) || app.suggested,
+                                             en: labels[name]?.en, ar: labels[name]?.ar)
         }
         return .init(candidates: candidates, disabledEarlier: disabledEarlier)
     }

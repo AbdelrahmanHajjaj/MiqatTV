@@ -62,7 +62,7 @@ final class TvRemoteUi {
                     }
                     menu.show();
                 });
-        if (a.real() != null || !a.prefs().getBoolean("show-demo", false)) return;
+        if (a.real() != null || !a.showDemoTvs()) return;
         LinearLayout tools = a.views.card(a.body);
         tools.addView(a.views.text(a.t("demo_tools"), 16, a.ink));
         a.views.button(

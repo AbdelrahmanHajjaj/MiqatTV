@@ -189,27 +189,28 @@ final class PhoneUi {
 
     void preferences() throws Exception {
         if (a.section.isEmpty()) {
-            LinearLayout group = a.views.navigationGroup(a.body);
-            for (String section :
-                    new String[] {"calculation", "offsets", "audio", "fasting", "appearance", "permissions"})
-                a.views
-                        .navigationRow(
-                                group,
-                                section.equals("calculation")
-                                        ? "compass"
-                                        : section.equals("appearance") ? "mihrab" : "bell",
-                                a.t("phone_" + section),
-                                "",
-                                () -> open(section))
-                        .setTag("phone.section." + section);
+            a.body.addView(a.views.heading(a.t("phone_settings_prayer")));
+            LinearLayout prayer = a.views.navigationGroup(a.body);
+            settingsRow(prayer, "compass", "calculation");
+            settingsRow(prayer, "clock", "offsets");
+            settingsRow(prayer, "bell", "audio");
+            settingsRow(prayer, "moon", "fasting");
+            settingsRow(prayer, "lock", "permissions");
+
+            a.body.addView(a.views.heading(a.t("phone_settings_app")));
+            LinearLayout app = a.views.navigationGroup(a.body);
+            settingsRow(app, "image", "appearance");
             a.views
                     .navigationRow(
-                            group, "mihrab", a.t("phone_widgets"), "", () -> a.navigate("widgets"))
+                            app, "folder", a.t("phone_widgets"), "", () -> a.navigate("widgets"))
                     .setTag("phone.section.widgets");
-            a.languageChoices(group);
+            a.languageChoices(app);
+
+            a.body.addView(a.views.heading(a.t("phone_settings_support")));
+            LinearLayout support = a.views.navigationGroup(a.body);
             a.views.navigationRow(
-                    group, "gear", a.t("setup_again"), "", () -> a.onboarding.open());
-            a.views.navigationRow(group, "gear", a.t(data.actionLabel("about.open")), "",
+                    support, "refresh", a.t("setup_again"), "", () -> a.onboarding.open());
+            a.views.navigationRow(support, "book", a.t(data.actionLabel("about.open")), "",
                     () -> open("about")).setTag("phone.section.about");
             reset(a.body);
             return;
@@ -270,6 +271,11 @@ final class PhoneUi {
             locationUi.advancedRow();
             locationUi.confirmLocation();
         }
+    }
+
+    private void settingsRow(LinearLayout group, String icon, String section) {
+        a.views.navigationRow(group, icon, a.t("phone_" + section), "", () -> open(section))
+                .setTag("phone.section." + section);
     }
 
     private void about() throws Exception {

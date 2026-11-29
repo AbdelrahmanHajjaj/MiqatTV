@@ -265,7 +265,7 @@ final class FirstUseTests: XCTestCase {
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: fastingDays)
         XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
 
-        let demo = app.switches["Demo TVs · no real TV connection"]
+        let demo = app.switches["Try demo TVs"]
         let android = app.buttons["Android / Google TV"]
         tap(tvs)
         reveal(demo, in: app)
@@ -302,6 +302,10 @@ final class FirstUseTests: XCTestCase {
         reveal(demo, in: app)
         XCTAssertEqual(demo.value as? String, "1")
         reveal(android, in: app)
+        reveal(demo, in: app)
+        demo.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertEqual(demo.value as? String, "0")
+        XCTAssertFalse(android.exists)
     }
 
     @MainActor
