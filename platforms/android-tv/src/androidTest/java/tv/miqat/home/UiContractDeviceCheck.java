@@ -116,13 +116,15 @@ final class UiContractDeviceCheck {
                 int towardEnd = language.equals("ar") ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT;
                 onMain(test, () -> {
                     SettingsActivity.Row presets = appearanceRow(active[0], 0);
-                    check(presets.contract.getId().equals("appearance.presets") && presets.control.getChildCount() == 3
-                            && !presets.control.getChildAt(1).isSelected(), "The first row shows preset cards without marking a customised look");
+                    check(presets.contract.getId().equals("appearance.presets")
+                            && !presets.control.getChildAt(0).isSelected(), "The first row shows presets without marking a customised look");
+                    verifyLeadingCards(presets);
                     check(appearanceRow(active[0], 2).contract.getId().equals("appearance.apply"), "Customize starts collapsed");
                 });
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                onMain(test, () -> verifyLeadingCards(appearanceRow(active[0], 2)));
                 key(test, active[0], towardEnd);
                 verifyThemeDraft(test, active[0], prefs);
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
@@ -159,7 +161,16 @@ final class UiContractDeviceCheck {
                     check(active[0].t.homeLayout().contentEquals(((android.widget.TextView)
                             parent.getChildAt(parent.indexOfChild(layout) - 1)).getText()), "Home layout starts a separate section after Apply theme");
                 });
-                for (int i = 0; i < 4; i++) key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                key(test, active[0], towardStart);
+                onMain(test, () -> {
+                    SettingsActivity.Row background = appearanceRow(active[0], 3);
+                    verifyLeadingCards(background);
+                    check(background.control.getChildAt(0).isSelected(), "The first background card carries selection");
+                });
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
+                key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 key(test, active[0], towardStart); key(test, active[0], towardStart);
                 for (int mode = 0; mode < 3; mode++) {
                     collect(test, active[0], bound, "appearance", offered);
@@ -254,6 +265,15 @@ final class UiContractDeviceCheck {
 
     private static SettingsActivity.Row appearanceRow(SettingsActivity settings, int index) {
         return (SettingsActivity.Row) ((List<?>) field(settings, "rows")).get(index);
+    }
+
+    private static void verifyLeadingCards(SettingsActivity.Row row) {
+        String[] labels = row.segs();
+        check(row.control.getChildCount() == 3, "Three cards fit in " + row.contract.getId());
+        for (int i = 0; i < 3; i++) {
+            check(labels[i].equals(row.control.getChildAt(i).getContentDescription()),
+                    "Carousel starts with three actual cards in order: " + row.contract.getId());
+        }
     }
 
     private static void checkSectionPress(Instrumentation test, SettingsActivity settings, int key, int expected) {

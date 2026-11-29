@@ -2,6 +2,11 @@
 
 ## Android TV appearance preview
 
+The carousel edge regression visited the first Presets, Theme and Background
+cards in both languages and verified three real options in order. Android
+debug and release builds, lint, APK size and 66 root regressions passed, with
+one Bash-only skip. The signed in-place TV install preserved the setup readback.
+
 The signed in-place update matched the installed APK and preserved the setup
 readback. Physical Android TV captures show a focused Presets card, the
 Customize foldout, Apply theme and the start of the separate Home layout
