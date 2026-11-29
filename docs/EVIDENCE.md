@@ -13,8 +13,9 @@ Android TV and phone debug builds and phone lint passed. The root Python
 suite reported 67 tests with one Bash-only skip on Windows, including the
 catalog, Java guard and fake-TV recovery checks. Two local catalog builds
 matched byte-for-byte. iPhone resource staging matched the catalog and MIT
-notice byte-for-byte. The iPhone cleanup fixture and native TV acceptance
-still need to run.
+notice byte-for-byte. The iPhone cleanup and recovery fixtures passed on
+[macOS CI](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/runs/46284134786).
+Native TV acceptance remains open.
 
 ## Local release review for the shared UI
 
