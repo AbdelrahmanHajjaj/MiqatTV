@@ -17,6 +17,7 @@ Under **Location**, use the location icon to retry detection or **Advanced** to
 enter coordinates and a timezone. The nearest-city name is a label. Calculations
 use your detected coordinates. Review your calculation method, Asr school and
 existing offsets when you move. Some polar prayer times may be unavailable.
+Find the six offsets under **Settings → Prayer alerts → Prayer time offsets**.
 
 Turn on **Automatic location** if you want Miqat to update while closed. Android
 10 asks for separate background permission. On newer versions, choose **Allow all

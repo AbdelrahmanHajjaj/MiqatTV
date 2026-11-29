@@ -192,7 +192,6 @@ final class PhoneUi {
             a.body.addView(a.views.heading(a.t("phone_settings_prayer")));
             LinearLayout prayer = a.views.navigationGroup(a.body);
             settingsRow(prayer, "compass", "calculation");
-            settingsRow(prayer, "clock", "offsets");
             settingsRow(prayer, "bell", "audio");
             settingsRow(prayer, "moon", "fasting");
             settingsRow(prayer, "lock", "permissions");
@@ -392,6 +391,7 @@ final class PhoneUi {
     }
 
     private void audio() throws Exception {
+        settingsRow(a.body, "clock", "offsets");
         prayerRows();
         a.views.navigationRow(
                 a.body, "bell", a.t("phone_default_audio_title"), "", () -> open("default-audio"));

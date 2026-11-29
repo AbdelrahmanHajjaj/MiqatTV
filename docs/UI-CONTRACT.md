@@ -164,6 +164,10 @@ preserves it; independent controls cannot reset one another. Focus returns to th
 5%, and Hijri/prayer offsets/lighting by 1. The specialized room-bearing card
 retains its compass behavior and shared 5° horizontal increment.
 
+The Prayer time offsets action belongs to Reminders & adhan on TVs and the
+preview, and to Prayer alerts on phones. It stays available when alerts are off.
+Back returns to the alerts section.
+
 Adhan volume uses the same bilingual label, 0–100% bounds, 5% step and
 immediate-save behavior on phone, Android TV and LG. Android TV applies gain
 to Miqat's Adhan player for built-in and custom recordings. It starts at 100% on

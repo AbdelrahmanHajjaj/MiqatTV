@@ -148,10 +148,14 @@ const server=http.createServer((request,response)=>{
       await page.locator('[data-nav="0"]').click();
       await page.locator('[data-id=hijri] [data-step="1"]').click();
       assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('miqat-prefs')).hijriOffset),1,'numeric pointer adjustment saves immediately');
-      await page.locator('[data-id=offsets]').click();
+      assert.equal(await page.locator('[data-id=offsets]').count(), 0);
+      await page.locator('[data-nav="1"]').click();
+      await page.locator('[data-ui="prayer.offsets"]').click();
       await page.locator('[data-id=offset0] [data-step="1"]').click();
       await page.locator('[data-id=offset2] [data-step="1"]').click();
       assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('miqat-prefs')).prayerOffsets),[1,0,1,0,0,0],'independent prayer controls retain each change');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'prayer.offsets');
       await page.reload();
       await page.locator('[data-nav="6"]').click();const entry=page.locator('[data-ui="device.companion"]');await entry.waitFor();
       const about = page.locator('[data-ui="device.about"]');
