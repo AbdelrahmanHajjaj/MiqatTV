@@ -129,7 +129,7 @@ final class AndroidTVSetup: ObservableObject {
                     guard found == guid else { throw AndroidADB.Failure.authorization }
                     try Task.checkCancellation()
                     let pin = candidate.digest.map { String(format: "%02X", $0) }.joined(separator: ":")
-                    if pin == rememberedPin {
+                    if pin == self.rememberedPin {
                         try await self.finishConnect(candidate.client, pin: pin)
                         return
                     }
