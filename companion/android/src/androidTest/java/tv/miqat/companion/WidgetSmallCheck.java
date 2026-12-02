@@ -46,7 +46,8 @@ final class WidgetSmallCheck {
             LiveUiCheck.untilUi(test, () -> ring(circle[0]) != null);
             Bitmap[] firstRing = {null};
             PhoneUiCheck.on(test, () -> firstRing[0] = ring(circle[0]));
-            long firstMinute = (System.currentTimeMillis() / 60_000 + 1) * 60_000;
+            long interval = PrayerWidget.RING_REFRESH_INTERVAL_MS;
+            long firstRefresh = (System.currentTimeMillis() / interval + 1) * interval;
             String[] resizable = {"next", "day", "strip"};
             for(String preset:resizable) {
                 int id=host.allocateAppWidgetId();
@@ -118,10 +119,11 @@ final class WidgetSmallCheck {
             });
             PhoneUiCheck.check(PhoneAlarms.exact(c), "Enable exact timing for the live ring check");
             PhoneRuntimeCheck.await(test, () -> {
-                if (System.currentTimeMillis() < firstMinute) return false;
+                if (System.currentTimeMillis() < firstRefresh) return false;
                 Bitmap current = ring(circle[0]);
                 return current != null && !firstRing[0].sameAs(current);
-            }, 75_000, "The hosted ring did not redraw on its next automatic refresh");
+            }, Math.max(15_000, firstRefresh - System.currentTimeMillis() + 15_000),
+                    "The hosted ring did not redraw on its next automatic refresh");
             settings.changed(Collections.singletonMap("prayer.location-ready","false")).save(c);
             PhoneUiCheck.on(test,()->{
                 View missing=WidgetRenderer.create(c,new WidgetOptions(),40,40,now).apply(c,new FrameLayout(shown));measure(missing,shown,40,40);

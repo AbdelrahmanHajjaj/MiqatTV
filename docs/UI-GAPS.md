@@ -83,7 +83,7 @@ Migration scope/status live in WORK.md; verification facts live in EVIDENCE.md.
 | --- | --- | --- |
 | `reminders.per-prayer` | unimplemented | The phone lists all prayer alert types directly in Settings. It has no separate TV Adhan switches shortcut. |
 | `tests.open` | unimplemented | The phone renders its real scheduled alert tests directly in Settings. It has no separate TV preview menu. |
-| `device.companion` | unimplemented | This action hosts the TV pairing screen. The phone manages paired TVs through its own Your TVs entry. |
+| `device.companion` | unimplemented | This action hosts the TV pairing screen. The phone manages paired TVs in its TV tab. |
 | `prayer.facing` | unimplemented | The phone compass tracks the handset heading and needs no fixed TV room-bearing setup. |
 | `prayer.online` | unimplemented | Standalone phone prayer times are calculated locally. The TV reference comparison has no phone screen. |
 | `reminders.before` | unimplemented | The phone offers independent before-prayer minute controls for each prayer. |

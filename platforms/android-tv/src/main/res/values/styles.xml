@@ -7,10 +7,11 @@
         <item name="android:defaultFocusHighlightEnabled">false</item>
     </style>
 
-    <!-- The call to prayer: drawn over whatever was on, which shows faintly through its dimmed ground. -->
+    <!-- The call window is translucent so the app underneath remains visible around the Mihrab. -->
     <style name="Theme.Miqat.Call">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
         <item name="android:colorBackgroundCacheHint">@null</item>
     </style>
 </resources>

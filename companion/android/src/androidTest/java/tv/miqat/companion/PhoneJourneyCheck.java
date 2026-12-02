@@ -269,11 +269,11 @@ final class PhoneJourneyCheck {
                         test,
                         () -> {
                             resumed.tab("tvs");
-                            resumed.body.findViewWithTag("pair.open").performClick();
+                            resumed.getWindow().getDecorView().findViewWithTag("pair.open").performClick();
                             check(resumed.page.equals("pair") && resumed.actionHost.findViewWithTag("pair.scan") != null,
                                     "Pair TV must open QR pairing directly");
                             resumed.back();
-                            resumed.body.findViewWithTag("install.open").performClick();
+                            resumed.getWindow().getDecorView().findViewWithTag("install.open").performClick();
                         });
                 PhoneUiCheck.capture(test, resumed, lang + "-journey-platforms", captures);
                 supportedPlatforms(test, resumed);

@@ -1,12 +1,12 @@
-# Miqat Phone and Your TVs
+# Miqat Phone and TV setup
 
-Use **Prayer** for the phone's own schedule, alerts and widgets. Open **Your
-TVs** to install Miqat on a TV, pair it or use the remote. Each device keeps
+Use **Prayer** for the phone's own schedule, alerts and widgets. Open **TV**
+to install Miqat on a TV, pair it or use the remote. Each device keeps
 its own prayer settings. [Android phone guide](../docs/PHONE.md)
 
 ## Install Miqat on a TV
 
-In **Your TVs**, tap **Set up my TV** and choose your TV
+In **TV**, tap **Set up my TV** and choose your TV
 platform. Follow the preparation steps. Select **Production** for the stable
 release or **Staging** for a prerelease. Use **Advanced** to select a local APK
 or IPK. Miqat shows download and transfer progress.
@@ -20,15 +20,15 @@ control. [Android setup and recovery](../docs/ANDROID-SETUP.md) · [LG setup](..
 
 1. Connect the phone and TV to the same home network.
 2. On the TV, open **Paired phones → Pair phone**.
-3. On the phone, open **Your TVs → Pair a TV** and scan the TV's QR code.
+3. On the phone, open **TV → Pair a TV** and scan the TV's QR code.
 4. Confirm the matching code with the TV remote.
 
-Open a paired TV to change supported settings or use Home, inputs, radio and
+Tap a paired TV's tile to change supported settings or use Home, inputs, radio and
 the 12-second Adhan test. Settings save as you change them and read the TV's
 latest values when you open them. Miqat checks for conflicting edits and keeps
 unrelated settings. Each phone has its own revocable credentials.
 
-Use **Your TVs → ⋮ → Forget TV** to remove the TV from your phone. To revoke
+Open **⋮ → Forget TV** on the TV's tile to remove it from your phone. To revoke
 that phone's access, use **Paired phones** on the TV. Pair again when
 moving from the old app identity. [Pairing protocol](../docs/COMPANION-LAN.md)
 

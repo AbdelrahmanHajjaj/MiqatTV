@@ -1,5 +1,12 @@
 # Current work
 
+## Phone and Android TV feedback
+
+The phone TV tab now docks pairing and setup above TV tiles. Android TV's Mihrab
+adhan shows the current scene around its bottom-aligned arch. Android phone's
+Countdown circle uses fewer background alarms. See [validation](EVIDENCE.md)
+for native checks and remaining device acceptance.
+
 ## Guided Android TV cleanup
 
 Both phones have the guided review, deferred cleanup and per-app recovery in

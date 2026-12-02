@@ -1,6 +1,6 @@
 # Product screenshots
 
-Current set: 25 November 2026. Screenshots show the standalone Android phone,
+Current set: 2 December 2026. Screenshots show the standalone Android phone,
 its TV companion mode, Android TV and LG webOS in English and Arabic. Canonical
 PNGs here are unmodified captures with sanitized Cairo/demo fixtures; they contain
 no real household addresses, credentials, private recordings or pairing QR codes.
@@ -22,12 +22,15 @@ the public website.
 | `phone-qibla` | PhoneCalendarCheck's Map tab using live OpenStreetMap tiles and a precise Cairo fixture while the prayer city is London. |
 | `phone-widgets` | PhoneJourneyCheck's Circle widget configuration, showing the prayer icon and name, scheduled time, live seconds and date inside the ring. |
 | `phone-style` | PhoneJourneyCheck's setup-style screens. |
-| `companion-tvs`, `companion-remote`, `companion-appearance` | CompanionCheck's native demo-TV interfaces, including the corrected preview caption. |
+| `companion-tvs` | CompanionCheck's `phone-tv-tab` journey in the 2 December development build. |
+| `companion-remote`, `companion-appearance` | CompanionCheck's native demo-TV interfaces, including the corrected preview caption. |
 | `android-home` | Native Android TV Home from the 0.7.2 UI-alignment review. |
 | `lg-home` | LG browser-test's aligned Home capture from the 0.2.30 review. |
 
-Phone and companion captures use Miqat 0.7.9/code 7009001 on an Android API 37
-emulator at 1080×2400, density 420. Fixtures supply dates, locations, audio names,
+Phone and companion captures use an Android API 37 emulator at 1080×2400,
+density 420. The 2 December TV tab renders use the debug default 0.5.24/code 40.
+Other phone and companion renders use Miqat 0.7.9/code 7009001.
+Fixtures supply dates, locations, audio names,
 sensor headings and demo TVs. The emulator's status bar hides notification icons
 during capture. Public phone captures use the Mihrab palette and Miqat Signature.
 The UI check returns to the canonical palette after testing a theme change.
@@ -52,6 +55,7 @@ then opt into the existing capture journeys; each restores its private fixtures:
 ```sh
 adb -s "$PHONE" shell am instrument -w -e suite phone-ui -e capture true tv.miqat.companion.test/tv.miqat.companion.CompanionCheck
 adb -s "$PHONE" shell am instrument -w -e suite phone-journey -e capture true tv.miqat.companion.test/tv.miqat.companion.CompanionCheck
+adb -s "$PHONE" shell am instrument -w -e suite phone-tv-tab -e capture true tv.miqat.companion.test/tv.miqat.companion.CompanionCheck
 adb -s "$PHONE" shell am instrument -w -e capture true tv.miqat.companion.test/tv.miqat.companion.CompanionCheck
 ```
 

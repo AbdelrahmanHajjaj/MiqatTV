@@ -121,7 +121,7 @@
     <string name="fav_lead">تأتي أولًا في الشاشة الرئيسية. اضغط عليها بالترتيب الذي تريده.</string>
     <string name="fav_count">%1$d من %2$d</string>
     <string name="cleanup_manage">إدارة تطبيقات التلفاز</string>
-    <string name="cleanup_intro">تنظيف التلفاز اختياري. يمكنك العودة من أجهزة التلفاز ثم إدارة تطبيقات التلفاز.</string>
+    <string name="cleanup_intro">تنظيف التلفاز اختياري. للعودة، افتح التلفاز واختر تلفازك ثم إدارة تطبيقات التلفاز.</string>
     <string name="cleanup_review">مراجعة التطبيقات</string>
     <string name="cleanup_later">لاحقًا</string>
     <string name="cleanup_done">تم</string>

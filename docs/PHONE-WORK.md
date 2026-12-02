@@ -1,5 +1,9 @@
 # Miqat phone app delivery ledger
 
+The TV tab shows paired devices as tiles, with **Pair a TV** and **Set up my TV**
+docked above them. App language is available under the main Settings tab.
+The Android Countdown circle's background redraw interval is ten minutes.
+
 The phone apps consume the shared Appearance editor, display components,
 prayer offset rules, scheduling controls, Radio and About definitions.
 Android phone and iPhone capability differences are declared separately.
@@ -54,8 +58,8 @@ swipes. Selecting the Qibla Map tab opens a pannable, zoomable map at the
 phone's current precise location. The compass uses that same reading separately
 from prayer settings. About uses Miqat's themed update sheet. The
 countdown circle shows the prayer icon, scheduled time and smaller seconds
-countdown. Its ring refreshes about once a minute while awake. The 120% text
-option enlarges Circle in its configuration preview and on the launcher.
+countdown. The 120% text option enlarges Circle in its configuration preview
+and on the launcher.
 See [validation](EVIDENCE.md).
 
 The Android feedback candidate opens QR pairing directly, checks and installs

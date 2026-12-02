@@ -2,7 +2,7 @@
 
 ## Install from Miqat Phone
 
-1. Open **Your TVs → Set up my TV → Android / Google TV** and follow the preparation steps.
+1. Open **TV → Set up my TV → Android / Google TV** and follow the preparation steps.
 2. Select **Production** for the stable release or **Staging** for a prerelease.
    To use your own APK, choose **Advanced → Choose a local package**.
    **Download from Miqat** switches back to public releases.
@@ -67,7 +67,7 @@ python -S -B tools/device.py restore
 Disable only apps the household has agreed to remove from use. Core services, the active Home, selected screensaver, input hardware, Wi-Fi-owning setup wizard and CVTE Home are protected. Each change is recorded before disabling it. Restore re-enables only recorded packages that were originally enabled, verifies the original Home, restores settings still owned by this setup, and leaves Miqat installed. Keep the backup after restore. A later user choice is preserved; inspect any skipped settings on the TV.
 
 In Miqat Phone, choose **Review apps** during setup or **Do this later**. Return
-via **Your TVs → your Android TV → Manage TV apps**. If the debugging connection
+via **TV → your Android TV → Manage TV apps**. If the debugging connection
 is off, re-enable it in the TV's Developer options and reconnect to the same TV.
 Miqat preselects recommendations only for an exact device and build profile.
 The TCL BeyondTV6 AR10 profile also requires its full firmware fingerprint.

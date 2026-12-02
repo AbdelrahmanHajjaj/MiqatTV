@@ -228,6 +228,10 @@ common TV platform/preparation/source flow, plus rejecting a late cancelled job.
 The widget fixture requires API 29+ and releases its test-owned host and scoped
 shell binding permission in finally. No physical TV or public release is used.
 
+Use `-e suite phone-tv-tab` for the bilingual phone TV screen. It checks the two
+docked actions, thumbnail touch targets, opening a demo TV and returning, and
+entry to pairing and setup. Pass `-e capture true` for the two demo-TV renders.
+
 Pass-4 phone journey coverage follows the single-decision/Skip guide and real
 carousel selection and immediate Appearance saving. Widget checks bind
 all launcher variants through AppWidgetService, configure independent instances,
@@ -445,7 +449,8 @@ English/Arabic renders; these checks do not replace Samsung launcher acceptance.
 For the circle, `widget-small` checks the adjacent prayer icon and name,
 scheduled time, smaller countdown and date at 112 and 160 dp. Run it with exact
 timing available on the awake emulator so it can also compare the hosted ring
-pixels across an automatic minute refresh with prayer alerts disabled.
+pixels across an automatic ring refresh with prayer alerts disabled. Ring redraws
+are scheduled on ten-minute boundaries, so start near one to shorten the check.
 
 The hosted multi-widget journey distinguishes Add during first configuration
 from Update on re-entry, retaining immediate saves and independent instances.

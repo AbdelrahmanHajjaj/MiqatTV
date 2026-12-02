@@ -53,6 +53,7 @@ public class PrayerWidget extends AppWidgetProvider {
     static final String PINNED = "tv.miqat.companion.WIDGET_PINNED";
     private static final String ROLLOVER = "tv.miqat.companion.WIDGET_ROLLOVER";
     private static final String PRAYER_TIME = "prayer-time";
+    static final long RING_REFRESH_INTERVAL_MS = 10 * 60_000L;
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -172,8 +173,10 @@ public class PrayerWidget extends AppWidgetProvider {
                     long target = prayer;
                     for (int id : widgets) {
                         if (WidgetOptions.read(context, id).layout.equals("circle")) {
-                            // A minute changes the drawn arc without waking a sleeping phone.
-                            target = Math.min(prayer, (now / 60_000 + 1) * 60_000);
+                            // A minute-by-minute redraw exhausts Android's background alarm quota.
+                            // Keep capacity for prayer boundaries while the launcher ticks the countdown.
+                            long nextRing = (now / RING_REFRESH_INTERVAL_MS + 1) * RING_REFRESH_INTERVAL_MS;
+                            target = Math.min(prayer, nextRing);
                             break;
                         }
                     }

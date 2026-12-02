@@ -121,3 +121,8 @@ Use `-e check opacity` with the same instrumentation runner for the focused Home
 mihrab control check. It verifies bilingual 50–100% limits, immediate saving
 and fill-only alpha, then restores the complete
 original preferences. Run only on an authorized target.
+
+Use `-e check call` on an owned TV emulator to check the Mihrab adhan layout in
+Arabic and English from 80% to 150%. It inspects transparent surround pixels,
+the outline reaching the bottom and text clearance inside the arch. This check
+opens the presentation without playing audio.
