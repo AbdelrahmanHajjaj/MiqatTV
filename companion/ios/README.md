@@ -101,7 +101,7 @@ and archive privacy report. The development workflow uses Xcode 16.3. Apple
 currently requires Xcode 26 or later with a supported SDK for App Store Connect.
 [Apple SDK requirements](https://developer.apple.com/news/upcoming-requirements/)
 
-In **Your TVs → Download latest TV build**, choose Android/Google TV or LG and
+In **TV → Set up my TV → Download latest TV build**, choose Android/Google TV or LG and
 select Production or Staging. Miqat checks the release's SHA-256 and file size
 before offering the package to share or save to Files. Use the existing
 [Android TV setup](../../docs/ANDROID-SETUP.md) or [LG setup](../../docs/WEBOS.md)
@@ -110,7 +110,7 @@ to install the package on a TV.
 **Choose a local package** accepts an Android TV APK or an LG IPK from Files.
 Miqat checks the package identifier and version before sharing it.
 
-For direct LG installation, open **Your TVs → Install Miqat on LG webOS**.
+For direct LG installation, open **TV → Set up my TV → Install Miqat on LG webOS**.
 Enable Developer Mode and Key Server on the TV. Enter the TV's address and
 passphrase, then confirm its SSH fingerprint. Choose a public build or a local
 IPK and compare its version with the one on the TV before installing. The app
@@ -118,10 +118,10 @@ verifies the installed version and offers to launch Miqat and pair the phone.
 You can remember the passphrase on this iPhone and forget the installation
 identity from the same screen.
 
-In **Your TVs → Find Android TV**, start a search to see the local addresses
+In **TV → Set up my TV → Find Android TV**, start a search to see the local addresses
 and ports advertised by Android TV for network debugging and wireless pairing.
 Allow Miqat to use the local network when iOS prompts. Select a result to
-fill its connection details, or open **Your TVs → Install Miqat on Android TV**
+fill its connection details, or open **TV → Set up my TV → Install Miqat on Android TV**
 and enter the TV's private IPv4 address. With classic debugging, enter its
 port and approve the request on the TV. With **Wireless debugging**, enter
 the six-digit code and port from the TV's pairing screen, then connect using
@@ -139,7 +139,7 @@ sleep-timer permissions, startup on supported models, or Wi-Fi name display.
 Miqat checks each option after applying it. Once Miqat is the active Home,
 **Review apps** uses the bundled cleanup catalog to show recommended and
 optional apps. Choose **Do this later** to continue to pairing. Return through
-**Your TVs → your Android TV → Manage TV apps**. Reconnect debugging if needed.
+**TV → your Android TV → Manage TV apps**. Reconnect debugging if needed.
 The app shows verified package state. **Turn back on** restores an app Miqat
 turned off. **Undo last cleanup** restores the batch recorded on this phone.
 **Restore saved TV setup** also restores the setup changes recorded by this phone.

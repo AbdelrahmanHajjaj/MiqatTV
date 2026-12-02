@@ -24,7 +24,7 @@ For owner review, `companion/export-apk.ps1` replaces
 ```
 
 The APK is `platforms/android-tv/build/outputs/apk/debug/app-debug.apk`.
-To install it from Miqat Phone, copy it to the phone, then open **Your TVs →
+To install it from Miqat Phone, copy it to the phone, then open **TV →
 Set up my TV → Android / Google TV → Advanced → Choose a local package**.
 The public release package is `miqat.apk`. Keep stock Home available until
 setup works. [Android TV setup and recovery](ANDROID-SETUP.md)

@@ -6,7 +6,7 @@ rules/data/design sources and the bilingual product website. The repository name
 does not limit the product to TVs. iOS, Samsung/Tizen and Roku apps are unimplemented.
 
 `companion/android` is the Android phone app. Its Prayer section works independently;
-Your TVs owns optional household-LAN setup, pairing, settings and remote control.
+The TV tab owns optional household-LAN setup, pairing, settings and remote control.
 `installer/runtime` is reused by that phone app and the optional standalone
 installer. [Architecture](ARCHITECTURE.md) owns these boundaries.
 

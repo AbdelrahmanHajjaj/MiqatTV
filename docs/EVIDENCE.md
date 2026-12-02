@@ -1,5 +1,33 @@
 # Validation evidence
 
+## Phone and Android TV feedback — 2 December 2026
+
+The Android 17 phone emulator passed `phone-tv-tab` in English and Arabic in
+portrait and landscape. Both docked actions opened their screens, and opening
+a demo tile and going Back returned to TV. The bilingual `phone-journey` fixture
+passed. A broader phone smoke run stopped at the Android document-picker Cancel
+assertion. The refreshed [product captures](screenshots/README.md) use the
+portrait demo fixture. iPhone resources stage successfully. Its updated UI
+journeys still need an Xcode simulator run.
+
+The Android countdown circle redrew at the next automatic ring tick with the
+launcher in front and without reopening Miqat. The emulator kept Miqat in the
+Active standby bucket. The ten-minute redraw interval reduces demand on Android's
+[background alarm quota](https://developer.android.com/topic/performance/power/power-details).
+The intermittent issue on the owner's launcher remains unverified.
+
+Android 8.0 initially rejected the translucent call activity's landscape lock.
+With that lock removed, native `-e check call` passed at 1920×1080 in both
+languages and at every scale from 80% to 150%. The captured overlay has clear
+surrounding pixels, a thin arch open at the bottom and text inside the outline.
+Physical TV scene compositing and audio remain open.
+
+Android debug and instrumentation builds and lint passed. The TV APK is
+21,193,074 bytes. All 69 root host cases passed, including the Bash-only case
+run separately with Git Bash. The phone companion contract, catalogs and
+website build passed, along with the bilingual website, preview and LG browser
+checks.
+
 ## TCL BeyondTV6 AR10 cleanup profile
 
 A read-only check on TCL Smart TV Pro confirmed that its full AR10 fingerprint

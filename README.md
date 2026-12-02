@@ -12,7 +12,7 @@ Miqat shows prayer times and plays the Adhan on Android phones, Android TV and L
 | Android TV / Google TV | Use Miqat as your Home launcher, see the next prayer and play Adhan or Quran Radio. | `miqat.apk` · [Android TV setup](docs/ANDROID-SETUP.md) |
 | LG webOS | See prayer times and play Adhan or Quran Radio alongside HDMI. Install through LG Developer Mode. | `tv.miqat.webos_…_all.ipk` · [LG setup](docs/WEBOS.md) |
 
-**Your TVs** in the Android phone app can install Miqat, pair over your home network, and control TV settings, inputs and radio. Approve pairing with the TV remote. The phone and each TV keep their own prayer settings. [Companion guide](companion/README.md)
+The **TV** tab in the phone app can install Miqat, pair over your home network, and control TV settings, inputs and radio. Approve pairing with the TV remote. The phone and each TV keep their own prayer settings. [Companion guide](companion/README.md)
 
 <p>
   <img src="docs/screenshots/phone-home-en.png" width="240" alt="Android phone prayer Home" />

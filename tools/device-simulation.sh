@@ -42,7 +42,7 @@ instrument() {
   local check=$1
   shift
   local log="$logs/$check.log" status=0
-  timeout 420s "${adb[@]}" shell am instrument -r -w "$@" "$runner" | tee "$log" || status=$?
+  timeout "${INSTRUMENT_TIMEOUT:-420s}" "${adb[@]}" shell am instrument -r -w "$@" "$runner" | tee "$log" || status=$?
   if ! grep -q '^INSTRUMENTATION_CODE:' "$log"; then
     printf 'No instrumentation result for %s (command exit %s)\n' "$check" "$status" >&2
     return 1
@@ -70,7 +70,8 @@ fi
 "${adb[@]}" install -r candidate/companion/android/build/outputs/apk/debug/companion-debug.apk
 "${adb[@]}" install -r -t candidate/companion/android/build/outputs/apk/androidTest/debug/companion-debug-androidTest.apk
 instrument "phone-journey" -e suite phone-journey
-instrument "widget-small" -e suite widget-small
+# The hosted circle must reach its next ten-minute redraw boundary.
+INSTRUMENT_TIMEOUT=660s instrument "widget-small" -e suite widget-small
 instrument "phone-custom" -e suite phone-custom
 instrument "phone-background-denied" -e suite phone-background-denied
 instrument "public-release" -e suite public-release

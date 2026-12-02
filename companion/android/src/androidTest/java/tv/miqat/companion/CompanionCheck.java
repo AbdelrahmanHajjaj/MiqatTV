@@ -26,6 +26,7 @@ public final class CompanionCheck extends Instrumentation {
     boolean mapNetwork, phoneFasting, phoneFocus;
     boolean updateInstall;
     boolean guidedCleanup;
+    boolean tvTabOnly;
     String radio = "";
     boolean journey,
             customCheck,
@@ -68,6 +69,7 @@ public final class CompanionCheck extends Instrumentation {
         releaseCheck = suite.equals("public-release");
         updateInstall = suite.equals("update-install");
         guidedCleanup = suite.equals("guided-tv-cleanup");
+        tvTabOnly = suite.equals("phone-tv-tab");
         locationApprox = suite.equals("phone-location-approx");
         phoneLocation = suite.equals("phone-location");
         locationDenied = suite.equals("phone-location-denied");
@@ -93,6 +95,12 @@ public final class CompanionCheck extends Instrumentation {
         Bundle result = new Bundle();
         int count = 0;
         try {
+            if (tvTabOnly) {
+                verifyTvTabs();
+                result.putString("stream", "PASS: bilingual TV tab actions, tiles and navigation\n");
+                finish(-1, result);
+                return;
+            }
             if (guidedCleanup) {
                 tv.miqat.installer.AndroidTVCleanupCheck.run(this);
                 result.putString("stream", "\nPASS: phone verified Android 8 TV cleanup and selected app recovery\n");
@@ -327,13 +335,7 @@ public final class CompanionCheck extends Instrumentation {
                 });
                 if (error[0] != null) throw new AssertionError(lang, error[0]);
                 android.os.SystemClock.sleep(4000);
-                runOnMainSync(() -> {
-                    activity.page = "tvs";
-                    activity.render();
-                });
-                waitForIdleSync();
-                capture(activity, lang + "-tvs.png");
-                centeredIcon(activity, "pair.open");
+                verifyTvList(activity, lang + "-tvs.png");
                 runOnMainSync(() -> {
                     activity.getWindow()
                             .getDecorView()
@@ -443,7 +445,7 @@ public final class CompanionCheck extends Instrumentation {
                     a.getWindow().getDecorView().findViewWithTag("nav." + destination).isSelected(),
                     "Wrong active main destination");
         }
-        for (String destination : new String[] {"overview", "settings", "preferences", "pair"}) {
+        for (String destination : new String[] {"overview", "settings", "pair"}) {
             a.page = destination;
             a.section = "";
             a.render();
@@ -822,6 +824,85 @@ public final class CompanionCheck extends Instrumentation {
         android.widget.ListView parent = new android.widget.ListView(a);
         parent.setAdapter(field.getAdapter());
         field.getOnItemClickListener().onItemClick(parent, null, index, index);
+    }
+
+    private void verifyTvTabs() throws Exception {
+        android.content.SharedPreferences prefs = getTargetContext().getSharedPreferences("companion", 0);
+        String originalLanguage = prefs.getString("language", null);
+        try {
+            for (String lang : new String[] {"en", "ar"}) {
+                prefs.edit().putString("language", lang).commit();
+                MainActivity a = LiveUiCheck.launch(this);
+                try {
+                    verifyTvList(a, lang + "-tv-tab.png");
+                    PhoneUiCheck.on(this, () -> {
+                        View root = a.getWindow().getDecorView();
+                        root.findViewWithTag("install.open").performClick();
+                        check(a.page.equals("tv-setup"), "Setup button must open TV setup");
+                        a.back();
+                        check(a.page.equals("tvs"), "Back from setup must return to TV");
+                        root.findViewWithTag("pair.open").performClick();
+                        check(a.page.equals("pair"), "Pair button must open TV pairing");
+                    });
+                } finally {
+                    runOnMainSync(a::finish);
+                    LiveUiCheck.untilUi(this, a::isDestroyed);
+                }
+            }
+        } finally {
+            prefs.edit().putString("language", originalLanguage).commit();
+        }
+    }
+
+    private void verifyTvList(MainActivity activity, String captureName) throws Exception {
+        boolean demoWasEnabled = activity.showDemoTvs();
+        try {
+            PhoneUiCheck.on(this, () -> {
+                activity.tab("tvs");
+                if (!demoWasEnabled) activity.body.findViewWithTag("tv.demo.toggle").performClick();
+            });
+            waitForIdleSync();
+            tvTab(activity);
+            capture(activity, captureName);
+            PhoneUiCheck.on(this, () -> {
+                activity.body.findViewWithTag("tv.demo.0").performClick();
+                check(activity.page.equals("overview") && activity.selected == 0,
+                        "TV tile must open that TV's remote");
+                activity.back();
+                check(activity.page.equals("tvs"), "Back from a tile must return to TV");
+            });
+        } finally {
+            activity.prefs().edit().putBoolean("show-demo", demoWasEnabled).apply();
+            PhoneUiCheck.on(this, activity::render);
+        }
+    }
+
+    private void tvTab(MainActivity activity) throws Exception {
+        PhoneUiCheck.on(this, () -> {
+            View root = activity.getWindow().getDecorView();
+            android.widget.Button tab = root.findViewWithTag("nav.tvs");
+            check(tab.getText().toString().equals(activity.ar ? "التلفاز" : "TV"), "TV tab label");
+            java.util.ArrayList<View> language = new java.util.ArrayList<>();
+            root.findViewsWithText(language, activity.ar ? "لغة التطبيق" : "App language",
+                    View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+            check(language.isEmpty(), "TV tab must not duplicate the app language action");
+            View pair = root.findViewWithTag("pair.open");
+            View setup = root.findViewWithTag("install.open");
+            int[] pairLocation = new int[2], setupLocation = new int[2], listLocation = new int[2];
+            pair.getLocationOnScreen(pairLocation);
+            setup.getLocationOnScreen(setupLocation);
+            activity.body.getLocationOnScreen(listLocation);
+            check(pairLocation[1] == setupLocation[1] && pair.getHeight() == setup.getHeight()
+                            && pairLocation[1] + pair.getHeight() <= listLocation[1]
+                            && (activity.ar ? pairLocation[0] > setupLocation[0]
+                                    : pairLocation[0] < setupLocation[0]),
+                    "Pair and setup must be docked in one logical row above the TV list");
+            for (int i : new int[] {0, 1}) {
+                View tile = activity.body.findViewWithTag("tv.demo." + i);
+                check(tile != null && tile.isClickable() && tile.getHeight() >= activity.views.dp(150),
+                        "TV entry must have a full thumbnail touch target");
+            }
+        });
     }
 
     void centeredIcon(MainActivity activity, String tag) {

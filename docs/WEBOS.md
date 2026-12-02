@@ -8,7 +8,7 @@ Node 0.10.25).
 
 ### Install from Miqat Phone
 
-1. Open **Your TVs → Set up my TV → LG webOS**. Follow the preparation steps
+1. Open **TV → Set up my TV → LG webOS**. Follow the preparation steps
    to enable LG Developer Mode and Key Server.
 2. Choose **Production** for the stable release, **Staging** for a prerelease
    or **Advanced** for a local IPK.

@@ -52,10 +52,12 @@ abstract class Screen extends Activity {
     private final Runnable everySecond = new Runnable() {
         @Override
         public void run() {
-            String key = Appearance.backgroundKey(Screen.this);
-            if (root != null && !key.equals(backgroundKey)) {
-                (viewport == null ? root : viewport).setBackground(Appearance.background(Screen.this));
-                backgroundKey = key;
+            if (root != null && backgroundKey != null) {
+                String key = Appearance.backgroundKey(Screen.this);
+                if (!key.equals(backgroundKey)) {
+                    setPageBackground(Appearance.background(Screen.this));
+                    backgroundKey = key;
+                }
             }
             onTick();
             long now = System.currentTimeMillis();
@@ -188,6 +190,10 @@ abstract class Screen extends Activity {
 
     /** Fonts for the current language, and an empty root laid out in its direction over the star lattice. */
     void newRoot() {
+        newRoot(true);
+    }
+
+    void newRoot(boolean appearanceBackground) {
         viewport = null;
         ui400 = getResources().getFont(R.font.alexandria_regular);
         ui500 = getResources().getFont(R.font.alexandria_medium);
@@ -198,8 +204,8 @@ abstract class Screen extends Activity {
 
         root = new FrameLayout(this);
         root.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        root.setBackground(Appearance.background(this));
-        backgroundKey = Appearance.backgroundKey(this);
+        if (appearanceBackground) root.setBackground(Appearance.background(this));
+        backgroundKey = appearanceBackground ? Appearance.backgroundKey(this) : null;
         root.setClipChildren(false);
     }
 

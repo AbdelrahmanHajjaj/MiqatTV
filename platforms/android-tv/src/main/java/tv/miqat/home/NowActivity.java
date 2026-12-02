@@ -52,12 +52,8 @@ public class NowActivity extends Screen {
         prayer = getIntent().getIntExtra("prayer", PrayerDay.DHUHR);
         time = new Date(getIntent().getLongExtra("time", System.currentTimeMillis()));
         readClockFormat();
-        newRoot();
-        root.setBackgroundColor(Palette.SCRIM);
-
-        ArchView frame = new ArchView(this);
-        frame.setState(ArchView.APPROACHING);
-        place(frame, 600, 110, 720, 900);
+        newRoot(false);
+        root.setBackground(new CallFrame(this));
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -71,9 +67,9 @@ public class NowActivity extends Screen {
         label.setText(companionPreview()?t.testAdhanShort():t.nowLabel());
         String[] names = t.prayerNames();
         if (prayer == PrayerDay.DHUHR && new PrayerDay(this, time).friday) names[PrayerDay.DHUHR] = t.jumuah();
-        TextView name = text(displayBold, 128, Palette.PLASTER_100);
+        TextView name = text(displayBold, rtl ? 100 : 112, Palette.PLASTER_100);
         PrayerIcon.set(name, prayer, names[prayer]);
-        TextView when = text(display, 64, Palette.GOLD_400);
+        TextView when = text(display, 58, Palette.GOLD_400);
         when.setText(time(time, 0.5f));
         when.setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
         for (TextView v : new TextView[] {verse, label, name, when}) {
@@ -81,7 +77,7 @@ public class NowActivity extends Screen {
             col.addView(v, new LinearLayout.LayoutParams(-2, -2));
         }
         lineHeight(verse, 1.4f);
-        ((LinearLayout.LayoutParams) label.getLayoutParams()).topMargin = Ui.ipx(32);
+        ((LinearLayout.LayoutParams) label.getLayoutParams()).topMargin = Ui.ipx(18);
         lineHeight(name, 1.1f);
         lineHeight(when, 1.2f);
 
@@ -98,14 +94,18 @@ public class NowActivity extends Screen {
         ((TextView) dismissButton.getChildAt(0)).setText(t.dismiss());
         dismissButton.setOnClickListener(v -> finish());
         float r = FocusTile.REACH;
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.ipx(420 + 2 * r), Ui.ipx(76 + 2 * r));
-        plp.topMargin = Ui.ipx(36 - r);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.ipx(420 + 2 * r), Ui.ipx(68 + 2 * r));
+        plp.topMargin = Ui.ipx(22 - r);
         col.addView(playButton, plp);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(Ui.ipx(420 + 2 * r), Ui.ipx(76 + 2 * r));
-        dlp.topMargin = Ui.ipx(18 - 2 * r);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(Ui.ipx(420 + 2 * r), Ui.ipx(68 + 2 * r));
+        dlp.topMargin = Ui.ipx(14 - 2 * r);
         col.addView(dismissButton, dlp);
 
-        place(col, 640, 230, 640, ViewGroup.LayoutParams.WRAP_CONTENT);
+        // The invocation begins below the narrowing crown, even at the largest display size.
+        FrameLayout.LayoutParams content = new FrameLayout.LayoutParams(Ui.ipx(560), ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        content.topMargin = Ui.ipx(384);
+        root.addView(col, content);
         setContentView(root);
         updatePlayLabel();
         playButton.requestFocus();
@@ -135,9 +135,9 @@ public class NowActivity extends Screen {
         else if (player == null) tick.postDelayed(autoClose, Tokens.MOTION_CALL_SILENT_DISMISS_MS);
     }
 
-    /** A 420×76 pill: gold when focused; at rest the given fill, or a soft outline. */
+    /** A 420×68 pill: gold when focused; at rest the given fill, or a soft outline. */
     private FocusTile pill(int restFill, float border) {
-        FocusTile b = new FocusTile(this, 38);
+        FocusTile b = new FocusTile(this, 34);
         b.setRest(restFill == 0 ? 0 : Palette.LAPIS_800, Palette.LINE_SOFT, border);
         TextView v = text(ui500, 28, Palette.PLASTER_100);
         v.setGravity(Gravity.CENTER);

@@ -68,9 +68,17 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(confirmLocation.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["أكمل إعداد ميقات"].exists)
         let prayer = app.tabBars.buttons["الصلاة"]
+        let tvs = app.tabBars.buttons["التلفاز"]
         let settings = app.tabBars.buttons["الإعدادات"]
         XCTAssertTrue(prayer.exists && settings.exists)
         XCTAssertGreaterThan(prayer.frame.midX, settings.frame.midX)
+
+        tap(tvs)
+        let pair = app.buttons["إقران تلفاز"]
+        let setupTV = app.buttons["إعداد تلفازي"]
+        XCTAssertTrue(pair.isHittable && setupTV.isHittable)
+        XCTAssertEqual(pair.frame.midY, setupTV.frame.midY, accuracy: 2)
+        XCTAssertGreaterThan(pair.frame.midX, setupTV.frame.midX)
 
         tap(settings)
         tap(app.buttons["تنبيهات الصلاة"])
@@ -237,7 +245,7 @@ final class FirstUseTests: XCTestCase {
         finishSetup(in: app)
 
         let settings = app.tabBars.buttons["Settings"]
-        let tvs = app.tabBars.buttons["Your TVs"]
+        let tvs = app.tabBars.buttons["TV"]
         let fasting = app.buttons["Fasting reminders"]
         let fastingDays = app.switches["Mondays and Thursdays"]
         tap(settings)
@@ -268,10 +276,30 @@ final class FirstUseTests: XCTestCase {
         let demo = app.switches["Try demo TVs"]
         let android = app.buttons["Android / Google TV"]
         tap(tvs)
+        let pair = app.buttons["Pair a TV"]
+        let setupTV = app.buttons["Set up my TV"]
+        XCTAssertTrue(pair.isHittable && setupTV.isHittable)
+        XCTAssertEqual(pair.frame.midY, setupTV.frame.midY, accuracy: 2)
+        XCTAssertLessThan(pair.frame.midX, setupTV.frame.midX)
+        tap(pair)
+        let pairing = app.navigationBars["Pair a TV"]
+        XCTAssertTrue(pairing.waitForExistence(timeout: 10))
+        tap(pairing.buttons.firstMatch)
+
+        tap(setupTV)
+        for option in ["Install Miqat on Android TV", "Install Miqat on LG webOS", "Find Android TV", "Download latest TV build"] {
+            XCTAssertTrue(app.buttons[option].waitForExistence(timeout: 10))
+        }
+        tap(app.navigationBars["Set up my TV"].buttons.firstMatch)
+
         reveal(demo, in: app)
         XCTAssertEqual(demo.value as? String, "0")
         demo.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         reveal(android, in: app)
+        let lg = app.buttons["LG webOS"]
+        XCTAssertTrue(lg.isHittable)
+        XCTAssertEqual(android.frame.midY, lg.frame.midY, accuracy: 2)
+        XCTAssertGreaterThan(android.frame.height, 80)
         tap(android)
         XCTAssertTrue(app.navigationBars["Android / Google TV"].waitForExistence(timeout: 10))
         tap(app.segmentedControls.buttons["Remote"])

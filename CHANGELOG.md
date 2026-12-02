@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Android's Countdown circle redraws its ring less often in the background. The countdown still ticks each second and refreshes for the next prayer.
+- The phone's TV tab puts Pair a TV and Set up my TV side by side at the top and shows each paired device as a tile. App language is in Settings.
+- The Android TV Mihrab adhan uses a transparent background and a bottom-aligned outline with more room for Arabic text.
+
 - Android TV cleanup suggests TCL analytics and app-promotion changes for the exact TCL BeyondTV6 AR10 firmware.
 
 - Open Prayer time offsets from Prayer alerts on phones or Reminders & adhan on TVs. The editor stays available with alerts off.
@@ -21,7 +25,7 @@
 - Android TV cleanup protects TV input services and preselects apps only on matching firmware. Opt-in prayer service recovery can restart a crashed service after standby.
 - Review Android TV cleanup in one place, skip it during setup, or open Manage TV apps on a paired TV. Check which apps are off and turn individual apps back on.
 - Choose Android TV cleanup apps manually and see what common apps do before deciding which to turn off.
-- Your TVs shows a reversible demo switch in Development phone builds. Phone Settings groups prayer, app, and support controls with distinct icons.
+- The TV tab shows a reversible demo switch in Development phone builds. Phone Settings groups prayer, app, and support controls with distinct icons.
 
 - Android TV Home & appearance starts with a Presets carousel. Open Customize to preview Theme and Background independently, then choose Apply theme. Carousel cards now fill the row at either end. The Home layout section saves changes immediately.
 - Android TV keeps the Presets carousel in place while you customize Theme or Background.

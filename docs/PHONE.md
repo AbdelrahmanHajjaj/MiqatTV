@@ -140,9 +140,9 @@ to place it or **Update prayer widget** on re-entry. Back keeps your changes.
 Tap the widget to open Prayer. If your launcher keeps an old size limit,
 remove and add the widget again.
 
-The countdown ticks each second. The circle ring updates about once a minute
-while the phone is awake. Android can delay ring updates and the next-prayer
-rollover while idle.
+The countdown ticks each second. While the phone is awake, Miqat schedules
+ring redraws every ten minutes and refreshes the widget at the next prayer.
+Android can delay background updates while idle.
 
 ## Appearance
 
@@ -151,11 +151,11 @@ background, digits, clock format or text size (80–150%). You can turn off the
 Home artwork. Change language from the main Settings page. Choices save
 as you make them.
 
-## Your TVs
+## TV
 
-Use **Your TVs** to install Miqat on Android TV or LG webOS, pair with your TV,
-and control settings, inputs and radio. **Pair a TV** goes straight to QR pairing.
-Open a paired TV and choose **Check for updates** to update Miqat using the TV's
+The **TV** tab puts **Pair a TV** and **Set up my TV** above your paired devices.
+Pairing opens the QR scanner. Tap a paired TV's tile to control settings, inputs and radio.
+Choose **Check for updates** to update Miqat using the TV's
 saved installation connection. [TV installation and pairing](../companion/README.md)
 
 The **Remote** tab opens Miqat Home or a TV input and controls Quran Radio

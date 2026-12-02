@@ -123,7 +123,7 @@
     <string name="fav_lead">They sit first on the home screen. Tap them in the order you want.</string>
     <string name="fav_count">%1$d of %2$d</string>
     <string name="cleanup_manage">Manage TV apps</string>
-    <string name="cleanup_intro">Cleanup is optional. You can return from Your TVs, then Manage TV apps.</string>
+    <string name="cleanup_intro">Cleanup is optional. To return, open TV, select your TV, then choose Manage TV apps.</string>
     <string name="cleanup_review">Review apps</string>
     <string name="cleanup_later">Do this later</string>
     <string name="cleanup_done">Done</string>

@@ -2,6 +2,7 @@ import MiqatKit
 import SwiftUI
 
 struct YourTVs: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var store: PairedTVs
     let preferences: PhonePreferences
     @State private var forget: PairedTV?
@@ -13,38 +14,28 @@ struct YourTVs: View {
 #endif
 
     var body: some View {
-        List {
-            Section {
-                NavigationLink(preferences.text("pair")) { TVPairing(preferences: preferences) }
-                NavigationLink(preferences.text("tv_public_download")) { TVPackageView(preferences: preferences) }
-                NavigationLink(preferences.text("tv_find_search")) { TVSetupDiscoveryView(preferences: preferences) }
-                NavigationLink(preferences.text("tv_adb_setup")) { TVPackageView(preferences: preferences, setup: .android) }
-                NavigationLink(preferences.text("lg_intro")) { TVPackageView(preferences: preferences, setup: .lg) }
+        let records = store.records.filter { !$0.pending }
+        ScrollView {
+            VStack(spacing: 16) {
 #if DEBUG
                 Toggle(preferences.text("try_demo"), isOn: $demo)
 #endif
-            }
-            Section {
-                ForEach(store.records.filter { !$0.pending }) { tv in
-                    NavigationLink(tv.name) { TVDetails(preferences: preferences, tv: tv, profile: tv.profile) }
-                        .swipeActions {
-                            Button(preferences.text("forget_tv"), role: .destructive) { forget = tv }
-                        }
+                tvGrid(records)
+                if forgetFailed || store.inaccessible {
+                    Text(preferences.text("phone_save_failed")).foregroundStyle(.secondary)
+                } else if records.isEmpty && !showsDemo {
+                    Text(preferences.text("no_tvs"))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-#if DEBUG
-                if demo {
-                    NavigationLink(androidName) {
-                        TVDetails(preferences: preferences, tv: nil, profile: "android", demoName: $androidName)
-                    }
-                    NavigationLink(lgName) { TVDetails(preferences: preferences, tv: nil, profile: "lg", demoName: $lgName) }
-                }
-#endif
             }
-            if forgetFailed || store.inaccessible {
-                Text(preferences.text("phone_save_failed")).foregroundStyle(.secondary)
-            }
+            .padding(16)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            tvActions
         }
         .navigationTitle(preferences.text("tvs"))
+        .navigationBarTitleDisplayMode(.inline)
         .onAppear { store.load() }
         .alert(preferences.text("forget_tv_info"), isPresented: Binding(
             get: { forget != nil }, set: { if !$0 { forget = nil } }
@@ -60,6 +51,119 @@ struct YourTVs: View {
             }
             Button(preferences.text("cancel"), role: .cancel) {}
         }
+    }
+
+    private var tvActions: some View {
+        HStack(spacing: 12) {
+            NavigationLink {
+                TVPairing(preferences: preferences)
+            } label: {
+                actionLabel("pair")
+            }
+            .buttonStyle(.borderedProminent)
+            NavigationLink {
+                setupOptions
+            } label: {
+                actionLabel("tv_setup")
+            }
+            .buttonStyle(.bordered)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.regularMaterial)
+    }
+
+    private var setupOptions: some View {
+        List {
+            NavigationLink(preferences.text("tv_adb_setup")) { TVPackageView(preferences: preferences, setup: .android) }
+            NavigationLink(preferences.text("lg_intro")) { TVPackageView(preferences: preferences, setup: .lg) }
+            NavigationLink(preferences.text("tv_find_search")) { TVSetupDiscoveryView(preferences: preferences) }
+            NavigationLink(preferences.text("tv_public_download")) { TVPackageView(preferences: preferences) }
+        }
+        .navigationTitle(preferences.text("tv_setup"))
+    }
+
+    private var showsDemo: Bool {
+#if DEBUG
+        demo
+#else
+        false
+#endif
+    }
+
+    private func tvGrid(_ records: [PairedTV]) -> some View {
+        let columns = [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 240 : 136),
+                                spacing: 12, alignment: .top)]
+        return LazyVGrid(columns: columns, spacing: 12) {
+            ForEach(records) { tv in
+                ZStack(alignment: .topTrailing) {
+                    NavigationLink {
+                        TVDetails(preferences: preferences, tv: tv, profile: tv.profile)
+                    } label: {
+                        thumbnail(tv.name)
+                    }
+                    Menu {
+                        Button(preferences.text("forget_tv"), role: .destructive) { forget = tv }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .foregroundStyle(.primary)
+                            .frame(width: 32, height: 32)
+                            .background(.regularMaterial, in: Circle())
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(preferences.text("more_actions"))
+                    .accessibilityValue(tv.name)
+                    .padding(4)
+                }
+            }
+#if DEBUG
+            if demo {
+                NavigationLink {
+                    TVDetails(preferences: preferences, tv: nil, profile: "android", demoName: $androidName)
+                } label: {
+                    thumbnail(androidName)
+                }
+                NavigationLink {
+                    TVDetails(preferences: preferences, tv: nil, profile: "lg", demoName: $lgName)
+                } label: {
+                    thumbnail(lgName)
+                }
+            }
+#endif
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func actionLabel(_ key: String) -> some View {
+        Text(preferences.text(key))
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 36)
+    }
+
+    private func thumbnail(_ name: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            RoundedRectangle(cornerRadius: 12)
+                .fill(Color.accentColor.opacity(0.12))
+                .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                .overlay {
+                    Image(systemName: "tv")
+                        .font(.system(size: 28, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                }
+                .accessibilityHidden(true)
+            Text(name)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.leading)
+                .lineLimit(2, reservesSpace: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(8)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .contentShape(RoundedRectangle(cornerRadius: 16))
+        .accessibilityLabel(name)
     }
 }
 

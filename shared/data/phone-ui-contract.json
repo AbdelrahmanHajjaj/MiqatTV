@@ -26,7 +26,7 @@
     {"id":"radio.stop","section":"radio"},
     {"id":"prayer.today","section":"prayers"},
     {"id":"prayer.offsets","section":"audio"},
-    {"id":"device.companion","state":"unimplemented","reason":"This action hosts the TV pairing screen. The phone manages paired TVs through its own Your TVs entry."},
+    {"id":"device.companion","state":"unimplemented","reason":"This action hosts the TV pairing screen. The phone manages paired TVs in its TV tab."},
     {"id":"prayer.location","section":"calculation","native":true},
     {"id":"reminders.fajr-voice","section":"audio","native":true},
     {"id":"radio.station","section":"radio","native":true},

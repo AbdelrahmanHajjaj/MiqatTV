@@ -152,6 +152,7 @@ public final class MainActivity extends Activity {
             if (state != null) {
                 selected = state.getInt("selected");
                 page = state.getString("page", "prayers");
+                if (page.equals("preferences")) page = "phone-settings";
                 section = state.getString("section", "");
                 query = state.getString("query", "");
                 if (selected >= 2) {
@@ -399,7 +400,7 @@ public final class MainActivity extends Activity {
         String active =
                 Arrays.asList("prayers", "qibla", "widgets").contains(page)
                         ? "prayers"
-                        : Arrays.asList("phone-settings", "preferences").contains(page)
+                        : page.equals("phone-settings")
                                 ? "phone-settings"
                                 : "tvs";
         String[] targets = {"prayers", "tvs", "phone-settings"};
@@ -478,9 +479,17 @@ public final class MainActivity extends Activity {
         shell.setLayoutDirection(ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         LinearLayout heading = views.column();
         shell.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+        int bodyInset = views.dp(20);
+        if (page.equals("tvs")) {
+            bodyInset = Math.max(bodyInset,
+                    (getResources().getDisplayMetrics().widthPixels - views.dp(560)) / 2);
+            int headerInset = bodyInset - views.dp(12);
+            heading.setPadding(headerInset, 0, headerInset, 0);
+        }
         toolbar(heading);
+        if (page.equals("tvs")) tvListUi.renderActions(shell, bodyInset);
         body = views.column();
-        body.setPadding(views.dp(20), views.dp(4), views.dp(20), views.dp(12));
+        body.setPadding(bodyInset, views.dp(4), bodyInset, views.dp(12));
         body.setBackgroundColor(
                 page.equals("onboarding") || stylePage || homeBackground ? Color.TRANSPARENT : ground);
         String screen =
@@ -551,7 +560,6 @@ public final class MainActivity extends Activity {
                 || page.equals("widgets")
                 || page.equals("pair")
                 || page.equals("lg-setup")
-                || page.equals("preferences")
                 || page.equals("updates")
                 || page.equals("overview")
                 || page.equals("settings")
@@ -583,24 +591,13 @@ public final class MainActivity extends Activity {
                                                         ? t("phone_home")
                                                         : page.equals("phone-settings")
                                                                 ? phoneUi.sectionTitle()
-                                                                : page.equals("tvs")
-                                                                        ? (ar ? "ميقات" : "Miqat")
-                                                                        : page.equals("overview")
-                                                                                ? t("remote_title")
-                                                                                : page.equals(
-                                                                                                "settings")
-                                                                                        ? (section
-                                                                                                        .isEmpty()
-                                                                                                ? t(
-                                                                                                        "settings")
-                                                                                                : section
-                                                                                                                .equals(
-                                                                                                                        "appearance")
-                                                                                                        ? t(
-                                                                                                                "appearance_title")
-                                                                                                        : sectionTitle(
-                                                                                                                section))
-                                                                                        : t(page);
+                                                                : page.equals("overview")
+                                                                        ? t("remote_title")
+                                                                        : page.equals("settings") && !section.isEmpty()
+                                                                                ? section.equals("appearance")
+                                                                                        ? t("appearance_title")
+                                                                                        : sectionTitle(section)
+                                                                                : t(page);
         TextView title =
                 views.text(pageTitle, page.equals("settings") && !section.isEmpty() ? 22 : 26, ink);
         title.setPadding(0, 0, 0, 0);
@@ -608,7 +605,6 @@ public final class MainActivity extends Activity {
         title.setMaxLines(2);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         if (!page.equals("prayers")
-                && !page.equals("tvs")
                 && !(page.equals("onboarding") && onboarding.step() == 0)) titles.addView(title);
         if (page.equals("prayers")) {
             TextView greeting = views.text(t("phone_greeting"), 20, ink);
@@ -627,20 +623,14 @@ public final class MainActivity extends Activity {
             views.iconButton(toolbar, "bell", t("phone_audio"), () -> phoneUi.open("audio"));
         }
         String subtitle =
-                page.equals("tvs")
-                        ? t("tvs")
-                        : Arrays.asList("overview", "settings", "updates").contains(page)
-                                ? name(selected)
-                                        + " · "
-                                        + t(online() ? "connected" : "disconnected")
-                                : "";
+                Arrays.asList("overview", "settings", "updates").contains(page)
+                        ? name(selected) + " · " + t(online() ? "connected" : "disconnected")
+                        : "";
         if (!subtitle.isEmpty()) {
             TextView secondary = views.text(subtitle, 11, muted);
             secondary.setPadding(0, views.dp(2), 0, 0);
             titles.addView(secondary);
         }
-        if (page.equals("tvs"))
-            views.iconButton(toolbar, "gear", t("preferences"), () -> navigate("preferences"));
         if (Arrays.asList("overview", "settings").contains(page))
             views.iconButton(
                             toolbar,
@@ -701,9 +691,6 @@ public final class MainActivity extends Activity {
             case "settings":
                 settingsUi.renderSettings();
                 break;
-            case "preferences":
-                renderPreferences();
-                break;
             case "pair":
                 pairingUi.render();
                 break;
@@ -752,10 +739,6 @@ public final class MainActivity extends Activity {
 
             public void afterTextChanged(Editable e) {}
         };
-    }
-
-    void renderPreferences() {
-        languageChoices(body);
     }
 
     boolean showDemoTvs() {
@@ -986,10 +969,6 @@ public final class MainActivity extends Activity {
         }
         if (page.equals("prayers")) {
             finish();
-            return;
-        }
-        if (page.equals("preferences")) {
-            navigate("phone-settings");
             return;
         }
         if (page.equals("pair")) {

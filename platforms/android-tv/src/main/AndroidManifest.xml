@@ -125,7 +125,8 @@
 
         <!-- The call to prayer, opened by the remote buttons service. Its own task, so closing it returns to
              whatever app was playing rather than to Home. turnScreenOn is read before startup on API 27+;
-             API 26 uses the equivalent window flag in NowActivity. -->
+             API 26 uses the equivalent window flag in NowActivity. The translucent call also follows the
+             current display orientation because Android 8.0 rejects fixed orientation for translucent windows. -->
         <activity
             android:name=".NowActivity"
             android:exported="false"
@@ -135,8 +136,7 @@
             android:theme="@style/Theme.Miqat.Call"
             android:turnScreenOn="true"
             tools:targetApi="27"
-            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode|locale|layoutDirection"
-            android:screenOrientation="landscape" />
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode|locale|layoutDirection" />
 
         <!-- Listening to the radio with the screen off. -->
         <activity
