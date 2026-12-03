@@ -6,6 +6,8 @@ import android.media.*;
 import android.media.session.MediaController;
 import android.media.session.MediaSession;
 import android.os.SystemClock;
+import android.view.View;
+import android.widget.ListView;
 
 import tv.miqat.core.ReminderEvent;
 
@@ -532,24 +534,33 @@ final class PhoneRuntimeCheck {
         String saved = PhoneStore.read(c).value("reminders.voice");
         MainActivity a = LiveUiCheck.launch(test);
         try {
+            ListView[] choices = new ListView[1];
             PhoneUiCheck.on(
                     test,
                     () -> {
                         a.phoneUi.open("default-audio");
                         a.body.findViewWithTag("phone.reminders.voice.edit").performClick();
-                        android.widget.ListView choices =
+                        choices[0] =
                                 a.phoneUi
                                         .choiceDialog
                                         .getWindow()
                                         .getDecorView()
                                         .findViewWithTag("phone.voice.list");
-                        choices.performItemClick(null, 0, 0);
-                        a.phoneUi
-                                .choiceDialog
-                                .getWindow()
-                                .getDecorView()
-                                .findViewWithTag("phone.voice.preview")
-                                .performClick();
+                        choices[0].setSelection(0);
+                    });
+            await(
+                    test,
+                    () -> choices[0].getFirstVisiblePosition() == 0 && choices[0].getChildCount() > 0,
+                    5000,
+                    "First voice row did not appear");
+            PhoneUiCheck.on(
+                    test,
+                    () -> {
+                        View row = choices[0].getChildAt(0);
+                        View listen = row.findViewWithTag("phone.voice.preview");
+                        CompanionCheck.check(listen != null && listen.isShown(), "Voice row has no Listen control");
+                        row.findViewById(android.R.id.text1).performClick();
+                        CompanionCheck.check(listen.performClick(), "Voice row did not accept Listen");
                     });
             await(
                     test,
