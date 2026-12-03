@@ -1,5 +1,53 @@
 # Validation evidence
 
+## Pause media for scheduled Adhan — 3 December 2026
+
+On an Android 17 emulator, an exact Dhuhr alarm delivered the scheduled Adhan
+with the launcher in front. A separate playing app received the Pause key down
+and up and its media session handled Pause once. It stayed paused when Android
+restored audio focus after the Adhan. The existing phone custom-audio storage
+and focus suites passed. The bilingual phone UI suite passed at the emulator's
+native portrait size. The switch also saved immediately and survived reopening
+Prayer alerts in Arabic. At 0% Adhan volume, the separate player kept playing
+and received no Pause command.
+
+On an Android 8 TV emulator, a separate player resumed after ordinary focus
+loss with the switch off. With the switch on, an actual scheduled Isha sent
+Pause and the player stayed paused after the call was dismissed. The Android
+8 call layout and Android 14 TV bilingual settings checks passed. Both Android
+debug builds and lint passed, along with all 69 root host tests. Generated
+version-1 Android TV and LG catalogs preserve their prior control IDs so earlier
+paired phones can read TV settings. Shared and phone core, LG host and browser,
+and the bilingual website and preview checks passed. The final LG wire change
+left browser inputs byte-identical.
+
+On the TCL Smart TV Pro running Android 11, a scheduled Adhan opened over
+playing YouTube video. Android logged both halves of the explicit Pause press
+to YouTube, which reported paused throughout the call. After dismissal,
+YouTube briefly reported playing and then reported paused again. The owner
+confirmed that the test worked on the TV. The original TV APK and prayer
+settings were restored, and Miqat's remote service reconnected.
+
+## Adhan picker and circle recovery — 3 December 2026
+
+The Android 17 emulator imported a local recording through the system picker
+and used it as both the default and Dhuhr voice. Inline Listen started the
+named preview. Cancel kept both choices. Confirming Remove cleared both
+references, restored the default and inherited voices, and left the source
+file in Downloads. The existing bilingual library and custom-audio storage
+suites, phone build and lint, and phone and shared core checks passed.
+The bilingual phone sizing suite passed in both orientations at 130% system
+text. The bilingual website and preview checks passed with the refreshed
+[picker screenshots](screenshots/README.md). The iPhone picker still needs
+Xcode validation.
+
+A real Circle on Pixel Launcher redrew after an Android 17 emulator reboot.
+After ordinary process eviction, the next scheduled alarm started the widget
+receiver in a fresh process and redrew the ring with the launcher still in
+front. Force stop disabled the widget and cleared the alarm. Opening Miqat
+restored both. The original intermittent stall on the owner's phone remains
+unconfirmed. [Android widget Force stop behavior](https://developer.android.com/about/versions/15/behavior-changes-all#enhanced-stop-states)
+
 ## Phone and Android TV feedback — 2 December 2026
 
 The Android 17 phone emulator passed `phone-tv-tab` in English and Arabic in

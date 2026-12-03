@@ -1,5 +1,18 @@
 # Current work
 
+## Pause media for scheduled Adhan
+
+Android phone and Android TV offer a default-off Pause control in prayer alert
+settings. Android routes the command to its current compatible media player.
+The owner confirmed the scheduled test with YouTube on the TCL Android TV.
+The shared catalog records the platform limits for iPhone and LG.
+
+## Adhan picker and circle widget follow-up
+
+The phone voice picker has inline Listen and Remove actions for imported
+recordings. Android restores the affected voice defaults when a recording is
+removed. See [validation](EVIDENCE.md) for the widget recovery investigation.
+
 ## Phone and Android TV feedback
 
 The phone TV tab now docks pairing and setup above TV tiles. Android TV's Mihrab
@@ -24,7 +37,7 @@ remain open.
 
 ## Shared UI and Adhan volume
 
-All 104 base controls are bound or explicitly unavailable on each platform.
+All 105 base controls are bound or explicitly unavailable on each platform.
 The phone inherits Appearance, display, prayer adjustment, Radio, About and
 shared alert controls. See UI-GAPS.md for disabled controls and choices.
 Prayer time offsets open from the alerts section, including when alerts are off.

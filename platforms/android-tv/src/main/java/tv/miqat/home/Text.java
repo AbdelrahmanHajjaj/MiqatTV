@@ -51,7 +51,7 @@ final class Text {
     String aboutDownloadingUpdate() { return ar ? "جارٍ تنزيل التحديث…" : "Downloading update…"; }
     String aboutVerifyingUpdate() { return ar ? "جارٍ التحقّق من التحديث…" : "Verifying update…"; }
     String aboutChangelog() { return ar ? "سجل التغييرات" : "Changelog"; }
-    String aboutReleaseNotes() { return ar ? "• افتح تبويب التلفاز على هاتفك لإقران تلفاز أو إعداده. اضغط على بطاقة تلفاز مقترن للتحكم به.\n• على تلفاز أندرويد، يمتد إطار المحراب الرفيع إلى أسفل الشاشة أثناء الأذان، وتبقى الصورة ظاهرة حوله. للنص العربي مساحة أوسع داخل المحراب.\n• على هواتف أندرويد، تُحدَّث حلقة أداة العد التنازلي بوتيرة أقل في الخلفية، ويستمر العد كل ثانية." : "• Open the TV tab on your phone to pair or set up a TV. Tap a paired TV’s tile to control it.\n• On Android TV, the Mihrab adhan has a thin frame that reaches the bottom of the screen and keeps the picture visible around it. Arabic text has more room inside the arch.\n• On Android phones, the Countdown circle redraws the ring less often in the background. The countdown still ticks every second."; }
+    String aboutReleaseNotes() { return ar ? "• على هواتف وتلفازات أندرويد، يمكنك تفعيل الإيقاف المؤقت للوسائط الأخرى عند بدء الأذان إذا كان المشغّل يدعم أمر الإيقاف المؤقت.\n• استمع إلى تسجيلات الأذان المخصّصة أو احذفها مباشرةً من قائمة اختيار الصوت على هاتفك." : "• On Android phones and TVs, enable Pause other media for Adhan to pause compatible players when a scheduled Adhan starts.\n• Listen to or remove custom Adhan recordings directly in the phone voice picker."; }
     String aboutInstallUpdateFailed() { return ar ? "تعذر تنزيل التحديث أو تثبيته. حاول مرة أخرى." : "Couldn’t download or install the update. Try again."; }
     /** The saved city in this language; set by {@link Screen#loadText}. */
     String cityName = "";
@@ -240,6 +240,7 @@ final class Text {
     String announceHelp() { return ar ? "«حان الآن موعد صلاة …» للصلاة التي أذانها متوقف" : "Says «حان الآن موعد صلاة …» when a prayer's adhan is off"; }
     String adhanRow() { return ar ? "الأذان" : "Adhan"; }
     String adhanHelp() { return ar ? "يُشغَّل عند دخول الوقت · يمكن إيقافه لكل صلاة" : "Plays when the time begins · can be muted per prayer"; }
+    String pauseMediaForAdhan() { return ar ? "إيقاف الوسائط الأخرى مؤقتًا عند الأذان" : "Pause other media for Adhan"; }
     String language() { return ar ? "اللغة" : "Language"; }
     String languageHelp() { return ar ? "«التلفاز» يتبع لغة التلفاز" : "“TV” follows the TV's language"; }
     String[] languages() { return ar ? new String[] {"التلفاز", "العربية", "English"} : new String[] {"TV", "العربية", "English"}; }

@@ -539,6 +539,11 @@ public class SettingsActivity extends Screen {
                     boolean on() { return Prefs.adhan(c); }
                     void set(boolean on) { Prefs.setAdhan(c, on); }
                 },
+                new Row("reminders.pause-media", TOGGLE) {
+                    String label() { return t.pauseMediaForAdhan(); }
+                    boolean on() { return Prefs.pauseMediaForAdhan(c); }
+                    void set(boolean on) { prefs().edit().putBoolean(Prefs.ADHAN_PAUSE_MEDIA, on).apply(); }
+                },
                 new Row("reminders.announce", TOGGLE) {
                     String label() { return t.announceRow(); }
                     String help() { return t.announceHelp(); }

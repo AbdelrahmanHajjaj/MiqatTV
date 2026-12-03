@@ -16,6 +16,7 @@ internal object UiCatalog {
         UiControl("reminders.before", "reminders", "choice", "remind", "immediate", "", "list", "", arrayOf("5", "10", "15", "20", "30", "0")),
         UiControl("reminders.spoken", "reminders", "toggle", "remindVoiceRow", "immediate", "", "toggle", "", emptyArray()),
         UiControl("reminders.adhan", "reminders", "toggle", "adhanRow", "immediate", "", "toggle", "", emptyArray()),
+        UiControl("reminders.pause-media", "reminders", "toggle", "pauseMediaForAdhan", "immediate", "", "toggle", "", emptyArray()),
         UiControl("reminders.announce", "reminders", "toggle", "announceRow", "immediate", "", "toggle", "", emptyArray()),
         UiControl("reminders.voice", "reminders", "choice", "voiceRow", "immediate", "", "list", "", arrayOf("almalki", "alarkani", "chebae_fajr", "alhamathani", "alzahrani", "deghreri", "alqatami", "khatba", "menshawy", "refaat", "abdulbasit", "nuyne", "makkah")),
         UiControl("reminders.fajr-voice", "reminders", "choice", "fajrVoiceRow", "immediate", "", "list", "", arrayOf("almalki", "alarkani", "chebae_fajr", "alhamathani", "alzahrani", "deghreri", "alqatami", "khatba", "menshawy", "refaat", "abdulbasit", "nuyne", "makkah")),

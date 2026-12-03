@@ -29,19 +29,19 @@ final class Adhans {
 
     /** Starts a recording at once; null if it can't be read. The caller releases it. */
     static MediaPlayer play(Context c, String id) {
-        return play(c, id, null);
+        return play(c, id, null, null);
     }
 
-    static MediaPlayer playSelected(Context c, boolean fajr) {
+    static MediaPlayer playSelected(Context c, boolean fajr, Runnable beforeStart) {
         String id = Prefs.voice(c, fajr);
         if (CustomAdhan.active(c, fajr)) {
-            MediaPlayer custom = play(c, id, CustomAdhan.file(c, fajr));
+            MediaPlayer custom = play(c, id, CustomAdhan.file(c, fajr), beforeStart);
             if (custom != null) return custom;
         }
-        return play(c, id);
+        return play(c, id, null, beforeStart);
     }
 
-    private static MediaPlayer play(Context c, String id, java.io.File custom) {
+    private static MediaPlayer play(Context c, String id, java.io.File custom, Runnable beforeStart) {
         MediaPlayer mp = new MediaPlayer();
         try {
             mp.setAudioAttributes(new AudioAttributes.Builder()
@@ -55,6 +55,7 @@ final class Adhans {
             mp.prepare();
             float volume = Prefs.adhanVolume(c) / 100f;
             mp.setVolume(volume, volume);
+            if (beforeStart != null) beforeStart.run();
             mp.start();
             return mp;
         } catch (IOException | RuntimeException e) {

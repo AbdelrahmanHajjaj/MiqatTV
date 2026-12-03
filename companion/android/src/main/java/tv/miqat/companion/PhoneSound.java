@@ -180,6 +180,11 @@ final class PhoneSound {
     }
 
     void choose(String id, List<Choices.Option> options) throws Exception {
+        choose(id, options, null, "");
+    }
+
+    private void choose(String id, List<Choices.Option> options, String draft, String query)
+            throws Exception {
         if (ui.choiceDialog != null) ui.choiceDialog.dismiss();
         List<Choices.Option> voices = new ArrayList<>();
         for (Choices.Option option : options) if (!option.value.equals("custom")) voices.add(option);
@@ -192,7 +197,7 @@ final class PhoneSound {
             String hash = ui.settings.value("audio.custom." + PhoneAudio.slot(id));
             selectedVoice = "library:" + hash;
         }
-        String[] candidate = {selectedVoice};
+        String[] candidate = {draft == null ? selectedVoice : draft};
         boolean shortWindow = a.getResources().getDisplayMetrics().heightPixels
                 < a.views.dp(480) * Math.max(1f, a.getResources().getConfiguration().fontScale);
         LinearLayout layout = a.views.column();
@@ -206,14 +211,26 @@ final class PhoneSound {
         ListView list = new ListView(a);
         list.setTag("phone.voice.list");
         list.setChoiceMode(ListView.CHOICE_MODE_SINGLE);
-        ArrayAdapter<Choices.Option> adapter = a.views.choices(voices);
+        list.setItemsCanFocus(true);
+        ArrayAdapter<Choices.Option> adapter = new ArrayAdapter<Choices.Option>(
+                a, android.R.layout.simple_list_item_single_choice, voices) {
+            @Override public View getView(int position, View recycled, ViewGroup parent) {
+                VoiceRow row = recycled == null ? new VoiceRow(list, id,
+                        option -> confirmRemove(id, options, option, candidate[0], search.getText().toString()))
+                        : (VoiceRow) recycled;
+                row.bind(getItem(position), list.isItemChecked(position));
+                return row;
+            }
+        };
         list.setAdapter(adapter);
         a.views.filterChoices(search, list, adapter, () -> candidate[0]);
-        int selected = 0;
-        for (int i = 0; i < voices.size(); i++)
-            if (voices.get(i).value.equals(candidate[0])) selected = i;
-        list.setItemChecked(selected, true);
-        list.setSelection(selected);
+        for (int i = 0; i < voices.size(); i++) {
+            if (!voices.get(i).value.equals(candidate[0])) continue;
+            list.setItemChecked(i, true);
+            list.setSelection(i);
+            break;
+        }
+        if (!query.isEmpty()) search.setText(query);
         layout.addView(
                 list,
                 new LinearLayout.LayoutParams(
@@ -222,12 +239,8 @@ final class PhoneSound {
                                 a.views.dp(300),
                                 a.getResources().getDisplayMetrics().heightPixels / 3) - a.views.dp(64))));
         LinearLayout actions = a.views.horizontal(layout);
-        Button play = a.views.button(actions, a.t("phone_listen"), () -> preview(id, candidate[0]));
-        a.views.flex(play);
-        play.setTag("phone.voice.preview");
-        play.setContentDescription(a.t("phone_preview"));
         a.views
-                .iconButton(actions, "close", a.t("phone_stop"), () -> PhonePlayback.stopPreview(a))
+                .iconButton(actions, "stop", a.t("phone_stop"), () -> PhonePlayback.stopPreview(a))
                 .setTag("phone.voice.stop");
         AlertDialog dialog =
                 a.views
@@ -239,14 +252,14 @@ final class PhoneSound {
                         .create();
         Button imported =
                 a.views.button(
-                        shortWindow ? actions : layout,
+                        actions,
                         a.t("phone_import_audio"),
                         () -> {
                             dialog.dismiss();
                             importAudio(id);
                         });
+        a.views.flex(imported);
         if (shortWindow) {
-            a.views.flex(imported);
             search.setContentDescription(a.t(ui.data.controls.get(id).getString("label")) + ", " + a.t("phone_search"));
         }
         imported.setTag("phone.voice.import");
@@ -257,7 +270,6 @@ final class PhoneSound {
                         try { PhoneAudio.file(a, candidate[0].substring(8)); }
                         catch (Exception unavailable) { available = false; }
                     }
-                    play.setEnabled(available);
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(available);
                 };
         list.setOnItemClickListener((parent, view, position, row) -> {
@@ -275,6 +287,75 @@ final class PhoneSound {
         dialog.getWindow().setGravity(Gravity.BOTTOM);
         dialog.getWindow().setLayout(-1, -2);
         update.run();
+    }
+
+    private final class VoiceRow extends LinearLayout implements Checkable {
+        private final CheckedTextView label;
+        private final Button listen, remove;
+        private Choices.Option option;
+
+        VoiceRow(ListView list, String id, java.util.function.Consumer<Choices.Option> confirmRemoval) {
+            super(a);
+            setGravity(Gravity.CENTER_VERTICAL);
+            label = (CheckedTextView) a.getLayoutInflater().inflate(
+                    android.R.layout.simple_list_item_single_choice, this, false);
+            a.views.styleChoice(label);
+            label.setMaxLines(2);
+            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            label.setOnClickListener(view -> {
+                int position = list.getPositionForView(this);
+                if (position != ListView.INVALID_POSITION)
+                    list.performItemClick(this, position, list.getItemIdAtPosition(position));
+            });
+            label.setFocusable(true);
+            addView(label, new LayoutParams(0, -2, 1));
+            listen = a.views.iconButton(this, "play", a.t("phone_listen"), () -> preview(id, option.value));
+            listen.setTag("phone.voice.preview");
+            remove = a.views.iconButton(this, "close", a.t("remove"), () -> confirmRemoval.accept(option));
+            remove.setTag("phone.voice.remove");
+        }
+
+        void bind(Choices.Option option, boolean checked) {
+            this.option = option;
+            label.setText(option.toString());
+            setChecked(checked);
+            listen.setContentDescription(a.t("phone_listen") + ", " + option);
+            remove.setContentDescription(a.t("remove") + ", " + option);
+            remove.setVisibility(option.value.startsWith("library:") ? View.VISIBLE : View.GONE);
+        }
+
+        @Override public boolean isChecked() { return label.isChecked(); }
+
+        @Override public void setChecked(boolean checked) { label.setChecked(checked); }
+
+        @Override public void toggle() { label.toggle(); }
+    }
+
+    private void confirmRemove(String id, List<Choices.Option> options, Choices.Option option,
+            String draft, String query) {
+        AlertDialog picker = ui.choiceDialog;
+        a.views.dialog().setTitle(a.t("remove")).setMessage(option.toString())
+                .setNegativeButton(a.t("cancel"), null)
+                .setPositiveButton(a.t("remove"), (dialog, which) -> {
+                    if (ui.choiceDialog != picker) return;
+                    picker.dismiss();
+                    a.network(() -> {
+                        PhoneAudio.remove(a, option.value.substring(8));
+                        return true;
+                    }, removed -> {
+                        PhoneAlarms.rebuild(a);
+                        reopenVoicePicker(id, options, option.value.equals(draft) ? null : draft, query);
+                    }, () -> {
+                        reopenVoicePicker(id, options, draft, query);
+                        a.notice("phone_save_failed");
+                    });
+                }).show();
+    }
+
+    private void reopenVoicePicker(String id, List<Choices.Option> options, String draft, String query) {
+        a.render();
+        try { choose(id, options, draft, query); }
+        catch (Exception unavailable) { a.notice("phone_save_failed"); }
     }
 
     void importAudio(String id) {

@@ -239,6 +239,7 @@ final class Text {
     String announceHelp() { {{STRINGS:announceHelp}} }
     String adhanRow() { {{STRINGS:adhanRow}} }
     String adhanHelp() { {{STRINGS:adhanHelp}} }
+    String pauseMediaForAdhan() { {{STRINGS:pauseMediaForAdhan}} }
     String language() { {{STRINGS:language}} }
     String languageHelp() { {{STRINGS:languageHelp}} }
     String[] languages() { return ar ? {{TEXT:ar:languages}} : {{TEXT:en:languages}}; }

@@ -1,5 +1,11 @@
 # Miqat phone app delivery ledger
 
+Android prayer alert settings offer an optional Pause command for the current
+media player when a scheduled Adhan starts.
+
+The voice picker has inline Listen and Remove actions for imported Adhan
+recordings. See [validation](EVIDENCE.md) for removal and widget recovery.
+
 The TV tab shows paired devices as tiles, with **Pair a TV** and **Set up my TV**
 docked above them. App language is available under the main Settings tab.
 The Android Countdown circle's background redraw interval is ten minutes.

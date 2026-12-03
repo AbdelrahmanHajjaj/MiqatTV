@@ -26,6 +26,10 @@ in 5% steps. It applies to scheduled Adhan, test playback and voice previews.
 At 100%, playback follows the current TV media volume. At 0%, the Adhan is
 silent.
 
+**Pause other media for Adhan** asks Android TV’s current media player to pause
+when a scheduled Adhan starts. It starts off. Set it in the TV’s own settings.
+The player must accept Android’s Pause command.
+
 **Settings → Prayer times → Check online** makes one advisory AlAdhan comparison
 for the selected city/method/school and today's civil day. It shows six calculated
 times, six reference times and signed minute differences. Calculated times retain

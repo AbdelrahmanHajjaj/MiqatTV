@@ -87,13 +87,12 @@ struct AdhanVoicePicker: View {
             ForEach(PhoneData.voices.filter { matches($0.id) }) { voice in voiceRow(voice.id) }
             Section(preferences.text("phone_custom")) {
                 ForEach(library.records.filter { matches($0.id) }) { record in
-                    voiceRow(record.id)
+                    voiceRow(record.id, recording: record)
                         .contextMenu {
                             Button(preferences.text("phone_audio_import_name")) {
                                 editName = record.name
                                 naming = .renaming(record.id)
                             }
-                            Button(preferences.text("remove"), role: .destructive) { removing = record }
                         }
                 }
                 Button(preferences.text("phone_import_audio")) { filePicker = true }.disabled(importTask != nil)
@@ -163,7 +162,7 @@ struct AdhanVoicePicker: View {
         query.isEmpty || library.name(id, preferences: preferences).localizedStandardContains(query)
     }
 
-    private func voiceRow(_ id: String) -> some View {
+    private func voiceRow(_ id: String, recording: AdhanLibrary.Recording? = nil) -> some View {
         HStack {
             Button {
                 draft = id
@@ -187,6 +186,18 @@ struct AdhanVoicePicker: View {
             .buttonStyle(.borderless)
             .accessibilityLabel(preferences.text("phone_listen"))
             .disabled(audio.prayer != nil)
+            if let recording {
+                Button(role: .destructive) {
+                    removing = recording
+                } label: {
+                    Image(systemName: "trash")
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(preferences.text("remove"))
+                .accessibilityValue(recording.name)
+            }
         }
     }
 }

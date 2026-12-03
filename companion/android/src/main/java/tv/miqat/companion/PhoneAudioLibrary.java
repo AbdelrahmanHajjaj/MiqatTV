@@ -45,7 +45,8 @@ final class PhoneAudioLibrary {
                 if (!hash.matches("[a-f0-9]{64}")) throw new IOException("Invalid audio identity");
                 Object name = entries.get(hash);
                 if (!(name instanceof String)) throw new IOException("Invalid recording name");
-                names.put(hash, validName((String) name));
+                String label = validName((String) name);
+                if (new File(directory, hash + ".audio").isFile()) names.put(hash, label);
             }
         }
         File[] files = directory.listFiles();

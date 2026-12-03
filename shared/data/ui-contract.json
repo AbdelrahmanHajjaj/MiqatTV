@@ -122,6 +122,15 @@
     "shared": true
   },
   {
+    "id": "reminders.pause-media",
+    "section": "reminders",
+    "kind": "toggle",
+    "label": "pauseMediaForAdhan",
+    "save": "immediate",
+    "component": "toggle",
+    "shared": true
+  },
+  {
     "id": "reminders.announce",
     "section": "reminders",
     "kind": "toggle",
