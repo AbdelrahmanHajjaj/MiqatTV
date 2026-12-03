@@ -48,7 +48,9 @@ save scopes. Unsupported controls/options have explicit [gaps](UI-GAPS.md).
 ## Platform differences
 
 - Android can be the system Home. Its accessibility service hosts prayer checks
-  and supported remote-key handling. LG does not replace Home or wake from standby.
+  and supported remote-key handling. Android phone and TV can optionally send an
+  explicit Pause to the system's current media-key recipient before scheduled
+  Adhan output. LG does not replace Home or wake from standby.
 - LG embeds HDMI within the app. Adhan tries lower HDMI volume with per-element
   controls and offers mute and input release when needed. Releasing the input
   gives the adhan an opaque page. Popup cleanup restores the input and volume.

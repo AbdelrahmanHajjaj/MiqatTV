@@ -27,7 +27,7 @@ export function generatePhone(platform = 'android') {
   const backgrounds=['plain',...read('shared/design/appearance.json').scenes],text=phoneText(read('shared/data/strings.json'), controls);
   const choices={methods:read('shared/data/methods.json').map(x=>x.id),voices:[...voices.map(x=>x.id),'custom'],
     prayerVoices:['inherit',...voices.map(x=>x.id),'custom'],timezones:['system'],themes:read('shared/design/themes.json').filter(x=>x!=='custom'),backgrounds};
-  if(contract.version!==12||!cities.some(c=>c.id===contract.defaultCity)||!voices.some(v=>v.id===contract.defaultFajrVoice))throw Error('Invalid phone catalog version/location');
+  if(contract.version!==13||!cities.some(c=>c.id===contract.defaultCity)||!voices.some(v=>v.id===contract.defaultFajrVoice))throw Error('Invalid phone catalog version/location');
   const ids=new Set();
   for(const control of [...contract.controls,...contract.perPrayer]) {
     const id=control.id??control.suffix;
@@ -75,7 +75,7 @@ function phoneText(strings, controls) {
   return text;
 }
 
-export function generate(platforms = ['android','lg']) {
+export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) {
   const controls = read('shared/data/ui-contract.json'), strings = read('shared/data/strings.json');
   const contract = read('companion/contract.json');
   validateUiContract(controls, strings);
@@ -144,7 +144,9 @@ export function generate(platforms = ['android','lg']) {
     const localAppearance = id => ['appearance.advanced', 'appearance.apply', 'appearance.presets'].includes(id);
     // Keep the paired-phone playback setting for older clients, alongside native Play and Stop.
     if (platform === 'android') ['tests.prayer','radio.playback'].forEach(id=>unsupported.delete(id));
-    const entries = all.map(c=>{
+    // Older version-1 clients reject unknown IDs even when a control is unavailable.
+    const entries = all.filter(c => !wireOnly || c.id !== 'reminders.pause-media').map(c=>{
+      const onDevice = c.id === 'reminders.pause-media';
       const missing = choiceGaps.find(x=>x.id===c.id)?.values || [];
       let options = c.options.filter(x=>!missing.includes(x.value));
       // The phone exposes the two independently persisted positions as separate editors.
@@ -155,8 +157,9 @@ export function generate(platforms = ['android','lg']) {
       if (platform === 'android' && c.id === 'reminders.volume') def = String(c.bounds[1]);
       const save = c.id === 'appearance.theme' || c.id === 'appearance.background' ? 'immediate' : c.save;
       return {...c, save, options, default:def ?? (c.kind==='toggle' ? String(trueIds.includes(c.id)) : c.kind==='number' ? '0' : options[0]?.value || ''),
-        available:!unsupported.has(c.id) && !localAppearance(c.id),
-        reason:localAppearance(c.id) ? 'This action belongs to the Appearance preview on the TV.' : gaps.find(x=>x.id===c.id)?.reason || ''};
+        available:!unsupported.has(c.id) && !localAppearance(c.id) && !onDevice,
+        reason:localAppearance(c.id) ? 'This action belongs to the Appearance preview on the TV.' :
+          gaps.find(x=>x.id===c.id)?.reason || (onDevice ? 'Change this setting on the TV.' : '')};
     });
     entries.push(...extras.filter(x=>x.profiles?.includes(platform)||!x.profiles&&platform==='android').map(x=>({...x,available:true})));
     if (platform === 'android') entries.push(...buttons.map(x=>({...x,available:true})));
@@ -177,11 +180,11 @@ export function generate(platforms = ['android','lg']) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if(process.argv[2]==='--android-tv') {
     const output=new URL('platforms/android-tv/build/generated/companion/',root);mkdirSync(output,{recursive:true});
-    writeFileSync(new URL('catalog.json',output),JSON.stringify(generate(['android'])));process.exit(0);
+    writeFileSync(new URL('catalog.json',output),JSON.stringify(generate(['android'], {wireOnly:true})));process.exit(0);
   }
   if(process.argv[2]==='--lg-tv') {
     const output=new URL('platforms/webos/build/service/',root);mkdirSync(output,{recursive:true});
-    writeFileSync(new URL('companion-catalog.json',output),JSON.stringify(generate(['lg']).profiles.lg));process.exit(0);
+    writeFileSync(new URL('companion-catalog.json',output),JSON.stringify(generate(['lg'], {wireOnly:true}).profiles.lg));process.exit(0);
   }
   const output = new URL('android/build/generated/companion/',import.meta.url);
   mkdirSync(output,{recursive:true});

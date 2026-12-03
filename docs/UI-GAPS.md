@@ -46,6 +46,7 @@ Migration scope/status live in WORK.md; verification facts live in EVIDENCE.md.
 | `about.check-updates` | unimplemented | LG updates are checked and installed through Miqat Phone TV setup. |
 | `about.changelog` | unimplemented | The local changelog is bundled with the Android updater. |
 | `prayer.facing` | unimplemented | Qibla shows true north; manual screen-facing calibration is not ported. |
+| `reminders.pause-media` | os-unsupported | Retail webOS provides no supported playback command for another app or an HDMI source. |
 | `radio.playback` | unimplemented | Uses separate Play/Stop actions instead of a station-row toggle. |
 | `radio.screen-off` | os-unsupported | No supported production panel-off integration on the tested old LG. |
 | `display.hide-system-apps` | os-unsupported | Uses an allowlisted shortcut snapshot; live installed/system-app classification is unavailable on the tested firmware. |
@@ -173,3 +174,4 @@ Migration scope/status live in WORK.md; verification facts live in EVIDENCE.md.
 | --- | --- | --- |
 | `about.check-updates` | os-unsupported | The iPhone app is updated through its Apple distribution channel. |
 | `about.changelog` | unimplemented | The iPhone About page has no bundled changelog viewer. |
+| `reminders.pause-media` | os-unsupported | iOS audio sessions can interrupt other audio, while playback commands belong to the app playing the media. |

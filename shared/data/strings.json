@@ -18,8 +18,12 @@
   "aboutVerifyingUpdate": {"ar": "جارٍ التحقّق من التحديث…", "en": "Verifying update…"},
   "aboutChangelog": {"ar": "سجل التغييرات", "en": "Changelog"},
   "aboutReleaseNotes": {
-    "ar": "• افتح تبويب التلفاز على هاتفك لإقران تلفاز أو إعداده. اضغط على بطاقة تلفاز مقترن للتحكم به.\n• على تلفاز أندرويد، يمتد إطار المحراب الرفيع إلى أسفل الشاشة أثناء الأذان، وتبقى الصورة ظاهرة حوله. للنص العربي مساحة أوسع داخل المحراب.\n• على هواتف أندرويد، تُحدَّث حلقة أداة العد التنازلي بوتيرة أقل في الخلفية، ويستمر العد كل ثانية.",
-    "en": "• Open the TV tab on your phone to pair or set up a TV. Tap a paired TV’s tile to control it.\n• On Android TV, the Mihrab adhan has a thin frame that reaches the bottom of the screen and keeps the picture visible around it. Arabic text has more room inside the arch.\n• On Android phones, the Countdown circle redraws the ring less often in the background. The countdown still ticks every second."
+    "ar": "• على هواتف وتلفازات أندرويد، يمكنك تفعيل الإيقاف المؤقت للوسائط الأخرى عند بدء الأذان إذا كان المشغّل يدعم أمر الإيقاف المؤقت.\n• استمع إلى تسجيلات الأذان المخصّصة أو احذفها مباشرةً من قائمة اختيار الصوت على هاتفك.",
+    "en": "• On Android phones and TVs, enable Pause other media for Adhan to pause compatible players when a scheduled Adhan starts.\n• Listen to or remove custom Adhan recordings directly in the phone voice picker."
+  },
+  "pauseMediaForAdhan": {
+    "ar": "إيقاف الوسائط الأخرى مؤقتًا عند الأذان",
+    "en": "Pause other media for Adhan"
   },
   "aboutInstallUpdateFailed": {"ar": "تعذر تنزيل التحديث أو تثبيته. حاول مرة أخرى.", "en": "Couldn’t download or install the update. Try again."},
   "ref": {

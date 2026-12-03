@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Android phone and Android TV can send Pause to the current media player when a scheduled Adhan starts. Enable it in prayer alert settings.
+- Listen to and remove custom Adhan recordings directly in the phone voice picker.
+
 - Android's Countdown circle redraws its ring less often in the background. The countdown still ticks each second and refreshes for the next prayer.
 - The phone's TV tab puts Pair a TV and Set up my TV side by side at the top and shows each paired device as a tile. App language is in Settings.
 - The Android TV Mihrab adhan uses a transparent background and a bottom-aligned outline with more room for Arabic text.

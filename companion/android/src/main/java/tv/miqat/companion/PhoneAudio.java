@@ -156,6 +156,38 @@ final class PhoneAudio {
         }
     }
 
+    static void remove(Context c, String hash) throws Exception {
+        synchronized (PhoneStore.LOCK) {
+            Map<String, String> names = PhoneAudioLibrary.read(c);
+            if (names.remove(hash) == null) throw new IOException("Unknown recording");
+            PhoneStore current = PhoneStore.read(c);
+            Map<String, String> edits = new LinkedHashMap<>();
+            for (String id : current.data.defaults.keySet()) {
+                if (!id.equals("reminders.voice") && !(id.startsWith("call.") && id.endsWith(".voice"))) continue;
+                String reference = "audio.custom." + slot(id);
+                if (!current.value(reference).equals(hash)) continue;
+                edits.put(reference, "");
+                if (current.value(id).equals("custom")) edits.put(id, current.data.defaults.get(id));
+            }
+            if (!edits.isEmpty()) current.changed(edits).save(c);
+            try {
+                Files.deleteIfExists(new File(directory(c), hash + ".audio").toPath());
+            } catch (IOException deletion) {
+                if (!edits.isEmpty()) {
+                    try { current.save(c); }
+                    catch (Exception restore) { deletion.addSuppressed(restore); }
+                }
+                throw deletion;
+            }
+            try {
+                PhoneAudioLibrary.write(c, names);
+            } catch (Exception metadata) {
+                // The reader skips entries whose recordings are already gone.
+                android.util.Log.w("MiqatAudio", "Could not compact recording names after removal", metadata);
+            }
+        }
+    }
+
     static void cleanup(Context c) throws Exception {
         synchronized (PhoneStore.LOCK) {
             PhoneStore settings = PhoneStore.read(c);

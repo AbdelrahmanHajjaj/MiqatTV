@@ -16,6 +16,8 @@ import android.widget.TextView;
 
 import java.util.Date;
 
+import tv.miqat.audio.MediaPause;
+
 /**
  * The call to prayer (design/Home.dc.html, mode "now"): over whatever was on, the arch, حي على الصلاة, the prayer
  * and its time, and the adhan, which starts by itself (Settings → Adhan). The focused button stops or plays it
@@ -24,6 +26,8 @@ import java.util.Date;
  * its own task, so closing returns to the app that was playing.
  */
 public class NowActivity extends Screen {
+
+    static final String SCHEDULED_CALL = "scheduledCall";
 
     /** A muted TV (or one at 0) still calls the adhan, at this volume on the TV's own 0–100 scale. */
     private static final int MUTED_VOLUME = 13;
@@ -85,7 +89,7 @@ public class NowActivity extends Screen {
         playLabel = (TextView) playButton.getChildAt(0);
         playButton.setOnClickListener(v -> {
             if (player != null) stopAdhan();
-            else startAdhan();
+            else startAdhan(false);
             // "When the adhan ends": stopped by hand it ends now, so the silent close takes over; played again,
             // its end closes the screen.
             if (Prefs.callCloseMinutes(this) == 0) scheduleClose();
@@ -118,7 +122,8 @@ public class NowActivity extends Screen {
         // visible before starting audio or its close countdown, rather than playing behind the dream.
         if (hasFocus && !started) {
             started = true;
-            if (companionPreview() || Prefs.adhan(this)) startAdhan();
+            boolean preview = companionPreview();
+            if (preview || Prefs.adhan(this)) startAdhan(!preview && getIntent().getBooleanExtra(SCHEDULED_CALL, false));
             scheduleClose();
         }
     }
@@ -153,21 +158,28 @@ public class NowActivity extends Screen {
 
     // ---------------------------------------------------------------- adhan
 
-    private void startAdhan() {
+    private void startAdhan(boolean scheduled) {
         stopAdhan();
         AudioManager am = getSystemService(AudioManager.class);
-        // Takes the sound from the video underneath, which pauses or ducks until the call is closed.
-        focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-            .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
-            .build();
-        if (am != null) {
-            am.requestAudioFocus(focus);
+        player = Adhans.playSelected(this, prayer == PrayerDay.FAJR, () -> {
+            // A custom recording can fall back to the bundled one after requesting focus.
+            if (am == null || focus != null) return;
+            boolean pauseMedia = scheduled && Prefs.pauseMediaForAdhan(this) && Prefs.adhanVolume(this) > 0
+                && MediaPause.isPlaying(am);
+            focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
+                .build();
+            boolean focusGranted = am.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
             unmuteForAdhan(am);
+            if (pauseMedia && focusGranted) MediaPause.request(am);
+        });
+        if (player == null) {
+            stopAdhan();
+            return;
         }
-        player = Adhans.playSelected(this, prayer == PrayerDay.FAJR);
         // The dream must not restart while the adhan is playing; Android releases this with the window.
-        if (player != null) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (player != null) player.setOnCompletionListener(mp -> {
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        player.setOnCompletionListener(mp -> {
             stopAdhan();
             if (companionPreview() || Prefs.callCloseMinutes(this) == 0) finish();
         });

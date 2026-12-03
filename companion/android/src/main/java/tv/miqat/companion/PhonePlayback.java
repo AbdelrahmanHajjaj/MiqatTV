@@ -8,6 +8,7 @@ import android.media.session.*;
 import android.os.*;
 
 import java.util.*;
+import tv.miqat.audio.MediaPause;
 
 /**
  * A foreground service only during a selected local adhan session, including user pause. Never
@@ -35,6 +36,7 @@ public final class PhonePlayback extends Service {
         }
     };
     private boolean preview, started, paused, defaultAudio, lengthPreview, testing;
+    private boolean mediaWasPlaying;
     private String eventId = "", customHash = "", recordingName = "";
     private android.graphics.Bitmap artwork;
     private int generation, prayerIndex = -1, previewPercent = 100, previewCapSeconds;
@@ -218,8 +220,13 @@ public final class PhonePlayback extends Service {
                     android.util.Log.w("Miqat", "Recording label unavailable", unavailable);
                 }
             }
-            startSession(settings);
-            preparePlayer(settings, prayer, voice, token);
+            artwork = new PhoneMediaArtwork(this, settings).cover();
+            outputAttributes = attributes(settings);
+            // Keep Adhan's session out of Android's media-key routing until Pause is sent.
+            if (preview || testing || !settings.value("reminders.pause-media").equals("true"))
+                startSession(settings);
+            startForeground(NOTIFICATION, notification(settings));
+            preparePlayer(prayer, voice, token);
         } catch (Exception error) {
             failed();
         }
@@ -228,6 +235,7 @@ public final class PhonePlayback extends Service {
 
     private void startSession(PhoneStore settings) throws Exception {
         media = new MediaSession(this, "Miqat adhan");
+        media.setPlaybackToLocal(outputAttributes);
         media.setCallback(
                 new MediaSession.Callback() {
                     @Override
@@ -252,7 +260,6 @@ public final class PhonePlayback extends Service {
                 });
         updateMediaState(0);
         media.setActive(true);
-        artwork = new PhoneMediaArtwork(this, settings).cover();
         media.setMetadata(
                 new MediaMetadata.Builder()
                         .putString(MediaMetadata.METADATA_KEY_TITLE, title(settings))
@@ -262,7 +269,6 @@ public final class PhonePlayback extends Service {
                         .putString(MediaMetadata.METADATA_KEY_ALBUM, "Miqat")
                         .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork)
                         .build());
-        startForeground(NOTIFICATION, notification(settings));
     }
 
     private PendingIntent command(String action, int code) {
@@ -296,7 +302,9 @@ public final class PhonePlayback extends Service {
                 screen
                         ? PhoneAdhanScreen.pending(this, eventId, prayerIndex)
                         : PhoneAlarms.open(this);
-        Bundle sessionExtras=new Bundle();sessionExtras.putParcelable(Notification.EXTRA_MEDIA_SESSION,media.getSessionToken());
+        Bundle sessionExtras = new Bundle();
+        if (media != null)
+            sessionExtras.putParcelable(Notification.EXTRA_MEDIA_SESSION, media.getSessionToken());
         android.widget.RemoteViews expanded = new android.widget.RemoteViews(getPackageName(), R.layout.adhan_notification);
         expanded.setInt(R.id.adhan_notice_content, "setLayoutDirection",
                 PhoneAlarms.arabic(this) ? android.view.View.LAYOUT_DIRECTION_RTL : android.view.View.LAYOUT_DIRECTION_LTR);
@@ -425,13 +433,9 @@ public final class PhonePlayback extends Service {
                 .build();
     }
 
-    private void preparePlayer(
-            PhoneStore settings, int prayer, String voice, int token)
-            throws Exception {
-        AudioAttributes attributes = attributes(settings);
-        outputAttributes = attributes;
+    private void preparePlayer(int prayer, String voice, int token) throws Exception {
+        AudioAttributes attributes = outputAttributes;
         volume = new PhoneVolume(this,attributes);
-        media.setPlaybackToLocal(attributes);
         audio = getSystemService(AudioManager.class);
         focus =
                 new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
@@ -454,6 +458,8 @@ public final class PhonePlayback extends Service {
                         file.getFileDescriptor(), file.getStartOffset(), file.getLength());
             }
         PhoneRadio.pauseForAdhan();
+        // The previous player may pause when we request focus, so sample it first.
+        mediaWasPlaying = media == null && MediaPause.isPlaying(audio);
         if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
             throw new IllegalStateException("Audio focus unavailable");
         player.setVolume(0,0);
@@ -488,8 +494,12 @@ public final class PhonePlayback extends Service {
                 return;
             }
             handler.removeCallbacksAndMessages(null);
-            volume.apply(ready,settings.audioVolume(defaultAudio ? -1 : prayer));
+            int volumePercent = settings.audioVolume(defaultAudio ? -1 : prayer);
+            volume.apply(ready, volumePercent);
+            if (mediaWasPlaying && volumePercent > 0 && settings.value("reminders.pause-media").equals("true"))
+                MediaPause.request(audio);
             ready.start();
+            if (media == null) startSession(settings);
             started = true;
             paused = false;
             playedMs = 0;
@@ -533,6 +543,7 @@ public final class PhonePlayback extends Service {
         started = false;
         paused = false;
         playedMs = 0;
+        mediaWasPlaying = false;
         artwork = null;
         recordingName = "";
         if (player != null) {

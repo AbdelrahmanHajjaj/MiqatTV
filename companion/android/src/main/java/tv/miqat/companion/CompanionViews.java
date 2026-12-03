@@ -110,25 +110,22 @@ final class CompanionViews {
             @Override
             public View getView(int position, View recycled, ViewGroup parent) {
                 TextView view = (TextView) super.getView(position, recycled, parent);
-                view.setTextColor(a.ink);
-                view.setTypeface(a.regular);
-                view.setTextSize(16);
-                view.setTextDirection(a.ar ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
-                if (view instanceof CheckedTextView)
-                    ((CheckedTextView) view)
-                            .setCheckMarkTintList(
-                                    new ColorStateList(
-                                            new int[][] {
-                                                new int[] {android.R.attr.state_checked},
-                                                new int[] {}
-                                            },
-                                            new int[] {a.accent, a.muted}));
-                view.setMinHeight(dp(52));
-                view.setLayoutDirection(
-                        a.ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+                styleChoice(view);
                 return view;
             }
         };
+    }
+
+    void styleChoice(TextView view) {
+        view.setTextColor(a.ink);
+        view.setTypeface(a.regular);
+        view.setTextSize(16);
+        view.setTextDirection(a.ar ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
+        if (view instanceof CheckedTextView)
+            ((CheckedTextView) view).setCheckMarkTintList(new ColorStateList(
+                    new int[][] {{android.R.attr.state_checked}, {}}, new int[] {a.accent, a.muted}));
+        view.setMinHeight(dp(52));
+        view.setLayoutDirection(a.ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
     }
 
     int dp(float value) {

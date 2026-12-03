@@ -67,12 +67,17 @@ time. Weekday overrides change sound and vibration for that prayer. Disabled
 prayers and excluded weekdays stay off when reminders cross midnight. If you
 have a quiet-hours rule from an older version, it still takes precedence.
 
+**Pause other media for Adhan** asks Android’s current media player to pause
+when a scheduled Adhan starts. It starts off. The player must accept Android’s
+Pause command.
+
 ## Voices, level and length
 
 Choose a built-in voice or use **Choose audio from device** to import and name a
 recording. Files must play on Android and be at most 20 MB and 10 minutes. Use
-**Listen** to hear the whole recording, and **Apply** to save the voice. Fajr
-has its own default. You can reuse or delete recordings in the private library.
+the **Listen** icon beside a voice to hear the whole recording and **Apply** to
+save the selection. **Remove** deletes Miqat’s copy of an imported recording
+and restores the default voice for prayers using it. Fajr has its own default.
 A failed import keeps the old selection.
 
 **Adhan volume** sets a percentage of the Android media stream's maximum.
@@ -142,7 +147,8 @@ remove and add the widget again.
 
 The countdown ticks each second. While the phone is awake, Miqat schedules
 ring redraws every ten minutes and refreshes the widget at the next prayer.
-Android can delay background updates while idle.
+Android can delay background updates while idle. On Android 15 and later, open
+Miqat again after using **Force stop** to resume widget updates.
 
 ## Appearance
 

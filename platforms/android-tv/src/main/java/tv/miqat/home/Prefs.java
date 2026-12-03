@@ -223,6 +223,12 @@ final class Prefs {
         of(c).edit().putBoolean("adhan", on).apply();
     }
 
+    static final String ADHAN_PAUSE_MEDIA = "adhan_pause_media";
+
+    static boolean pauseMediaForAdhan(Context c) {
+        return of(c).getBoolean(ADHAN_PAUSE_MEDIA, false);
+    }
+
     static final String ADHAN_VOLUME = "adhan_volume";
 
     static int adhanVolume(Context c) {

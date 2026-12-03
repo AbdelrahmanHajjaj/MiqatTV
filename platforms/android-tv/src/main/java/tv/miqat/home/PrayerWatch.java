@@ -79,7 +79,7 @@ final class PrayerWatch {
             if (!key.equals(called) && !MiqatDream.running) {
                 called = key;
                 Prefs.of(service).edit().putString("called", key).apply();
-                openCall(call, day.times[call]);
+                openCall(call, day.times[call], true);
             }
             return;
         }
@@ -105,13 +105,14 @@ final class PrayerWatch {
         }
     }
 
-    void openCall(int prayer, Date time) {
+    private void openCall(int prayer, Date time, boolean scheduled) {
         RemoteKeys.hideDock();
         hideBanner();
         wakeScreen();
         Intent i = new Intent(service, NowActivity.class)
             .putExtra("prayer", prayer)
             .putExtra("time", time.getTime())
+            .putExtra(NowActivity.SCHEDULED_CALL, scheduled)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             service.startActivity(i);
@@ -251,7 +252,7 @@ final class PrayerWatch {
             if ("dock".equals(kind)) { RemoteKeys.toggleDock(); }
             else if ("inputs".equals(kind)) { RemoteKeys.showInputs(); }
             else if ("call".equals(kind)) {
-                openCall(day.nextIndex, day.nextTime);
+                openCall(day.nextIndex, day.nextTime, false);
             } else if ("announce".equals(kind)) {
                 Announce.now(service, day.nextIndex, day.friday);
             } else {

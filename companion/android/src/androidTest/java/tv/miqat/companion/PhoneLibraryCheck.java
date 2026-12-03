@@ -162,7 +162,7 @@ final class PhoneLibraryCheck {
     private static void visibleLabel(Instrumentation test, MainActivity a, String expected) throws Exception {
         LiveUiCheck.untilUi(test, () -> {
             if (list(a).getChildCount() == 0) return false;
-            TextView label = (TextView) list(a).getChildAt(0);
+            TextView label = list(a).getChildAt(0).findViewById(android.R.id.text1);
             android.graphics.Rect bounds = new android.graphics.Rect();
             return label.getText().toString().equals(expected)
                             && label.getWidth() > 0 && label.getGlobalVisibleRect(bounds)
