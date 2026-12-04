@@ -16,6 +16,21 @@ class PhonePrayerRulesTest {
         }
     }
 
+    @Test fun noticeChannelsFollowModeVibrationAndKind() {
+        assertEquals("phone-prayers", PhonePrayerRules.noticeChannel(1, vibrate = false, reminder = false))
+        assertEquals("phone-prayers", PhonePrayerRules.noticeChannel(2, vibrate = false, reminder = false))
+        assertEquals("phone-prayers-vibrate", PhonePrayerRules.noticeChannel(1, vibrate = true, reminder = false))
+        assertEquals("phone-reminders", PhonePrayerRules.noticeChannel(2, vibrate = false, reminder = true))
+        assertEquals("phone-reminders-vibrate", PhonePrayerRules.noticeChannel(1, vibrate = true, reminder = true))
+        for (reminder in listOf(false, true)) {
+            assertEquals("phone-vibration", PhonePrayerRules.noticeChannel(3, vibrate = false, reminder = reminder))
+            assertEquals("phone-vibration", PhonePrayerRules.noticeChannel(4, vibrate = true, reminder = reminder))
+            assertEquals("phone-silent", PhonePrayerRules.noticeChannel(4, vibrate = false, reminder = reminder))
+        }
+        assertFailsWith<IllegalArgumentException> { PhonePrayerRules.noticeChannel(0, vibrate = false, reminder = false) }
+        assertFailsWith<IllegalArgumentException> { PhonePrayerRules.noticeChannel(5, vibrate = false, reminder = false) }
+    }
+
     @Test fun volumeUsesTheStreamMaximumAndAvailableSteps() {
         assertEquals(11,PhonePrayerRules.volumeIndex(70,15))
         assertEquals(5,PhonePrayerRules.volumeIndex(70,7))

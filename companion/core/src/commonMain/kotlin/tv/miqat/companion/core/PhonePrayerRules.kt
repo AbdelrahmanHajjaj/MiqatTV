@@ -8,12 +8,28 @@ import tv.miqat.core.ReminderEvent
 /** Phone policy only; shells supply astronomy, civil days, clocks and durable claims. */
 object PhonePrayerRules {
     const val LATE_WINDOW_MS = 120000.0
+    const val ALERTS_CHANNEL = "phone-prayers"
+    const val REMINDERS_CHANNEL = "phone-reminders"
+    const val ALERTS_VIBRATION_CHANNEL = "phone-prayers-vibrate"
+    const val REMINDERS_VIBRATION_CHANNEL = "phone-reminders-vibrate"
+    const val VIBRATION_CHANNEL = "phone-vibration"
+    const val SILENT_CHANNEL = "phone-silent"
     private val decimalCoordinate = Regex("[+-]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 
     fun parseCoordinate(value: String): Double? {
         val text = DisplayText.digits(value.trim(), eastern = false).replace('٫', '.').replace('−', '-')
         if (!decimalCoordinate.matches(text)) return null
         return text.toDoubleOrNull()?.takeIf { it.isFinite() }
+    }
+
+    fun noticeChannel(mode: Int, vibrate: Boolean, reminder: Boolean): String {
+        require(mode in 1..4)
+        return when {
+            mode == 3 || mode == 4 && vibrate -> VIBRATION_CHANNEL
+            mode == 4 -> SILENT_CHANNEL
+            reminder -> if (vibrate) REMINDERS_VIBRATION_CHANNEL else REMINDERS_CHANNEL
+            else -> if (vibrate) ALERTS_VIBRATION_CHANNEL else ALERTS_CHANNEL
+        }
     }
 
     fun volumeIndex(percent: Int, maximum: Int): Int {

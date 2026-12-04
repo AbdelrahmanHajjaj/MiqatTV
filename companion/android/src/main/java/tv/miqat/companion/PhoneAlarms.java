@@ -17,15 +17,15 @@ import java.util.*;
 final class PhoneAlarms {
     static final String FIRE = "tv.miqat.companion.PRAYER_ALARM",
             REFRESH = "tv.miqat.companion.REFRESH_ALARMS";
-    static final String ALERTS = "phone-prayers",
-            REMINDERS = "phone-reminders",
+    static final String ALERTS = PhonePrayerRules.ALERTS_CHANNEL,
+            REMINDERS = PhonePrayerRules.REMINDERS_CHANNEL,
             FASTING = "phone-fasting",
             PLAYBACK = "phone-adhan",
             SCREEN = "phone-adhan-screen",
-            SILENT = "phone-silent",
-            VIBRATION = "phone-vibration",
-            ALERTS_VIBRATION = "phone-prayers-vibrate",
-            REMINDERS_VIBRATION = "phone-reminders-vibrate";
+            SILENT = PhonePrayerRules.SILENT_CHANNEL,
+            VIBRATION = PhonePrayerRules.VIBRATION_CHANNEL,
+            ALERTS_VIBRATION = PhonePrayerRules.ALERTS_VIBRATION_CHANNEL,
+            REMINDERS_VIBRATION = PhonePrayerRules.REMINDERS_VIBRATION_CHANNEL;
     private static final int EVENT = 41701, MAINTENANCE = 41702;
 
     private static AlarmManager manager(Context c) {
@@ -135,18 +135,12 @@ final class PhoneAlarms {
                 && channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
     }
 
-    private static String noticeChannel(int mode, boolean vibrate, boolean reminder) {
-        if (mode == 3 || mode == 4 && vibrate) return VIBRATION;
-        if (mode == 4) return SILENT;
-        return reminder ? vibrate ? REMINDERS_VIBRATION : REMINDERS
-                : vibrate ? ALERTS_VIBRATION : ALERTS;
-    }
 
     private static void requiredMode(Set<String> channels, PhoneStore settings, int prayer, int mode, boolean vibrate) {
         if (mode == 0) return;
-        channels.add(mode == 2 ? playbackChannelFor(settings) : noticeChannel(mode, vibrate, false));
+        channels.add(mode == 2 ? playbackChannelFor(settings) : PhonePrayerRules.INSTANCE.noticeChannel(mode, vibrate, false));
         if (settings.before[prayer] > 0 || settings.after[prayer] > 0)
-            channels.add(noticeChannel(mode, vibrate, true));
+            channels.add(PhonePrayerRules.INSTANCE.noticeChannel(mode, vibrate, true));
     }
 
     static Set<String> requiredChannels(PhoneStore settings) {
@@ -354,7 +348,7 @@ final class PhoneAlarms {
             if (!settings.enabled || !settings.locationReady) return;
             int mode = settings.eventMode(event);
             if (mode == 0) return;
-            String channel = noticeChannel(mode, settings.eventVibrate(event), !event.getKind().equals("call"));
+            String channel = PhonePrayerRules.INSTANCE.noticeChannel(mode, settings.eventVibrate(event), !event.getKind().equals("call"));
             if (!channel(c, channel)) return;
             String name = settings.prayerName(event.getPrayer(), event.getPrayerTime(), arabic(c));
             String key =
