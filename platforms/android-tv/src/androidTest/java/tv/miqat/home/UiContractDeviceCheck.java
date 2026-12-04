@@ -151,6 +151,7 @@ final class UiContractDeviceCheck {
                 checkAbout(test, active[0]);
                 bound.add("about.check-updates");
                 bound.add("about.changelog");
+                bound.add("about.credits");
                 key(test, active[0], KeyEvent.KEYCODE_BACK);
                 // Rebuild Appearance with a valid imported-theme prerequisite, then visit all position modes.
                 check(prefs.edit().remove("appearance_preset").putString("theme_json", "{\"version\":1}").putString("theme", "mihrab")
@@ -295,6 +296,7 @@ final class UiContractDeviceCheck {
                 check(opened.root.findViewWithTag("about.github") != null, "About shows the GitHub feedback QR");
                 check(opened.root.findViewWithTag("about.check-updates").isFocusable(), "Sideloaded TV has a manual update check");
                 check(opened.root.findViewWithTag("about.changelog").isFocusable(), "TV About offers a changelog");
+                check(opened.root.findViewWithTag("about.credits").isFocusable(), "TV About offers credits");
                 check(!opened.root.findViewWithTag("about.email").isEnabled(), "Email feedback must be disabled");
             });
         } finally {

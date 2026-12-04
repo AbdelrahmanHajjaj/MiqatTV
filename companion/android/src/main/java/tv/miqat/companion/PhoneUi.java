@@ -296,6 +296,10 @@ final class PhoneUi {
         a.views.button(a.body, changelog, () -> updateDialog = ReleaseNotes.show(
                 a.views.dialog(), a.ar, changelog, a.t("aboutReleaseNotes"), a.t("back")))
                 .setTag("phone.about.changelog");
+        String credits = a.t(data.actionLabel("about.credits"));
+        a.views.button(a.body, credits, () -> updateDialog = ReleaseNotes.show(
+                a.views.dialog(), a.ar, credits, a.t("aboutCreditsText"), a.t("back")))
+                .setTag("phone.about.credits");
         a.views.button(a.body, a.t(data.actionLabel("about.github")),
                 () -> openAboutLink(AboutMiqat.FEEDBACK_URL)).setTag("phone.about.github");
         Button email = a.views.button(a.body, a.t(data.actionLabel("about.email")), () -> {});

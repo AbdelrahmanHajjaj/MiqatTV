@@ -11,6 +11,7 @@
   "iosGaps": [
     {"id":"about.check-updates","state":"os-unsupported","reason":"The iPhone app is updated through its Apple distribution channel."},
     {"id":"about.changelog","state":"unimplemented","reason":"The iPhone About page has no bundled changelog viewer."},
+    {"id":"about.credits","state":"unimplemented","reason":"The iPhone About page has no credits viewer."},
     {"id":"reminders.pause-media","state":"os-unsupported","reason":"iOS audio sessions can interrupt other audio, while playback commands belong to the app playing the media."}
   ],
   "androidGaps": [
@@ -20,6 +21,7 @@
     {"id":"device.about","section":"about"},
     {"id":"about.check-updates","section":"about"},
     {"id":"about.changelog","section":"about"},
+    {"id":"about.credits","section":"about"},
     {"id":"reminders.per-prayer","state":"unimplemented","reason":"The phone lists all prayer alert types directly in Settings. It has no separate TV Adhan switches shortcut."},
     {"id":"tests.open","state":"unimplemented","reason":"The phone renders its real scheduled alert tests directly in Settings. It has no separate TV preview menu."},
     {"id":"tests.cancel","section":"audio"},

@@ -54,6 +54,11 @@ public final class AboutActivity extends Screen {
                 t.aboutChangelog(), t.aboutReleaseNotes(), t.back()));
         notes.setTag("about.changelog");
         placeTile(notes, start + (sideloaded ? 696 / scale : 0), 795, 490 / scale, 76);
+        UiContract.INSTANCE.bind("about.credits", "action");
+        FocusTile credits = action(t.aboutCredits(), () -> ReleaseNotes.show(new AlertDialog.Builder(this), rtl,
+                t.aboutCredits(), t.aboutCreditsText(), t.back()));
+        credits.setTag("about.credits");
+        placeTile(credits, start + (sideloaded ? 1212 / scale : 516 / scale), 795, 400 / scale, 76);
         FocusTile back = action(t.back(), this::finish);
         placeTile(back, start, 942, 280, 64);
         setContentView(root);
