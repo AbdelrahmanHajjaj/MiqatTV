@@ -114,9 +114,10 @@ TV speakers.
 Check Home from another app and after a reboot, HDMI/source selection, held
 volume keys, Bluetooth, voice, Wi-Fi, prayer alerts, radio and screensaver
 wake-up. Keep the stock launcher enabled until setup works. Then turn off
-debugging and confirm ADB can no longer connect. To update from the phone, turn
-debugging back on; revoking debugging authorisations means approving the phone
-again.
+debugging, revoke debugging authorisations, reboot and confirm ADB can no longer
+connect. To update from the phone later, turn debugging on and approve the phone
+again. If you keep the authorisation instead, that phone or PC can reconnect
+whenever debugging is on.
 
 ## Cleanup catalog
 

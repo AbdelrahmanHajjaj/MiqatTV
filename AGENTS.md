@@ -13,7 +13,8 @@ from one set of shared rules, data and design sources.
   the iPhone port.
 - `platforms/android-tv/`: Android TV launcher (Java Views). `platforms/webos/`: LG ES5 app and
   service, with its own [AGENTS.md](platforms/webos/AGENTS.md).
-- `installer/runtime/`: Android TV setup and recovery library used by Miqat Phone.
+- `installer/`: Android TV setup and recovery library used by Miqat Phone (sources in
+  `installer/src/main/`, Gradle module in `installer/runtime/`).
 - `site/`: bilingual website and interactive TV preview (Astro).
 - `tools/`, `tests/`: generators, CI and release tooling, and host regressions.
 - `docs/`: guides and references, indexed in [docs/README.md](docs/README.md).
@@ -57,17 +58,26 @@ node tools/catalogs.mjs --check
 node tools/catalogs.test.mjs
 node tools/validate-shared.test.mjs
 python3 -S -B -m unittest discover -s tests -p "test_ci.py" -v
+# Workflows, CI and release tooling
+go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+python3 -S -B -m unittest discover -s tests -p "test_release*.py" -v
+python3 -S -B -m unittest discover -s tests -p "test_delivery.py" -v
+python3 -S -B -m unittest discover -s tests -p "test_stable_promotion.py" -v
 # Shared core
 ./gradlew -p shared/core check jvmJar --no-daemon
 # Android TV and installer
 ./gradlew -p platforms/android-tv verifyApkSize lintDebug assembleDebugAndroidTest assembleRelease lintRelease --no-daemon
 python3 -S -B -m unittest discover -s tests -v
+python3 tools/check_apk_media.py platforms/android-tv/build/outputs/apk/debug/app-debug.apk
+python3 tools/check_apk_media.py platforms/android-tv/build/outputs/apk/release/app-release-unsigned.apk
 # Miqat Phone and companion
 node companion/generate.test.mjs
 node companion/qr.test.cjs
 node companion/android-shared/check.mjs
 ./gradlew -p companion/core check jvmJar --no-daemon
 ./gradlew :companion:assembleDebug :companion:lintDebug :companion:assembleDebugAndroidTest :companion:assembleRelease :companion:lintRelease --no-daemon
+python3 tools/check_apk_media.py companion/android/build/outputs/apk/debug/companion-debug.apk
+python3 tools/check_apk_media.py companion/android/build/outputs/apk/release/companion-release-unsigned.apk
 # LG webOS
 npm --prefix platforms/webos test
 npm --prefix platforms/webos run test:browser -- --smoke
