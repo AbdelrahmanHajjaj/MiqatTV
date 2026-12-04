@@ -1,11 +1,10 @@
 # Miqat signature background
 
-Original Miqat artwork generated with the built-in ImageGen tool on 18 November
-2026, using `icon.png` only as a color/shape reference. No existing logo, wordmark
-or sacred text was edited. The app uses a 1920×1080 JPEG, exported at quality 87
-from the generated 1672×941 source. No runtime generation, blur or animation.
-
-Asset: `../assets/backgrounds/miqat_signature.jpg`.
+Original Miqat artwork, generated with the built-in ImageGen tool using `icon.png`
+only as a colour and shape reference; no logo, wordmark or sacred text was edited.
+Canonical asset: `../assets/backgrounds/miqat_signature.jpg`, a 1920×1080
+quality-87 JPEG exported from the generated 1672×941 image. It is the default
+background.
 
 ## Generation prompt
 

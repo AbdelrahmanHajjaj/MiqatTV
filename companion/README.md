@@ -1,54 +1,50 @@
 # Miqat Phone and TV setup
 
-Use **Prayer** for the phone's own schedule, alerts and widgets. Open **TV**
-to install Miqat on a TV, pair it or use the remote. Each device keeps
-its own prayer settings. [Android phone guide](../docs/PHONE.md)
+**Prayer** holds the phone's own schedule, alerts and widgets. **TV** installs,
+pairs and controls Miqat on TVs. Phone and TV prayer settings are independent.
+[Android phone guide](../docs/PHONE.md) · [iPhone](ios/README.md)
 
 ## Install Miqat on a TV
 
-In **TV**, tap **Set up my TV** and choose your TV
-platform. Follow the preparation steps. Select **Production** for the stable
-release or **Staging** for a prerelease. Use **Advanced** to select a local APK
-or IPK. Miqat shows download and transfer progress.
+In **TV → Set up my TV**, choose the platform and follow the steps. Pick
+**Production** or **Staging**, or use **Advanced** for a local APK or IPK.
 
-Android uses ADB and offers optional cleanup and recovery. LG uses Developer
-Mode and asks you to approve the SSH identity. You can save the LG address and
-credentials for later use. After installation, pair the TV to enable everyday
-control. [Android setup and recovery](../docs/ANDROID-SETUP.md) · [LG setup](../docs/WEBOS.md)
+- Android TV uses ADB and offers optional cleanup and recovery. [Android setup](../docs/ANDROID-SETUP.md)
+- LG uses Developer Mode and asks you to approve the SSH identity. You can save
+  the address and credentials. [LG setup](../docs/WEBOS.md)
 
 ## Pair and control
 
 1. Connect the phone and TV to the same home network.
 2. On the TV, open **Paired phones → Pair phone**.
-3. On the phone, open **TV → Pair a TV** and scan the TV's QR code.
-4. Confirm the matching code with the TV remote.
+3. On the phone, open **TV → Pair a TV** and scan the QR code.
+4. Approve the matching code with the TV remote.
 
-Tap a paired TV's tile to change supported settings or use Home, inputs, radio and
-the 12-second Adhan test. Settings save as you change them and read the TV's
-latest values when you open them. Miqat checks for conflicting edits and keeps
-unrelated settings. Each phone has its own revocable credentials.
+Tap a paired TV to change supported settings or use Home, inputs, radio and the
+12-second Adhan test. Settings load the TV's current values, save as you change
+them and keep unrelated settings. Each phone has its own revocable credential.
 
-Open **⋮ → Forget TV** on the TV's tile to remove it from your phone. To revoke
-that phone's access, use **Paired phones** on the TV. Pair again when
-moving from the old app identity. [Pairing protocol](../docs/COMPANION-LAN.md)
+**⋮ → Forget TV** removes a TV from the phone. To revoke a phone, use **Paired
+phones** on the TV. [Pairing protocol](../docs/COMPANION-LAN.md)
 
 ## Update a paired TV
 
-Open a paired TV and choose **Check for updates**. Choose **Production** or
-**Staging**, then confirm the download and installation if a newer version is
-available. The phone uses the selected TV's saved installation connection.
-Android TV needs the phone's existing debugging authorization and LG needs an
-active Developer Mode session with remembered credentials. Android TV's
-wireless debugging may need to be turned back on after a restart.
+Open a paired TV, choose **Check for updates**, pick **Production** or
+**Staging** and confirm. The phone uses the TV's saved installation connection:
+Android TV needs the existing debugging authorization (wireless debugging may
+need re-enabling after a restart); LG needs an active Developer Mode session with
+saved credentials.
 
 ## Development
 
-`core/` contains portable settings and draft rules. `android/` owns the UI,
-camera and encrypted storage. `android-shared/` contains LAN and QR helpers.
-`generate.mjs` builds profiles and resources from the companion contract and
-shared sources. [Architecture](../docs/ARCHITECTURE.md) · [Companion history](../docs/COMPANION-WORK.md)
+- `core/`: portable settings and draft rules (Kotlin).
+- `android/`: phone UI, camera and encrypted storage.
+- `android-shared/`: LAN and QR code shared with Android TV.
+- `ios/`: iPhone app.
+- `generate.mjs`: builds profiles and resources from `contract.json` and shared sources.
 
-With JDK 17, Node 24 and Android SDK 34, run from the repository root:
+[Architecture](../docs/ARCHITECTURE.md). With JDK 17, Node 24 and Android SDK 34,
+from the repository root:
 
 ```sh
 node companion/generate.test.mjs
@@ -59,10 +55,9 @@ node companion/android-shared/check.mjs
 pwsh -File companion/export-apk.ps1
 ```
 
-The export replaces `state/builds/companion/Miqat-latest.apk` in the primary
-checkout.
+The export writes `state/builds/companion/Miqat-latest.apk` in the primary checkout.
 
-Run native suites on an owned emulator with
-`tv.miqat.companion.test/tv.miqat.companion.CompanionCheck` and the relevant
-`-e suite` option. Add `-e capture true` for native screenshots.
-[Native suite requirements](../docs/TESTING.md#miqat-phone-and-tv-companion-mode)
+Native suites run on an owned emulator with the runner
+`tv.miqat.companion.test/tv.miqat.companion.CompanionCheck` and `-e suite <name>`;
+add `-e capture true` for screenshots.
+[Suite requirements](../docs/TESTING.md#miqat-phone-and-tv-companion-mode)

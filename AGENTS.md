@@ -1,106 +1,110 @@
-# Miqat: agent instructions
+# Miqat
 
-Read [docs/WORK.md](docs/WORK.md) for approved scope and the next action. Keep it
-short; record essential validation in [docs/EVIDENCE.md](docs/EVIDENCE.md), with
-private logs, captures, device details and credentials under ignored state/.
+Prayer times and Adhan for Android phones, Android TV and LG webOS, in Arabic and English, built
+from one set of shared rules, data and design sources.
 
-Read [architecture](docs/ARCHITECTURE.md), [contributing](docs/CONTRIBUTING.md) and
-[testing](docs/TESTING.md) before substantial changes. Work sequentially within
-the approved scope. The standalone phone app and its TV companion mode both live
-in companion/ in this repository; keep phone prayer settings independent of TVs.
+## Layout
+- `shared/core/`: portable Kotlin rules and UI/input contracts, compiled for JVM and ES5.
+- `shared/data/`: canonical catalogs, bilingual strings, UI contracts and exact religious text.
+- `shared/design/`: tokens, themes, mihrab geometry, patterns, artwork, fonts and notices.
+- `shared/media/`: the approved, checksummed Adhan and announcement recordings.
+- `companion/android/`: Miqat Phone (Java Views): standalone prayers plus the optional TV tab.
+- `companion/core/`, `companion/android-shared/`, `companion/ios/`: phone rules, LAN/QR helpers and
+  the iPhone port.
+- `platforms/android-tv/`: Android TV launcher (Java Views). `platforms/webos/`: LG ES5 app and
+  service, with its own [AGENTS.md](platforms/webos/AGENTS.md).
+- `installer/`: Android TV setup and recovery library used by Miqat Phone (sources in
+  `installer/src/main/`, Gradle module in `installer/runtime/`).
+- `site/`: bilingual website and interactive TV preview (Astro).
+- `tools/`, `tests/`: generators, CI and release tooling, and host regressions.
+- `docs/`: guides and references, indexed in [docs/README.md](docs/README.md).
 
-## Structure
+## Rules
+- Edit canonical sources in `shared/` and regenerate consumers; never hand-edit generated Java, XML,
+  CSS, catalogs or `docs/UI-GAPS.md`. Run shared JS generators one at a time: core, preview and LG
+  builds write the same outputs.
+- Product policy goes in `shared/core` or `companion/core` with explicit inputs and results.
+  Shells own rendering, storage, scheduling, media, networking and OS APIs.
+- A shared control is defined once in `shared/data/ui-contract.json` with `shared: true`. Each shell
+  binds it or declares a gap with a reason. Phone defaults and placement live in
+  `shared/data/phone-ui-contract.json`. See [UI contract](docs/UI-CONTRACT.md).
+- Android stays Java Views. Shipped LG app and service code must run on WebKit 538.2 and
+  Node 0.10.25 (ES5).
+- Preserve Arabic and English, RTL and LTR, joined Arabic and exact religious text. Mirror
+  horizontal remote input once, at the shell boundary.
+- Runtime networking is limited to selected radio, manual prayer-time comparison, explicit update
+  checks, phone Qibla maps and the household-LAN companion protocol. No ads, analytics, accounts
+  or feeds.
+- Use `tv.miqat.*` identifiers. No legacy aliases.
+- Keep keys, signing material, `local.properties`, device state and unreviewed or original audio
+  out of Git; private material lives in ignored `state/`. Never replace release keys to fix a
+  signing failure ([Releasing](docs/RELEASING.md)). Ship the MIT and third-party notices.
+- Product copy is short: labels, useful status and required actions. Website copy follows
+  [site/README.md](site/README.md).
+- Update `CHANGELOG.md` for user-visible changes; the apps bundle it.
+- Audible, remote, power and physical-TV checks need a human watcher and a target the owner
+  selected. See [Testing](docs/TESTING.md).
 
-- shared/core/: pure Kotlin rules and semantic UI/input contracts, compiled for JVM and ES5.
-- shared/data/: canonical catalogs, bilingual strings and exact sacred text.
-- shared/design/: canonical tokens, geometry, themes, patterns, artwork and notices.
-- shared/media/: the approved, checksummed recordings packaged by Android and LG.
-- platforms/android-tv/: Java and Android Views; [Android notes](docs/ANDROID-INTEGRATION.md).
-- platforms/webos/: ES5 app and JS service; read its [AGENTS.md](platforms/webos/AGENTS.md).
-- installer/: Android TV setup and recovery library used by Miqat Phone.
-- companion/: standalone Android phone prayers and optional TV setup/control; see docs/PHONE.md and companion/README.md.
-- site/: bilingual product website, current screenshots, interactive TV preview and resource generators; device APIs are simulated.
-- docs/: setup, development, technical references and validation status.
+## Checks
+Required before delivery. Run from the repository root with JDK 17, Node 24, Python 3 and Android
+SDK 34 (on Windows use `gradlew.bat`, `npm.cmd`, `python`). Install dependencies once with
+`npm --prefix shared/core ci --ignore-scripts`, `npm --prefix site ci` and
+`npm --prefix platforms/webos ci`. Run the rows for the areas you changed; shared, tooling or
+workflow changes need all of them. CI selects the same set (`tools/ci.py`).
+```text
+# Every change
+git diff --check origin/main...
+node tools/catalogs.mjs --check
+node tools/catalogs.test.mjs
+node tools/validate-shared.test.mjs
+python3 -S -B -m unittest discover -s tests -p "test_ci.py" -v
+# Workflows, CI and release tooling
+go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+python3 -S -B -m unittest discover -s tests -p "test_release*.py" -v
+python3 -S -B -m unittest discover -s tests -p "test_delivery.py" -v
+python3 -S -B -m unittest discover -s tests -p "test_stable_promotion.py" -v
+# Shared core
+./gradlew -p shared/core check jvmJar --no-daemon
+# Android TV and installer
+./gradlew -p platforms/android-tv verifyApkSize lintDebug assembleDebugAndroidTest assembleRelease lintRelease --no-daemon
+python3 -S -B -m unittest discover -s tests -v
+python3 tools/check_apk_media.py platforms/android-tv/build/outputs/apk/debug/app-debug.apk
+python3 tools/check_apk_media.py platforms/android-tv/build/outputs/apk/release/app-release-unsigned.apk
+# Miqat Phone and companion
+node companion/generate.test.mjs
+node companion/qr.test.cjs
+node companion/android-shared/check.mjs
+./gradlew -p companion/core check jvmJar --no-daemon
+./gradlew :companion:assembleDebug :companion:lintDebug :companion:assembleDebugAndroidTest :companion:assembleRelease :companion:lintRelease --no-daemon
+python3 tools/check_apk_media.py companion/android/build/outputs/apk/debug/companion-debug.apk
+python3 tools/check_apk_media.py companion/android/build/outputs/apk/release/companion-release-unsigned.apk
+# LG webOS
+npm --prefix platforms/webos test
+npm --prefix platforms/webos run test:browser -- --smoke
+# Website and preview
+npm --prefix site run data:check
+npm --prefix site run tokens:check
+npm --prefix site test
+npm --prefix site run build
+npm --prefix site run test:browser -- --showcase-only
+# Media
+sha256sum --check shared/media/SHA256SUMS
+node tools/prepare-adhans.mjs --check
+```
 
-## Changes
+## Run and verify
+- Phone: install `companion/android/build/outputs/apk/debug/companion-debug.apk` on an emulator
+  (API 26+). Exercise first use, Home and countdown, the Hijri calendar, prayer alerts and a test
+  Adhan, Radio, Qibla, widgets and the TV tab, in English and Arabic.
+- Android TV: install `platforms/android-tv/build/outputs/apk/debug/app-debug.apk` on an Android TV
+  emulator and set it as Home. Exercise Home, All apps, Settings and the Adhan screen with D-pad
+  keys. Native suites are in [Android TV](docs/ANDROID-TV.md) and [Testing](docs/TESTING.md).
+- LG: `npm --prefix platforms/webos run test:browser` drives the built app in a mocked browser.
+- Website and TV preview: `npm --prefix site run dev`, then check both languages and a narrow
+  viewport.
+- Proof: screenshots and logs go in ignored `state/` or a scratch folder, never in Git unless they
+  are public screenshots in `docs/screenshots/`. Label each as browser, emulator or physical TV.
 
-- Keep product copy brief: labels, useful status and required setup actions.
-  Remove narration, redundant hints and obvious usage tutorials. Do not re-add
-  explanatory filler during later work. Avoid generic marketing slogans and
-  defensive hardware-verification disclaimers in product copy. Keep concrete
-  requirements in setup guides and test history in EVIDENCE.md.
-  Write the product website for first-time visitors: introduce what Miqat does,
-  connect features to everyday use and provide device-labelled downloads. Keep
-  release notes, catalog order, internal names and design/implementation choices
-  out of marketing copy. See the research and copy guide in site/README.md.
-
-- Use Miqat / ميقات and tv.miqat.* identifiers. Migration from the previous app
-  identity uses a fresh installation; do not add legacy aliases.
-- Put deterministic policy in core, with explicit inputs/results. Keep astronomy,
-  calendars, persistence, rendering, media, networking and OS APIs in shells.
-- Define shared UI controls/choices in shared/data/ui-contract.json with
-  `shared: true`. Set their visual component and the order of shared screen
-  controls in the base contract. Keep phone defaults, capability overrides and
-  existing phone-only controls in shared/data/phone-ui-contract.json. Put behavior in core.
-  Bind new shared controls on phone, Android TV and LG or declare a disabled
-  capability with a reason.
-  Reuse shared numeric/choice editors, save/cancel rules, focus and design tokens.
-  Declare missing shell capabilities; a catalog entry does not implement a UI.
-- Edit canonical sources and regenerate consumers. Check Android, LG and preview
-  when they consume a shared change. Run shared JS generators sequentially.
-- Preserve Arabic/English, RTL/LTR, joined Arabic and exact religious text.
-  Mirror horizontal physical input once at the shell boundary.
-- Keep runtime networking limited to selected radio, manual advisory prayer
-  comparison, explicit stable update checks, explicitly loaded phone Qibla maps
-  and the authorized foreground household-LAN companion protocol.
-  Phone location uses Android APIs with explicit
-  optional background consent. Installer ADB/SSH/downloads are separate.
-  No ads, analytics or feeds.
-- Keep keys, local device configuration, private state, outputs, unreviewed audio
-  and original recordings out of Git. Only the approved shared/media set is shipped. Retain MIT and third-party notices in distributed builds.
-- Preserve the primary checkout's private state/signing/ during cleanup; it holds
-  persistent release identities, not disposable build output. Never replace keys
-  to fix a signing failure. See docs/RELEASING.md for signing and recovery.
-- Keep the portable core independent of any SDK or renderer. Android stays Java
-  Views; LG app/service must run on WebKit 538.2 and Node 0.10.25.
-
-## Validation and delivery
-
-- Keep classes responsible for one coherent job. Split mixed rendering, device
-  transport and product policy at existing boundaries; avoid giant methods and
-  pass-through abstractions. Search callers before deleting or consolidating code.
-- Reuse canonical contracts and portable rules for features shared by phone/TV;
-  shells declare and implement their capabilities. Do not duplicate shared policy
-  or claim support from a catalog entry alone.
-- Tests must protect an observable feature, failure or edge case. Do not add
-  getter/constant/implementation-mirroring tests or blanket coverage targets.
-  Remove redundant tests only after identifying the behavior still protected.
-- Continue only the approved checklist. Update WORK.md and PHONE-WORK.md at a
-  milestone/compaction boundary; never label a partial journey complete or start
-  unrelated work after the handoff. Review touched code for dead paths,
-  duplication, swallowed failures and unnecessary abstractions before delivery.
-
-- Follow docs/TESTING.md for affected-consumer checks and focused regressions.
-  Check prose-only edits for links, paths and claims; they need no device tests.
-- Routine CI must not launch phone/TV emulators. Keep build, lint, portable/JVM,
-  browser, signing and package-integrity checks; native device suites are targeted
-  manual checks when requested, not automatic merge or release gates.
-- Browser mocks, emulators, live diagnostics and human TV acceptance are separate
-  evidence. Physical remote, picture/sound and power checks need a ready watcher.
-- Use a feature branch and the PR template. Review staged files for private data.
-  Preserve branch commits with a normal merge; never squash.
-  Use gh for PR operations. The owner pre-authorizes normal merges of approved
-  task PRs after all required checks pass, followed by syncing local main. Release
-  publication and physical-device deployment still need specific instruction.
-  After each confirmed merge to main, run `./tools/cleanup-merged.ps1 -Branch <head-branch>`
-  from the primary checkout as part of delivery. It verifies the tip against
-  origin/main, removes the clean managed worktree and local branch, and archives
-  its private state under ignored `state/worktree-archive/`. Report any skipped
-  cleanup. GitHub's head-branch deletion setting handles remote branches.
-- Update CHANGELOG.md for visible changes. Keep current support limits accurate.
-- Keep README, current guides and the bilingual website aligned with all shipped
-  products: standalone phone, TV companion mode, Android TV and LG. Public images
-  belong in docs/screenshots/ with provenance; use sanitized native/demo captures,
-  distinguish LG browser mocks from hardware and never publish pairing secrets.
-- Use Context7 for SDK/library/CLI behavior; prefer official documentation when
-  it lacks coverage. Ordinary refactoring and product logic need no lookup.
+## Delivery
+Global `deliver` skill. The owner approves releases, store uploads, website deployments and any
+operation on a physical device separately.

@@ -1,3 +1,3 @@
 # Android TV
 
-See the [guide](../../docs/ANDROID-TV.md) for sources, builds and validation.
+Builds, settings and device checks: [Android TV](../../docs/ANDROID-TV.md).

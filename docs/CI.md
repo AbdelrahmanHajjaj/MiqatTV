@@ -1,104 +1,92 @@
 # Validation and deployment
 
-| Action | Trigger | Outcome |
+| Workflow | Trigger | Outcome |
 | --- | --- | --- |
-| [Validate](../.github/workflows/validate.yml) | Pull request targeting `main` | Affected checks and the required merge status. |
-| [Build](../.github/workflows/build.yml) | Manual, **Development** or **Staging** | Installable Actions artifacts or a signed GitHub prerelease. |
-| [Device simulation](../.github/workflows/device-simulation.yml) | Manual on `main`, or called by Production | Android emulator and LG webOS browser-mock results for one Staging candidate. |
-| [Promote to Production](../.github/workflows/promote.yml) | Manual dispatch on `main` | Device simulation, byte-for-byte package promotion and deployment of the release website. |
-| [Publish website](../.github/workflows/publish-website.yml) | Manual dispatch on `main` | Rebuild and publish Pages with the existing stable downloads and update feed. |
+| [Validate](../.github/workflows/validate.yml) | Pull request to `main`; called by Build | Affected checks and the **Required checks** status. |
+| [Build](../.github/workflows/build.yml) | Manual: **development** (any branch) or **staging** (`main`) | Actions artifacts, or a signed GitHub prerelease. |
+| [Device simulation](../.github/workflows/device-simulation.yml) | Manual on `main`; called by Promote | Android emulator and LG browser-mock results for one Staging candidate. |
+| [Promote to Production](../.github/workflows/promote.yml) | Manual on `main` | Device simulation, byte-identical package promotion and release website deployment. |
+| [Publish website](../.github/workflows/publish-website.yml) | Manual on `main` | Rebuilds Pages with the existing stable downloads and update feed. |
+| [iOS development build](../.github/workflows/ios-development.yml) | Manual, or push to `feature/ios-app-port` | Unsigned iPhone builds, portable checks and optional simulator journeys. |
 
 **Development** has checkboxes for Android phone, Android TV, LG webOS and an
-optional [iPhone dev IPA](../companion/ios/README.md#installable-development-ipa).
-Leave only iPhone checked for an IPA-only build on `main`. **Staging** assembles
-the Android phone, Android TV and LG webOS set together.
+optional [iPhone dev IPA](../companion/ios/README.md#development-ipa)
+(on `main` only). **Staging** always builds the phone, Android TV and LG set.
+Nothing builds or deploys automatically on merge.
 
 ## PR gate
 
-The Validate run title identifies the PR and branch. Its **Summary** links
-the checked commit and lists the selected platform checks.
+**Select checks** runs on every PR: actionlint, CI/release/delivery regressions
+(`tests/test_ci.py`, `test_release*.py`, `test_delivery.py`,
+`test_stable_promotion.py`), `git diff --check` over the merge-base diff, and
+`tools/ci.py select`. When any platform job is selected it also checks canonical
+catalogs, shared validation and media hashes before builds can regenerate them.
 
-The `main` rules require a pull request, the GitHub Actions **Required checks**
-status, an up-to-date branch and resolved review conversations. Merge with a
-normal merge commit. There are no automatic builds or deployments on merge.
+`tools/ci.py` selects jobs from the changed paths:
 
-Select checks runs on every PR. It checks workflow syntax, selector/gate
-regressions and whitespace using the complete merge-base diff. **Required
-checks** accepts successful selected jobs and skipped unselected jobs. Missing
-selection, cancellation and unexpected skips fail the gate.
+- `docs/` (except below), `README.md`, `AGENTS.md`, `CONTRIBUTING.md`,
+  `CHANGELOG.md` and the PR template: gate only.
+- `docs/screenshots/*.png` and `site/`: Preview.
+- `LICENSE`, `docs/CLEANYOURTV-LICENSE.txt`, `docs/THIRD-PARTY.md`,
+  `docs/UI-GAPS.md` and shell `ui-gaps.json`/`ui-choice-gaps.json`: all jobs.
+- `platforms/android-tv/`: Android build. `platforms/webos/`: LG.
+- `installer/`: Android build and Miqat Phone.
+- `companion/android/`, `companion/core/`: Miqat Phone. Other `companion/`
+  paths also select Android, LG and Preview.
+- Anything else, including shared sources, tools and workflows: all jobs.
 
-- Ordinary documentation and the PR template select the gate alone. Product
-  screenshot PNGs select Preview. Packaged notices and generated
-  `docs/UI-GAPS.md` select all jobs.
-- Site paths select Preview. Android TV and LG paths select their own platform.
-  Installer changes select Android TV and Miqat Phone.
-- Changes confined to the phone app or its portable core select Miqat Phone.
-  Companion contracts, LAN, QR and generators also select their TV and preview
-  consumers.
-- Shared sources, tooling, workflow configuration and unknown paths select all
-  jobs. Changes spanning areas select their union.
+**Required checks** passes only when every selected job succeeded and every
+unselected job was skipped.
 
 | Job | Coverage |
 | --- | --- |
-| Select checks | Check selection and release regressions, canonical data/geometry and approved media hashes for selected builds. |
-| Core | Portable JVM/Java/JS and legacy ES5. |
-| Android build | Package size, packaged audio, debug and release build/lint, instrumentation compilation and host regressions. |
-| LG build and tests | ES5 app/service, volume, scheduling, HTTPS and LAN fixtures and full-audio IPK. PRs also run a focused browser smoke check. |
-| Preview | Data/token freshness, automated regressions, static build and bilingual website smoke check. |
-| Miqat Phone | Portable settings, QR/LAN host checks, debug and release build/lint, instrumentation compilation and packaged audio. |
+| Select checks | Selection, gate and release regressions; canonical data and media hashes. |
+| Core | Portable JVM/Java/JS and ES5. |
+| Android build | APK size, packaged audio, debug and release build/lint, instrumentation compilation, host regressions. |
+| LG build and tests | ES5 app/service tests, full-audio IPK; PRs add a browser smoke check. |
+| Preview | Data/token freshness, tests, static build, browser showcase check. |
+| Miqat Phone | Contract/QR/LAN checks, `companion/core`, debug and release build/lint, instrumentation compilation, packaged audio. |
 
-Build reuses the package checks on demand. Production builds and tests the
-website separately from the packaged Staging source. See
-[Releasing](RELEASING.md) for asset names, signing and retries.
+Exact commands per area are in [Testing](TESTING.md#required-automated-checks).
 
 ## Release evidence
 
-Device simulation and Production show the requested Staging tag in the run
-title. If the input is blank, the title says **Latest Staging** and the
-**Summary** links the exact release, source commit and originating Build run.
-Simulation job names identify their device or browser mock and Staging tag.
+Device simulation and Promote show the Staging tag in the run title (**Latest
+Staging** when blank); the **Summary** links the release, source commit and Build
+run.
 
-Device simulation boots isolated Android emulators. It installs and launches
-the signed Staging APKs first, then runs native instrumentation on debug APKs
-built from the same commit. LG runs the full browser suite against the app and
-service extracted from the verified IPK. These results describe emulated or
-mocked behavior. Physical device acceptance follows [Testing](TESTING.md).
-Development, Staging and ordinary PR jobs never boot emulators.
+Device simulation boots API 34 emulators, installs and launches the signed
+Staging APK, then runs native instrumentation from debug APKs built from the
+same commit ([tools/device-simulation.sh](../tools/device-simulation.sh)). LG
+runs the full browser suite against the app and service unpacked from the
+verified IPK. These are emulated or mocked results; physical acceptance follows
+[Testing](TESTING.md#device-acceptance). Validate and Build never boot emulators.
 
-| Production check | Release effect |
+| Production check | Effect |
 | --- | --- |
-| Candidate provenance, asset digests, Android signing and version checks, website verification | Required |
-| Signed launch, native phone and TV behavior, and LG browser behavior | Required |
-| Native diagnostic screenshots and Android simulation log upload | Advisory, with failures reported in the originating step |
+| Candidate provenance, asset digests, signing and versions, website verification | Required |
+| Signed launch, native phone and TV instrumentation, LG browser suite | Required |
+| Simulation diagnostics upload | Advisory |
 
-Android runner or ADB transport failures have up to three attempts with a new
-AVD and port each time. A completed instrumentation failure blocks promotion
-immediately. Earlier attempt logs stay separate and a recovered run reports a
-warning. The job summary records every attempt outcome.
+Android runner or ADB failures get up to three attempts, each on a fresh AVD and
+port. A completed instrumentation failure blocks immediately. A recovered run
+reports a warning, and the summary lists every attempt.
 
-GitHub jobs use separate workspaces, and generators stay sequential within each
-job. Actions are pinned to commits and checkout does not persist credentials.
-Release-writing permissions are limited to Staging and Production publication
-jobs. Only the Staging job receives the signing secrets. Pages privileges are
-limited to the Production deployment job.
+Actions are pinned to commits and checkout does not persist credentials. Only
+the Staging job receives signing secrets; release-writing and Pages permissions
+are limited to the publishing jobs.
 
 ## Website
 
 The [Miqat website](https://abdelrahmanhajjaj.github.io/MiqatTV/) publishes the
-Arabic and English product pages and the interactive TV preview from the
-Production candidate's source. Its packaged screenshots come from the same
-candidate. The build derives the download URLs and `/updates.json` from the
-Production tag and verified Android APK versions.
+Arabic and English product pages and the interactive TV preview. Promote builds
+it from the candidate's source and screenshots, derives the download URLs and
+`/updates.json` from the Production tag and verified APK versions, and deploys
+after publishing. A Pages retry reuses the artifact and checks that the release
+is still the latest.
 
-Pages uses GitHub Actions and the main-only `github-pages` environment. The
-Production run prepares the site before publication and deploys it afterwards.
-A Pages retry uses the same artifact and checks that its release is still the
-current Production version.
-
-For site-only changes, open [Publish website](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/workflows/publish-website.yml)
-and select **Run workflow** on `main`. The job uses the checked-in screenshots
-and confirms that the live update feed still points to the latest stable release
-and its download assets. It builds and tests both languages before deploying
-through the same Pages environment. Enable **Build and test only** for a dry run.
-If the release and feed differ, finish or retry the Production Pages deployment
-before publishing the website separately.
+For site-only changes, run [Publish website](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/workflows/publish-website.yml)
+on `main`. It requires the live update feed to match the latest stable release
+and its downloads, builds and tests both languages, then deploys. **Build and
+test only** is a dry run. If the feed and release differ, finish the Production
+Pages deployment first.

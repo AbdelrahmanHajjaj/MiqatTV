@@ -1,16 +1,11 @@
-## Change
+## What changed and why
 
-<!-- Problem, resulting behavior and affected modules/platforms. Include shared control IDs when relevant. -->
-<!-- For shared UI, link the base definition and list the real binding or disabled reason on each supported platform. -->
+<!-- Problem, resulting behavior and affected platforms. -->
 
-## Validation
+## Verified
 
-- CI run:
-- Local commands and results:
-- UI/device evidence, when affected:
+<!-- Commands and results from docs/TESTING.md, CI run, and UI/device evidence labelled as browser, emulator or physical device. -->
 
-<!-- Follow docs/TESTING.md. Shared changes need affected Android, LG and preview checks. Label browser, emulator and physical-TV captures. -->
+## Not verified
 
-## Installation notes
-
-<!-- Include setup, migration or signing changes when relevant. -->
+<!-- Skipped checks, unavailable hardware and remaining risk. -->

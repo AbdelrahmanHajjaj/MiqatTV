@@ -1,261 +1,118 @@
 # Cross-platform UI and input contract
 
-This specifies product behavior shared by native shells. Implementation status
-and priority live in [WORK.md](WORK.md); verification
-facts live in [EVIDENCE.md](EVIDENCE.md). The approved Android phone design is the common presentation and editing
-reference; platform renderers, OS APIs and saved preference keys remain separate.
+This specifies the controls and input behaviour shared by the phone, Android TV,
+LG and the browser preview. Shells keep their own renderers, OS APIs and saved
+preference keys. The phone design is the common presentation reference; visual
+values come from [shared design](DESIGN.md) and editing rules from the
+[core](CORE.md).
 
-Use [ui-contract.json](../shared/data/ui-contract.json) for new common controls,
-and mark them `shared: true`. Define the shared label, value kind, visual
-component, options or numeric bounds, and save behavior once. A choice can use
-segments, a list picker or a carousel. The default components for toggles,
-numbers and actions are switches, steppers and buttons. A disclosure opens
-inline content, and the room direction editor uses a compass. Use
-[shared design](DESIGN.md) for typography, colours, shapes and spacing, and
-[core rules](CORE.md) for interaction policy. Every shell must
-bind a shared control or declare why it is disabled. Android TV and LG use the
-existing [gap declarations](UI-GAPS.md). The [phone profile](../shared/data/phone-ui-contract.json)
-requires exactly one binding or disabled declaration per shared ID. A binding
-can specify local placement, default and migration version. Storage aliases
-preserve existing values. Disabled controls and individual choices carry a
-state and reason. Add a rendered check on each supported shell.
+## Defining controls
 
-The entire base catalog requires a binding or a reason on each platform. The
-phone uses native adapters for IANA time zones and private Adhan recordings.
-Its TV companion mode uses the target TV profile for controls that act on that
-TV. Standalone phone-only controls such as widget configuration live in the
-phone profile.
+Define a common control once in [ui-contract.json](../shared/data/ui-contract.json)
+with `shared: true`: ID, section, value kind, label reference, component, choices or
+numeric bounds, and save behaviour. Components are segments, a list picker or a
+carousel for choices; switches, steppers and buttons for toggles, numbers and
+actions; a disclosure for inline content; and a compass for the room bearing.
+The base contract also orders the shared Appearance rows.
 
-The Appearance editor uses the ordered contract rows. Presets comes first,
-Customize reveals Theme and Background, and Apply theme follows the last
-visible carousel. The phone also inherits the shared display size, clock,
-digits, language, calculation method, six prayer adjustments, Hijri correction,
-scheduled alerts, Adhan voice and volume, Radio and About definitions.
-The product website
-shows native phone/TV screenshots and a separate simulated TV preview. A static
-screenshot is presentation evidence, not proof of a working native binding.
-See [website source](../site/README.md) and [capture sources](screenshots/README.md).
+Every shell must bind each control or declare why it cannot:
 
-## Shared responsibilities
+- Android TV and LG declare gaps in their `ui-gaps.json` and `ui-choice-gaps.json`;
+  these generate the [gap report](UI-GAPS.md).
+- The [phone profile](../shared/data/phone-ui-contract.json) gives exactly one
+  binding or disabled declaration per shared ID, with its section, default,
+  storage ID and choice aliases, plus phone-only controls such as widgets.
+  Its TV companion mode uses the target TV's profile for controls that act on
+  that TV.
 
-| Contract | Shared definition | Platform binding and proof |
-| --- | --- | --- |
-| Screens/actions | Stable semantic IDs and action meaning | Bind an ID to the actual screen/control/handler; test activation and return target. |
-| Settings | ID, section, value kind, choices/bounds, save/cancel behavior and capability requirement | Bind the existing preference reader/writer and native editor; test rendered coverage and round trips. |
-| Input | Logical directions, initial/return focus, Home boundaries and modal ownership | Translate physical keys once, resolve shared targets to visible/enabled controls, then focus/activate native views. |
-| Capabilities | Explicit shell implementation and OS conditions | Declare implemented, unimplemented or OS-unsupported; hide/lock unimplemented controls while retaining the universal definition and gap report. |
-| Presentation | Canonical bilingual labels, tokens, exact religious text and accessible action names | Check text clipping, Arabic joining, RTL, focus visibility and actual TV picture/sound separately. |
+A gap is `unimplemented` or `os-unsupported`, with a reason; unimplemented controls
+are hidden or locked but stay in the report. A catalog entry does not implement a
+control, and sharing must never reset or rename a user's saved values. OS-owned
+features (Home role, global key interception, screensaver selection, panel-off
+audio, global overlays) need declared capabilities; app-local features that have
+not been ported are gaps, not OS limitations.
 
-The shared layer returns IDs/models/decisions and has no DOM, Android views,
-filesystem, network or device callbacks. It does not draw screens. Shells retain
-native layouts, media, scheduling and OS integration. Sharing rules must not reset
-or rename a user's settings, input, theme or startup choice.
+## Editing
 
-`prayer.online` is a manual, read-only comparison action. Its view identifies the
-date, location, method/school and reference source; shows all six civil-day times
-(today's Fajr even after Isha) and signed minute differences; and supports failure,
-retry and Back with return focus. Leaving or interrupting it cancels pending work.
-It never writes preferences or replaces calculated schedules/reminders. Shells
-which have not implemented it must declare a gap and hide the action.
-
-`display.size` is one global numeric control: 80–150 percent in steps of 10, default 100.
-The − / + editor stays in its settings row: Left/Right adjust and save immediately
-(RTL translated once). OK is not a required confirmation; Back returns to the sidebar
-and retains the last valid value.
-It scales app-owned text and controls together on every screen, including prayer
-bars, alerts and pickers. Video content stays unscaled. Bars retain their screen
-edge and fit the available width; larger sizes must keep controls and focus rings
-on screen in both languages. There are no separate font or prayer-bar size settings.
-`UiScale` owns the preference policy; rendering, fitting and persistence stay native.
-At sizes above 110%, shells reflow and scroll content rather than shrink its text.
-The Home mihrab narrows from its canonical width to a shared design minimum,
-reclaiming space for prayer times and app controls while preserving text sizes.
-The enlarged Home toolbar shares the header with clock/date metadata and stays
-clear of the mihrab. Labels may wrap within taller controls; their shared order
-and Up/Down return routes remain unchanged. Home prayer-row height/name/time
-typography comes from shared design tokens at every size; this does not alter the
-compact HDMI prayer bar.
+- Short choices are segmented inline; appearance catalogs use carousels; long
+  catalogs use list pickers. Declared missing options stay missing.
+- Standard numbers edit inline with − / +. Each valid step saves immediately; Back
+  keeps the value and returns focus to the originating row. Steps: display size
+  10%, Adhan volume and Home mihrab opacity 5%, Hijri, prayer offsets and lighting
+  1. The room bearing
+  (0–359°) uses its compass card with a 5° horizontal step; clockwise stays physical
+  Right in either language and an unset bearing stays unset until confirmed.
+- Appearance starts with Presets. Customize reveals Theme and Background carousels;
+  Apply theme saves the previewed pair and leaving discards an unapplied preview.
+  Other appearance and Home layout controls save immediately.
+- Prayer time offsets belong to Reminders & adhan on TVs and the preview, and to
+  Prayer alerts on the phone. They stay available when alerts are off.
+- `display.size` is one global control, 80–150% in steps of 10, default 100. It
+  scales app-owned text and controls on every screen, including prayer bars, alerts
+  and pickers; video is not scaled. Above 110% shells reflow and scroll rather than
+  shrink text, and controls and focus rings stay on screen in both languages.
+- Adhan volume is 0–100% in steps of 5 on every platform, saved immediately.
+- `prayer.online` is a manual, read-only comparison. It shows the date, location,
+  method/school and source, all six civil-day times with signed differences, and
+  supports failure, retry and Back. Leaving cancels pending work. It never writes
+  preferences or replaces calculated times.
 
 ## Settings sidebar
 
-Up/Down loads the focused sidebar section immediately, retaining focus in the
-sidebar. No OK press is required to preview its controls. The arrow toward the
-content enters the section (Right in LTR, Left in RTL). Focus alone never saves
-settings or launches an OS settings panel. Only explicit adjustments save.
+Up/Down loads the focused section immediately while focus stays in the sidebar.
+The arrow toward the content enters the section (Right in LTR, Left in RTL). Focus
+alone never saves settings or opens an OS panel.
 
 ## Home focus
 
-Directions below use logical start/end. A shell translates physical Left/Right
-according to RTL exactly once. Up/Down retain their meaning in either language.
-Prayer information and decorative artwork are not focus stops.
+Directions are logical start/end; shells translate physical Left/Right for RTL
+exactly once. Prayer information and artwork are not focus stops.
+`HomeNavigation` implements these rules.
 
-- The top controls are Today/Qibla, Inputs, Radio, Network/native settings and
-  launcher Settings, in that logical order.
-- Home starts at the first app when available, then a recent app, then All apps.
-- Within an app row, start/end move one visible enabled item and stop at the edge.
-  Vertical movement enters the adjacent content row, clamping incomplete rows to
-  a real item. No invisible placeholder receives focus.
-- Up from the first app row enters the top controls using Android's mapping:
-  first column to Radio, last column to Settings, intermediate columns to Network.
-  A single-column row follows Android's first-column rule. The other top controls
-  remain reachable with horizontal movement. This is the owner's explicit choice.
-- Down past the final app/recent row selects All apps. Decorative distance and
-  other nearby buttons must not change that target.
-- Moving back up from the final actions restores the last primary app focus when
-  available; with no primary apps, use Today/Qibla, matching Android.
-- LG's existing Watch input action remains reachable beside All apps. It does
-  not replace the downward All apps target.
-- OK activates the focused control. An active alert/editor owns its keys; Home
-  navigation cannot escape into the background while a modal is active.
-- Returning from All apps restores Home's All apps focus. Other return-focus
-  behavior must use the originating semantic action, not DOM order or coordinates.
+- Top controls, in logical order: Today & Qibla, Inputs, Radio, Network, Settings.
+- Home starts at the first app, else the first recent app, else All apps.
+- Within an app row, start/end move one item and stop at the edge. Up/Down move
+  between rows, clamping incomplete rows to a real item.
+- Up from the first app row: first column to Radio, last column to Settings, other
+  columns to Network.
+- Down past the last app or recent row selects All apps. Up from All apps restores
+  the last app focus, or Today & Qibla when there are no apps.
+- LG's Watch input action sits beside All apps and does not replace it as the Down
+  target.
+- An active alert or editor owns its keys. Returning from All apps restores All apps
+  focus.
 
-Home Back behavior must respect the shell's OS role: Android is a system HOME
-launcher; LG is an app over an embedded input. Preserve that declared lifecycle
-difference rather than treating it as an accidental focus-map difference.
+Android is a system HOME launcher and LG an app over an embedded input; their Back
+behaviour on Home differs by design.
 
 ## All apps focus
 
-`AllAppsNavigation` owns the five-column grid and Back → Prayer → Settings header.
-Up from every column of the first app row selects Back. Logical start/end cycles
-through the header in either direction, including Back to Settings; horizontal
-keys never descend to apps. Header Up stays put. Down from Back enters the first
-visible app; Down from Prayer/Settings enters the final column of that visible row,
-clamped to an existing app. Empty grids leave header focus intact.
-
-Grid horizontal movement stops at row edges. Up/Down enters the adjacent row,
-clamping a partial final row, and stays at the final row's bottom edge. Shells
-retain native scrolling, activation, hold-OK menus and Back/return behavior. The
-current scroll row is an explicit input; pixels and platform keys stay outside core.
-Android, LG and the browser preview bind this rule and translate RTL once.
-
-## Settings coverage
-
-`choiceEditor` distinguishes segmented inline choices, appearance carousels and
-catalog lists. Android validates its actual Row kind against it; LG renders and
-edits short choices inline, while long lists retain pickers. Explicit horizontal
-adjustments and pointer selections save immediately, with RTL translated once.
-Home & appearance on TV, phone and the web preview starts with Presets.
-Customize reveals independent Theme and Background carousels. The preview
-keeps the last chosen preset in place while either control changes. Apply theme
-saves the previewed theme and background. Leaving discards an unapplied preview.
-The Home layout section saves changes immediately.
-Declared missing options remain missing rather than becoming placeholder segments.
-
-Switches and segments use canonical design dimensions, typefaces, focus colors
-and rings. Segments use an inset track, outlined inactive surfaces and a raised,
-accent-outlined selected surface; remote focus remains distinct from selection.
-Miqat is the first theme, and Miqat signature is the first/default background.
-Artwork cards mark the selected option. The Android TV preview reflects the
-current draft and the page uses the saved palette until Apply. Theme surface names/tokens govern corners, panel fill, edges and
-typographic hierarchy; the next-prayer outline remains semantic across themes.
-Visual conformance needs rendered bilingual/size/theme checks in addition to ID
-coverage. Core owns editor policy, while shared design owns appearance and shells
-perform native drawing. Remaining feature gaps do not justify a second design.
-
-`shared/core` is the root contract for every control's ID, kind, label reference,
-range, choices, save policy and declared platform gaps. A renderer translates this
-contract into native widgets; it must not invent its own setting definition.
-For numeric controls, `numberEditor`, `numberStep` and `adjustNumber` also own the
-editor style, increment and validated/clamped draft transition. Android, LG and
-the preview call these same rules. Standard numbers edit inline with −/+,
-each valid adjustment saves immediately, including appearance. Back/leaving
-preserves it; independent controls cannot reset one another. Focus returns to the originating row. Size steps by 10%, volume by
-5%, and Hijri/prayer offsets/lighting by 1. The specialized room-bearing card
-retains its compass behavior and shared 5° horizontal increment.
-
-The Prayer time offsets action belongs to Reminders & adhan on TVs and the
-preview, and to Prayer alerts on phones. It stays available when alerts are off.
-Back returns to the alerts section.
-
-Phone-to-TV sync uses the TV setup timeline. Each selected category has a
-circular status mark, and the overall percentage measures work processed.
-An item waiting for the TV's response shows activity. Recording transfers
-use bytes sent for their percentage, and confirmation or failure appears on
-the corresponding row. Unsupported selections give a reason.
-
-Adhan volume uses the same bilingual label, 0–100% bounds, 5% step and
-immediate-save behavior on phone, Android TV and LG. Android TV applies gain
-to Miqat's Adhan player for built-in and custom recordings. It starts at 100% on
-existing installs, preserving the current playback level. The phone and LG
-keep their existing audio adapters and saved defaults. Older LG models set an
-absolute TV level and conditionally restore the previous level. Newer supported
-LG SDKs use the media-element range (0–1). The existing LG app audio level also
-applies to radio and other audio it plays.
-
-Common product concepts include location/calculation, six prayer adjustments,
-Hijri correction, Qibla orientation, reminders/adhan/voices, station/resume behavior,
-language/digits/clock, Home layout/prayer information/favourites, appearance and
-save/cancel/reset actions. Test-alert actions and their bounded cleanup also have
-stable IDs. Existing differences in defaults or option sets need explicit mappings.
-
-OS-owned Home selection, global key interception, screensaver selection, panel-off
-audio and global overlays require capabilities. App-local navigation/appearance
-work cannot be excused as an OS limitation merely because it has not been ported.
-The owner permits those features to remain explicitly unimplemented and hidden or
-locked; initial LG policy hides them. Implemented controls must have actual working
-bindings. This applies to every shell, without narrowing the universal definition.
-An already static renderer needs an explicit reduced-motion policy; absence of a
-toggle alone does not establish a behavioral failure or capability restriction.
+`AllAppsNavigation` defines a five-column grid under a Back → Prayer → Settings
+header. Up from any first-row column selects Back. Start/end cycle through the
+header in both directions; header Up stays put. Down from Back enters the first
+visible app; Down from Prayer or Settings enters the last column of that row,
+clamped to an existing app. Grid moves stop at row edges and clamp partial rows.
+Shells keep scrolling, activation and hold-OK menus.
 
 ## Enforcement
 
-`shared/data/ui-contract.json` defines the Settings controls, six-offset editor,
-five per-prayer adhan switches and LG test pane. Sunrise is informational, with
-no adhan control or focus stop. `tools/catalogs.mjs` generates the portable `UiCatalog`; `UiContract`
-checks IDs, kinds and coverage. Android Row objects tag their actual views; LG
-rows/carousels expose `data-ui` and use the catalog's canonical label references.
-The native `check=ui` instrumentation and LG browser suite enumerate those controls
-in Arabic and English, then require every definition to be bound or declared in a
-shell's gap file. See [declared gaps](UI-GAPS.md). These checks enforce control
-coverage. Numeric range references reuse the core prayer/Hijri limits and shared
-percentage bounds, plus room bearing 0–359°; native steppers validate their ranges and LG's editor consumes
-them through its actual binding. Semantic choice values resolve canonical catalog
-references during generation. Both renderers validate actual option models; native
-popup lists also check their IDs/counts and LG validates the chosen offered value
-before saving. Coverage aggregates countdown-position and imported-theme variants,
-then requires explicit partial-option gaps. Stored keys remain platform-owned; choice IDs retain existing saved values.
-Presentation ordering follows the common Miqat-first policy. The actual five switches are exercised in both languages
-in each shell, including persisted values and return focus. Native room-direction
-checks cover physical compass directions in RTL/LTR, wraparound, save/cancel and
-return to the originating control. Clockwise remains physical Right in either
-language. The unset saved bearing stays unset until confirmed. LG's absent room
-editor remains an explicit gap. Other linked actions require their own conformance.
+`tools/catalogs.mjs` generates the portable `UiCatalog`, and `UiContract` checks
+IDs, kinds and coverage. Android rows tag their real views and LG rows expose
+`data-ui`. Android's `-e check ui` instrumentation and the LG browser suite
+enumerate the rendered controls in Arabic and English and require every
+definition to be bound or declared. They also exercise choices and bounds,
+immediate saves and picker cancellation, the five per-prayer adhan switches, the
+room-bearing editor and favourite menu actions, with return focus.
 
-Favourite menu actions use shared Add/Remove/Move earlier/Move later/Replace/Cancel
-IDs and canonical labels; the native Uninstall entry has a separate app action ID.
-Native bindings preserve existing package validation and four-to-nine-slot policy.
-Conformance opens real long-press menus, checks the opening release cannot select
-an action, and exercises mutations, visible favourite markers, cancellation and
-return focus in both languages. Replacement confines focus to available slots;
-save retains the chosen slot and Back retains the original order. The Uninstall
-entry is checked without activating the OS operation. A test-APK fixture supplies
-a removable app; preferences are restored exactly. LG's fixed shortcuts expose
-none of these editing/uninstall actions, with explicit unimplemented gaps.
+Conformance checks must:
 
-The implementation must provide one portable definition, shared focus rules and
-per-shell bindings. Conformance checks must:
+1. Enumerate real rendered controls, never a second hand-written list, and fail on
+   unknown or duplicate IDs or a supported control without a binding.
+2. Round-trip values without changing established storage keys.
+3. Run the same focus vectors through the JVM and ES5 rules.
+4. Test the shell adapters themselves; a passing core test does not prove the
+   renderer uses it.
+5. Report unimplemented features even when hidden.
 
-1. Fail on unknown/duplicate IDs and any required supported setting/action without
-   a binding. Enumerate the actual registered/rendered controls, not a second
-   hand-maintained list claiming those controls exist.
-2. Exercise value kinds/choices/bounds and immediate-save and picker-cancellation round trips without changing
-   established storage keys. Preserve deliberate platform defaults.
-3. Run the same focus vectors through the JVM and ES5 rules, including empty and
-   partial rows, RTL mapping, optional controls and return focus.
-4. Test Android/LG adapters themselves, including Home Up/Down boundaries and modal
-   key ownership. A passing pure-core test does not prove its renderer uses it.
-5. Expose unimplemented features in the gap report even when their controls are
-   hidden. OS-unsupported declarations require a platform reason; implementation
-   state cannot be invented merely to make the report look complete.
-
-Build/host tests complement physical TV checks. None alone proves native key
-interception, screen overscan, Arabic glyph painting, decoder/audio or power behavior.
-
-Home’s full prayer card contains the Hijri date and city, alongside the existing
-next-prayer name, time and remaining time. Keep the exact Quran verse without
-an additional caption or divider. Other Home layouts retain a visible header
-date. The next prayer has the single accent outline; past/current entries retain
-readable ordinary surfaces. TV launcher controls remain reachable by the shared
-remote focus map. Calendar/GPS/widgets and OS-specific notification delivery are
-not inferred from visual contract conformance; see the platform guides and gaps.
+None of these checks proves native key interception, overscan, Arabic glyph
+painting, audio or power behaviour on real hardware.

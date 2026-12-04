@@ -2,34 +2,35 @@
 
 ## Report a security issue
 
-Include the device model, OS, app version, steps to reproduce and what access
-the issue exposes. Keep credentials, Wi-Fi names, addresses and backups private.
-[GitHub private reporting](https://github.com/AbdelrahmanHajjaj/MiqatTV/security)
+Use [GitHub private reporting](https://github.com/AbdelrahmanHajjaj/MiqatTV/security).
+Include the device model, OS, app version, steps to reproduce and what access the
+issue exposes. Keep credentials, Wi-Fi names, addresses and backups out of the report.
 
 ## Network and location
 
-Prayer calculation and city search work offline. Miqat uses the internet when
-you play radio, request an AlAdhan comparison, open a Qibla map or check for
-or download an update. Map providers receive your IP address and the area you
-view. Android controls location access. Periodic background location starts
-only after you enable it and grant permission.
+Prayer calculation and city search work offline. Miqat uses the internet only to
+play radio, run the TV's AlAdhan comparison, open the phone's Qibla map, and check
+for or download updates. Map providers receive your IP address and the area you
+view. Background location starts only after you enable it and Android grants
+permission. There are no ads or analytics.
 
-TV pairing and control run on your home network while you use the relevant
-screens. The website has no analytics or live TV connection. The preview saves
-its settings in your browser.
+TV pairing and control use your home network only while Miqat is open on the TV.
+The website has no analytics or live TV connection; its preview saves settings in
+your browser.
 
-## TV access and local data
+## TV access
 
-Pairing requires TV remote approval, a pinned HTTPS identity and credentials
-you can revoke per phone. After a disconnect, Miqat leaves cached edits and
-unconfirmed commands unsent. [Pairing protocol](COMPANION-LAN.md)
+Pairing needs approval with the TV remote, uses a pinned HTTPS identity and gives
+each phone a credential you can revoke on the TV. Unconfirmed edits and commands
+are not resent after a disconnect. [Pairing protocol](COMPANION-LAN.md)
 
-TV installation uses guarded ADB or LG SSH and verifies downloaded packages.
-Miqat keeps the LG SSH private key in memory. If you choose to save the
-passphrase, Android Keystore protects it and Miqat ties it to the TV address
-and approved SSH identity. Older LG servers may require legacy RSA/SHA-1 for
-installation SSH. LG's local Key Server sends the encrypted key file over HTTP.
+TV installation uses ADB or LG SSH and verifies downloaded packages. The LG SSH
+private key stays in memory. A saved LG passphrase is protected by Android
+Keystore and tied to the TV address and approved SSH identity. Older LG TVs may
+need legacy RSA/SHA-1 SSH algorithms, and LG's Key Server sends the encrypted key
+file over plain HTTP on the local network.
 
-Phone prayer settings, imported audio and encrypted TV credentials stay on
-the phone and are excluded from Android backup and transfer. Resetting prayer
-settings keeps your imported audio and paired TVs.
+## Phone data
+
+Prayer settings, imported audio and encrypted TV credentials stay on the phone
+and are excluded from Android backup and device transfer.

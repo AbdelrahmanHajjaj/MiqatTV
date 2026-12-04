@@ -1,3 +1,3 @@
 # LG webOS
 
-See the [guide](../../docs/WEBOS.md) for sources, builds and validation.
+Setup, builds and device notes: [LG webOS](../../docs/WEBOS.md).

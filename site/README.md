@@ -1,53 +1,44 @@
 # Miqat website
 
-Bilingual product showcase with interactive phone and TV demos, published by GitHub Pages
-at [MiqatTV](https://abdelrahmanhajjaj.github.io/MiqatTV/). Arabic is at the root;
-English is under `/en/`. The static Astro site presents four product surfaces:
-standalone Android phone, TV companion mode, Android/Google TV and LG webOS.
+Bilingual Astro product site with interactive phone and TV demos, published by
+GitHub Pages at [MiqatTV](https://abdelrahmanhajjaj.github.io/MiqatTV/). Arabic is at
+the root and English under `/en/`. It presents the Android phone, TV companion
+mode, Android/Google TV and LG webOS.
 
 ## Product copy
 
-Write for someone meeting Miqat for the first time. Introduce prayer times and
+Write for someone meeting Miqat for the first time: introduce prayer times and
 Adhan, show what people can do on each device, then offer the matching download.
-Each screenshot caption should explain a useful feature. Keep catalog order,
-internal preset names, geometry, save behaviour and implementation history in
-the development guides. Use the same approach in Arabic and English.
+Each screenshot caption names a useful feature. Keep catalog order, internal preset
+names, geometry, save behaviour and implementation history in the development
+guides, and use the same approach in both languages.
 
-Research reviewed on 22 November 2026:
+Reference patterns: [Pillars](https://thepillarsapp.com/) presents prayer features
+through daily use; [Things](https://culturedcode.com/things/) explains the app's
+purpose before its features and groups downloads by device;
+[Flighty](https://flighty.com/) explains features through the user's situations.
+Do not copy competitor wording, ratings, awards or unimplemented features.
 
-- [Pillars](https://thepillarsapp.com/): prayer features presented through daily
-  use, with screenshots and an app download.
-- [Things](https://culturedcode.com/things/): the app's purpose before feature
-  exploration, with downloads grouped by device.
-- [Flighty](https://flighty.com/): features explained through travel situations
-  and their usefulness to the traveller.
-
-Miqat applies these patterns to its own features and screenshots. Do not copy
-competitor wording, ratings, awards or unimplemented features.
-`src/lib/stable-release.json` provides the local build baseline. Production
-promotion generates the public tag, LG asset filename and Android version
-metadata from the verified packages. It reuses the approved screenshots from
-the Staging release and checks all three device links and `/updates.json`.
+Keep app capabilities, preview simulation, source builds and public releases
+distinct. Link downloads to published releases. Use [PHONE.md](../docs/PHONE.md)
+and the [gap report](../docs/UI-GAPS.md) for supported behaviour.
 
 ## Content and assets
 
-- `src/components/ProductShowcase.astro`: phone feature gallery, companion mode,
-  TV platform captures, package information and product hero, in both languages.
-- `src/components/PhoneDemo.astro`: shared phone interface with a live prayer
-  timetable, Hijri date browsing, Qibla, alert settings and a sample TV remote.
-- `src/layouts/Layout.astro`: shared navigation, accessibility, metadata/social
-  cards, structured data, footer and the interactive TV stage.
-- `src/lib/site.ts`: existing TV screen routes and their bilingual copy.
-- `../docs/screenshots/`: canonical current PNGs and capture provenance. Astro
-  creates responsive WebP images; full-size links keep the original screenshot.
-- `public/branding/product-{en,ar}.png`: social cards captured from the product hero.
-
-The phone demo calculates prayer times for Cairo, Makkah and London using each
-city's time zone. The sample Adhan plays on request. Alert preferences and sample
-TV pairing are local to the demo. The TV demo is shared by Android TV and LG
-webOS and supports the existing screen links, deep links, and browser Back.
-Normal page arrow keys scroll when the TV is off screen. Expand **Screenshots**
-on a product section to see the native or LG browser captures.
+- `src/components/ProductShowcase.astro`: product hero, phone gallery, companion
+  mode, TV captures and package information.
+- `src/components/PhoneDemo.astro`: phone demo with a live timetable for Cairo,
+  Makkah and London in their own time zones, Hijri browsing, Qibla, alert settings,
+  a sample Adhan and a sample TV remote. Its state stays in the page.
+- `src/layouts/Layout.astro`: navigation, metadata and social cards, structured
+  data, footer and the interactive TV stage.
+- `src/lib/site.ts`: TV preview screen routes and their bilingual copy. The TV demo
+  is shared by Android TV and LG and simulates device APIs.
+- `src/lib/stable-release.json`: local release baseline; the Publish website
+  workflow replaces it from the published `/updates.json`.
+- `../docs/screenshots/`: canonical screenshots ([provenance](../docs/screenshots/README.md)).
+  Astro generates responsive WebP; full-size links open the originals.
+- `public/branding/product-{en,ar}.png`: 1200×630 social cards captured from the hero.
 
 ## Build and review
 
@@ -63,26 +54,21 @@ npm --prefix site run build
 npm --prefix site run test:browser
 ```
 
-Run shared-core, site and LG generators sequentially. `npm --prefix site run dev`
-starts local development. Keep the `/MiqatTV/` base path in asset and route URLs.
-PR CI validates the site. Production promotion and the manual **Publish website**
-workflow deploy it. See [website CI](../docs/CI.md#website).
+`gen` (run by `dev`, `build` and `test`) regenerates catalogs, the core JavaScript,
+tokens and preview assets; run shared-core, site and LG generators sequentially.
+`npm --prefix site run dev` starts local development. Keep the `/MiqatTV/` base
+path in asset and route URLs. CI and deployment are described in
+[website CI](../docs/CI.md#website).
 
-For focused product-page review and social-card refresh, after building:
+To review the product page and refresh the social cards, after building:
 
 ```sh
 node site/scripts/test-pairing-browser.cjs --showcase-only --capture
 npm --prefix site run build
 ```
 
-This uses the existing Playwright/Edge browser setup. It checks Arabic/English at
-390, 900 and 1440 px, image loading, original-image links, normal page keys, anchors
-and language switching. Captures under ignored state/ support visual review;
-`--capture` also refreshes the two tracked 1200×630 social cards. Rebuild afterwards
-to include them, then run browser checks without `--capture` against final output.
-The default browser suite also retains TV settings, pairing and focus regressions.
-
-Keep app capabilities, preview simulation, source builds, private CI artifacts and
-public releases distinct. Link downloads to published releases. Preserve screenshot
-provenance and exact religious text. Use [PHONE.md](../docs/PHONE.md) and the TV
-[capability report](../docs/UI-GAPS.md) for supported behavior.
+This checks Arabic and English at 390, 900 and 1440 px, image loading,
+original-image links, page keys, anchors and language switching, writing review
+captures to ignored `state/`. `--capture` also refreshes the two social cards;
+rebuild, then rerun the browser checks without `--capture`. The default browser
+suite also covers TV settings, pairing and focus.
