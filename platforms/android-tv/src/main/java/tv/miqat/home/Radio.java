@@ -116,7 +116,10 @@ final class Radio {
             .setAudioAttributes(attributes())
             .setOnAudioFocusChangeListener(Radio::onFocus, handler)
             .build();
-        if (am != null) am.requestAudioFocus(focus);
+        if (am != null && am.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            stop();
+            return;
+        }
         connect();
     }
 

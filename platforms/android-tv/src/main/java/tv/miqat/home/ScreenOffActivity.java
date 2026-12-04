@@ -27,7 +27,7 @@ public class ScreenOffActivity extends Activity implements Radio.Listener {
     /** Screen off with the radio playing: TCL's Audio Only if there is one, else the black screen. */
     static void start(Context c) {
         if (!Radio.on()) Radio.start(c);
-        if (audioOnly(c)) return;
+        if (!Radio.on() || audioOnly(c)) return;
         try {
             c.startActivity(new Intent(c, ScreenOffActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (RuntimeException ignored) {
