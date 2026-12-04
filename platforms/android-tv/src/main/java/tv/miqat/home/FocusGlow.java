@@ -22,7 +22,7 @@ final class FocusGlow extends View {
         if (pkg != null) {
             Integer sampled = colours.get(pkg);
             if (sampled == null) { sampled = sample(pkg); colours.put(pkg, sampled); }
-            int strength = Math.max(0, Math.min(100, Prefs.of(getContext()).getInt("lighting", 35)));
+            int strength = Appearance.lighting(getContext());
             next = (strength * 70 / 100 << 24) | (sampled & 0xffffff);
         }
         if (target == next) return;

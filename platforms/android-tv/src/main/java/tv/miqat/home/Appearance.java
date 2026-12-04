@@ -23,6 +23,7 @@ final class Appearance {
     }
     private static Style current = new Style();
     static ThemeSurface surface() { return current.surface; }
+    static int lighting(Context c) { load(c); return current.lighting; }
     static android.graphics.drawable.GradientDrawable panel(int color, float radius) {
         ThemeSurface s = surface();
         android.graphics.drawable.GradientDrawable result = new android.graphics.drawable.GradientDrawable();
