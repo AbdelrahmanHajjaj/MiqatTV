@@ -14,6 +14,7 @@ import android.os.PowerManager;
 import android.provider.Settings;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -334,6 +335,8 @@ final class Radio {
             visualizer = null;
         }
         measured = false;
+        Arrays.fill(peak, 0f);
+        Arrays.fill(floor, 0f);
     }
 
     /** FFT bins (about 170 Hz each at 256) grouped where a voice lives, roughly 170 Hz to 7 kHz, log-spaced. */

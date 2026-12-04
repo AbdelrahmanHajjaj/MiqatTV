@@ -53,6 +53,7 @@ final class UiContractDeviceCheck {
                 && Prefs.madhab(test.getTargetContext()) == Prefs.CITIES[differentCity].madhab,
                 "A different city takes its calculation defaults");
             focusGlowFollowsLighting(test, prefs);
+            radioMeterRestartsForEachStation();
             String[] gaps;
             Map<String, String[]> choiceGaps = new LinkedHashMap<>();
             try (InputStream input = test.getContext().getAssets().open("ui-gaps.json");
@@ -374,6 +375,22 @@ final class UiContractDeviceCheck {
                 "Focus lighting follows the chosen lighting");
             glow.stop();
         });
+    }
+
+    private static void radioMeterRestartsForEachStation() {
+        try {
+            java.lang.reflect.Field peakField = Radio.class.getDeclaredField("peak"), floorField = Radio.class.getDeclaredField("floor");
+            peakField.setAccessible(true); floorField.setAccessible(true);
+            float[] peak = (float[]) peakField.get(null), floor = (float[]) floorField.get(null);
+            java.util.Arrays.fill(peak, 40f); java.util.Arrays.fill(floor, 30f);
+            java.lang.reflect.Method stop = Radio.class.getDeclaredMethod("stopVisualizer");
+            stop.setAccessible(true);
+            stop.invoke(null);
+            for (int b = 0; b < peak.length; b++)
+                check(peak[b] == 0f && floor[b] == 0f, "The radio meter learns each station's level afresh");
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Radio meter state unavailable", e);
+        }
     }
 
     static void onMain(Instrumentation test, Runnable action) {
