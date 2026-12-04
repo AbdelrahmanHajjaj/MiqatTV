@@ -243,7 +243,7 @@ final class Radio {
 
     private static void set(int s) {
         state = s;
-        if (s != PLAYING) java.util.Arrays.fill(levels, 0f);
+        if (s != PLAYING) Arrays.fill(levels, 0f);
         for (Listener l : new ArrayList<>(listeners)) l.onRadio(s);
     }
 
@@ -309,7 +309,7 @@ final class Radio {
 
                 @Override
                 public void onFftDataCapture(Visualizer vis, byte[] fft, int rate) {
-                    bands(fft);
+                    if (vis == visualizer) bands(fft);
                 }
             }, Math.min(Visualizer.getMaxCaptureRate(), 20_000), false, true);
             int enabled = v.setEnabled(true);
