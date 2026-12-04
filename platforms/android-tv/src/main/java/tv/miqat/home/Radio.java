@@ -14,6 +14,7 @@ import android.os.PowerManager;
 import android.provider.Settings;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -242,7 +243,7 @@ final class Radio {
 
     private static void set(int s) {
         state = s;
-        if (s != PLAYING) java.util.Arrays.fill(levels, 0f);
+        if (s != PLAYING) Arrays.fill(levels, 0f);
         for (Listener l : new ArrayList<>(listeners)) l.onRadio(s);
     }
 
@@ -308,7 +309,7 @@ final class Radio {
 
                 @Override
                 public void onFftDataCapture(Visualizer vis, byte[] fft, int rate) {
-                    bands(fft);
+                    if (vis == visualizer) bands(fft);
                 }
             }, Math.min(Visualizer.getMaxCaptureRate(), 20_000), false, true);
             int enabled = v.setEnabled(true);
@@ -334,6 +335,8 @@ final class Radio {
             visualizer = null;
         }
         measured = false;
+        Arrays.fill(peak, 0f);
+        Arrays.fill(floor, 0f);
     }
 
     /** FFT bins (about 170 Hz each at 256) grouped where a voice lives, roughly 170 Hz to 7 kHz, log-spaced. */
