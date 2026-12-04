@@ -56,6 +56,7 @@ public final class TlsServer implements AutoCloseable {
         ArrayList<String> out=new ArrayList<>();for(String value:wanted)if(Arrays.asList(available).contains(value))out.add(value);
         if(out.isEmpty())throw new IllegalStateException("Secure TLS unavailable");return out.toArray(new String[0]);
     }
+    @SuppressWarnings("try")
     private void serve(SSLSocket socket,long deadline,LanConfig config,Handler handler) {
         try(SSLSocket owned=socket) {
             long[] readDeadline={deadline};

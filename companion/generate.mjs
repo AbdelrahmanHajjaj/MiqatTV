@@ -199,7 +199,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   writeFileSync(new URL('drawable-nodpi/miqat_mark.png',res),readFileSync(new URL('shared/design/assets/qr-mark.png',root)));
   mkdirSync(new URL('raw/',res),{recursive:true});
   writeFileSync(new URL('raw/miqat_short_tone.wav',res),shortTone());
-  for(const [id,svg] of Object.entries({...read('shared/design/icons.json'),...Object.fromEntries(read('shared/design/prayer-icons.json').prayers.map(p=>[p.id,`<path d="${p.path}"/>`]))}))writeFileSync(new URL('drawable/companion_icon_'+id+'.xml',res),vectorIcon(svg,id==='back'));
+  const icons=Object.entries({...read('shared/design/icons.json'),...Object.fromEntries(read('shared/design/prayer-icons.json').prayers.map(p=>[p.id,`<path d="${p.path}"/>`]))});
+  for(const [id,svg] of icons)writeFileSync(new URL('drawable/companion_icon_'+id+'.xml',res),vectorIcon(svg,id==='back'));
+  writeFileSync(new URL('values/companion_icons.xml',res),'<resources><string-array name="companion_icon_names" translatable="false">'+icons.map(([id])=>'<item>'+id+'</item>').join('')+'</string-array><array name="companion_icons">'+icons.map(([id])=>'<item>@drawable/companion_icon_'+id+'</item>').join('')+'</array></resources>');
   const catalog=generate(), colors=catalog.colors;
   writeFileSync(new URL('values/companion_colors.xml',res),'<resources>'+['lapis-900','lapis-800','gold-400','plaster-100','mist-400'].map(id=>'<color name="companion_'+id.replaceAll('-','_')+'">'+colors[id]+'</color>').join('')+'</resources>');
   const sampleTimes=['05:10','06:30','12:00','15:15','17:30','19:00'];

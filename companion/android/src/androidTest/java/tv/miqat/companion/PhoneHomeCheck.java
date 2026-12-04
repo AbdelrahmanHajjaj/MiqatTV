@@ -99,7 +99,7 @@ final class PhoneHomeCheck {
                     TextView failure = a.body.findViewWithTag("phone.location.message");
                     PhoneUiCheck.check(failure != null
                                     && failure.getText().toString().equals(a.t("phone_location_timeout"))
-                                    && ((View) a.body.findViewWithTag("phone.hero"))
+                                    && a.body.findViewWithTag("phone.hero")
                                             .findViewWithTag("phone.location.message") == null,
                             "Home must retain location failure feedback outside the prayer card");
                 } catch (Exception failure) { throw new AssertionError(failure); }

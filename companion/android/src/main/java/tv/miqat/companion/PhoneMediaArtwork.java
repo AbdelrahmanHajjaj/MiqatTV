@@ -102,6 +102,7 @@ final class PhoneMediaArtwork extends LayerDrawable {
         }
 
         @Override
+        @SuppressWarnings("deprecation")
         public int getOpacity() {
             return PixelFormat.TRANSLUCENT;
         }

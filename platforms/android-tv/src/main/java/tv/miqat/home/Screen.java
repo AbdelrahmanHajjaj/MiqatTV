@@ -394,6 +394,7 @@ abstract class Screen extends Activity {
     }
 
     /** The connected Wi-Fi network's name, or null when there is none or it can't be read. */
+    @SuppressWarnings("deprecation")
     String ssid() {
         String ssid = null;
         try {

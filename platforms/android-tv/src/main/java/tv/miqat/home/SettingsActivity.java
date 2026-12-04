@@ -577,14 +577,14 @@ public class SettingsActivity extends Screen {
                 },
                 new Row("tests.open", VALUE) {
                     String label() { return t.testPrayerAlerts(); }
-                    String help() { return RemoteKeys.watch == null ? t.serviceHelp() : t.testPrayerHelp(); }
+                    String help() { return !RemoteKeys.isRunning() ? t.serviceHelp() : t.testPrayerHelp(); }
                     void open() {
-                        if (RemoteKeys.watch == null) {
+                        if (!RemoteKeys.isRunning()) {
                             SystemScreens.open(SettingsActivity.this, Settings.ACTION_ACCESSIBILITY_SETTINGS);
                             return;
                         }
                         openChooser(t.testPrayerAlerts(), t.testPrayerChoices(), 0,
-                            i -> { if (RemoteKeys.watch != null) RemoteKeys.watch.test(i == 0 ? "banner" : "call", 0); });
+                            i -> RemoteKeys.testPrayer(i == 0 ? "banner" : "call", 0));
                     }
                 });
             case RADIO: return Arrays.asList(
@@ -841,7 +841,7 @@ public class SettingsActivity extends Screen {
                 new Row("device.health", VALUE) {
                     String label() { return t.serviceHealth(); }
                     String help() { return t.serviceHelp(); }
-                    String value() { return RemoteKeys.watch == null ? t.serviceStopped() : t.serviceRunning(); }
+                    String value() { return !RemoteKeys.isRunning() ? t.serviceStopped() : t.serviceRunning(); }
                     void open() { SystemScreens.open(SettingsActivity.this, Settings.ACTION_ACCESSIBILITY_SETTINGS); }
                 },
                 new Row("device.repair", TOGGLE) {

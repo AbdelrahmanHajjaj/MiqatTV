@@ -30,6 +30,7 @@ import org.json.JSONObject;
 import tv.miqat.core.PrayerComparison;
 
 /** Real Android JSON/time/views; fake HTTPS for negative cases, optional real TLS separately. */
+@SuppressWarnings("deprecation")
 final class OnlinePrayerDeviceCheck {
     private static final LocalDate DATE = LocalDate.of(2026, 11, 12);
     private static final String[] NAMES = {"Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"};

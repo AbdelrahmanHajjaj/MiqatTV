@@ -40,7 +40,7 @@ public final class RemoteButtonsActivity extends Activity {
         boolean enabled = Prefs.of(this).getBoolean("remote_enabled", true);
         for (int key : keys) labels.add(buttonName(key) + " · " + label(enabled ? mappings.get(key) : "@default"));
         labels.add(t.restoreButtons());
-        if (RemoteKeys.watch == null) labels.add(t.enableButtons());
+        if (!RemoteKeys.isRunning()) labels.add(t.enableButtons());
         show(new AlertDialog.Builder(Ui.dialogContext(this)).setTitle(t.remoteButtons()).setItems(labels.toArray(new String[0]), (d, index) -> {
             if (index == 0) listen();
             else if (index <= keys.size()) choose(keys.get(index - 1));

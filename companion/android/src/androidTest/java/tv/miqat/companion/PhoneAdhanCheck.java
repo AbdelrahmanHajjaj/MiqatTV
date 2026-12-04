@@ -15,6 +15,7 @@ import java.util.*;
 /**
  * Notification session controls and deliberate optional-screen dismissal on an owned muted device.
  */
+@SuppressWarnings("deprecation")
 final class PhoneAdhanCheck {
     private static Notification notice(Context c) {
         return Arrays.stream(c.getSystemService(NotificationManager.class).getActiveNotifications())

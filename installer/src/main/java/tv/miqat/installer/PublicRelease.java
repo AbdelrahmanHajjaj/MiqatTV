@@ -14,7 +14,7 @@ public final class PublicRelease {
     private static final String REPO="AbdelrahmanHajjaj/MiqatTV";
     private static final String PREFIX="/"+REPO+"/releases/download/";
     private static final long MAX_BYTES=100L*1024*1024;
-    public static final class Unavailable extends IOException { public Unavailable(){super("No published Miqat package is available. Try again later or choose a local file in Advanced.");} }
+    public static final class Unavailable extends IOException { private static final long serialVersionUID=1L; public Unavailable(){super("No published Miqat package is available. Try again later or choose a local file in Advanced.");} }
     public interface Progress { void on(long done,long total); }
     public static final class Asset {
         public final String name,tag;

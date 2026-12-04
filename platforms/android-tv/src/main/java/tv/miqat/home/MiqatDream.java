@@ -1,5 +1,6 @@
 package tv.miqat.home;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -61,6 +62,7 @@ public class MiqatDream extends DreamService {
     };
 
     @Override
+    @SuppressLint("RtlHardcoded")
     public void onAttachedToWindow() {
         super.onAttachedToWindow();
         setInteractive(false);
@@ -184,7 +186,7 @@ public class MiqatDream extends DreamService {
         boolean on = Radio.on();
         radioRow.setVisibility(on ? View.VISIBLE : View.GONE);
         if (on) {
-            radioText.setText(t.station(Radio.station(this)) + t.sep() + t.radioStatus(Radio.state()));
+            radioText.setText(t.join(t.station(Radio.station(this)), t.radioStatus(Radio.state())));
             radioBars.setLive(Radio.state() == Radio.PLAYING);
         }
         int minutes = Prefs.radioScreenOff(this);

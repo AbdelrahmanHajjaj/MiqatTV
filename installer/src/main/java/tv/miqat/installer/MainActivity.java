@@ -112,6 +112,7 @@ public abstract class MainActivity extends Activity {
     }
 
     @Override
+    @SuppressWarnings("deprecation")
     public void onBackPressed() {
         if (back != null) back.run();
     }
@@ -519,7 +520,7 @@ public abstract class MainActivity extends Activity {
                     port.setText(number(t.pairing));
                     port.setVisibility(View.GONE);
                     wait.setVisibility(View.GONE);
-                    found.setText("✓  " + getString(R.string.pair_port_found, number(t.pairing)));
+                    found.setText(getString(R.string.pair_port_found, number(t.pairing)));
                     found.setVisibility(View.VISIBLE);
                 }
             }
@@ -605,6 +606,11 @@ public abstract class MainActivity extends Activity {
         });
     }
 
+    @SuppressWarnings("deprecation")
+    private static long versionCode(android.content.pm.PackageInfo info) {
+        return android.os.Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+    }
+
     private void install() {
         stopFinders();
         if (host != null) getPreferences(MODE_PRIVATE).edit().putString("last_tv", host).apply();
@@ -645,7 +651,7 @@ public abstract class MainActivity extends Activity {
                 android.content.pm.PackageInfo archive=getPackageManager().getPackageArchiveInfo(apk.getPath(),0);
                 if(archive==null||!Setup.PACKAGE.equals(archive.packageName)||archive.versionName==null)throw new IOException("Choose a Miqat APK");
                 version=archive.versionName;
-                long code=android.os.Build.VERSION.SDK_INT>=28?archive.getLongVersionCode():archive.versionCode;
+                long code=versionCode(archive);
                 String onTv=tv.miqatVersion();long installedCode=onTv==null?-1:tv.miqatVersionCode();
                 if(onTv!=null&&(installedCode<0||code<installedCode))throw new IOException(getString(R.string.downgrade_kept));
                 boolean current=onTv!=null&&onTv.equals(version)&&code==installedCode;
@@ -1021,6 +1027,7 @@ public abstract class MainActivity extends Activity {
     private static final class TvGlyph extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
+        private final android.graphics.Path mark = new android.graphics.Path();
 
         TvGlyph(Context c) {
             super(c);
@@ -1037,10 +1044,9 @@ public abstract class MainActivity extends Activity {
             c.drawRoundRect(r, w * 0.05f, w * 0.05f, p);
             c.drawLine(w * 0.38f, h * 0.78f, w * 0.62f, h * 0.78f, p);
             p.setColor(Ui.palette(getContext()).accent);
-            android.graphics.Path a = new android.graphics.Path();
-            MiqatShape.set(a, w * .18f, h * .3f, false);
-            a.offset(w * .41f, h * .29f);
-            c.drawPath(a, p);
+            MiqatShape.set(mark, w * .18f, h * .3f, false);
+            mark.offset(w * .41f, h * .29f);
+            c.drawPath(mark, p);
         }
     }
 }

@@ -86,7 +86,7 @@ final class PhoneSound {
                 new SeekBar.OnSeekBarChangeListener() {
                     public void onProgressChanged(SeekBar bar, int progress, boolean user) {
                         int value = Math.max(5, Math.round(progress / 5f) * 5);
-                        label.setText(a.t("phone_length") + " · " + ui.digits(value + "%"));
+                        label.setText(String.join(" · ", a.t("phone_length"), ui.digits(value + "%")));
                         if (user) PhonePlayback.stopPreview(a);
                     }
 

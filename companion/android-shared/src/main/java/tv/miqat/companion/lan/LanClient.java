@@ -30,6 +30,7 @@ public final class LanClient {
     private final SSLSocketFactory factory;
     private final X509Certificate certificate;
     /** Fetch only the certificate; the scanned fingerprint must validate before any application data. */
+    @android.annotation.SuppressLint("CustomX509TrustManager")
     public static String certificate(Endpoint endpoint,LanConfig config)throws Exception {
         SSLContext tls=SSLContext.getInstance("TLS");
         javax.net.ssl.X509TrustManager pinned=new javax.net.ssl.X509TrustManager(){

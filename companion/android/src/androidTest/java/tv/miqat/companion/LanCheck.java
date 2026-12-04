@@ -32,6 +32,7 @@ final class LanCheck {
         throw new AssertionError("Accepted invalid input");
     }
 
+    @SuppressWarnings("try")
     static void run(android.app.Instrumentation test, boolean capture) throws Exception {
         Context context = test.getTargetContext();
         LanConfig config = new LanConfig(context);
@@ -328,7 +329,7 @@ final class LanCheck {
             check(reads[0] == beforeBootstrapReads && writes[0] == beforeBootstrapWrites);
             rejects(() ->
                     LanClient.certificate(
-                            new Endpoint(url, pairing.hash("wrong-identity"), config.port, true),
+                            new Endpoint(url, Pairing.hash("wrong-identity"), config.port, true),
                             config));
             new PairRequest(qr, context, fixture.store);
             PairRequest phoneRequest = compactRequest;

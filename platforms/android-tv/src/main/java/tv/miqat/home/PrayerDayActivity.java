@@ -320,7 +320,7 @@ public class PrayerDayActivity extends Screen {
     private void renderMinute(Date now) {
         readClockFormat();
         // The Hijri date first, as on Home.
-        dates.setText(hijri(day) + t.sep() + gregorian(now) + t.sep() + t.city());
+        dates.setText(t.join(hijri(day), gregorian(now), t.city()));
 
         String[] names = t.prayerNames();
         if (day.friday) names[PrayerDay.DHUHR] = t.jumuah();

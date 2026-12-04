@@ -12,6 +12,7 @@ import java.util.*;
 import static tv.miqat.companion.PhoneUiCheck.*;
 import static tv.miqat.companion.PhoneRuntimeCheck.await;
 
+@SuppressWarnings("deprecation")
 final class PhonePresentationCheck {
     private static AccessibilityNodeInfo find(AccessibilityNodeInfo node,String value,boolean id) {
         CharSequence text=node.getText(),description=node.getContentDescription();

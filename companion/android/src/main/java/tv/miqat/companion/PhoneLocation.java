@@ -35,6 +35,7 @@ final class PhoneLocation {
     static boolean usablePrecise(Location value, long elapsedNanos) {
         return usable(value, elapsedNanos) && value.getAccuracy() <= 100;
     }
+    @SuppressWarnings("deprecation")
     private void request(boolean precise, Consumer<Location> found, Consumer<String> failed) {
         close();if(!(precise ? preciseAllowed(context) : allowed(context))){failed.accept("phone_location_denied");return;}
         final int token=++generation;List<String> providers=new ArrayList<>();

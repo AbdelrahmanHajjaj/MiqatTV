@@ -25,18 +25,6 @@ on:
           - testCairoTimetableMatchesAndroid
           - testOfflinePhoneSettingsAndTVDemo
           - testQiblaWithSimulatedCairoLocation
-  push:
-    branches: [feature/ios-app-port]
-    paths:
-      - '.github/workflows/ios-development.yml'
-      - 'companion/**'
-      - 'shared/**'
-      - 'gradle/**'
-      - 'gradlew'
-      - 'tools/setup-steps.txt'
-      - 'tools/clean-catalog.tsv'
-      - 'tools/device.py'
-      - 'tests/test_device.py'
 
 permissions:
   contents: read

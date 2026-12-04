@@ -71,11 +71,7 @@ public final class PhoneAdhanScreen extends Activity {
             if (Build.VERSION.SDK_INT >= 27) {
                 setShowWhenLocked(true);
                 setTurnScreenOn(true);
-            } else
-                getWindow()
-                        .addFlags(
-                                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
-                                        | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+            } else showOverLockScreenLegacy();
             JSONObject colors = settings.data.colors(settings.value("appearance.theme"));
             ground = Color.parseColor(colors.getString("lapis-900"));
             ink = Color.parseColor(colors.getString("plaster-100"));
@@ -156,7 +152,13 @@ public final class PhoneAdhanScreen extends Activity {
         finish();
     }
 
+    @SuppressWarnings("deprecation")
+    private void showOverLockScreenLegacy() {
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+    }
+
     @Override
+    @SuppressWarnings("deprecation")
     public void onBackPressed() {
         closeDialog =
                 new AlertDialog.Builder(this)

@@ -370,6 +370,11 @@ public class AllAppsActivity extends Screen {
 
     // ---------------------------------------------------------------- arrange menu
 
+    @SuppressWarnings("deprecation")
+    private static Intent uninstallIntent(String pkg) {
+        return new Intent(Intent.ACTION_UNINSTALL_PACKAGE, android.net.Uri.fromParts("package", pkg, null));
+    }
+
     private void openMenu(String pkg) {
         menuFrom = apps.indexOf(pkg);
         menuItems.clear();
@@ -394,8 +399,7 @@ public class AllAppsActivity extends Screen {
         }
         if (Apps.canUninstall(this, pkg)) {
             menuActions.add(new MenuAction("apps.uninstall", t.uninstall(), () -> {
-                if (Apps.canUninstall(this, pkg)) startSafely(new Intent(Intent.ACTION_UNINSTALL_PACKAGE,
-                    android.net.Uri.fromParts("package", pkg, null)));
+                if (Apps.canUninstall(this, pkg)) startSafely(uninstallIntent(pkg));
             }));
         }
         menuActions.add(new MenuAction("favourites.cancel", t.cancel(), null));

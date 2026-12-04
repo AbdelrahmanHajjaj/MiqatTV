@@ -8,6 +8,7 @@ import android.os.SystemClock;
 import java.util.*;
 
 /** Check the live player and session, rather than only the selected preference. */
+@SuppressWarnings("deprecation")
 final class PhoneAudioRouteCheck {
     static void run(Instrumentation test, boolean capture) throws Exception {
         Context c = test.getTargetContext();
