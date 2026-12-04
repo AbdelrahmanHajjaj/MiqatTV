@@ -12,8 +12,8 @@ import java.io.IOException;
 /**
  * Short spoken lines in assets/announce: «اقترب موعد صلاة …» with the reminder (Settings → Reminders → Spoken
  * reminder), and «حان الآن موعد صلاة …» when a prayer's time begins with its adhan off (Announce the time). The
- * clips are recorded on the maintainer's PC by tools/fetch-announce.sh and never committed; a missing one plays
- * nothing. Whatever is playing is lowered for the three seconds, not paused.
+ * clips come from shared/media/announce; a missing one plays nothing. Whatever is playing is lowered for the
+ * three seconds, not paused. Nothing plays when Android refuses the audio, for example during a call.
  */
 final class Announce {
     private Announce() {}
@@ -49,7 +49,6 @@ final class Announce {
             mp.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
             mp.prepare();
         } catch (IOException | RuntimeException e) {
-            // Not recorded on this build (tools/fetch-announce.sh), or unreadable: say nothing.
             mp.release();
             return;
         }
@@ -58,7 +57,11 @@ final class Announce {
             .setAudioAttributes(attrs)
             .build();
         AudioManager am = app.getSystemService(AudioManager.class);
-        if (am != null) am.requestAudioFocus(focus);
+        if (am != null && am.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            focus = null;
+            mp.release();
+            return;
+        }
         mp.setOnCompletionListener(p -> stop(app));
         player = mp;
         mp.start();

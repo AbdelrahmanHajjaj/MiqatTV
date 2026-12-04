@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Android TV radio bars adjust to each station's volume as soon as you switch, instead of carrying over the last station's range.
+- Android TV spoken prayer reminders stay silent when Android refuses them the audio, for example during a call.
 - Android TV radio no longer plays when Android refuses it the audio, for example during a call.
 - Android TV focus lighting on Home follows the theme's lighting until you choose your own.
 - Android TV setup on the phone no longer closes when the typed pairing port is out of range. Pair stays off until the port is valid.
