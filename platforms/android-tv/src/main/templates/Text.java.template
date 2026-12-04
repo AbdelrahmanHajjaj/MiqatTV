@@ -301,6 +301,12 @@ final class Text {
 
     /** Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha. */
     String[] prayerNames() { {{STRINGS:prayerNames}} }
+    /** On Fridays Dhuhr is named Jumu'ah. */
+    String[] prayerNamesFor(boolean friday) {
+        String[] names = prayerNames();
+        if (friday) names[2] = jumuah();
+        return names;
+    }
 
     String[] hijriMonths() { {{STRINGS:hijriMonths}} }
 
