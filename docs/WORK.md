@@ -1,5 +1,10 @@
 # Current work
 
+## Android paired TVs
+
+The TV tab loads saved devices independently of connection validation.
+Android verifies encrypted pairing writes before acknowledging new grants.
+
 ## Pause media for scheduled Adhan
 
 Android phone and Android TV offer a default-off Pause control in prayer alert

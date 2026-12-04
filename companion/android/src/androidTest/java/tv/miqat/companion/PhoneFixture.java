@@ -5,6 +5,7 @@ import android.content.ContextWrapper;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import tv.miqat.companion.lan.*;
 
@@ -23,6 +24,16 @@ final class PhoneFixture implements AutoCloseable {
         LanCheck.check(store.read().size()==1&&store.read().get(0).secret.equals(phone.secret));
         LanCheck.check(first[0]==1&&!new String(first,java.nio.charset.StandardCharsets.ISO_8859_1).contains(phone.secret));
         store.put(phone);byte[] second=Files.readAllBytes(file.toPath());LanCheck.check(!Arrays.equals(first,second));
+        Path original = directory.toPath();
+        Path unavailable = original.resolveSibling(directory.getName() + "-unavailable");
+        Files.move(original, unavailable);
+        try {
+            LanCheck.rejects(store::read);
+            LanCheck.rejects(() -> store.put(phone));
+        } finally {
+            Files.move(unavailable, original);
+        }
+        LanCheck.check(Arrays.equals(second, Files.readAllBytes(file.toPath())));
         LanCheck.check(file.setReadable(false,false));
         try{LanCheck.rejects(store::read);LanCheck.rejects(()->store.put(phone));}finally{LanCheck.check(file.setReadable(true,true));}
         LanCheck.check(Arrays.equals(second,Files.readAllBytes(file.toPath())));

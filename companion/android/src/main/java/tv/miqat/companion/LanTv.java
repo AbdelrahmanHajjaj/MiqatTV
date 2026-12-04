@@ -22,18 +22,24 @@ final class LanTv implements TvSettings {
     boolean remoteUncertain;
     private final Catalog canonical;
     private final Phones store;
-    private final LanClient client;
+    private final Context context;
+    private LanClient client;
     private JSONArray controls = new JSONArray();
     private List<SettingSpec> specs = new ArrayList<>();
     private SettingsSnapshot last = new SettingsSnapshot(Collections.emptyMap());
     boolean customAdhanSync;
     List<String> customSlots = Collections.emptyList();
 
-    LanTv(Context context, Phones store, Phones.Phone phone, Catalog canonical) throws Exception {
+    LanTv(Context context, Phones store, Phones.Phone phone, Catalog canonical) {
+        this.context = context.getApplicationContext();
         this.canonical = canonical;
         this.store = store;
         this.phone = phone;
         key = "tv-" + phone.pin;
+    }
+
+    private synchronized LanClient client() throws Exception {
+        if (client != null) return client;
         LanConfig config = new LanConfig(context);
         boolean debug =
                 (context.getApplicationInfo().flags
@@ -44,6 +50,7 @@ final class LanTv implements TvSettings {
                         new Endpoint(phone.url, phone.pin, config.port, debug),
                         config,
                         phone.certificate);
+        return client;
     }
 
     @Override
@@ -62,14 +69,14 @@ final class LanTv implements TvSettings {
     boolean syncRecording(String id, java.io.File recording, java.util.function.IntConsumer progress) throws Exception {
         boolean fajr = id.equals("reminders.fajr-voice");
         if (!customAdhanSync || !(fajr || id.equals("reminders.voice"))) return false;
-        LanClient.Result result = client.recording(fajr, recording, phone.credential(), progress);
+        LanClient.Result result = client().recording(fajr, recording, phone.credential(), progress);
         return result.status == 200 && result.body.optString("status").equals("saved");
     }
 
     @Override
     public synchronized boolean connect() {
         try {
-            phone = PairRequest.complete(phone, client, store);
+            phone = PairRequest.complete(phone, client(), store);
             online = true;
             return true;
         } catch (Exception unavailable) {
@@ -82,7 +89,7 @@ final class LanTv implements TvSettings {
     @Override
     public synchronized SettingsSnapshot read() {
         try {
-            LanClient.Result result = client.call("GET", "/v1/settings", null, phone.credential());
+            LanClient.Result result = client().call("GET", "/v1/settings", null, phone.credential());
             if (result.status != 200) throw new IOException("Settings unavailable");
             SettingsSnapshot snapshot = accept(result.body);
             online = true;
@@ -97,7 +104,7 @@ final class LanTv implements TvSettings {
 
     synchronized JSONObject readRemote() throws Exception {
         try {
-            LanClient.Result result = client.call("GET", "/v1/remote", null, phone.credential());
+            LanClient.Result result = client().call("GET", "/v1/remote", null, phone.credential());
             if (result.status == 404) {
                 remote =
                         new JSONObject()
@@ -160,7 +167,7 @@ final class LanTv implements TvSettings {
         }
         try {
             LanClient.Result result =
-                    client.call(
+                    client().call(
                             "POST",
                             "/v1/command",
                             new JSONObject().put("id", id).put("value", value),
@@ -284,7 +291,7 @@ final class LanTv implements TvSettings {
                             .put("expected", new JSONObject(expected))
                             .put("changes", new JSONObject(changes));
             LanClient.Result result =
-                    client.call("POST", "/v1/settings", request, phone.credential());
+                    client().call("POST", "/v1/settings", request, phone.credential());
             if (result.status != 200) throw new IOException("Write outcome not confirmed");
             String status = Json.string(result.body, "status");
             if (!Arrays.asList("saved", "conflict", "busy", "uncertain").contains(status))

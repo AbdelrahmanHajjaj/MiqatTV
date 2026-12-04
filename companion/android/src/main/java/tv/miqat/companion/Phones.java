@@ -11,7 +11,12 @@ import tv.miqat.companion.lan.Pairing;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.security.KeyStore;
 import java.util.*;
 import javax.crypto.Cipher;
@@ -42,7 +47,11 @@ final class Phones {
     private static final Object LOCK=new Object();
     private static final byte[] AAD="Miqat paired TVs v1".getBytes(StandardCharsets.UTF_8);
     private final AtomicFile file;
-    Phones(Context context){file=new AtomicFile(new File(context.getFilesDir(),"paired-tvs.bin"));}
+    Phones(Context context) throws IOException {
+        File directory = context.getFilesDir();
+        if (directory == null) throw new IOException("Paired TV storage unavailable");
+        file = new AtomicFile(new File(directory, "paired-tvs.bin"));
+    }
     private SecretKey key(boolean create)throws Exception {
         KeyStore store=KeyStore.getInstance("AndroidKeyStore");store.load(null);
         if(!store.containsAlias(ALIAS)) {
@@ -57,7 +66,14 @@ final class Phones {
     List<Phone> read()throws Exception {synchronized(LOCK){return load();}}
     private List<Phone> load()throws Exception {
         byte[] data;
-        try{data=file.readFully();}catch(FileNotFoundException absent){if(file.getBaseFile().exists())throw absent;return new ArrayList<>();}
+        try {
+            data = file.readFully();
+        } catch (FileNotFoundException unavailable) {
+            Path path = file.getBaseFile().toPath();
+            if (!Files.isDirectory(path.getParent())
+                    || !Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) throw unavailable;
+            return new ArrayList<>();
+        }
         if(data.length<30 || data.length>262144 || data[0]!=1)throw new IllegalStateException("Invalid paired TV store");
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,key(false),new GCMParameterSpec(128,Arrays.copyOfRange(data,1,13)));cipher.updateAAD(AAD);
         JSONObject plain=Json.read(new String(cipher.doFinal(data,13,data.length-13),StandardCharsets.UTF_8));Json.keys(plain,"phones");
@@ -97,7 +113,16 @@ final class Phones {
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key(true));cipher.updateAAD(AAD);
         byte[] encrypted=cipher.doFinal(plain),iv=cipher.getIV();
         if(iv.length!=12 || encrypted.length+13>262144)throw new IllegalStateException("Invalid encrypted TV store size");
-        FileOutputStream out=file.startWrite();
-        try{out.write(1);out.write(iv);out.write(encrypted);out.getFD().sync();file.finishWrite(out);}catch(Exception error){file.failWrite(out);throw error;}
+        byte[] data = ByteBuffer.allocate(13 + encrypted.length).put((byte) 1).put(iv).put(encrypted).array();
+        FileOutputStream out = file.startWrite();
+        try {
+            out.write(data);
+            out.getFD().sync();
+        } catch (Exception error) {
+            file.failWrite(out);
+            throw error;
+        }
+        file.finishWrite(out);
+        if (!Arrays.equals(data, file.readFully())) throw new IOException("Paired TV save could not be confirmed");
     }
 }

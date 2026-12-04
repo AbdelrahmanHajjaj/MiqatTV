@@ -51,7 +51,7 @@ final class Text {
     String aboutDownloadingUpdate() { return ar ? "جارٍ تنزيل التحديث…" : "Downloading update…"; }
     String aboutVerifyingUpdate() { return ar ? "جارٍ التحقّق من التحديث…" : "Verifying update…"; }
     String aboutChangelog() { return ar ? "سجل التغييرات" : "Changelog"; }
-    String aboutReleaseNotes() { return ar ? "• على هواتف وتلفازات أندرويد، يمكنك تفعيل الإيقاف المؤقت للوسائط الأخرى عند بدء الأذان إذا كان المشغّل يدعم أمر الإيقاف المؤقت.\n• استمع إلى تسجيلات الأذان المخصّصة أو احذفها مباشرةً من قائمة اختيار الصوت على هاتفك." : "• On Android phones and TVs, enable Pause other media for Adhan to pause compatible players when a scheduled Adhan starts.\n• Listen to or remove custom Adhan recordings directly in the phone voice picker."; }
+    String aboutReleaseNotes() { return ar ? "• على هواتف أندرويد، تبقى التلفزيونات المقترنة ظاهرة في قائمة التلفزيونات حتى عند تعذّر الاتصال بها." : "• On Android phones, paired TVs stay visible in the TV list even when they can’t connect."; }
     String aboutInstallUpdateFailed() { return ar ? "تعذر تنزيل التحديث أو تثبيته. حاول مرة أخرى." : "Couldn’t download or install the update. Try again."; }
     /** The saved city in this language; set by {@link Screen#loadText}. */
     String cityName = "";

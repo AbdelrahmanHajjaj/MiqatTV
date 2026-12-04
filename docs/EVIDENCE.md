@@ -1,5 +1,16 @@
 # Validation evidence
 
+## Android paired-TV retention — 4 December 2026
+
+On an Android 17 emulator, the TV tab showed both saved TVs on a fresh launch
+when one had an invalid certificate pin. That TV appeared offline. After
+forgetting it and reopening the app, the other saved TV still appeared.
+The same regression failed on the original build because the other TV's tile
+was missing. The native LAN suite confirmed that unavailable pairing storage
+rejects reads and writes and keeps the encrypted data intact when access
+returns. The bilingual TV tab, phone build and lint, phone and shared core,
+and host LAN and QR checks passed.
+
 ## Pause media for scheduled Adhan — 3 December 2026
 
 On an Android 17 emulator, an exact Dhuhr alarm delivered the scheduled Adhan

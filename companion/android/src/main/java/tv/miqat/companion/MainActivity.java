@@ -143,8 +143,8 @@ public final class MainActivity extends Activity {
             radio = new PhoneRadioUi(this, PhoneData.get(this));
             widgetUi = new WidgetUi(this);
             if (state != null) tvSetup.restore(state);
-            phones = new Phones(this);
             try {
+                phones = new Phones(this);
                 for (Phones.Phone phone : phones.read()) addPhone(phone);
             } catch (Exception unavailable) {
                 vaultFailed = true;

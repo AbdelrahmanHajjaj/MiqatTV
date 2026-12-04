@@ -12,6 +12,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import tv.miqat.companion.core.*;
+import tv.miqat.companion.lan.LanConfig;
+import tv.miqat.companion.lan.Pairing;
+import tv.miqat.companion.lan.TlsIdentity;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -96,8 +99,9 @@ public final class CompanionCheck extends Instrumentation {
         int count = 0;
         try {
             if (tvTabOnly) {
+                verifyPairedTvRetention();
                 verifyTvTabs();
-                result.putString("stream", "PASS: bilingual TV tab actions, tiles and navigation\n");
+                result.putString("stream", "PASS: bilingual TV tab actions, tiles and navigation; saved TV retention\n");
                 finish(-1, result);
                 return;
             }
@@ -826,13 +830,67 @@ public final class CompanionCheck extends Instrumentation {
         field.getOnItemClickListener().onItemClick(parent, null, index, index);
     }
 
+    private void verifyPairedTvRetention() throws Exception {
+        Phones store = new Phones(getTargetContext());
+        TlsIdentity identity = new TlsIdentity();
+        String url = "https://127.0.0.1:" + new LanConfig(getTargetContext()).port;
+        String certificate = identity.encodedCertificate();
+        String token = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+        Phones.Phone stale = new Phones.Phone(url, Pairing.hash("stale TV certificate"), certificate,
+                token, token, "Old Living Room TV", "android", false);
+        Phones.Phone saved = new Phones.Phone(url, identity.pin, certificate, token, token,
+                "Bedroom TV", "android", false);
+        for (Phones.Phone existing : store.read()) {
+            check(!existing.pin.equals(stale.pin) && !existing.pin.equals(saved.pin),
+                    "TV retention fixture must own its saved entries");
+        }
+        try {
+            store.put(stale);
+            store.put(saved);
+            verifySavedTvTiles(stale, saved, true);
+            store.remove(stale);
+            verifySavedTvTiles(stale, saved, false);
+        } finally {
+            store.remove(stale);
+            store.remove(saved);
+        }
+    }
+
+    private void verifySavedTvTiles(Phones.Phone stale, Phones.Phone saved, boolean hasStale)
+            throws Exception {
+        MainActivity activity = launchTvTab();
+        try {
+            PhoneUiCheck.on(this, () -> {
+                activity.tab("tvs");
+                View savedTile = activity.body.findViewWithTag("tv.tv-" + saved.pin);
+                check(savedTile != null && savedTile.getContentDescription().toString().contains(saved.name),
+                        "A saved TV must have a tile after reopening even if another TV cannot connect");
+                View staleTile = activity.body.findViewWithTag("tv.tv-" + stale.pin);
+                if (hasStale) {
+                    check(staleTile != null && staleTile.getContentDescription().toString()
+                            .contains(activity.t("disconnected")), "An unusable pairing must stay visible as offline");
+                } else {
+                    check(staleTile == null, "A forgotten TV must stay removed after reopening");
+                }
+            });
+        } finally {
+            runOnMainSync(activity::finish);
+            LiveUiCheck.untilUi(this, activity::isDestroyed);
+        }
+    }
+
+    private MainActivity launchTvTab() {
+        return (MainActivity) startActivitySync(new Intent(getTargetContext(), MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+    }
+
     private void verifyTvTabs() throws Exception {
         android.content.SharedPreferences prefs = getTargetContext().getSharedPreferences("companion", 0);
         String originalLanguage = prefs.getString("language", null);
         try {
             for (String lang : new String[] {"en", "ar"}) {
                 prefs.edit().putString("language", lang).commit();
-                MainActivity a = LiveUiCheck.launch(this);
+                MainActivity a = launchTvTab();
                 try {
                     verifyTvList(a, lang + "-tv-tab.png");
                     PhoneUiCheck.on(this, () -> {
