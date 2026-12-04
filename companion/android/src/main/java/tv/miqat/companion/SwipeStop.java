@@ -10,7 +10,6 @@ import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 /** Deliberate upward release for touch; standard activation remains available to accessibility. */
-@android.annotation.SuppressLint("ViewConstructor") // Programmatic view; never inflated from XML.
 final class SwipeStop extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int accent, ground;

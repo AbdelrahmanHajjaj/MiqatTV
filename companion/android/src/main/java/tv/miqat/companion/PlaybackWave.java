@@ -5,7 +5,6 @@ import android.os.SystemClock;
 import android.view.View;
 
 /** A decorative playback band; audio capture is unnecessary for this status animation. */
-@android.annotation.SuppressLint("ViewConstructor") // Programmatic view; never inflated from XML.
 final class PlaybackWave extends View {
     private final MainActivity activity;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);

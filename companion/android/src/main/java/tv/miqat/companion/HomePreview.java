@@ -7,7 +7,6 @@ import org.json.JSONObject;
 import java.util.Map;
 
 /** Small illustrative Home, not the TV renderer or a calculated prayer schedule. */
-@android.annotation.SuppressLint("ViewConstructor") // Programmatic view; never inflated from XML or layout tools.
 final class HomePreview extends View {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path arch=new Path();
