@@ -340,12 +340,8 @@ public abstract class MainActivity extends Activity {
             return;
         }
         if (colon > 0) {
-            int port;
-            try {
-                port = Integer.parseInt(s.substring(colon + 1));
-            } catch (NumberFormatException e) {
-                return;
-            }
+            int port = port(s.substring(colon + 1));
+            if (port == 0) return;
             String host = s.substring(0, colon);
             if (port == Finder.CLASSIC_PORT) go(() -> connect(host, 0, port));
             else go(() -> connect(host, port, 0));
@@ -481,8 +477,9 @@ public abstract class MainActivity extends Activity {
         TextView pairButton = Ui.primary(this, getString(R.string.pair_button), null);
         EditText port = new EditText(this);
         CodeInput code = new CodeInput(this, c -> {
-            Ui.enabled(pairButton, c.length() == 6 && port.length() > 0);
-            if (c.length() == 6 && port.length() > 0) pairButton.performClick();
+            boolean ready = c.length() == 6 && port(port.getText()) > 0;
+            Ui.enabled(pairButton, ready);
+            if (ready) pairButton.performClick();
         });
         add(code, 20);
 
@@ -511,7 +508,7 @@ public abstract class MainActivity extends Activity {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int d) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int d) {}
             @Override public void afterTextChanged(Editable e) {
-                Ui.enabled(pairButton, code.code().length() == 6 && e.length() > 0);
+                Ui.enabled(pairButton, code.code().length() == 6 && port(e) > 0);
             }
         });
         pairFinder = new Finder(this, tvs -> runOnUiThread(() -> {
@@ -530,15 +527,23 @@ public abstract class MainActivity extends Activity {
         Ui.enabled(pairButton, false);
         pairButton.setOnClickListener(v -> {
             String c = code.code();
-            String p = port.getText().toString().trim();
-            if (c.length() != 6 || p.isEmpty()) return;
-            int pp = Integer.parseInt(p);
+            int pp = port(port.getText());
+            if (c.length() != 6 || pp == 0) return;
             go(() -> pair(host, pp, c, tlsPort));
         });
         foot(pairButton);
         foot(Ui.secondary(this, getString(R.string.back), v -> go(this::showFind)));
         back = () -> go(this::showFind);
         code.post(code::focus);
+    }
+
+    private static int port(CharSequence text) {
+        try {
+            int port = Integer.parseInt(text.toString().trim());
+            return port > 0 && port <= 65535 ? port : 0;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     private void pair(String host, int pairPort, String code, int tlsPort) {

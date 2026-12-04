@@ -93,6 +93,9 @@ final class InstallationCheck {
                     "Embedded installer must keep the phone's selected palette");
             CompanionCheck.check(
                     key.exists() == hadKey, "Opening setup must not create ADB credentials");
+            rejectsOutOfRangePairingPort(test, installer);
+            test.runOnMainSync(installer::onBackPressed);
+            test.waitForIdleSync();
             test.runOnMainSync(installer::onBackPressed);
             Activity cancelled = installer;
             await(
@@ -174,6 +177,46 @@ final class InstallationCheck {
             else restore.putString("settings", original);
             CompanionCheck.check(restore.commit(), "Cannot restore installer palette fixture");
         }
+    }
+
+    private static void rejectsOutOfRangePairingPort(Instrumentation test, Activity installer) {
+        test.runOnMainSync(() -> {
+            try {
+                java.lang.reflect.Method pair =
+                        tv.miqat.installer.MainActivity.class.getDeclaredMethod(
+                                "showPair", String.class, int.class);
+                pair.setAccessible(true);
+                pair.invoke(installer, "192.0.2.1", 0);
+            } catch (ReflectiveOperationException error) {
+                throw new AssertionError(error);
+            }
+            View root = installer.getWindow().getDecorView();
+            String hint = installer.getString(tv.miqat.installer.R.string.pair_port_hint);
+            android.widget.EditText port = null, code = null;
+            for (android.widget.EditText field : fields(root, new java.util.ArrayList<>())) {
+                if (field.getHint() != null && hint.contentEquals(field.getHint())) port = field;
+                else code = field;
+            }
+            CompanionCheck.check(port != null && code != null, "Pairing fields are missing");
+            port.setText("99999999999");
+            code.setText("123456");
+            View button = find(root, installer.getString(tv.miqat.installer.R.string.pair_button));
+            CompanionCheck.check(button != null && !button.isEnabled(),
+                    "An out-of-range pairing port must keep Pair disabled");
+            button.performClick();
+        });
+        test.waitForIdleSync();
+        CompanionCheck.check(!installer.isFinishing(), "An out-of-range pairing port closed setup");
+    }
+
+    private static java.util.List<android.widget.EditText> fields(
+            View view, java.util.List<android.widget.EditText> found) {
+        if (view instanceof android.widget.EditText) found.add((android.widget.EditText) view);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) fields(group.getChildAt(i), found);
+        }
+        return found;
     }
 
     private static void showDone(Instrumentation test, Activity installer, boolean success) {

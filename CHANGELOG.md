@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Android TV setup on the phone no longer closes when the typed pairing port is out of range. Pair stays off until the port is valid.
 - Android keeps saved TVs visible when their connection details are unusable and verifies the pairing was saved before confirming it.
 - Android phone and Android TV can send Pause to the current media player when a scheduled Adhan starts. Enable it in prayer alert settings.
 - Listen to and remove custom Adhan recordings directly in the phone voice picker.
