@@ -16,6 +16,7 @@ import java.util.Map;
 import org.json.JSONObject;
 import tv.miqat.core.ReminderEvent;
 
+@SuppressWarnings("deprecation")
 final class PhoneFastingCheck {
     static void run(Instrumentation test, boolean capture) throws Exception {
         Context c = test.getTargetContext();

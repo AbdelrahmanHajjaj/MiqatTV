@@ -406,10 +406,12 @@ public final class PhoneRadio extends Service {
             notice.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         if (transport)
             notice.addAction(new Notification.Action.Builder(
-                        state.engaged ? R.drawable.companion_icon_pause : R.drawable.companion_icon_play,
+                        android.graphics.drawable.Icon.createWithResource(this,
+                                state.engaged ? R.drawable.companion_icon_pause : R.drawable.companion_icon_play),
                         PhoneAlarms.text(this, state.engaged ? "phone_pause" : "phone_resume"),
                         command(state.engaged ? PAUSE : PLAY)).build());
-        return notice.addAction(new Notification.Action.Builder(R.drawable.companion_icon_stop,
+        return notice.addAction(new Notification.Action.Builder(
+                        android.graphics.drawable.Icon.createWithResource(this, R.drawable.companion_icon_stop),
                         PhoneAlarms.text(this, "phone_radio_stop"), command(STOP)).build())
                 .build();
     }

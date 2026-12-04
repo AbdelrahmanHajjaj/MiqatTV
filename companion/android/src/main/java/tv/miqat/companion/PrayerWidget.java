@@ -111,6 +111,7 @@ public class PrayerWidget extends AppWidgetProvider {
         manager.updateAppWidget(id, responsive(context, options, manager.getAppWidgetOptions(id)));
     }
 
+    @SuppressWarnings("deprecation")
     static RemoteViews responsive(Context context, WidgetOptions options, Bundle bounds) {
         if (Build.VERSION.SDK_INT >= 31) {
             ArrayList<SizeF> sizes = bounds.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);

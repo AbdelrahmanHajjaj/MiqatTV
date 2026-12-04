@@ -18,6 +18,7 @@ import com.google.zxing.common.HybridBinarizer;
 import java.util.*;
 
 /** Camera frames are decoded locally, never photographed, saved or uploaded. */
+@SuppressWarnings("deprecation")
 public final class ScanActivity extends Activity implements SurfaceHolder.Callback {
     private final HandlerThread thread=new HandlerThread("companion-qr-camera");
     private Handler cameraHandler;

@@ -44,12 +44,12 @@ public class RemoteKeys extends AccessibilityService {
     private static final String ACTION_VIEW_INPUTS = "com.android.tv.action.VIEW_INPUTS";
 
     private final Map<Integer, String> appKeys = new HashMap<>();
-    /** The running watch, for Home's test hook; null while the service is off. */
-    static PrayerWatch watch;
+    private PrayerWatch watch;
     /** The running service, so a new button table applies at once; null while the service is off. */
     private static RemoteKeys running;
 
     static boolean isRunning() { return running != null; }
+    static void testPrayer(String kind, long delayMs) { if (running != null && running.watch != null) running.watch.test(kind, delayMs); }
     private PrayerDock dock;
 
     static boolean toggleDock() { if (running == null || running.dock == null) return false; running.dock.toggle(); return true; }

@@ -45,6 +45,7 @@ final class PhoneUi {
         sound = new PhoneSound(a, this);
     }
 
+    @SuppressWarnings("deprecation")
     void restore(Bundle b) {
         appearance.restore(b);
         locationUi.background.restore(b);

@@ -11,6 +11,7 @@ import android.widget.TextView;
 import java.util.*;
 
 /** Civil-day/Hijri navigation and bounded map rendering; no map network is requested here. */
+@SuppressWarnings("deprecation")
 final class PhoneCalendarCheck {
     private PhoneCalendarCheck() {}
 

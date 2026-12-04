@@ -122,6 +122,7 @@ public final class Timeline extends LinearLayout {
         private State state = State.WAITING;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
+        private final Path tick = new Path();
         private final ValueAnimator spin = ValueAnimator.ofFloat(0, 360);
         private final InstallerPalette palette;
         private final BooleanSupplier motion;
@@ -198,7 +199,7 @@ public final class Timeline extends LinearLayout {
                     p.setStyle(Paint.Style.STROKE);
                     p.setColor(palette.ground);
                     p.setStrokeWidth(w * 0.12f);
-                    Path tick = new Path();
+                    tick.reset();
                     tick.moveTo(w * 0.3f, h * 0.52f);
                     tick.lineTo(w * 0.45f, h * 0.66f);
                     tick.lineTo(w * 0.71f, h * 0.38f);

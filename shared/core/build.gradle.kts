@@ -17,6 +17,7 @@ val testToolPatches = mapOf(
 
 kotlin {
     jvmToolchain(17)
+    compilerOptions { allWarningsAsErrors.set(true) }
     jvm()
     // Opt-in keeps ordinary Android/ES5 builds independent of Apple toolchains.
     if (providers.gradleProperty("miqatApple").orNull == "true") {

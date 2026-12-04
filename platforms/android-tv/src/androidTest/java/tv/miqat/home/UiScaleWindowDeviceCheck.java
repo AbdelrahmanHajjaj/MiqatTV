@@ -28,6 +28,7 @@ import java.util.function.BooleanSupplier;
 
 /** API 29+ owned-emulator checks of actual windows; no player, stream or remote-key assignment. */
 @android.annotation.TargetApi(29)
+@SuppressWarnings("deprecation")
 final class UiScaleWindowDeviceCheck {
     static void run(Instrumentation test) {
         SharedPreferences prefs = Prefs.of(test.getTargetContext());
@@ -55,7 +56,7 @@ final class UiScaleWindowDeviceCheck {
                 shot(test, language, size, "quick-inputs");
                 onMain(test, () -> { popup[0].dismiss(); popup[0] = null; });
                 test.waitForIdleSync(); check(home.getCurrentFocus() != null, "Popup returns focus");
-                if (RemoteKeys.watch == null) {
+                if (watch() == null) {
                     InputsActivity inputs = launch(test, InputsActivity.class); active[0] = inputs;
                     onMain(test, () -> panel(((ViewGroup) inputs.findViewById(android.R.id.content)).getChildAt(0), size, 640, false));
                     finish(test, inputs); active[0] = home;
@@ -76,11 +77,11 @@ final class UiScaleWindowDeviceCheck {
                     check(capture != null && capture.isShowing(), "Actual key-capture dialog is open"); capture.dismiss();
                 }); finish(test, remote); active[0] = home;
 
-                if (RemoteKeys.watch == null) {
+                if (watch() == null) {
                     String own = "tv.miqat.home/tv.miqat.home.RemoteKeys";
                     put(test, "enabled_accessibility_services", "null".equals(services) || services.isEmpty() ? own : services + ":" + own);
                     put(test, "accessibility_enabled", "1");
-                    until(test, () -> RemoteKeys.watch != null, "Accessibility service connects");
+                    until(test, () -> watch() != null, "Accessibility service connects");
                 }
                 Object service = staticField(RemoteKeys.class, "running");
                 PrayerDock dock = (PrayerDock) UiContractDeviceCheck.field(service, "dock");
@@ -116,9 +117,9 @@ final class UiScaleWindowDeviceCheck {
                 shot(test, language, size, "tab");
                 onMain(test, () -> { passive[0].stop(); passive[0] = null; });
                 prefs.edit().putString("dock_mode", "hidden").commit();
-                onMain(test, () -> RemoteKeys.watch.showBanner(new PrayerDay(home, new Date()), new Date())); settle(test);
-                onMain(test, () -> panel((View) UiContractDeviceCheck.field(RemoteKeys.watch, "banner"), size, 640, false));
-                shot(test, language, size, "reminder"); onMain(test, () -> RemoteKeys.watch.hideBanner());
+                onMain(test, () -> watch().showBanner(new PrayerDay(home, new Date()), new Date())); settle(test);
+                onMain(test, () -> panel((View) UiContractDeviceCheck.field(watch(), "banner"), size, 640, false));
+                shot(test, language, size, "reminder"); onMain(test, () -> watch().hideBanner());
 
                 onMain(test, () -> wanted(true));
                 ScreenOffActivity off = launch(test, ScreenOffActivity.class); active[0] = off;
@@ -158,7 +159,7 @@ final class UiScaleWindowDeviceCheck {
                 }); SystemClock.sleep(1200); test.waitForIdleSync(); shot(test, language, size, "dream");
                 stopDream(test); until(test, () -> !MiqatDream.running, "Dream stops");
                 put(test, "enabled_accessibility_services", services); put(test, "accessibility_enabled", enabled);
-                until(test, () -> RemoteKeys.watch == null, "Owned accessibility service disconnects");
+                until(test, () -> watch() == null, "Owned accessibility service disconnects");
                 finish(test, home); active[0] = null;
                 Bundle progress = new Bundle(); progress.putString("stream", "PASS: native windows " + language + " " + size + "% popup/dialogs/bar/banner/dream/screen-off.\n"); test.sendStatus(0, progress);
             }
@@ -166,7 +167,7 @@ final class UiScaleWindowDeviceCheck {
         } catch (Throwable error) { result.putString("stream", android.util.Log.getStackTraceString(error)); }
         finally {
             stopDream(test);
-            onMain(test, () -> { RemoteKeys.hideDock(); if (RemoteKeys.watch != null) RemoteKeys.watch.hideBanner();
+            onMain(test, () -> { RemoteKeys.hideDock(); if (watch() != null) watch().hideBanner();
                 if (passive[0] != null) passive[0].stop();
                 if (popup[0] != null) popup[0].dismiss(); if (active[0] != null) active[0].finish();
                 wanted(wanted);
@@ -180,6 +181,11 @@ final class UiScaleWindowDeviceCheck {
             if (!prefs.getAll().equals(original)) { code = Activity.RESULT_CANCELED; result.putString("stream", "Preference restoration failed"); }
         }
         test.finish(code, result);
+    }
+
+    private static PrayerWatch watch() {
+        Object service = staticField(RemoteKeys.class, "running");
+        return service == null ? null : (PrayerWatch) UiContractDeviceCheck.field(service, "watch");
     }
 
     private static Object staticField(Class<?> type, String name) {

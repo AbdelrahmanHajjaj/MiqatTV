@@ -205,7 +205,7 @@ final class TvUpdates {
     private void progress(int generation, String label, int percent) {
         a.runOnUiThread(() -> {
             if (a.networkGeneration != generation || !a.networkBusy || a.isDestroyed() || progress == null) return;
-            progress.setText(a.t(label) + (percent < 0 ? "" : " · " + NumberFormat
+            progress.setText(percent < 0 ? a.t(label) : String.join(" · ", a.t(label), NumberFormat
                     .getPercentInstance(a.ar ? Locale.forLanguageTag("ar") : Locale.ENGLISH)
                     .format(percent / 100d)));
         });

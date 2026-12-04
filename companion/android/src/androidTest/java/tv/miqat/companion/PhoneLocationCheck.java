@@ -8,6 +8,7 @@ import java.util.*;
 import tv.miqat.companion.core.PhonePrayerRules;
 
 /** Native framework-mock network/GPS fixtures on an explicitly owned emulator; no physical GPS claim. */
+@SuppressWarnings("deprecation")
 final class PhoneLocationCheck {
     static void denied(Instrumentation test){
         Context c=test.getTargetContext();PhoneUiCheck.check(!PhoneLocation.allowed(c),"Deny foreground location permissions before this fixture");

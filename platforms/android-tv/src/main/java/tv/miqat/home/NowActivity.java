@@ -48,6 +48,7 @@ public class NowActivity extends Screen {
     private final Runnable autoClose = this::finish;
 
     @Override
+    @SuppressWarnings("deprecation")
     void build() {
         if (Build.VERSION.SDK_INT < 27) {
             // API 27+ reads turnScreenOn from the manifest before starting this activity.

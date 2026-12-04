@@ -15,6 +15,8 @@ final class Icon extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     private final android.graphics.Path path = new android.graphics.Path();
+    private final android.graphics.Path cut = new android.graphics.Path();
+    private static final float[] RADIO_WAVES = {5f, 9f};
 
     Icon(Context c, int kind, float strokeOn24) {
         super(c);
@@ -104,7 +106,7 @@ final class Icon extends View {
             p.setStyle(Paint.Style.FILL);
             c.drawCircle(12 * k, 12 * k, 1.8f * k, p);
             p.setStyle(Paint.Style.STROKE);
-            for (float rad : new float[] {5f, 9f}) {
+            for (float rad : RADIO_WAVES) {
                 r.set((12 - rad) * k, (12 - rad) * k, (12 + rad) * k, (12 + rad) * k);
                 c.drawArc(r, -40, 80, false, p);
                 c.drawArc(r, 140, 80, false, p);
@@ -127,7 +129,7 @@ final class Icon extends View {
             path.reset();
             r.set(4 * k, 4 * k, 20 * k, 20 * k);
             path.addCircle(12 * k, 12 * k, 8 * k, android.graphics.Path.Direction.CW);
-            android.graphics.Path cut = new android.graphics.Path();
+            cut.reset();
             cut.addCircle(16 * k, 9 * k, 7 * k, android.graphics.Path.Direction.CW);
             path.op(cut, android.graphics.Path.Op.DIFFERENCE);
             p.setStyle(Paint.Style.FILL);

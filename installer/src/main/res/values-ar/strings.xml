@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Arabic, for phones set to Arabic. English, the fallback, is in values/strings.xml; keep the two in step. -->
 <resources>
-    <string name="lang" translatable="false">ar</string>
+    <string name="lang">ar</string>
     <string name="pair_tv">إقران التلفاز</string>
 
     <string name="stage_prepare">التجهيز</string>
@@ -49,7 +49,7 @@
     <string name="pair_1">على التلفاز افتح</string>
     <string name="pair_2">اختر</string>
     <string name="pair_3">اكتب الرمز المكوّن من ستة أرقام</string>
-    <string name="pair_port_found">منفذ الإقران %1$s</string>
+    <string name="pair_port_found">"✓  منفذ الإقران %1$s"</string>
     <string name="pair_port_waiting">بانتظار نافذة الإقران على التلفاز…</string>
     <string name="pair_port_hint">منفذ الإقران (الرقم بعد النقطتين على التلفاز)</string>
     <string name="pair_button">إقران</string>

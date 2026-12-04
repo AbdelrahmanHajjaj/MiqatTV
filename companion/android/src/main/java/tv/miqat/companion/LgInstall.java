@@ -25,6 +25,7 @@ final class LgInstall implements AutoCloseable {
     static final int PORT=9922;
     static final class Trust extends IOException {
         final String key;
+        private static final long serialVersionUID=1L;
         Trust(String key){super("Confirm the TV SSH identity");this.key=key;}
     }
     static String host(String value)throws IOException {

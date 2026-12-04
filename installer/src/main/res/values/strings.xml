@@ -3,7 +3,7 @@
      (Arabic is not the unqualified default: Android would then pick values-en for an Arabic phone with English
      as a second language, since an exact match on a later language beats the default.) -->
 <resources>
-    <string name="lang" translatable="false">en</string>
+    <string name="lang">en</string>
     <string name="pair_tv">Pair TV</string>
 
     <string name="stage_prepare">Prepare</string>
@@ -51,7 +51,7 @@
     <string name="pair_1">On the TV, open</string>
     <string name="pair_2">Choose</string>
     <string name="pair_3">Type the six-digit code it shows</string>
-    <string name="pair_port_found">Pairing port %1$s</string>
+    <string name="pair_port_found">"✓  Pairing port %1$s"</string>
     <string name="pair_port_waiting">Waiting for the pairing dialog on the TV…</string>
     <string name="pair_port_hint">Pairing port (after the colon on the TV)</string>
     <string name="pair_button">Pair</string>

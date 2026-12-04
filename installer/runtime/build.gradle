@@ -15,6 +15,7 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+    lint { warningsAsErrors = true }
     sourceSets.main {
         java.srcDirs = ['../src/main/java']
         res.srcDirs = ['../src/main/res']
@@ -28,4 +29,7 @@ tasks.named('preBuild') { dependsOn bundleCleanupCatalog }
 dependencies {
     implementation 'com.github.MuntashirAkon:libadb-android:3.1.1'
     implementation 'org.conscrypt:conscrypt-android:2.5.3'
+}
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs += ['-Xlint:all,-classfile', '-Werror']
 }

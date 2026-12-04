@@ -8,6 +8,7 @@ import android.widget.*;
 import java.util.*;
 
 /** Fresh use, immediate appearance and unified setup boundaries; no physical TV or network. */
+@SuppressWarnings("deprecation")
 final class PhoneJourneyCheck {
     static void run(Instrumentation test, boolean captures) throws Exception {
         Context context = test.getTargetContext();
@@ -258,10 +259,7 @@ final class PhoneJourneyCheck {
                                     "Widget Back did not leave the editor");
                             resumed.body.findViewWithTag("widgets.open").performClick();
                             check(
-                                    ((android.view.View)
-                                                    resumed.body.findViewWithTag(
-                                                            "widget.layout.strip"))
-                                            .isSelected(),
+                                    resumed.body.findViewWithTag("widget.layout.strip").isSelected(),
                                     "Widget Back discarded the saved layout");
                         });
                 WidgetHostCheck.run(test, resumed, captures);
@@ -530,6 +528,7 @@ final class PhoneJourneyCheck {
         }
     }
 
+    @SuppressWarnings("unchecked")
     private static void restore(SharedPreferences prefs,Map<String,?> original) {
         SharedPreferences.Editor restore=prefs.edit().clear();
         for(Map.Entry<String,?> entry:original.entrySet()) {

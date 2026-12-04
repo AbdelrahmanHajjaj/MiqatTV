@@ -13,6 +13,7 @@ import java.io.File;
 import java.util.Collections;
 
 /** Native host navigation only: no TV connection, installation or package changes. */
+@SuppressWarnings("deprecation")
 final class InstallationCheck {
     static void run(Instrumentation test, String language) throws Exception {
         android.content.SharedPreferences prefs = PhoneStore.preferences(test.getTargetContext());

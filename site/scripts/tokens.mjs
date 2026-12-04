@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const check = process.argv.includes('--check');
 const HEADER = 'Generated from shared/design/mihrab/tokens.json by site/scripts/tokens.mjs. Do not edit: run `npm run tokens` in site/.';
+const ANDROID_RESOURCE_COLORS = new Set(['lapis_900']);
 
 const ext = (t) => t.$extensions?.['tv.miqat'] ?? {};
 // Colours drop their group name (color.lapis-900 -> LAPIS_900); everything else keeps its full path.
@@ -89,7 +90,9 @@ StyleDictionary.registerFormat({
   format: ({ dictionary }) => {
     const rows = dictionary.allTokens
       .filter((t) => t.path[0] === 'color')
-      .map((t) => `    <color name="${path(t).join('_').replace(/-/g, '_')}">${t.$value}</color>`)
+      .map((t) => [path(t).join('_').replace(/-/g, '_'), t.$value])
+      .filter(([name]) => ANDROID_RESOURCE_COLORS.has(name))
+      .map(([name, value]) => `    <color name="${name}">${value}</color>`)
       .join('\n');
     return `<?xml version="1.0" encoding="utf-8"?>\n<!-- ${HEADER} -->\n<resources>\n${rows}\n</resources>\n`;
   },

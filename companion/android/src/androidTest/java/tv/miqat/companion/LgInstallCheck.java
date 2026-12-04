@@ -18,6 +18,7 @@ import java.util.Collections;
 import java.util.List;
 
 /** Paired only with check-lg-install.cjs on the host, never a physical TV. */
+@SuppressWarnings("deprecation")
 final class LgInstallCheck {
     static void run(Instrumentation test)throws Exception {
         for(String bad:new String[]{"127.0.0.1","example.com","192.168.1.2;reboot","192.168.01.2","256.1.2.3","8.8.8.8"})

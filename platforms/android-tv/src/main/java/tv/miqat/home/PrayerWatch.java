@@ -1,6 +1,7 @@
 package tv.miqat.home;
 
 import android.accessibilityservice.AccessibilityService;
+import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
@@ -139,6 +140,7 @@ final class PrayerWatch {
 
     // ---------------------------------------------------------------- banner
 
+    @SuppressLint("RtlHardcoded")
     void showBanner(PrayerDay day, Date now) {
         hideBanner();
         Appearance.load(service);

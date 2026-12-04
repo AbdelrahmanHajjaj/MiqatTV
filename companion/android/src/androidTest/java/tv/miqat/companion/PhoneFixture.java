@@ -65,5 +65,5 @@ final class PhoneFixture implements AutoCloseable {
         if(!file.delete())throw new IllegalStateException("Fixture cleanup failed");
     }
     private void write(byte[] bytes)throws Exception{try(FileOutputStream out=new FileOutputStream(file)){out.write(bytes);out.getFD().sync();}}
-    @Override public void close()throws Exception {for(File child:directory.listFiles())if(!child.delete())throw new IllegalStateException("Fixture cleanup failed");if(!directory.delete())throw new IllegalStateException("Fixture directory cleanup failed");}
+    @Override public void close() {for(File child:directory.listFiles())if(!child.delete())throw new IllegalStateException("Fixture cleanup failed");if(!directory.delete())throw new IllegalStateException("Fixture directory cleanup failed");}
 }

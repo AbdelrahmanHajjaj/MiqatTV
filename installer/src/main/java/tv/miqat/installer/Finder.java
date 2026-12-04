@@ -141,6 +141,7 @@ final class Finder {
         if (!resolving) next();
     }
 
+    @SuppressWarnings("deprecation")
     private synchronized void next() {
         NsdServiceInfo info = toResolve.poll();
         resolving = info != null;

@@ -1,5 +1,6 @@
 package tv.miqat.home;
 
+import android.app.Application;
 import android.content.Context;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
@@ -73,7 +74,7 @@ final class Radio {
 
     private static final Handler handler = new Handler(Looper.getMainLooper());
     private static final List<Listener> listeners = new ArrayList<>();
-    private static Context app;
+    private static Application app;
     private static MediaPlayer player;
     private static Visualizer visualizer;
     private static AudioFocusRequest focus;
@@ -105,7 +106,7 @@ final class Radio {
     }
 
     static void start(Context c) {
-        app = c.getApplicationContext();
+        app = (Application) c.getApplicationContext();
         if (wanted) return;
         wanted = true;
         failures = 0;
@@ -248,6 +249,7 @@ final class Radio {
      * While the radio plays, the TV must not switch itself off: the "put to sleep" timer (secure sleep_timeout)
      * is set to never, and put back afterwards. The screensaver still starts as usual. Also keeps Wi-Fi awake.
      */
+    @SuppressWarnings("deprecation")
     private static void keepAwake(boolean on) {
         if (app == null) return;
         try {

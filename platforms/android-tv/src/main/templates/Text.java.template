@@ -28,6 +28,7 @@ final class Text {
 
     /** The " · " between parts of a line; a comma where "·" would sit beside Eastern digits. */
     String sep() { return d(" · "); }
+    String join(String... parts) { return String.join(sep(), parts); }
 
     /** The arch verse's reference (An-Nisa 4:103), in the screen's digits like every other number. */
     String ref() { {{STRINGS:ref}} }

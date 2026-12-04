@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 
 /** Owned phone emulator against an Android app or native LG fixture. No physical camera/remote/TV evidence. */
+@SuppressWarnings("deprecation")
 final class LiveUiCheck {
     static void check(boolean value,String message){if(!value)throw new AssertionError(message);}
     static void until(Callable<Boolean> condition)throws Exception {

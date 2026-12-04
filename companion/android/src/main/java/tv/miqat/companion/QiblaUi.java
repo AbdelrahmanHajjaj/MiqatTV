@@ -312,6 +312,7 @@ final class QiblaUi implements SensorEventListener {
     }
 
     @Override
+    @SuppressWarnings("deprecation")
     public void onSensorChanged(SensorEvent event) {
         if (!registered || !a.phoneForeground || !a.page.equals("qibla")) return;
         SensorManager.getRotationMatrixFromVector(rotation, event.values);

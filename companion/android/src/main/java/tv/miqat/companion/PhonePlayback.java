@@ -486,6 +486,7 @@ public final class PhonePlayback extends Service {
         }
     }
 
+    @SuppressWarnings("deprecation")
     private void beginOutput(MediaPlayer ready, PhoneStore settings, int prayer, AudioAttributes attributes) {
         try {
             settings = PhoneStore.read(this);

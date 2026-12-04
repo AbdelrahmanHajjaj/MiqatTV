@@ -44,6 +44,7 @@ import static tv.miqat.companion.PhoneRuntimeCheck.shell;
 import static tv.miqat.companion.PhoneUiCheck.on;
 
 /** Targeted media check on an owned muted emulator. The fixture serves a packaged recording over loopback. */
+@SuppressWarnings("deprecation")
 final class PhoneRadioCheck {
     static void run(Instrumentation test, String scenario, boolean capture) throws Exception {
         Context c = test.getTargetContext();

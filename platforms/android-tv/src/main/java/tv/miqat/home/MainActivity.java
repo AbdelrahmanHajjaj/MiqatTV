@@ -127,7 +127,7 @@ public class MainActivity extends Screen {
         });
         else if ("friday".equals(kind) || "ramadan".equals(kind) || "now".equals(kind)) shiftTo(kind);
         else if ("radio".equals(kind)) Radio.toggle(this);
-        else if (RemoteKeys.watch != null) RemoteKeys.watch.test(kind, 8000);
+        else RemoteKeys.testPrayer(kind, 8000);
     }
 
     /**
@@ -453,7 +453,7 @@ public class MainActivity extends Screen {
         };
         scroll.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         scroll.setVerticalScrollBarEnabled(false);
-        FrameLayout.LayoutParams canvasLp = new FrameLayout.LayoutParams(Ui.ipx(1920), -2, Gravity.TOP | Gravity.LEFT);
+        FrameLayout.LayoutParams canvasLp = new FrameLayout.LayoutParams(Ui.ipx(1920), -2, Gravity.TOP | Gravity.START);
         canvasLp.leftMargin = -Ui.ipx(960 - 960 / factor);
         scroll.addView(canvas, canvasLp);
         FrameLayout host = new FrameLayout(this) {
@@ -868,7 +868,7 @@ public class MainActivity extends Screen {
         pillBars.setColor(focused ? Palette.LAPIS_900 : Palette.GOLD_400);
         ((FocusTile) nodes[RADIO]).setRest(Palette.LAPIS_800, on ? Palette.GOLD_400_60 : Palette.LINE_SOFT, 2);
         if (radioCard != null) {
-            cardStatus.setText(t.stationWhere(Radio.station(this)) + t.sep() + t.radioStatus(state));
+            cardStatus.setText(t.join(t.stationWhere(Radio.station(this)), t.radioStatus(state)));
             cardBars.setLive(playing);
             playLabel.setText(on ? t.radioStop() : t.radioPlay());
             playIcon.setKind(on ? Icon.STOP : Icon.PLAY);

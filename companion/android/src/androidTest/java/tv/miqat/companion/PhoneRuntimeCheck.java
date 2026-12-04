@@ -18,6 +18,7 @@ import java.util.function.BooleanSupplier;
  * Explicit owned-emulator suite. Grant notification/exact-alarm access first; audio output is
  * muted.
  */
+@SuppressWarnings("deprecation")
 final class PhoneRuntimeCheck {
     static void focus(Instrumentation test) throws Exception {
         Context context = test.getTargetContext();

@@ -87,7 +87,8 @@ final class PhoneAlarms {
                     : id.equals(ALERTS) || id.equals(ALERTS_VIBRATION) ? "phone_home" : "phone_audio");
             if (vibrate) name += " · " + text(c, "phone_vibrate");
             NotificationChannel tone = new NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH);
-            tone.setSound(android.net.Uri.parse("android.resource://" + c.getPackageName() + "/raw/miqat_short_tone"),
+            tone.setSound(android.net.Uri.parse("android.resource://" + c.getPackageName() + "/raw/"
+                    + c.getResources().getResourceEntryName(R.raw.miqat_short_tone)),
                     new android.media.AudioAttributes.Builder()
                             .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
                             .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
