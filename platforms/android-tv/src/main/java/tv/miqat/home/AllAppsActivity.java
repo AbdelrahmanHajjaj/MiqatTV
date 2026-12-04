@@ -271,8 +271,7 @@ public class AllAppsActivity extends Screen {
             lastMinute = minute;
             boolean arrived = day != null && secondsUntil(day.nextTime, now) == 0;
             day = new PrayerDay(this, arrived ? new Date(now.getTime() + 1000) : now);
-            String[] names = t.prayerNames();
-            if (day.friday) names[PrayerDay.DHUHR] = t.jumuah();
+            String[] names = t.prayerNamesFor(day.friday);
             PrayerIcon.set(chipLabel, day.nextIndex, t.chip(names[day.nextIndex]));
         }
         chipTime.setText(t.d(duration(secondsUntil(day.nextTime, now), false)));

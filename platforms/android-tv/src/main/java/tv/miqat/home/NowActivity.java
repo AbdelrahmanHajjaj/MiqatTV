@@ -70,8 +70,7 @@ public class NowActivity extends Screen {
         verse.setTextDirection(View.TEXT_DIRECTION_RTL);
         TextView label = caps(text(ui400, 22, Palette.MIST_400));
         label.setText(companionPreview()?t.testAdhanShort():t.nowLabel());
-        String[] names = t.prayerNames();
-        if (prayer == PrayerDay.DHUHR && new PrayerDay(this, time).friday) names[PrayerDay.DHUHR] = t.jumuah();
+        String[] names = t.prayerNamesFor(prayer == PrayerDay.DHUHR && new PrayerDay(this, time).friday);
         TextView name = text(displayBold, rtl ? 100 : 112, Palette.PLASTER_100);
         PrayerIcon.set(name, prayer, names[prayer]);
         TextView when = text(display, 58, Palette.GOLD_400);
