@@ -78,11 +78,7 @@ public final class MainActivity extends Activity {
     }
 
     static android.content.Context localized(android.content.Context base) {
-        String language =
-                base.getSystemService(android.os.UserManager.class).isUserUnlocked()
-                        ? base.getSharedPreferences("companion", MODE_PRIVATE)
-                                .getString("language", "system")
-                        : PhoneStore.preferences(base).getString("language-mode", "system");
+        String language = PhoneStore.language(base);
         android.content.res.Configuration config =
                 new android.content.res.Configuration(base.getResources().getConfiguration());
         if (!language.equals("system")) {

@@ -53,6 +53,13 @@ final class PhoneStore {
                 .getSharedPreferences("phone-prayer", Context.MODE_PRIVATE);
     }
 
+    /** The app language choice; before unlock, the copy PhoneAlarms mirrors to device-protected storage. */
+    static String language(Context c) {
+        return c.getSystemService(android.os.UserManager.class).isUserUnlocked()
+                ? c.getSharedPreferences("companion", Context.MODE_PRIVATE).getString("language", "system")
+                : preferences(c).getString("language-mode", "system");
+    }
+
     static PhoneStore read(Context context) throws Exception {
         synchronized (LOCK) {
             PhoneData data = PhoneData.get(context);

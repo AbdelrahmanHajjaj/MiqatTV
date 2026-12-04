@@ -44,11 +44,7 @@ final class PhoneAlarms {
     }
 
     static boolean arabic(Context c) {
-        boolean unlocked = c.getSystemService(UserManager.class).isUserUnlocked();
-        String language =
-                unlocked
-                        ? c.getSharedPreferences("companion", 0).getString("language", "system")
-                        : PhoneStore.preferences(c).getString("language-mode", "system");
+        String language = PhoneStore.language(c);
         return language.equals("ar")
                 || language.equals("system") && Locale.getDefault().getLanguage().equals("ar");
     }
