@@ -18,8 +18,8 @@
   "aboutVerifyingUpdate": {"ar": "جارٍ التحقّق من التحديث…", "en": "Verifying update…"},
   "aboutChangelog": {"ar": "سجل التغييرات", "en": "Changelog"},
   "aboutReleaseNotes": {
-    "ar": "• على هواتف وتلفازات أندرويد، يمكنك تفعيل الإيقاف المؤقت للوسائط الأخرى عند بدء الأذان إذا كان المشغّل يدعم أمر الإيقاف المؤقت.\n• استمع إلى تسجيلات الأذان المخصّصة أو احذفها مباشرةً من قائمة اختيار الصوت على هاتفك.",
-    "en": "• On Android phones and TVs, enable Pause other media for Adhan to pause compatible players when a scheduled Adhan starts.\n• Listen to or remove custom Adhan recordings directly in the phone voice picker."
+    "ar": "• على هواتف أندرويد، تبقى التلفزيونات المقترنة ظاهرة في قائمة التلفزيونات حتى عند تعذّر الاتصال بها.",
+    "en": "• On Android phones, paired TVs stay visible in the TV list even when they can’t connect."
   },
   "pauseMediaForAdhan": {
     "ar": "إيقاف الوسائط الأخرى مؤقتًا عند الأذان",

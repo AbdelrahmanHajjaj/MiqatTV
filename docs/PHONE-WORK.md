@@ -1,5 +1,8 @@
 # Miqat phone app delivery ledger
 
+On Android, a TV that cannot connect stays in the saved list. The app verifies
+encrypted pairing writes before acknowledging new grants.
+
 Android prayer alert settings offer an optional Pause command for the current
 media player when a scheduled Adhan starts.
 

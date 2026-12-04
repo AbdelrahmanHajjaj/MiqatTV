@@ -230,7 +230,9 @@ shell binding permission in finally. No physical TV or public release is used.
 
 Use `-e suite phone-tv-tab` for the bilingual phone TV screen. It checks the two
 docked actions, thumbnail touch targets, opening a demo TV and returning, and
-entry to pairing and setup. Pass `-e capture true` for the two demo-TV renders.
+entry to pairing and setup. It also checks that an unusable pairing stays visible
+as offline on a fresh launch, another saved TV still appears, and a forgotten
+TV stays removed. Pass `-e capture true` for the two demo-TV renders.
 
 Pass-4 phone journey coverage follows the single-decision/Skip guide and real
 carousel selection and immediate Appearance saving. Widget checks bind
