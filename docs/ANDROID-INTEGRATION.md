@@ -1,50 +1,53 @@
-# Android integration
+# Android TV integration
 
 The app uses Java Views, Adhan Java for astronomy, Android ICU for calendars and
-the portable core for product rules. Read [Android build/instrumentation](ANDROID-TV.md)
-and [setup/recovery](ANDROID-SETUP.md) for commands.
+the portable core for product rules. Commands are in [Android TV](ANDROID-TV.md)
+and [setup and recovery](ANDROID-SETUP.md).
 
 ## Runtime
 
-- MainActivity, AllAppsActivity, PrayerDayActivity and SettingsActivity render the
-  main screens. NowActivity owns adhan; MiqatDream is the screensaver.
-- RemoteKeys is the accessibility service for prayer scheduling, overlays and
-  supported remote buttons. Prayer checks share its existing 15-second timer.
-- Radio/RadioBars handle selected streams; ScreenOffActivity uses supported
-  firmware Audio Only integration. No blur, decorative video or idle animation loops.
-- SetupProvider exposes guarded setup operations over ADB with DUMP permission.
-  Its authority is tv.miqat.home.setup. Keep provider and installer contracts aligned.
-- Source strings/catalogs/design live under shared/. Regenerate projections;
-  Android rendering and physical input handling remain in this shell.
+- MainActivity, AllAppsActivity, PrayerDayActivity and SettingsActivity are the
+  main screens. NowActivity shows the Adhan; MiqatDream is the screensaver.
+- RemoteKeys is the accessibility service for remote buttons and overlays. It
+  hosts PrayerWatch, which checks reminders and the Adhan every 15 seconds.
+- Radio and RadioBars play the selected stream. ScreenOffActivity uses TCL's
+  Audio Only mode where the firmware supports it.
+- SetupProvider (authority `tv.miqat.home.setup`, DUMP permission) exposes
+  guarded setup operations over ADB. Keep it aligned with the installer and
+  `tools/device.py`.
+- No blur, decorative video or idle animation loops.
 
 ## Remote keys and firmware
 
-TCL integration uses the 50C641K / Android 11 firmware profile. Test remote
-mappings with the TV's remote, including held volume keys.
+On TCL firmware with the `com.tcl.software.tinput_shortcut_config` feature and a
+`WRITE_SECURE_SETTINGS` grant, TclKeys hands remote buttons to TCL's own
+remapping so held volume repeats. Otherwise RemoteKeys filters keys itself.
 
-On supported TCL firmware, TclKeys uses system_server's remapping rather than
-accessibility filtering so held volume can repeat. With no supported TCL feature
-or secure-settings grant, RemoteKeys falls back to key filtering.
+TCL reads `CustomKeyList` and `CustomKey_<code>` inside system_server without
+error handling. A bad write restarts the TV's UI:
 
-TCL's CustomKeyList / CustomKey_<code> implementation lacks error handling.
-Write the key list first, then values; retain list entries when clearing mappings.
-Every intent must name its package, with a valid appnotinstall broadcast. Restore
-only values still owned by this app. Incorrect writes can restart system UI.
-Relevant hardware checks include an empty SYSTEM PROCESS crash log and held volume.
+- Write the key list first, then the key values.
+- Never drop codes from the list; empty their values instead.
+- Every intent names its package, and `appnotinstall` is a broadcast.
+- Restore only values Miqat still owns.
 
-FirmwareKeys detects CVTE boards and leaves their key filtering alone. Source
-opens CVTE's source menu where available. Test TCL and CVTE paths separately.
-Remote mappings and setup state
-must not overwrite later user choices.
+After a change, check held volume and that no SYSTEM PROCESS crash was logged.
+
+FirmwareKeys detects CVTE boards and leaves their key handling to the firmware.
+Source opens CVTE's source menu where available. Test TCL and CVTE paths
+separately. Remote mappings and setup must not overwrite later user choices.
 
 ## Device tests
 
-Use an explicitly selected emulator/device and capture state first. Test only
-authorized operations. Restore temporary test preferences and service selections,
-preserving unrelated accessibility entries and later user changes.
-
-Instrumentation or hierarchy inspection can leave the enabled accessibility
-service unbound. Afterwards inspect dumpsys accessibility for the bound service,
-not only the enabled setting; reconnect only Miqat if it was previously enabled.
-Check prayer-bar action and physical remote behavior separately. Remove test-only
-packages when the session finishes. Do not play audio or power-cycle without a watcher.
+- Use an explicitly selected emulator or device and capture its state first.
+- Audio and power tests need a ready human watcher.
+- Restore temporary preferences and service selections. Keep unrelated
+  accessibility entries and later user changes. Remove test-only packages.
+- Instrumentation and UI Automator hierarchy dumps can leave RemoteKeys enabled
+  but unbound, and dumps close its overlays. Capture the prayer bar with
+  `screencap`, without a dump in between.
+- Afterwards check `dumpsys accessibility`: Miqat must be bound and absent from
+  crashed services. If it was enabled before but is disconnected, reconnect only
+  Miqat in the TV's accessibility settings. Do not enable services that were off
+  or change the automatic-repair preference.
+- Then check **Open prayer bar** in Settings and the physical remote button.

@@ -1,36 +1,16 @@
-# Migration regression fixtures
+# Regression fixtures
 
-`method-parameters.json` freezes the 19 JavaScript adapter parameter sets before
-the shared-method migration, using the installed adhan-js 4.4.6 factories. It
-includes factory identity and effective method corrections, not just angles.
-Change this baseline only alongside an intentional, reviewed calculation change.
+Frozen baselines for shared data and core behaviour. Update a fixture only with an
+intentional, reviewed change to the behaviour it protects, in the same change.
 
-`text-output-hashes.json` freezes the compiled Java output of the 174 plain text
-methods before extraction. It covers Arabic/English × Western/Eastern digits,
-parameter text containing digits/punctuation and null parameters. The JVM check
-also verifies fresh label arrays. Preserve the exact baseline during the migration;
-update it only for an intentional, reviewed text change, alongside its catalog.
+| Fixture | Freezes | Checked by |
+| --- | --- | --- |
+| `method-parameters.json` | The 19 adhan-js 4.4.6 method parameter sets, including factory identity and method corrections | `site/tests/methods.ts` |
+| `text-output-keys.json`, `text-output-hashes.json` | Compiled Java output of the 174 plain text methods for Arabic/English × Western/Eastern digits, including digit/punctuation and null parameters | `tests/test_text.py` |
+| `text-format-hashes.json`, `site-text-format-hashes.json` | Native and preview formatter output: both languages and digit modes, empty values, minute thresholds and plurals, signed offsets, radio states, method angles and compass sectors | `tests/test_text.py`, `site/tests/text-format.ts` |
+| `sacred-text-hashes.json` | Exact UTF-8 code points of the An-Nisa 4:103 verse, including its three lines, and the adhan call | `tools/catalogs.test.mjs` |
+| `reminder-events.json` | Count and SHA-256 of 5,190 LG next-event cases (adhan-js 4.4.6, fixed UTC+2 preference): reminders, adhan and announcement combinations, bell masks and exact boundaries | `platforms/webos/test-reminders.cjs` |
 
-`text-format-hashes.json` and `site-text-format-hashes.json` freeze the remaining
-native/preview formatter behavior separately. They cover both languages/digit
-modes, null/empty values, minute thresholds/plural forms, signed/extreme offsets,
-radio states, method angles and compass-sector boundaries. Platform differences
-are retained. The fixtures were captured from unchanged source before literal
-extraction; update them only for an intentional, reviewed formatting change.
-
-`sacred-text-hashes.json` freezes the exact UTF-8 code points of the existing
-An-Nisa 4:103 verse (including its three-line layout) and adhan call. All three
-renderers were compared before extraction. Any change requires an intentional
-religious-text review; a visually similar character is not sufficient.
-
-`reminder-events.json` freezes 5,190 LG next-event outputs from the original
-adapter at `6fb81fa` (adhan-js 4.4.6, host UTC, fixed UTC+2 preference). It covers
-automatic off/on, lead times, adhan/announcement combinations, bell masks, exact
-reminder/prayer boundaries and exclusion of the first handled event. The app and
-service must match it during core extraction. The owner's global downward-rounding
-change intentionally updates its absolute timestamps: first the original policy
-reproduced the old fixture, then the same original source with only unrounded
-astronomy selected produced the new fixture and matched the current core exactly.
-The reminder function itself was unchanged. Update only for an intentional,
-reviewed reminder-policy or calculation-time change. Native reminder policies differ and are checked
-independently by `RemindersCheck.java`.
+A sacred-text change needs an explicit religious-text review; a visually similar
+character is not acceptable. Native reminder policy is checked separately by
+`tests/RemindersCheck.java`.

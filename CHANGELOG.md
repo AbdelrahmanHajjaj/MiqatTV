@@ -59,7 +59,7 @@
 
 - Added a Miqat iPhone development target with shared Kotlin prayer rules,
   a native Prayer screen, Hijri calendar, Qibla, alerts and companion views.
-  The [iOS parity queue](docs/IOS-WORK.md) tracks remaining build and device checks.
+  The [iOS parity queue](companion/ios/README.md) tracks remaining build and device checks.
 - The iPhone companion development target can edit Android TV palettes and app redirects.
 - The iPhone companion demo can simulate disconnection, a failed save, HDMI selection, radio and Adhan controls.
 - The iPhone companion TV preview reflects countdown placement, prayer rows, favourites, and TV language and clock settings.

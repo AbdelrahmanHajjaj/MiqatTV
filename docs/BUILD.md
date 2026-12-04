@@ -11,11 +11,10 @@ use `gradlew.bat` and `npm.cmd` in place of `./gradlew` and `npm`.
 ```
 
 Install `companion/android/build/outputs/apk/debug/companion-debug.apk` on Android
-8 or later. The public release package is `miqat-phone.apk`.
-[Phone guide](PHONE.md)
+8 or later. The release package is `miqat-phone.apk`. [Phone guide](PHONE.md)
 
-For owner review, `companion/export-apk.ps1` replaces
-`state/builds/companion/Miqat-latest.apk`.
+`pwsh -File companion/export-apk.ps1` copies the debug APK to
+`state/builds/companion/Miqat-latest.apk` in the primary checkout.
 
 ## Android TV
 
@@ -23,18 +22,17 @@ For owner review, `companion/export-apk.ps1` replaces
 ./gradlew -p platforms/android-tv verifyApkSize lintDebug --no-daemon
 ```
 
-The APK is `platforms/android-tv/build/outputs/apk/debug/app-debug.apk`.
-To install it from Miqat Phone, copy it to the phone, then open **TV →
-Set up my TV → Android / Google TV → Advanced → Choose a local package**.
-The public release package is `miqat.apk`. Keep stock Home available until
-setup works. [Android TV setup and recovery](ANDROID-SETUP.md)
+The APK is `platforms/android-tv/build/outputs/apk/debug/app-debug.apk`. To
+install it from Miqat Phone, copy it to the phone, then open **TV → Set up my TV →
+Android / Google TV → Advanced → Choose a local package**. The release package is
+`miqat.apk`. Keep stock Home available until setup works.
+[Android TV setup and recovery](ANDROID-SETUP.md)
 
 ## LG webOS
 
-Follow the LG guide to build an IPK and install it through Developer Mode.
-[LG setup](WEBOS.md)
+Build and install through Developer Mode as described in [LG setup](WEBOS.md).
 
-## Product website and TV preview
+## Website and TV preview
 
 ```sh
 npm --prefix shared/core ci --ignore-scripts
@@ -42,37 +40,34 @@ npm --prefix site ci
 npm --prefix site run dev
 ```
 
-Run core, preview and LG builds in sequence. They write the same generated
-JavaScript files. The preview simulates TV features. [Website deployment](CI.md#website)
+Run core, preview and LG builds in sequence; they write the same generated
+JavaScript files. [Website deployment](CI.md#website)
 
-## Audio assets
+## Audio
 
-Android and LG ship the same 13 Adhan recordings and 12 announcement clips
-from `shared/media/`. Restore missing approved files from Git. Source fetch
-scripts retrieve the original recordings. Keep originals and preparation stamps
-under ignored `state/media-originals/`.
+Android and LG ship the 13 Adhan recordings and 12 announcement clips in
+`shared/media/`; restore missing approved files from Git. `tools/fetch-adhans.sh`
+retrieves missing upstream Adhan sources and `tools/fetch-announce.sh` regenerates
+the spoken clips. Preparation keeps originals under ignored `state/media-originals/`.
 
 ```sh
 sha256sum --check shared/media/SHA256SUMS
 node tools/prepare-adhans.mjs --check
 ```
 
-Review changed recordings and update checksums before publishing replacements.
-[Audio audit](AUDIO-AUDIT.md) · [Attribution and terms](THIRD-PARTY.md)
+Review changed recordings and update the checksums before replacing them.
+[Attribution and terms](THIRD-PARTY.md)
 
 ## CI builds
 
-Choose **Development** for a branch build with seven-day artifacts. Its Android
-debug key can vary between runs. Choose **Staging** on main for a signed
-prerelease. [Build workflow](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/workflows/build.yml) · [Release procedure](RELEASING.md)
+The [Build workflow](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/workflows/build.yml)
+produces **Development** artifacts from any branch or a signed **Staging**
+prerelease from `main`. [Releasing](RELEASING.md)
 
 ## Fresh installation
 
 The app IDs are `tv.miqat.companion`, `tv.miqat.home` and `tv.miqat.webos`.
 Before removing an earlier launcher, record its prayer, appearance, input and
-startup choices, then turn off scheduled alerts and startup. On Android,
-restore stock Home before removing the previous launcher.
-
-The phone's recovery export restores Android system setup. Record Miqat's
-prayer and appearance preferences separately and re-enter them after
-installing. Check the schedule before enabling alerts.
+startup choices and turn off its alerts and startup. On Android, restore stock
+Home first. The phone's recovery export restores Android system setup, not Miqat
+preferences; re-enter those and check the schedule before enabling alerts.

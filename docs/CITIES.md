@@ -1,30 +1,18 @@
-# Cities and calculation defaults
+# Cities
 
-The current catalog contains **137 cities in 43 countries**, grouped into six regions. Choose a
-location in **Settings → Prayer times → Location**. There is no automatic location discovery.
+The catalog has **137 cities in 43 countries**, grouped into six regions. Android TV
+and LG choose a location from it in Prayer times settings; the phone can also use
+device location (see [phone](PHONE.md)).
 
-The source is [`shared/data/cities.json`](../shared/data/cities.json), with region
-membership in [`regions.json`](../shared/data/regions.json). Android's `CityCatalog.java`
-is generated; the browser and LG read the shared catalog, and the phone installer
-queries it from the TV. The browser introduction derives its city/country totals
-from the shared data. This table is a reference
-snapshot; update it and the README totals whenever the catalog changes.
+The source is [`shared/data/cities.json`](../shared/data/cities.json), with
+country grouping in [`regions.json`](../shared/data/regions.json); see
+[data](DATA.md) for generation. Keep existing IDs and order. Update the totals and
+table here when the catalog changes.
 
-## Leamington Spa
-
-Leamington Spa is included alongside London, Birmingham and Manchester in the United Kingdom.
-Its catalog coordinates are 52.2913, −1.5364, with Muslim World League and Standard/Shafi'i Asr as
-the initial defaults. These are editable calculation defaults, **not a verified local mosque timetable**.
-Changing city resets the calculation method and Asr school to that city's defaults; saved per-prayer
-offsets remain. Check the method, Asr school, timezone and offsets after changing location.
-
-The [city contribution rules](../CONTRIBUTING.md#1-add-your-city) require a six-time comparison for
-one date against an official authority or local mosque timetable. That comparison for this addition
-has not been completed: the local mosque has no available published link, and the tester uses manually
-configured per-prayer offsets. Those settings were preserved during update and restart checks. They are
-not independent verification of the catalog default; do not claim that in an upstream PR. A fixed offset
-cannot reproduce seasonal timetable rules. [Calculation methods](PRAYER-METHODS.md) explains the
-19 presets and why London Unified is not offered as a generic city-independent method.
+Each city carries a default calculation method and Asr school. These are editable
+defaults, not verified mosque timetables. Choosing a different city resets the
+method and Asr school to that city's defaults; per-prayer offsets are kept, so
+review them after changing location. See [prayer methods](PRAYER-METHODS.md).
 
 ## Included locations
 
@@ -58,7 +46,7 @@ cannot reproduce seasonal timetable rules. [Calculation methods](PRAYER-METHODS.
 | Japan / اليابان | Tokyo / طوكيو |
 | South Korea / كوريا الجنوبية | Seoul / سيول |
 | Turkey / تركيا | Istanbul / إسطنبول; Ankara / أنقرة |
-| United Kingdom / المملكة المتحدة | Leamington Spa / ليمينغتون سبا; London / لندن; Birmingham / برمنغهام; Manchester / مانشستر |
+| United Kingdom / المملكة المتحدة | London / لندن; Birmingham / برمنغهام; Manchester / مانشستر; Leamington Spa / ليمينغتون سبا |
 | France / فرنسا | Paris / باريس |
 | Germany / ألمانيا | Berlin / برلين; Frankfurt / فرانكفورت |
 | Netherlands / هولندا | Amsterdam / أمستردام |

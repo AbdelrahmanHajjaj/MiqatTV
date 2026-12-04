@@ -1,28 +1,18 @@
 # Miqat for iPhone
 
-Development target for iOS 17 and later. It builds the shared prayer and companion
-Kotlin code into the static `MiqatKit` framework. SwiftUI renders the iPhone
-interface. Core Location, UserNotifications and the civil/Hijri calendars are
-iOS adapters. Offline astronomy uses the same pinned Adhan release as the LG
-shell in JavaScriptCore. The Kotlin core handles rounding and prayer selection.
+Development app for iOS 17 and later. The shared prayer and companion Kotlin code
+builds into the static `MiqatKit` framework; SwiftUI renders the interface. Core
+Location, UserNotifications and the civil/Hijri calendars are iOS adapters.
+Offline astronomy runs the same pinned Adhan library as LG in JavaScriptCore.
+Feature behavior follows the [Android phone guide](../../docs/PHONE.md) except
+where noted below.
 
-## Build on Apple silicon
+## Build
 
-To use a local Git bundle, start from a Miqat clone that contains the port base
-`e0c46d3`. Fetch the committed feature branch into that clone, then create its
-worktree. Use the path to the bundle you received.
-
-```sh
-git bundle verify /path/to/miqat-ios.bundle
-git fetch /path/to/miqat-ios.bundle refs/heads/feature/ios-app-port:refs/heads/feature/ios-app-port
-git worktree add ../Miqat-iOS feature/ios-app-port
-cd ../Miqat-iOS
-```
-
-Use Xcode 16.3 with the iOS 18.4 simulator runtime, plus CMake, JDK 17 and
-Node 24. Xcode needs the runtime to compile the asset catalog for either
-target, even for an unsigned build. If it is missing, install it with
-`xcodebuild -downloadPlatform iOS -buildVersion 18.4`. From the repo root:
+Requires a Mac with Xcode 16.3 and the iOS 18.4 simulator runtime, plus CMake,
+JDK 17 and Node 24. Xcode needs that runtime to compile the asset catalog, even
+for unsigned builds (`xcodebuild -downloadPlatform iOS -buildVersion 18.4`).
+From the repository root:
 
 ```sh
 npm --prefix companion/ios ci --ignore-scripts
@@ -34,120 +24,113 @@ xcodebuild -project companion/ios/Miqat.xcodeproj -scheme Miqat \
   -derivedDataPath state/ios-build CODE_SIGNING_ALLOWED=NO build
 ```
 
-For a local simulator run, open `companion/ios/Miqat.xcodeproj` and choose an
-iPhone simulator. The Xcode process needs Node and JDK 17 on its PATH. The build
-phase compiles the framework and copies canonical data and license notices into
-the application bundle. Run both transport dependency preparation scripts
-with `iphoneos` before building for an iPhone.
+To run from Xcode, open `companion/ios/Miqat.xcodeproj`; Xcode needs Node and
+JDK 17 on its PATH. For a physical iPhone, run both prepare scripts with
+`iphoneos`. The app and widget share an offline timetable through the
+`group.tv.miqat.ios` App Group, so signed widget checks need a development team
+with that group enabled. Keep signing identities local.
 
-After a successful [iOS development build](../../.github/workflows/ios-development.yml),
-download and extract `Miqat-iOS-Simulator.zip` on an Apple silicon Mac. Boot
-an iOS 17 or later iPhone simulator. From the folder containing `Miqat.app`, run:
+## CI builds
+
+The [iOS development workflow](../../.github/workflows/ios-development.yml) builds
+the Simulator and iPhone targets unsigned and uploads `Miqat-iOS-Simulator.zip`.
+To run it on an Apple silicon Mac, boot an iOS 17+ simulator and, from the folder
+containing `Miqat.app`:
 
 ```sh
 xcrun simctl install booted Miqat.app
 xcrun simctl launch booted tv.miqat.ios
 ```
 
-The workflow builds both the Simulator and iPhone SDK targets without signing.
-It uploads the simulator app for local testing. Use the local Xcode targets
-and development signing for iPhone and signed App Group checks.
+Dispatch inputs: `simulator_launch=true` installs and launches on a fresh iPhone
+16 simulator; `simulator_first_use=true` runs the `FirstUseTests` UI journeys,
+each on fresh simulator data; `simulator_first_use_case` selects one journey.
 
-For a targeted first-launch check, dispatch the development workflow with
-`simulator_launch=true`. The check uses a fresh iPhone 16 simulator to install
-the built app and confirm the process stays alive. Follow the
-[first-use steps](../../docs/IOS-WORK.md#first-use-regression-on-iphone) for
-onboarding, offline prayer times, and permission behavior. Dispatch once with
-`simulator_first_use=true` to run all simulator journeys alongside the unsigned
-builds and portable checks. The journeys cover onboarding, Cairo timetable parity,
-the simulated Qibla position, fasting choice persistence and reset, and the local
-TV demo. Each journey starts with fresh simulator data.
-Use `simulator_first_use_case` to rerun a specific case.
+### Development IPA
 
-The app and widget targets use the `group.tv.miqat.ios` App Group to share
-an offline prayer timetable. A signed widget check needs both targets in a
-development team with that group enabled. Signing identities stay local.
-
-### Installable development IPA
-
-In GitHub Actions, open **Build** on `main`, choose **Development**, and tick
-**iPhone dev IPA**. Clear the other platform boxes for an IPA-only run.
-Register the test iPhones with the Apple Developer team. Create Ad Hoc profiles
-for `tv.miqat.ios` and `tv.miqat.ios.widget` with the same registered iPhones,
-Apple Distribution certificate, and `group.tv.miqat.ios` capability.
-[Apple's registered-device setup](https://developer.apple.com/documentation/xcode/distributing-your-app-to-registered-devices/).
-
-Restrict the GitHub Actions environment `ios-development` to the `main`
-branch before adding these environment secrets:
+Run **Build** on `main` with **Development** and **iPhone dev IPA** selected.
+It needs Ad Hoc profiles for `tv.miqat.ios` and `tv.miqat.ios.widget` with the
+registered iPhones, an Apple Distribution certificate and the
+`group.tv.miqat.ios` capability
+([Apple's registered-device setup](https://developer.apple.com/documentation/xcode/distributing-your-app-to-registered-devices/)).
+Restrict the `ios-development` environment to `main` and add these secrets:
 
 | Secret | Value |
 | --- | --- |
 | `IOS_CERTIFICATE_BASE64` | Base64-encoded Apple Distribution `.p12` |
 | `IOS_CERTIFICATE_PASSWORD` | Password for the `.p12` |
-| `IOS_APP_PROFILE_BASE64` | Base64-encoded Miqat app Ad Hoc profile |
-| `IOS_WIDGET_PROFILE_BASE64` | Base64-encoded Miqat widget Ad Hoc profile |
-| `IOS_IPA_PASSPHRASE` | Random passphrase of at least 32 characters, kept in the team password manager |
+| `IOS_APP_PROFILE_BASE64` | Base64-encoded app Ad Hoc profile |
+| `IOS_WIDGET_PROFILE_BASE64` | Base64-encoded widget Ad Hoc profile |
+| `IOS_IPA_PASSPHRASE` | Random passphrase of at least 32 characters |
 
-Download the `miqat-ios-dev-ipa` artifact and extract `Miqat.ipa.gpg`. Decrypt
-with `gpg --output Miqat.ipa --decrypt Miqat.ipa.gpg` and enter the passphrase
-when prompted. The artifact is encrypted because the signed IPA includes the
-registered device list and the repository is public. Install the IPA on a
-provisioned iPhone with Developer Mode enabled. The artifact expires after
-seven days.
+The `miqat-ios-dev-ipa` artifact holds `Miqat.ipa.gpg`, encrypted because the
+signed IPA lists registered devices and the repository is public. Decrypt with
+`gpg --output Miqat.ipa --decrypt Miqat.ipa.gpg` and install on a provisioned
+iPhone with Developer Mode on. The artifact expires after seven days.
 
-The app privacy manifest declares app-local UserDefaults use for TV setup and
-demo preferences. Before App Store submission, review the linked dependencies
-and archive privacy report. The development workflow uses Xcode 16.3. Apple
-currently requires Xcode 26 or later with a supported SDK for App Store Connect.
-[Apple SDK requirements](https://developer.apple.com/news/upcoming-requirements/)
+App Store submission needs Xcode 26 or later
+([Apple SDK requirements](https://developer.apple.com/news/upcoming-requirements/))
+and a review of the linked dependencies and the archive privacy report. The
+privacy manifest declares app-local UserDefaults use.
 
-In **TV → Set up my TV → Download latest TV build**, choose Android/Google TV or LG and
-select Production or Staging. Miqat checks the release's SHA-256 and file size
-before offering the package to share or save to Files. Use the existing
-[Android TV setup](../../docs/ANDROID-SETUP.md) or [LG setup](../../docs/WEBOS.md)
-to install the package on a TV.
+## TV setup from iPhone
 
-**Choose a local package** accepts an Android TV APK or an LG IPK from Files.
-Miqat checks the package identifier and version before sharing it.
+All under **TV → Set up my TV**:
 
-For direct LG installation, open **TV → Set up my TV → Install Miqat on LG webOS**.
-Enable Developer Mode and Key Server on the TV. Enter the TV's address and
-passphrase, then confirm its SSH fingerprint. Choose a public build or a local
-IPK and compare its version with the one on the TV before installing. The app
-verifies the installed version and offers to launch Miqat and pair the phone.
-You can remember the passphrase on this iPhone and forget the installation
-identity from the same screen.
+- **Download latest TV build**: Android/Google TV or LG, Production or Staging.
+  Miqat checks the SHA-256 and size, then offers to share or save the package.
+- **Choose a local package**: accepts an APK or IPK from Files after checking its
+  package identifier and version.
+- **Install Miqat on LG webOS**: enable Developer Mode and Key Server, enter the
+  address and passphrase, and confirm the SSH fingerprint. Miqat compares
+  versions, installs, verifies and offers to launch and pair. The passphrase can
+  be remembered or forgotten here. [LG setup](../../docs/WEBOS.md)
+- **Find Android TV**: lists the TV's advertised Bonjour debugging and pairing
+  services (allow local network access). Or use **Install Miqat on Android TV**
+  with the TV's private IPv4 address: classic debugging needs the port and TV
+  approval; **Wireless debugging** needs the pairing code and port, then the
+  separate debugging port. Miqat installs a build or local APK and checks the
+  installed version. [Android setup](../../docs/ANDROID-SETUP.md)
 
-In **TV → Set up my TV → Find Android TV**, start a search to see the local addresses
-and ports advertised by Android TV for network debugging and wireless pairing.
-Allow Miqat to use the local network when iOS prompts. Select a result to
-fill its connection details, or open **TV → Set up my TV → Install Miqat on Android TV**
-and enter the TV's private IPv4 address. With classic debugging, enter its
-port and approve the request on the TV. With **Wireless debugging**, enter
-the six-digit code and port from the TV's pairing screen, then connect using
-the separate debugging port. Confirm that the address and debugging port
-match the TV. After connecting, select a build or local APK, confirm installation
-and check the installed version before launching Miqat. To set Miqat as Home and enable
-its remote-button service, choose **Set up Home and remote buttons**. The
-iPhone saves the prior configuration before applying changes. Reconnect to the
-same TV and choose **Restore saved TV setup** to undo those changes.
-Choose **Save recovery backup** to export `recovery.json` to Files. With
-this version of the desktop tools, put the export in a private folder and
-use `python -S -B tools/device.py --backup-dir <folder> restore` against the same TV.
-Under **Optional TV setup**, you can enable the TV app's radio level and
-sleep-timer permissions, startup on supported models, or Wi-Fi name display.
-Miqat checks each option after applying it. Once Miqat is the active Home,
-**Review apps** uses the bundled cleanup catalog to show recommended and
-optional apps. Choose **Do this later** to continue to pairing. Return through
-**TV → your Android TV → Manage TV apps**. Reconnect debugging if needed.
-The app shows verified package state. **Turn back on** restores an app Miqat
-turned off. **Undo last cleanup** restores the batch recorded on this phone.
-**Restore saved TV setup** also restores the setup changes recorded by this phone.
+After connecting to an Android TV:
 
-**Personalise Android TV** sets the TV's prayer city, language, Adhan,
-spoken reminders and ordered Home favourites before companion pairing.
-Miqat reads back changes to verify the save.
+- **Set up Home and remote buttons** saves the prior configuration first;
+  **Restore saved TV setup** undoes it on the same TV.
+- **Save recovery backup** exports `recovery.json`. Put it in a private folder and
+  restore with `python -S -B tools/device.py --backup-dir <folder> restore`.
+- **Optional TV setup** grants radio level, sleep timer, startup on supported
+  models or Wi-Fi name display, and checks each.
+- **Review apps** (once Miqat is Home) uses the bundled cleanup catalog. Return
+  later through **TV → your Android TV → Manage TV apps**. **Turn back on** and
+  **Undo last cleanup** restore what this phone changed.
+- **Personalise Android TV** sets the city, language, Adhan, spoken reminders and
+  Home favourites before pairing, then reads them back.
 
-Use the desktop installer for CVTE setup.
+CVTE TVs need the desktop installer.
 
-[Parity queue and validation status](../../docs/IOS-WORK.md).
+## Support limits
+
+These differ from Android or are not yet verified on iPhone:
+
+- Not verified on a signed physical iPhone or live TV: signed App Group widget
+  transfer, background-location travel refresh, notification delivery and
+  permission recovery, live TLS pairing and Keychain, LG SSH and Android TV setup
+  over a real connection, Qibla heading and map interaction, VoiceOver, and system
+  playback controls.
+- Notification sounds must be under 30 seconds, so scheduled alerts use the short
+  tone; opening a recent Adhan notification can start full playback. iOS owns
+  lock-screen delivery, volume, mute and haptics. There is no alarm stream,
+  per-channel vibration, volume-key Stop or lock-screen full-screen start. A
+  background notification cannot interrupt radio to start the full Adhan.
+- iOS keeps at most the earliest 60 notifications over eight days. Miqat refreshes
+  them on app entry, location or time changes and background refresh, which iOS
+  schedules; the queue can run out after long periods away.
+- Significant-change location replaces Android's periodic location job.
+- WidgetKit controls widget refresh and sizes. Android corner shapes and the pin
+  flow are not available. The Circle ring updates every half hour and at prayer
+  times.
+- Text size maps to the nearest Dynamic Type category and never goes below the
+  system accessibility size.
+- Qibla uses Apple Maps.
+- Android TV discovery uses Bonjour and manual entry, not a subnet scan.
+- There is no in-app update or pause-other-media option.

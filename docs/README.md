@@ -9,14 +9,9 @@
 
 ## Develop
 
-- [Build](BUILD.md), [architecture](ARCHITECTURE.md), [contribute](CONTRIBUTING.md), [test](TESTING.md)
+- [Contributing](../CONTRIBUTING.md), [build](BUILD.md), [architecture](ARCHITECTURE.md), [testing](TESTING.md)
 - [Shared core](CORE.md), [data and generators](DATA.md), [design resources](DESIGN.md), [artwork exports](../shared/design/branding/miqat-tv-v1/README.md)
 - [UI contract](UI-CONTRACT.md), [platform gaps](UI-GAPS.md), [TV pairing protocol](COMPANION-LAN.md)
-- [Android TV instrumentation](ANDROID-TV.md), [Android device integration](ANDROID-INTEGRATION.md), [website source](../site/README.md)
-- [CI](CI.md), [releases](RELEASING.md), [repository setup](REPOSITORY.md)
-- [Third-party licences](THIRD-PARTY.md), [audio audit](AUDIO-AUDIT.md)
-
-## Project status
-
-- [Current work](WORK.md), [iPhone parity queue](IOS-WORK.md), [validation evidence](EVIDENCE.md)
-- [Phone delivery history](PHONE-WORK.md), [companion delivery history](COMPANION-WORK.md)
+- [Android TV shell](ANDROID-TV.md), [Android device integration](ANDROID-INTEGRATION.md), [iPhone](../companion/ios/README.md), [website source](../site/README.md)
+- [CI](CI.md), [releases](RELEASING.md), [repository](REPOSITORY.md)
+- [Third-party licences](THIRD-PARTY.md), [changelog](../CHANGELOG.md)

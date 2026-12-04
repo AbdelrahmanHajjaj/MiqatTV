@@ -1,13 +1,20 @@
 # Background patterns
 
-These editable SVG paths are shared by the browser preview. Android ships small, transparent
-1920×1080 PNG masks generated from them, then tints the selected mask with the active theme and
-reuses its cached background bitmap. Home renders at the app's resolution, capped at Full HD;
-the settings preview downsamples the mask before decoding. This avoids parsing large ornament
-vectors on the TV or stretching a thumbnail across Home. The temporary decoded mask is released
-after compositing, without retaining every visited pattern in Android's drawable cache.
+These SVGs are the canonical white alpha masks for the eight pattern backgrounds
+listed in `shared/design/appearance.json`. The preview and LG draw the SVG paths;
+LG tints them per theme. Android ships 1920×1080 PNG masks rendered from them,
+tints the selected mask with the active theme and keeps one composited
+background bitmap. Never bake a theme colour into these files.
 
-After editing a path, run `npm ci` and `npm run patterns` in `site/`, then `npm run build`.
-The renderer uses Sharp, already installed by Astro; there is no added launcher dependency.
-Commit the SVG and its generated `platforms/android-tv/src/main/res/drawable-nodpi/bg_*.png` together.
-The local suite verifies mask dimensions and the package size budget.
+After editing a path, from `site/`:
+
+```sh
+npm ci
+npm run patterns
+npm run build
+```
+
+`patterns` uses Sharp (installed with Astro) to write
+`platforms/android-tv/src/main/res/drawable-nodpi/bg_<id>.png`. Commit each SVG
+with its PNG. `tests/test_java.py` checks that each SVG keeps an 8-unit margin in
+its 480×270 view box and each PNG is 1920×1080 and under 200,000 bytes.

@@ -1,165 +1,107 @@
-# Foreground companion LAN design
+# Companion LAN protocol
 
-Protocol for the Android phone app's optional TV companion mode, integrated in
-this repository. Use [the companion guide](../companion/README.md) for setup and
-[EVIDENCE.md](EVIDENCE.md) for validation results.
+How the phone pairs with and controls a TV on the home network. Setup steps are in
+the [companion guide](../companion/README.md). Limits (port 45761, 5-minute pairing
+window, 16 phones, body and timeout bounds) are in
+[`companion/protocol/lan.json`](../companion/protocol/lan.json).
 
 ## Trust and lifecycle
 
-- Same household LAN, no accounts/cloud, Bluetooth, Wi-Fi Direct or ADB.
-- Standard HTTPS, TLS 1.2 minimum, with a unique TV-generated private key. QR
-  schema 3 carries its SHA-256 pin and short-lived random pairing information.
-  Pin verification is request-scoped; never change global trust, disable peer
-  verification or bundle a private key. The scanned certificate is a request-scoped
-  trust anchor for Android's standard trust manager; the leaf must also match the
-  pin. For schemas 2 and 3 the phone first obtains the certificate with a TLS-handshake-only
-  trust manager that accepts only the scanned SHA-256 pin and verifies validity
-  and the self-signature. No HTTP data or credentials are sent during bootstrap.
-  Subsequent requests use the normal scoped trust anchor. Schema 1 with its inline
-  certificate and schema 2 JSON remain accepted; no path changes global trust or invents a
-  transport encryption protocol.
-- A new phone requests access using the QR information. TV displays its name and
-  a matching verification code; physical remote approval grants a unique random
-  credential. QR possession alone never grants settings access. There is no LAN
-  approval/revocation API: those actions exist only in the trusted TV UI.
-- Each approved phone has an independent credential, stored securely by the phone
-  shell. TV persists only credential hashes and public phone metadata. Revocation
-  takes effect on the next request; it does not touch launcher preferences.
-- Bound request sizes, clients, pending requests, expiry, socket lifetime and
-  worker concurrency. Reject malformed/unknown fields, redirects, browser-origin
-  requests and unauthenticated settings calls. Never log credentials/QR secrets.
-- Accept only local/private numeric addresses initially. Known-address reconnect
-  reads identity/status, never writes settings. Rescanning the same pinned TV may
-  repair a changed address without reapplying cached values.
-- Listener runs only while our app is active. Android uses activity lifecycle,
-  not a background service. LG uses a foreground app subscription, closed on
-  suspend/exit. Existing media, scheduling and startup retain their ownership.
+- Same household LAN only: no accounts, cloud, Bluetooth, Wi-Fi Direct or ADB.
+  Only private numeric IPv4 addresses are accepted.
+- HTTPS with TLS 1.2 or later and a unique TV-generated key. The QR code carries
+  the certificate's SHA-256 pin. The phone first fetches the certificate with a
+  handshake-only trust manager that accepts only that pin and checks validity and
+  the self-signature; no HTTP data is sent. Later requests use the certificate as
+  a request-scoped trust anchor and also check the pin. Global trust is never changed.
+- Scanning the QR code alone grants nothing. The TV shows the phone's name and a
+  verification code, and the user approves with the physical remote. Approval and
+  revocation exist only in the TV UI, not over the network.
+- Each phone gets its own random credential, stored securely on the phone. The TV
+  stores only credential hashes and public phone metadata. Revocation applies on the next request.
+- The TV rejects oversized or malformed requests, unknown fields, redirects,
+  requests with an `Origin` header and unauthenticated settings calls. Credentials
+  and QR secrets are never logged.
+- Reconnecting to a known address only reads identity and status. Rescanning the
+  same pinned TV can repair a changed address.
+- The server runs only while Miqat is in the foreground on the TV: Android through
+  the activity lifecycle, LG through a foreground app subscription.
 
-## Pairing exchange
+## Pairing
 
-1. TV opens a bounded pairing window and shows endpoint, pin and one-time secret
-   as a compact QR code with original mihrab modules and finder eyes. First key generation is asynchronous
-   and reports progress through the foreground subscription. Changing/cancelling/
-   expiring the window invalidates old requests.
-2. Phone validates QR shape/address, connects to the pinned certificate and sends
-   its name plus a fresh random request nonce. TV permits one pending request.
-3. Phone and TV show the same short verification code. TV remote approves/rejects.
-4. Approved phone retrieves its unique credential over the pinned connection.
-   A completion acknowledgement invalidates the temporary pairing exchange.
-5. TV lists approved phones and offers remote-controlled individual revocation.
-   Unfinished/expired exchanges cannot authorize a different request.
+1. The TV opens a pairing window and shows a QR code with endpoint, pin and a
+   one-time token. Closing or expiring the window invalidates pending requests.
+2. The phone validates the QR code, connects to the pinned certificate and sends
+   its name and a random nonce. The TV allows one pending request.
+3. Both show the same short code; the TV remote approves or rejects.
+4. The approved phone fetches its credential, then acknowledges completion, which
+   ends the exchange.
 
-## Settings exchange
+Endpoints: `/v1/info`, `/v1/pair`, `/v1/pair-status`, `/v1/pair-complete`,
+`/v1/settings`, `/v1/remote`, `/v1/command`, and on Android TV only
+`/v1/adhan-default` and `/v1/adhan-fajr`. There is no update-install endpoint.
 
-Opening Settings fetches actual values, supported controls/choices and system
-locale. Shared IDs stay semantic; shell preference names remain internal. Reuse
-canonical catalogs/labels and the companion's existing control bindings. Actual
-app inventories/remote assignments replace demo examples; never assume a model's
-capabilities from its brand.
+## QR schema 3
 
-Confirmed edits carry their original baseline and explicit changes. TV validates
-and applies them through existing behavior, including dependent city defaults,
-then returns actual values. Preserve unrelated changes and appearance grouping.
-Reject writes while the TV has an active local editor if they would discard that
-draft. LG local full-object saves must merge intentional changes against their
-baseline, so they cannot overwrite a newer phone edit.
+`MIQ3:` followed by 107 Base45 characters (QR alphanumeric mode). The decoded
+71-byte frame is: schema byte `3`, four IPv4 octets, a two-byte big-endian port,
+the 32-byte certificate pin and the 32-byte pairing token. Wrong lengths,
+alphabets, overflowing groups and zero ports are rejected, and normal address
+checks run before any network I/O. JSON schemas 1 and 2 with type
+`miqat-tv-pair` are still accepted. [Base45](https://www.rfc-editor.org/rfc/rfc9285.html)
+is an encoding, not encryption.
 
-Networking stays off the phone UI thread. Failures preserve drafts; an uncertain
-write outcome requires reading actual state before another edit, never blind
-replay. No real update installation is exposed in this milestone.
+Both TVs render the code with error correction H, a 49×49 module symbol, a
+five-module quiet zone and the Miqat centre mark, coloured from the active theme.
+Geometry and contrast thresholds are in
+[`shared/design/assets/qr-style.json`](../shared/design/assets/qr-style.json).
+Styling never changes the encoded bits.
 
-**Sync settings** is a manual phone action that sends selected shared settings.
-Syncing a city alone includes the current TV calculation values to preserve
-them through the TV's city-default rules.
+## Settings
 
-Android TV can advertise custom Adhan sync. The paired TLS connection accepts
-one fixed-length audio upload to either the general or Fajr slot. The receiver
-authorizes the phone before reading the body, validates the bounded private
-file, and replaces the slot only after validation and a foreground ownership
-check. The longer transfer deadline applies to audio bodies. These uploads
-are separate from the settings patch and are never retried automatically
-after a connection error.
+`GET /v1/settings` returns current values, supported controls and choices, and
+the TV locale, using the semantic IDs from the UI contract. An edit carries its
+original baseline and explicit changes; the TV validates and applies them through
+its normal rules (including city defaults) and returns the actual values.
+Unrelated settings are preserved. Writes that would discard an open local editor
+draft are rejected. LG local saves merge against their baseline so they cannot
+overwrite a newer phone edit.
 
-## Compact QR schema 3 and theme rendering
+Failures keep the phone's draft. After an uncertain write, the phone re-reads the
+TV before another edit and never replays blindly.
 
-The symbol contains `MIQ3:` plus exactly 107 Base45 characters in QR alphanumeric
-mode. The decoded 71-byte frame contains schema byte 3, four IPv4 octets, a two-byte
-unsigned network-order port, the complete 32-byte SHA-256 certificate pin and the
-complete 32-byte pairing-window token. No field is truncated or fetched from a
-cloud lookup. Normal endpoint/port/LAN validation still runs before network I/O.
-Reject wrong lengths/versions/alphabets, overflowing groups, zero ports and
-noncanonical URL/token inputs. The JVM and ES5 implementations share test vectors.
-[Base45](https://www.rfc-editor.org/rfc/rfc9285.html) is an encoding, not encryption;
-TLS pin verification and physical TV approval remain the access boundaries.
+**Sync settings** sends the selected shared settings. Syncing a city alone also
+sends the TV's current calculation values so city defaults do not change them.
 
-Miqat uses its own `miqat-tv-pair` type and `MIQ3:` prefix. JSON schemas 1 and 2
-remain accepted only with the Miqat type. Previous app identities, QR codes and
-paired credentials are not imported; Miqat requires a fresh installation/pairing.
+Android TV can accept custom Adhan audio: one fixed-length upload per request to
+the general or Fajr slot. The phone is authorized before the body is read, and the
+slot is replaced only after validation while Miqat is in the foreground. Uploads
+are never retried automatically.
 
-Both TV shells render the canonical medallion eyes, connected rounded modules
-and the approved Miqat centre mark. The 11-module centre tile uses the QR body
-fill, app accent lettering, no border and 0.35-module (half-width) paper clearance.
-High error correction H accommodates the mark; compact schema-3 symbols are
-49x49 modules. The five-module outer quiet zone is unchanged. Colours follow the active
-TV theme automatically. Shared geometry/contrast thresholds live in
-`shared/design/assets/qr-style.json`; renderers keep data and finder-gradient
-endpoints at least 6:1 and thin decorative inlays at least 3:1 against the paper.
-An unsuitable dark custom paper falls back to the canonical light paper. These
-rendering adjustments do not change encoded bit values or approval permissions.
+## Remote commands
 
-## Explicit foreground Remote commands
+`GET /v1/remote` returns the offered actions, discovered inputs and media state.
+`POST /v1/command` accepts only `{id,value}` with an ID from `lan.json`
+(`device.home`, `device.inputs`, `device.exit-input`, `radio.play`, `radio.stop`,
+`tests.adhan-short`, `tests.cancel`). It cannot approve pairing or run OS commands
+or arbitrary intents.
 
-Authenticated `GET /v1/remote` returns the shell's offered canonical action IDs,
-actual discovered input values and current media state. `POST /v1/command` accepts
-only `{id,value}` for Home, Inputs, LG's current TV picture, radio Play/Stop and
-12-second adhan preview/Stop. The allowlist references existing UI contract IDs;
-it grants no pairing approval, OS command or arbitrary intent execution.
+Each tap is sent once and never replayed after reconnecting; the phone re-reads
+remote state first. Stop cancels only the companion Adhan preview, not scheduled
+alerts. "Accepted" means the TV accepted the action; playback state comes from
+later reads. LG requires an acknowledgement from its current foreground session.
+Opening another Android TV input can background Miqat and end the connection.
 
-Commands are separate from settings. Each tap sends once; the phone never replays
-an uncertain command on reconnect. Refresh reads actual Remote state before
-further commands. Stop remains available for recovery and cancels only the companion
-adhan preview, preserving scheduled alerts. Local TV editors/media guard other
-commands. LG dispatches to its current foreground app session and requires a
-bounded acknowledgement; stale sessions, lost replies or foreground loss cannot
-be reported as confirmed execution. Accepted means the shell accepted the action;
-loading/playing come from subsequent media state. Opening an external Android input
-may background the launcher and disconnect this foreground-only protocol.
+## LG runtime
 
-## Runtime considerations and verification
+LG's service runs on Node 0.10.25, which has no ECDH ciphers. Where the runtime
+supports modern TLS the server uses ECDHE with AES-GCM. Otherwise it uses
+TLS 1.2 RSA with AES-128-GCM, with SSL and TLS below 1.2 disabled. Static RSA has
+no forward secrecy: a later key compromise can expose recorded sessions, so revoke
+phones you no longer use. If neither mode is available the TV stays standalone;
+there is no plaintext, RC4, CBC or unverified fallback.
 
-Android has platform Keystore/TLS and camera APIs. A QR codec is justified for
-encoding/decoding, not a new UI/network framework. LG's target is ES5/Node 0.10.25:
-do not assume modern crypto APIs. Modern hosts use ECDHE/GCM; the approved legacy
-path uses native TLS 1.2 RSA/AES-128-GCM with SSL/TLS <1.2 disabled. Forge 1.4.3
-handles PKI and yields during RSA key generation if native generation is absent;
-its entropy comes only from OS randomness. Node handles TLS in both paths.
-QR encoding uses qrcode-generator 2.0.4. Full upstream notices are packaged.
-Private identity/trust files are separate from launcher settings and require owned
-POSIX directories/files, no symlinks and atomic durable writes. Unsupported or
-unsafe TLS capabilities must fail closed and leave that TV standalone. The legacy
-cipher is an explicit owner-approved compatibility tradeoff; no plaintext, RC4,
-CBC or unverified-certificate fallback is allowed.
-The official Node 0.10.25 server API explicitly lacks ECDH ciphers, so that documented
-runtime cannot meet the modern endpoint's ECDHE/GCM baseline. RSA/AES-GCM instead
-interoperates with the existing pinned Android client. LG's runtime table is
-in its [service basics](https://webostv.developer.lge.com/develop/guides/js-service-basics).
-
-The owner approved RSA/AES-GCM compatibility for the legacy runtime. Static RSA
-lacks forward secrecy: later private-key compromise can expose recorded sessions.
-Keep the private key protected and revoke paired phones you no longer use.
-
-Verify malformed/expired QR, pending/rejected/approved exchange, token isolation,
-wrong certificate, unauthenticated access, revocation, bounded input, lifecycle,
-baseline conflicts, failed/uncertain writes and settings preservation. Use owned
-emulators/local services and LG browser/service mocks first. Physical remote and
-actual TV networking remain explicit acceptance gates. The owner separately
-authorized LG installation/testing on 18 November 2026; that does not authorize
-firmware changes or release publication.
-
-Sources consulted: [Android Keystore](https://developer.android.com/reference/android/security/keystore/KeyGenParameterSpec),
-[Node 0.10 TLS](https://nodejs.org/download/release/v0.10.25/docs/api/tls.html),
-[webOS service lifecycle/API](https://webostv.developer.lge.com/develop/references/webos-service-reference),
-[Forge PKI](https://github.com/digitalbazaar/forge),
-[ZXing](https://github.com/zxing/zxing),
-[QR generator](https://github.com/kazuhikoarase/qrcode-generator/tree/master/js).
-Library/runtime compatibility is not established merely by these references.
+Forge 1.4.3 creates and validates certificates using OS randomness; Node handles
+TLS. QR encoding uses qrcode-generator 2.0.4. Identity and trust files are kept
+apart from launcher settings, in owned directories without symlinks, with atomic
+writes. See [third-party notices](THIRD-PARTY.md).

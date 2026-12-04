@@ -1,81 +1,92 @@
-# Android TV shell
+# Android TV
 
-Open **Settings → Device settings → About Miqat** for the installed version. Scan the
-feedback QR code to open the public GitHub form on your phone. GitHub sign-in is
-required. Email feedback is currently disabled.
+Miqat for Android TV is a Java Views launcher with package `tv.miqat.home`. It
+can be the TV's Home. Rules come from `shared/core`; astronomy, Android ICU
+dates, storage, scheduling, playback and UI stay in this shell.
+[Setup and recovery](ANDROID-SETUP.md) · [Integration notes](ANDROID-INTEGRATION.md) ·
+[Phone companion mode](../companion/README.md) · [Screenshots](screenshots/README.md)
 
-For a sideloaded build, **Check for updates** compares your installed version
-with the stable GitHub release. If a newer build is available, choose **Download
-and install**. Miqat shows progress and verifies the APK before opening Android's
-installer. The changelog opens on the first Home launch after an upgrade, and
-you can reopen it from **About Miqat → Changelog**.
+## Home
 
-The native Java Views launcher uses package `tv.miqat.home`, its existing settings
-and debug signing configuration. The portable domain rules come from `shared/core`;
-astronomy, Android ICU dates, persistence, scheduling, playback and UI stay here.
+- Home holds up to nine favourites in two rows, or **Classic — one row** with
+  four larger tiles (**Home & appearance → Favourite rows**). Up to five recent
+  apps launched through Miqat appear beside **All apps**.
+- **All apps → hold OK** adds, reorders or removes a favourite. **Replace a
+  favourite** returns to Home to pick the tile. **Uninstall** opens Android's
+  confirmation for removable apps.
+- **Display & language → Hide system apps in All apps** (off by default) hides
+  system utilities and keeps media apps, games and Play Store.
+- The quick controls beside Settings are Today & Qibla, Inputs, Radio and
+  Wi-Fi. **Inputs** lists Home, the TV's registered HDMI and tuner inputs and
+  an **Advanced inputs** entry for the firmware's source chooser. **Wi-Fi**
+  opens Android's network panel; Miqat never scans or stores credentials.
+- **App focus lighting** (off by default) tints Home with the focused app's
+  colours, sampled as in CleanYourTV (MIT, [notice](CLEANYOURTV-LICENSE.txt)).
 
-Miqat can be Android/Google TV Home. Its current common UI matches the phone's
-control family: immediate settings, short segmented choices, switches and
-Miqat-first theme/background catalogs. The full Home card contains Hijri date/city;
-only the next prayer keeps the highlight outline. [Phone companion mode](../companion/README.md)
-offers optional setup, pairing and control; it is separate from standalone phone prayers.
-[Current screenshots](screenshots/README.md).
+## Prayer bar and remote buttons
 
-In **Settings → Reminders & adhan**, adjust **Adhan volume** from 0 to 100%
-in 5% steps. It applies to scheduled Adhan, test playback and voice previews.
-At 100%, playback follows the current TV media volume. At 0%, the Adhan is
-silent.
+- The prayer service shows a full-width **Prayer bar** over other apps and
+  inputs: six prayers, then Home, Inputs, Wi-Fi, Settings and minimize.
+  **Display & language** sets it to **Hidden until opened** (default),
+  **Small prayer tab** or **Off**, at the top or bottom (default).
+- **Device settings → Remote buttons** maps a named or pressed button to an
+  app, Home, All apps, Inputs, Settings or **Prayer bar**. **Original** returns
+  one button to the firmware; **Restore original TV buttons** turns remapping
+  off. Home, Back, power, volume and D-pad keys cannot be mapped.
+- **Screensaver** lists the installed dream services, including Miqat's.
+- **Prayer and reminder service** shows whether the service runs. With
+  **Recover prayer service** on and secure-settings access granted, opening Home
+  reconnects it after a force stop.
 
-**Pause other media for Adhan** asks Android TV’s current media player to pause
-when a scheduled Adhan starts. It starts off. Set it in the TV’s own settings.
-The player must accept Android’s Pause command.
+## Settings
 
-**Settings → Prayer times → Check online** makes one advisory AlAdhan comparison
-for the selected city/method/school and today's civil day. It shows six calculated
-times, six reference times and signed minute differences. Calculated times retain
-saved offsets; provider values omit them. The schedule and settings remain local.
-The HTTPS adapter validates response identity, ISO dates/offsets and six usable
-times, with a 32 KiB body cap, no redirects/cache and a 12-second one-shot deadline.
-Pause/Back cancel the request; returning offers manual retry. No account, polling,
-new network dependency or background service is involved.
+- **Settings → Device settings → About Miqat** shows the version and a QR code
+  for the GitHub feedback form. GitHub sign-in is required. Email feedback is
+  disabled.
+- On a sideloaded build, **Check for updates** compares the installed version
+  with the stable GitHub release. **Download and install** verifies the APK
+  before Android's installer opens. The changelog opens once after an upgrade
+  and stays under **About Miqat → Changelog**.
+- **Reminders & adhan → Adhan volume** runs from 0 to 100% in 5% steps. It
+  applies to scheduled Adhan, tests and voice previews. At 100% playback follows
+  the TV media volume.
+- **Pause other media for Adhan** is off by default. When on, a scheduled Adhan
+  asks the current media player to pause. The player must accept Android's
+  Pause command. It is set on the TV only.
+- **Prayer times → Check online** compares today's times with AlAdhan for the
+  selected city, method and school. It shows both sets and the minute
+  differences. Calculated times include saved offsets; AlAdhan's do not. The
+  schedule is not changed. The request uses HTTPS, a 32 KiB body limit, no
+  redirects or cache and a 12-second deadline. Pause or Back cancels it.
 
-From the repository root, with JDK 17, Node 24 and Android SDK 34 installed:
+## Build
+
+With JDK 17, Node 24 and Android SDK 34, from the repository root:
 
 ```sh
 ./gradlew -p platforms/android-tv verifyApkSize lintDebug --no-daemon
 ```
 
-Set `ANDROID_HOME` to the installed SDK for this standalone build, or use an ignored
-`platforms/android-tv/local.properties`. It consumes only this project, `shared/`,
-reviewed shared recordings under `shared/media/`, and the root Gradle wrapper. It does
-not configure the phone app, preview or LG project. The output remains
-`platforms/android-tv/build/outputs/apk/debug/app-debug.apk`, with a strict 25 MB limit.
-The new Miqat package installs fresh. Retain its signing key for subsequent updates.
+Set `ANDROID_HOME`, or use an ignored `platforms/android-tv/local.properties`.
+The output is `platforms/android-tv/build/outputs/apk/debug/app-debug.apk`.
+`verifyApkSize` fails at 25 MB or more. Keep the signing key: updates need it.
 
-The build resolves Adhan Java 1.2.1's sources classifier and extracts its 19 unchanged
-astronomy/data source files under `build/generated/adhan`. The owned `CalendarUtil`
-adapter changes only minute rounding, delegating to the shared downward rule.
-This retains the existing library parameters and formulas without upgrading the
-runtime dependency. The full upstream MIT notice and source reference stay packaged.
-
-The repository's aggregate build keeps the existing task names:
+The aggregate build and offline checks:
 
 ```sh
 ./gradlew :app:assembleDebug :companion:assembleDebug --no-daemon
 python3 -S -B -m unittest discover -s tests -v
 ```
 
-See [contribution rules](../CONTRIBUTING.md), [native integration notes](ANDROID-INTEGRATION.md)
-and [test requirements](TESTING.md), plus
-[guarded installation and recovery](ANDROID-SETUP.md). Edit canonical data
-and design sources in `shared/` and `shared/design/mihrab/`; regenerate their Java/XML/PNG
-outputs through the existing tools. Keep restricted audio and build/device state
-ignored.
+The build compiles Adhan Java 1.2.1 from its sources jar, replacing only
+`CalendarUtil` with an adapter that uses the shared downward minute rounding.
+The upstream MIT notice ships in the APK. Edit shared data and design in
+`shared/` and regenerate outputs with the existing tools.
 
 ## Native runtime check
 
-Build `./gradlew :app:assembleDebug :app:assembleDebugAndroidTest`. From the repository root, on an
-explicitly selected test device:
+Build `./gradlew :app:assembleDebug :app:assembleDebugAndroidTest`, then on an
+explicitly selected device:
 
 ```sh
 adb -s "$TV" install -r platforms/android-tv/build/outputs/apk/debug/app-debug.apk
@@ -83,50 +94,18 @@ adb -s "$TV" install -r -t platforms/android-tv/build/outputs/apk/androidTest/de
 adb -s "$TV" shell am instrument -w -e check prayer tv.miqat.home.test/tv.miqat.home.AppearanceCycleDeviceCheck
 ```
 
-This explicit mode reuses `PrayerDayCheck.java` (also compiled by the root JVM
-regressions), checks real ART/core/reminder linkage and validates Android ICU against
-14 frozen calendar cases. They were cross-checked with the existing preview Intl
-and LG Umm al-Qura adapters, covering DST/civil offsets, leap/year boundaries,
-Ramadan and Friday. Update expected data only for an intentional calendar change.
-The runner restores process timezone defaults and does not write preferences, open
-UI, schedule alerts or play sound. Omitting `-e check prayer` retains the existing
-appearance-cycle UI test.
+Without `-e check` the runner cycles appearance. Every mode restores the
+preferences it changes.
 
-Use `-e check ui` for UI contract conformance. It opens real settings rows in
-Arabic/English, visits every section and the six-offset editor, and checks semantic
-IDs, sections, kinds, canonical labels and complete binding/choice/gap coverage.
-It visits countdown variants and temporarily seeds a valid custom-theme prerequisite.
-It exercises five prayer switches, the room-direction editor and actual favourite
-menus/replacement, including save/cancel, visible state and return focus. Favourite
-tests need four launchable apps plus the test APK's fixture entry; that entry is
-checked as removable but never launched or uninstalled. The runner temporarily
-sets bounded UI prerequisites, then restores the complete original preference
-object. It does not play test audio or change TV integrations. D-pad injection
-establishes remote focus mode, with further key codes dispatched through the real
-Activity handler. This mode runs on an API 34 emulator in [CI](CI.md). Shell omissions are declared in
-`src/androidTest/assets/ui-{gaps,choice-gaps}.json`; see the generated [gap report](UI-GAPS.md).
-
-Use `-e check size` for both-language size-contract and real View layout checks
-across 80–150%. `-e check size-windows` is an owned-emulator check requiring API
-29+: it exercises measured overlay windows, dialogs and screensaver sizing and
-temporarily changes accessibility/screensaver system settings. Use an isolated
-emulator for that mode. Both modes restore their preferences; inspect the runner's
-result. They are separate from `ui` mode and physical remote/HDMI checks.
-
-Use `-e check online` for the comparison's strict JSON/ISO, 19-method mapping,
-offset/civil-Fajr, bounded transport/deadline and bilingual rendered UI checks.
-Negative HTTPS cases use fake connections; UI checks restore all preferences and
-the process timezone. They exercise the actual Settings action, D-pad return focus,
-12/24-hour formats, cancellation and an external fixture's pause/resume interruption.
-Use `-e check online-network` separately for one real verified HTTPS request to
-AlAdhan. This sends the fixed public Cairo test coordinates/date/method/school.
-
-Use `-e check opacity` with the same instrumentation runner for the focused Home
-mihrab control check. It verifies bilingual 50–100% limits, immediate saving
-and fill-only alpha, then restores the complete
-original preferences. Run only on an authorized target.
-
-Use `-e check call` on an owned TV emulator to check the Mihrab adhan layout in
-Arabic and English from 80% to 150%. It inspects transparent surround pixels,
-the outline reaching the bottom and text clearance inside the arch. This check
-opens the presentation without playing audio.
+| Mode | Checks | Notes |
+| --- | --- | --- |
+| `prayer` | Core and reminder linkage, Android ICU against `calendar-cases.json` | No UI, alerts or sound. |
+| `ui` | Every settings section in both languages against the UI contract | Needs four launchable apps for favourites. Gaps are declared in `src/androidTest/assets/ui-{gaps,choice-gaps}.json`; see [UI gaps](UI-GAPS.md). |
+| `size` | Size contract and layouts from 80 to 150% | `-e refresh both` or `focused`. |
+| `size-windows` | Overlays, dialogs and screensaver sizing | Isolated API 29+ emulator only; changes accessibility and screensaver settings. |
+| `online` | Check online parsing, transport limits and UI | Uses fake connections. |
+| `online-network` | One real HTTPS request to AlAdhan | Sends fixed public Cairo test values. |
+| `opacity` | Home mihrab opacity 50–100% | |
+| `call` | Adhan screen layout in both languages, 80–150% | Owned emulator; no sound. |
+| `companion` | Companion loopback TLS and real shell preferences | Owned emulator, never a physical TV. |
+| `companion-host` | Second-emulator host for `companion/check-live.ps1` | Owned emulator. |

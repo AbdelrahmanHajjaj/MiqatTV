@@ -30,6 +30,6 @@ Miqat has no accounts, ads or analytics. [Privacy and security](docs/SECURITY.md
 
 ## Development
 
-[Build from source](docs/BUILD.md) · [Docs](docs/README.md) · [Contributing](CONTRIBUTING.md) · [iPhone development](docs/IOS-WORK.md)
+[Build from source](docs/BUILD.md) · [Docs](docs/README.md) · [Contributing](CONTRIBUTING.md) · [iPhone development](companion/ios/README.md)
 
 [MIT licence](LICENSE) · [Third-party licences](docs/THIRD-PARTY.md)
