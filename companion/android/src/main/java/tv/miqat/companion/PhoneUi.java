@@ -500,7 +500,8 @@ final class PhoneUi {
         if (Arrays.asList(PhoneStore.PRAYERS).contains(a.section))
             try {
                 return data.prayerName(Arrays.asList(PhoneStore.PRAYERS).indexOf(a.section), a.ar);
-            } catch (Exception ignored) {
+            } catch (Exception unavailable) {
+                android.util.Log.w("Miqat", "Prayer name unavailable", unavailable);
             }
         return a.t("phone_" + (a.section.isEmpty() ? "settings" : a.section));
     }
