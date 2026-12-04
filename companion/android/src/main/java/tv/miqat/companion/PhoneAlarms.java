@@ -231,6 +231,7 @@ final class PhoneAlarms {
                         .commit()) return "phone_save_failed";
                 return status(c, settings);
             } catch (Exception failure) {
+                android.util.Log.w("MiqatAlarms", "Prayer alarms not scheduled", failure);
                 PhoneStore.preferences(c)
                         .edit()
                         .putString("alarm-error", "phone_settings_failed")
@@ -378,6 +379,7 @@ final class PhoneAlarms {
             c.getSystemService(NotificationManager.class)
                     .notify(42000 + event.getPrayer() * 3 + kind, n);
         } catch (Exception unavailable) {
+            android.util.Log.w("MiqatAlarms", "Prayer notice not shown", unavailable);
             PhoneStore.preferences(c)
                     .edit()
                     .putString("alarm-error", "phone_permission_missing")

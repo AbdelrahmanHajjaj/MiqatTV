@@ -183,6 +183,7 @@ final class TvRemoteUi {
                         try {
                             target.readRemote();
                         } catch (Exception disconnected) {
+                            android.util.Log.w("MiqatRemote", "TV state not refreshed after a command", disconnected);
                         }
                     return result;
                 },
