@@ -52,6 +52,7 @@ final class UiContractDeviceCheck {
             check(Prefs.method(test.getTargetContext()) == Prefs.CITIES[differentCity].method
                 && Prefs.madhab(test.getTargetContext()) == Prefs.CITIES[differentCity].madhab,
                 "A different city takes its calculation defaults");
+            focusGlowFollowsLighting(test, prefs);
             String[] gaps;
             Map<String, String[]> choiceGaps = new LinkedHashMap<>();
             try (InputStream input = test.getContext().getAssets().open("ui-gaps.json");
@@ -356,6 +357,23 @@ final class UiContractDeviceCheck {
             onMain(test, () -> settings.dispatchKeyEvent(new KeyEvent(downTime, SystemClock.uptimeMillis(),
                     KeyEvent.ACTION_UP, key, 0)));
         }
+    }
+
+    private static void focusGlowFollowsLighting(Instrumentation test, SharedPreferences prefs) {
+        check(prefs.edit().putString("theme", "carbon").remove("lighting").commit(), "Set focus lighting fixture");
+        String pkg = test.getTargetContext().getPackageName();
+        onMain(test, () -> {
+            FocusGlow glow = new FocusGlow(test.getTargetContext());
+            glow.show(pkg);
+            check(android.graphics.Color.alpha((int) field(glow, "target")) == 0,
+                "Focus lighting follows the theme's lighting when none is chosen");
+            check(prefs.edit().putInt("lighting", 60).commit(), "Set chosen lighting");
+            glow.show(null);
+            glow.show(pkg);
+            check(android.graphics.Color.alpha((int) field(glow, "target")) == 60 * 70 / 100,
+                "Focus lighting follows the chosen lighting");
+            glow.stop();
+        });
     }
 
     static void onMain(Instrumentation test, Runnable action) {
