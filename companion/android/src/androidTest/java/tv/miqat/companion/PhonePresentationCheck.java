@@ -100,7 +100,8 @@ final class PhonePresentationCheck {
                 if (!selected.equals("all") && !actions && !selected.equals(phase)) continue;
                 int prayer=phase.equals("dismiss")?2:phase.equals("actions")?3:0;
                 String prayerKey=PhoneStore.PRAYERS[prayer];
-                String prayerName=PhoneData.get(c).prayerName(prayer,false);
+                long at=System.currentTimeMillis();
+                String prayerName=PhoneStore.read(c).prayerName(prayer,at,false);
                 Map<String,String> edits=new HashMap<>();
                 edits.put("reminders.enabled","true");edits.put("prayer.location-ready","true");
                 edits.put("quiet.enabled","false");edits.put("reminders.volume",phase.equals("dismiss")?"70":"0");
@@ -128,7 +129,7 @@ final class PhonePresentationCheck {
                 try {
                     on(test,()->a.tab("prayers"));
                     if(phase.equals("dismiss"))audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC,1,0);
-                    String id="phone:presentation:"+UUID.randomUUID();long at=System.currentTimeMillis();
+                    String id="phone:presentation:"+UUID.randomUUID();
                     on(test,()->c.startForegroundService(PhonePlayback.intent(c,prayer,phase.equals("actions")?"custom":"almalki",false,id).putExtra("prayerTime",(double)at)));
                     await(test,PhonePlayback::outputStarted,10000,"Presentation audio did not start");
                     if (phase.equals("actions")) {
