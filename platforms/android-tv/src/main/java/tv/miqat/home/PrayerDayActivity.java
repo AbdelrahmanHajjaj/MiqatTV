@@ -322,8 +322,7 @@ public class PrayerDayActivity extends Screen {
         // The Hijri date first, as on Home.
         dates.setText(t.join(hijri(day), gregorian(now), t.city()));
 
-        String[] names = t.prayerNames();
-        if (day.friday) names[PrayerDay.DHUHR] = t.jumuah();
+        String[] names = t.prayerNamesFor(day.friday);
         archLabel.setText(day.friday && day.nextIndex == PrayerDay.DHUHR ? t.jumuahLabel() : t.nextPrayer());
         PrayerIcon.set(archName, day.nextIndex, names[day.nextIndex]);
         archSub.setText(t.methodName(Prefs.method(this)));

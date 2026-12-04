@@ -166,8 +166,7 @@ final class PrayerWatch {
         row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout words = new LinearLayout(service);
         words.setOrientation(LinearLayout.VERTICAL);
-        String[] names = t.prayerNames();
-        if (day.friday) names[PrayerDay.DHUHR] = t.jumuah();
+        String[] names = t.prayerNamesFor(day.friday);
         long minutes = Reminders.minutesLeft(day, now);
         TextView label = text(ui, 20, Palette.MIST_400, t.apLabel());
         if (!t.ar) label.setLetterSpacing(0.2f);

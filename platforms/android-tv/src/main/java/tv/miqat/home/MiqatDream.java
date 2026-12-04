@@ -172,8 +172,7 @@ public class MiqatDream extends DreamService {
             Locale loc = t.ar ? Locale.forLanguageTag("ar-EG-u-nu-latn") : Locale.UK;
             String weekday = new SimpleDateFormat("EEEE", loc).format(now);
             date.setText(t.d(weekday + t.sep() + day.hijriDay + " " + t.hijriMonths()[day.hijriMonth]));
-            String[] names = t.prayerNames();
-            if (day.friday) names[PrayerDay.DHUHR] = t.jumuah();
+            String[] names = t.prayerNamesFor(day.friday);
             PrayerIcon.set(next, day.nextIndex, names[day.nextIndex] + " " + Screen.clock(t, day.nextTime, h24, 1f));
         }
         long secs = Screen.secondsUntil(day.nextTime, now);

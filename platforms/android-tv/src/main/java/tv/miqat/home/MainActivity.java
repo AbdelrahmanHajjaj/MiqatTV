@@ -729,8 +729,7 @@ public class MainActivity extends Screen {
         gdate.setText(gregorian(now));
         hdate.setText(hijri(day));
 
-        String[] names = t.prayerNames();
-        if (day.friday) names[PrayerDay.DHUHR] = t.jumuah();
+        String[] names = t.prayerNamesFor(day.friday);
         String label = t.nextPrayer(), name = names[day.nextIndex];
         String sub2 = "";
         if (day.friday && day.nextIndex == PrayerDay.DHUHR) label = t.jumuahLabel();
@@ -997,8 +996,7 @@ public class MainActivity extends Screen {
         card.setClipChildren(false);
         card.setClipToPadding(false);
 
-        String[] names = t.prayerNames();
-        if (day.friday) names[PrayerDay.DHUHR] = t.jumuah();
+        String[] names = t.prayerNamesFor(day.friday);
         TextView label = caps(text(ui400, 20, Palette.GOLD_400));
         label.setText(t.apLabel());
         TextView title = text(displayBold, 52, Palette.PLASTER_100);

@@ -176,7 +176,7 @@ final class PrayerDock {
         shownMinute = now.getTime()/60000; shownPrefs = prefs;
         PrayerDay day = new PrayerDay(service, now);
         Text t = Screen.loadText(service);
-        String[] names = t.prayerNames(); if (day.friday) names[PrayerDay.DHUHR] = t.jumuah();
+        String[] names = t.prayerNamesFor(day.friday);
         if (next != null) PrayerIcon.set(next, day.nextIndex, names[day.nextIndex] + t.sep() + Screen.clock(t, day.nextTime, Prefs.clock24(service), 1f));
         for (int i = 0; i < times.length; i++) if (times[i] != null) {
             PrayerIcon.set(this.names[i], i, names[i]);
