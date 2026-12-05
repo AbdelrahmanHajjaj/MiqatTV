@@ -33,12 +33,15 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
             try session.setActive(true)
             next.delegate = self
             next.volume = Float(selection.level) / 100
-            #if DEBUG
-            if test && ProcessInfo.processInfo.arguments.contains("--miqat-local-test-fixture") { next.volume = 0 }
-            #endif
             cutoff = Double(PhonePrayerRules.shared.cutoffMillis(recordingMillis: Int32(next.duration * 1000),
                 percent: Int32(selection.length), legacySeconds: 0)) / 1000
             if maxSeconds > 0 { cutoff = min(cutoff, Double(maxSeconds)) }
+            #if DEBUG
+            if test && ProcessInfo.processInfo.arguments.contains("--miqat-local-test-fixture") {
+                next.volume = 0
+                if prayer != nil { cutoff = min(cutoff, 2) }
+            }
+            #endif
             player = next
             guard next.play() else { stop(); return false }
             self.name = name

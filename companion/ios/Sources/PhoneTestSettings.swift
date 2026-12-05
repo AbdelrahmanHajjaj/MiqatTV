@@ -65,6 +65,7 @@ struct PhoneTestSettings: View {
 
 struct PhoneTestControls<Actions: View>: View {
     @EnvironmentObject private var audio: PhoneAdhan
+    @State private var expiredTestDate: Date?
     let preferences: PhonePreferences
     @ObservedObject var notifications: PrayerNotifications
     @ViewBuilder let actions: () -> Actions
@@ -76,19 +77,20 @@ struct PhoneTestControls<Actions: View>: View {
         } else if notifications.schedulingTest {
             ProgressView()
             PhoneUi.bindTestsCancel().button(preferences, action: cancel)
-        } else if let date = notifications.testDate {
+        } else if let date = notifications.testDate, date != expiredTestDate, date > .now {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let seconds = Int(ceil(date.timeIntervalSince(context.date)))
-                if seconds > 0 {
-                    Text(preferences.text("phone_test_pending").replacingOccurrences(of: "%s",
-                        with: preferences.displayDigits(String(seconds)))).accessibilityIdentifier("phone.test.countdown")
-                    PhoneUi.bindTestsCancel().button(preferences, action: cancel)
-                } else {
-                    Text(preferences.text("phone_test_sent"))
-                    actions()
-                }
+                let pending = preferences.text("phone_test_pending").replacingOccurrences(of: "%s",
+                    with: preferences.displayDigits(String(seconds)))
+                Text(seconds > 0 ? pending : preferences.text("phone_test_sent"))
+                    .accessibilityIdentifier("phone.test.countdown")
+                    .onChange(of: seconds <= 0, initial: true) { _, expired in
+                        if expired { expiredTestDate = date }
+                    }
             }
+            PhoneUi.bindTestsCancel().button(preferences, action: cancel)
         } else {
+            if notifications.testDate != nil { Text(preferences.text("phone_test_sent")) }
             actions()
         }
         if notifications.testFailed { Text(preferences.text("phone_test_failed")).foregroundStyle(.secondary) }

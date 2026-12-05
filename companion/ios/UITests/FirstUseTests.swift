@@ -421,11 +421,19 @@ final class FirstUseTests: XCTestCase {
         tap(app.buttons[arabic ? "الفجر" : "Fajr"])
         let cancel = app.buttons["tests.cancel"]
         if notificationsAllowed {
-            reveal(app.buttons["tests.background"], in: app)
-            tap(app.buttons["tests.background"])
-            XCTAssertTrue(app.staticTexts["phone.test.countdown"].waitForExistence(timeout: 8))
+            let background = app.buttons["tests.background"]
+            let countdown = app.staticTexts["phone.test.countdown"]
+            reveal(background, in: app)
+            tap(background)
+            XCTAssertTrue(countdown.waitForExistence(timeout: 8))
+            XCTAssertTrue(background.waitForExistence(timeout: 45))
+            XCTAssertTrue(app.buttons["tests.adhan-short"].exists)
+            XCTAssertFalse(countdown.exists)
+            reveal(background, in: app)
+            tap(background)
+            XCTAssertTrue(countdown.waitForExistence(timeout: 8))
             tap(cancel)
-            XCTAssertFalse(app.staticTexts["phone.test.countdown"].exists)
+            XCTAssertFalse(countdown.exists)
         } else {
             let status = app.staticTexts["phone.test.playing"]
             let short = app.buttons["tests.adhan-short"]

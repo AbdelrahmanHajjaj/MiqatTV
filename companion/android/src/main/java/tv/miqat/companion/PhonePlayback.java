@@ -534,7 +534,8 @@ public final class PhonePlayback extends Service {
             publishPlayback();
             progressClock.postDelayed(progressTick,1000);
             MainActivity.showPlayingAdhan();
-            if (!PhoneAlertTest.isPreview(eventId)) PhoneStore.preferences(this).edit().remove("audio-error").apply();
+            if (!testing && !PhoneAlertTest.isPreview(eventId))
+                PhoneStore.preferences(this).edit().remove("audio-error").apply();
             Vibrator vibrator = getSystemService(Vibrator.class);
             if (!preview && !testing && vibrator != null && vibrator.hasVibrator()
                     && settings.eventVibrate(new tv.miqat.core.ReminderEvent(
@@ -548,16 +549,15 @@ public final class PhonePlayback extends Service {
     }
 
     private void reportPlaybackError() {
-        if (PhoneAlertTest.isPreview(eventId)) PhoneAlertTest.previewResult(this, "audio_failed");
+        if (testing) PhoneAlertTest.finished(this, eventId, "phone_test_failed");
+        else if (PhoneAlertTest.isPreview(eventId)) PhoneAlertTest.previewResult(this, "audio_failed");
         else PhoneStore.preferences(this).edit().putString("audio-error", "phone_audio_failed").apply();
     }
 
     private void failed() {
         reportPlaybackError();
-        if (testing) {
-            PhoneAlarms.notifyTest(this, true);
-            PhoneAlertTest.finished(this, eventId, "phone_test_failed");
-        } else if (!preview && prayerIndex >= 0)
+        if (testing) PhoneAlarms.notifyTest(this, true);
+        else if (!preview && prayerIndex >= 0)
             PhoneAlarms.notify(
                     this,
                     new tv.miqat.core.ReminderEvent(
@@ -567,10 +567,6 @@ public final class PhonePlayback extends Service {
     }
 
     private void release() {
-        if (testing) {
-            PhoneAlertTest.finished(this, eventId, "phone_test_finished");
-            testing = false;
-        }
         handler.removeCallbacksAndMessages(null);
         progressClock.removeCallbacksAndMessages(null);
         started = false;
@@ -601,6 +597,10 @@ public final class PhonePlayback extends Service {
         }
         Vibrator vibrator = getSystemService(Vibrator.class);
         if (vibrator != null) vibrator.cancel();
+        if (testing) {
+            PhoneAlertTest.finished(this, eventId, "phone_test_finished");
+            testing = false;
+        }
     }
 
     @Override

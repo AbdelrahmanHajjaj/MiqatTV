@@ -76,6 +76,7 @@ final class PhoneTestCheck {
             CompanionCheck.check(savedSettings.equals(prefs.getString("settings",""))&&schedule.equals(prefs.getString("next-event",""))
                     && claims.equals(prefs.getString("handled","")),"Explicit tests modified real prayer state");
             PhoneAlertTest.cancel(c);
+            prefs.edit().putString("audio-error", "fixture-live-audio-error").commit();
             CompanionCheck.check(PhoneAlertTest.scheduleFixture(c,true,12).equals("phone_test_pending"),"Adhan test did not arm normally");
             JSONObject adhan=new JSONObject(prefs.getString("test-event",""));
             PhoneAlarms.rebuild(c);
@@ -83,13 +84,19 @@ final class PhoneTestCheck {
                     "Normal schedule rebuild cancelled the explicit test");
             String afterRebuild=prefs.getString("next-event",null);
             PhoneRuntimeCheck.await(test,PhonePlayback::outputStarted,45000,"Actual thirty-second test did not start normal foreground audio");
+            CompanionCheck.check("fixture-live-audio-error".equals(prefs.getString("audio-error", "")),
+                    "Starting a successful scheduled test cleared the live Adhan error");
             CompanionCheck.check(SystemClock.elapsedRealtime()-adhan.getLong("created")>=30000&&PhonePlayback.scheduled()
                     && PhonePlayback.currentId().equals(adhan.getString("id")),"Test playback bypassed grace/token validation");
             long started=SystemClock.elapsedRealtime();
             PhoneAlertTest.fire(c,adhan.getString("id"));
             PhoneRuntimeCheck.await(test,()->!PhonePlayback.playing(),16000,"Fixture test audio exceeded its explicit twelve-second cap");
             CompanionCheck.check(SystemClock.elapsedRealtime()-started>=10000&&!prefs.contains("active-test")
-                    && !prefs.contains("test-event")&&!prefs.contains("audio-error"),"Test did not finish and release its one-shot token");
+                    && !prefs.contains("test-event")
+                    && "phone_test_finished".equals(prefs.getString("test-result", "")),
+                    "Test did not finish and release its one-shot token");
+            CompanionCheck.check("fixture-live-audio-error".equals(prefs.getString("audio-error", "")),
+                    "Finishing a successful scheduled test cleared the live Adhan error");
             CompanionCheck.check(savedSettings.equals(prefs.getString("settings",""))&&Objects.equals(afterRebuild,prefs.getString("next-event",null))
                     && claims.equals(prefs.getString("handled","")),"Adhan test mutated schedule state or enable flags");
         } finally {
@@ -201,6 +208,24 @@ final class PhoneTestCheck {
                     "The test screen did not report the failed preview");
             CompanionCheck.check("fixture-live-audio-error".equals(prefs.getString("audio-error", "")),
                     "A failed test preview overwrote the real Adhan error");
+            PhoneRuntimeCheck.await(test, () -> !PhonePlayback.playing(), 5000, "Failed preview retained playback");
+
+            CompanionCheck.check(PhoneAlertTest.schedule(activity, 0).equals("phone_test_pending"),
+                    "Selected scheduled test did not arm");
+            JSONObject record = new JSONObject(prefs.getString("test-event", ""));
+            long due = SystemClock.elapsedRealtime();
+            record.put("created", due - PhoneAlertTest.GRACE_MS).put("due", due);
+            CompanionCheck.check(prefs.edit().putString("test-event", record.toString()).commit(),
+                    "Cannot prepare scheduled test failure");
+            String id = record.getString("id");
+            CompanionCheck.check(PhoneAlertTest.claim(activity, id, due) != null, "Cannot claim scheduled test");
+            Intent invalidTest = PhonePlayback.intent(activity, 0, "fixture-unknown-voice", false, id)
+                    .putExtra("test-token", id);
+            PhoneUiCheck.on(test, () -> activity.startService(invalidTest));
+            PhoneRuntimeCheck.await(test, () -> "phone_test_failed".equals(prefs.getString("test-result", ""))
+                    && !PhonePlayback.playing(), 5000, "Scheduled playback failure did not finish its test");
+            CompanionCheck.check("fixture-live-audio-error".equals(prefs.getString("audio-error", ""))
+                    && !prefs.contains("active-test"), "Scheduled test failure changed the live error or retained its token");
 
             PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("tests.adhan-short").performClick());
             PhoneRuntimeCheck.await(test, PhonePlayback::outputStarted, 5000, "Test preview did not recover after failure");
