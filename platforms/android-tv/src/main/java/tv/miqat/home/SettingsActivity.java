@@ -507,6 +507,11 @@ public class SettingsActivity extends Screen {
                     void open() { startSafely(new Intent(c, OnlinePrayerActivity.class)); }
                 });
             case REMINDERS: return Arrays.asList(
+                new Row("reminders.enabled") {
+                    String label() { return t.scheduledAlerts(); }
+                    boolean on() { return Prefs.scheduledAlerts(c); }
+                    void set(boolean on) { prefs().edit().putBoolean(Prefs.SCHEDULED_ALERTS, on).apply(); }
+                },
                 new Row("prayer.offsets") {
                     String label() { return t.prayerOffsets(); }
                     String help() { return t.prayerOffsetsHelp(); }
@@ -809,6 +814,12 @@ public class SettingsActivity extends Screen {
                             .putInt("home_bar", 0).putInt("home_prayers", 0).putString("home_layout", "two_rows").apply();
                         refresh();
                         showSaved();
+                    }
+                },
+                new Row("appearance.home") {
+                    String label() { return t.home(); }
+                    void open() {
+                        if (InputSources.launch(c, new Intent(c, MainActivity.class))) finish();
                     }
                 }));
                 return appearance;
