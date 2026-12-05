@@ -367,19 +367,20 @@
     var delta = A.lighting(p, theme) - D.presetLighting[theme];
     return {color: delta < 0 ? '#000000' : D.palettes[theme]['gold-400'], opacity: Math.abs(delta) / 350};
   }
-  function updateFocusLighting(target) {
+  function updateFocusLighting(target, obscured) {
     if (view !== 'home' || !prefs.focusLighting) { return; }
     var light = screen.querySelector('.home-focus-light');
     if (!light) { return; }
-    var app = target && target.tagName === 'BUTTON' && target.getAttribute('data-action') === 'native-app' &&
-      !document.hidden && !document.webkitHidden && !overlay.firstChild && A.app(target.getAttribute('data-value'));
-    if (!app) { light.style.visibility = 'hidden'; return; }
+    obscured = obscured || document.hidden || document.webkitHidden || !!overlay.firstChild;
+    light.style.visibility = obscured ? 'hidden' : '';
+    var app = !obscured && target && target.tagName === 'BUTTON' && target.getAttribute('data-action') === 'native-app' &&
+      A.app(target.getAttribute('data-value'));
+    if (!app) { light.style.backgroundColor = 'transparent'; return; }
     var theme = homeAppearance().theme, tint = app.tint || D.palettes[theme]['gold-400'];
     var strength = appearanceLighting.focusStrength(prefs.lighting, D.presetLighting[theme], D.presetLighting.mihrab);
     var rgb = parseInt(tint.slice(1), 16);
     light.style.backgroundColor = 'rgba(' + (rgb >>> 16) + ',' + (rgb >>> 8 & 255) + ',' + (rgb & 255) + ',' +
       appFocusLighting.alpha(strength) / 255 + ')';
-    light.style.visibility = 'visible';
   }
   function rotatingHome() {
     return view === 'home' && loaded && !busy && !document.hidden && !document.webkitHidden &&
@@ -1549,8 +1550,9 @@
   });
   document.addEventListener('mousedown', function () { pointerDown = true; }, true);
   document.addEventListener('mouseup', function () { pointerDown = false; }, true);
-  window.addEventListener('blur', function () { pointerDown = false; sidebarKey = 0; updateFocusLighting(null); });
+  window.addEventListener('blur', function () { pointerDown = false; sidebarKey = 0; updateFocusLighting(null, true); });
   window.addEventListener('focus', function () { updateFocusLighting(document.activeElement); });
+  document.addEventListener('blur', function (event) { updateFocusLighting(event.relatedTarget); }, true);
   document.addEventListener('focus', function (event) { updateFocusLighting(event.target); }, true);
   screen.addEventListener('scroll', function (event) {
     if (view !== 'home' || !prefs.focusLighting || event.target !== screen.firstElementChild) { return; }
