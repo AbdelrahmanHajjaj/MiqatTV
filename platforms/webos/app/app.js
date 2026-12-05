@@ -150,10 +150,11 @@
       if (serial !== systemFormatRequest || document.hidden || document.webkitHidden) { return; }
       var info = reply.returnValue && reply.settings && reply.settings.localeInfo || {};
       var locales = info.locales || {};
-      var locale = localeTag(locales.UI) || localeTag(locales.TV) || localeTag(window.navigator && window.navigator.language);
+      var tvLocale = localeTag(locales.UI) || localeTag(locales.TV);
+      var browserLocale = localeTag(window.navigator && window.navigator.language);
       var nativeClock = info.clock === '12' || info.clock === '24' ? info.clock : '';
-      var convention = nativeClock ? '' : localeClock(localeTag(locales.FMT) || locale);
-      var result = {language: displayText.language('system', locale), clock: displayText.clock('system', nativeClock, convention),
+      var convention = nativeClock ? '' : localeClock(localeTag(locales.FMT) || tvLocale) || localeClock(browserLocale);
+      var result = {language: displayText.language('system', tvLocale || browserLocale), clock: displayText.clock('system', nativeClock, convention),
         fallback: !nativeClock && !convention};
       pendingSystemFormats = result.language === systemFormats.language && result.clock === systemFormats.clock &&
         result.fallback === systemFormats.fallback ? null : result;

@@ -323,6 +323,12 @@ const server = http.createServer((req, res) => {
       await tvSettings(lang, 'locale', 'en-US', '12');
       assert.equal(await page.locator('html').getAttribute('lang'), lang);
       await assertClock(true);
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'language', {configurable:true, value:'en-GB'});
+      });
+      await tvSettings(lang, 'locale', 'zz-ZZ', '24');
+      assert.equal(await page.locator('html').getAttribute('lang'), lang, 'the browser clock fallback preserves the TV language');
+      await assertClock(false);
       await tvSettings(other, '24', 'en-GB', '24', true);
       await assertClock(false);
       await tvSettings(other, 'locale', 'en-GB', '12', true);
