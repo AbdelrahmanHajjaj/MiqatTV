@@ -323,7 +323,34 @@ final class UiContractDeviceCheck {
             if (about != null) onMain(test, about::finish);
             test.removeMonitor(monitor);
         }
+        aboutAfterUpdate(test, settings);
         waitFocus(settings);
+    }
+
+    private static void aboutAfterUpdate(Instrumentation test, SettingsActivity settings) {
+        Instrumentation.ActivityMonitor monitor = test.addMonitor(AboutActivity.class.getName(), null, false);
+        try {
+            onMain(test, () -> settings.startActivity(new Intent(settings, AboutActivity.class).putExtra(AboutActivity.PAGE, AboutActivity.CHANGELOG)));
+            AboutActivity about = (AboutActivity) test.waitForMonitorWithTimeout(monitor, 5000);
+            check(about != null, "The changelog after an update opens About");
+            for (String when : new String[] {"opens", "rebuilds"}) {
+                test.waitForIdleSync();
+                onMain(test, () -> {
+                    View focused = about.getCurrentFocus();
+                    check(focused != null && "about.text".equals(focused.getTag()), "The changelog after an update " + when + " on its text");
+                    View screen = about.getWindow().getDecorView();
+                    RectF visible = inWindow(about.root, false);
+                    check(visible.intersect(0, 0, screen.getWidth(), screen.getHeight())
+                            && visible.contains(inWindow((View) focused.getParent().getParent(), false)), "The changelog after an update is fully visible");
+                });
+                onMain(test, about::build);
+            }
+            test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            test.waitForIdleSync();
+            onMain(test, () -> check(about.isFinishing() || about.isDestroyed(), "Back closes the changelog after an update and its About"));
+        } finally {
+            test.removeMonitor(monitor);
+        }
     }
 
     private static void aboutPages(Instrumentation test, AboutActivity about, int scale) {
