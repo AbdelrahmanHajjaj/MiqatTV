@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "On Android TV, Arabic Changelog and Credits paragraphs read from right to left.",
+     "ar": "على تلفاز أندرويد، تُعرض فقرات «سجل التغييرات» و«شكر وتقدير» بالعربية من اليمين إلى اليسار."},
     {"en": "Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.",
      "ar": "يعرض «سجل التغييرات» في صفحة «عن ميقات» على هاتف ميقات وتلفاز أندرويد كل الإصدارات بلغتك، ويمكن التمرير فيه بجهاز التحكم في التلفاز."},
     {"en": "LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.",

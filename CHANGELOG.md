@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- On Android TV, Arabic Changelog and Credits paragraphs read from right to left.
 - Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
 - LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.
 - LG adds eight Background choices, including the theme’s own artwork and Daylight, which follows the TV’s clock.

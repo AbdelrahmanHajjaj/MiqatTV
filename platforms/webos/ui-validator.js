@@ -119,8 +119,8 @@ var hidden = [
   },
   {
     "id": "apps.uninstall",
-    "state": "unimplemented",
-    "reason": "No native app-uninstall action is implemented in this shell."
+    "state": "os-unsupported",
+    "reason": "LG reserves app removal for its native app manager. The public Application Manager API supports launch and status."
   }
 ];
 var missingChoices = [

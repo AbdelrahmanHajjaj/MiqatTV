@@ -1404,7 +1404,7 @@
     prefs.bootToInput = true;
     activate('settings');
     appearanceAdvanced = true;
-    sections.concat('offsets').forEach(function (id) {
+    sections.forEach(function (id) {
       section = id;
       if (id === 'appearance') {
         choices('homeLayout').forEach(function (item) {
@@ -1417,6 +1417,24 @@
         captureUiScreen('settings/' + id, screen.innerHTML);
       }
     });
+    section = 'prayer';
+    render();
+    openBoundPage('prayer.method');
+    var methodChoices = [], methodPage;
+    if (view === 'picker') {
+      for (var step = 0; step <= choices().length; step++) {
+        methodPage = captureUiScreen('picker', screen.innerHTML);
+        methodChoices = methodChoices.concat(methodPage.values);
+        if (!methodPage.next) { break; }
+        activate('next');
+      }
+      activate('settings');
+    }
+    captureUiScreen('picker-choices', choiceValues('prayer.method', methodChoices), 'prayer.method');
+    section = offsetsControl.section;
+    render();
+    openBoundPage('prayer.offsets');
+    captureUiScreen('settings/offsets', screen.innerHTML);
     section = 'device';
     render();
     openBoundPage('device.about');
