@@ -42,7 +42,9 @@
     {"en": "On Android TV, turn off Scheduled alerts to pause reminders, spoken announcements and the Adhan. Turn it back on to resume with your saved settings.",
      "ar": "على تلفاز أندرويد، أوقف «التنبيهات المجدولة» لإيقاف التذكيرات والإعلانات الصوتية والأذان مؤقتًا، ثم أعد تشغيلها لاستئناف التنبيهات بإعداداتك المحفوظة."},
     {"en": "On Android TV, open Home directly from Home & appearance.",
-     "ar": "على تلفاز أندرويد، افتح الشاشة الرئيسية مباشرةً من قسم «الرئيسية والمظهر»."}
+     "ar": "على تلفاز أندرويد، افتح الشاشة الرئيسية مباشرةً من قسم «الرئيسية والمظهر»."},
+    {"en": "Set the room direction on LG webOS to see where the Qibla is when you face the TV.",
+     "ar": "اضبط اتجاه الغرفة على تلفاز LG لتعرف أين تقع القبلة وأنت تواجه التلفاز."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},
