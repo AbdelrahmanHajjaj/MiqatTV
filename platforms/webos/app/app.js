@@ -1657,7 +1657,13 @@
       stopCompanion();
       if (view === 'pairing') { render(); }
       cancelOnline();
-      returnContext = null; radioBeforeCall = false; if (media) { stopAudio('stopped', false); } dismissOverlay(); releaseVideo(); report('hidden');
+      var savedDestination = returnContext && returnContext.focus;
+      if (!savedDestination) { returnContext = null; }
+      radioBeforeCall = false;
+      if (media) { stopAudio('stopped', false); }
+      dismissOverlay();
+      if (savedDestination) { restoreContext(); }
+      releaseVideo(); report('hidden');
     } else {
       if (input && !media && (inputStarted || view === 'input' || view === 'bar')) { play(input); }
       if (view === 'online-prayer') { render('online-back'); }
