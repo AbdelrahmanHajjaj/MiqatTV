@@ -146,7 +146,6 @@
   "phone_digits":{"en":"Digits","ar":"الأرقام"},
   "phone_clock":{"en":"Clock format","ar":"تنسيق الساعة"},
   "phone_size":{"en":"Interface size","ar":"حجم الواجهة"},
-  "phone_reduce_motion":{"en":"Reduce motion","ar":"تقليل الحركة"},
   "phone_theme":{"en":"Phone theme","ar":"سمة الهاتف"},
   "phone_background":{"en":"Prayer background","ar":"خلفية الصلاة"},
   "phone_mode":{"en":"Sound","ar":"الصوت"},
