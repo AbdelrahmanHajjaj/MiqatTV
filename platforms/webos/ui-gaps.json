@@ -1,15 +1,5 @@
 [
   {
-    "id": "about.check-updates",
-    "state": "unimplemented",
-    "reason": "LG updates are checked and installed through Miqat Phone TV setup."
-  },
-  {
-    "id": "prayer.facing",
-    "state": "unimplemented",
-    "reason": "Qibla shows true north; manual screen-facing calibration is not ported."
-  },
-  {
     "id": "reminders.pause-media",
     "state": "os-unsupported",
     "reason": "Retail webOS provides no supported playback command for another app or an HDMI source."
@@ -33,31 +23,6 @@
     "id": "appearance.favourites",
     "state": "unimplemented",
     "reason": "Home uses fixed shortcuts; configurable favourite rows are not ported."
-  },
-  {
-    "id": "appearance.lighting",
-    "state": "unimplemented",
-    "reason": "Ambient lighting is not ported."
-  },
-  {
-    "id": "appearance.cycle",
-    "state": "unimplemented",
-    "reason": "Automatic appearance cycling is not ported."
-  },
-  {
-    "id": "appearance.focus-lighting",
-    "state": "unimplemented",
-    "reason": "App-derived focus lighting is not ported."
-  },
-  {
-    "id": "appearance.reduce-motion",
-    "state": "unimplemented",
-    "reason": "The renderer is already static with no CSS animation/transition; no user toggle is implemented."
-  },
-  {
-    "id": "network.settings",
-    "state": "unimplemented",
-    "reason": "Device settings opens LG network settings too; no separate Network section shortcut."
   },
   {
     "id": "device.home",
@@ -111,7 +76,7 @@
   },
   {
     "id": "apps.uninstall",
-    "state": "unimplemented",
-    "reason": "No native app-uninstall action is implemented in this shell."
+    "state": "os-unsupported",
+    "reason": "LG reserves app removal for its native app manager. The public Application Manager API supports launch and status."
   }
 ]

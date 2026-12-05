@@ -4,6 +4,8 @@ package tv.miqat.home;
 import com.batoulapps.adhan.CalculationParameters;
 import com.batoulapps.adhan.Madhab;
 
+import tv.miqat.core.QiblaRules;
+
 /** Native formatter; plain bilingual entries come from shared/data/strings.json. */
 final class Text {
     final boolean ar;
@@ -219,6 +221,7 @@ final class Text {
     }
     String place(String city, String country) { return city + (ar ? "، " : ", ") + country; }
     String method() { return ar ? "طريقة الحساب" : "Calculation method"; }
+    String cityDefaultMethod() { return ar ? "حسب المدينة" : "City default"; }
     String asrSchool() { return ar ? "مذهب العصر" : "Asr school"; }
     String asrSchoolHelp() { return ar ? "يغيّر وقت العصر فقط" : "Only changes the Asr time"; }
     String[] asrSchools() { return ar ? new String[] {"الجمهور", "الحنفي"} : new String[] {"Standard", "Hanafi"}; }
@@ -272,7 +275,7 @@ final class Text {
     String octant(double bearing) {
         String[] names = ar ? new String[] {"شمال", "شمال شرق", "شرق", "جنوب شرق", "جنوب", "جنوب غرب", "غرب", "شمال غرب"}
                             : new String[] {"North", "North-east", "East", "South-east", "South", "South-west", "West", "North-west"};
-        return names[sector(bearing)];
+        return names[QiblaRules.INSTANCE.bearingOctant(bearing)];
     }
 
     /**
@@ -283,7 +286,7 @@ final class Text {
         String[] where = ar
             ? new String[] {"أمامك", "أمامك إلى اليمين", "على يمينك", "خلفك إلى اليمين", "خلفك", "خلفك إلى اليسار", "على يسارك", "أمامك إلى اليسار"}
             : new String[] {"ahead of you", "ahead, to your right", "to your right", "behind, to your right", "behind you", "behind, to your left", "to your left", "ahead, to your left"};
-        return (ar ? "القبلة " : "Qibla is ") + where[sector(clockwise)];
+        return (ar ? "القبلة " : "Qibla is ") + where[QiblaRules.INSTANCE.bearingOctant(clockwise)];
     }
 
     /** "North-west · 320°". */
@@ -295,10 +298,6 @@ final class Text {
     String roomTitle() { return ar ? "اتجاه الغرفة" : "Room direction"; }
     String roomTip() { return ar ? "قف مواجهًا للتلفاز، وافتح تطبيق البوصلة في هاتفك وأمسكه مستويًا أمامك، ثم اضبط الرقم هنا على ما تقرؤه. يكفي ذلك مرة واحدة ما دام التلفاز في مكانه." : "Stand facing the TV, open the compass app on your phone and hold it flat in front of you, then set the number here to what it reads. Once is enough while the TV stays where it is."; }
     String roomKeys() { return ar ? "◀ ▶  ٥°     ▲ ▼  ٤٥°     OK  حفظ     رجوع  إلغاء" : "◀ ▶  5°     ▲ ▼  45°     OK  Save     Back  Cancel"; }
-
-    private static int sector(double degrees) {
-        return (int) Math.round(((degrees % 360) + 360) % 360 / 45) % 8;
-    }
 
     /** Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha. */
     String[] prayerNames() { return ar ? new String[] {"الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء"} : new String[] {"Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"}; }

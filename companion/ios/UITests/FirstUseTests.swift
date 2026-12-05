@@ -80,6 +80,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertGreaterThan(pair.frame.midX, setupTV.frame.midX)
 
         tap(settings)
+        checkDeviceHealth(in: app, arabic: true, located: false, alerts: false, permission: "لم يُطلب الإذن")
         tap(app.buttons["تنبيهات الصلاة"])
         let alerts = scheduledAlerts(in: app, arabic: true)
         XCTAssertEqual(alerts.value as? String, "0")
@@ -119,7 +120,7 @@ final class FirstUseTests: XCTestCase {
         let latitude = app.textFields["Latitude"]
         let longitude = app.textFields["Longitude"]
         let apply = app.buttons["Apply"]
-        let zonePicker = app.descendants(matching: .any)["miqat.location.timezone"].firstMatch
+        let zonePicker = app.buttons["miqat.location.timezone"]
         let savedZone = app.descendants(matching: .any)["miqat.location.saved-timezone"].firstMatch
 
         tap(custom)
@@ -147,8 +148,8 @@ final class FirstUseTests: XCTestCase {
         tap(zonePicker)
         search("Africa/Cairo", in: app)
         tap(app.buttons["Africa/Cairo"])
-        let cairoSelected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Africa/Cairo"),
-                                                     object: zonePicker)
+        let cairoSelected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@ OR label CONTAINS %@",
+            "Africa/Cairo", "Africa/Cairo"), object: zonePicker)
         XCTAssertEqual(XCTWaiter.wait(for: [cairoSelected], timeout: 10), .completed)
         XCTAssertEqual(latitude.value as? String, "30.0501")
         XCTAssertEqual(longitude.value as? String, "31.2401")
@@ -393,6 +394,7 @@ final class FirstUseTests: XCTestCase {
         app.launch()
         tap(app.tabBars.buttons["Settings"])
         XCTAssertFalse(app.buttons["Prayer time offsets"].exists)
+        checkDeviceHealth(in: app, located: true, alerts: allow, permission: allow ? "Allowed" : "Blocked")
         tap(app.buttons["Prayer alerts"])
         let alerts = app.switches["Scheduled alerts"]
         XCTAssertTrue(alerts.waitForExistence(timeout: 10))
@@ -404,6 +406,40 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(page.waitForExistence(timeout: 10))
         tap(page.buttons.firstMatch)
         XCTAssertTrue(app.navigationBars["Prayer alerts"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func checkDeviceHealth(in app: XCUIApplication, arabic: Bool = false,
+                                   located: Bool, alerts: Bool, permission: String) {
+        let entry = app.buttons["device.health"]
+        reveal(entry, in: app)
+        tap(entry)
+        let page = app.navigationBars[arabic ? "حالة الجهاز" : "Device health"]
+        XCTAssertTrue(page.waitForExistence(timeout: 10))
+        let location = app.descendants(matching: .any)["phone.health.location"].firstMatch
+        XCTAssertTrue(location.waitForExistence(timeout: 10))
+        XCTAssertEqual(location.label, arabic ? "موقع حساب الصلاة" : "Prayer location")
+        let locationValue = located ? (arabic ? "مؤكّد" : "Confirmed") : (arabic ? "غير مؤكّد" : "Unconfirmed")
+        XCTAssertEqual(location.value as? String, locationValue)
+        let master = app.descendants(matching: .any)["phone.health.alerts"].firstMatch
+        XCTAssertEqual(master.label, arabic ? "التنبيهات المجدولة" : "Scheduled alerts")
+        let alertValue = alerts ? (arabic ? "تشغيل" : "On") : (arabic ? "إيقاف" : "Off")
+        XCTAssertEqual(master.value as? String, alertValue)
+        let delivery = app.descendants(matching: .any)["phone.health.notifications"].firstMatch
+        XCTAssertTrue(delivery.waitForExistence(timeout: 10))
+        let status = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", permission), object: delivery)
+        XCTAssertEqual(XCTWaiter.wait(for: [status], timeout: 10), .completed)
+        if permission == "Blocked" {
+            XCTAssertTrue(app.buttons["phone.health.app-settings"].waitForExistence(timeout: 10))
+        }
+        if !located {
+            XCTAssertTrue(app.buttons["الموقع والحساب"].exists)
+            XCTAssertTrue(app.buttons["السماح بالإشعارات"].exists)
+        }
+        tap(page.buttons.firstMatch)
+        XCTAssertTrue(app.navigationBars[arabic ? "الإعدادات" : "Settings"].waitForExistence(timeout: 10))
+        let alertEntry = app.buttons[arabic ? "تنبيهات الصلاة" : "Prayer alerts"]
+        if !alertEntry.isHittable { app.swipeDown() }
     }
 
     @MainActor
