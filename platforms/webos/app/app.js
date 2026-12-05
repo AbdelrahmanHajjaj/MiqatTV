@@ -6,6 +6,7 @@
   var A = window.Miqat, D = window.MiqatData;
   var homeNavigation = window['tv.miqat:core'].tv.miqat.core.HomeNavigation;
   var allAppsNavigation = window['tv.miqat:core'].tv.miqat.core.AllAppsNavigation;
+  var favouriteRules = window['tv.miqat:core'].tv.miqat.core.FavouriteRules;
   var uiContract = window['tv.miqat:core'].tv.miqat.core.UiContract;
   var qiblaRules = window['tv.miqat:core'].tv.miqat.core.QiblaRules;
   var displayText = window['tv.miqat:core'].tv.miqat.core.DisplayText;
@@ -38,7 +39,7 @@
   var returnContext = null, voicePreview = null, coldAlert = false;
   var settingsParent = 'home', dayParent = 'home';
   var homeNodes = [], homeAppCount = 0, lastHomeApp = homeNavigation.FIRST_APP;
-  var appNodes = [];
+  var appNodes = [], favouriteMenu = null, pressedApp = null, appHoldTimer = null;
   var pickerControl = null;
   var onlineId = null, onlineSerial = 0, onlineData = null, onlineError = false;
   var appearanceKeys = A.appearanceKeys;
@@ -87,7 +88,53 @@
     ].map(function (item) { return button(item[0], icon(item[1]) + '<span class="quick-caption">' + (prefs.quickLabels && item[0] === 'tv-settings' ? f('networkLabel') : item[2]) + '</span>', '', 'quick-button', item[2]); }).join('') + '</nav>';
   }
   function appTile(item) {
-    return button('native-app', icon(item.icon) + '<span>' + escape(item[language()]) + '</span>', item.id, 'app-tile');
+    var favourite = view === 'apps' && prefs.favourites.indexOf(item.id) >= 0;
+    var name = item[language()];
+    return button('native-app', icon(item.icon) + '<span>' + escape(name) + '</span>', item.id,
+      'app-tile' + (favourite ? ' favourite' : ''), favourite ? name + ' · ' + s('favourite') : '');
+  }
+  function favouriteLayout(p) {
+    var classic = p.favouriteRows === 'classic', count = p.favourites.length;
+    return {count: favouriteRules.visibleCount(count, classic), columns: favouriteRules.columns(count, classic)};
+  }
+  function appFocus(id) { return '[data-action="native-app"][data-value=' + JSON.stringify(id) + ']'; }
+  function favouriteMarkup() {
+    var app = favouriteMenu.app, name = A.app(app)[language()];
+    var content;
+    if (favouriteMenu.replacing) {
+      content = prefs.favourites.map(function (id, index) {
+        return button('favourites-slot', escape(s('putInPlaceOf').replace('{app}', A.app(id)[language()])), index, 'item');
+      }).join('') + favouriteButton('favourites.cancel');
+    } else {
+      content = favouriteRules.actions(prefs.favourites, app).map(favouriteButton).join('');
+    }
+    return '<section class="page favourites-page">' + header(escape(favouriteMenu.replacing ? s('replaceFavourite') : name)) +
+      '<div class="picker favourites-options">' + (favouriteMenu.replacing ? '<h2>' + escape(name) + '</h2>' : '') +
+      content + '</div></section>';
+  }
+  function favouriteButton(id) {
+    var control = uiContract.bind(id, 'action');
+    return button(id, escape(controlLabel(control)), '', 'item', '', control);
+  }
+  function activateFavourite(action, value) {
+    var app = favouriteMenu.app;
+    if (action === 'favourites.cancel') {
+      if (favouriteMenu.replacing) { favouriteMenu.replacing = false; render('favourites.replace'); }
+      else { favouriteMenu = null; show('apps', appFocus(app)); }
+      return;
+    }
+    if (action === 'favourites.replace') {
+      favouriteMenu.replacing = true; render('favourites-slot'); return;
+    }
+    if (settingsConflict) { favouriteMenu = null; show('settings', 'reload-settings'); return; }
+    var next = A.prefs(prefs);
+    var slot = action === 'favourites-slot' ? Number(value) : -1;
+    next.favourites = favouriteRules.edit(next.favourites, app, slot < 0 ? action : 'favourites.replace', slot);
+    savePrefs(next, appFocus(app), 'apps', function () { favouriteMenu = null; });
+  }
+  function cancelAppHold() {
+    clearTimeout(appHoldTimer);
+    appHoldTimer = pressedApp = null;
   }
   function preview(method, data) {
     if (method === 'onlinePrayer') { return {returnValue: data.action === 'cancel'}; }
@@ -213,7 +260,7 @@
       instance: instance, input: input ? input.id : null, error: lastError,
       systemFormats: {language: systemFormats.language, clock: systemFormats.clock}});
   }
-  function tvEditing() { return !!(busy || appearanceDraft || view === 'picker' || view === 'room-bearing' || media || overlay.firstChild || settingsConflict); }
+  function tvEditing() { return !!(busy || appearanceDraft || view === 'picker' || view === 'room-bearing' || view === 'favourites' || media || overlay.firstChild || settingsConflict); }
   function companionUiState() {
     if (!companionSession || !companionBridge || companion.supported !== true) { return; }
     var value = {session: companionSession, editing: tvEditing(), pairingPage: view === 'pairing'};
@@ -625,6 +672,7 @@
         (prefs.homeLayout === 'compact' ? row('appearance.position', 'homeBar', '', 'choice') :
           prefs.homeLayout === 'mihrab' ? row('appearance.position', 'archSide', '', 'choice') : '') +
         row('appearance.prayers', 'prayerMode', '', 'choice') +
+        row('appearance.favourites', 'favouriteRows', '', 'choice') +
         row('appearance.mihrab-opacity', 'mihrabOpacity', '', 'number') +
         row('appearance.lighting', 'lighting', '', 'number') +
         row('appearance.cycle', 'appearanceCycle', '', 'choice') +
@@ -726,7 +774,11 @@
     svg += '<text x="' + (rtl ? x + width : x) + '" y="150" text-anchor="' + (rtl ? 'end' : 'start') + '" direction="ltr" font-size="88" fill="' + c['plaster-100'] + '">' + digits(clock(new Date())) + '</text>';
     for (var i = 0; i < 5; i++) { svg += rect(p.quickLabels ? x + i * width / 5 : rtl ? x + i * 80 : x + width - 64 - i * 80, p.quickLabels ? compact ? 250 : 270 : 56, p.quickLabels ? width / 5 - 12 : 64, 64, c['lapis-700']); }
     for (i = 0; i < cells; i++) { svg += rect(x + i * (width / cells), top, width / cells - 12, 110, c['lapis-800'], i === cells - 1 ? c['gold-400'] : c['lapis-700'], true); }
-    for (i = 0; i < 3; i++) { svg += rect(x + i * (width / 3), tiles + 48, width / 3 - 24, 200, c['lapis-800'], c['lapis-700']); }
+    var favourites = favouriteLayout(p), tileWidth = width / favourites.columns;
+    for (i = 0; i < favourites.count; i++) {
+      svg += rect(x + i % favourites.columns * tileWidth, tiles + 48 + Math.floor(i / favourites.columns) * 114,
+        tileWidth - 24, 96, c['lapis-800'], c['lapis-700']);
+    }
     svg += rect(x, tiles + 276, 300, 76, c['lapis-800']) + rect(x + 320, tiles + 276, 260, 76, c['lapis-800']);
     return '<div class="appearance-model"><svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg"' + background + ' role="img" aria-label="' + escape(t('معاينة تخطيط ', 'Layout preview: ') + name) + '">' + svg + '</svg></div><div class="appearance-caption"><h2>' + escape(name) + '</h2><div class="swatches">' +
       ['lapis-900', 'lapis-800', 'gold-400', 'plaster-100'].map(function (key) { return '<span style="background:' + c[key] + '"></span>'; }).join('') +
@@ -822,6 +874,7 @@
       if (view === 'bar') {
         html = '<section class="bar ' + prefs.dockPosition + '" aria-label="' + escape(inputName() + ' · ' + city[language()]) + '"><div class="dock-prayers" data-prayers>' + prayers(now) + '</div>' + dockActions() + '</section>';
       } else if (view === 'home') {
+        var favourites = favouriteLayout(prefs);
         var backgroundStyle = D.proceduralBackgrounds.indexOf(background) >= 0 ? backgroundAttributes(look.theme, background, now, true) : '';
         var light = ambientLighting(prefs, look.theme, background);
         html = '<section class="page home"' + backgroundStyle + '>' + (light ? '<div class="home-ambient" aria-hidden="true" style="background-color:' + light.color +
@@ -836,7 +889,8 @@
           '<p class="prayer-time" data-next-time></p><div class="countdown" data-countdown></div></div></div>' +
           '<div class="home-clock courtyard"><div class="clock" data-clock></div><div class="muted header-hijri" data-hijri></div><div class="muted" data-gregorian></div></div>' + homeControls() +
           '<div class="home-prayers courtyard" data-prayers>' + prayers(now) + '</div><div class="home-actions courtyard"><p class="eyebrow">' +
-          t('تطبيقات التلفاز', 'TV apps') + '</p><div class="home-apps">' + D.apps.slice(0, 6).map(appTile).join('') + '</div><div class="home-links">' +
+          t('التطبيقات المفضلة', 'Favourite apps') + '</p><div class="home-apps" data-columns="' + favourites.columns + '">' +
+          prefs.favourites.slice(0, favourites.count).map(A.app).map(appTile).join('') + '</div><div class="home-links">' +
           button('input', icon('input') + '<span>' + t('متابعة ', 'Watch ') + escape(inputName()) + '</span>') +
           button('apps', icon('folder') + '<span>' + t('كل التطبيقات', 'All apps') + ' · ' + digits(D.apps.length) + '</span>') +
           '</div></div></section>';
@@ -863,11 +917,14 @@
           button('radio-play', t('تشغيل', 'Play')) + button('radio-stop', t('إيقاف', 'Stop')) + button('radio-settings', t('اختيار المحطة', 'Choose station')) +
           button('input', t('العودة للمشاهدة', 'Back to input')) + '</div></div></section>';
       } else if (view === 'apps') {
+        var apps = prefs.favourites.map(A.app).concat(D.apps.filter(function (item) { return prefs.favourites.indexOf(item.id) < 0; }));
         html = '<section class="page apps-page"><div class="apps-heading">' + button('apps-back', icon('back'), '', 'round-back', t('رجوع', 'Back')) +
           '<h1>' + t('كل التطبيقات', 'All apps') + '</h1><span class="apps-count">' + digits(D.apps.length) + '</span></div><div class="apps-tools">' +
           button('prayer-day', '<span data-app-prayer></span><span data-app-time></span>', '', 'next-chip', t('اليوم والقبلة', 'Today & Qibla')) +
-          button('settings', icon('gear'), '', 'round-back', t('الإعدادات', 'Settings')) + '</div><div class="app-grid">' + D.apps.map(appTile).join('') +
-          '</div></section>';
+          button('settings', icon('gear'), '', 'round-back', t('الإعدادات', 'Settings')) + '</div><div class="app-grid">' + apps.map(appTile).join('') +
+          '</div><p class="apps-hint">' + t('اضغط مطولًا على OK لترتيب المفضلة', 'Hold OK to arrange favourites') + '</p></section>';
+      } else if (view === 'favourites') {
+        html = favouriteMarkup();
       } else if (view === 'clock') {
         html = '<section class="page clock-page"><div data-clock></div><p data-date></p>' + button('input', t('العودة للمشاهدة', 'Back to input')) + '</section>';
       } else if (view === 'inputs') {
@@ -969,8 +1026,10 @@
     }
     if (large && content) {
       var grid = content.querySelector('.app-grid'), voices = content.querySelector('.voice-list');
+      var favouriteOptions = content.querySelector('.favourites-options');
       if (grid) { grid.style.height = (height - 248) + 'px'; }
       if (voices) { voices.style.height = (height - 392) + 'px'; }
+      if (favouriteOptions) { favouriteOptions.style.height = (height - 232) + 'px'; }
     }
     if (content && view === 'home' && prefs.homeLayout === 'mihrab') {
       var archWidth = mihrabWidth(prefs), arch = content.querySelector('.arch');
@@ -1171,6 +1230,7 @@
       archSide: [['auto', t('حسب اللغة', 'Follow language')], ['left', t('يسار', 'Left')], ['right', t('يمين', 'Right')]],
       homeBar: [['top', t('أعلى', 'Top')], ['bottom', t('أسفل', 'Bottom')]],
       prayerMode: [['all', t('كل المواقيت', 'All prayers')], ['current', t('الحالية فقط', 'Current only')], ['next', t('الصلاة التالية', 'Next prayer')], ['both', t('الحالية والقادمة', 'Current and next')], ['none', t('مخفية', 'Hidden')]],
+      favouriteRows: uiContract.choices('appearance.favourites').map(function (value, index) { return [value, s('homeLayouts')[index]]; }),
       appearanceCycle: uiContract.choices('appearance.cycle').map(function (value, index) {
         return [Number(value), s('appearanceCycleChoices')[index]];
       })
@@ -1539,6 +1599,10 @@
     }
     if (busy) { return; }
     armDock();
+    if (view === 'apps' && action === 'favourites-menu' && A.app(value)) {
+      favouriteMenu = {app: value, replacing: false}; show('favourites'); return;
+    }
+    if (view === 'favourites' && /^favourites[.-]/.test(action)) { activateFavourite(action, value); return; }
     if (action === 'room-bearing' && (view === 'settings' || view === 'prayer-day')) {
       if (!loaded) { return; }
       roomDraft = {facing: qiblaRules.initialFacing(prefs.facing), parent: view};
@@ -1599,7 +1663,7 @@
     }
     if (action === 'reset-layout') {
       var layout = A.prefs(prefs);
-      ['homeLayout', 'archSide', 'homeBar', 'prayerMode'].forEach(function (key) { layout[key] = A.defaults[key]; });
+      ['homeLayout', 'archSide', 'homeBar', 'prayerMode', 'favouriteRows'].forEach(function (key) { layout[key] = A.defaults[key]; });
       savePrefs(layout, 'reset-layout'); return;
     }
     if (action === 'preview-voice') {
@@ -1772,6 +1836,19 @@
     activate(roomOpener.action, roomOpener.value);
     captureUiScreen('room-bearing/prayer-day', screen.innerHTML, 'room-confirm', '');
     activate('room-cancel');
+    activate('apps');
+    var member = captureUiScreen('apps', screen.innerHTML, 'native-app', prefs.favourites[1]);
+    activate('favourites-menu', member.value);
+    captureUiScreen('favourites/member', screen.innerHTML);
+    activate('favourites.cancel');
+    var newFavourite = D.apps.filter(function (item) { return prefs.favourites.indexOf(item.id) < 0; })[0];
+    var candidate = captureUiScreen('apps', screen.innerHTML, 'native-app', newFavourite.id);
+    activate('favourites-menu', candidate.value);
+    var replace = captureUiScreen('favourites/candidate', screen.innerHTML, 'favourites.replace');
+    activate(replace.action, replace.value);
+    captureUiScreen('favourites/replacement', screen.innerHTML, 'favourites-slot', '0');
+    activate('favourites.cancel');
+    activate('favourites.cancel');
     startAlert({mode: 'adhan', prayer: 0, test: true, prayerTime: new Date()});
     captureUiScreen('adhan', overlay.innerHTML);
     return;
@@ -1813,7 +1890,7 @@
   });
   document.addEventListener('mousedown', function () { pointerDown = true; }, true);
   document.addEventListener('mouseup', function () { pointerDown = false; }, true);
-  window.addEventListener('blur', function () { pointerDown = false; sidebarKey = 0; updateFocusLighting(null, true); });
+  window.addEventListener('blur', function () { pointerDown = false; sidebarKey = 0; cancelAppHold(); updateFocusLighting(null, true); });
   window.addEventListener('focus', function () { updateFocusLighting(document.activeElement); });
   document.addEventListener('blur', function (event) { updateFocusLighting(event.relatedTarget); }, true);
   document.addEventListener('focus', function (event) { updateFocusLighting(event.target); }, true);
@@ -1824,6 +1901,11 @@
   }, true);
   document.addEventListener('keyup', function (event) {
     if (event.keyCode === sidebarKey) { sidebarKey = 0; }
+    if (event.keyCode === 13 && pressedApp) {
+      var app = pressedApp, shortPress = appHoldTimer !== null;
+      cancelAppHold();
+      if (shortPress && view === 'apps' && document.activeElement === app) { app.click(); }
+    }
   });
   screen.addEventListener('focus', function (event) {
     var id = Number(event.target.getAttribute('data-home-focus'));
@@ -1835,7 +1917,7 @@
       if (focusedSection !== section) { changeSection(focusedSection); render(); return; }
     }
     var factor = window['tv.miqat:core'].tv.miqat.core.UiScale.percent(prefs.uiScale) / 100;
-    if (factor <= 1.1 && view !== 'settings') { return; }
+    if (factor <= 1.1 && view !== 'settings' && view !== 'favourites') { return; }
     var page = screen.firstElementChild;
     if (view === 'home' && event.target.getAttribute('data-action') === 'apps') { page.scrollTop = page.scrollHeight; }
     if (view === 'home' && String(event.target.parentNode.className).indexOf('home-quick') >= 0) { page.scrollTop = 0; }
@@ -1874,7 +1956,7 @@
         if (appNodes[appTarget]) { focusControl(appNodes[appTarget]); }
         return;
       }
-      var target = homeNavigation.move(homeNodes.indexOf(current), homeAppCount, 0, Math.min(3, Math.max(1, homeAppCount)), lastHomeApp, dx, dy, !!homeNodes[homeNavigation.WATCH_INPUT]);
+      var target = homeNavigation.move(homeNodes.indexOf(current), homeAppCount, 0, favouriteLayout(prefs).columns, lastHomeApp, dx, dy, !!homeNodes[homeNavigation.WATCH_INPUT]);
       if (homeNodes[target] && !homeNodes[target].disabled) { focusControl(homeNodes[target]); }
       return;
     }
@@ -1896,6 +1978,7 @@
     if ([13, 27, 37, 38, 39, 40, 461, 413].indexOf(key) < 0) { return; }
     event.preventDefault();
     if (busy && !overlay.firstChild) { return; }
+    if (key !== 13 && pressedApp) { cancelAppHold(); }
     armDock();
     if (key === 413) { if (media) { radioBeforeCall = false; stopAudio('stopped', true); } return; }
     if (overlay.firstChild) {
@@ -1913,6 +1996,18 @@
       if (!settingsConflict && key >= 37 && key <= 40) { adjustRoomBearing(key); return; }
     }
     var inlineKey = document.activeElement && document.activeElement.getAttribute('data-action');
+    if (key === 13 && pressedApp) { return; }
+    if (key === 13 && view === 'apps' && inlineKey === 'native-app') {
+      pressedApp = document.activeElement;
+      appHoldTimer = setTimeout(function () {
+        appHoldTimer = null;
+        if (view === 'apps' && document.activeElement === pressedApp) {
+          activate('favourites-menu', pressedApp.getAttribute('data-value'));
+        }
+      }, 600);
+      return;
+    }
+    if (view === 'favourites' && (key === 37 || key === 39)) { return; }
     if (view === 'settings' && inlineKey === 'section' && (key === 38 || key === 40)) {
       if (!event.repeat && sidebarKey !== key) {
         sidebarKey = key;
@@ -1932,7 +2027,8 @@
     }
     if (key === 461 || key === 27) {
       if (voicePreview) { stopAudio('stopped', true); }
-      if (view === 'picker' && picker === 'city') { openPicker('country'); }
+      if (view === 'favourites') { activate('favourites.cancel'); }
+      else if (view === 'picker' && picker === 'city') { openPicker('country'); }
       else if (view === 'picker') { activate('settings'); }
       else if (view === 'settings' && section === 'offsets') { section = offsetsControl.section; render('offsets'); }
       else if (view === 'settings' && document.activeElement && ['section', 'settings-back'].indexOf(document.activeElement.getAttribute('data-action')) < 0) { render('[data-action=section][data-value=' + section + ']'); }
@@ -1959,12 +2055,13 @@
   });
   function visibility() {
     if (document.hidden || document.webkitHidden) {
+      cancelAppHold();
       stopSystemFormats();
       stopCompanion();
       if (view === 'pairing') { render(); }
       cancelOnline();
       var restoreEditor = returnContext && !returnContext.external &&
-        (returnContext.focus || returnContext.view === 'room-bearing');
+        (returnContext.focus || returnContext.view === 'room-bearing' || returnContext.view === 'favourites');
       if (!restoreEditor) { returnContext = null; }
       radioBeforeCall = false;
       if (media) { stopAudio('stopped', false); }

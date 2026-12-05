@@ -34,17 +34,10 @@ must account for every other ID; this report alone does not prove implementation
 | `radio.screen-off` | os-unsupported | No supported production panel-off integration on the tested old LG. |
 | `display.hide-system-apps` | os-unsupported | Uses an allowlisted shortcut snapshot; live installed/system-app classification is unavailable on the tested firmware. |
 | `display.bar-mode` | os-unsupported | The in-app prayer bar works; no Android-style global overlay or edge tab. |
-| `appearance.favourites` | unimplemented | Home uses fixed shortcuts; configurable favourite rows are not ported. |
 | `device.home` | os-unsupported | webOS does not expose supported system Home replacement for this app. |
 | `device.screensaver` | os-unsupported | No supported app-controlled system screensaver selection on the tested old LG. |
 | `device.remote` | os-unsupported | No supported global remote-key interception while this app is closed. |
 | `device.repair` | os-unsupported | Android accessibility recovery has no equivalent webOS service permission. |
-| `favourites.add` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.remove` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.move-earlier` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.move-later` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.replace` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.cancel` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
 | `apps.uninstall` | os-unsupported | LG reserves app removal for its native app manager. The public Application Manager API supports launch and status. |
 
 ### Choice values

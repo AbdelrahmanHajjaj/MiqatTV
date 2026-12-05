@@ -28,6 +28,7 @@
 - LG Radio settings add a switch to start or stop the selected station. If the stream ends or fails, the switch turns off and Settings stays open.
 - Android TV can use the TV’s time zone or a fixed UTC offset for prayer times, dates and reminders.
 - On Android TV, the online prayer-time comparison fits larger Interface sizes and scrolls with the remote.
+- On LG webOS, hold OK in All apps to arrange your favourites. In Appearance, choose one or two rows of favourites on Home.
 - On Android TV, the prayer bar can close after 10, 20 or 30 seconds without a remote key press. Manual closing remains the default.
 
 ## v0.7.21
