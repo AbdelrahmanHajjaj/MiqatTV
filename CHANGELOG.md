@@ -25,6 +25,7 @@
 - On Android TV, turn off Scheduled alerts to pause reminders, spoken announcements and the Adhan. Turn it back on to resume with your saved settings.
 - On Android TV, open Home directly from Home & appearance.
 - Set the room direction on LG webOS to see where the Qibla is when you face the TV.
+- LG Radio settings add a switch to start or stop the selected station. If the stream ends or fails, the switch turns off and Settings stays open.
 
 ## v0.7.21
 

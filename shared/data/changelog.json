@@ -44,7 +44,9 @@
     {"en": "On Android TV, open Home directly from Home & appearance.",
      "ar": "على تلفاز أندرويد، افتح الشاشة الرئيسية مباشرةً من قسم «الرئيسية والمظهر»."},
     {"en": "Set the room direction on LG webOS to see where the Qibla is when you face the TV.",
-     "ar": "اضبط اتجاه الغرفة على تلفاز LG لتعرف أين تقع القبلة وأنت تواجه التلفاز."}
+     "ar": "اضبط اتجاه الغرفة على تلفاز LG لتعرف أين تقع القبلة وأنت تواجه التلفاز."},
+    {"en": "LG Radio settings add a switch to start or stop the selected station. If the stream ends or fails, the switch turns off and Settings stays open.",
+     "ar": "تضيف إعدادات الإذاعة على تلفاز LG مفتاحًا لتشغيل المحطة المختارة أو إيقافها. إذا انتهى البث أو تعذّر تشغيله، يتوقف المفتاح وتظل صفحة الإعدادات مفتوحة."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},
