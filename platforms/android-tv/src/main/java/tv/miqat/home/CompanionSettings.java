@@ -93,7 +93,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         JSONArray commands=new JSONArray(),inputs=new JSONArray();
         for(String id:app.config.commands)if(!id.equals("device.exit-input"))commands.put(id);
         for(InputSources.Source source:InputSources.list(app))inputs.put(new JSONObject().put("value",source.intent.toUri(0)).put("label",source.label));
-        android.app.Activity activity=app.activity();boolean preview=activity instanceof NowActivity&&((NowActivity)activity).companionPreview();
+        android.app.Activity activity=app.activity();boolean preview=activity instanceof AdhanPreviewActivity;
         String radio=Radio.state()==Radio.PLAYING?"playing":Radio.state()==Radio.CONNECTING||Radio.state()==Radio.RETRYING?"loading":Radio.state()==Radio.PAUSED?"paused":"idle";
         return new JSONObject().put("commands",commands).put("inputs",inputs).put("input","")
             .put("view",activity==null?"":activity.getClass().getSimpleName()).put("media",new JSONObject().put("kind",preview?"adhan":Radio.on()?"radio":"")
@@ -116,8 +116,13 @@ final class CompanionSettings implements PairingRoutes.Settings {
                 }break;
             case "radio.play":if(!Radio.on())Radio.start(app);break;
             case "radio.stop":Radio.stop();break;
-            case "tests.adhan-short":app.startActivity(new android.content.Intent(app,NowActivity.class).putExtra("companionPreview",true).putExtra("prayer",PrayerDay.DHUHR).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));break;
-            case "tests.cancel":if(activity instanceof NowActivity&&((NowActivity)activity).companionPreview())activity.finish();break;
+            case "tests.adhan-short":activity.startActivity(AdhanPreviewActivity.intent(activity, Prefs.testPrayer(app), false));break;
+            case "tests.cancel":
+                RemoteKeys.cancelPrayerTest();
+                Announce.cancelPreview(app);
+                if(activity instanceof SettingsActivity)((SettingsActivity)activity).dismissTestCard();
+                if(activity instanceof AdhanPreviewActivity)activity.finish();
+                break;
             default:return Json.object("status","unavailable");
         }
         return Json.object("status","accepted");

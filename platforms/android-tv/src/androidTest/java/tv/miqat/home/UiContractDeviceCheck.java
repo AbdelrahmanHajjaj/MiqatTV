@@ -156,6 +156,7 @@ final class UiContractDeviceCheck {
                             check(offset.contract.getId().equals("prayer.offsets") && offset.tile.isFocused(),
                                 "Back from offsets restores focus in Reminders & adhan");
                         });
+                        checkPrayerTests(test, active[0], prefs, bound, offered);
                         key(test, active[0], KeyEvent.KEYCODE_BACK);
                     }
                     if (section == 2) checkRadioPlayback(test, active[0], prefs);
@@ -272,12 +273,19 @@ final class UiContractDeviceCheck {
                 test.runOnMainSync(() -> active[0].finish());
                 test.waitForIdleSync(); active[0] = null;
             }
-            result.putString("stream", "Native UI contract passed: Arabic/English settings, six offsets, five prayer switches, room direction, favourite menus and replacement save/cancel/return, canonical labels and full binding/gap coverage.\n");
+            checkDelayedPrayerTest(test, prefs);
+            result.putString("stream", "Native UI contract passed: Arabic/English settings, six offsets, five prayer switches, room direction, favourite menus, silent prayer test controls and 30-second service delivery with return to the interrupted app, canonical labels and full binding/gap coverage.\n");
             code = Activity.RESULT_OK;
         } catch (Throwable error) {
             result.putString("stream", trace + android.util.Log.getStackTraceString(error));
         } finally {
-            if (active[0] != null) test.runOnMainSync(() -> active[0].finish());
+            test.runOnMainSync(() -> {
+                RemoteKeys.cancelPrayerTest();
+                Announce.cancelPreview(test.getTargetContext());
+                CompanionApplication app = (CompanionApplication) test.getTargetContext().getApplicationContext();
+                if (app.activity() instanceof AdhanPreviewActivity) app.activity().finish();
+                if (active[0] != null) active[0].finish();
+            });
             UiScaleDeviceCheck.restore(prefs, saved);
             if (!prefs.getAll().equals(saved)) {
                 code = Activity.RESULT_CANCELED;
@@ -287,6 +295,202 @@ final class UiContractDeviceCheck {
             }
         }
         test.finish(code, result);
+    }
+
+    private static void checkDelayedPrayerTest(Instrumentation test, SharedPreferences prefs) {
+        String services = UiScaleWindowDeviceCheck.shell(test, "settings get secure enabled_accessibility_services");
+        String enabled = UiScaleWindowDeviceCheck.shell(test, "settings get secure accessibility_enabled");
+        String fixturePackage = test.getContext().getPackageName();
+        String fixtureComponent = fixturePackage + "/" + UiContractAppFixture.class.getName();
+        Instrumentation.ActivityMonitor monitor = test.addMonitor(AdhanPreviewActivity.class.getName(), null, false);
+        Activity home = null;
+        SettingsActivity settings = null;
+        try {
+            check(prefs.edit().putBoolean("adhan", false).putBoolean("announce", false).putBoolean("remind_voice", false)
+                    .putInt("remind", 0).putBoolean("remote_enabled", false).putInt(Prefs.ADHAN_VOLUME, 0)
+                    .putInt("test_prayer", PrayerDay.ASR).putBoolean(Prefs.SCHEDULED_ALERTS, false).commit(),
+                    "Silence scheduled and preview audio");
+            if (!RemoteKeys.isRunning()) {
+                String component = "tv.miqat.home/tv.miqat.home.RemoteKeys";
+                UiScaleWindowDeviceCheck.put(test, "enabled_accessibility_services",
+                        "null".equals(services) || services.isEmpty() ? component : services + ":" + component);
+                UiScaleWindowDeviceCheck.put(test, "accessibility_enabled", "1");
+                long deadline = SystemClock.elapsedRealtime() + 5000;
+                while (UiScaleWindowDeviceCheck.watch() == null && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(50);
+            }
+            check(RemoteKeys.isRunning(), "Background test uses the running service");
+            home = test.startActivitySync(new Intent(test.getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            settings = (SettingsActivity) test.startActivitySync(new Intent(test.getTargetContext(), SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            waitFocus(settings);
+            key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            focusTestRow(test, settings, "tests.open");
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            focusTestRow(test, settings, "tests.background");
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            onMain(test, () -> check(field(UiScaleWindowDeviceCheck.watch(), "pendingTest") == null, "Cancel removes the delayed test"));
+            key(test, settings, KeyEvent.KEYCODE_DPAD_UP);
+            long start = SystemClock.elapsedRealtime();
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            test.getTargetContext().startActivity(new Intent(test.getContext(), UiContractAppFixture.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            waitForeground(test, fixtureComponent, "The fixture interrupts Settings before delivery");
+            Activity preview = test.waitForMonitorWithTimeout(monitor, 36_000);
+            check(preview != null && SystemClock.elapsedRealtime() - start >= 29_000
+                    && preview.getIntent().getIntExtra("prayer", -1) == PrayerDay.ASR && !preview.getIntent().getBooleanExtra("full", false),
+                    "Service delivers the silent selected-prayer preview after 30 seconds");
+            waitFocus(preview);
+            test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            waitForeground(test, fixtureComponent, "Back returns to the interrupted fixture app");
+        } finally {
+            Activity openedHome = home;
+            SettingsActivity openedSettings = settings;
+            onMain(test, () -> {
+                RemoteKeys.cancelPrayerTest();
+                CompanionApplication app = (CompanionApplication) test.getTargetContext().getApplicationContext();
+                if (app.activity() instanceof AdhanPreviewActivity) app.activity().finish();
+                if (openedSettings != null) openedSettings.finish();
+                if (openedHome != null) openedHome.finish();
+            });
+            if (foreground(test, fixtureComponent)) UiScaleWindowDeviceCheck.shell(test, "input keyevent KEYCODE_BACK");
+            UiScaleWindowDeviceCheck.put(test, "enabled_accessibility_services", services);
+            UiScaleWindowDeviceCheck.put(test, "accessibility_enabled", enabled);
+            test.removeMonitor(monitor);
+        }
+    }
+
+    private static void focusTestRow(Instrumentation test, SettingsActivity settings, String id) {
+        for (Object item : (List<?>) field(settings, "rows")) {
+            SettingsActivity.Row row = (SettingsActivity.Row) item;
+            if (row.contract.getId().equals(id)) {
+                onMain(test, () -> check(row.tile.isFocused(), "D-pad focus reaches " + id));
+                return;
+            }
+            key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+        }
+        throw new AssertionError("Missing test control: " + id);
+    }
+
+    private static boolean foreground(Instrumentation test, String component) {
+        for (String line : UiScaleWindowDeviceCheck.shell(test, "dumpsys window").split("\n"))
+            if (line.contains("mCurrentFocus=") && line.contains(component)) return true;
+        return false;
+    }
+
+    private static void waitForeground(Instrumentation test, String component, String message) {
+        long deadline = SystemClock.uptimeMillis() + 5000;
+        while (!foreground(test, component)) {
+            check(SystemClock.uptimeMillis() < deadline, message);
+            SystemClock.sleep(50);
+        }
+    }
+
+    private static void checkPrayerTests(Instrumentation test, SettingsActivity settings, SharedPreferences prefs,
+                                         Set<String> bound, Map<String, Set<String>> offered) throws Exception {
+        int savedScale = Prefs.uiScale(settings), savedVolume = Prefs.adhanVolume(settings);
+        check(prefs.edit().putInt(Prefs.ADHAN_VOLUME, 0).putInt("test_prayer", PrayerDay.FAJR).commit(), "Silent prayer test fixture");
+        int parent = ((List<?>) field(settings, "rows")).size() - 1;
+        for (int i = 0; i < parent; i++) key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+        for (int scale : new int[] {80, 100, 150}) {
+            onMain(test, () -> { Prefs.setUiScale(settings, scale); settings.loadSettings(null); settings.build(); });
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            collect(test, settings, bound, "tests", offered);
+            List<?> rows = (List<?>) field(settings, "rows");
+            for (int i = 0; i < rows.size(); i++) {
+                if (i > 0) key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+                SettingsActivity.Row row = (SettingsActivity.Row) rows.get(i);
+                onMain(test, () -> {
+                    RectF viewport = inWindow((View) field(settings, "rowScroll"), false);
+                    check(viewport.intersect(inWindow(settings.findViewById(android.R.id.content), false))
+                        && row.tile.isFocused() && viewport.contains(inWindow(row.label, false)),
+                        "Focused test label is visible at " + scale + ": " + row.contract.getId());
+                });
+                if (row.contract.getId().equals("tests.card")) {
+                    checkTestCard(test, settings, row, scale);
+                    continue;
+                }
+                if (scale != 100) continue;
+                switch (row.contract.getId()) {
+                    case "tests.prayer":
+                        key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+                        test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+                        test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+                        test.waitForIdleSync();
+                        check(Prefs.testPrayer(settings) == PrayerDay.DHUHR, "Prayer picker skips sunrise and saves Dhuhr");
+                        key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+                        test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+                        key(test, settings, KeyEvent.KEYCODE_BACK);
+                        check(Prefs.testPrayer(settings) == PrayerDay.DHUHR, "Back keeps the saved test prayer");
+                        break;
+                    case "tests.adhan-short":
+                    case "tests.adhan-full":
+                        Instrumentation.ActivityMonitor monitor = test.addMonitor(AdhanPreviewActivity.class.getName(), null, false);
+                        try {
+                            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+                            Activity preview = test.waitForMonitorWithTimeout(monitor, 5000);
+                            check(preview != null && preview.getTaskId() == settings.getTaskId()
+                                && preview.getIntent().getIntExtra("prayer", -1) == PrayerDay.DHUHR
+                                && preview.getIntent().getBooleanExtra("full", false) == row.contract.getId().equals("tests.adhan-full"),
+                                "Silent Adhan preview opens with the chosen prayer and duration in the Settings task");
+                            key(test, preview, KeyEvent.KEYCODE_BACK);
+                            waitFocus(settings);
+                            onMain(test, () -> check(row.tile.isFocused(), "Back from Adhan preview restores the originating row"));
+                        } finally { test.removeMonitor(monitor); }
+                        break;
+                    default:
+                        key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+                        onMain(test, () -> {
+                            String message = ((TextView) field(settings, "saved")).getText().toString();
+                            String expected = switch (row.contract.getId()) {
+                                case "tests.background" -> RemoteKeys.isRunning() ? settings.t.testScheduled() : settings.t.testServiceUnavailable();
+                                case "tests.cancel" -> settings.t.testCancelled();
+                                case "tests.banner" -> RemoteKeys.isRunning() ? row.label() : settings.t.testServiceUnavailable();
+                                default -> row.label();
+                            };
+                            check(message.equals(expected), "Test reports its result: " + row.contract.getId() + " / " + message);
+                        });
+                }
+            }
+            key(test, settings, KeyEvent.KEYCODE_BACK);
+            onMain(test, () -> check(settings.getCurrentFocus() != null && settings.getCurrentFocus().getTag() instanceof SettingsActivity.Row
+                && ((SettingsActivity.Row) settings.getCurrentFocus().getTag()).contract.getId().equals("tests.open"), "Back returns to Test reminders & adhan"));
+        }
+        check(prefs.edit().putInt(Prefs.ADHAN_VOLUME, savedVolume).putInt("ui_scale", savedScale).commit(), "Restore preview fixtures");
+        onMain(test, () -> { settings.loadSettings(null); settings.build(); });
+    }
+
+    private static void checkTestCard(Instrumentation test, SettingsActivity settings, SettingsActivity.Row row, int scale) {
+        key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+        onMain(test, () -> {
+            android.app.AlertDialog dialog = (android.app.AlertDialog) field(settings, "testCard");
+            PrayerDay day = new PrayerDay(settings, new java.util.Date());
+            int prayer = Prefs.testPrayer(settings);
+            View decor = dialog.getWindow().getDecorView();
+            TextView title = matchingText(decor, settings.t.prayerNamesFor(day.friday)[prayer]);
+            check(dialog.isShowing() && title != null, "The real reminder card names the selected prayer");
+            View card = (View) title.getParent();
+            check(card.getScaleX() == scale / 100f && card.getScaleY() == scale / 100f
+                && card.getLayoutDirection() == (settings.t.ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR),
+                "The reminder card scales and preserves direction at " + scale + "%");
+            check(title.getLayout() != null && title.getLayout().getHeight() <= title.getHeight()
+                && inWindow(decor, false).contains(inWindow(title, false)), "The reminder card title fits at " + scale + "%");
+            check(dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isFocused(), "D-pad focus reaches the dialog action");
+        });
+        test.sendKeyDownUpSync(scale == 150 ? KeyEvent.KEYCODE_DPAD_CENTER : KeyEvent.KEYCODE_BACK);
+        waitFocus(settings);
+        onMain(test, () -> check(field(settings, "testCard") == null && row.tile.isFocused(), "Closing the card restores its test row"));
+    }
+
+    private static TextView matchingText(View view, String text) {
+        if (view instanceof TextView label && label.getText().toString().contains(text)) return label;
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                TextView label = matchingText(group.getChildAt(i), text);
+                if (label != null) return label;
+            }
+        }
+        return null;
     }
 
     private static void checkScheduledAlerts(Instrumentation test, SettingsActivity settings, SharedPreferences prefs) {

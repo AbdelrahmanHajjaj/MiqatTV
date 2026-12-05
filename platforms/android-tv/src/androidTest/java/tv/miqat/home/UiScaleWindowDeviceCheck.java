@@ -183,7 +183,7 @@ final class UiScaleWindowDeviceCheck {
         test.finish(code, result);
     }
 
-    private static PrayerWatch watch() {
+    static PrayerWatch watch() {
         Object service = staticField(RemoteKeys.class, "running");
         return service == null ? null : (PrayerWatch) UiContractDeviceCheck.field(service, "watch");
     }
@@ -285,7 +285,7 @@ final class UiScaleWindowDeviceCheck {
         try (FileOutputStream output = new FileOutputStream(test.getTargetContext().getCacheDir() + "/size-native-" + language + "-" + size + "-" + name + ".png")) { image.compress(Bitmap.CompressFormat.PNG, 100, output); }
         finally { image.recycle(); }
     }
-    private static String shell(Instrumentation test, String command) {
+    static String shell(Instrumentation test, String command) {
         try (ParcelFileDescriptor.AutoCloseInputStream input = new ParcelFileDescriptor.AutoCloseInputStream(test.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).executeShellCommand(command));
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             byte[] bytes = new byte[1024]; int count;
@@ -293,7 +293,7 @@ final class UiScaleWindowDeviceCheck {
             return output.toString("UTF-8").trim();
         } catch (Exception error) { throw new AssertionError(error); }
     }
-    private static void put(Instrumentation test, String key, String value) {
+    static void put(Instrumentation test, String key, String value) {
         check(value.matches("[A-Za-z0-9_./:]*"), "Only component/settings tokens are passed to the shell command API");
         shell(test, "settings " + ("null".equals(value) ? "delete secure " + key : "put secure " + key + " " + value));
     }

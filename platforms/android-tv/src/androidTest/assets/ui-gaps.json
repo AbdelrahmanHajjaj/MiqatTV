@@ -35,51 +35,6 @@
     "reason": "The Android shell is system HOME, not an app over an embedded LG input."
   },
   {
-    "id": "tests.prayer",
-    "state": "unimplemented",
-    "reason": "Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported."
-  },
-  {
-    "id": "tests.banner",
-    "state": "unimplemented",
-    "reason": "Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported."
-  },
-  {
-    "id": "tests.card",
-    "state": "unimplemented",
-    "reason": "Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported."
-  },
-  {
-    "id": "tests.adhan-short",
-    "state": "unimplemented",
-    "reason": "Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported."
-  },
-  {
-    "id": "tests.adhan-full",
-    "state": "unimplemented",
-    "reason": "Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported."
-  },
-  {
-    "id": "tests.spoken",
-    "state": "unimplemented",
-    "reason": "Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported."
-  },
-  {
-    "id": "tests.announcement",
-    "state": "unimplemented",
-    "reason": "Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported."
-  },
-  {
-    "id": "tests.background",
-    "state": "unimplemented",
-    "reason": "Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported."
-  },
-  {
-    "id": "tests.cancel",
-    "state": "unimplemented",
-    "reason": "Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported."
-  },
-  {
     "id": "offsets.reset",
     "state": "unimplemented",
     "reason": "Each prayer has a stepper; no Reset adjustments action."

@@ -22,6 +22,7 @@
 - On Android TV, choose Automatic under Digits to use Eastern Arabic digits in Arabic and Western digits in English.
 - Language and Clock on LG can follow the TV's settings. The clock uses 12-hour time when the TV and browser provide no hour format.
 - On Android TV, turn off Scheduled alerts to pause reminders, spoken announcements and the Adhan. Turn it back on to resume with your saved settings.
+- On Android TV, choose a prayer to preview its reminder banner, card, spoken reminders or Adhan. You can also schedule a test for 30 seconds later and cancel it.
 - Open a full-screen clock with the next prayer from Display & controls on Android TV.
 
 ## v0.7.21
