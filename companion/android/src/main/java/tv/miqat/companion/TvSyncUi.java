@@ -134,7 +134,7 @@ final class TvSyncUi {
                     expectedRecordings.add(id);
                     boolean defaults = id.equals("reminders.voice") || phone.value("call.fajr.voice").equals("inherit");
                     try { recordings.put(id, PhoneAudio.file(a, phone, 0, defaults)); }
-                    catch (java.io.IOException unavailable) { Log.w(TAG, "Sync slot unavailable", unavailable); /* Report the missing slot in the sync timeline. */ }
+                    catch (java.io.IOException unavailable) { Log.w(TAG, "Sync slot unavailable", unavailable); }
                 }
             }
             phoneValues.put("display.language", a.prefs().getString("language", "system"));

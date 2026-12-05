@@ -224,8 +224,10 @@ final class Finder {
         try (Socket s = new Socket()) {
             s.connect(new InetSocketAddress(host, port), timeoutMs);
             return true;
-        } catch (Exception e) {
-            Log.w("MiqatInstaller", "Port probe failed", e);
+        } catch (java.net.ConnectException | java.net.SocketTimeoutException | java.net.NoRouteToHostException closed) {
+            return false;
+        } catch (Exception failure) {
+            Log.w("MiqatInstaller", "Port probe failed: " + failure.getClass().getSimpleName());
             return false;
         }
     }

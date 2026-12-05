@@ -91,9 +91,7 @@ public final class MainActivity extends Activity {
         try {
             config.fontScale *= PhoneStore.read(base).number("display.size") / 100f;
         } catch (Exception unavailable) {
-            Log.w(TAG, "Locale preferences invalid", unavailable);
-            /* TV access survives invalid prayer preferences. */
-        }
+            Log.w(TAG, "Locale preferences invalid", unavailable); }
         base = base.createConfigurationContext(config);
         return base;
     }

@@ -422,7 +422,7 @@ final class PhoneSound {
         try (android.database.Cursor cursor = a.getContentResolver().query(uri,
                 new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) display = cursor.getString(0);
-        } catch (Exception unavailable) { Log.w(TAG, "Audio display name unavailable", unavailable); /* A provider need not expose a display name. */ }
+        } catch (Exception unavailable) { Log.w(TAG, "Audio display name unavailable", unavailable); }
         if (display == null) display = a.t("phone_audio_import_default");
         int extension = display.lastIndexOf('.');
         if (extension > 0) display = display.substring(0, extension);

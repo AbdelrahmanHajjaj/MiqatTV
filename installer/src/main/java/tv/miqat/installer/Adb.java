@@ -143,7 +143,7 @@ final class Adb extends AbsAdbConnectionManager {
             // Once the peer has closed, nothing more arrives: stop when what came is read (see peerClosed).
             while (!(peerClosed(stream) && in.available() == 0) && (n = in.read(buf)) >= 0) all.write(buf, 0, n);
         } catch (IOException closed) {
-            Log.i("MiqatInstaller", "The ADB stream closed while reading", closed);
+            if (!"Stream closed.".equals(closed.getMessage())) Log.w("MiqatInstaller", "The ADB stream failed while reading", closed);
             // The library reports a peer-closed stream as "Stream closed." rather than -1; what came before stands.
         } finally {
             if (!stream.isClosed()) stream.close();

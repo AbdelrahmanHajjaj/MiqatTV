@@ -34,7 +34,7 @@ files, then inspect `git diff`.
 
 | Changed area | Commands |
 | --- | --- |
-| Every change | `python3 -S -B -m unittest discover -s tests -p "test_errors.py" -v`: shipped Java and LG code must rethrow or log every caught error. Only `NumberFormatException`, `NameNotFoundException` and ZXing's `ReaderException` (no QR code in a camera frame), which are expected answers, may be handled without logging. |
+| Every change | `python3 -S -B -m unittest discover -s tests -p "test_errors.py" -v`: every `catch` block and inline promise `.catch` handler in shipped Java and LG code must rethrow or log; comments and strings do not count. Exceptions that are expected answers are exempt: `NumberFormatException`, `NameNotFoundException`, ZXing's `ReaderException` (no QR code in a frame) and a closed, timed-out or unreachable port (`ConnectException`, `SocketTimeoutException`, `NoRouteToHostException`). |
 | Documentation and templates | `git diff --check`; check links, paths and documented commands against the files they describe. |
 | Portable core (`shared/core`) | `./gradlew -p shared/core check jvmJar --no-daemon` (JVM, JS, Java interop and ES5), then the affected shells and preview. |
 | Canonical data, strings, UI catalog, generators | `node tools/catalogs.mjs --check`, `node tools/catalogs.test.mjs`, `node tools/validate-shared.test.mjs`, then the affected consumers. |

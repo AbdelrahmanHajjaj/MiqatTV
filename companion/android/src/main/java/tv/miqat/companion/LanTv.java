@@ -194,7 +194,7 @@ final class LanTv implements TvSettings {
         try {
             accept(Json.read(cache));
         } catch (Exception invalid) {
-            Log.w(TAG, "TV settings snapshot invalid", invalid);
+            Log.w(TAG, "TV settings snapshot invalid: " + invalid.getClass().getSimpleName());
             controls = new JSONArray();
             specs = new ArrayList<>();
             last = new SettingsSnapshot(Collections.emptyMap());

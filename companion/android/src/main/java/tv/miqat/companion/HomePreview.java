@@ -34,7 +34,7 @@ final class HomePreview extends View {
             try {
                 JSONObject changes=new JSONObject(values.get("appearance.custom-theme")).getJSONObject("colors");
                 palette=new JSONObject(palette.toString());java.util.Iterator<String> keys=changes.keys();while(keys.hasNext()){String k=keys.next();palette.put(k,changes.getString(k));}
-            } catch(Exception ignored) {Log.w(TAG,"Custom preview colours unavailable",ignored); /* No custom colours imported yet: use the canonical base. */ }
+            } catch(Exception ignored) {Log.w(TAG,"Custom preview colours unavailable",ignored); }
         }
         colors=palette;
         setContentDescription(catalog.label(catalog.data.optJSONObject("text").optJSONObject("preview"),ar));

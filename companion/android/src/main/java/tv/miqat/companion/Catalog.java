@@ -98,9 +98,7 @@ final class Catalog {
                     spec.validate(stored.get(spec.getId()));
                     values.put(spec.getId(), stored.get(spec.getId()));
                 } catch (IllegalArgumentException ignored) {
-                    Log.w(TAG, "Demo catalog value rejected", ignored);
-                    /* Demo catalog updates retain valid saved values. */
-                }
+                    Log.w(TAG, "Demo catalog value rejected", ignored); }
             }
         Map<String, Map<String, String>> cities = new LinkedHashMap<>();
         JSONArray list = data.optJSONArray("cities");

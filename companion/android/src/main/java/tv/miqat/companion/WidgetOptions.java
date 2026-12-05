@@ -51,9 +51,7 @@ final class WidgetOptions {
             options.date = data.optBoolean("date", false);
             options.size = data.optInt("size") == 120 ? 120 : 100;
         } catch (Exception invalid) {
-            Log.w(TAG, "Widget presentation invalid", invalid);
-            /* Invalid presentation falls back without losing prayer settings. */
-        }
+            Log.w(TAG, "Widget presentation invalid", invalid); }
         return options;
     }
 

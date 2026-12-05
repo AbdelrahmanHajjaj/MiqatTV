@@ -121,6 +121,7 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
     static boolean recognizesQr(String code){
         if(code==null||code.length()>4096)return false;
         if(code.startsWith("MIQ3:")){try{tv.miqat.companion.lan.PairingQr.decode(code);return true;}catch(IllegalArgumentException invalid){Log.w(TAG,"Pairing code invalid: "+invalid.getClass().getSimpleName());return false;}}
+        if(!code.trim().startsWith("{"))return false;
         try{
             org.json.JSONObject value=tv.miqat.companion.lan.Json.read(code);Object version=value.get("version");
             if(!(version instanceof Number)||!(value.getDouble("version")==1||value.getDouble("version")==2))return false;

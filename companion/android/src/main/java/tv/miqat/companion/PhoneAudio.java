@@ -80,9 +80,7 @@ final class PhoneAudio {
                     try {
                         cleanup(context);
                     } catch (Exception ignored) {
-                        Log.w(TAG, "Unused audio cleanup failed", ignored);
-                        /* Committed audio remains selected; reclaim unused files on the next import. */
-                    }
+                        Log.w(TAG, "Unused audio cleanup failed", ignored); }
                 }
             } finally {
                 Files.deleteIfExists(part.toPath());

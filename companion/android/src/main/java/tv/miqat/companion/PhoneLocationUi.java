@@ -69,9 +69,7 @@ final class PhoneLocationUi {
         try {
             city = currentCity();
         } catch (Exception unknown) {
-            Log.w(TAG, "Coordinate catalog match unavailable: " + unknown.getClass().getSimpleName());
-            /* Coordinates need no catalog match. */
-        }
+            Log.w(TAG, "Coordinate catalog match unavailable: " + unknown.getClass().getSimpleName()); }
         if (selectedCountry.isEmpty() && city != null) selectedCountry = country(city, false);
         LinearLayout panel = a.views.navigationGroup(a.body);
         panel.setTag("phone.location.fields");

@@ -66,7 +66,7 @@ final class PairRequest {
     static Phones.Phone complete(Phones.Phone phone,LanClient client,Phones store)throws Exception {
         if(phone.pending) {
             try { client.call("POST","/v1/pair-complete",new JSONObject(),phone.credential()); }
-            catch(java.io.IOException uncertain) {Log.w(TAG,"Pair acknowledgement lost",uncertain); /* The authenticated read below resolves a lost acknowledgement. */ }
+            catch(java.io.IOException uncertain) {Log.w(TAG,"Pair acknowledgement lost",uncertain); }
         }
         LanClient.Result info=client.call("GET","/v1/info",null,phone.credential());
         if(info.status!=200)throw new java.io.IOException("Pair completion not confirmed");

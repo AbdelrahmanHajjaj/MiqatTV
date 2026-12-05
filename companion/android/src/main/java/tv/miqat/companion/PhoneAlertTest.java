@@ -92,7 +92,7 @@ final class PhoneAlertTest {
                     if (record == null || !record.optString("state").equals("claimed")) return false;
                 }
                 if (valid(c, record, SystemClock.elapsedRealtime())) return true;
-            } catch (Exception invalid) { Log.w(TAG, "Test alert token invalid", invalid); /* Fail closed for stale or malformed private state. */ }
+            } catch (Exception invalid) { Log.w(TAG, "Test alert token invalid", invalid); }
             PhoneStore.preferences(c).edit().remove(key).putString("test-result", "phone_test_failed").apply();
             return false;
         }
