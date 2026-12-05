@@ -61,6 +61,40 @@ class PhonePrayerRulesTest {
         assertEquals(2, PhonePrayerRules.nextEvent(arrayOf(times), 0.0, modes, before, none, emptyArray())!!.prayer)
     }
 
+    @Test fun defaultLeadPreservesExplicitAndDisabledPrayers() {
+        val rules = PhonePrayerRules
+        val leads = intArrayOf(rules.beforeMinutes(7, true, 15), 0,
+            rules.beforeMinutes(0, true, 15), rules.beforeMinutes(0, false, 15), 0, 0)
+        assertContentEquals(intArrayOf(7, 0, 0, 15, 0, 0), leads)
+        val days = arrayOf(times)
+        val onlyFajr = intArrayOf(2, 0, 0, 0, 0, 0)
+        val reminder = rules.nextEvent(days, 0.0, onlyFajr, leads, none, emptyArray())!!
+        assertEquals(180000.0, reminder.time)
+        val changedLead = leads.copyOf().also { it[0] = 5 }
+        val call = rules.nextEvent(days, 0.0, onlyFajr, changedLead, none, arrayOf(reminder.id))!!
+        assertEquals("call", call.kind)
+        assertEquals(times[0], call.time)
+    }
+
+    @Test fun spokenNoticeReplacesOnlyAudibleNonAdhanSound() {
+        val rules = PhonePrayerRules
+        assertEquals(2, rules.callMode(2, adhan = true, prayerAdhan = true, audibleAdhan = true))
+        assertEquals(1, rules.callMode(2, adhan = false, prayerAdhan = true, audibleAdhan = true))
+        assertEquals(1, rules.callMode(2, adhan = true, prayerAdhan = false, audibleAdhan = true))
+        assertEquals(4, rules.callMode(2, adhan = false, prayerAdhan = false, audibleAdhan = false))
+        for (mode in listOf(0, 1, 3, 4))
+            assertEquals(mode, rules.callMode(mode, adhan = false, prayerAdhan = false, audibleAdhan = true))
+        assertEquals("before_jumuah", rules.announcementClip("before", 2, 2, true, true, true))
+        assertEquals("now_dhuhr", rules.announcementClip("call", 1, 2, false, true, true))
+        assertNull(rules.announcementClip("before", 2, 0, false, false, true))
+        assertNull(rules.announcementClip("before", 3, 0, false, true, true))
+        assertNull(rules.announcementClip("call", 2, 0, false, true, true))
+        assertNull(rules.announcementClip("call", 1, 0, false, true, false))
+        assertNull(rules.announcementClip("call", 4, 0, false, true, true))
+        assertNull(rules.announcementClip("after", 1, 0, false, true, true))
+        assertNull(rules.announcementClip("before", 1, 1, false, true, true))
+    }
+
     @Test fun batchIncludesEveryFutureReminderWithoutReplayingOneAlreadyDue() {
         val before = intArrayOf(5, 0, 0, 0, 0, 0)
         val after = intArrayOf(10, 0, 0, 0, 0, 0)

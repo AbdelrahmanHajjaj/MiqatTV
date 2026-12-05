@@ -28,7 +28,9 @@ dates, storage, scheduling, playback and UI stay in this shell.
 - The prayer service shows a full-width **Prayer bar** over other apps and
   inputs: six prayers, then Home, Inputs, Wi-Fi, Settings and minimize.
   **Display & language** sets it to **Hidden until opened** (default),
-  **Small prayer tab** or **Off**, at the top or bottom (default).
+  **Small prayer tab** or **Off**, at the top or bottom (default). Close the
+  expanded bar manually (default), or set it to close 10, 20 or 30 seconds
+  after the last remote key press. The Inputs picker stays open until you leave it.
 - **Device settings → Remote buttons** maps a named or pressed button to an
   app, Home, All apps, Inputs, Settings or **Prayer bar**. **Original** returns
   one button to the firmware; **Restore original TV buttons** turns remapping
@@ -53,6 +55,8 @@ dates, storage, scheduling, playback and UI stay in this shell.
 - **Pause other media for Adhan** is off by default. When on, a scheduled Adhan
   asks the current media player to pause. The player must accept Android's
   Pause command. It is set on the TV only.
+- **Prayer times → Time zone** follows the TV clock by default, including daylight
+  saving time. Choose a fixed UTC offset to use it for prayer times, dates and reminders.
 - **Prayer times → Check online** compares today's times with AlAdhan for the
   selected city, method and school. It shows both sets and the minute
   differences. Calculated times include saved offsets; AlAdhan's do not. The
@@ -103,6 +107,7 @@ preferences it changes.
 | `ui` | Every settings section in both languages against the UI contract | Needs four launchable apps for favourites. Gaps are declared in `src/androidTest/assets/ui-{gaps,choice-gaps}.json`; see [UI gaps](UI-GAPS.md). |
 | `size` | Size contract and layouts from 80 to 150% | `-e refresh both` or `focused`. |
 | `size-windows` | Overlays, dialogs and screensaver sizing | Isolated API 29+ emulator only; changes accessibility and screensaver settings. |
+| `dock-timeout` | Prayer bar inactivity, key presses, input picker and passive tab | Owned emulator, API 26+. Temporarily enables the prayer service. |
 | `online` | Check online parsing, transport limits and UI | Uses fake connections. |
 | `online-network` | One real HTTPS request to AlAdhan | Sends fixed public Cairo test values. |
 | `opacity` | Home mihrab opacity 50–100% | |

@@ -17,15 +17,23 @@ final class PhoneStore {
     static final Object LOCK = new Object();
     final Map<String, String> values;
     final PhoneData data;
+    private final String methodCity;
+    final PrayerMethod effectiveMethod;
     final double latitude, longitude;
     final int[] modes = new int[6], before = new int[6], after = new int[6], offsets = new int[6];
     final boolean enabled, locationReady;
     final int volume, duration;
 
-    private PhoneStore(PhoneData data, Map<String, String> values) throws Exception {
+    private PhoneStore(PhoneData data, Map<String, String> values, String previousCity) throws Exception {
         data.validate(values);
         this.data = data;
         this.values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
+        String location = value("prayer.location");
+        if (location.equals("custom")) methodCity = previousCity;
+        else if (location.equals("detected")) methodCity = data.defaults.get("prayer.location");
+        else methodCity = location.startsWith("detected:") ? location.substring(9) : location;
+        String cityMethod = data.city(methodCity).getString("method");
+        effectiveMethod = PrayerMethod.valueOf(PrayerRules.INSTANCE.effectiveMethod(value("prayer.method"), cityMethod));
         latitude = Double.parseDouble(value("prayer.latitude"));
         longitude = Double.parseDouble(value("prayer.longitude"));
         enabled = value("reminders.enabled").equals("true");
@@ -39,7 +47,8 @@ final class PhoneStore {
                 modes[i] =
                         Arrays.asList("off", "notification", "adhan", "vibration", "silent")
                                 .indexOf(value(key + "mode"));
-                before[i] = number(key + "before");
+                before[i] = PhonePrayerRules.INSTANCE.beforeMinutes(number(key + "before"),
+                        value(key + "before-explicit").equals("true"), number("reminders.before"));
                 after[i] = number(key + "after");
                 offsets[i] = number(key + "offset");
             }
@@ -64,7 +73,7 @@ final class PhoneStore {
         synchronized (LOCK) {
             PhoneData data = PhoneData.get(context);
             String stored = preferences(context).getString("settings", null);
-            if (stored == null) return new PhoneStore(data, data.defaults);
+            if (stored == null) return new PhoneStore(data, data.defaults, data.defaults.get("prayer.location"));
             if (stored.length() > 65536) throw new IOException("Phone settings too large");
             try {
                 return parse(data, stored);
@@ -96,24 +105,34 @@ final class PhoneStore {
                 throw new IOException("Invalid older phone fields");
             Map<String, String> merged = new LinkedHashMap<>(data.defaults);
             merged.putAll(values);
+            if (version < 14)
+                for (String prayer : PRAYERS) {
+                    String key = "call." + prayer + ".before";
+                    if (!prayer.equals("sunrise"))
+                        merged.put(key + "-explicit", Boolean.toString(!merged.get(key).equals("0")));
+                }
             values = merged;
         }
         for (Map.Entry<String, String> entry : values.entrySet())
             if (entry.getKey().endsWith(".voice") && entry.getValue().equals("alafasy"))
                 entry.setValue(
                         entry.getKey().equals("call.fajr.voice") ? "chebae_fajr" : "almalki");
-        return new PhoneStore(data, values);
+        return new PhoneStore(data, values, record.optString("methodCity", data.defaults.get("prayer.location")));
     }
 
     PhoneStore changed(Map<String, String> changes) throws Exception {
         Map<String, String> next = new LinkedHashMap<>(values);
         next.putAll(changes);
-        return new PhoneStore(data, next);
+        for (String id : changes.keySet())
+            if (id.startsWith("call.") && id.endsWith(".before") && !changes.containsKey(id + "-explicit"))
+                next.put(id + "-explicit", "true");
+        return new PhoneStore(data, next, methodCity);
     }
 
     void save(Context context) throws Exception {
-        String stored =
-                new JSONObject().put("version", data.version).put("values", new JSONObject(values)).toString();
+        JSONObject record = new JSONObject().put("version", data.version).put("values", new JSONObject(values));
+        if (value("prayer.location").equals("custom")) record.put("methodCity", methodCity);
+        String stored = record.toString();
         synchronized (LOCK) {
             if (!preferences(context).edit().putString("settings", stored).commit())
                 throw new IOException("Phone settings could not be saved");
@@ -206,7 +225,7 @@ final class PhoneStore {
         int weekday = date.get(Calendar.DAY_OF_WEEK) - 1;
         date.setTimeInMillis((long) event.getTime());
         int minute = date.get(Calendar.HOUR_OF_DAY) * 60 + date.get(Calendar.MINUTE);
-        return tv.miqat.core.ReminderRules.INSTANCE.alertMode(
+        int mode = tv.miqat.core.ReminderRules.INSTANCE.alertMode(
                 effectiveMode(event.getPrayer(), weekday),
                 weekday,
                 number("call." + PRAYERS[event.getPrayer()] + ".weekdays"),
@@ -215,6 +234,17 @@ final class PhoneStore {
                 number("quiet.start"),
                 number("quiet.end"),
                 quietMode());
+        return event.getKind().equals("call") ? callMode(event.getPrayer(), mode) : mode;
+    }
+
+    int callMode(int prayer, int mode) {
+        return PhonePrayerRules.INSTANCE.callMode(mode, value("reminders.adhan").equals("true"),
+                value("prayer.adhan-" + PRAYERS[prayer]).equals("true"), audioVolume(prayer) > 0);
+    }
+
+    String announcementClip(String kind, int mode, int prayer, int weekday) {
+        return PhonePrayerRules.INSTANCE.announcementClip(kind, mode, prayer, weekday == Calendar.FRIDAY - 1,
+                value("reminders.spoken").equals("true"), value("reminders.announce").equals("true"));
     }
 
     boolean eventVibrate(tv.miqat.core.ReminderEvent event) {
@@ -283,7 +313,7 @@ final class PhoneStore {
                 offset,
                 latitude,
                 longitude,
-                PrayerMethod.valueOf(value("prayer.method")),
+                effectiveMethod,
                 value("prayer.asr").equals("hanafi")
                         ? com.batoulapps.adhan.Madhab.HANAFI
                         : com.batoulapps.adhan.Madhab.SHAFI,

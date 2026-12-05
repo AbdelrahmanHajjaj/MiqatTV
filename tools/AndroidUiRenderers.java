@@ -156,6 +156,18 @@ class AndroidUiRenderers {
                     if (item instanceof MethodInvocationTree voice && voice.getMethodSelect().toString().equals("voiceRow"))
                         rendered.add(string(voice.getArguments().get(0)));
         }
+        if (tiles && build.calls("rows.addAll").stream().anyMatch(call ->
+                call.getArguments().get(0) instanceof SwitchExpressionTree pages
+                    && pages.getCases().stream().anyMatch(page -> page.getExpressions().stream().anyMatch(key -> string(key).equals("tests"))
+                        && page.getBody() instanceof MethodInvocationTree rowsCall && rowsCall.getMethodSelect().toString().equals("testRows")))) {
+            var tests = method("SettingsActivity.testRows");
+            collectRows(tests);
+            if (method("SettingsActivity.testAction").returns.stream().anyMatch(value -> value instanceof NewClassTree row
+                    && row.getIdentifier().toString().equals("Row") && row.getArguments().get(0).toString().equals("id")))
+                for (var item : rowItems(tests))
+                    if (item instanceof MethodInvocationTree action && action.getMethodSelect().toString().equals("testAction"))
+                        rendered.add(string(action.getArguments().get(0)));
+        }
         if (build.has("offsetRows") && tiles) {
             for (var loop : method("SettingsActivity.offsetRows").indexed) {
                 if (!completePrayerLoop(loop, "t.prayerNames().length") || !(loop.getStatement() instanceof BlockTree block)
@@ -267,6 +279,16 @@ class AndroidUiRenderers {
         Set<String> linkedSections = new HashSet<>();
         if (method("PhoneUi.settingsRow").uses("a.views.navigationRow", "group"))
             for (var call : settings.calls("settingsRow")) linkedSections.add(string(call.getArguments().get(2)));
+        if (linkedSections.contains("audio") && settings.has("audio")) {
+            nativePhone("PhoneUi.audio");
+            for (var link : method("PhoneUi.audio").calls("a.views.navigationRow")) {
+                if (!link.getArguments().get(0).toString().equals("a.body")
+                        || !(link.getArguments().get(link.getArguments().size() - 1) instanceof LambdaExpressionTree action)
+                        || !(action.getBody() instanceof MethodInvocationTree open)
+                        || !open.getMethodSelect().toString().equals("open")) continue;
+                linkedSections.add(string(open.getArguments().get(0)));
+            }
+        }
         for (var branch : settings.conditions) {
             if (!(branch.getThenStatement() instanceof BlockTree block)) continue;
             var statements = block.getStatements();

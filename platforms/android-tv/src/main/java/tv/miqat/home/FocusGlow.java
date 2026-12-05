@@ -8,6 +8,7 @@ import android.util.Log;
 import android.view.View;
 import java.util.HashMap;
 import java.util.Map;
+import tv.miqat.core.AppFocusLighting;
 
 /** App colours sampled once per Home build; only a focus change animates the light. */
 final class FocusGlow extends View {
@@ -24,7 +25,7 @@ final class FocusGlow extends View {
             Integer sampled = colours.get(pkg);
             if (sampled == null) { sampled = sample(pkg); colours.put(pkg, sampled); }
             int strength = Appearance.focusLighting(getContext());
-            next = (strength * 70 / 100 << 24) | (sampled & 0xffffff);
+            next = (AppFocusLighting.INSTANCE.alpha(strength) << 24) | (sampled & 0xffffff);
         }
         if (target == next) return;
         target = next;
@@ -48,7 +49,6 @@ final class FocusGlow extends View {
     }
     @Override protected void onDraw(Canvas canvas) { if (Color.alpha(colour) != 0) canvas.drawRect(0, 0, getWidth(), getHeight(), paint); }
 
-    /** Adapted from CleanYourTV AppAdapter.vividColor (Gathin, MIT); see docs/CLEANYOURTV-LICENSE.txt. */
     private int sample(String pkg) {
         Drawable live;
         try {
@@ -58,28 +58,17 @@ final class FocusGlow extends View {
         if (live == null) return Palette.GOLD_400;
         Drawable d = live.getConstantState() != null ? live.getConstantState().newDrawable().mutate() : live;
         Rect saved = new Rect(d.getBounds());
-        Bitmap image = Bitmap.createBitmap(12, 12, Bitmap.Config.ARGB_8888);
-        int[] pixels = new int[144];
+        int size = AppFocusLighting.ARTWORK_SIZE;
+        Bitmap image = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        int[] pixels = new int[size * size];
         try {
-            d.setBounds(0, 0, 12, 12);
+            d.setBounds(0, 0, size, size);
             d.draw(new Canvas(image));
-            image.getPixels(pixels, 0, 12, 0, 0, 12, 12);
+            image.getPixels(pixels, 0, size, 0, 0, size, size);
         } catch (RuntimeException failure) { Log.w("MiqatFocusGlow", "Focus glow color could not be sampled", failure); return Palette.GOLD_400; }
         finally { d.setBounds(saved); image.recycle(); }
-        int best = Palette.GOLD_400, count = 0;
-        float bestScore = -1;
-        long red = 0, green = 0, blue = 0;
-        for (int p : pixels) {
-            if (Color.alpha(p) < 128) continue;
-            int r = Color.red(p), g = Color.green(p), b = Color.blue(p);
-            red += r; green += g; blue += b; count++;
-            int max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b));
-            float saturation = max == 0 ? 0 : (max - min) / (float) max;
-            float score = saturation * Math.min(1f, max / 255f * 1.4f);
-            if (score > bestScore) { bestScore = score; best = p; }
-        }
-        if (count == 0) return Palette.GOLD_400;
-        if (bestScore < .25f) best = Color.rgb((int)(red / count), (int)(green / count), (int)(blue / count));
+        Integer best = AppFocusLighting.INSTANCE.sample(pixels);
+        if (best == null) return Palette.GOLD_400;
         float[] hsv = new float[3];
         Color.colorToHSV(best, hsv);
         hsv[1] = Math.min(1, hsv[1] * 1.1f);

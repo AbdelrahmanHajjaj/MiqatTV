@@ -95,6 +95,29 @@ object PhonePrayerRules {
         return if (!enabled || mode == 0) 0 else if (dayMode < 0) mode else dayMode
     }
 
+    fun beforeMinutes(prayerMinutes: Int, explicit: Boolean, defaultMinutes: Int): Int =
+        if (explicit) prayerMinutes else defaultMinutes
+
+    fun callMode(mode: Int, adhan: Boolean, prayerAdhan: Boolean, audibleAdhan: Boolean): Int =
+        if (mode != 2 || adhan && prayerAdhan) mode else if (audibleAdhan) 1 else 4
+
+    fun announcementClip(kind: String, mode: Int, prayer: Int, friday: Boolean,
+        spoken: Boolean, announce: Boolean): String? {
+        val name = when (prayer) {
+            0 -> "fajr"
+            2 -> if (friday) "jumuah" else "dhuhr"
+            3 -> "asr"
+            4 -> "maghrib"
+            5 -> "isha"
+            else -> return null
+        }
+        return when {
+            kind == "before" && spoken && mode in 1..2 -> "before_$name"
+            kind == "call" && announce && mode == 1 -> "now_$name"
+            else -> null
+        }
+    }
+
     /** The legacy seconds cap survives upgrades until the user edits recording-relative length. */
     fun cutoffMillis(recordingMillis: Int, percent: Int, legacySeconds: Int): Int {
         require(recordingMillis > 0 && percent in 5..100 && percent % 5 == 0)

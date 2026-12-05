@@ -4,6 +4,8 @@ package tv.miqat.home;
 import com.batoulapps.adhan.CalculationParameters;
 import com.batoulapps.adhan.Madhab;
 
+import tv.miqat.core.QiblaRules;
+
 /** Native formatter; plain bilingual entries come from shared/data/strings.json. */
 final class Text {
     final boolean ar;
@@ -219,6 +221,7 @@ final class Text {
     }
     String place(String city, String country) { return city + (ar ? "، " : ", ") + country; }
     String method() { return ar ? "طريقة الحساب" : "Calculation method"; }
+    String cityDefaultMethod() { return ar ? "حسب المدينة" : "City default"; }
     String asrSchool() { return ar ? "مذهب العصر" : "Asr school"; }
     String asrSchoolHelp() { return ar ? "يغيّر وقت العصر فقط" : "Only changes the Asr time"; }
     String[] asrSchools() { return ar ? new String[] {"الجمهور", "الحنفي"} : new String[] {"Standard", "Hanafi"}; }
@@ -246,6 +249,7 @@ final class Text {
     String languageHelp() { return ar ? "«التلفاز» يتبع لغة التلفاز" : "“TV” follows the TV's language"; }
     String[] languages() { return ar ? new String[] {"التلفاز", "العربية", "English"} : new String[] {"TV", "العربية", "English"}; }
     String digits() { return ar ? "الأرقام" : "Digits"; }
+    String automatic() { return ar ? "تلقائي" : "Automatic"; }
     String clockRow() { return ar ? "الساعة" : "Clock"; }
     String clockHelp() { return ar ? "«التلفاز» يتبع إعداد الوقت في التلفاز" : "“TV” follows the TV's time setting"; }
     String[] clocks() { return ar ? new String[] {"التلفاز", "12 س", "24 س"} : new String[] {"TV", "12 h", "24 h"}; }
@@ -272,7 +276,7 @@ final class Text {
     String octant(double bearing) {
         String[] names = ar ? new String[] {"شمال", "شمال شرق", "شرق", "جنوب شرق", "جنوب", "جنوب غرب", "غرب", "شمال غرب"}
                             : new String[] {"North", "North-east", "East", "South-east", "South", "South-west", "West", "North-west"};
-        return names[sector(bearing)];
+        return names[QiblaRules.INSTANCE.bearingOctant(bearing)];
     }
 
     /**
@@ -283,7 +287,7 @@ final class Text {
         String[] where = ar
             ? new String[] {"أمامك", "أمامك إلى اليمين", "على يمينك", "خلفك إلى اليمين", "خلفك", "خلفك إلى اليسار", "على يسارك", "أمامك إلى اليسار"}
             : new String[] {"ahead of you", "ahead, to your right", "to your right", "behind, to your right", "behind you", "behind, to your left", "to your left", "ahead, to your left"};
-        return (ar ? "القبلة " : "Qibla is ") + where[sector(clockwise)];
+        return (ar ? "القبلة " : "Qibla is ") + where[QiblaRules.INSTANCE.bearingOctant(clockwise)];
     }
 
     /** "North-west · 320°". */
@@ -295,10 +299,6 @@ final class Text {
     String roomTitle() { return ar ? "اتجاه الغرفة" : "Room direction"; }
     String roomTip() { return ar ? "قف مواجهًا للتلفاز، وافتح تطبيق البوصلة في هاتفك وأمسكه مستويًا أمامك، ثم اضبط الرقم هنا على ما تقرؤه. يكفي ذلك مرة واحدة ما دام التلفاز في مكانه." : "Stand facing the TV, open the compass app on your phone and hold it flat in front of you, then set the number here to what it reads. Once is enough while the TV stays where it is."; }
     String roomKeys() { return ar ? "◀ ▶  ٥°     ▲ ▼  ٤٥°     OK  حفظ     رجوع  إلغاء" : "◀ ▶  5°     ▲ ▼  45°     OK  Save     Back  Cancel"; }
-
-    private static int sector(double degrees) {
-        return (int) Math.round(((degrees % 360) + 360) % 360 / 45) % 8;
-    }
 
     /** Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha. */
     String[] prayerNames() { return ar ? new String[] {"الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء"} : new String[] {"Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"}; }
@@ -381,10 +381,12 @@ final class Text {
     String[] backgroundNames() { return ar ? new String[] {"حسب السمة", "شبكة هندسية", "سادة", "بانوراما", "ضوء النهار", "جبال", "كثبان", "هالة", "سماء الليل", "أقواس كاملة", "نجوم ثمانية", "نسيج هندسي", "زخرفة نباتية", "بلاط معيّن", "وريدات", "فسيفساء سداسية", "خطوط منسابة", "قمم الغسق", "الساحل الذهبي", "بحيرة القمر", "الشفق القطبي", "تلال الشاي", "أمطار موسمية", "بصمة ميقات", "هدوء ميقات"} : new String[] {"Theme", "Geometric lattice", "Solid", "Panorama", "Daylight", "Mountains", "Dunes", "Halo", "Night sky", "Whole arches", "Eight-point stars", "Woven lattice", "Botanical scroll", "Diamond tiles", "Floral rosettes", "Hexagon mosaic", "Flowing lines", "Dusk peaks", "Golden coast", "Moon lake", "Aurora sky", "Tea hills", "Monsoon", "Miqat signature", "Miqat quiet"}; }
     String[] buttonActions() { return ar ? new String[] {"الأصلي", "الرئيسية", "التطبيقات", "المداخل", "الإعدادات", "شريط الصلاة"} : new String[] {"Original", "Home", "All apps", "Inputs", "Settings", "Prayer bar"}; }
     String timeZone() { return ar ? "التوقيت" : "Time zone"; }
+    String systemTimeZone() { return ar ? "توقيت التلفاز" : "TV time zone"; }
     String scheduledAlerts() { return ar ? "التنبيهات المجدولة" : "Scheduled alerts"; }
     String appVolume() { return ar ? "مستوى صوت الأذان" : "Adhan volume"; }
     String perPrayerAdhan() { return ar ? "أذان كل صلاة" : "Per-prayer adhan switches"; }
     String dockAutoHide() { return ar ? "إخفاء الشريط تلقائيًا" : "Hide prayer bar after"; }
+    String[] dockAutoHideChoices() { return ar ? new String[] {"يدويًا", "10 ث", "20 ث", "30 ث"} : new String[] {"Manual", "10 sec", "20 sec", "30 sec"}; }
     String clockScreen() { return ar ? "شاشة الساعة" : "Clock screen"; }
     String tvApps() { return ar ? "تطبيقات التلفاز" : "TV apps"; }
     String startupLauncher() { return ar ? "فتح المشغل عند تشغيل التلفاز" : "Open launcher after TV starts"; }
@@ -392,14 +394,19 @@ final class Text {
     String startupInput() { return ar ? "مدخل بدء التشغيل" : "Startup input"; }
     String exitToInput() { return ar ? "الخروج للمدخل الأصلي" : "Exit to native input"; }
     String testPrayer() { return ar ? "الصلاة المستخدمة للاختبار" : "Test prayer"; }
-    String testBanner() { return ar ? "اختبار لافتة فوق المدخل" : "Test banner over input"; }
-    String testCard() { return ar ? "اختبار بطاقة فوق المدخل" : "Test card over input"; }
+    String testBanner() { return ar ? "اختبار لافتة التذكير" : "Test reminder banner"; }
+    String testCard() { return ar ? "اختبار بطاقة التذكير" : "Test reminder card"; }
     String testAdhanShort() { return ar ? "اختبار الأذان لمدة ١٢ ثانية" : "Test adhan for 12 seconds"; }
     String testAdhanFull() { return ar ? "تشغيل الأذان كاملًا" : "Play full adhan"; }
     String testSpoken() { return ar ? "اختبار التذكير الصوتي" : "Test spoken reminder"; }
     String testAnnouncement() { return ar ? "اختبار إعلان وقت الصلاة" : "Test prayer-time announcement"; }
     String testBackground() { return ar ? "اختبار خدمة الخلفية بعد ٣٠ ثانية" : "Test background service in 30 seconds"; }
     String cancelTest() { return ar ? "إلغاء الاختبار المؤجل" : "Cancel scheduled test"; }
+    String testScheduled() { return ar ? "الأذان التجريبي بعد ٣٠ ثانية" : "Test adhan in 30 seconds"; }
+    String testCancelled() { return ar ? "أُلغي الاختبار" : "Test cancelled"; }
+    String testServiceUnavailable() { return ar ? "خدمة أزرار الريموت غير متاحة" : "Remote buttons service unavailable"; }
+    String testAudioUnavailable() { return ar ? "تعذّر تشغيل الصوت" : "Audio unavailable"; }
+    String testBannerUnavailable() { return ar ? "لافتة التذكير غير متاحة الآن" : "Reminder banner unavailable now"; }
     String resetOffsets() { return ar ? "إعادة الدقائق إلى الصفر" : "Reset adjustments"; }
     String checkOnline() { return ar ? "مقارنة المواقيت عبر الإنترنت" : "Check online"; }
     String onlineHelp() { return ar ? "مقارنة مع AlAdhan دون تغيير المواقيت أو التنبيهات المحسوبة." : "Compare with AlAdhan without changing calculated times or reminders."; }

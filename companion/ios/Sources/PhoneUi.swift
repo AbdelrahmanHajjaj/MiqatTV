@@ -26,13 +26,15 @@ struct PhoneUiDefinition {
 struct PhoneActionBinding {
     let definition: PhoneUiDefinition
     private let identifier: String?
+    private let label: String?
 
-    init(_ definition: PhoneUiDefinition, identifier: String? = nil) {
+    init(_ definition: PhoneUiDefinition, identifier: String? = nil, label: String? = nil) {
         self.definition = definition
         self.identifier = identifier
+        self.label = label
     }
 
-    func title(_ preferences: PhonePreferences) -> String { definition.title(preferences) }
+    func title(_ preferences: PhonePreferences) -> String { preferences.text(label ?? definition.label) }
 
     func button(_ preferences: PhonePreferences, action: @escaping () -> Void) -> some View {
         Button(title(preferences), action: action).accessibilityIdentifier(identifier ?? definition.id)
@@ -127,6 +129,34 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindRemindersEnabled() -> PhoneToggleBinding {
         PhoneToggleBinding(definition: SharedPhoneUiDefinition.remindersEnabled)
     }
+    static func bindRemindersBefore() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.remindersBefore) }
+    static func bindRemindersSpoken() -> PhoneToggleBinding {
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.remindersSpoken, value: \.spokenReminder)
+    }
+    static func bindRemindersAdhan() -> PhoneToggleBinding {
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.remindersAdhan, value: \.adhanEnabled)
+    }
+    static func bindRemindersAnnounce() -> PhoneToggleBinding {
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.remindersAnnounce, value: \.timeAnnouncement)
+    }
+    static func bindRemindersPerPrayer() -> PhoneActionBinding {
+        PhoneActionBinding(SharedPhoneUiDefinition.remindersPerPrayer)
+    }
+    static func bindPrayerAdhanFajr() -> PhoneToggleBinding {
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.prayerAdhanFajr, value: \.prayerAlerts[0].adhanEnabled)
+    }
+    static func bindPrayerAdhanDhuhr() -> PhoneToggleBinding {
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.prayerAdhanDhuhr, value: \.prayerAlerts[2].adhanEnabled)
+    }
+    static func bindPrayerAdhanAsr() -> PhoneToggleBinding {
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.prayerAdhanAsr, value: \.prayerAlerts[3].adhanEnabled)
+    }
+    static func bindPrayerAdhanMaghrib() -> PhoneToggleBinding {
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.prayerAdhanMaghrib, value: \.prayerAlerts[4].adhanEnabled)
+    }
+    static func bindPrayerAdhanIsha() -> PhoneToggleBinding {
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.prayerAdhanIsha, value: \.prayerAlerts[5].adhanEnabled)
+    }
 
     static func bindPrayerOffsets() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.prayerOffsets) }
     static func bindRemindersVoice() -> PhoneChoiceBinding {
@@ -158,6 +188,9 @@ enum PhoneUi: SharedPhoneUiContract {
         PhoneToggleBinding(definition: SharedPhoneUiDefinition.appearanceReduceMotion)
     }
 
+    static func bindDeviceHealth() -> PhoneActionBinding {
+        PhoneActionBinding(SharedPhoneUiDefinition.deviceHealth, label: "phone_device_health")
+    }
     static func bindDeviceAbout() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.deviceAbout) }
     static func bindAboutChangelog() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.aboutChangelog) }
     static func bindAboutCredits() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.aboutCredits) }
