@@ -40,8 +40,20 @@ struct PrayerWidgetBackdrop: View {
     let sceneID: String?
     let ground: Color
     let opacity: Double
+    let contrast: WidgetSnapshot.Contrast?
 
     var body: some View {
+        Group {
+            if contrast != nil {
+                backdrop.drawingGroup(opaque: true, colorMode: .nonLinear)
+            } else {
+                backdrop
+            }
+        }
+        .opacity(opacity)
+    }
+
+    private var backdrop: some View {
         GeometryReader { geometry in
             ZStack {
                 ground
@@ -50,12 +62,12 @@ struct PrayerWidgetBackdrop: View {
                         .resizable().scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
-                    LinearGradient(colors: [ground.opacity(0.6), ground.opacity(0.9)],
+                    let shade = Double(contrast?.shade ?? 153) / 255
+                    LinearGradient(colors: [ground.opacity(shade), ground.opacity(max(shade, 0.9))],
                                    startPoint: .top, endPoint: .bottom)
                 }
             }
         }
-        .opacity(opacity)
     }
 
     private func thumbnail(_ id: String) -> CGImage? {

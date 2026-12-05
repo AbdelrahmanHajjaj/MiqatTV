@@ -290,7 +290,10 @@ struct PhoneAppearanceEditor: View {
              selected: current.matchesPreset(presetBackground: presetBackground(current.preset)) ? current.preset : nil,
              anchor: current.preset,
              name: { PhoneAppearance.themeName($0, preferences: preferences) },
-             change: { draft = current.pickPreset(id: $0, background: presetBackground($0)) }) { id in
+             change: { id in
+                 importTask?.cancel()
+                 draft = current.pickPreset(id: id, background: presetBackground(id))
+             }) { id in
             PhoneBackdrop(ground: PhoneAppearance.color(PhoneAppearance.catalog.themes[id]?.colors["lapis-900"]) ?? ground,
                           scene: presetBackground(id), shade: 0, portrait: false, maxPixelSize: 240)
         }
@@ -332,7 +335,10 @@ struct PhoneAppearanceEditor: View {
             rail(PhoneUi.bindAppearanceBackground(), itemKind: "background", selected: current.background,
                  anchor: current.background,
                  name: { PhoneAppearance.backgroundName($0, preferences: preferences) },
-                 change: { draft = current.pickBackground(id: $0) }) { id in
+                 change: { id in
+                     importTask?.cancel()
+                     draft = current.pickBackground(id: id)
+                 }) { id in
                 PhoneBackdrop(ground: ground, scene: id, shade: 0, portrait: false, maxPixelSize: 240)
             }
         }

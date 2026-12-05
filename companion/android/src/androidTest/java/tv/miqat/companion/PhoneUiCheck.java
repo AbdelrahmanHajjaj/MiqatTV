@@ -14,6 +14,7 @@ import java.io.*;
 import java.util.*;
 import org.json.JSONObject;
 import tv.miqat.core.ThemeContrast;
+import tv.miqat.installer.InstallerPalette;
 
 /** Real bound phone views and persistence; no network or TV is needed. */
 final class PhoneUiCheck {
@@ -479,10 +480,15 @@ final class PhoneUiCheck {
 
     private static void customTheme(Instrumentation test, MainActivity a, boolean capture) throws Exception {
         PhoneStore saved = a.phoneUi.settings;
-        on(test, () -> openCustomPalette(a));
-        LiveUiCheck.untilUi(test, () -> paletteAccent(a).isLaidOut());
-        capture(test, a, (a.ar ? "ar" : "en") + "-phone-emulator-custom-palette", capture);
-        on(test, () -> checkCustomPalette(a, saved));
+        try {
+            on(test, () -> openCustomPalette(a));
+            LiveUiCheck.untilUi(test, () -> paletteAccent(a).isLaidOut());
+            capture(test, a, (a.ar ? "ar" : "en") + "-phone-emulator-custom-palette", capture);
+            on(test, () -> checkCustomPalette(a));
+            checkCustomInstallerContrast(test);
+        } finally {
+            on(test, () -> restoreCustomPalette(a, saved));
+        }
     }
 
     private static EditText paletteAccent(MainActivity a) {
@@ -498,7 +504,7 @@ final class PhoneUiCheck {
         custom.performClick();
     }
 
-    private static void checkCustomPalette(MainActivity a, PhoneStore saved) {
+    private static void checkCustomPalette(MainActivity a) {
         android.app.AlertDialog editor = a.phoneUi.choiceDialog;
         EditText accent = paletteAccent(a);
         check(accent.getTextDirection() == View.TEXT_DIRECTION_LTR
@@ -534,6 +540,9 @@ final class PhoneUiCheck {
         a.body.findViewWithTag("phone.appearance.apply").performClick();
         check(a.accent == android.graphics.Color.parseColor("#8EDBD2"), "Switching preset lost the Custom palette");
         checkCustomPrayerContrast(a);
+    }
+
+    private static void restoreCustomPalette(MainActivity a, PhoneStore saved) {
         a.phoneUi.open("appearance");
         check(a.phoneUi.save(Map.of("appearance.theme", saved.value("appearance.theme"),
                 "appearance.preset", saved.value("appearance.preset"),
@@ -543,11 +552,27 @@ final class PhoneUiCheck {
         check(a.phoneUi.back(), "Could not close Appearance after restoring its fixture");
     }
 
+    private static void checkCustomInstallerContrast(Instrumentation test) {
+        SetupActivity setup = (SetupActivity) test.startActivitySync(new Intent(test.getTargetContext(), SetupActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try {
+            on(test, () -> {
+                InstallerPalette palette = setup.createPalette();
+                check(palette.accentLight == palette.accent
+                        && ThemeContrast.INSTANCE.ratio(palette.raised, palette.accentLight) >= 4.5,
+                        "TV setup instructions use a readable Custom accent");
+            });
+        } finally {
+            on(test, setup::finish);
+            test.waitForIdleSync();
+        }
+    }
+
     private static void checkCustomPrayerContrast(MainActivity a) {
         String palette = """
                 {"version":1,"surface":"classic","colors":{
                   "lapis-950":"#767676","lapis-900":"#767676","lapis-800":"#767676","lapis-700":"#767676",
-                  "plaster-100":"#FFFFFF","mist-400":"#000000","gold-400":"#FFFFFF"
+                  "plaster-100":"#FFFFFF","mist-400":"#000000","gold-400":"#FFFFFF","gold-200":"#767676"
                 }}
                 """;
         check(a.phoneUi.save(Map.of(PhoneTheme.STORAGE, palette, "appearance.background", "golden_coast"), false),
