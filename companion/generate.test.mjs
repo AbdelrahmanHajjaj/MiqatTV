@@ -167,6 +167,9 @@ test('phone variants keep real platform differences and the six existing offset 
  const has=(contract,id)=>contract.actions.some(action=>action.id===id);
  assert.ok(has(android,'about.check-updates') && !has(ios,'about.check-updates'));
  assert.ok(!has(android,'appearance.reduce-motion') && has(ios,'appearance.reduce-motion'));
+ for (const platform of [android, ios])
+   assert.deepEqual(platform.actions.find(action=>action.id==='prayer.online'),
+     {id:'prayer.online',section:'calculation',label:'checkOnline',component:'button'});
  const offsets=android.controls.filter(c=>c.range==='prayer-offset');
  assert.deepEqual(offsets.map(c=>c.id),['call.fajr.offset','prayer.sunrise-offset','call.dhuhr.offset','call.asr.offset','call.maghrib.offset','call.isha.offset']);
  assert.deepEqual(offsets.map(c=>c.semanticId),['offsets.fajr','offsets.sunrise','offsets.dhuhr','offsets.asr','offsets.maghrib','offsets.isha']);

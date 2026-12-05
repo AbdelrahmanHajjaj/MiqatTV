@@ -43,7 +43,7 @@
     {"id":"offsets.maghrib","section":"maghrib","default":"0","storageId":"call.maghrib.offset"},
     {"id":"offsets.isha","section":"isha","default":"0","storageId":"call.isha.offset"},
     {"id":"prayer.facing","state":"unimplemented","reason":"The phone compass tracks the handset heading and needs no fixed TV room-bearing setup."},
-    {"id":"prayer.online","state":"unimplemented","reason":"Standalone phone prayer times are calculated locally. The TV reference comparison has no phone screen."},
+    {"id":"prayer.online","section":"calculation"},
     {"id":"reminders.before","state":"unimplemented","reason":"The phone offers independent before-prayer minute controls for each prayer."},
     {"id":"reminders.spoken","state":"unimplemented","reason":"Phone alerts have no TV spoken reminder or fallback announcement clip."},
     {"id":"reminders.announce","state":"unimplemented","reason":"Phone alerts have no TV spoken reminder or fallback announcement clip."},

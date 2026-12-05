@@ -4,7 +4,7 @@ import XCTest
 final class FirstUseTests: XCTestCase {
     @MainActor
     func testManualCityWithLocationDenied() {
-        let app = launch()
+        let app = launch(comparisonFixture: true)
         tap(app.buttons["Get started"])
         XCTAssertTrue(app.staticTexts["Location access is off. Allow it in app settings or choose your city."]
             .waitForExistence(timeout: 10))
@@ -39,6 +39,38 @@ final class FirstUseTests: XCTestCase {
             reveal(app.buttons["miqat.prayer.\(index)"], in: app)
         }
         XCTAssertFalse(app.staticTexts["Prayer times unavailable for this location and date."].exists)
+
+        checkPrayerComparison(in: app, arabic: false)
+    }
+
+    @MainActor
+    private func checkPrayerComparison(in app: XCUIApplication, arabic: Bool) {
+        tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
+        let alerts = app.navigationBars[arabic ? "تنبيهات الصلاة" : "Prayer alerts"]
+        if alerts.exists { tap(alerts.buttons.firstMatch) }
+        tap(app.buttons[arabic ? "الموقع والحساب" : "Location & calculation"])
+        let open = app.buttons["prayer.online"]
+        reveal(open, in: app)
+        tap(open)
+        let compare = app.buttons["phone.online.compare"]
+        let disclosure = app.staticTexts[arabic
+            ? "يرسل التحقق عبر الإنترنت الإحداثيات المستخدمة لحساب هذه المواقيت إلى AlAdhan."
+            : "Check online sends the coordinates used for these prayer times to AlAdhan."]
+        let failure = app.staticTexts[arabic
+            ? "تعذرت المقارنة عبر الإنترنت. حاول مرة أخرى لاحقًا."
+            : "Online check unavailable. Try again later."]
+        XCTAssertTrue(disclosure.waitForExistence(timeout: 10))
+        XCTAssertFalse(failure.exists)
+        tap(compare)
+        XCTAssertTrue(failure.waitForExistence(timeout: 10))
+        tap(compare)
+        for index in 0..<6 {
+            let prayer = app.descendants(matching: .any)["phone.online.prayer.\(index)"].firstMatch
+            reveal(prayer, in: app)
+            XCTAssertTrue(prayer.label.contains("AlAdhan"))
+        }
+        tap(app.navigationBars[arabic ? "مقارنة المواقيت عبر الإنترنت" : "Check online"].buttons.firstMatch)
+        XCTAssertTrue(app.navigationBars[arabic ? "الموقع" : "Location"].waitForExistence(timeout: 10))
     }
 
     @MainActor
@@ -53,7 +85,7 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     func testDeferLocationInArabic() {
-        let app = launch(language: "ar", region: "EG")
+        let app = launch(language: "ar", region: "EG", comparisonFixture: true)
         XCTAssertTrue(app.staticTexts["مرحبًا بك في ميقات"].waitForExistence(timeout: 10))
         tap(app.buttons["ابدأ الآن"])
         let deferLocation = app.buttons["الإعداد لاحقاً"]
@@ -111,6 +143,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(latitude.waitForExistence(timeout: 10))
         XCTAssertEqual(latitude.value as? String, "30.0501")
         XCTAssertEqual(longitude.value as? String, "31.2401")
+        checkPrayerComparison(in: app, arabic: true)
     }
 
     @MainActor
@@ -444,10 +477,11 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(language: String = "en", region: String = "US") -> XCUIApplication {
+    private func launch(language: String = "en", region: String = "US", comparisonFixture: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "\(language)_\(region)"]
+        if comparisonFixture { app.launchArguments.append("--miqat-comparison-fixture") }
         app.launch()
         return app
     }

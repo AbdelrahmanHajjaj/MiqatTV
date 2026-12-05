@@ -7,7 +7,12 @@ import android.view.View;
 import android.widget.*;
 import java.io.*;
 import java.util.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.json.JSONObject;
+import tv.miqat.companion.core.PhonePrayerReference;
+import tv.miqat.companion.core.PhonePrayerReport;
 
 /** Real bound phone views and persistence; no network or TV is needed. */
 final class PhoneUiCheck {
@@ -148,6 +153,7 @@ final class PhoneUiCheck {
                     check(a.body.findViewWithTag("phone.section.widgets")!=null,"Widget customization needs a settings entry");
                 });
                 PhoneControlCheck.check(test,a);
+                onlineComparison(test, a);
                 PhonePolishCheck.run(test,a,lang,capture);
                 PhoneLibraryCheck.check(test,a,lang,capture);
                 PhoneHomeCheck.run(test,a);
@@ -278,6 +284,85 @@ final class PhoneUiCheck {
         }
         throw new AssertionError("Timezone choice missing: " + zone);
     }
+    private static void onlineComparison(Instrumentation test, MainActivity a) throws Exception {
+        PhoneStore original = PhoneStore.read(a);
+        AtomicInteger attempts = new AtomicInteger();
+        CountDownLatch cancelled = new CountDownLatch(1);
+        try {
+            on(test, () -> {
+                check(a.phoneUi.save(Map.of("prayer.location", "cairo", "prayer.latitude", "30.0444",
+                        "prayer.longitude", "31.2357", "prayer.method", "EGYPTIAN",
+                        "prayer.asr", "shafi", "prayer.high-latitude", "middle", "prayer.location-ready", "true"), false),
+                        "Could not prepare the fixed comparison location");
+                a.phoneUi.onlinePrayer.requestFactory = snapshot -> {
+                    int attempt = attempts.incrementAndGet();
+                    return new PhoneReferenceRequest(snapshot) {
+                        @Override PhonePrayerReport load() throws IOException, org.json.JSONException {
+                            if (attempt == 1) throw new IOException("Fixture unavailable");
+                            if (attempt == 3) {
+                                try {
+                                    if (!cancelled.await(5, TimeUnit.SECONDS)) throw new IOException("Fixture was not cancelled");
+                                } catch (InterruptedException interrupted) {
+                                    Thread.currentThread().interrupt();
+                                    throw new IOException("Fixture interrupted", interrupted);
+                                }
+                            }
+                            return parse(referenceFixture(snapshot));
+                        }
+
+                        @Override void cancel() { cancelled.countDown(); }
+                    };
+                };
+                a.phoneUi.open("calculation");
+                View compare = a.body.findViewWithTag("phone.prayer.online");
+                check(compare != null && "prayer.online".equals(compare.getTag(R.id.companion_action))
+                        && compare.performClick(), "Location settings open the bound online comparison");
+                check(attempts.get() == 0, "Opening the comparison must not request data");
+                a.body.findViewWithTag("phone.online.compare").performClick();
+            });
+            PhoneStore fixture = PhoneStore.read(a);
+            LiveUiCheck.untilUi(test, () -> {
+                TextView status = a.body.findViewWithTag("phone.online.status");
+                return status != null && a.t("onlineUnavailable").contentEquals(status.getText());
+            });
+            on(test, () -> a.body.findViewWithTag("phone.online.compare").performClick());
+            LiveUiCheck.untilUi(test, () -> a.body.findViewWithTag("phone.online.prayer.5") != null);
+            on(test, () -> {
+                for (int index = 0; index < 6; index++) {
+                    TextView row = a.body.findViewWithTag("phone.online.prayer." + index);
+                    check(row != null && row.getText().toString().contains("AlAdhan"), "Missing reference prayer row " + index);
+                }
+                a.body.findViewWithTag("phone.online.compare").performClick();
+                check(a.phoneUi.back() && a.section.equals("calculation"), "Back returns to location settings");
+            });
+            check(attempts.get() == 3 && cancelled.getCount() == 0, "Back must cancel the outstanding request");
+            check(PhoneStore.read(a).values.equals(fixture.values), "Comparison must preserve preferences");
+        } finally {
+            on(test, () -> {
+                a.phoneUi.onlinePrayer.clear();
+                a.phoneUi.onlinePrayer.requestFactory = PhoneReferenceRequest::new;
+            });
+            original.save(a);
+            PhoneAlarms.rebuild(a);
+            on(test, a::render);
+        }
+    }
+
+    private static String referenceFixture(PhonePrayerReference snapshot) throws org.json.JSONException {
+        String day = snapshot.getCivilDay();
+        String date = day.substring(8) + "-" + day.substring(5, 7) + "-" + day.substring(0, 4);
+        JSONObject times = new JSONObject();
+        String[] prayers = {"Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"};
+        String[] hours = {"05", "06", "12", "15", "18", "19"};
+        for (int index = 0; index < prayers.length; index++) times.put(prayers[index], day + "T" + hours[index] + ":00:00+02:00");
+        return new JSONObject().put("code", 200).put("data", new JSONObject()
+                .put("date", new JSONObject().put("gregorian", new JSONObject().put("date", date)))
+                .put("meta", new JSONObject().put("latitude", 30.0444).put("longitude", 31.2357)
+                        .put("method", new JSONObject().put("id", 5)).put("school", "STANDARD")
+                        .put("latitudeAdjustmentMethod", "MIDDLE_OF_THE_NIGHT").put("timezone", "Africa/Cairo"))
+                .put("timings", times)).toString();
+    }
+
     private static void boundControls(MainActivity a) {
         a.phoneUi.open("calculation");
         for(String tag:new String[]{"phone.country","phone.city","phone.location.detect","phone.location.advanced"})

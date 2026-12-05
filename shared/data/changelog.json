@@ -7,6 +7,8 @@
      "ar": "تضيف صفحة «عن ميقات» على تلفاز LG صفحتي «سجل التغييرات» و«شكر وتقدير»، ويمكن التمرير فيهما بزرّي الأعلى والأسفل في جهاز التحكم."},
     {"en": "Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.",
      "ar": "يعرض تلفاز أندرويد «سجل التغييرات» و«شكر وتقدير» في نافذة منبثقة بسمة ميقات يمرّرها جهاز التحكم وتتبع حجم الواجهة، ومنها سجل التغييرات بعد التحديث."},
+    {"en": "Check online in phone location settings compares the six calculated prayer times with AlAdhan.",
+     "ar": "يقارن خيار «مقارنة المواقيت عبر الإنترنت» في إعدادات الموقع على الهاتف المواقيت الستة المحسوبة مع AlAdhan."},
     {"en": "iPhone About adds Changelog and Credits pages.",
      "ar": "تضيف صفحة «عن ميقات» على الآيفون صفحتي «سجل التغييرات» و«شكر وتقدير»."}
   ],
