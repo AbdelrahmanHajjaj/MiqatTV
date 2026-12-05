@@ -11,6 +11,7 @@
 - iPhone About adds Changelog and Credits pages.
 - Credits in About are grouped into sections such as Fonts and Libraries, each a list, on every Miqat app; changelog releases are headed in bold on Android.
 - Start or stop the selected station with the Radio switch in Android TV settings.
+- On LG webOS, open TV network settings from Miqat’s new Network section.
 
 ## v0.7.21
 
