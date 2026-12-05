@@ -79,6 +79,12 @@ final class FirstUseTests: XCTestCase {
         XCTAssertEqual(pair.frame.midY, setupTV.frame.midY, accuracy: 2)
         XCTAssertGreaterThan(pair.frame.midX, setupTV.frame.midX)
 
+        tap(prayer)
+        reveal(confirmLocation, in: app)
+        tap(confirmLocation)
+        let confirm = app.buttons["miqat.location.confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+
         tap(settings)
         tap(app.buttons["المظهر والعرض"])
         checkAppearanceHome(in: app, arabic: true)
@@ -89,9 +95,9 @@ final class FirstUseTests: XCTestCase {
         XCTAssertEqual(alerts.value as? String, "0")
 
         tap(prayer)
+        reveal(confirmLocation, in: app)
         tap(confirmLocation)
-        let confirm = app.buttons["miqat.location.confirm"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "Location opens again after the Home shortcut")
 
         let custom = app.buttons["إحداثيات مخصّصة"]
         let latitude = app.textFields["خط العرض"]
