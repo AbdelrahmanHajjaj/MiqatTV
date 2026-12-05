@@ -23,6 +23,36 @@ def adhan_sources():
             str(ROOT / 'platforms/android-tv/src/main/java/com/batoulapps/adhan/data/CalendarUtil.java')]
 
 class JavaChecks(unittest.TestCase):
+    def test_android_build_requires_rendered_settings_rows(self):
+        cases = [
+            ("tv", "platforms/android-tv/src/main/java/tv/miqat/home", "SettingsActivity.java",
+             "device.about|device.about|", ',\n                new Row("device.about")', '\n                }'),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
+             "device.about|device.about|", 'a.views.navigationRow(support, "book"', '.setTag("phone.section.about");'),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
+             "prayer.method|prayer.method|calculation", 'control(data.controls.get(rows.getString(i)))', ';'),
+        ]
+        with tempfile.TemporaryDirectory() as temp:
+            subprocess.run([shutil.which("javac"), "-d", temp, str(ROOT / "tools/AndroidUiRenderers.java")], check=True)
+            for index, (shell, directory, filename, entry, first, last) in enumerate(cases):
+                with self.subTest(shell=shell, entry=entry):
+                    source = Path(temp) / str(index)
+                    shutil.copytree(ROOT / directory, source)
+                    command = [shutil.which("java"), "-cp", temp, "AndroidUiRenderers", shell, str(source), entry]
+                    subprocess.run(command, check=True, capture_output=True)
+                    target = source / filename
+                    original = target.read_text(encoding="utf-8")
+                    self.assertEqual(original.count(first), 1)
+                    start = original.index(first)
+                    end = original.index(last, start) + len(last)
+                    changed = original[:start] + (";" if entry.startswith("prayer.method|") else "") + original[end:]
+                    if shell == "phone" and entry.startswith("device.about|"):
+                        self.assertIn('if (a.section.equals("about")) return a.t(data.actionLabel(PhoneControls.id("device.about"', changed)
+                    target.write_text(changed, encoding="utf-8")
+                    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("Missing Android " + shell + " renderer: " + entry.split("|")[0], result.stderr)
+
     def test_phone_schedule_uses_explicit_zone_and_shared_adhan_rules(self):
         runtime = core_runtime()
         with tempfile.TemporaryDirectory() as output:

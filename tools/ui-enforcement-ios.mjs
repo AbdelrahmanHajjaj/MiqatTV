@@ -10,7 +10,7 @@ const bindingTypes = {
 const swiftString = value => '"' + value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')
   .replaceAll('\t', '\\t').replaceAll('\r', '\\r').replaceAll('\n', '\\n') + '"';
 
-export function renderIOSSharedUi(controls, phone) {
+export function describeIOSSharedUi(controls, phone) {
   const profile = resolvePhoneUi(controls, phone, 'ios');
   const gaps = new Map([...phone.shared.filter(binding => binding.state), ...(phone.iosGaps ?? [])]
     .map(gap => [gap.id, gap]));
@@ -22,13 +22,19 @@ export function renderIOSSharedUi(controls, phone) {
     const gap = gaps.get(id);
     const type = bindingTypes[kind];
     const method = sharedUiMethodName(id);
-    return { id, gap, type, method, label, constant: method[4].toLowerCase() + method.slice(5),
+    return { id, kind, gap, type, method, label, constant: method[4].toLowerCase() + method.slice(5),
       storageId: storage.get(id) ?? id };
   });
+  return { profile, options, definitions };
+}
+
+export function renderIOSSharedUi(controls, phone) {
+  const { profile, options, definitions } = describeIOSSharedUi(controls, phone);
   const visible = definitions.filter(control => !control.gap);
   const hidden = definitions.filter(control => control.gap);
   const rows = new Map(profile.appearanceRows.map(row => [row.id, row.screen]));
   const appearance = visible.filter(control => rows.has(control.id));
+  const offsets = visible.filter(control => control.id.startsWith('offsets.') && control.kind === 'number');
   return [
     '// Generated from the shared UI and phone profiles by tools/catalogs.mjs. Do not edit.',
     'protocol SharedPhoneUiContract {',
@@ -42,6 +48,9 @@ export function renderIOSSharedUi(controls, phone) {
       '        HiddenPhoneUiBinding(id: ' + swiftString(id) + ', state: ' + swiftString(gap.state) + ',\n' +
       '                             reason: ' + swiftString(gap.reason) + ')\n' +
       '    }'),
+    '    static var offsets: [PhoneNumberBinding] {',
+    '        [' + offsets.map(control => control.method + '()').join(', ') + ']',
+    '    }',
     '}',
     '',
     'enum SharedPhoneUiDefinition {',

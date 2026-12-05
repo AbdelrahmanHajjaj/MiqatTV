@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {test} from 'node:test';
+import {fileURLToPath} from 'node:url';
 import {generate,generatePhone,shortTone} from './generate.mjs';
 import {vectorIcon} from './icons.mjs';
 import {renderAndroidBindings} from '../tools/ui-enforcement-android.mjs';
+import {readIOSSwiftSources, validateIOSRenderedUi} from '../tools/validate-ios-rendered-ui.mjs';
 const data=generate();
 test('phone controls retain independent defaults, real canonical locations/voices and bilingual metadata',()=>{
   const phone=generatePhone();
@@ -188,4 +190,39 @@ test('Android adapters must implement new visible controls and inherit only decl
   assert.doesNotMatch(files['DeclaredUiGaps.java'], /bindAboutTools/);
   assert.match(files['DeclaredUiGaps.java'], /final AndroidUiBinding bindDisplayMargin/);
   assert.ok(files['DeclaredUiGaps.java'].includes('control.hidden("os-unsupported", "The system owns the margin.")'));
+});
+
+test('iPhone renderer checks require reachable SwiftUI controls and complete groups', () => {
+  const read = name => JSON.parse(readFileSync(new URL('../shared/data/' + name + '.json', import.meta.url), 'utf8'));
+  const definitions = read('ui-contract'), phone = read('phone-ui-contract');
+  const sources = readIOSSwiftSources(fileURLToPath(new URL('./ios/Sources', import.meta.url)));
+  const settings = sources.get('PhoneSettings.swift');
+  const about = settings.match(/^ {16}PhoneUi\.bindDeviceAbout\(\)\.link.*\r?\n.*\r?\n {16}\}/m)?.[0];
+  assert.ok(about);
+  validateIOSRenderedUi(definitions, phone, sources);
+  const rejects = (replacement, missing) => {
+    const edited = new Map(sources);
+    edited.set('PhoneSettings.swift', replacement);
+    assert.throws(() => validateIOSRenderedUi(definitions, phone, edited), missing);
+  };
+  for (const replacement of [
+    '',
+    '_ = ' + about.trim(),
+    'let discarded = ' + about.trim(),
+    'if (false) {\n' + about + '\n}',
+    '#if false\n' + about + '\n#endif',
+    'Button("Ignored") {\n _ = ' + about.trim() + '\n}',
+    '/* ' + about + ' */',
+    about + '.hidden()',
+  ]) {
+    const edited = settings.replace(about, replacement);
+    assert.ok(edited.includes('PhoneUi.bindDeviceAbout().title(preferences)'));
+    rejects(edited, /Missing iPhone SwiftUI renderers: .*device\.about/);
+  }
+  rejects(settings.replace(about, '') + '\nstruct UnusedAbout: View { var body: some View {\n' +
+    about + '\n} }', /Missing iPhone SwiftUI renderers: .*device\.about/);
+  rejects(settings.replace('presetRail(current: current, ground: ground)', 'EmptyView()'),
+    /Missing iPhone SwiftUI renderers: .*appearance\.presets/);
+  rejects(settings.replace('ForEach(PhoneUi.offsets.indices, id:', 'ForEach(PhoneUi.offsets.indices.prefix(5), id:'),
+    /Missing iPhone SwiftUI renderers: .*offsets\.isha/);
 });
