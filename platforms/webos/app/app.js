@@ -1099,7 +1099,7 @@
     if (!context) { show('input'); return; }
     section = context.section; picker = context.picker; page = context.page; country = context.country; view = context.view;
     render(context.focus || (context.action ? '[data-action="' + context.action + '"][data-value="' + escape(context.value || '') + '"]' : null));
-    var list = screen.querySelector('.voice-list') || screen.querySelector('.settings-rows'); if (list) { list.scrollTop = context.scroll; }
+    var list = screen.querySelector('.voice-list') || screen.querySelector('.settings-rows'); if (list && !context.focus) { list.scrollTop = context.scroll; }
     armDock();
   }
   function finishOverlay() { dismissOverlay(); restoreContext(); }

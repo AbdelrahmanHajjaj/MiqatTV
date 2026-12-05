@@ -288,6 +288,10 @@ const server = http.createServer((req, res) => {
         'Dismiss returns to Prayer settings: ' + (await page.locator('#screen').innerText()).slice(0, 150));
       await row.waitFor();
       assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'prayer.facing');
+      assert.equal(await row.evaluate(el => {
+        const row = el.getBoundingClientRect(), list = el.closest('.settings-rows').getBoundingClientRect();
+        return row.top >= list.top && row.bottom <= list.bottom;
+      }), true, 'The focused Room direction row remains inside the Settings scroll area');
       if (uiScale === 100 || uiScale === 110) {
         await page.evaluate(() => {
           const state = JSON.parse(localStorage.getItem('fixture'));
