@@ -1,5 +1,6 @@
 """Compare compiled bilingual text with the pre-extraction output baseline."""
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -8,10 +9,13 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
+from test_java import core_runtime
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def text_hashes(driver="TextCatalogCheck"):
+    runtime = core_runtime()
     with tempfile.TemporaryDirectory() as output:
         out = Path(output)
         stubs = {
@@ -22,14 +26,15 @@ def text_hashes(driver="TextCatalogCheck"):
         }
         for name, source in stubs.items():
             (out / name).write_text(source, encoding="utf-8")
-        subprocess.run([shutil.which("javac"), "-encoding", "UTF-8", "-d", output,
+        subprocess.run([shutil.which("javac"), "-encoding", "UTF-8", "-cp", runtime, "-d", output,
             *(str(out / name) for name in stubs),
             str(ROOT / "platforms/android-tv/src/main/java/tv/miqat/home/Text.java"),
             str(ROOT / ("tests/" + driver + ".java"))], check=True, capture_output=True)
         # Keep the pre-extraction output proof stable when new contract labels are added.
         keys = (json.loads((ROOT / "tests/fixtures/text-output-keys.json").read_text())
                 if driver == "TextCatalogCheck" else sorted(json.loads((ROOT / "shared/data/strings.json").read_text(encoding="utf-8"))))
-        result = subprocess.run([shutil.which("java"), "-cp", output, "tv.miqat.home." + driver, *keys],
+        result = subprocess.run([shutil.which("java"), "-cp", output + os.pathsep + runtime,
+            "tv.miqat.home." + driver, *keys],
             check=True, capture_output=True, text=True)
         return dict(line.split(":") for line in result.stdout.splitlines())
 
