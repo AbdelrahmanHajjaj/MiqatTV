@@ -109,8 +109,8 @@ var hidden = [
   },
   {
     "id": "apps.uninstall",
-    "state": "unimplemented",
-    "reason": "No native app-uninstall action is implemented in this shell."
+    "state": "os-unsupported",
+    "reason": "LG reserves app removal for its native app manager. The public Application Manager API supports launch and status."
   }
 ];
 var missingChoices = [
@@ -137,21 +137,6 @@ var missingChoices = [
       "custom"
     ],
     "reason": "Imported custom themes are not implemented; the shared preset catalog remains available."
-  },
-  {
-    "id": "appearance.background",
-    "state": "unimplemented",
-    "values": [
-      "theme",
-      "lattice",
-      "panorama",
-      "daylight",
-      "mountains",
-      "dunes",
-      "halo",
-      "night_sky"
-    ],
-    "reason": "The renderer offers plain solid fill, shared pattern masks and static landscapes; Android procedural backgrounds are not ported."
   }
 ];
 
