@@ -90,7 +90,7 @@ final class PhoneOnlinePrayerUi {
                 a.render();
                 return;
             }
-            String method = settings.value("prayer.method"), school = settings.value("prayer.asr");
+            String method = settings.effectiveMethod.name(), school = settings.value("prayer.asr");
             PhonePrayerReference snapshot = new PhonePrayerReference(day.toString(),
                     day.atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli(), settings.latitude, settings.longitude,
                     PrayerComparison.INSTANCE.aladhanMethod(method), school.equals("hanafi"),

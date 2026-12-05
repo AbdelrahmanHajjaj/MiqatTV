@@ -73,10 +73,11 @@ struct PhoneOnlinePrayer: View {
         let civil = PrayerSchedule.civilCalendar(preferences).dateComponents([.year, .month, .day], from: now)
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(secondsFromGMT: 0)!
+        let methodID = preferences.effectiveMethod
         guard let year = civil.year, (2000...9999).contains(year), let month = civil.month, let day = civil.day,
               let noon = utc.date(from: DateComponents(year: year, month: month, day: day, hour: 12)),
               let calculated = schedule.day(at: now, prefs: preferences),
-              let method = PhoneData.methods.first(where: { $0.id == preferences.method }) else {
+              let method = PhoneData.methods.first(where: { $0.id == methodID }) else {
             failed = true
             return
         }
@@ -149,8 +150,8 @@ private enum PhoneReferenceClient {
     @MainActor
     static func load(_ snapshot: PhonePrayerReference, afterFailure: Bool) async throws -> PhonePrayerReport {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--miqat-comparison-fixture") {
-            return try parse(afterFailure ? fixture(snapshot) : Data("{}".utf8), for: snapshot)
+        if let city = ProcessInfo.processInfo.arguments.lazy.compactMap(ReferenceFixture.init(rawValue:)).first {
+            return try parse(afterFailure ? fixture(snapshot, city: city) : Data("{}".utf8), for: snapshot)
         }
         #endif
         guard let url = URL(string: snapshot.url) else { throw InvalidReference.response }
@@ -202,15 +203,26 @@ private enum PhoneReferenceClient {
     }
 
     #if DEBUG
-    private static func fixture(_ snapshot: PhonePrayerReference) throws -> Data {
+    private enum ReferenceFixture: String {
+        case london = "--miqat-comparison-london"
+        case cairo = "--miqat-comparison-cairo"
+    }
+
+    private static func fixture(_ snapshot: PhonePrayerReference, city: ReferenceFixture) throws -> Data {
         let day = snapshot.civilDay
         let wireDay = day.split(separator: "-").reversed().joined(separator: "-")
+        let reference: (latitude: Double, longitude: Double, method: Int, zone: String, offset: String)
+        switch city {
+        case .london: reference = (51.5074, -0.1278, 3, "Europe/London", "+00:00")
+        case .cairo: reference = (30.0501, 31.2401, 5, "Africa/Cairo", "+02:00")
+        }
         let times = Dictionary(uniqueKeysWithValues: zip(names, ["05", "06", "12", "15", "18", "19"]).map {
-            ($0.0, "\(day)T\($0.1):00:00+00:00")
+            ($0.0, "\(day)T\($0.1):00:00\(reference.offset)")
         })
         let metadata: [String: Any] = [
-            "latitude": 51.5074, "longitude": -0.1278, "method": ["id": 3], "school": "STANDARD",
-            "latitudeAdjustmentMethod": "MIDDLE_OF_THE_NIGHT", "timezone": "Europe/London",
+            "latitude": reference.latitude, "longitude": reference.longitude,
+            "method": ["id": reference.method], "school": "STANDARD",
+            "latitudeAdjustmentMethod": "MIDDLE_OF_THE_NIGHT", "timezone": reference.zone,
         ]
         let payload: [String: Any] = [
             "date": ["gregorian": ["date": wireDay]],
