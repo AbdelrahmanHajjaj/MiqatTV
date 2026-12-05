@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 
 module.exports = function checkCompanionSettings(adapter, core) {
-  const state = {prefs:core.prefs({volume:25,clock:'24'}), input:'HDMI_3', startup:{enabled:true, launches:3}, audioVolume:{id:'fixture'}};
+  const state = {prefs:core.prefs({volume:25,clock:'24',facing:90}), input:'HDMI_3', startup:{enabled:true, launches:3}, audioVolume:{id:'fixture'}};
   const snapshot = adapter.snapshot(state), baseline = snapshot.values;
   const editable = snapshot.controls.filter(c => c.available && c.kind !== 'action' && c.section !== 'tests');
   assert.equal(Object.keys(baseline).length, editable.length, 'every offered setting reads actual state');
@@ -9,6 +9,13 @@ module.exports = function checkCompanionSettings(adapter, core) {
   assert.equal(baseline['device.startup'], 'true');
   assert.equal(baseline['appearance.background'], 'miqat_signature');
   assert.equal(baseline['prayer.zone'], 'system');
+  assert.equal(baseline['prayer.facing'], '90');
+  const unset = {...state, prefs:core.prefs({volume:25})};
+  const unsetBaseline = adapter.snapshot(unset).values;
+  assert.equal(unsetBaseline['prayer.facing'], '-1');
+  assert.equal(adapter.patch(unset, unsetBaseline, {'reminders.volume':'30'}).prefs.facing, -1);
+  assert.equal(adapter.patch(unset, unsetBaseline, {'prayer.facing':'0'}).prefs.facing, 0);
+  assert.equal(adapter.patch(state, baseline, {'prayer.facing':'359'}).prefs.facing, 359);
   assert.equal(baseline['appearance.mihrab-opacity'], '85');
   assert.equal(adapter.patch(state, baseline, {'appearance.mihrab-opacity':'70'}).prefs.mihrabOpacity,70);
   const unchanged = JSON.stringify(state);
@@ -32,7 +39,7 @@ module.exports = function checkCompanionSettings(adapter, core) {
   assert.equal(startup.startup,false); assert.deepEqual(startup.prefs,core.prefs(state.prefs),'startup is a separately orchestrated OS operation');
   for (const bad of [{'appearance.mihrab-opacity':'49'},{'appearance.mihrab-opacity':'86'},{},{'display.size':'85'},{'reminders.volume':'101'},{'offsets.fajr':'1.5'},{'prayer.zone':'15.0'},
     {'prayer.location':'unknown'},{'reminders.voice':'../outside'}, {'device.startup':'false','display.clock':'12'},
-    {'prayer.facing':'10'},{'radio.playback':'true'},{'device.startup':false},JSON.parse('{"__proto__":"value"}')]) {
+    {'prayer.facing':'-1'},{'prayer.facing':'360'},{'prayer.facing':'1.5'},{'radio.playback':'true'},{'device.startup':false},JSON.parse('{"__proto__":"value"}')]) {
     assert.throws(()=>adapter.patch(state,baseline,bad));
   }
   assert.throws(()=>adapter.patch(state,{}, {'display.size':'110'}), /baseline/i);

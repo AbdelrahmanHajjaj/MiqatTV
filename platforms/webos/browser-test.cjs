@@ -211,11 +211,66 @@ const server = http.createServer((req, res) => {
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
     const smoke = process.argv.includes('--smoke');
-    const scales = smoke ? [110] : [110,80,90,100,120,130,140,150];
+    const bearingOnly = process.argv.includes('--room-bearing');
+    const bearingScales = [80, 100, 110, 150];
+    const scales = bearingOnly ? bearingScales : smoke ? [110] : [110,80,90,100,120,130,140,150];
+    async function checkRoomBearing(lang, uiScale) {
+      const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs.facing);
+      const number = degrees => (lang === 'ar' ? String(degrees).replace(/\d/g, digit => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]) : degrees) + '°';
+      const value = page.locator('.room-value');
+      const assertAngle = async degrees => assert.ok((await value.textContent()).startsWith(number(degrees)), lang + ' bearing draft at ' + degrees);
+      const rotation = () => page.locator('.day-details .qibla-arrow').evaluate(el => parseFloat(el.style.transform.slice(7)));
+      await page.locator('.settings-nav [data-value=prayer]').click();
+      const row = page.locator('.settings-rows [data-ui="prayer.facing"]');
+      assert.equal(await row.getAttribute('data-ui-kind'), 'number');
+      assert.match(await row.locator('.value').textContent(), lang === 'ar' ? /لم يُحدَّد/ : /Not set/);
+      await row.click();
+      assert.equal(await page.locator(':focus').getAttribute('data-action'), 'room-confirm');
+      await fits('.room-bearing .bearing-compass, .room-value, .room-keys, [data-action=room-confirm]');
+      await assertAngle(0);
+      await page.keyboard.press('ArrowLeft'); await assertAngle(355);
+      await page.keyboard.press('ArrowRight'); await assertAngle(0);
+      await page.keyboard.press('ArrowRight'); await assertAngle(5);
+      await page.keyboard.press('Escape');
+      assert.equal(await stored(), -1, 'Back does not save the draft');
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'prayer.facing');
+      await page.locator('.settings-rows [data-ui="prayer.today"]').click();
+      const trueNorth = page.locator('.qibla-true-north');
+      const absoluteText = await trueNorth.textContent(), absoluteAngle = await rotation();
+      const opener = page.locator('.day-details [data-ui="prayer.facing"]');
+      await opener.click();
+      await assertAngle(0);
+      await page.keyboard.press('ArrowUp'); await assertAngle(45);
+      await page.keyboard.press('ArrowDown'); await assertAngle(0);
+      await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp');
+      await page.keyboard.press('ArrowRight'); await assertAngle(95);
+      assert.equal(await stored(), -1, 'arrows leave the stored bearing unset');
+      await page.keyboard.press('Enter');
+      assert.equal(await stored(), 95);
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'prayer.facing');
+      assert.equal(await trueNorth.textContent(), absoluteText);
+      assert.ok(Math.abs(await rotation() - (absoluteAngle - 95 + 360) % 360) < 0.001, 'calibrated arrow uses the room frame');
+      assert.equal(await page.locator('.day-details .room-relative').textContent(), lang === 'ar' ? 'القبلة أمامك إلى اليمين' : 'Qibla is ahead, to your right');
+      await fits('.day-details .room-opener');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'prayer.today');
+      await row.click();
+      await assertAngle(95);
+      await page.keyboard.press('ArrowRight'); await assertAngle(100);
+      await page.locator('[data-action=room-confirm]').click();
+      assert.equal(await stored(), 100);
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'prayer.facing');
+      if (uiScale === 100 || uiScale === 110) {
+        await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
+        await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
+        assert.ok((await row.locator('.value').textContent()).includes(number(100)), 'reopening reads the saved bearing');
+      }
+    }
     for (const lang of ['ar', 'en']) for (const uiScale of scales) {
       await page.evaluate(({lang,uiScale}) => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs({lang,uiScale}),input:'HDMI_1'})), {lang,uiScale});
       await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
       await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
+      if (bearingOnly) { await checkRoomBearing(lang, uiScale); continue; }
       await page.locator('[data-action=section][data-value=prayer]').focus();
       await page.keyboard.press('ArrowDown');
       assert.equal(await page.locator('.settings-nav .selected').getAttribute('data-value'),'reminders','Down previews the focused sidebar section without OK');
@@ -310,9 +365,15 @@ const server = http.createServer((req, res) => {
         const preview=el.getBoundingClientRect(), rows=document.querySelector('.settings-rows').getBoundingClientRect();
         return preview.left>=rows.left-1 && preview.right<=rows.right+1;
       }), 'appearance preview stays within the content column');
+      if (bearingScales.includes(uiScale)) await checkRoomBearing(lang, uiScale);
     }
     await page.evaluate(original => original===null ? localStorage.removeItem('fixture') : localStorage.setItem('fixture', original), beforeSpacing);
     await page.reload(); await inputRestored();
+    if (bearingOnly) {
+      assert.deepEqual(errors, []);
+      console.log('PASS: Arabic and English room direction at 80%, 100%, 110% and 150%, with wraparound, cancel, save, focus and Qibla orientation.');
+      return;
+    }
     console.log('PASS: Settings spacing, About version/QR/return focus and appearance bounds in both languages.');
     if(smoke) {
       assert.deepEqual(errors, []);

@@ -5,12 +5,13 @@
   'use strict';
   var rules = portable.tv.miqat.core.PrayerRules;
   var reminders = portable.tv.miqat.core.ReminderRules;
+  var uiContract = portable.tv.miqat.core.UiContract;
   var appearanceKeys = ['preset', 'theme', 'background', 'mihrabOpacity', 'homeLayout', 'archSide', 'homeBar', 'prayerMode'];
   var inputIds = ['DTV', 'ATV', 'HDMI_1', 'HDMI_2', 'HDMI_3', 'HDMI_4', 'AV_1', 'AV_2', 'COMP_1'];
   var defaults = {lang: 'ar', city: 'cairo', method: null, hanafi: false, utcOffset: null,
     automatic: false, adhan: true, remind: 15, remindVoice: false, announce: true, callClose: 0,
     voice: 'almalki', fajrVoice: 'chebae_fajr', volume: 60, bells: [true, false, true, true, true, true],
-    offsets: [0, 0, 0, 0, 0, 0], hijriOffset: 0, digits: 'auto', clock: '12', uiScale: portable.tv.miqat.core.UiScale.DEFAULT_PERCENT,
+    offsets: [0, 0, 0, 0, 0, 0], hijriOffset: 0, facing: -1, digits: 'auto', clock: '12', uiScale: portable.tv.miqat.core.UiScale.DEFAULT_PERCENT,
     dockPosition: 'top', dockAutoHide: 20, preset: null, theme: 'mihrab', mihrabOpacity: portable.tv.miqat.core.UiContract.MIHRAB_OPACITY_DEFAULT, background: data.defaultBackground,
     homeLayout: 'mihrab', archSide: 'auto', homeBar: 'top', prayerMode: 'all', quickLabels: false,
     station: 'cairo', radioResume: true, bootToInput: false, bootInput: 'DTV'};
@@ -39,6 +40,7 @@
     invalid(typeof result.bootInput !== 'string' || !input(result.bootInput));
     invalid([0, 5, 10, 15, 20, 30].indexOf(result.remind) < 0 || [0, 1, 5, 10].indexOf(result.callClose) < 0);
     invalid(!integer(result.volume, 0, 100) || !integer(result.hijriOffset, -rules.MAX_HIJRI_OFFSET_DAYS, rules.MAX_HIJRI_OFFSET_DAYS));
+    invalid(result.facing !== -1 && !integer(result.facing, uiContract.minimum('prayer.facing'), uiContract.maximum('prayer.facing')));
     invalid(typeof result.mihrabOpacity !== 'number' || portable.tv.miqat.core.UiContract.mihrabOpacity(result.mihrabOpacity) !== result.mihrabOpacity);
     invalid(typeof result.uiScale !== 'number' || portable.tv.miqat.core.UiScale.percent(result.uiScale) !== result.uiScale);
     invalid(!Array.isArray(result.bells) || result.bells.length !== 6 || result.bells.some(function (v) { return typeof v !== 'boolean'; }) || result.bells[1]);
@@ -144,7 +146,7 @@
     while (low + 1 < high) { var mid = Math.floor((low + high) / 2); if (months[mid][0] <= n) { low = mid; } else { high = mid; } }
     return {day: n - months[low][0] + 1, month: months[low][2] - 1, year: months[low][1]};
   }
-  function qibla(p) { var c = city(p.city); return adhan.Qibla(new adhan.Coordinates(c.lat, c.lng)); }
+  function qibla(p) { var c = city(p.city); return portable.tv.miqat.core.QiblaRules.bearing(c.lat, c.lng); }
   function nextEvent(now, p, handled) {
     if (!p.automatic) { return null; }
     handled = handled || [];

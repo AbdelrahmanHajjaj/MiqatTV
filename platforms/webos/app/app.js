@@ -7,7 +7,9 @@
   var homeNavigation = window['tv.miqat:core'].tv.miqat.core.HomeNavigation;
   var allAppsNavigation = window['tv.miqat:core'].tv.miqat.core.AllAppsNavigation;
   var uiContract = window['tv.miqat:core'].tv.miqat.core.UiContract;
+  var qiblaRules = window['tv.miqat:core'].tv.miqat.core.QiblaRules;
   var offsetsControl = uiContract.bind('prayer.offsets', 'action');
+  var facingControl = uiContract.bind('prayer.facing', 'number');
   var AppearanceDraft = window['tv.miqat:core'].tv.miqat.core.AppearanceDraft;
   var appearanceCarousel = window['tv.miqat:core'].tv.miqat.core.AppearanceCarousel;
   var appearanceDraft = null, appearanceAdvanced = false;
@@ -24,6 +26,7 @@
   var bridges = [], instance = String(Date.now()), cachedDay = null, cacheKey = '', noticeTimer;
   var lastError = null;
   var section = 'prayer', testPrayer = 0, dockTimer, overlayTimer, audioTimer, mediaTimer, media = null;
+  var roomDraft = null;
   var pendingLaunch = null, seenLaunch = null, radioBeforeCall = false, audioSerial = 0, volumeSerial = 0, country = null, dayViewMinute = -1, previewTestTimer;
   var returnContext = null, voicePreview = null, coldAlert = false;
   var settingsParent = 'home', dayParent = 'home';
@@ -122,7 +125,7 @@
     catch (error) { console.warn('Service call failed', error && error.message); finish({returnValue: false, errorText: error && error.message}); }
   }
   function report(name) { companionUiState(); request('report', {view: name || view, instance: instance, input: input ? input.id : null, error: lastError}); }
-  function tvEditing() { return !!(busy || appearanceDraft || view === 'picker' || media || overlay.firstChild || settingsConflict); }
+  function tvEditing() { return !!(busy || appearanceDraft || view === 'picker' || view === 'room-bearing' || media || overlay.firstChild || settingsConflict); }
   function companionUiState() {
     if (!companionSession || !companionBridge || companion.supported !== true) { return; }
     var value = {session: companionSession, editing: tvEditing(), pairingPage: view === 'pairing'};
@@ -412,6 +415,7 @@
         row('prayer.asr', 'hanafi', prefs.hanafi ? t('حنفي', 'Hanafi') : t('شافعي / قياسي', 'Shafi / Standard'), 'choice') +
         row('prayer.zone', 'zone', zoneName(), 'choice') +
         row('prayer.hijri', 'hijriOffset', digits(prefs.hijriOffset), 'number') +
+        row(facingControl.id, 'room-bearing', prefs.facing < 0 ? s('notSet') : bearingLabel(prefs.facing), 'number') +
         row('prayer.today', 'prayer-day', '') + row('prayer.online', 'online-prayer', '');
     } else if (section === 'reminders') {
       result = row('reminders.enabled', 'automatic', onOff(prefs.automatic), 'toggle') +
@@ -575,17 +579,49 @@
     appNodes[allAppsNavigation.SETTINGS] = screen.querySelector('[data-action=settings]');
     Object.keys(appNodes).forEach(function (id) { appNodes[id].setAttribute('data-app-focus', id); });
   }
+  function bearingLabel(angle) { return digits(angle) + '° · ' + f('octants')[qiblaRules.bearingOctant(angle)]; }
+  function relativeLabel(angle) { return f('qiblaPrefix') + f('relativeDirections')[qiblaRules.bearingOctant(angle)]; }
+  function roomAngle(bearing, facing) { return bearing === null ? null : qiblaRules.relativeBearing(bearing, facing); }
+  function bearingRotation(angle) { return 'rotate(' + angle + 'deg)'; }
+  function compassMarkup(angle, facing) {
+    return '<div class="bearing-compass" aria-hidden="true"><span class="bearing-marker">' + escape(s(facing ? 'tvMarker' : 'north')) +
+      '</span><div class="bearing-dial">' + (angle === null ? '' :
+      '<span class="qibla-arrow" style="-webkit-transform:' + bearingRotation(angle) + ';transform:' + bearingRotation(angle) + '">↑</span>') + '</div></div>';
+  }
+  function roomBearingMarkup() {
+    var facing = roomDraft.facing, relative = roomAngle(A.qibla(prefs), facing);
+    return '<section class="page room-bearing">' + header(escape(controlLabel(facingControl)), 'room-cancel') +
+      '<div class="room-card">' + compassMarkup(relative, true) + '<div class="room-instructions">' +
+      '<strong class="room-value" aria-live="polite">' + escape(bearingLabel(facing)) + '</strong>' +
+      '<p class="room-relative">' + (relative === null ? '—' : escape(relativeLabel(relative))) + '</p>' +
+      '<p class="footnote">' + escape(s('roomTip')) + '</p><p class="room-keys" dir="ltr">' + escape(s('roomKeys')) + '</p>' +
+      button('room-confirm', t('حفظ', 'Save')) + '</div></div></section>';
+  }
+  function adjustRoomBearing(key) {
+    roomDraft.facing = qiblaRules.adjustFacing(roomDraft.facing, key === 38 || key === 39 ? 1 : -1, key === 38 || key === 40);
+    var relative = roomAngle(A.qibla(prefs), roomDraft.facing);
+    screen.querySelector('.room-value').textContent = bearingLabel(roomDraft.facing);
+    if (relative !== null) {
+      screen.querySelector('.room-relative').textContent = relativeLabel(relative);
+      var arrow = screen.querySelector('.qibla-arrow');
+      arrow.style.webkitTransform = arrow.style.transform = bearingRotation(relative);
+    }
+  }
   function prayerDayMarkup(now, city) {
     var today = schedule(now), daySelection = A.select(today, now), h = A.hijri(now, prefs), bearing = A.qibla(prefs);
+    var calibrated = prefs.facing >= 0, relative = calibrated ? roomAngle(bearing, prefs.facing) : null;
     return '<section class="page">' + header(t('اليوم والقبلة', 'Today & Qibla')) + '<div class="day-times">' + today.times.map(function (time, i) {
       var state = i === daySelection.next && time === daySelection.nextTime ? 'next' : i === daySelection.current ? 'current' : time < +now ? 'past' : 'up';
       return '<div class="day-row ' + state + '"><span>' + prayerLabel(i, s('prayerNames')[i]) + '</span><strong>' + digits(A.clock(time, prefs)) + '</strong>' +
         (!prayerRules.isPrayer(i) ? '<span class="muted">' + t('لا أذان للشروق', 'No adhan') + '</span>' : button('bell', '<span class="switch' + (prefs.bells[i] ? ' on' : '') + '" aria-hidden="true"><span></span></span>', i, '', t('أذان ', 'Adhan for ') + s('prayerNames')[i], uiContract.bind(uiContract.prayerAdhanId(i), 'toggle'), null, prefs.bells[i])) + '</div>';
     }).join('') + '</div><div class="day-details"><h2>' + escape(city[prefs.lang]) + '</h2><p>' +
       (h ? digits(h.day + ' ' + s('hijriMonths')[h.month] + ' ' + h.year) : t('التاريخ الهجري غير متاح', 'Hijri date unavailable')) +
-      '</p><div class="qibla-arrow" style="-webkit-transform:rotate(' + bearing + 'deg);transform:rotate(' + bearing + 'deg)">↑</div><h2>' +
-      t('القبلة ', 'Qibla ') + digits(Math.round(bearing)) + '°</h2><p class="footnote">' +
-      t('الزاوية من الشمال الحقيقي، وليست اتجاه شاشة التلفاز.', 'Bearing clockwise from true north, not from the TV screen.') + '</p>' +
+      '</p>' + compassMarkup(calibrated ? relative : bearing, calibrated) + '<h2 class="qibla-true-north">' +
+      t('القبلة ', 'Qibla ') + (bearing === null ? '—' : '<span dir="ltr">' + digits(qiblaRules.normalizeBearing(Math.round(bearing))) + '°</span>') +
+      '<small>' + t(' من الشمال الحقيقي', ' from true north') + '</small></h2>' +
+      (calibrated ? '<p class="footnote">' + (relative === null ? '' : '<strong class="room-relative">' + escape(relativeLabel(relative)) + '</strong><br>') +
+      escape(f('facingPrefix') + bearingLabel(prefs.facing)) + '</p>' : '') +
+      button('room-bearing', escape(f(calibrated ? 'roomChange' : 'roomSet')), '', 'room-opener', '', facingControl) +
       button('tests', t('اختبار التنبيهات', 'Test alerts')) + button('home', t('الرئيسية', 'Home')) + '</div></section>';
   }
   function render(focusAction) {
@@ -631,6 +667,8 @@
       } else if (view === 'prayer-day') {
         dayViewMinute = Math.floor(+now / 60000);
         html = prayerDayMarkup(now, city);
+      } else if (view === 'room-bearing') {
+        html = roomBearingMarkup();
       } else if (view === 'online-prayer') {
         html = onlineMarkup();
       } else if (view === 'radio') {
@@ -713,6 +751,8 @@
     if (content && view !== 'bar') {
       var safePadding = Math.max(96, (1920 - width) / 2 + 12 / factor);
       content.style.paddingLeft = content.style.paddingRight = (large ? 96 : safePadding) + 'px';
+      var dayDetails = content.querySelector('.day-details');
+      if (dayDetails) { dayDetails.style[prefs.lang === 'ar' ? 'left' : 'right'] = (large ? 96 : safePadding) + 'px'; }
       if (large) {
         content.style.width = width + 'px'; content.style.height = height + 'px';
         content.style.left = (1920 - width) / 2 + 'px'; content.style.top = (1080 - height) / 2 + 'px';
@@ -829,7 +869,9 @@
     put('[data-clock]', digits(A.clock(now, prefs)));
     if (view === 'apps') { var appNext = A.next(schedule(now), now); putPrayer('[data-app-prayer]', appNext.index, s('prayerNames')[appNext.index]); put('[data-app-time]', digits(A.clock(appNext.time, prefs))); }
     if (view === 'prayer-day' && dayViewMinute !== Math.floor(+now / 60000)) {
-      var focused = document.activeElement, selector = focused && focused.getAttribute('data-action') === 'bell' ? '[data-action=bell][data-value="' + focused.getAttribute('data-value') + '"]' : 'home';
+      var focused = document.activeElement, action = focused && focused.getAttribute('data-action');
+      var selector = action === 'bell' ? '[data-action=bell][data-value="' + focused.getAttribute('data-value') + '"]' :
+        action === 'room-bearing' ? action : 'home';
       render(selector); return;
     }
     if (view !== 'home' && view !== 'bar' && view !== 'clock') { return; }
@@ -1218,6 +1260,20 @@
   function activate(action, value) {
     if (busy) { return; }
     armDock();
+    if (action === 'room-bearing' && (view === 'settings' || view === 'prayer-day')) {
+      if (!loaded || settingsConflict) { return; }
+      roomDraft = {facing: qiblaRules.initialFacing(prefs.facing), parent: view};
+      show('room-bearing', 'room-confirm'); return;
+    }
+    if (view === 'room-bearing' && action === 'room-cancel') {
+      var parent = roomDraft.parent;
+      roomDraft = null; show(parent, 'room-bearing'); return;
+    }
+    if (view === 'room-bearing' && action === 'room-confirm') {
+      var room = A.prefs(prefs);
+      room.facing = roomDraft.facing;
+      savePrefs(room, 'room-bearing', roomDraft.parent, function () { roomDraft = null; }); return;
+    }
     if (action === 'companion') { pairingMessage = ''; startCompanion(); show('pairing', 'pairing-back'); return; }
     if (action === 'pairing-back') { show('settings', 'companion'); return; }
     if (action === 'about' && view === 'settings') {
@@ -1536,6 +1592,10 @@
         if (overlayButtons.length) { focusControl(overlayButtons[Math.max(0, Math.min(index, overlayButtons.length - 1))]); }
       }
       return;
+    }
+    if (view === 'room-bearing') {
+      if (key === 27 || key === 461) { activate('room-cancel'); return; }
+      if (key >= 37 && key <= 40) { adjustRoomBearing(key); return; }
     }
     var inlineKey = document.activeElement && document.activeElement.getAttribute('data-action');
     if (view === 'settings' && inlineKey === 'section' && (key === 38 || key === 40)) {

@@ -8,11 +8,6 @@ var hidden = [
     "reason": "LG updates are checked and installed through Miqat Phone TV setup."
   },
   {
-    "id": "prayer.facing",
-    "state": "unimplemented",
-    "reason": "Qibla shows true north; manual screen-facing calibration is not ported."
-  },
-  {
     "id": "reminders.pause-media",
     "state": "os-unsupported",
     "reason": "Retail webOS provides no supported playback command for another app or an HDMI source."
