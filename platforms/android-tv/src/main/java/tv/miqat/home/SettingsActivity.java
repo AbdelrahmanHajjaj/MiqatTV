@@ -815,6 +815,12 @@ public class SettingsActivity extends Screen {
                         refresh();
                         showSaved();
                     }
+                },
+                new Row("appearance.home") {
+                    String label() { return t.home(); }
+                    void open() {
+                        if (InputSources.launch(c, new Intent(c, MainActivity.class))) finish();
+                    }
                 }));
                 return appearance;
             }

@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "On Android 12 and later, updates from About on Miqat Phone and Android TV install without Android’s confirmation screen.",
+     "ar": "على أندرويد 12 وما بعده، تُثبَّت التحديثات من «عن ميقات» على هاتف ميقات وتلفاز أندرويد دون شاشة التأكيد في أندرويد."},
     {"en": "On Android TV, Arabic Changelog and Credits paragraphs read from right to left.",
      "ar": "على تلفاز أندرويد، تُعرض فقرات «سجل التغييرات» و«شكر وتقدير» بالعربية من اليمين إلى اليسار."},
     {"en": "Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.",
@@ -39,6 +41,8 @@
      "ar": "يمكن للغة والساعة على تلفاز LG اتباع إعدادات التلفاز. وتعرض الساعة الوقت بنظام ١٢ ساعة إذا لم يوفّر التلفاز أو المتصفح صيغةً للوقت."},
     {"en": "On Android TV, turn off Scheduled alerts to pause reminders, spoken announcements and the Adhan. Turn it back on to resume with your saved settings.",
      "ar": "على تلفاز أندرويد، أوقف «التنبيهات المجدولة» لإيقاف التذكيرات والإعلانات الصوتية والأذان مؤقتًا، ثم أعد تشغيلها لاستئناف التنبيهات بإعداداتك المحفوظة."},
+    {"en": "On Android TV, open Home directly from Home & appearance.",
+     "ar": "على تلفاز أندرويد، افتح الشاشة الرئيسية مباشرةً من قسم «الرئيسية والمظهر»."},
     {"en": "Set the room direction on LG webOS to see where the Qibla is when you face the TV.",
      "ar": "اضبط اتجاه الغرفة على تلفاز LG لتعرف أين تقع القبلة وأنت تواجه التلفاز."}
   ],
