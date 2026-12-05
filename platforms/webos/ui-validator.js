@@ -38,16 +38,6 @@ var hidden = [
     "reason": "Home uses fixed shortcuts; configurable favourite rows are not ported."
   },
   {
-    "id": "appearance.focus-lighting",
-    "state": "unimplemented",
-    "reason": "App-derived focus lighting is not ported."
-  },
-  {
-    "id": "appearance.reduce-motion",
-    "state": "unimplemented",
-    "reason": "The renderer is already static with no CSS animation/transition; no user toggle is implemented."
-  },
-  {
     "id": "device.home",
     "state": "os-unsupported",
     "reason": "webOS does not expose supported system Home replacement for this app."
