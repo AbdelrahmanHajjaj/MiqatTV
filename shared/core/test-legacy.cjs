@@ -7,6 +7,7 @@ const base = path.join(__dirname, 'build/compileSync/js/main/productionExecutabl
 const names = ['kotlin-kotlin-stdlib.js', 'Miqat-core.js'];
 const sources = names.map(name => fs.readFileSync(path.join(base, name), 'utf8'));
 const proof = fs.readFileSync(path.join(__dirname, 'legacy-proof.js'), 'utf8');
+const expectedChecks = 105;
 for (const source of [...sources, proof]) acorn.parse(source, {ecmaVersion: 5});
 
 for (const commonjs of [false, true]) {
@@ -35,6 +36,6 @@ for (const commonjs of [false, true]) {
   }
   vm.runInContext(proof, context);
   const api = commonjs ? context.module.exports : context['tv.miqat:core'];
-  assert.equal(context.verifyIslamicTVCore(api).checks, 101);
+  assert.equal(context.verifyIslamicTVCore(api).checks, expectedChecks);
 }
-console.log('PASS: ES5 syntax and 101 shared prayer, navigation, settings and version assertions in browser and CommonJS hosts without modern runtime APIs. Runtime JavaScript: ' + sources.reduce((n, source) => n + Buffer.byteLength(source), 0) + ' bytes.');
+console.log('PASS: ES5 syntax and ' + expectedChecks + ' prayer/validation/comparison/reminder/Home/Apps/UI/settings/Qibla/version assertions in browser and CommonJS hosts without modern runtime APIs. Runtime JavaScript: ' + sources.reduce((n, source) => n + Buffer.byteLength(source), 0) + ' bytes.');
