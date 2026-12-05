@@ -208,11 +208,16 @@ struct LocationSettings: View {
             }
             Section {
                 let method = PhoneUi.bindPrayerMethod()
+                let methodName: (String) -> String? = { id in
+                    if id == "city-default" { return preferences.text("cityDefaultMethod") }
+                    return PhoneData.methods.first(where: { $0.id == id }).map { preferences.arabic ? $0.ar : $0.en }
+                }
                 method.picker(preferences, selection: $preferences.method) {
-                    ForEach(PhoneData.methods.filter { method.choices.contains($0.id) }) { option in
-                        Text(preferences.arabic ? option.ar : option.en).tag(option.id)
+                    ForEach(method.choices, id: \.self) { id in
+                        if let name = methodName(id) { Text(name).tag(id) }
                     }
                 }
+                .accessibilityValue(Text(methodName(preferences.method) ?? ""))
                 let school = PhoneUi.bindPrayerAsr()
                 VStack(alignment: .leading) {
                     Text(school.title(preferences)).accessibilityHidden(true)
@@ -326,13 +331,14 @@ struct AdvancedLocation: View {
             TextField(preferences.text("phone_latitude"), text: $latitude).keyboardType(.numbersAndPunctuation)
             TextField(preferences.text("phone_longitude"), text: $longitude).keyboardType(.numbersAndPunctuation)
             let zoneChoice = PhoneUi.bindPrayerZone()
+            let zoneName = zone.isEmpty ? preferences.text("phone_system") : zone
             zoneChoice.identify(Button {
                 choosingZone = true
             } label: {
-                LabeledContent(zoneChoice.title(preferences),
-                               value: zone.isEmpty ? preferences.text("phone_system") : zone)
+                LabeledContent(zoneChoice.title(preferences), value: zoneName)
             }
-            .accessibilityValue(zone.isEmpty ? preferences.text("phone_system") : zone))
+            .accessibilityLabel(zoneChoice.title(preferences))
+            .accessibilityValue(zoneName))
         }
         .navigationDestination(isPresented: $choosingZone) {
             PrayerTimeZonePicker(preferences: preferences, zone: zone) { selected in

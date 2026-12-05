@@ -39,7 +39,8 @@ final class PrayerSchedule {
         lastLocation = prefs
         cachedTimes = nil
         let civil = calendar.dateComponents([.year, .month, .day], from: date)
-        let method = PhoneData.methods.first { $0.id == prefs.method } ?? PhoneData.methods[0]
+        let methodID = prefs.effectiveMethod
+        let method = PhoneData.methods.first { $0.id == methodID } ?? PhoneData.methods[0]
         guard prefs.valid, let year = civil.year, let month = civil.month, let day = civil.day,
               let encoded = try? JSONEncoder().encode(method),
               let definition = try? JSONSerialization.jsonObject(with: encoded),
