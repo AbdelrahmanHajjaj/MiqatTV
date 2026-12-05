@@ -86,6 +86,13 @@ for (const date of ['2026-02-18T12:00:00Z', '2026-11-10T23:30:00Z', '2030-12-31T
 }
 assert.equal(A.hijri(new Date('2200-01-01'), prefs), null, 'out-of-table dates are explicit');
 assert.ok(A.qibla(prefs) > 130 && A.qibla(prefs) < 140, 'Cairo bearing is southeast');
+assert.equal(A.prefs({volume: 30}).facing, -1, 'legacy settings have no room bearing');
+for (const facing of [0, 95, 359]) {
+  const calibrated = A.prefs({facing});
+  assert.equal(calibrated.facing, facing);
+  assert.equal(A.qibla(calibrated), A.qibla(prefs), 'room calibration leaves the true-north bearing unchanged');
+}
+for (const facing of [-2, 360, 1.5, '90', null]) assert.throws(() => A.prefs({facing}), /Invalid/);
 const enabled = A.prefs({automatic: true, utcOffset: 120});
 let event = A.nextEvent(new Date(day.times[0] - 16 * 60000), enabled);
 assert.equal(event.kind, 'before'); assert.equal(event.time, day.times[0] - 15 * 60000);
@@ -358,6 +365,31 @@ assert.equal(lanResult.status,'uncertain');assert.equal(lanResult.values['remind
 const startupPrefs=JSON.stringify(invoke('status').state.prefs);
 companionIo.apply(companionIo.snapshot().values,{'device.startup':'false'},(error,result)=>{assert.ifError(error);lanResult=result;});assert.equal(lanResult.status,'saved');assert.equal(lanResult.values['device.startup'],'false');
 assert.equal(JSON.stringify(invoke('status').state.prefs),startupPrefs,'startup uses existing OS workflow and preserves all preferences');
+assert.equal(invoke('savePrefs', prefsRequest({lang:'system',clock:'system'})).returnValue, true);
+const systemReport = {view:'home', instance:'123-2', input:null, systemFormats:{language:'en',clock:'24'}};
+assert.equal(invoke('report', systemReport).returnValue, true);
+assert.equal(companionIo.info().systemLanguage, 'en');
+assert.equal(companionIo.snapshot().values['display.language'], 'en');
+assert.equal(companionIo.snapshot().values['display.clock'], '24');
+assert.equal(invoke('status').state.prefs.lang, 'system');
+assert.equal(invoke('status').state.prefs.clock, 'system');
+assert.equal(invoke('status').state.ui.systemFormats, undefined, 'reported OS formats are session metadata');
+assert.equal(invoke('report', {...systemReport, systemFormats:{language:'unknown',clock:'24'}}).returnValue, false);
+assert.equal(companionIo.snapshot().values['display.language'], 'en');
+for (const view of ['about', 'about-text']) {
+  assert.equal(invoke('report', {...systemReport, view:'hidden', systemFormats:{language:'en',clock:'12'}}).returnValue, true);
+  assert.equal(companionIo.snapshot().values['display.clock'], '12');
+  assert.equal(invoke('report', {...systemReport, view}).returnValue, true, view + ' reports its foreground status');
+  assert.equal(invoke('status').state.ui.view, view);
+  assert.equal(companionIo.snapshot().values['display.clock'], '24');
+  assert.equal(invoke('testAlert', {mode:'banner', prayer:0}).returnValue, true);
+  const scheduled = invoke('status').state.test;
+  clockNow = scheduled.time;
+  assert.equal(invoke('fireTest', {id:scheduled.id}).returnValue, true);
+  const delivery = invoke('takeAlert', {id:scheduled.id});
+  assert.equal(delivery.returnValue, true);
+  assert.equal(delivery.alert.returnToPrevious, false, 'dismissal restores ' + view + ' inside Miqat');
+}
 console.log('PASS: legacy calculations, preferences, atomic state, startup, exact prayer scheduling, asynchronous overlap/failure recovery, expired/duplicate/cancelled alerts and media diagnostics.');
 
 assert.equal(A.prefs().mihrabOpacity,85);

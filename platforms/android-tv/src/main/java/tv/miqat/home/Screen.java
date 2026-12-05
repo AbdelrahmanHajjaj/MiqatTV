@@ -29,6 +29,7 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
+import java.util.TimeZone;
 
 /**
  * What every Miqat screen shares: language and digit settings, fonts, design-px placement, the clock format,
@@ -131,7 +132,7 @@ abstract class Screen extends Activity {
 
     /**
      * Language and digits. "locale" is "system" (default: Arabic only when the TV's language is Arabic), "ar" or
-     * "en"; "digits" is empty (Eastern in Arabic, Western in English), "eastern" or "western". Set in Miqat
+     * "en"; "digits" is "auto" (Eastern in Arabic, Western in English), "eastern" or "western". Set in Miqat
      * Settings, or for testing: `adb shell am start -n tv.miqat.home/.MainActivity --es locale ar|en|system`.
      *
      * @return whether a setting changed since the screen was built: by the intent, or while it was away (Miqat
@@ -163,9 +164,7 @@ abstract class Screen extends Activity {
         boolean ar = "system".equals(locale)
             ? "ar".equals(c.getResources().getConfiguration().getLocales().get(0).getLanguage())
             : "ar".equals(locale);
-        String digits = p.getString("digits", "");
-        boolean eastern = digits.isEmpty() ? ar : "eastern".equals(digits);
-        Text t = new Text(ar, eastern);
+        Text t = new Text(ar, tv.miqat.core.DisplayText.INSTANCE.easternDigits(Prefs.digits(c), ar));
         Prefs.City city = Prefs.city(c);
         t.cityName = ar ? city.ar : city.en;
         return t;
@@ -363,8 +362,12 @@ abstract class Screen extends Activity {
 
     /** "Wednesday 21 October 2026" in the screen's language and digits. */
     String gregorian(Date now) {
+        return gregorian(now, Prefs.zone(this));
+    }
+
+    String gregorian(Date now, TimeZone zone) {
         Locale dateLocale = t.ar ? Locale.forLanguageTag("ar-EG-u-nu-latn") : Locale.UK;
-        return t.d(new SimpleDateFormat("EEEE d MMMM yyyy", dateLocale).format(now));
+        return t.d(format(now, "EEEE d MMMM yyyy", dateLocale, zone));
     }
 
     /** "10 Jumada al-Ula 1448 AH". */
@@ -377,13 +380,19 @@ abstract class Screen extends Activity {
      * call {@link #readClockFormat()} first. In 12-hour the marker (ص/م, AM/PM) is drawn at markerScale of the digits; 1 for running text.
      */
     CharSequence time(Date d, float markerScale) {
-        return clock(t, d, h24, markerScale);
+        return clock(t, d, h24, markerScale, Prefs.zone(this));
     }
 
-    static CharSequence clock(Text t, Date d, boolean h24, float markerScale) {
-        if (h24) return t.d(new SimpleDateFormat("HH:mm", Locale.US).format(d));
-        String hm = t.d(new SimpleDateFormat("h:mm", Locale.US).format(d));
-        Calendar c = Calendar.getInstance();
+    static String format(Date date, String pattern, Locale locale, TimeZone zone) {
+        SimpleDateFormat formatter = new SimpleDateFormat(pattern, locale);
+        formatter.setTimeZone(zone);
+        return formatter.format(date);
+    }
+
+    static CharSequence clock(Text t, Date d, boolean h24, float markerScale, TimeZone zone) {
+        if (h24) return t.d(format(d, "HH:mm", Locale.US, zone));
+        String hm = t.d(format(d, "h:mm", Locale.US, zone));
+        Calendar c = Calendar.getInstance(zone);
         c.setTime(d);
         SpannableString s = new SpannableString(hm + " " + t.ampm(c.get(Calendar.AM_PM) == Calendar.AM));
         if (markerScale != 1f) s.setSpan(new RelativeSizeSpan(markerScale), hm.length(), s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

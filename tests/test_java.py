@@ -76,11 +76,12 @@ class JavaChecks(unittest.TestCase):
                             'tv.miqat.companion.PhoneScheduleCheck'], check=True, capture_output=True)
 
     def test_appearance_rotation_policy(self):
+        runtime = core_runtime()
         with tempfile.TemporaryDirectory() as output:
             source = ROOT / "platforms/android-tv/src/main/java/tv/miqat/home"
-            subprocess.run([shutil.which("javac"), "-encoding", "UTF-8", "-d", output,
-                str(source / "Tokens.java"), str(source / "AppearanceCycle.java"), str(ROOT / "tests/AppearanceCycleCheck.java")], check=True, capture_output=True)
-            subprocess.run([shutil.which("java"), "-cp", output, "tv.miqat.home.AppearanceCycleCheck"], check=True, capture_output=True)
+            subprocess.run([shutil.which("javac"), "-encoding", "UTF-8", "-cp", runtime, "-d", output,
+                str(source / "AppearanceCycle.java"), str(ROOT / "tests/AppearanceCycleCheck.java")], check=True, capture_output=True)
+            subprocess.run([shutil.which("java"), "-cp", output + os.pathsep + runtime, "tv.miqat.home.AppearanceCycleCheck"], check=True, capture_output=True)
 
     def test_background_resolution_and_memory_budget(self):
         with tempfile.TemporaryDirectory() as output:
@@ -220,10 +221,11 @@ class JavaChecks(unittest.TestCase):
             # Platform storage/clock/ICU and appearance are stubbed; Prefs, core and astronomy are real.
             sources = {
                 "Context.java": "package android.content; public class Context { public static final int MODE_PRIVATE = 0; public SharedPreferences getSharedPreferences(String name, int mode) { throw new UnsupportedOperationException(); } }",
-                "SharedPreferences.java": "package android.content; public interface SharedPreferences { int getInt(String k, int d); String getString(String k, String d); boolean getBoolean(String k, boolean d); Editor edit(); interface Editor { Editor putInt(String k, int v); Editor putString(String k, String v); Editor putBoolean(String k, boolean v); void apply(); } }",
+                "SharedPreferences.java": "package android.content; public interface SharedPreferences { int getInt(String k, int d); String getString(String k, String d); boolean getBoolean(String k, boolean d); Editor edit(); interface Editor { Editor putInt(String k, int v); Editor putString(String k, String v); Editor putBoolean(String k, boolean v); Editor remove(String k); void apply(); } }",
                 "Log.java": "package android.util; public final class Log { public static int w(String tag, String message, Throwable error) { return 0; } }",
                 "DateFormat.java": "package android.text.format; public class DateFormat { public static boolean is24HourFormat(android.content.Context c) { return true; } }",
-                "IslamicCalendar.java": "package android.icu.util; public class IslamicCalendar extends java.util.GregorianCalendar { public static final int RAMADAN = 8; public enum CalculationType { ISLAMIC_UMALQURA } public void setCalculationType(CalculationType t) {} }",
+                "TimeZone.java": "package android.icu.util; public class TimeZone { public static java.util.TimeZone getTimeZone(String id) { return java.util.TimeZone.getTimeZone(id); } }",
+                "IslamicCalendar.java": "package android.icu.util; public class IslamicCalendar extends java.util.GregorianCalendar { public IslamicCalendar(java.util.TimeZone zone) { super(zone); } public static final int RAMADAN = 8; public enum CalculationType { ISLAMIC_UMALQURA } public void setCalculationType(CalculationType t) {} }",
                 "Appearance.java": "package tv.miqat.home; final class Appearance { static String key(android.content.Context c) { return \"\"; } static boolean reduced(android.content.Context c) { return false; } static int cycleMinutes(android.content.Context c) { return 0; } }",
             }
             for name, source in sources.items():

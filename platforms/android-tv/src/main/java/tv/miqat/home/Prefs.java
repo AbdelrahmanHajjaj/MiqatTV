@@ -8,7 +8,12 @@ import android.util.Log;
 import com.batoulapps.adhan.Coordinates;
 import com.batoulapps.adhan.Madhab;
 
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.TimeZone;
+
 import tv.miqat.core.PrayerRules;
+import tv.miqat.core.UiContract;
 import tv.miqat.core.UiScale;
 
 /**
@@ -17,10 +22,34 @@ import tv.miqat.core.UiScale;
  * Screen#facing()}.
  */
 final class Prefs {
+    static final String DOCK_TIMEOUT = "dock_timeout";
+
+    static int dockTimeout(Context c) {
+        return UiContract.INSTANCE.dockTimeoutSeconds(of(c).getString(DOCK_TIMEOUT, "0"));
+    }
+
     private Prefs() {}
 
     static SharedPreferences of(Context c) {
         return c.getSharedPreferences("miqat", Context.MODE_PRIVATE);
+    }
+
+    static final String PRAYER_ZONE = "prayer_zone";
+
+    static String zoneChoice(Context c) {
+        return PrayerRules.INSTANCE.zoneChoice(of(c).getString(PRAYER_ZONE, "system"));
+    }
+
+    static TimeZone zone(Context c) {
+        TimeZone override = zoneOverride(c);
+        return override == null ? TimeZone.getDefault() : override;
+    }
+
+    static TimeZone zoneOverride(Context c) {
+        String choice = zoneChoice(c);
+        if ("system".equals(choice)) return null;
+        ZoneOffset offset = ZoneOffset.ofTotalSeconds(Integer.parseInt(choice) * 60);
+        return TimeZone.getTimeZone(ZoneId.ofOffset("GMT", offset));
     }
 
     // ---------------------------------------------------------------- location
@@ -89,11 +118,11 @@ final class Prefs {
         City city = CITIES[index];
         SharedPreferences prefs = of(c);
         if (city.id.equals(prefs.getString("city", "cairo"))) return;
-        prefs.edit()
+        SharedPreferences.Editor save = prefs.edit()
                 .putString("city", city.id)
-                .putString("method", city.method.name())
-                .putString("madhab", city.madhab == Madhab.HANAFI ? "hanafi" : "shafi")
-                .apply();
+                .putString("madhab", city.madhab == Madhab.HANAFI ? "hanafi" : "shafi");
+        applyCityMethod(c, save, city.method.name());
+        save.apply();
     }
 
     /**
@@ -136,16 +165,21 @@ final class Prefs {
 
     // ---------------------------------------------------------------- calculation
 
-    static final PrayerMethod[] METHODS = PrayerMethod.values();
-
-    static PrayerMethod method(Context c) {
-        String name = of(c).getString("method", null);
-        if (name != null) for (PrayerMethod m : METHODS) if (m.name().equals(name)) return m;
-        return city(c).method;
+    static String methodChoice(Context c) {
+        return PrayerRules.INSTANCE.methodChoice(of(c).getString("method", null));
     }
 
-    static void setMethod(Context c, PrayerMethod m) {
-        of(c).edit().putString("method", m.name()).apply();
+    static PrayerMethod method(Context c) {
+        return PrayerMethod.valueOf(PrayerRules.INSTANCE.effectiveMethod(of(c).getString("method", null), city(c).method.name()));
+    }
+
+    static void setMethod(Context c, String choice) {
+        of(c).edit().putString("method", PrayerRules.CITY_DEFAULT_METHOD.equals(choice) ? null : PrayerMethod.valueOf(choice).name()).apply();
+    }
+
+    static void applyCityMethod(Context c, SharedPreferences.Editor save, String cityMethod) {
+        if (PrayerRules.CITY_DEFAULT_METHOD.equals(methodChoice(c))) save.remove("method");
+        else save.putString("method", cityMethod);
     }
 
     static Madhab madhab(Context c) {
@@ -172,6 +206,12 @@ final class Prefs {
     }
 
     // ---------------------------------------------------------------- reminders
+
+    static final String SCHEDULED_ALERTS = "scheduled_alerts";
+
+    static boolean scheduledAlerts(Context c) {
+        return of(c).getBoolean(SCHEDULED_ALERTS, true);
+    }
 
     /** Minutes before each prayer to show the reminder; 0 is off. */
     static int remindMinutes(Context c) {
@@ -282,6 +322,12 @@ final class Prefs {
 
     // ---------------------------------------------------------------- display
 
+    static String digits(Context c) {
+        String value = of(c).getString("digits", "auto");
+        if (value.isEmpty() || "auto".equals(value)) return "auto";
+        return "eastern".equals(value) ? "eastern" : "western";
+    }
+
     /** New installations use 12-hour time; explicit system and 24-hour choices remain supported. */
     static String clock(Context c) {
         return of(c).getString("clock", "12");
@@ -349,7 +395,11 @@ final class Prefs {
                 + "|"
                 + cityIndex(c)
                 + "|"
-                + method(c)
+                + p.getString(PRAYER_ZONE, "system")
+                + "|"
+                + zone(c).getID()
+                + "|"
+                + methodChoice(c)
                 + "|"
                 + madhab(c)
                 + "|"
@@ -363,11 +413,15 @@ final class Prefs {
                 + "|"
                 + Appearance.reduced(c)
                 + "|"
+                + scheduledAlerts(c)
+                + "|"
                 + p.getBoolean("hide_system_apps", false)
                 + "|"
                 + p.getString("dock_mode", "hidden")
                 + "|"
                 + p.getString("dock_position", "bottom")
+                + "|"
+                + p.getString(DOCK_TIMEOUT, "0")
                 + "|"
                 + quickLabels(c)
                 + "|"
