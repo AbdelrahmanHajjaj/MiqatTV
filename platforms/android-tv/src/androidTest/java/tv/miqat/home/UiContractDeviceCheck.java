@@ -338,6 +338,7 @@ final class UiContractDeviceCheck {
             waitFocus(paired);
             check("accepted".equals(remote.command("tests.cancel", "").getString("status")), "Phone Stop accepts the paired preview");
             waitFocus(settings);
+            monitor = test.addMonitor(AdhanPreviewActivity.class.getName(), null, false);
             test.getTargetContext().startActivity(new Intent(test.getContext(), UiContractAppFixture.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             waitForeground(test, fixtureComponent, "The fixture interrupts Settings before delivery");
             Activity preview = test.waitForMonitorWithTimeout(monitor, 36_000);
