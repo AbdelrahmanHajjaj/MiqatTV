@@ -81,7 +81,7 @@ const server = http.createServer((req, res) => {
             }
           }
           const state = JSON.parse(localStorage.getItem('fixture') || '{}');
-          if (method === 'status' && sessionStorage.getItem('exercise-input')) {
+          if (method === 'status' && state.input !== null && sessionStorage.getItem('exercise-input')) {
             state.prefs = window.Miqat.prefs({...state.prefs, bootToInput: true, bootInput: state.input || 'HDMI_1'});
             state.input ||= 'HDMI_1';
             state.startup ||= {enabled: false};
@@ -100,7 +100,7 @@ const server = http.createServer((req, res) => {
           if (method === 'launchApp') state.launchedApp = p.id;
           localStorage.setItem('fixture', JSON.stringify(state));
           const reply = {returnValue: true, state, prefs: state.prefs, enabled: state.startup && state.startup.enabled,
-            current: window.Miqat.input(state.input || 'HDMI_1'),
+            current: state.input === null ? null : window.Miqat.input(state.input || 'HDMI_1'),
             inputs: (state.inputInventory || (sessionStorage.getItem('full-input-inventory')
               ? ['HDMI_1', 'HDMI_2', 'HDMI_3', 'HDMI_4', 'DTV', 'ATV', 'AV_1', 'AV_2', 'COMP_1']
               : [...new Set(['HDMI_1', 'HDMI_2', 'HDMI_3', 'DTV', state.input || 'HDMI_1'])])).map(window.Miqat.input)};
@@ -384,6 +384,27 @@ const server = http.createServer((req, res) => {
         await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
         assert.ok((await row.locator('.value').textContent()).includes(number(100)), 'reopening reads the saved bearing');
       }
+      if (uiScale === 100 || uiScale === 110) {
+        await page.evaluate(({lang, uiScale}) => localStorage.setItem('fixture',
+          JSON.stringify({prefs: window.Miqat.prefs({lang, uiScale}), input: null})), {lang, uiScale});
+        await page.reload();
+        await page.locator('.home-quick [data-action=settings]').click();
+        await row.focus();
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('ArrowRight');
+        await assertAngle(5);
+        await scheduledAlert('adhan');
+        await page.waitForFunction(() => window.mediaCalls.some(call => call.tag === 'AUDIO' && call.op === 'play'));
+        const volume = await page.evaluate(() => window.volumeCalls.findLast(call => call.action === 'prepare').id);
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(id => window.volumeCalls.some(call => call.action === 'release' && call.id === id), volume);
+        await page.waitForTimeout(600);
+        assert.equal(await page.locator('#screen > .room-bearing').count(), 1, 'audio cleanup leaves the Room direction editor open without a current input');
+        assert.equal(await page.locator(':focus').getAttribute('data-action'), 'room-confirm');
+        await assertAngle(5);
+        assert.equal(await stored(), -1);
+        assert.equal(await page.locator('#input-video source').count(), 0);
+      }
     }
     for (const lang of ['ar', 'en']) for (const uiScale of scales) {
       await page.evaluate(({lang,uiScale}) => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs({lang,uiScale}),input:'HDMI_1'})), {lang,uiScale});
@@ -491,7 +512,7 @@ const server = http.createServer((req, res) => {
     await page.reload(); await inputRestored();
     if (bearingOnly) {
       assert.deepEqual(errors, []);
-      console.log('PASS: Arabic and English room direction at 80%, 100%, 110% and 150%, with wraparound, cancel, save, focus and Qibla orientation.');
+      console.log('PASS: Arabic and English room direction at 80%, 100%, 110% and 150%, including alert return without a current input.');
       return;
     }
     console.log('PASS: Settings spacing, About version/QR/return focus and appearance bounds in both languages.');

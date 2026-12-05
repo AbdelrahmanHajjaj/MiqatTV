@@ -52,6 +52,8 @@ assert.throws(() => validateApp(appSource.replace("row('device.about', 'about',"
   /Missing UI control: about\./);
 assert.throws(() => validateApp(appSource.replace("if (action === 'offsets')", "if (action === 'unreachable-offsets')")),
   /Missing UI control: offsets\./);
+assert.throws(() => validateApp(appSource.replace("show('room-bearing', 'room-confirm'); return;", 'return;')),
+  /Missing LG UI navigation trigger: room-confirm/);
 assert.throws(() => validateApp(appSource.replace('list.slice(start, start + 6).map(function (item)',
   "list.slice(start, start + 6).filter(function (item) { return item.value !== 'MUSLIM_WORLD_LEAGUE'; }).map(function (item)")),
   /Missing UI choice: prayer\.method=MUSLIM_WORLD_LEAGUE/);

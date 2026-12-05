@@ -1137,7 +1137,7 @@
       mediaTimer = setTimeout(function () {
         if (restoreSerial !== audioSerial || media) { return; }
         if (radioBeforeCall && prefs.radioResume) { radioBeforeCall = false; startRadio(keepView); }
-        else { radioBeforeCall = false; play(input); }
+        else { radioBeforeCall = false; if (input || !keepView) { play(input); } }
       }, 450);
     });
   }
@@ -1451,6 +1451,7 @@
       activate(trigger.action, trigger.value);
     };
     prefs.lang = fixtureLanguage;
+    loaded = true;
     inputs = A.inputIds.map(A.input);
     prefs.bootToInput = true;
     activate('settings');
@@ -1502,8 +1503,14 @@
     captureUiScreen('pairing/request', screen.innerHTML);
     section = 'prayer';
     show('settings');
+    openBoundPage('prayer.facing');
+    captureUiScreen('room-bearing/settings', screen.innerHTML, 'room-confirm', '');
+    activate('room-cancel');
     openBoundPage('prayer.today');
-    captureUiScreen('prayer-day', screen.innerHTML);
+    var roomOpener = captureUiScreen('prayer-day', screen.innerHTML, 'prayer.facing');
+    activate(roomOpener.action, roomOpener.value);
+    captureUiScreen('room-bearing/prayer-day', screen.innerHTML, 'room-confirm', '');
+    activate('room-cancel');
     startAlert({mode: 'adhan', prayer: 0, test: true, prayerTime: new Date()});
     captureUiScreen('adhan', overlay.innerHTML);
     return;

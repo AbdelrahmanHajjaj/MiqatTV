@@ -70,7 +70,7 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
   context.module = {exports: {}};
   vm.runInContext(source, context, {filename: path.join(appDir, 'app.js')});
   const pickerChoices = new Map();
-  context.module.exports(context, documentFixture(), (name, html, triggerId) => {
+  context.module.exports(context, documentFixture(), (name, html, triggerId, triggerValue) => {
     if (name === 'picker') {
       const buttons = renderedButtons(html);
       return {values: buttons.filter(item => item.action === 'choose'), next: buttons.some(item => item.action === 'next')};
@@ -79,10 +79,12 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
       pickerChoices.set(triggerId, html);
       return;
     }
-    const bindings = renderedBindings(html);
+    const buttons = renderedButtons(html);
+    const bindings = buttons.filter(button => button.id);
     screens.push({name, bindings});
     if (!triggerId) return;
-    const trigger = bindings.find(binding => binding.id === triggerId);
+    const trigger = triggerValue === undefined ? bindings.find(binding => binding.id === triggerId) :
+      buttons.find(button => button.action === triggerId && button.value === triggerValue);
     if (!trigger || !trigger.action) throw new Error('Missing LG UI navigation trigger: ' + triggerId);
     return trigger;
   }, language);
