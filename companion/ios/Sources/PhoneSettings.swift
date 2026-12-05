@@ -286,10 +286,19 @@ private struct HomeLayoutSettings: View {
     private func labels(_ id: String) -> [String] { PhoneData.list(id, arabic: preferences.arabic) }
 
     private func layoutChoice(_ control: PhoneChoiceBinding, _ value: Binding<String>, _ names: [String]) -> some View {
-        control.picker(preferences, selection: value) {
-            ForEach(control.choices.indices, id: \.self) { index in
-                Text(names[index]).tag(control.choices[index])
+        VStack(alignment: .leading) {
+            Text(control.title(preferences)).accessibilityHidden(true)
+            ScrollView(.horizontal) {
+                control.picker(preferences, selection: value) {
+                    ForEach(control.choices.indices, id: \.self) { index in
+                        Text(names[index]).tag(control.choices[index])
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityLabel(control.title(preferences))
+                .fixedSize(horizontal: true, vertical: false)
             }
+            .scrollIndicators(.hidden)
         }
     }
 }

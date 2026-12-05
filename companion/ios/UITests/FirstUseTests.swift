@@ -475,19 +475,25 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     private func checkHomeLayout(in app: XCUIApplication, arabic: Bool) {
-        let countdown = app.descendants(matching: .any)["appearance.countdown"].firstMatch
+        let countdown = app.segmentedControls["appearance.countdown"]
         reveal(countdown, in: app)
         XCTAssertEqual(countdown.label, arabic ? "العد التنازلي للصلاة" : "Prayer countdown")
-        tap(countdown)
-        tap(app.buttons[arabic ? "مخفي" : "Hidden"])
-        XCTAssertEqual(countdown.value as? String, arabic ? "مخفي" : "Hidden")
+        let hidden = countdown.buttons[arabic ? "مخفي" : "Hidden"]
+        tap(hidden)
+        XCTAssertTrue(hidden.isSelected)
+        let position = app.segmentedControls["appearance.position"]
+        reveal(position, in: app)
+        XCTAssertTrue(position.buttons[arabic ? "يسار" : "Left"].exists)
+        let information = app.segmentedControls["appearance.prayers"]
+        reveal(information, in: app)
+        XCTAssertTrue(information.buttons[arabic ? "جميع المواقيت" : "All times"].exists)
         tap(app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"])
         XCTAssertFalse(app.descendants(matching: .any)["phone.home.countdown"].firstMatch.exists)
         tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
         let reset = app.buttons["appearance.reset"]
         reveal(reset, in: app)
         tap(reset)
-        XCTAssertEqual(countdown.value as? String, arabic ? "محراب" : "Mihrab")
+        XCTAssertTrue(countdown.buttons[arabic ? "محراب" : "Mihrab"].isSelected)
     }
 
     @MainActor
