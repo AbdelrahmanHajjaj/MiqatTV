@@ -143,6 +143,22 @@ const server = http.createServer((req, res) => {
           }
           if (method === 'takeAlert') { reply.alert = state.pendingAlert; if (state.expiredAlert) { reply.returnValue = false; } }
           if (method === 'launchApp' && window.failAppLaunch) { reply.returnValue = false; reply.errorText = 'App unavailable'; }
+          if (method === 'savePrefs' && window.interruptRoomSave) {
+            window.interruptRoomSave = false;
+            state.pendingAlert = {id: 'room-bearing:banner:' + Date.now(), mode: 'banner', prayer: 0};
+            localStorage.setItem('fixture', JSON.stringify(state));
+            const overlay = document.getElementById('overlay');
+            const afterAlert = new MutationObserver(() => {
+              if (!overlay.querySelector('[data-action=dismiss-alert]')) return;
+              afterAlert.disconnect();
+              this.onservicecallback(JSON.stringify(reply));
+            });
+            afterAlert.observe(overlay, {childList:true});
+            setTimeout(() => document.dispatchEvent(new CustomEvent('webOSRelaunch', {
+              detail:{alertId:state.pendingAlert.id}
+            })), 0);
+            return;
+          }
           setTimeout(() => this.onservicecallback(JSON.stringify(reply)), 5);
         };
       };
@@ -257,10 +273,27 @@ const server = http.createServer((req, res) => {
       await row.click();
       await assertAngle(95);
       await page.keyboard.press('ArrowRight'); await assertAngle(100);
+      if (capture) await page.screenshot({path:path.join(shots,`browser-room-bearing-${lang}-${uiScale}.png`)});
+      await page.evaluate(() => { window.interruptRoomSave = true; });
       await page.locator('[data-action=room-confirm]').click();
+      const dismiss = page.locator('#overlay [data-action=dismiss-alert]');
+      await dismiss.waitFor();
+      await page.waitForFunction(() => document.getElementById('screen').getAttribute('aria-busy') === 'false');
       assert.equal(await stored(), 100);
+      assert.equal(await page.locator('#notice').innerText(), lang === 'ar' ? 'تم الحفظ' : 'Saved');
+      assert.equal(await dismiss.evaluate(el => el === document.activeElement), true, 'The saved bearing leaves focus on the interrupted alert');
+      await page.keyboard.press('Escape');
+      await dismiss.waitFor({state:'detached'});
+      assert.equal(await page.locator('#screen > .settings-page').count(), 1,
+        'Dismiss returns to Prayer settings: ' + (await page.locator('#screen').innerText()).slice(0, 150));
+      await row.waitFor();
       assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'prayer.facing');
       if (uiScale === 100 || uiScale === 110) {
+        await page.evaluate(() => {
+          const state = JSON.parse(localStorage.getItem('fixture'));
+          delete state.pendingAlert;
+          localStorage.setItem('fixture', JSON.stringify(state));
+        });
         await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
         await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
         assert.ok((await row.locator('.value').textContent()).includes(number(100)), 'reopening reads the saved bearing');

@@ -1011,15 +1011,25 @@
       busy = false; screen.setAttribute('aria-busy', 'false');
       if (reply.returnValue) {
         if (saved) { saved(); }
-            prefs = A.prefs(reply.prefs); cacheKey = ''; view = returnView || 'settings'; render(focusAction);
+        prefs = A.prefs(reply.prefs); cacheKey = ''; renderAfterSave(returnView || 'settings', focusAction);
         notify(reply.scheduleResult && !reply.scheduleResult.returnValue ? t('تم الحفظ لكن تعذر جدولة التنبيهات. راجع حالة الخدمة.', 'Saved, but alert scheduling failed. Check service status.') : t('تم الحفظ', 'Saved'));
       }
       else if (reply.conflicts && reply.conflicts.length) {
-        settingsConflict = true; view = 'settings'; render('reload-settings');
+        settingsConflict = true; renderAfterSave('settings', 'reload-settings');
         notify(t('تغيرت الإعدادات على التلفاز. راجع القيم الحالية قبل إعادة التعديل.', 'Settings changed on the TV. Reload current values before editing again.'));
       }
       else { notify(t('لم تُحفظ الإعدادات. حاول مرة أخرى.', 'Settings were not saved. Please try again.'), reply.errorText); }
     });
+  }
+  function renderAfterSave(destination, focusAction) {
+    if (returnContext && overlay.firstChild) {
+      if (!returnContext.external) {
+        returnContext.view = destination;
+        returnContext.focus = focusAction;
+      }
+      return;
+    }
+    view = destination; render(focusAction);
   }
   function play(target, adhanInputMode) {
     if (!target) { show('inputs'); return; }
@@ -1088,7 +1098,7 @@
     }
     if (!context) { show('input'); return; }
     section = context.section; picker = context.picker; page = context.page; country = context.country; view = context.view;
-    render(context.action ? '[data-action="' + context.action + '"][data-value="' + escape(context.value || '') + '"]' : null);
+    render(context.focus || (context.action ? '[data-action="' + context.action + '"][data-value="' + escape(context.value || '') + '"]' : null));
     var list = screen.querySelector('.voice-list') || screen.querySelector('.settings-rows'); if (list) { list.scrollTop = context.scroll; }
     armDock();
   }
