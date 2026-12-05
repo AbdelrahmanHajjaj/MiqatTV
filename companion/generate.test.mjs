@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {test} from 'node:test';
+import {fileURLToPath} from 'node:url';
 import {generate,generatePhone,shortTone} from './generate.mjs';
 import {vectorIcon} from './icons.mjs';
 import {renderAndroidBindings} from '../tools/ui-enforcement-android.mjs';
+import {renderIOSSharedUi} from '../tools/ui-enforcement-ios.mjs';
+import {readIOSSwiftSources, validateIOSRenderedUi} from '../tools/validate-ios-rendered-ui.mjs';
 const data=generate();
 test('phone controls retain independent defaults, real canonical locations/voices and bilingual metadata',()=>{
   const phone=generatePhone();
@@ -11,6 +14,10 @@ test('phone controls retain independent defaults, real canonical locations/voice
   assert.equal(phone.contract.controls.find(c=>c.id==='display.clock').default,'12');
   assert.ok(phone.cities.some(c=>c.id===phone.contract.defaultCity&&Number.isFinite(c.lat)&&Number.isFinite(c.lng)));
   assert.deepEqual(phone.voices,JSON.parse(readFileSync(new URL('../shared/data/voices.json',import.meta.url))));
+  const method=phone.contract.controls.find(c=>c.id==='prayer.method');
+  assert.equal(method.default,'EGYPTIAN');
+  assert.deepEqual(method.choices,['city-default',...JSON.parse(readFileSync(new URL('../shared/data/methods.json',import.meta.url))).map(m=>m.id)]);
+  assert.deepEqual(data.text.cityDefaultMethod,{ar:'حسب المدينة',en:'City default'});
   assert.ok(phone.contract.perPrayer.some(c=>c.suffix==='before'));
   assert.ok(phone.contract.perPrayer.some(c=>c.suffix==='after'));
   assert.ok(phone.backgrounds.includes(phone.contract.controls.find(c=>c.id==='appearance.background').default));
@@ -21,6 +28,14 @@ test('native icons reuse canonical geometry, preserve filled dots and reject act
   assert.match(vectorIcon(icons.back,true),/autoMirrored="true"/);
   assert.match(vectorIcon(icons.more),/fillColor="#FFFFFFFF"/);
   assert.throws(()=>vectorIcon('<script/>'));
+});
+test('both phones place Device health in Support while paired-TV repair stays separate', () => {
+  for (const platform of ['android', 'ios']) {
+    const {contract} = generatePhone(platform);
+    assert.equal(contract.actions.find(({id}) => id === 'device.health')?.section, 'support');
+    assert.equal(contract.actions.some(({id}) => id === 'device.repair'), false);
+  }
+  assert.deepEqual(data.text.phone_device_health, {en: 'Device health', ar: 'حالة الجهاز'});
 });
 test('remote commands reference canonical action controls only',()=>{
   const canonical=JSON.parse(readFileSync(new URL('../shared/data/ui-contract.json',import.meta.url)));
@@ -47,7 +62,35 @@ test('every canonical control has bilingual phone metadata and an explicit actio
 test('profiles preserve real differences without treating missing shortcuts as missing functionality',()=>{
   assert.deepEqual(Object.keys(generate(['lg']).profiles),['lg']);
   assert.deepEqual(generate(['lg']).profiles.lg,data.profiles.lg);
+  const sharedBackgrounds = generate(['lg'], {wireOnly:true}).profiles.lg.find(control => control.id === 'appearance.background');
+  assert.ok(sharedBackgrounds.options.some(option => option.value === sharedBackgrounds.default));
+  assert.ok(sharedBackgrounds.options.every(option => !['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky'].includes(option.value)));
   const item=(profile,id)=>data.profiles[profile].find(x=>x.id===id);
+  assert.equal(item('lg','radio.playback').available,false);
+  assert.equal(item('lg','radio.play').available,true);
+  assert.equal(item('lg','radio.stop').available,true);
+  const androidZone = item('android','prayer.zone');
+  assert.ok(androidZone.available);
+  assert.equal(androidZone.default,'system');
+  assert.deepEqual(androidZone.options,item('lg','prayer.zone').options);
+  assert.deepEqual(androidZone.options.map(o=>o.value),['system',...Array.from({length:105},(_,i)=>String(-720+i*15))]);
+  const alerts=generate(['android'],{wireOnly:true}).profiles.android.find(c=>c.id==='reminders.enabled');
+  assert.equal(alerts.kind,'toggle');
+  assert.equal(alerts.available,true);
+  assert.equal(alerts.default,'true');
+  assert.deepEqual(item('android','display.digits').options.map(x=>x.value),['western','eastern']);
+  assert.deepEqual(generate(['android'],{wireOnly:true}).profiles.android.find(c=>c.id==='display.digits').options,
+    item('android','display.digits').options);
+  const methods=JSON.parse(readFileSync(new URL('../shared/data/methods.json',import.meta.url))).map(method=>method.id);
+  for (const profile of [data,generate(['android'],{wireOnly:true})]) {
+    assert.deepEqual(profile.profiles.android.find(c=>c.id==='prayer.method').options.map(o=>o.value),methods);
+  }
+  const timeout = item('android','display.bar-timeout');
+  assert.equal(timeout.available,true);
+  assert.equal(timeout.default,'0');
+  assert.deepEqual(timeout.options.map(option=>option.value),['0','10','20','30']);
+  assert.equal(timeout.options[0].en,'Manual');
+  assert.equal(item('lg','display.bar-timeout').default,'20');
   assert.equal(item('android','reminders.volume').available,true);
   assert.equal(item('android','reminders.volume').default,'100');
   assert.equal(item('lg','reminders.volume').available,true);
@@ -57,6 +100,15 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.equal(item('lg','adhan.quiet-input').route,'tv-step');
   assert.equal(data.commands.includes('adhan.quiet-input'),false);
   assert.equal(item('lg','appearance.theme').options.some(x=>x.value==='custom'),false);
+  assert.equal(item('lg','appearance.favourites').available,true);
+  assert.equal(item('android','favourites.add').available,true);
+  for (const control of data.profiles.lg.filter(control => control.section === 'favourites')) {
+    assert.equal(control.available,false,control.id + ' belongs to the TV app menu');
+  }
+  assert.deepEqual(item('lg','display.language').options.map(x=>x.value), ['ar','en']);
+  assert.deepEqual(item('lg','display.clock').options.map(x=>x.value), ['12','24']);
+  assert.equal(item('android','display.language').options[0].value, 'system');
+  assert.equal(item('android','display.clock').options[0].value, 'system');
   for (const profile of ['android', 'lg']) {
     for (const id of ['appearance.presets', 'appearance.advanced', 'appearance.apply']) {
       assert.equal(item(profile, id).available, false);
@@ -78,7 +130,7 @@ test('companion copy is bilingual and compact/mihrab positions remain independen
   }
   const manifest=readFileSync(new URL('android/src/main/AndroidManifest.xml',import.meta.url),'utf8');
   assert.match(manifest,/<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/);
-  assert.deepEqual([...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)].map(x=>x[1]),['INTERNET','REQUEST_INSTALL_PACKAGES','CAMERA','ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION','ACCESS_BACKGROUND_LOCATION','POST_NOTIFICATIONS','SCHEDULE_EXACT_ALARM','USE_EXACT_ALARM','RECEIVE_BOOT_COMPLETED','FOREGROUND_SERVICE','FOREGROUND_SERVICE_MEDIA_PLAYBACK','WAKE_LOCK','MODIFY_AUDIO_SETTINGS','USE_FULL_SCREEN_INTENT','VIBRATE'].map(x=>'android.permission.'+x));
+  assert.deepEqual([...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)].map(x=>x[1]),['INTERNET','REQUEST_INSTALL_PACKAGES','UPDATE_PACKAGES_WITHOUT_USER_ACTION','CAMERA','ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION','ACCESS_BACKGROUND_LOCATION','POST_NOTIFICATIONS','SCHEDULE_EXACT_ALARM','USE_EXACT_ALARM','RECEIVE_BOOT_COMPLETED','FOREGROUND_SERVICE','FOREGROUND_SERVICE_MEDIA_PLAYBACK','WAKE_LOCK','MODIFY_AUDIO_SETTINGS','USE_FULL_SCREEN_INTENT','VIBRATE'].map(x=>'android.permission.'+x));
 });
 
 test('iPhone discovers the same declared Android TV setup services as Android', () => {
@@ -147,10 +199,9 @@ test('phone event dates and prayer verse preserve their canonical sources',()=>{
   assert.equal(phone.hijriEvents.find(e=>e.month===9&&e.day===27),undefined);
 });
 
-test('phone test actions are canonical and obsolete motion has no ordinary settings section',()=>{
+test('phone test actions are canonical',()=>{
  const {contract}=generatePhone();
  assert.deepEqual(contract.actions.filter(a=>a.id.startsWith('tests.')).map(a=>a.id),['tests.phone-adhan','tests.phone-notification','tests.cancel']);
- assert.equal(contract.controls.find(c=>c.id==='display.reduce-motion').section,'legacy-display');
  });
 
 test('phone radio uses the canonical station catalog and playback actions',()=>{
@@ -166,7 +217,13 @@ test('phone variants keep real platform differences and the six existing offset 
  const android=generatePhone().contract, ios=generatePhone('ios').contract;
  const has=(contract,id)=>contract.actions.some(action=>action.id===id);
  assert.ok(has(android,'about.check-updates') && !has(ios,'about.check-updates'));
- assert.ok(!has(android,'appearance.reduce-motion') && has(ios,'appearance.reduce-motion'));
+ for (const profile of [android, ios]) {
+   const motion = profile.controls.find(control => control.id === 'display.reduce-motion');
+   assert.equal(motion.semanticId, 'appearance.reduce-motion');
+   assert.equal(motion.section, 'appearance');
+   assert.equal(motion.default, 'false');
+   assert.equal(motion.component, 'toggle');
+ }
  const offsets=android.controls.filter(c=>c.range==='prayer-offset');
  assert.deepEqual(offsets.map(c=>c.id),['call.fajr.offset','prayer.sunrise-offset','call.dhuhr.offset','call.asr.offset','call.maghrib.offset','call.isha.offset']);
  assert.deepEqual(offsets.map(c=>c.semanticId),['offsets.fajr','offsets.sunrise','offsets.dhuhr','offsets.asr','offsets.maghrib','offsets.isha']);
@@ -188,4 +245,63 @@ test('Android adapters must implement new visible controls and inherit only decl
   assert.doesNotMatch(files['DeclaredUiGaps.java'], /bindAboutTools/);
   assert.match(files['DeclaredUiGaps.java'], /final AndroidUiBinding bindDisplayMargin/);
   assert.ok(files['DeclaredUiGaps.java'].includes('control.hidden("os-unsupported", "The system owns the margin.")'));
+});
+
+test('iPhone renderer checks require reachable SwiftUI controls and complete groups', () => {
+  const read = name => JSON.parse(readFileSync(new URL('../shared/data/' + name + '.json', import.meta.url), 'utf8'));
+  const definitions = read('ui-contract'), phone = read('phone-ui-contract');
+  const sources = readIOSSwiftSources(fileURLToPath(new URL('./ios/Sources', import.meta.url)));
+  const settings = sources.get('PhoneSettings.swift');
+  const about = settings.match(/^ {16}PhoneUi\.bindDeviceAbout\(\)\.link.*\r?\n.*\r?\n {16}\}/m)?.[0];
+  assert.ok(about);
+  validateIOSRenderedUi(definitions, phone, sources);
+  const rejects = (replacement, missing) => {
+    const edited = new Map(sources);
+    edited.set('PhoneSettings.swift', replacement);
+    assert.throws(() => validateIOSRenderedUi(definitions, phone, edited), missing);
+  };
+  for (const replacement of [
+    '',
+    '_ = ' + about.trim(),
+    'let discarded = ' + about.trim(),
+    'if (false) {\n' + about + '\n}',
+    '#if false\n' + about + '\n#endif',
+    'Button("Ignored") {\n _ = ' + about.trim() + '\n}',
+    '/* ' + about + ' */',
+    about + '.hidden()',
+  ]) {
+    const edited = settings.replace(about, replacement);
+    assert.ok(edited.includes('PhoneUi.bindDeviceAbout().title(preferences)'));
+    rejects(edited, /Missing iPhone SwiftUI renderers: .*device\.about/);
+  }
+  rejects(settings.replace(about, '') + '\nstruct UnusedAbout: View { var body: some View {\n' +
+    about + '\n} }', /Missing iPhone SwiftUI renderers: .*device\.about/);
+  rejects(settings.replace('presetRail(current: current, ground: ground)', 'EmptyView()'),
+    /Missing iPhone SwiftUI renderers: .*appearance\.presets/);
+  rejects(settings.replace('SharedPhoneAppearanceRow.allCases, id:', 'SharedPhoneAppearanceRow.allCases.dropLast(), id:'),
+    /Missing iPhone SwiftUI renderers: .*appearance\.apply/);
+  rejects(settings.replace('SharedPhoneCustomizeRow.allCases, id:', 'SharedPhoneCustomizeRow.allCases.dropLast(), id:'),
+    /Missing iPhone SwiftUI renderers: .*appearance\.background/);
+  rejects(settings.replace('ForEach(PhoneUi.offsets.indices, id:', 'ForEach(PhoneUi.offsets.indices.prefix(5), id:'),
+    /Missing iPhone SwiftUI renderers: .*offsets\.isha/);
+  rejects(settings.replace('presetRail(current: current, ground: ground)',
+    'if row != .appearancePresets { presetRail(current: current, ground: ground) }'),
+    /Missing iPhone SwiftUI renderers: .*appearance\.presets/);
+  const offsetRow = settings.match(/PhoneUi\.offsets\[index\]\.control\.minute\([^\n]*\r?\n[^\n]*/)[0];
+  rejects(settings.replace(offsetRow, 'if prayer != 5 {\n' + offsetRow + '\n}'),
+    /Missing iPhone SwiftUI renderers: .*offsets\.isha/);
+  rejects(settings.replace(offsetRow, 'switch prayer {\ncase 5: EmptyView()\ndefault:\n' + offsetRow + '\n}'),
+    /Missing iPhone SwiftUI renderers: .*offsets\.isha/);
+  const presets = 'presetRail(current: current, ground: ground)';
+  rejects(settings.replace(presets, 'switch row {\ncase .appearancePresets: EmptyView()\ndefault: ' + presets + '\n}'),
+    /Missing iPhone SwiftUI renderers: .*appearance\.presets/);
+  rejects(settings.replace('case .appearancePresets:\n                        ' + presets,
+    'case .appearancePresets: EmptyView()').replace('case .appearanceApply:', 'case .appearanceApply:\n' + presets),
+    /Missing iPhone SwiftUI renderers: .*appearance\.presets/);
+  const withoutSunrise = {...phone, iosGaps: [...phone.iosGaps,
+    {id: 'offsets.sunrise', state: 'unimplemented', reason: 'Offset omitted in the fixture.'}]};
+  const offsets = renderIOSSharedUi(definitions, withoutSunrise).match(/static var offsets[^\n]+\n([^\n]+)/)?.[1];
+  assert.match(offsets, /\(0, bindOffsetsFajr\(\)\), \(2, bindOffsetsDhuhr\(\)\)/);
+  assert.match(offsets, /\(5, bindOffsetsIsha\(\)\)/);
+  assert.doesNotMatch(offsets, /bindOffsetsSunrise/);
 });

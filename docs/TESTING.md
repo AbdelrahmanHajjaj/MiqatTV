@@ -110,7 +110,8 @@ prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line.
 | `phone-background-prepare`, then `phone-background-verify` | Closed-process periodic location update. | See below. |
 | `widget-small` | Every widget at minimum and larger bounds, both languages and text scales, circle ring refresh. | Exact alarms available; up to 11 minutes. |
 | `public-release` | Release selection, checksums and atomic downloads, without network. | — |
-| `update-install` | Update identity check and Android install confirmation. | Newer same-signed APK at the app cache's `update-fixture.apk`. |
+| `update-install` | Update identity check; Android's install confirmation below API 31. | Newer same-signed APK at the app cache's `update-fixture.apk`. |
+| `update-installed` | On API 31+, after `update-install`, the fixture version is installed. | Wait for the update to finish; watch that no Android confirmation opens. |
 | `lan` | Pinned TLS, approval/revocation, credential recovery, QR decoding, no replay. | — |
 | `camera` | Scanner opens and releases the virtual camera. | — |
 | `guided-tv-cleanup` | Android TV cleanup and app recovery from the phone. | Disposable TV AVD with fixtures. |
@@ -135,7 +136,7 @@ QR decoding is also checked with `node companion/check-qr.cjs <zxing-core.jar>`.
 ### Android TV
 
 Runner: `tv.miqat.home.test/tv.miqat.home.AppearanceCycleDeviceCheck` with
-`-e check prayer|ui|size|size-windows|online|online-network|opacity|call|companion|companion-host`;
+`-e check prayer|ui|size|size-windows|dock-timeout|online|online-network|opacity|call|companion|companion-host`;
 no argument runs the appearance-cycle check. `size` accepts `-e refresh both|focused`.
 `size-windows` needs an isolated API 29+ emulator and changes system settings.
 See [Android TV](ANDROID-TV.md#native-runtime-check).

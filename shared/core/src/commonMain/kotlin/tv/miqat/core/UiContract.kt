@@ -90,6 +90,9 @@ object UiContract {
 
     fun choiceEditor(id: String): String = bind(id, "choice").component
 
+    fun dockTimeoutSeconds(value: String): Int =
+        if (value in control("display.bar-timeout").options) value.toInt() else 0
+
     fun appearanceRows(advanced: Boolean): Array<String> = UiCatalog.controls.filter {
         it.screen == "appearance" || advanced && it.screen == "customize"
     }.map { it.id }.toTypedArray()
