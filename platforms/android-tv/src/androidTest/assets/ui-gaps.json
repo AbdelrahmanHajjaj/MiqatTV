@@ -10,11 +10,6 @@
     "reason": "Native reminder and adhan switches are independent; no master scheduled-alert switch."
   },
   {
-    "id": "radio.playback",
-    "state": "unimplemented",
-    "reason": "Native Radio settings use separate Play and Stop buttons. The existing toggle is available to paired phones."
-  },
-  {
     "id": "display.bar-timeout",
     "state": "unimplemented",
     "reason": "No configurable bar timeout row."
