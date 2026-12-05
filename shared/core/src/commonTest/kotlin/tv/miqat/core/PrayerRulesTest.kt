@@ -6,6 +6,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class PrayerRulesTest {
+    @Test fun cityDefaultTracksTheCityAndExplicitMethodsStayDistinct() {
+        for (saved in listOf(null, "", "unknown", "city-default")) {
+            assertEquals("city-default", PrayerRules.methodChoice(saved))
+            assertEquals("EGYPTIAN", PrayerRules.effectiveMethod(saved, "EGYPTIAN"))
+            assertEquals("UMM_AL_QURA", PrayerRules.effectiveMethod(saved, "UMM_AL_QURA"))
+        }
+        for (method in UiContract.choices("prayer.method").filter { it != "city-default" }) {
+            assertEquals(method, PrayerRules.methodChoice(method))
+            assertEquals(method, PrayerRules.effectiveMethod(method, "UMM_AL_QURA"))
+        }
+    }
+
     @Test fun prayerMinutesAlwaysRoundDown() {
         for ((time, expected) in listOf(30000.0 to 0.0, 59999.0 to 0.0, 60000.0 to 60000.0,
             -1.0 to -60000.0, -30000.0 to -60000.0, -60000.0 to -60000.0)) {

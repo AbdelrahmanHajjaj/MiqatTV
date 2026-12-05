@@ -151,7 +151,10 @@ final class CompanionDeviceCheck {
 
 
             phase(test,"Settings/lifecycle/revocation");
+            check(prefs.edit().putString("city","cairo").remove("method").commit(),"Native City default fixture");
             JSONObject snapshot=client.call("GET","/v1/settings",null,credential).body,base=snapshot.getJSONObject("values");
+            check(base.getString("prayer.method").equals("EGYPTIAN"),"Paired comparison sees the concrete city method");
+            check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("prayer.method","city-default")),credential).status==400,"Android v1 accepts concrete methods only");
             check(base.getString("display.size").equals("100"),"Actual settings read");
             check(base.getString("appearance.mihrab-opacity").equals("85"),"New opacity default is offered");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("appearance.mihrab-opacity","70")),credential).body.getString("status").equals("saved")&&Prefs.of(app).getInt("mihrab_opacity",0)==70,"Opacity persists through actual companion adapter");
@@ -168,10 +171,20 @@ final class CompanionDeviceCheck {
             base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
             check(prefs.edit().putBoolean("quick_labels",true).commit(),"Concurrent unrelated TV edit");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("display.size","120")),credential).body.getString("status").equals("saved"),"Independent patch saves");
-            check(Prefs.quickLabels(app)&&Prefs.prayerOffset(app,2)==3,"Unrelated TV settings preserved");
+            check(Prefs.quickLabels(app)&&Prefs.prayerOffset(app,2)==3&&!prefs.contains("method"),"Unrelated TV settings and City default preserved");
             base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("prayer.location","makkah")),credential).body.getString("status").equals("saved"),"City apply");
             check(Prefs.city(app).id.equals("makkah")&&Prefs.method(app)==PrayerMethod.UMM_AL_QURA&&Prefs.prayerOffset(app,2)==3,"TV owns dependent defaults");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            check(!prefs.contains("method")&&base.getString("prayer.method").equals("UMM_AL_QURA"),"Paired city change preserves City default and projects the new recommendation");
+            check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("prayer.method","UMM_AL_QURA")),credential).body.getString("status").equals("saved")
+                &&"UMM_AL_QURA".equals(prefs.getString("method",null)),"Explicit paired write overrides City default even when the projected value matches");
+            JSONObject overrides=Json.object("prayer.location","makkah").put("prayer.method","KARACHI").put("prayer.asr","hanafi");
+            check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",overrides),credential).body.getString("status").equals("saved")
+                &&Prefs.method(app)==PrayerMethod.KARACHI,"Paired city and method patch honors explicit overrides");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("prayer.location","makkah")),credential).body.getString("status").equals("saved")
+                &&"UMM_AL_QURA".equals(prefs.getString("method",null))&&prefs.getString("madhab","").equals("shafi"),"Existing v1 same-city writes reapply both city defaults");
             check(!CustomAdhan.active(app,false),"Recording test requires a disposable TV profile");
             java.io.File audio=java.io.File.createTempFile("sync-audio-", ".mp3",app.getCacheDir());
             try {

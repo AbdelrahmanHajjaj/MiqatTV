@@ -225,7 +225,8 @@ final class CompanionSettings implements PairingRoutes.Settings {
         SharedPreferences.Editor save=Prefs.of(app).edit();LinkedHashMap<Integer,String> mapping=mappings();boolean keysChanged=false;
         for(Map.Entry<String,String> item:patch.entrySet()) {
             String id=item.getKey(),value=item.getValue();
-            if(strings.containsKey(id))save.putString(strings.get(id),value);
+            if(id.equals("prayer.method") && !changes.has(id))Prefs.applyCityMethod(app,save,value);
+            else if(strings.containsKey(id))save.putString(strings.get(id),value);
             else if(numbers.containsKey(id))save.putInt(numbers.get(id),Integer.parseInt(value));
             else if(toggles.containsKey(id))save.putBoolean(toggles.get(id),Boolean.parseBoolean(value));
             else if(positions(id)!=null)save.putInt(positionKey(id),Arrays.asList(positions(id)).indexOf(value));

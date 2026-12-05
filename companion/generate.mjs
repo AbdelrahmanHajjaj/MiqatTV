@@ -98,7 +98,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     let item;
     if (c.choices === 'cities') { item = cities.find(x => x.id === value); return pair(item.ar + ' · ' + item.countryAr, item.en + ' · ' + item.countryEn); }
     if (['methods','voices','stations'].includes(c.choices)) {
-      if (value === 'city-default') return pair('حسب المدينة','City default');
+      if (value === 'city-default') return label('cityDefaultMethod');
       item = ({methods,voices,stations})[c.choices].find(x => x.id === value);
       return pair(item.ar + (item.whereAr ? ' · ' + item.whereAr : ''), item.en + (item.whereEn ? ' · ' + item.whereEn : ''));
     }
@@ -150,6 +150,8 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
       const onDevice = c.id === 'reminders.pause-media';
       const missing = choiceGaps.find(x=>x.id===c.id)?.values || [];
       let options = c.options.filter(x=>!missing.includes(x.value));
+      // Android v1 clients require a concrete calculation method for the nearby prayer comparison.
+      if (platform === 'android' && c.id === 'prayer.method') options = options.filter(x => x.value !== 'city-default');
       // The phone exposes the two independently persisted positions as separate editors.
       if(c.id==='appearance.position')options=options.filter(x=>!['top','bottom'].includes(x.value));
       let def = defaults[c.id];

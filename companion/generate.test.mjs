@@ -48,6 +48,10 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.deepEqual(Object.keys(generate(['lg']).profiles),['lg']);
   assert.deepEqual(generate(['lg']).profiles.lg,data.profiles.lg);
   const item=(profile,id)=>data.profiles[profile].find(x=>x.id===id);
+  const methods=JSON.parse(readFileSync(new URL('../shared/data/methods.json',import.meta.url))).map(method=>method.id);
+  for (const profile of [data,generate(['android'],{wireOnly:true})]) {
+    assert.deepEqual(profile.profiles.android.find(c=>c.id==='prayer.method').options.map(o=>o.value),methods);
+  }
   assert.equal(item('android','reminders.volume').available,true);
   assert.equal(item('android','reminders.volume').default,'100');
   assert.equal(item('lg','reminders.volume').available,true);

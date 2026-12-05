@@ -10,8 +10,17 @@ class PrayerSelection(val current: Int, val next: Int, val nextTime: Double)
 
 @JsExport
 object PrayerRules {
+    const val CITY_DEFAULT_METHOD = "city-default"
     const val MAX_OFFSET_MINUTES = 30
     const val MAX_HIJRI_OFFSET_DAYS = 2
+
+    fun methodChoice(saved: String?): String =
+        if (saved != null && saved in UiContract.control("prayer.method").options) saved else CITY_DEFAULT_METHOD
+
+    fun effectiveMethod(saved: String?, cityMethod: String): String {
+        val choice = methodChoice(saved)
+        return if (choice == CITY_DEFAULT_METHOD) cityMethod else choice
+    }
 
     fun floorToMinute(epochMilliseconds: Double): Double {
         require(epochMilliseconds.isFinite()) { "Invalid prayer time" }
