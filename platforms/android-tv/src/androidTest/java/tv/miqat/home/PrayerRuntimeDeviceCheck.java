@@ -74,10 +74,9 @@ final class PrayerRuntimeDeviceCheck {
         for (int i = 0; i < cases.length(); i++) {
             JSONObject fixture = cases.getJSONObject(i);
             String zone = fixture.getString("zone");
-            TimeZone.setDefault(TimeZone.getTimeZone(zone));
             Date now = Date.from(Instant.parse(fixture.getString("at")));
             PrayerDay day = new PrayerDay(now, new Coordinates(30.0444, 31.2357), PrayerMethod.EGYPTIAN,
-                Madhab.SHAFI, fixture.getInt("offset"), new int[6]);
+                Madhab.SHAFI, fixture.getInt("offset"), new int[6], TimeZone.getTimeZone(zone));
             JSONArray expected = fixture.getJSONArray("hijri");
             String label = zone + " " + fixture.getString("at") + " offset " + fixture.getInt("offset");
             check(day.hijriYear == expected.getInt(0) && day.hijriMonth == expected.getInt(1)

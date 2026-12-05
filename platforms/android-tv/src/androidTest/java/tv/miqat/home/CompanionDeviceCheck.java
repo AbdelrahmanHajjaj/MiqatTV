@@ -164,6 +164,11 @@ final class CompanionDeviceCheck {
             check(base.getString("prayer.method").equals("EGYPTIAN"),"Paired comparison sees the concrete city method");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("prayer.method","city-default")),credential).status==400,"Android v1 accepts concrete methods only");
             check(base.getString("display.size").equals("100"),"Actual settings read");
+            check(base.getString("prayer.zone").equals(Prefs.zoneChoice(app)),"Paired time zone matches the native choice");
+            check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("prayer.zone","345")),credential).body.getString("status").equals("saved")
+                &&Prefs.zone(app).getRawOffset()==345*60000,"Paired quarter-hour offset reaches the native prayer clock");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            check(base.getString("prayer.zone").equals("345")&&client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("prayer.zone","346")),credential).status==400,"Paired zone rejects non-catalog offsets");
             check(base.getString("appearance.mihrab-opacity").equals("85"),"New opacity default is offered");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("appearance.mihrab-opacity","70")),credential).body.getString("status").equals("saved")&&Prefs.of(app).getInt("mihrab_opacity",0)==70,"Opacity persists through actual companion adapter");
             base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");

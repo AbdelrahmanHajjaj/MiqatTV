@@ -8,6 +8,10 @@ import android.util.Log;
 import com.batoulapps.adhan.Coordinates;
 import com.batoulapps.adhan.Madhab;
 
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.TimeZone;
+
 import tv.miqat.core.PrayerRules;
 import tv.miqat.core.UiScale;
 
@@ -21,6 +25,24 @@ final class Prefs {
 
     static SharedPreferences of(Context c) {
         return c.getSharedPreferences("miqat", Context.MODE_PRIVATE);
+    }
+
+    static final String PRAYER_ZONE = "prayer_zone";
+
+    static String zoneChoice(Context c) {
+        return PrayerRules.INSTANCE.zoneChoice(of(c).getString(PRAYER_ZONE, "system"));
+    }
+
+    static TimeZone zone(Context c) {
+        TimeZone override = zoneOverride(c);
+        return override == null ? TimeZone.getDefault() : override;
+    }
+
+    static TimeZone zoneOverride(Context c) {
+        String choice = zoneChoice(c);
+        if ("system".equals(choice)) return null;
+        ZoneOffset offset = ZoneOffset.ofTotalSeconds(Integer.parseInt(choice) * 60);
+        return TimeZone.getTimeZone(ZoneId.ofOffset("GMT", offset));
     }
 
     // ---------------------------------------------------------------- location
@@ -365,6 +387,10 @@ final class Prefs {
                 + clock24(c)
                 + "|"
                 + cityIndex(c)
+                + "|"
+                + p.getString(PRAYER_ZONE, "system")
+                + "|"
+                + zone(c).getID()
                 + "|"
                 + methodChoice(c)
                 + "|"
