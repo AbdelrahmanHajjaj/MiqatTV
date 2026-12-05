@@ -26,13 +26,15 @@ struct PhoneUiDefinition {
 struct PhoneActionBinding {
     let definition: PhoneUiDefinition
     private let identifier: String?
+    private let label: String?
 
-    init(_ definition: PhoneUiDefinition, identifier: String? = nil) {
+    init(_ definition: PhoneUiDefinition, identifier: String? = nil, label: String? = nil) {
         self.definition = definition
         self.identifier = identifier
+        self.label = label
     }
 
-    func title(_ preferences: PhonePreferences) -> String { definition.title(preferences) }
+    func title(_ preferences: PhonePreferences) -> String { preferences.text(label ?? definition.label) }
 
     func button(_ preferences: PhonePreferences, action: @escaping () -> Void) -> some View {
         Button(title(preferences), action: action).accessibilityIdentifier(identifier ?? definition.id)
@@ -75,8 +77,9 @@ struct PhoneChoiceBinding {
         identify(Picker(title(preferences), selection: selection) { options() })
     }
 
-    func identify<Content: View>(_ content: Content) -> some View {
-        content.accessibilityIdentifier(identifier ?? definition.id)
+    func identify<Content: View>(_ content: Content, option: String? = nil) -> some View {
+        let base = identifier ?? definition.id
+        return content.accessibilityIdentifier(option.map { "\(base).\($0)" } ?? base)
     }
 }
 
@@ -182,6 +185,9 @@ enum PhoneUi: SharedPhoneUiContract {
         PhoneToggleBinding(definition: SharedPhoneUiDefinition.appearanceReduceMotion, value: \.reduceMotion)
     }
 
+    static func bindDeviceHealth() -> PhoneActionBinding {
+        PhoneActionBinding(SharedPhoneUiDefinition.deviceHealth, label: "phone_device_health")
+    }
     static func bindDeviceAbout() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.deviceAbout) }
     static func bindAboutChangelog() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.aboutChangelog) }
     static func bindAboutCredits() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.aboutCredits) }
@@ -194,6 +200,4 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindOffsetsMaghrib() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.offsetsMaghrib) }
     static func bindOffsetsIsha() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.offsetsIsha) }
 
-    static let offsets = [bindOffsetsFajr(), bindOffsetsSunrise(), bindOffsetsDhuhr(),
-                          bindOffsetsAsr(), bindOffsetsMaghrib(), bindOffsetsIsha()]
 }

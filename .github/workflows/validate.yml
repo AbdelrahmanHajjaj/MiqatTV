@@ -281,8 +281,8 @@ jobs:
           node companion/android-shared/check.mjs
           ./gradlew -p companion/core check jvmJar --no-daemon
           ./gradlew :companion:assembleDebug :companion:lintDebug :companion:assembleDebugAndroidTest :companion:assembleRelease :companion:lintRelease :installer-runtime:lintDebug --no-daemon
-          python3 tools/check_apk_media.py companion/android/build/outputs/apk/debug/companion-debug.apk
-          python3 tools/check_apk_media.py companion/android/build/outputs/apk/release/companion-release-unsigned.apk
+          python3 tools/check_apk_media.py --phone "$ANDROID_HOME/build-tools/35.0.0" companion/android/build/outputs/apk/debug/companion-debug.apk
+          python3 tools/check_apk_media.py --phone "$ANDROID_HOME/build-tools/35.0.0" companion/android/build/outputs/apk/release/companion-release-unsigned.apk
       - name: Collect the selected Miqat Phone APK
         id: package
         if: inputs.channel != ''

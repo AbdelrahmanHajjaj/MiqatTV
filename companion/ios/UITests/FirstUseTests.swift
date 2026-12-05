@@ -8,10 +8,12 @@ final class FirstUseTests: XCTestCase {
         tap(app.buttons["Get started"])
         XCTAssertTrue(app.staticTexts["Location access is off. Allow it in app settings or choose your city."]
             .waitForExistence(timeout: 10))
+        cityDefault(in: app, label: "City default", select: true)
         tap(app.descendants(matching: .any)["miqat.location.city"].firstMatch)
 
         search("London", in: app)
         tap(app.buttons["London"])
+        cityDefault(in: app, label: "City default", select: false)
         tap(app.buttons["miqat.location.confirm"])
         let continueSetup = app.buttons["Continue"]
         XCTAssertTrue(continueSetup.isEnabled)
@@ -26,6 +28,7 @@ final class FirstUseTests: XCTestCase {
         app.terminate()
         app.launch()
         tap(app.buttons["Finish setting up Miqat"])
+        cityDefault(in: app, label: "City default", select: false)
         reveal(alerts, in: app)
         XCTAssertEqual(alerts.value as? String, "0")
         tap(continueSetup)
@@ -80,6 +83,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertGreaterThan(pair.frame.midX, setupTV.frame.midX)
 
         tap(settings)
+        checkDeviceHealth(in: app, arabic: true, located: false, alerts: false, permission: "لم يُطلب الإذن")
         tap(app.buttons["تنبيهات الصلاة"])
         let alerts = scheduledAlerts(in: app, arabic: true)
         XCTAssertEqual(alerts.value as? String, "0")
@@ -91,6 +95,7 @@ final class FirstUseTests: XCTestCase {
         let confirm = app.buttons["miqat.location.confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
 
+        cityDefault(in: app, label: "حسب المدينة", select: true)
         let custom = app.buttons["إحداثيات مخصّصة"]
         let latitude = app.textFields["خط العرض"]
         let longitude = app.textFields["خط الطول"]
@@ -106,6 +111,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertEqual(longitude.value as? String, "٣١٫٢٤٠١")
         XCTAssertTrue(apply.isEnabled)
         tap(apply)
+        cityDefault(in: app, label: "حسب المدينة", select: false)
         tap(confirm)
         tap(custom)
         XCTAssertTrue(latitude.waitForExistence(timeout: 10))
@@ -121,7 +127,7 @@ final class FirstUseTests: XCTestCase {
         let latitude = app.textFields["Latitude"]
         let longitude = app.textFields["Longitude"]
         let apply = app.buttons["Apply"]
-        let zonePicker = app.descendants(matching: .any)["miqat.location.timezone"].firstMatch
+        let zonePicker = app.buttons["miqat.location.timezone"]
         let savedZone = app.descendants(matching: .any)["miqat.location.saved-timezone"].firstMatch
 
         tap(custom)
@@ -149,8 +155,8 @@ final class FirstUseTests: XCTestCase {
         tap(zonePicker)
         search("Africa/Cairo", in: app)
         tap(app.buttons["Africa/Cairo"])
-        let cairoSelected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Africa/Cairo"),
-                                                     object: zonePicker)
+        let cairoSelected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@ OR label CONTAINS %@",
+            "Africa/Cairo", "Africa/Cairo"), object: zonePicker)
         XCTAssertEqual(XCTWaiter.wait(for: [cairoSelected], timeout: 10), .completed)
         XCTAssertEqual(latitude.value as? String, "30.0501")
         XCTAssertEqual(longitude.value as? String, "31.2401")
@@ -356,6 +362,19 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
+    private func cityDefault(in app: XCUIApplication, label: String, select: Bool) {
+        let picker = app.buttons["prayer.method"]
+        reveal(picker, in: app)
+        if select {
+            tap(picker)
+            tap(app.buttons[label])
+        }
+        XCTAssertEqual(picker.value as? String, label)
+        let city = app.descendants(matching: .any)["miqat.location.city"].firstMatch
+        for _ in 0..<6 where !city.isHittable { app.swipeDown() }
+    }
+
+    @MainActor
     private func search(_ text: String, in app: XCUIApplication) {
         let field = app.searchFields.firstMatch
         if !field.isHittable { app.swipeDown() }
@@ -395,6 +414,7 @@ final class FirstUseTests: XCTestCase {
         app.launch()
         tap(app.tabBars.buttons["Settings"])
         XCTAssertFalse(app.buttons["Prayer time offsets"].exists)
+        checkDeviceHealth(in: app, located: true, alerts: allow, permission: allow ? "Allowed" : "Blocked")
         tap(app.buttons["Prayer alerts"])
         let alerts = app.switches["Scheduled alerts"]
         XCTAssertTrue(alerts.waitForExistence(timeout: 10))
@@ -439,8 +459,14 @@ final class FirstUseTests: XCTestCase {
         let before = app.descendants(matching: .any)["reminders.before"].firstMatch
         revealAlertRow(before, in: app)
         tap(before)
-        let fifteen = app.buttons[arabic ? "١٥ د" : "15 min"]
-        tap(fifteen)
+        let fifteen = arabic ? "١٥ د" : "15 min"
+        tap(app.buttons[fifteen])
+        let row = arabic ? "التنبيه قبل الصلاة" : "Remind me before prayer"
+        let selection = NSPredicate(format: "value == %@ OR (label BEGINSWITH %@ AND label ENDSWITH %@)",
+                                    fifteen, row, fifteen)
+        let selected = XCTNSPredicateExpectation(predicate: selection, object: before)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed,
+                       "Expected \(fifteen) on \(row), found label '\(before.label)' and value '\(String(describing: before.value))'")
         let spoken = app.switches["reminders.spoken"]
         let masterAdhan = app.switches["reminders.adhan"]
         let announce = app.switches["reminders.announce"]
@@ -490,6 +516,40 @@ final class FirstUseTests: XCTestCase {
         let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", on ? "1" : "0"),
                                                 object: control)
         XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 5), .completed)
+    }
+
+    @MainActor
+    private func checkDeviceHealth(in app: XCUIApplication, arabic: Bool = false,
+                                   located: Bool, alerts: Bool, permission: String) {
+        let entry = app.buttons["device.health"]
+        reveal(entry, in: app)
+        tap(entry)
+        let page = app.navigationBars[arabic ? "حالة الجهاز" : "Device health"]
+        XCTAssertTrue(page.waitForExistence(timeout: 10))
+        let location = app.descendants(matching: .any)["phone.health.location"].firstMatch
+        XCTAssertTrue(location.waitForExistence(timeout: 10))
+        XCTAssertEqual(location.label, arabic ? "موقع حساب الصلاة" : "Prayer location")
+        let locationValue = located ? (arabic ? "مؤكّد" : "Confirmed") : (arabic ? "غير مؤكّد" : "Unconfirmed")
+        XCTAssertEqual(location.value as? String, locationValue)
+        let master = app.descendants(matching: .any)["phone.health.alerts"].firstMatch
+        XCTAssertEqual(master.label, arabic ? "التنبيهات المجدولة" : "Scheduled alerts")
+        let alertValue = alerts ? (arabic ? "تشغيل" : "On") : (arabic ? "إيقاف" : "Off")
+        XCTAssertEqual(master.value as? String, alertValue)
+        let delivery = app.descendants(matching: .any)["phone.health.notifications"].firstMatch
+        XCTAssertTrue(delivery.waitForExistence(timeout: 10))
+        let status = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", permission), object: delivery)
+        XCTAssertEqual(XCTWaiter.wait(for: [status], timeout: 10), .completed)
+        if permission == "Blocked" {
+            XCTAssertTrue(app.buttons["phone.health.app-settings"].waitForExistence(timeout: 10))
+        }
+        if !located {
+            XCTAssertTrue(app.buttons["الموقع والحساب"].exists)
+            XCTAssertTrue(app.buttons["السماح بالإشعارات"].exists)
+        }
+        tap(page.buttons.firstMatch)
+        XCTAssertTrue(app.navigationBars[arabic ? "الإعدادات" : "Settings"].waitForExistence(timeout: 10))
+        let alertEntry = app.buttons[arabic ? "تنبيهات الصلاة" : "Prayer alerts"]
+        if !alertEntry.isHittable { app.swipeDown() }
     }
 
     @MainActor

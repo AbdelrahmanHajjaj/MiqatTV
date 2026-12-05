@@ -3,13 +3,36 @@
 
 ## Unreleased
 
-- Android phone and iPhone can close the Adhan screen after the Adhan or after 1, 5 or 10 minutes.
+- On Android 12 and later, updates from About on Miqat Phone and Android TV install without Android’s confirmation screen.
+- On Android TV, Arabic Changelog and Credits paragraphs read from right to left.
 - Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
 - LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.
+- LG adds eight Background choices, including the theme’s own artwork and Daylight, which follows the TV’s clock.
 - Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.
 - iPhone About adds Changelog and Credits pages.
 - Credits in About are grouped into sections such as Fonts and Libraries, each a list, on every Miqat app; changelog releases are headed in bold on Android.
+- Start or stop the selected station with the Radio switch in Android TV settings.
+- On LG webOS, open TV network settings from Miqat’s new Network section.
+- On Android phones, turn on Reduce motion in Appearance & display to limit animations in Miqat.
+- Check for a newer stable version from About on LG. Install updates through Miqat Phone.
+- Device health in Settings shows whether your prayer location is confirmed, plus alert status and notification permissions.
+- On Android TV, choose City default under Calculation method to follow the recommendation for your selected city.
+- LG Appearance adds ambient lighting and can rotate the Home theme and background every 15 or 30 minutes.
+- LG adds App focus lighting on Home and a Reduce motion switch for the lighting transition.
+- On Android and iPhone, choose City default under Calculation method to use the method recommended for your city.
+- On Android TV, choose Automatic under Digits to use Eastern Arabic digits in Arabic and Western digits in English.
+- Language and Clock on LG can follow the TV's settings. The clock uses 12-hour time when the TV and browser provide no hour format.
+- On Android TV, turn off Scheduled alerts to pause reminders, spoken announcements and the Adhan. Turn it back on to resume with your saved settings.
+- On Android TV, open Home directly from Home & appearance.
+- Set the room direction on LG webOS to see where the Qibla is when you face the TV.
+- LG Radio settings add a switch to start or stop the selected station. If the stream ends or fails, the switch turns off and Settings stays open.
+- Android TV can use the TV’s time zone or a fixed UTC offset for prayer times, dates and reminders.
+- On Android TV, the online prayer-time comparison fits larger Interface sizes and scrolls with the remote.
+- On LG webOS, hold OK in All apps to arrange your favourites. In Appearance, choose one or two rows of favourites on Home.
+- On Android TV, the prayer bar can close after 10, 20 or 30 seconds without a remote key press. Manual closing remains the default.
+- On Android TV, choose a prayer to preview its reminder banner, card, spoken reminders or Adhan. You can also schedule a test for 30 seconds later and cancel it. Stop on a paired phone ends only the Adhan preview started from the phone. A scheduled Adhan closes any active Adhan preview.
 - Android and iPhone prayer alerts add a default reminder time, optional spoken notices, and Adhan switches for all prayers or each prayer.
+- Android phone and iPhone can close the Adhan screen after the Adhan or after 1, 5 or 10 minutes.
 
 ## v0.7.21
 
