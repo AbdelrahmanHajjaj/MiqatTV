@@ -171,7 +171,8 @@ final class WidgetRenderer {
                 (ar ? "ميقات" : "Miqat") + (options.date ? " · " + date.format(new Date(now)) : "");
         boolean compact = height < 180 && !layout.equals("day");
         if (compact) view.setViewPadding(R.id.widget_content, dp(8), dp(6), dp(8), dp(6));
-        if (outlineHighlight) view.setImageViewResource(R.id.widget_next_highlight, R.drawable.widget_highlight_outline);
+        view.setImageViewResource(R.id.widget_next_highlight,
+                outlineHighlight ? R.drawable.widget_highlight_outline : R.drawable.widget_highlight);
         view.setInt(R.id.widget_next_highlight, "setColorFilter", accent);
         view.setViewVisibility(R.id.widget_next_highlight, layout.equals("next") ? View.GONE : View.VISIBLE);
         if (options.hijri) {

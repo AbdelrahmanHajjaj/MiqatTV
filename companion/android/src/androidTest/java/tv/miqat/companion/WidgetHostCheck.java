@@ -531,7 +531,28 @@ final class WidgetHostCheck {
                     PhoneUiCheck.check(options.opacity == opacity, "Contrast changed the saved widget opacity");
                 }
             }
+            options.scene = "plain";
+            float scale = Math.max(1f, a.getResources().getConfiguration().fontScale);
+            int width = Math.round(240 * scale), height = Math.round(80 + 220 * scale);
+            View day = WidgetRenderer.create(a, options, width, height, now).apply(a, new FrameLayout(a));
+            ImageView highlight = day.findViewById(R.id.widget_next_highlight);
+            PhoneUiCheck.check(highlight.getVisibility() == View.VISIBLE && highlightCenterAlpha(highlight) == 0,
+                    "Narrow day widget must outline the next prayer in the Custom palette");
+            options.theme = "mihrab";
+            WidgetRenderer.create(a, options, width, height, now).reapply(a, day);
+            PhoneUiCheck.check(highlight == day.findViewById(R.id.widget_next_highlight)
+                            && highlight.getVisibility() == View.VISIBLE && highlightCenterAlpha(highlight) > 0,
+                    "Reapplying a built-in palette must restore the existing next-prayer highlight fill");
         } finally { settings.save(a); }
+    }
+
+    private static int highlightCenterAlpha(ImageView highlight) {
+        android.graphics.Bitmap pixels = android.graphics.Bitmap.createBitmap(80, 80, android.graphics.Bitmap.Config.ARGB_8888);
+        try {
+            highlight.layout(0, 0, 80, 80);
+            highlight.draw(new android.graphics.Canvas(pixels));
+            return android.graphics.Color.alpha(pixels.getPixel(40, 40));
+        } finally { pixels.recycle(); }
     }
 
     private static android.graphics.Bitmap stripDatesAndHeight(MainActivity a, boolean capture) throws Exception {
