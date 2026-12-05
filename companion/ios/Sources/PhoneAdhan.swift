@@ -19,6 +19,14 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
     var onPlayback: (() -> Void)?
     private static let logger = Logger(subsystem: "tv.miqat.ios", category: "adhan")
 
+    nonisolated static var mutedTestFixtureEnabled: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("--miqat-local-test-fixture")
+        #else
+        false
+        #endif
+    }
+
     func play(url: URL, name: String, selection: AdhanSelection, prayer: Int? = nil,
               mediaTitle: String? = nil, artwork: MPMediaItemArtwork? = nil, test: Bool = false,
               maxSeconds: Int = 0) -> Bool {
@@ -36,12 +44,10 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
             cutoff = Double(PhonePrayerRules.shared.cutoffMillis(recordingMillis: Int32(next.duration * 1000),
                 percent: Int32(selection.length), legacySeconds: 0)) / 1000
             if maxSeconds > 0 { cutoff = min(cutoff, Double(maxSeconds)) }
-            #if DEBUG
-            if test && ProcessInfo.processInfo.arguments.contains("--miqat-local-test-fixture") {
+            if test && Self.mutedTestFixtureEnabled {
                 next.volume = 0
                 if prayer != nil { cutoff = min(cutoff, 2) }
             }
-            #endif
             player = next
             guard next.play() else { stop(); return false }
             self.name = name

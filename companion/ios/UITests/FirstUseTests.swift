@@ -424,9 +424,12 @@ final class FirstUseTests: XCTestCase {
             let background = app.buttons["tests.background"]
             let countdown = app.staticTexts["phone.test.countdown"]
             reveal(background, in: app)
-            tap(background)
+            let started = ProcessInfo.processInfo.systemUptime
+            background.tap()
             XCTAssertTrue(countdown.waitForExistence(timeout: 8))
             XCTAssertTrue(background.waitForExistence(timeout: 45))
+            XCTAssertGreaterThanOrEqual(ProcessInfo.processInfo.systemUptime - started, 29,
+                                       "The first test expired early")
             XCTAssertTrue(app.buttons["tests.adhan-short"].exists)
             XCTAssertFalse(countdown.exists)
             reveal(background, in: app)

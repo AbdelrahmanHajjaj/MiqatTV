@@ -192,12 +192,14 @@ final class PhoneApplicationDelegate: NSObject, UIApplicationDelegate, UNUserNot
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions {
+        let mutedTest = notification.request.identifier == AdhanNotification.testID && PhoneAdhan.mutedTestFixtureEnabled
+        let fallback: UNNotificationPresentationOptions = mutedTest ? [.banner, .list] : [.banner, .list, .sound]
         guard let request = AdhanNotification(notification.request),
               await center.notificationSettings().soundSetting == .enabled else {
-            return [.banner, .list, .sound]
+            return fallback
         }
         let played = await MainActor.run { self.presentAdhan?(request, false) ?? false }
-        return played ? [.banner, .list] : [.banner, .list, .sound]
+        return played ? [.banner, .list] : fallback
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
