@@ -17,12 +17,13 @@ precondition(restored.contrast(for: nil, artwork: false)?.minimumHighlightOpacit
 precondition(restored.contrast(for: "sand", artwork: true) == nil)
 snapshot.palettes?.append(.init(id: "mihrab", name: "Mihrab", colors: snapshot.colors))
 precondition(snapshot.contrast(for: nil, artwork: true) == nil)
-var historicalPreset = snapshot
+let auroraColors = ["lapis-900": "#333355", "gold-400": "#AABBEE"]
+var historicalPreset = WidgetSnapshot(days: snapshot.days, names: snapshot.names, arabic: snapshot.arabic,
+    eastern: snapshot.eastern, clock: snapshot.clock, timezone: snapshot.timezone, colors: auroraColors)
 historicalPreset.palettes = [
     .init(id: "mihrab", name: "Mihrab", colors: ["lapis-900": "#112233", "gold-400": "#778899", "disabled-text": "#333333"]),
-    .init(id: "aurora", name: "Aurora", colors: ["lapis-900": "#333355", "gold-400": "#AABBEE"])
+    .init(id: "aurora", name: "Aurora", colors: auroraColors)
 ]
-historicalPreset.colors = ["lapis-900": "#333355", "gold-400": "#AABBEE"]
 let restoredPreset = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(historicalPreset))
 precondition(restoredPreset.contrast(for: nil, artwork: true) == nil)
 precondition(restoredPreset.contrast(for: "app", artwork: false) == nil)
