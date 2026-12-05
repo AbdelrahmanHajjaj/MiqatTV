@@ -562,7 +562,9 @@ final class PhoneUi {
             return android.text.TextUtils.join(" · ", names);
         }
         if (id.endsWith(".voice")) return data.voiceName(value, a.ar);
-        String source = id.startsWith("call.") ? "reminders.voice" : id;
+        String source = id.startsWith("call.") ? "reminders.voice" :
+                id.equals("appearance.position") && (value.equals("top") || value.equals("bottom"))
+                        ? "appearance.compact-position" : id;
         try {
             String label = a.catalog.value("android", source, value, a.ar);
             return id.equals("display.digits") ? label : digits(label);

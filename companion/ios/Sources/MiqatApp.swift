@@ -1,6 +1,7 @@
 import AVFoundation
 import Combine
 import CoreLocation
+import MiqatKit
 import SwiftUI
 import UserNotifications
 
@@ -241,6 +242,9 @@ struct PrayerHome: View {
             let next = day.next(at: context.date)
             let nextDate = next.map { Date(timeIntervalSince1970: $0.nextTime / 1000) }
             let tomorrow = nextDate.map { PrayerSchedule.civilCalendar(preferences).startOfDay(for: $0) > day.start } ?? false
+            let layout = preferences.homeLayout
+            let visible = layout.prayerRows(current: next?.current ?? -1, next: next?.next ?? -1)
+            let rows = (0..<visible.size).map { Int(visible.get(index: $0)) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     if let resumeSetup, !preferences.setupFinished {
@@ -282,31 +286,22 @@ struct PrayerHome: View {
                             }
                         }
                     }
-                    if let next, let nextDate, preferences.prayerNames().indices.contains(Int(next.next)) {
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(preferences.text("phone_next") + (tomorrow ? " · " + preferences.text("phone_tomorrow") : ""))
-                                    .font(.subheadline)
-                                Text(preferences.prayerNames()[Int(next.next)]).font(.title2.bold())
-                                    .foregroundStyle(accent)
-                                Text(preferences.time(nextDate))
-                            }
-                            Spacer()
-                            let seconds = max(0, Int(ceil(nextDate.timeIntervalSince(context.date))))
-                            Text(preferences.displayDigits(String(format: "%d:%02d:%02d",
-                                 seconds / 3600, seconds / 60 % 60, seconds % 60)))
-                                .font(.title2.monospacedDigit())
-                                .foregroundStyle(accent)
-                        }
-                        .padding()
-                        .background(PhoneAppearance.color("lapis-800", preferences: preferences), in: .rect(cornerRadius: 16))
+                    if !layout.afterPrayers {
+                        countdown(layout, next: next, date: nextDate, now: context.date, tomorrow: tomorrow)
                     }
-                    if let times = day.today {
-                        PrayerTimesList(preferences: preferences, times: times,
-                                        next: tomorrow ? nil : next.map { Int($0.next) },
-                                        edit: preview ? nil : { editingPrayer = $0 })
-                    } else {
-                        Text(preferences.text("phone_unavailable")).foregroundStyle(.secondary)
+                    if !rows.isEmpty {
+                        if let times = day.today {
+                            let useNextDate = tomorrow && rows.count < times.count && next?.current != next?.next
+                            PrayerTimesList(preferences: preferences, times: times,
+                                            next: !tomorrow || useNextDate ? next.map { Int($0.next) } : nil,
+                                            edit: preview ? nil : { editingPrayer = $0 },
+                                            indices: rows, nextStamp: useNextDate ? nextDate : nil)
+                        } else {
+                            Text(preferences.text("phone_unavailable")).foregroundStyle(.secondary)
+                        }
+                    }
+                    if layout.afterPrayers {
+                        countdown(layout, next: next, date: nextDate, now: context.date, tomorrow: tomorrow)
                     }
                     if !preview && preferences.locationConfirmed {
                         if notifications.permissionMissing && (preferences.alertsEnabled || preferences.fastingAlerts.enabled) {
@@ -379,6 +374,46 @@ struct PrayerHome: View {
         }
     }
 
+    @ViewBuilder
+    private func countdown(_ layout: PhoneHomeLayout, next: PrayerSelection?, date: Date?, now: Date, tomorrow: Bool) -> some View {
+        if layout.showsCountdown, let next, let date, preferences.prayerNames().indices.contains(Int(next.next)) {
+            let physicalSide = layout.side(rightToLeft: preferences.arabic)
+            let side = preferences.arabic ? -physicalSide : physicalSide
+            let surface = PhoneAppearance.color("lapis-800", preferences: preferences)
+            HStack {
+                if side > 0 { Spacer(minLength: 24).frame(maxWidth: 42) }
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(preferences.text("phone_next") + (tomorrow ? " · " + preferences.text("phone_tomorrow") : ""))
+                            .font(.subheadline)
+                        Text(preferences.prayerNames()[Int(next.next)]).font(.title2.bold()).foregroundStyle(accent)
+                        Text(preferences.time(date))
+                    }
+                    Spacer()
+                    let seconds = max(0, Int(ceil(date.timeIntervalSince(now))))
+                    Text(preferences.displayDigits(String(format: "%d:%02d:%02d",
+                        seconds / 3600, seconds / 60 % 60, seconds % 60)))
+                        .font(.title2.monospacedDigit())
+                        .foregroundStyle(accent)
+                }
+                .padding()
+                .padding(.top, layout.showsMihrab ? 22 : 0)
+                .background {
+                    if layout.showsMihrab {
+                        GeometryReader { geometry in
+                            TVMihrab.design.path(in: CGRect(origin: .zero, size: geometry.size))
+                                .fill(surface.opacity(Double(preferences.mihrabOpacity) / 100))
+                        }
+                    } else {
+                        RoundedRectangle(cornerRadius: 16).fill(surface)
+                    }
+                }
+                .accessibilityIdentifier("phone.home.countdown")
+                if side < 0 { Spacer(minLength: 24).frame(maxWidth: 42) }
+            }
+        }
+    }
+
     private func dateLabels(_ date: Date) -> some View {
         VStack(alignment: .leading) {
             Text(preferences.hijriDate(date)).font(.headline)
@@ -430,12 +465,15 @@ struct PrayerTimesList: View {
     let times: [Date]
     var next: Int?
     var edit: ((Int) -> Void)?
+    var indices: [Int]?
+    var nextStamp: Date?
     private let icons = ["sunrise", "sun.horizon", "sun.max", "sun.min", "sunset", "moon.stars"]
 
     var body: some View {
         let names = preferences.prayerNames()
         VStack(spacing: 0) {
-            ForEach(times.indices, id: \.self) { index in
+            let rows = indices ?? Array(times.indices)
+            ForEach(rows, id: \.self) { index in
                 if let edit, index != 1 {
                     Button { edit(index) } label: { row(index, name: names[index], navigates: true) }
                         .buttonStyle(.plain)
@@ -443,7 +481,7 @@ struct PrayerTimesList: View {
                 } else {
                     row(index, name: names[index], navigates: false)
                 }
-                if index < times.count - 1 { Divider() }
+                if index != rows.last { Divider() }
             }
         }
         .background(PhoneAppearance.color("lapis-800", preferences: preferences), in: .rect(cornerRadius: 16))
@@ -459,7 +497,7 @@ struct PrayerTimesList: View {
         HStack {
             Label(name, systemImage: icons[index])
             Spacer()
-            Text(preferences.time(times[index])).monospacedDigit()
+            Text(preferences.time(index == next ? nextStamp ?? times[index] : times[index])).monospacedDigit()
             if navigates {
                 Image(systemName: "chevron.forward").font(.caption).accessibilityHidden(true)
             }

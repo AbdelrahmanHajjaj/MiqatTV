@@ -3,6 +3,23 @@ package tv.miqat.companion.core
 import kotlin.test.*
 
 class PhonePrayerRulesTest {
+    @Test
+    fun homeLayoutKeepsPrayerOrderAndAcceptsTheNextCivilDay() {
+        val compact = PhoneHomeLayout("compact", "bottom", "both")
+        assertTrue(compact.showsCountdown && compact.afterPrayers)
+        assertFalse(compact.showsMihrab)
+        assertContentEquals(intArrayOf(5, 0), compact.prayerRows(5, 0))
+        assertContentEquals(intArrayOf(0), compact.prayerRows(-1, 0))
+        assertContentEquals(intArrayOf(2), compact.prayerRows(2, 2))
+        val hidden = PhoneHomeLayout("hidden", "left", "none")
+        assertFalse(hidden.showsCountdown)
+        assertEquals(-1, hidden.side(rightToLeft = true))
+        assertContentEquals(intArrayOf(), hidden.prayerRows(2, 3))
+        val automatic = PhoneHomeLayout("mihrab", "auto", "all")
+        assertEquals(-1, automatic.side(rightToLeft = false))
+        assertEquals(1, automatic.side(rightToLeft = true))
+    }
+
     private val modes = intArrayOf(2, 0, 1, 2, 2, 2)
     private val none = IntArray(6)
     private val times = doubleArrayOf(600000.0, 900000.0, 1200000.0, 1800000.0, 2400000.0, 3000000.0)

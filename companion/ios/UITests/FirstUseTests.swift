@@ -83,6 +83,9 @@ final class FirstUseTests: XCTestCase {
         XCTAssertGreaterThan(pair.frame.midX, setupTV.frame.midX)
 
         tap(settings)
+        tap(app.buttons["المظهر والعرض"])
+        checkHomeLayout(in: app, arabic: true)
+        tap(app.navigationBars["المظهر والعرض"].buttons.firstMatch)
         checkDeviceHealth(in: app, arabic: true, located: false, alerts: false, permission: "لم يُطلب الإذن")
         tap(app.buttons["تنبيهات الصلاة"])
         let alerts = scheduledAlerts(in: app, arabic: true)
@@ -268,6 +271,7 @@ final class FirstUseTests: XCTestCase {
         reveal(applyTheme, in: app)
         tap(applyTheme)
         XCTAssertFalse(applyTheme.isEnabled, "Apply saves the preview")
+        checkHomeLayout(in: app, arabic: false)
         tap(appearance.buttons.firstMatch)
         tap(fasting)
         reveal(fastingDays, in: app)
@@ -521,6 +525,44 @@ final class FirstUseTests: XCTestCase {
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), file: file, line: line)
         element.tap()
+    }
+
+    @MainActor
+    private func checkHomeLayout(in app: XCUIApplication, arabic: Bool) {
+        func layoutRow(_ identifier: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", identifier)).firstMatch
+        }
+        func revealLayoutRow(_ element: XCUIElement, forward: Bool = true) {
+            let x = arabic ? 0.17 : 0.83
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: forward ? 0.66 : 0.42))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: forward ? 0.42 : 0.66))
+            for _ in 0..<10 {
+                if element.exists && element.isHittable { return }
+                from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.15)
+            }
+            XCTAssertTrue(element.exists && element.isHittable, app.debugDescription)
+        }
+        XCTAssertTrue(app.navigationBars[arabic ? "المظهر والعرض" : "Appearance & display"].waitForExistence(timeout: 10))
+        let countdown = layoutRow("appearance.countdown")
+        revealLayoutRow(countdown)
+        XCTAssertEqual(countdown.label, arabic ? "العد التنازلي للصلاة" : "Prayer countdown")
+        let hidden = countdown.buttons[arabic ? "مخفي" : "Hidden"]
+        tap(hidden)
+        XCTAssertTrue(hidden.isSelected)
+        let position = layoutRow("appearance.position")
+        revealLayoutRow(position)
+        XCTAssertTrue(position.buttons[arabic ? "يسار" : "Left"].exists)
+        let information = layoutRow("appearance.prayers")
+        revealLayoutRow(information)
+        XCTAssertTrue(information.buttons[arabic ? "جميع المواقيت" : "All times"].exists)
+        tap(app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"])
+        XCTAssertFalse(app.descendants(matching: .any)["phone.home.countdown"].firstMatch.exists)
+        tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
+        let reset = app.buttons["appearance.reset"]
+        revealLayoutRow(reset)
+        tap(reset)
+        if !countdown.isHittable { revealLayoutRow(countdown, forward: false) }
+        XCTAssertTrue(countdown.buttons[arabic ? "محراب" : "Mihrab"].isSelected)
     }
 
     @MainActor

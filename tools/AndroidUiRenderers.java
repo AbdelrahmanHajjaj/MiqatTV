@@ -321,10 +321,19 @@ class AndroidUiRenderers {
             if (strings(loop.getExpression()).contains("voice") && nodes(loop.getStatement()).calls("control").stream()
                     .anyMatch(c -> c.getArguments().get(0).toString().equals("data.controls.get(base + suffix)"))) rendered.add("reminders.fajr-voice");
         }
-        if (settings.has("appearance.editor")) for (var branch : method("PhoneAppearance.editor").cases) {
-            if (branch.getExpressions().isEmpty()) continue;
-            Nodes body = nodes(branch);
-            if (body.has("rail") || body.has("a.views.button")) rendered.add(string(branch.getExpressions().get(0)));
+        if (settings.has("appearance.editor")) {
+            var appearance = method("PhoneAppearance.editor");
+            for (var branch : appearance.cases) {
+                if (branch.getExpressions().isEmpty()) continue;
+                Nodes body = nodes(branch);
+                if (body.has("rail") || body.has("a.views.button")) rendered.add(string(branch.getExpressions().get(0)));
+            }
+            for (var loop : appearance.loops) {
+                if (loop.getVariable().getName().contentEquals("id") && loop.getStatement() instanceof BlockTree block
+                        && !block.getStatements().isEmpty() && block.getStatements().get(0).toString()
+                        .equals("a.phoneUi.control(a.phoneUi.data.controls.get(id));"))
+                    strings(loop.getExpression()).forEach(this::storageRow);
+            }
         }
     }
 }
