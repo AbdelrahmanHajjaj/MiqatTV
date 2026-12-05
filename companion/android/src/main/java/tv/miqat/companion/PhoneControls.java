@@ -32,6 +32,7 @@ final class PhoneControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindDisplayDigits(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindDisplayClock(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindDisplaySize(NumberControl control) { return control.stepper(); }
+    @Override public AndroidUiBinding bindDisplayOpenClock(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindAppearancePresets(Choice control) { return control.carousel(); }
     @Override public AndroidUiBinding bindAppearanceAdvanced(Action control) { return control.disclosure(); }
     @Override public AndroidUiBinding bindAppearanceTheme(Choice control) { return control.carousel(); }

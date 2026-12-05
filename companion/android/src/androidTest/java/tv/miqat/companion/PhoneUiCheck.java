@@ -448,6 +448,7 @@ final class PhoneUiCheck {
             String id=control.optString("id");
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing appearance control "+id);
         }
+        clockScreen(a);
         for(String prayer:new String[]{"fajr","dhuhr","asr","maghrib","isha"}) {
             a.phoneUi.open(prayer);String prefix="phone.call."+prayer+".";
             check(a.body.findViewWithTag(prefix+"enabled.edit") instanceof Switch,"Missing prayer enable switch "+prayer);
@@ -466,6 +467,36 @@ final class PhoneUiCheck {
         }
         a.phoneUi.open("permissions");
         check(a.body.findViewWithTag("phone.reminders.enabled.edit")!=null,"Existing global opt-out lost its settings control");
+    }
+
+    private static void clockScreen(MainActivity a) {
+        String theme = a.phoneUi.settings.value("appearance.theme");
+        String draft = theme.equals("aurora") ? "ember" : "aurora";
+        a.body.findViewWithTag("phone.appearance.theme.option." + draft).performClick();
+        a.body.findViewWithTag("phone.display.open-clock").performClick();
+        TextView clockTime = a.body.findViewWithTag("phone.clock.time");
+        TextView hijri = a.body.findViewWithTag("phone.clock.hijri");
+        TextView next = a.body.findViewWithTag("phone.next.name");
+        check(a.section.equals("clock") && a.phoneUi.sectionTitle().equals(a.t("clockScreen"))
+                        && clockTime != null && clockTime.getText().toString().contains(":")
+                        && hijri != null && hijri.length() > 0
+                        && next != null && next.length() > 0 && !a.t("phone_unavailable").contentEquals(next.getText()),
+                "Clock shows the local time, Hijri date and next prayer in the current language");
+        a.getWindow().getDecorView().findViewWithTag("navigation.back").performClick();
+        check(a.section.equals("appearance") && a.body.findViewWithTag("phone.appearance.apply").isEnabled()
+                        && a.body.findViewWithTag("phone.appearance.theme.option." + draft).isSelected()
+                        && a.phoneUi.settings.value("appearance.theme").equals(theme),
+                "Clock Back restores Customize and its unapplied theme");
+
+        PhoneStore original = a.phoneUi.settings;
+        check(a.phoneUi.save(Map.of("prayer.location", "custom", "prayer.latitude", "90",
+                "prayer.longitude", "0"), false), "Configure a polar location for Clock");
+        a.body.findViewWithTag("phone.display.open-clock").performClick();
+        TextView unavailable = a.body.findViewWithTag("phone.next.name");
+        check(a.t("phone_unavailable").contentEquals(unavailable.getText()),
+                "Clock explains missing prayer times in the current language");
+        check(a.phoneUi.back(), "Clock returns to Appearance");
+        check(a.phoneUi.save(original.values, false), "Restore settings after checking Clock");
     }
 
     private static void dayOverrides(MainActivity a) {

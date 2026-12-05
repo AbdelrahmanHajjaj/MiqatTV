@@ -144,6 +144,7 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindDisplayDigits() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.displayDigits) }
     static func bindDisplayClock() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.displayClock) }
     static func bindDisplaySize() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.displaySize) }
+    static func bindDisplayOpenClock() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.displayOpenClock) }
     static func bindAppearancePresets() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearancePresets) }
     static func bindAppearanceAdvanced() -> PhoneActionBinding {
         PhoneActionBinding(SharedPhoneUiDefinition.appearanceAdvanced, identifier: "appearance.customize")
