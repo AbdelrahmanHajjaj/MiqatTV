@@ -35,6 +35,7 @@ const server = http.createServer((req, res) => {
       // Mock the TV boundary and decoder events; the physical LG validates actual picture/sound.
       window.mediaCalls = [];
       window.volumeCalls = [];
+      window.hiddenReports = [];
       window.onlineCalls = [];
       window.closeCount = 0; window.close = () => { window.closeCount++; };
       window.companionCalls=[]; window.companionState={supported:true,starting:false,failure:'',phones:[],open:false,pending:null,approved:false,ownsPairing:false,qr:null};
@@ -95,6 +96,7 @@ const server = http.createServer((req, res) => {
           if (method === 'setStartup') state.startup = {enabled: p.enabled};
           if (method === 'selectInput') state.input = p.id;
           if (method === 'media') state.media = p;
+          if (method === 'report' && document.hidden) window.hiddenReports.push(p.view);
           if (method === 'launchApp') state.launchedApp = p.id;
           localStorage.setItem('fixture', JSON.stringify(state));
           const reply = {returnValue: true, state, prefs: state.prefs, enabled: state.startup && state.startup.enabled,
@@ -139,6 +141,11 @@ const server = http.createServer((req, res) => {
             };
             if (window.deferVolume && p.action === 'prepare') { (window.volumeReplies ||= []).push(finish); }
             else setTimeout(finish, 5);
+            return;
+          }
+          if (method === 'savePrefs' && window.deferSave) {
+            delete window.deferSave;
+            window.finishSave = () => this.onservicecallback(JSON.stringify(reply));
             return;
           }
           if (method === 'takeAlert') { reply.alert = state.pendingAlert; if (state.expiredAlert) { reply.returnValue = false; } }
@@ -227,6 +234,56 @@ const server = http.createServer((req, res) => {
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
     const smoke = process.argv.includes('--smoke');
+    const dismissAlert = page.locator('#overlay [data-action=dismiss-alert]');
+    const screen = page.locator('#screen');
+    async function scheduledAlert(mode) {
+      await page.evaluate(mode => {
+        const state = JSON.parse(localStorage.getItem('fixture'));
+        state.pendingAlert = {id: 'editor-alert:' + mode + ':' + Date.now(), mode, prayer: 0};
+        localStorage.setItem('fixture', JSON.stringify(state));
+        document.dispatchEvent(new CustomEvent('webOSRelaunch', {detail: {alertId: state.pendingAlert.id}}));
+      }, mode);
+      await dismissAlert.waitFor();
+      assert.equal(await dismissAlert.evaluate(el => el === document.activeElement), true);
+      await page.evaluate(() => {
+        const state = JSON.parse(localStorage.getItem('fixture'));
+        delete state.pendingAlert;
+        localStorage.setItem('fixture', JSON.stringify(state));
+      });
+    }
+    async function hideDuringAlert() {
+      const hiddenReports = await page.evaluate(() => {
+        window.hiddenReports.length = 0;
+        Object.defineProperty(document, 'hidden', {configurable: true, value: true});
+        document.dispatchEvent(new Event('visibilitychange'));
+        delete document.hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+        return window.hiddenReports;
+      });
+      assert.deepEqual(hiddenReports, ['hidden'], 'the suspended editor does not report foreground while hidden');
+      await dismissAlert.waitFor({state: 'detached'});
+    }
+    async function dismissDuringSave(dismissWith) {
+      await page.evaluate(() => { window.deferSave = true; });
+      await originalPress('Enter');
+      await page.waitForFunction(() => typeof window.finishSave === 'function');
+      await scheduledAlert('banner');
+      assert.equal(await screen.getAttribute('aria-busy'), 'true');
+      if (dismissWith === 'pointer') await originalClick.call(dismissAlert);
+      else await originalPress(dismissWith);
+      await dismissAlert.waitFor({state: 'detached', timeout: 2000});
+      assert.equal(await screen.getAttribute('aria-busy'), 'true', 'alert dismissal leaves the save pending');
+      const editor = page.locator('#screen .page');
+      const focus = await editor.locator(':focus').getAttribute('data-action');
+      await originalPress('Escape');
+      assert.equal(await editor.locator(':focus').getAttribute('data-action'), focus, 'Back still waits for the editor save');
+      await page.evaluate(() => {
+        const finish = window.finishSave;
+        delete window.finishSave;
+        finish();
+      });
+      await page.waitForFunction(() => document.querySelector('#screen').getAttribute('aria-busy') === 'false');
+    }
     const bearingOnly = process.argv.includes('--room-bearing');
     const bearingScales = [80, 100, 110, 150];
     const scales = bearingOnly ? bearingScales : smoke ? [110] : [110,80,90,100,120,130,140,150];
@@ -247,6 +304,10 @@ const server = http.createServer((req, res) => {
       await page.keyboard.press('ArrowLeft'); await assertAngle(355);
       await page.keyboard.press('ArrowRight'); await assertAngle(0);
       await page.keyboard.press('ArrowRight'); await assertAngle(5);
+      await scheduledAlert('banner');
+      await hideDuringAlert();
+      await assertAngle(5);
+      assert.equal(await page.locator(':focus').getAttribute('data-action'), 'room-confirm');
       await page.keyboard.press('Escape');
       assert.equal(await stored(), -1, 'Back does not save the draft');
       assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'prayer.facing');
@@ -261,7 +322,7 @@ const server = http.createServer((req, res) => {
       await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp');
       await page.keyboard.press('ArrowRight'); await assertAngle(95);
       assert.equal(await stored(), -1, 'arrows leave the stored bearing unset');
-      await page.keyboard.press('Enter');
+      await dismissDuringSave(uiScale === 100 ? 'pointer' : lang === 'ar' ? 'Escape' : 'Enter');
       assert.equal(await stored(), 95);
       assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'prayer.facing');
       assert.equal(await trueNorth.textContent(), absoluteText);
