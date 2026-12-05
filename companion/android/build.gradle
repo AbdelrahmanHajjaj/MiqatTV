@@ -44,6 +44,7 @@ android {
         assets.srcDir layout.buildDirectory.dir('generated/companion')
         assets.srcDir file('../../shared/design/assets')
         assets.srcDir file('../../shared/design/phone')
+        assets.srcDir file('../../shared/core/assets')
         assets.srcDir file('../../shared/media')
         res.srcDir file('../../shared/design/resources')
         res.srcDir layout.buildDirectory.dir('generated/companion-res')
