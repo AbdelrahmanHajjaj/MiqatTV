@@ -279,7 +279,7 @@ struct PrayerOffsets: View {
             }
             .id(editorRevision)
             PhoneUi.bindOffsetsReset().button(preferences) {
-                preferences.offsets = Array(repeating: 0, count: PhoneUi.offsets.count)
+                preferences.offsets = Array(repeating: 0, count: preferences.offsets.count)
                 editorRevision += 1
             }
         }
@@ -311,6 +311,7 @@ struct PrayerMinuteControl: View {
                     .onSubmit { editing = false }
                     .textFieldStyle(.roundedBorder)
                     .monospacedDigit()
+                    .environment(\.layoutDirection, .leftToRight)
                     .frame(width: inputWidth)
                     .onChange(of: editing) { _, active in if active { draft = formatted } }
                 Text(preview.map(preferences.time) ?? "—").foregroundStyle(.secondary)
