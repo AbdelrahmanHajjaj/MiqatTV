@@ -17,6 +17,7 @@
 - Device health in Settings shows whether your prayer location is confirmed, plus alert status and notification permissions.
 - On Android TV, choose City default under Calculation method to follow the recommendation for your selected city.
 - LG Appearance adds ambient lighting and can rotate the Home theme and background every 15 or 30 minutes.
+- LG adds App focus lighting on Home and a Reduce motion switch for the lighting transition.
 
 ## v0.7.21
 

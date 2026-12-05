@@ -221,6 +221,104 @@ const server = http.createServer((req, res) => {
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
     const smoke = process.argv.includes('--smoke');
     const appearanceControlsOnly = process.argv.includes('--appearance-controls');
+    const focusMotionOnly = process.argv.includes('--focus-motion');
+    async function checkFocusMotion(lang, size) {
+      const appearance = () => page.locator('.settings-nav [data-value=appearance]').click();
+      const goHome = () => page.locator('[data-action=settings-back]').click();
+      const settings = () => page.locator('.home-quick [data-action=settings]').click();
+      const light = page.locator('.home-focus-light');
+      const focus = page.locator('[data-ui="appearance.focus-lighting"]');
+      const motion = page.locator('[data-ui="appearance.reduce-motion"]');
+      const next = lang === 'ar' ? 'ArrowLeft' : 'ArrowRight';
+      const shortcut = id => page.locator('.home-apps [data-value="' + id + '"]');
+      const toggle = async row => { await row.focus(); await page.keyboard.press('Enter'); };
+      const prefs = () => page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs);
+      const rgb = color => color.match(/\d+/g).slice(0, 3).map(Number);
+      const alpha = color => Number(color.match(/[\d.]+/g)[3] ?? 1);
+      const color = () => light.evaluate(el => getComputedStyle(el).backgroundColor);
+      const settled = () => page.waitForFunction(() => {
+        const light = document.querySelector('.home-focus-light');
+        if (!light) return false;
+        const target = light.style.backgroundColor === 'transparent' ? 'rgba(0, 0, 0, 0)' : light.style.backgroundColor;
+        return getComputedStyle(light).backgroundColor === target;
+      });
+      async function checkFade(move, peak, target, description) {
+        await light.evaluate(el => {
+          el.midFadeColor = '';
+          el.addEventListener('transitionrun', () => {
+            const transition = el.getAnimations().find(animation => animation.transitionProperty === 'background-color');
+            transition.pause();
+            transition.currentTime = 140;
+            el.midFadeColor = getComputedStyle(el).backgroundColor;
+          }, {once:true});
+        });
+        await move();
+        await page.waitForFunction(() => document.querySelector('.home-focus-light')?.midFadeColor, undefined, {timeout:2000});
+        const midpoint = alpha(await light.evaluate(el => el.midFadeColor));
+        assert.ok(midpoint > 0 && midpoint < peak, description + ' renders partial alpha during the transition');
+        assert.equal(await light.evaluate(el => getComputedStyle(el).visibility), 'visible', description + ' keeps the transition visible');
+        await light.evaluate(el => el.getAnimations().forEach(animation => animation.finish()));
+        await settled();
+        assert.equal(alpha(await color()), target, description + ' reaches its target alpha');
+      }
+      await appearance();
+      assert.equal(await focus.getAttribute('aria-checked'), 'false');
+      assert.equal(await motion.getAttribute('aria-checked'), 'false');
+      await fits('[data-ui="appearance.focus-lighting"], [data-ui="appearance.reduce-motion"]');
+      await goHome(); await shortcut('netflix').focus();
+      assert.equal(await light.count(), 0, 'focus lighting starts off');
+      await settings(); await appearance(); await toggle(focus);
+      assert.equal((await prefs()).focusLighting, true);
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'appearance.focus-lighting');
+      await goHome(); await shortcut('netflix').focus(); await settled();
+      assert.equal(await light.evaluate(el => getComputedStyle(el).visibility), 'visible');
+      assert.deepEqual(rgb(await light.evaluate(el => getComputedStyle(el).backgroundColor)), [229, 9, 20]);
+      assert.equal(await light.evaluate(el => getComputedStyle(el).transitionDuration), '0.28s');
+      assert.match(await light.evaluate(el => getComputedStyle(el).maskImage), lang === 'ar' ? /at 25% 50%/ : /at 75% 50%/);
+      await page.keyboard.press(next); await settled();
+      assert.equal(await page.locator(':focus').getAttribute('data-value'), 'amazon.global');
+      assert.deepEqual(rgb(await color()), [0, 168, 225]);
+      const peak = alpha(await color());
+      await checkFade(() => page.keyboard.press('ArrowUp'), peak, 0, 'D-pad leaving an app');
+      assert.equal(await page.locator(':focus').getAttribute('data-action'), 'tv-settings');
+      await checkFade(() => page.keyboard.press('ArrowDown'), peak, peak, 'D-pad returning to the app');
+      assert.equal(await page.locator(':focus').getAttribute('data-value'), 'amazon.global');
+      if (capture) await page.screenshot({path:path.join(shots, 'browser-focus-lighting-' + lang + '-' + size + '.png')});
+      await checkFade(() => page.locator('.home-clock .clock').click(), peak, 0, 'Pointer clicking non-focusable Home content');
+      assert.equal(await shortcut('amazon.global').evaluate(el => el === document.activeElement), false);
+      const browserTile = shortcut('com.webos.app.browser');
+      await browserTile.focus(); await settled();
+      assert.deepEqual(rgb(await light.evaluate(el => getComputedStyle(el).backgroundColor)),
+        rgb(await browserTile.evaluate(el => getComputedStyle(el).backgroundColor)), 'a shortcut without artwork uses theme gold');
+      await page.locator('.home-quick [data-action=settings]').focus();
+      await settled();
+      assert.equal(alpha(await color()), 0, 'non-app focus clears the wash');
+      await settings(); await appearance(); await toggle(motion);
+      assert.equal((await prefs()).reduceMotion, true);
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'appearance.reduce-motion');
+      assert.equal(await light.count(), 0, 'Settings has no Home wash');
+      await goHome(); await shortcut('netflix').focus();
+      await page.keyboard.press(next);
+      assert.equal(await light.evaluate(el => getComputedStyle(el).transitionDuration), '0s');
+      assert.deepEqual(rgb(await color()), [0, 168, 225]);
+      await page.keyboard.press('ArrowUp');
+      assert.equal(alpha(await color()), 0, 'Reduce motion clears the wash immediately');
+      assert.equal(await light.evaluate(el => el.getAnimations().length), 0);
+      await page.keyboard.press('ArrowDown');
+      assert.equal(alpha(await color()), peak, 'Reduce motion restores the wash immediately');
+      assert.equal(await light.evaluate(el => el.getAnimations().length), 0);
+      assert.ok(await shortcut('amazon.global').evaluate(el => el === document.activeElement && parseFloat(getComputedStyle(el).outlineWidth) > 0),
+        'Reduce motion leaves the static focus ring');
+      await page.locator('.home-links [data-action=apps]').click();
+      assert.equal(await light.count(), 0, 'All apps has no Home wash');
+      await page.keyboard.press('Escape');
+      await settings(); await appearance(); await toggle(focus);
+      await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
+      await page.locator('[data-action=home]').click();
+      assert.equal((await prefs()).reduceMotion, true);
+      assert.equal((await prefs()).focusLighting, false);
+      assert.equal(await light.count(), 0, 'turning off focus lighting survives reload');
+    }
     async function checkAppearanceControls(lang) {
       const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs);
       const display = () => page.locator('.settings-nav [data-value=appearance]').click();
@@ -259,6 +357,7 @@ const server = http.createServer((req, res) => {
       assert.equal((await stored()).appearanceCycle, 30);
       await page.keyboard.press(start);
       assert.equal((await stored()).appearanceCycle, 15);
+      await row('focus-lighting').focus(); await page.keyboard.press('Enter');
       if(capture) await page.screenshot({path:path.join(shots,'browser-appearance-lighting-' + lang + '-' + initial.uiScale + '.png')});
       await goHome();
       const ambient = page.locator('.home-ambient');
@@ -286,6 +385,18 @@ const server = http.createServer((req, res) => {
       await goHome();
       await page.waitForFunction(previous => document.querySelector('#theme-style').getAttribute('href') !== previous, theme);
       assert.equal(await pattern(), first, 'the random draw excludes the artwork displayed by the saved background');
+      const fallbackTile = page.locator('.home-apps [data-value="com.webos.app.browser"]');
+      const temporaryTheme = (await sheet()).replace(/^theme-|\.css$/g, '');
+      const [accent, savedAccent] = await page.evaluate(([temporary, saved]) =>
+        [temporary, saved].map(id => window.MiqatData.palettes[id]['gold-400']), [temporaryTheme, initial.theme]);
+      assert.notEqual(accent, savedAccent, 'the rotation fixture presents a different theme accent');
+      await fallbackTile.focus();
+      await page.waitForFunction(accent => {
+        const light = document.querySelector('.home-focus-light');
+        const rgb = [1, 3, 5].map(index => parseInt(accent.slice(index, index + 2), 16));
+        return light && getComputedStyle(light).backgroundColor.startsWith('rgba(' + rgb.join(', ') + ',');
+      }, accent);
+      await page.locator('.home-quick [data-action=settings]').focus();
       for (const target of appearance.proceduralBackgrounds.map(id => id === 'solid' ? 'plain' : id)) {
         const previous = await pattern();
         if (target !== previous) {
@@ -472,13 +583,14 @@ const server = http.createServer((req, res) => {
       console.log('PASS: all eight LG background choices, shared artwork, clock effects, remote preview/Apply/Back and persistence in Arabic and English at 80%, 100% and 150%.');
       return;
     }
-    const scales = appearanceControlsOnly || aboutUpdatesOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
+    const scales = appearanceControlsOnly || aboutUpdatesOnly || focusMotionOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
     for (const lang of ['ar', 'en']) for (const uiScale of scales) {
       const prefs = {lang, uiScale};
       if (appearanceControlsOnly || uiScale === 100) prefs.background = lang === 'ar' ? 'theme' : 'halo';
       await page.evaluate(prefs => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs(prefs),input:'HDMI_1'})), prefs);
       await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
       await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
+      if (focusMotionOnly) { await checkFocusMotion(lang, uiScale); continue; }
       if (appearanceControlsOnly) { await checkAppearanceControls(lang); continue; }
       await page.locator('[data-action=section][data-value=prayer]').focus();
       await page.keyboard.press('ArrowDown');
@@ -594,6 +706,11 @@ const server = http.createServer((req, res) => {
     }
     await page.evaluate(original => original===null ? localStorage.removeItem('fixture') : localStorage.setItem('fixture', original), beforeSpacing);
     await page.reload(); await inputRestored();
+    if (focusMotionOnly) {
+      assert.deepEqual(errors, []);
+      console.log('PASS: Arabic and English LG app focus lighting and Reduce motion at 80%, 100% and 150%.');
+      return;
+    }
     if (appearanceControlsOnly) {
       assert.deepEqual(errors, []);
       console.log('PASS: Arabic and English LG ambient light and Home-only appearance rotation at 80%, 100% and 150%.');
