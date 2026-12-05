@@ -18,6 +18,8 @@ final class PhoneData {
     final int version;
     final LinkedHashMap<String, JSONObject> controls = new LinkedHashMap<>();
     final LinkedHashMap<String, String> defaults = new LinkedHashMap<>();
+    final List<String> themeKeys, themeSurfaces;
+    final float themeGlassOpacity;
     private final Catalog catalog;
 
     static PhoneData get(Context context) throws Exception {
@@ -44,6 +46,9 @@ final class PhoneData {
         cities = source.getJSONArray("cities");
         voices = source.getJSONArray("voices");
         stations = source.getJSONArray("stations");
+        themeKeys = texts(catalog.data.getJSONArray("themeKeys"));
+        themeSurfaces = texts(catalog.data.getJSONArray("themeSurfaces"));
+        themeGlassOpacity = (float) source.getDouble("themeGlassOpacity");
         JSONObject contract = source.getJSONObject("contract");
         version = contract.getInt("version");
         JSONArray general = contract.getJSONArray("controls");
@@ -66,6 +71,13 @@ final class PhoneData {
         defaults.put("prayer.location-ready", "false");
         for (String slot : new String[] {"default", "fajr", "dhuhr", "asr", "maghrib", "isha"})
             defaults.put("audio.custom." + slot, "");
+        defaults.put(PhoneTheme.STORAGE, "");
+    }
+
+    private static List<String> texts(JSONArray items) throws JSONException {
+        List<String> values = new ArrayList<>();
+        for (int i = 0; i < items.length(); i++) values.add(items.getString(i));
+        return Collections.unmodifiableList(values);
     }
 
     JSONObject station(String id) {
@@ -104,7 +116,7 @@ final class PhoneData {
                 .optString(prayer);
     }
 
-    JSONObject colors(String theme) throws Exception {
+    JSONObject colors(String theme) throws JSONException {
         return catalog.data.getJSONObject("themes").getJSONObject(theme).getJSONObject("colors");
     }
 
@@ -203,6 +215,7 @@ final class PhoneData {
         for (JSONObject c : controls.values())
             if (c.optInt("since", 1) > version) ids.remove(c.optString("id"));
         if (version < 2) ids.removeIf(id -> id.startsWith("audio.custom."));
+        if (version < 14) ids.remove(PhoneTheme.STORAGE);
         return ids;
     }
 

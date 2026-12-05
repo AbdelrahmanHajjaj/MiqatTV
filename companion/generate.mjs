@@ -28,7 +28,7 @@ export function generatePhone(platform = 'android') {
   const backgrounds=['plain',...read('shared/design/appearance.json').scenes],text=phoneText(read('shared/data/strings.json'), controls);
   const choices={methods:read('shared/data/methods.json').map(x=>x.id),voices:[...voices.map(x=>x.id),'custom'],
     prayerVoices:['inherit',...voices.map(x=>x.id),'custom'],timezones:['system'],themes:read('shared/design/themes.json').filter(x=>x!=='custom'),backgrounds};
-  if(contract.version!==13||!cities.some(c=>c.id===contract.defaultCity)||!voices.some(v=>v.id===contract.defaultFajrVoice))throw Error('Invalid phone catalog version/location');
+  if(contract.version!==14||!cities.some(c=>c.id===contract.defaultCity)||!voices.some(v=>v.id===contract.defaultFajrVoice))throw Error('Invalid phone catalog version/location');
   const ids=new Set();
   for(const control of [...contract.controls,...contract.perPrayer]) {
     const id=control.id??control.suffix;
@@ -63,7 +63,8 @@ export function generatePhone(platform = 'android') {
   }
   const stations=read('shared/data/stations.json');
   validateStations(stations);
-  return {contract,cities,voices,stations,backgrounds,hijriEvents,prayerVerse:read('shared/data/sacred-text.json').prayerVerse};
+  const themeGlassOpacity=read('shared/design/mihrab/tokens.json').surface.glass.opacity.$value;
+  return {contract,cities,voices,stations,backgrounds,themeGlassOpacity,hijriEvents,prayerVerse:read('shared/data/sacred-text.json').prayerVerse};
 }
 function phoneText(strings, controls) {
   const sharedLabels = new Set(controls.filter(control => control.shared).map(control => control.label));

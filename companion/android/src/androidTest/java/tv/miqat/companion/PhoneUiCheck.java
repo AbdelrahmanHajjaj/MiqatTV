@@ -102,6 +102,7 @@ final class PhoneUiCheck {
                     a.phoneUi.open("calculation");a.phoneUi.save("prayer.zone","Asia/Tokyo");check(!a.phoneUi.settings.locationReady,"Changed timezone must need confirmation");
                     a.phoneUi.save("prayer.zone","system");a.getWindow().getDecorView().findViewWithTag("phone.location.confirm").performClick();
                     a.phoneUi.open("appearance");a.phoneUi.save("appearance.theme","dusk");check(a.ground==android.graphics.Color.parseColor("#211C32")&&a.color("lapis-700")==android.graphics.Color.parseColor("#403147"),"Phone theme not applied to all surfaces");
+                    customTheme(a);
                     boundControls(a);
                     a.phoneUi.save("appearance.theme", a.phoneUi.data.defaults.get("appearance.theme"));
                     a.tab("prayers");
@@ -332,6 +333,55 @@ final class PhoneUiCheck {
         }
         a.phoneUi.open("permissions");
         check(a.body.findViewWithTag("phone.reminders.enabled.edit")!=null,"Existing global opt-out lost its settings control");
+    }
+
+    private static void customTheme(MainActivity a) {
+        PhoneStore saved = a.phoneUi.settings;
+        check(a.phoneUi.save(Map.of("display.size", a.ar ? "150" : "80"), false), "Could not set theme editor size fixture");
+        a.body.findViewWithTag("phone.appearance.advanced").performClick();
+        View custom = a.body.findViewWithTag("phone.appearance.theme.option.custom");
+        check(custom.getContentDescription().toString().equals(a.ar ? "مخصصة" : "Custom"), "Custom theme label");
+        check(a.body.findViewWithTag("phone.appearance.preset.option.custom") == null, "Custom was offered as a preset");
+        custom.performClick();
+        android.app.AlertDialog editor = a.phoneUi.choiceDialog;
+        EditText accent = editor.getWindow().getDecorView().findViewWithTag("theme.colour.gold-400");
+        check(accent.getTextDirection() == View.TEXT_DIRECTION_LTR, "Hex fields keep their direction in Arabic");
+        accent.setText("#111111");
+        editor.getButton(-1).performClick();
+        check(editor.isShowing(), "Unreadable colours could close the editor");
+        accent.setText("#8EDBD2");
+        editor.getButton(-1).performClick();
+        check(a.body.findViewWithTag("phone.appearance.theme.option.custom").isSelected(), "Custom palette was not staged");
+        View preview = a.body.findViewWithTag("phone.appearance.preview");
+        TextView previewPrayer = preview.findViewWithTag("phone.next.name");
+        check(previewPrayer.getCurrentTextColor() == android.graphics.Color.parseColor("#8EDBD2"),
+                "Theme preview did not show the staged accent");
+        check(a.phoneUi.settings.value(PhoneTheme.STORAGE).isEmpty(), "Done saved a palette without Apply");
+        check(a.phoneUi.back(), "Could not leave the theme editor");
+        a.phoneUi.open("appearance");
+        check(!a.body.findViewWithTag("phone.appearance.apply").isEnabled(), "Back did not discard the custom draft");
+        a.body.findViewWithTag("phone.appearance.advanced").performClick();
+        a.body.findViewWithTag("phone.appearance.theme.option.custom").performClick();
+        editor = a.phoneUi.choiceDialog;
+        EditText restoredAccent = editor.getWindow().getDecorView().findViewWithTag("theme.colour.gold-400");
+        check(!restoredAccent.getText().toString().equals("#8EDBD2"), "Cancelled palette was retained");
+        restoredAccent.setText("#8EDBD2");
+        editor.getButton(-1).performClick();
+        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        check(a.phoneUi.settings.value("appearance.theme").equals("custom")
+                && a.accent == android.graphics.Color.parseColor("#8EDBD2"), "Apply did not set the app palette");
+        a.body.findViewWithTag("phone.appearance.preset.option.aurora").performClick();
+        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        a.body.findViewWithTag("phone.appearance.theme.option.custom").performClick();
+        check(a.phoneUi.choiceDialog == null || !a.phoneUi.choiceDialog.isShowing(), "Saved palette could not be reselected");
+        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        check(a.accent == android.graphics.Color.parseColor("#8EDBD2"), "Switching preset lost the Custom palette");
+        check(a.phoneUi.save(Map.of("appearance.theme", saved.value("appearance.theme"),
+                "appearance.preset", saved.value("appearance.preset"),
+                "appearance.background", saved.value("appearance.background"),
+                "display.size", saved.value("display.size"),
+                PhoneTheme.STORAGE, saved.value(PhoneTheme.STORAGE)), false), "Could not restore the theme fixture");
+        check(a.phoneUi.back(), "Could not close Appearance after restoring its fixture");
     }
 
     private static void dayOverrides(MainActivity a) {

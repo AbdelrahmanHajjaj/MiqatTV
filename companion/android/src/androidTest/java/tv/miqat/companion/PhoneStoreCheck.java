@@ -23,10 +23,42 @@ final class PhoneStoreCheck {
                 Collections.singletonMap("prayer.longitude","181"),Collections.singletonMap("reminders.volume","71"),
                 Collections.singletonMap("prayer.zone","Missing/Zone"),Collections.singletonMap("call.fajr.mode","execute")))
                 LanCheck.rejects(()->saved.changed(bad));
+            customTheme(context, prefs, saved);
             CompanionCheck.check(saved.day(System.currentTimeMillis(),0).times!=null,"Native offline calculation unavailable");
         }finally{
             SharedPreferences.Editor restore=prefs.edit();if(original==null)restore.remove("settings");else restore.putString("settings",original);
             CompanionCheck.check(restore.commit(),"Cannot restore phone settings fixture");
         }
+    }
+
+    private static void customTheme(android.content.Context context, SharedPreferences prefs, PhoneStore saved) throws Exception {
+        Map<String, String> versionThirteen = new LinkedHashMap<>(saved.values);
+        versionThirteen.remove(PhoneTheme.STORAGE);
+        org.json.JSONObject record = new org.json.JSONObject().put("version", 13)
+                .put("values", new org.json.JSONObject(versionThirteen));
+        CompanionCheck.check(prefs.edit().putString("settings", record.toString()).commit(), "Could not save legacy palette fixture");
+        CompanionCheck.check(PhoneStore.read(context).value(PhoneTheme.STORAGE).isEmpty(), "Legacy settings should have no custom palette");
+
+        String valid = "{\"version\":1,\"colors\":{\"gold-400\":\"#8EDBD2\"},\"background\":\"panorama\",\"lighting\":35}";
+        PhoneStore custom = saved.changed(Map.of("appearance.theme", "custom", PhoneTheme.STORAGE, valid));
+        custom.save(context);
+        CompanionCheck.check(PhoneStore.read(context).colors().getString("gold-400").equals("#8EDBD2"),
+                "Custom colours did not reach the shared phone palette");
+        CompanionCheck.check(PhoneStore.read(context).value("appearance.background").equals(saved.value("appearance.background")),
+                "Importing palette metadata changed the phone background");
+        for (String invalid : new String[] {"{\"version\":1,\"colors\":{\"gold-400\":\"#111111\"}}",
+                "{\"version\":1,\"version\":1}", "{\"version\":1,\"surface\":null}", "{\"version\":1,\"background\":\"unknown\"}"}) {
+            LanCheck.rejects(() -> saved.changed(Map.of("appearance.theme", "custom", PhoneTheme.STORAGE, invalid)));
+        }
+        byte[] large = new byte[PhoneTheme.RULES.importLimit() + 1];
+        LanCheck.rejects(() -> PhoneTheme.read(new java.io.ByteArrayInputStream(large)));
+        byte[] malformed = new byte[] {(byte) 0xc0, (byte) 0x80};
+        LanCheck.rejects(() -> PhoneTheme.read(new java.io.ByteArrayInputStream(malformed)));
+        record.put("version", saved.data.version).put("values", new org.json.JSONObject(custom.values).put(PhoneTheme.STORAGE, 3));
+        CompanionCheck.check(prefs.edit().putString("settings", record.toString()).commit(), "Could not save invalid palette fixture");
+        PhoneStore restored = PhoneStore.read(context);
+        CompanionCheck.check(restored.value("appearance.theme").equals("mihrab") && restored.value(PhoneTheme.STORAGE).isEmpty()
+                && restored.value("prayer.zone").equals(saved.value("prayer.zone")), "Corrupt palette lost other preferences");
+        saved.save(context);
     }
 }

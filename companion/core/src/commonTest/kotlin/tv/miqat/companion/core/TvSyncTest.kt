@@ -31,6 +31,18 @@ class TvSyncTest {
     }
 
     @Test
+    fun customPhoneThemeStaysPrivateEvenWhenTheTvOffersCustom() {
+        val tv = mapOf("appearance.theme" to "aurora", "appearance.custom-theme" to "tv",
+            "appearance.background" to "miqat_signature", "appearance.reduce-motion" to "false")
+        val phone = mapOf("appearance.theme" to "custom", "appearance.custom-theme" to "local",
+            "appearance.background" to "moon_lake", "appearance.reduce-motion" to "false")
+        val sync = TvSync.patch(listOf("appearance"), phone, tv,
+            mapOf("appearance.theme" to listOf("mihrab", "aurora", "custom")), emptyList(), emptyList())
+        assertEquals(mapOf("appearance.background" to "moon_lake"), sync.changes)
+        assertEquals(setOf("appearance"), sync.unavailable)
+    }
+
+    @Test
     fun timelineReportsWhatTheTvCanConfirmAndKeepsOverallTransferProgress() {
         val progress = TvSyncProgress(listOf("radio", "location", "custom"))
         val patch = TvSync.patch(listOf("radio", "location", "custom"),

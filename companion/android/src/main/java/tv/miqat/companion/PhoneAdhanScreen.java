@@ -74,7 +74,7 @@ public final class PhoneAdhanScreen extends Activity {
                 setShowWhenLocked(true);
                 setTurnScreenOn(true);
             } else showOverLockScreenLegacy();
-            JSONObject colors = settings.data.colors(settings.value("appearance.theme"));
+            JSONObject colors = settings.colors();
             ground = Color.parseColor(colors.getString("lapis-900"));
             ink = Color.parseColor(colors.getString("plaster-100"));
             accent = Color.parseColor(colors.getString("gold-400"));

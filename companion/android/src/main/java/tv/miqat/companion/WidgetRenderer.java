@@ -103,11 +103,7 @@ final class WidgetRenderer {
         locale = new Locale(ar ? "ar" : "en");
         String digits = settings.value("display.digits");
         eastern = digits.equals("eastern") || digits.equals("auto") && ar;
-        colors =
-                data.colors(
-                        options.theme.equals("app")
-                                ? settings.value("appearance.theme")
-                                : options.theme);
+        colors = options.theme.equals("app") ? settings.colors() : settings.colors(options.theme);
         ink = Color.parseColor(colors.getString("plaster-100"));
         accent = Color.parseColor(colors.getString("gold-400"));
         time = PhoneTime.formatter(settings, locale);

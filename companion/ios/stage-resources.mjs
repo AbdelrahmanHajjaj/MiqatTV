@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { generate, generatePhone, shortTone } from '../generate.mjs';
+import { uiChoices } from '../../tools/ui-contract.mjs';
 import { renderIOSSharedUi } from '../../tools/ui-enforcement-ios.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -31,11 +32,12 @@ for (const name of ['changelog', 'credits']) {
 copyFileSync(join(root, 'tools/setup-steps.txt'), join(destination, 'android-setup-steps.txt'));
 copyFileSync(join(root, 'tools/clean-catalog.tsv'), join(destination, 'android-clean-catalog.tsv'));
 const { themes, profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage } = generate();
-const { backgrounds, voices, contract } = generatePhone('ios');
+const { backgrounds, voices, contract, themeGlassOpacity } = generatePhone('ios');
 writeFileSync(join(destination, 'phone-ui-contract.json'), JSON.stringify(contract));
 const options = id => contract.controls.find(control => control.id === id).choices;
 writeFileSync(join(destination, 'phone-appearance.json'), JSON.stringify({
-  themes, backgrounds, themeOrder: options('appearance.preset'),
+  themes, backgrounds, themeOrder: options('appearance.preset'), themeKeys, themeSurfaces, themeGlassOpacity,
+  themeBackgrounds: uiChoices(definitions.find(control => control.id === 'appearance.background')),
 }));
 writeFileSync(join(destination, 'tv-profiles.json'), JSON.stringify({ profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage }));
 copyFileSync(join(root, 'companion/protocol/lan.json'), join(destination, 'lan.json'));

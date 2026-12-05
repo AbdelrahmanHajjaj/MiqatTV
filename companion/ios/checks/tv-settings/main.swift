@@ -30,6 +30,15 @@ draft.lighting = 101
 precondition(changes(draft) == nil)
 print("TV theme edits preserve supported fields and select the custom theme together.")
 
+let padded = existing + String(repeating: " ", count: 9000)
+precondition(TVThemeDraft.read(padded) == nil)
+let local = TVThemeDraft.read(padded, maximum: 16384)!
+let payload = local.encoded(keys: ["gold-400"], backgrounds: ["solid"], surfaces: ["glass"], maximum: 16384)!
+precondition(TVThemeDraft.read(payload) == local)
+precondition(TVThemeDraft.read(padded + padded, maximum: 16384) == nil)
+precondition(TVThemeDraft.read("{\"version\":true}", maximum: 16384) == nil)
+print("Local theme import accepts the canonical document within its file limit and saves the compact palette.")
+
 let apps: Set = ["tv.a", "tv.b", "tv.c"]
 var redirects = TVRedirects("tv.b=tv.c,tv.a=tv.b", apps: apps, maximum: 2048)!
 precondition(redirects.value == "tv.a=tv.b,tv.b=tv.c")

@@ -97,17 +97,8 @@ final class PhoneUi {
             data = PhoneData.get(a);
             settings = PhoneStore.read(a);
             a.setVolumeControlStream(PhonePlayback.attributes(settings).getVolumeControlStream());
-            JSONObject c =
-                    a.catalog
-                            .data
-                            .getJSONObject("themes")
-                            .getJSONObject(
-                                    a.page.equals("onboarding")
-                                                    && (a.onboarding == null
-                                                            || !a.onboarding.style())
-                                            ? "mihrab"
-                                            : settings.value("appearance.theme"))
-                            .getJSONObject("colors");
+            JSONObject c = a.page.equals("onboarding") && (a.onboarding == null || !a.onboarding.style())
+                    ? settings.colors("mihrab") : settings.colors();
             a.ground = Color.parseColor(c.getString("lapis-900"));
             a.surface = Color.parseColor(c.getString("lapis-800"));
             a.accent = Color.parseColor(c.getString("gold-400"));
@@ -528,6 +519,7 @@ final class PhoneUi {
         if (id.equals("appearance.background") && value.equals("plain")) return a.t("phone_plain");
         if (id.endsWith(".volume") || id.equals("display.size")) return digits(value) + "%";
         if (value.equals("custom")) {
+            if (id.equals("appearance.theme")) return a.catalog.value("android", id, value, a.ar);
             if (id.endsWith(".voice")) {
                 try { return PhoneAudio.name(a, settings, id); }
                 catch (Exception unavailable) { Log.w(TAG, "Custom label unavailable", unavailable); return a.t("phone_custom"); }

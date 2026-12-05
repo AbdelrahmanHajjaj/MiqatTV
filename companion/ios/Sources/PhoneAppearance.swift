@@ -1,5 +1,6 @@
 import SwiftUI
 import ImageIO
+import MiqatKit
 import UIKit
 
 struct PhoneAppearance: Decodable {
@@ -13,11 +14,35 @@ struct PhoneAppearance: Decodable {
     let themes: [String: Theme]
     let backgrounds: [String]
     let themeOrder: [String]
+    let themeKeys: [String]
+    let themeSurfaces: [String]
+    let themeBackgrounds: [String]
+    let themeGlassOpacity: Float
     static let catalog: Self = PhoneData.load("phone-appearance")
 
     static func color(_ role: String, preferences: PhonePreferences) -> Color {
-        let theme = catalog.themes[preferences.theme] ?? catalog.themes["mihrab"]
-        return color(theme?.colors[role]) ?? .black
+        let base = catalog.themes["mihrab"]?.colors[role]
+        let override = preferences.theme == "custom" ? preferences.customTheme?.draft?.colors?[role]
+            : catalog.themes[preferences.theme]?.colors[role]
+        return color(override ?? base) ?? .black
+    }
+
+    static func colors(_ preferences: PhonePreferences) -> [String: String] {
+        let base = catalog.themes["mihrab"]?.colors ?? [:]
+        let overrides = preferences.theme == "custom" ? preferences.customTheme?.draft?.colors
+            : catalog.themes[preferences.theme]?.colors
+        return base.merging(overrides ?? [:]) { _, selected in selected }
+    }
+
+    static func acceptTheme(_ draft: TVThemeDraft) -> PhoneCustomTheme? {
+        let limit = Int(ThemePalette.shared.importLimit())
+        guard let payload = draft.encoded(keys: catalog.themeKeys, backgrounds: catalog.themeBackgrounds,
+                                          surfaces: catalog.themeSurfaces, maximum: limit) else { return nil }
+        let base = catalog.themes["mihrab"]?.colors ?? [:]
+        let colors = base.merging(draft.colors ?? [:]) { _, selected in selected }
+        guard ThemePalette.shared.readable(colors: colors, surface: draft.surface, glassOpacity: catalog.themeGlassOpacity)
+        else { return nil }
+        return PhoneCustomTheme(draft: draft, payload: payload)
     }
 
     static func color(_ hex: String?) -> Color? {
@@ -34,6 +59,7 @@ struct PhoneAppearance: Decodable {
 
     static func themeName(_ id: String, preferences: PhonePreferences) -> String {
         let names = themeNames(preferences)
+        if id == "custom" { return names.last ?? preferences.text("phone_theme_edit") }
         guard let index = catalog.themeOrder.firstIndex(of: id), names.indices.contains(index) else { return id }
         return names[index]
     }
@@ -45,6 +71,28 @@ struct PhoneAppearance: Decodable {
               names.count >= catalog.backgrounds.count - 1 else { return id }
         return names[names.count - (catalog.backgrounds.count - index)]
     }
+}
+
+struct PhoneCustomTheme: Codable, Equatable {
+    let draft: TVThemeDraft?
+    let payload: String
+
+    fileprivate init(draft: TVThemeDraft, payload: String) {
+        self.draft = draft
+        self.payload = payload
+    }
+
+    init(from decoder: Decoder) throws {
+        payload = (try? decoder.singleValueContainer().decode(String.self)) ?? ""
+        draft = payload.isEmpty ? nil : TVThemeDraft.read(payload, maximum: Int(ThemePalette.shared.importLimit()))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(payload)
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.draft == rhs.draft }
 }
 
 struct PhoneBackdrop: View {

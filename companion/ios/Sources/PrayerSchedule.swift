@@ -97,7 +97,7 @@ final class PrayerSchedule {
             guard let theme = appearance.themes[id] else { return nil }
             return .init(id: id, name: names.indices.contains(index) ? names[index] : id, colors: theme.colors)
         }
-        let colors = appearance.themes[preferences.theme]?.colors ?? appearance.themes["mihrab"]?.colors ?? [:]
+        let colors = PhoneAppearance.colors(preferences)
         let scenes = appearance.backgrounds.filter { $0 != "plain" }.map { id in
             WidgetSnapshot.Scene(id: id, name: PhoneAppearance.backgroundName(id, preferences: preferences))
         }

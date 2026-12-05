@@ -7,9 +7,7 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
     private static final String TAG = "MiqatSetupActivity";
     @Override protected tv.miqat.installer.InstallerPalette createPalette() {
         try {
-            org.json.JSONObject colors = new Catalog(this).data.getJSONObject("themes")
-                    .getJSONObject(PhoneStore.read(this).value("appearance.theme"))
-                    .getJSONObject("colors");
+            org.json.JSONObject colors = PhoneStore.read(this).colors();
             return new tv.miqat.installer.InstallerPalette(
                     color(colors, "lapis-900"), color(colors, "lapis-800"), color(colors, "lapis-700"),
                     color(colors, "gold-400"), color(colors, "gold-200"),

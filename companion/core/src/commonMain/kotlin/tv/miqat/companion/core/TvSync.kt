@@ -41,7 +41,9 @@ object TvSync {
             for (id in fields[category].orEmpty()) {
                 val value = phone[id]
                 if (id in uploads) continue
-                if (value == null || id !in current || choices[id]?.contains(value) == false) {
+                val privateTheme = id == "appearance.theme" && value == "custom"
+                if (value == null || privateTheme || id !in current ||
+                    choices[id]?.contains(value) == false) {
                     unavailable += category
                 } else if (current[id] != value || id in customSlots) {
                     changes[id] = value

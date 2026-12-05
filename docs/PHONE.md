@@ -120,6 +120,9 @@ while idle; after a force stop, open Miqat to resume them.
 
 **Settings → Appearance & display** sets the palette, background, digits, clock
 format, text size (80–150%) and Home artwork. Language is on the main Settings page.
+Under **Customize**, select **Custom** to edit the palette or **Import theme file**
+to choose an existing Miqat JSON theme. **Apply theme** saves the preview. The
+palette stays on the phone when you sync settings with a TV.
 
 ## TV
 

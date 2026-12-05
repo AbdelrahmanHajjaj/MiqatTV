@@ -1,0 +1,23 @@
+package tv.miqat.core
+
+object ThemePalette {
+    fun importLimit(): Int = 16_384
+
+    private val groundRoles = listOf("lapis-950", "lapis-900", "lapis-800", "lapis-700")
+    private val textRoles = listOf("plaster-100", "mist-400", "gold-400")
+    private val hex = Regex("#[0-9a-fA-F]{6}")
+
+    fun validColor(value: String): Boolean = hex.matches(value)
+
+    fun readable(colors: Map<String, String>, surface: String?, glassOpacity: Float): Boolean {
+        fun rgb(role: String): Int? = colors[role]?.takeIf(::validColor)?.substring(1)?.toInt(16)
+        val grounds = groundRoles.map { rgb(it) ?: return false }
+        val text = textRoles.map { rgb(it) ?: return false }
+        val panels = if (surface == "glass") {
+            grounds + ThemeContrast.onWhite(rgb("lapis-800") ?: return false, glassOpacity)
+        } else {
+            grounds
+        }
+        return panels.all { panel -> text.all { ThemeContrast.ratio(panel, it) >= 4.5 } }
+    }
+}
