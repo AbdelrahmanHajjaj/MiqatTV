@@ -9,64 +9,32 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `prayer.zone` | unimplemented | Uses the TV time zone; no app-local override editor. |
-| `reminders.enabled` | unimplemented | Native reminder and adhan switches are independent; no master scheduled-alert switch. |
-| `display.bar-timeout` | unimplemented | No configurable bar timeout row. |
 | `display.open-clock` | unimplemented | Clock exists as a native screensaver; no standalone Settings action. |
-| `appearance.home` | unimplemented | Back returns Home; no separate appearance Home row. |
 | `device.startup` | os-unsupported | Android selects the Home launcher at startup and restricts independent background launches at boot. |
 | `device.startup-show-input` | os-unsupported | Android TV uses the system Home lifecycle and does not embed inputs at startup. |
 | `device.startup-input` | os-unsupported | Android TV does not have an embedded startup input. |
 | `device.exit-input` | os-unsupported | The Android shell is system HOME, not an app over an embedded LG input. |
-| `tests.prayer` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.banner` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.card` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.adhan-short` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.adhan-full` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.spoken` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.announcement` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.background` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.cancel` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
 | `offsets.reset` | unimplemented | Each prayer has a stepper; no Reset adjustments action. |
 | `adhan.quiet-input` | os-unsupported | Android TV does not own the playing app or HDMI decoder. The adhan uses native audio focus. |
-
-### Choice values
-
-| Control | Missing values | State | Reason |
-| --- | --- | --- | --- |
-| `display.digits` | `auto` | unimplemented | The initial default follows language, but the editor offers only explicit Western/Eastern digits. |
 
 ## LG webOS
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `prayer.facing` | unimplemented | Qibla shows true north; manual screen-facing calibration is not ported. |
 | `reminders.pause-media` | os-unsupported | Retail webOS provides no supported playback command for another app or an HDMI source. |
-| `radio.playback` | unimplemented | Uses separate Play/Stop actions instead of a station-row toggle. |
 | `radio.screen-off` | os-unsupported | No supported production panel-off integration on the tested old LG. |
 | `display.hide-system-apps` | os-unsupported | Uses an allowlisted shortcut snapshot; live installed/system-app classification is unavailable on the tested firmware. |
 | `display.bar-mode` | os-unsupported | The in-app prayer bar works; no Android-style global overlay or edge tab. |
-| `appearance.favourites` | unimplemented | Home uses fixed shortcuts; configurable favourite rows are not ported. |
-| `appearance.focus-lighting` | unimplemented | App-derived focus lighting is not ported. |
-| `appearance.reduce-motion` | unimplemented | The renderer is already static with no CSS animation/transition; no user toggle is implemented. |
 | `device.home` | os-unsupported | webOS does not expose supported system Home replacement for this app. |
 | `device.screensaver` | os-unsupported | No supported app-controlled system screensaver selection on the tested old LG. |
 | `device.remote` | os-unsupported | No supported global remote-key interception while this app is closed. |
 | `device.repair` | os-unsupported | Android accessibility recovery has no equivalent webOS service permission. |
-| `favourites.add` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.remove` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.move-earlier` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.move-later` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.replace` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.cancel` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
 | `apps.uninstall` | os-unsupported | LG reserves app removal for its native app manager. The public Application Manager API supports launch and status. |
 
 ### Choice values
 
 | Control | Missing values | State | Reason |
 | --- | --- | --- | --- |
-| `display.language` | `system` | unimplemented | The language control switches Arabic/English; TV-locale following is not implemented. |
-| `display.clock` | `system` | unimplemented | The clock editor offers 12/24-hour formats without TV-format following. |
 | `appearance.theme` | `custom` | unimplemented | Imported custom themes are not implemented; the shared preset catalog remains available. |
 
 ## Phone
@@ -148,7 +116,6 @@ must account for every other ID; this report alone does not prove implementation
 | `appearance.theme` | `custom` | unimplemented | Phone appearance uses bundled themes and has no theme import. |
 | `appearance.background` | `theme`, `lattice`, `panorama`, `daylight`, `mountains`, `dunes`, `halo`, `night_sky`, `arches`, `eight_point_stars`, `mashrabiya`, `arabesque`, `star_tiles`, `rosettes`, `octagon_lattice`, `corner_medallions` | unimplemented | Phone backgrounds support solid fill and bundled artwork. TV procedural and pattern backgrounds have no phone renderer. |
 | `display.clock` | `system` | unimplemented | Phone prayer clocks offer explicit 12- and 24-hour formats. Following the OS clock setting is not implemented. |
-| `prayer.method` | `city-default` | unimplemented | Selecting a phone city applies its calculation defaults. A persistent city-default method choice is not implemented. |
 
 ## Android phone
 

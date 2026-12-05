@@ -14,6 +14,21 @@ object PrayerRules {
     const val MAX_OFFSET_MINUTES = 30
     const val MAX_HIJRI_OFFSET_DAYS = 2
 
+    fun zoneChoice(saved: String): String =
+        if (saved in UiContract.control("prayer.zone").options) saved else "system"
+
+    fun civilEpochDay(epochMilliseconds: Double, offsetSeconds: Int): Int {
+        require(epochMilliseconds in -8640000000000000.0..8640000000000000.0 && offsetSeconds in -64800..64800) { "Invalid civil time" }
+        return floor((epochMilliseconds / 1000.0 + offsetSeconds) / 86400.0).toInt()
+    }
+
+    fun prayerDayShift(now: Double, civilMidnight: Double, previousIsha: Double?, todayFajr: Double, tomorrowFajr: Double, deliveryWindow: Double): Int = when {
+        now >= tomorrowFajr -> 1
+        now < todayFajr && previousIsha != null && previousIsha < todayFajr &&
+            (previousIsha >= civilMidnight || now - previousIsha < deliveryWindow) -> -1
+        else -> 0
+    }
+
     fun methodChoice(saved: String?): String =
         if (saved != null && saved in UiContract.control("prayer.method").options) saved else CITY_DEFAULT_METHOD
 
@@ -21,6 +36,9 @@ object PrayerRules {
         val choice = methodChoice(saved)
         return if (choice == CITY_DEFAULT_METHOD) cityMethod else choice
     }
+
+    fun methodAfterCitySelection(saved: String, cityMethod: String): String =
+        if (saved == CITY_DEFAULT_METHOD) saved else cityMethod
 
     fun hasPairedMethodOverride(
         currentChoice: String, changingCity: Boolean, currentMethod: String, currentAsr: String,

@@ -1,7 +1,7 @@
 [
-  {"id":"netflix","ar":"Netflix","en":"Netflix","icon":"film"},
-  {"id":"amazon.global","ar":"Prime Video","en":"Prime Video","icon":"film"},
-  {"id":"youtube.leanback.v4","ar":"YouTube","en":"YouTube","icon":"tv"},
+  {"id":"netflix","ar":"Netflix","en":"Netflix","icon":"film","tint":"#E50914"},
+  {"id":"amazon.global","ar":"Prime Video","en":"Prime Video","icon":"film","tint":"#00A8E1"},
+  {"id":"youtube.leanback.v4","ar":"YouTube","en":"YouTube","icon":"tv","tint":"#FF0000"},
   {"id":"com.webos.app.browser","ar":"متصفح الويب","en":"Web Browser","icon":"globe"},
   {"id":"com.webos.app.smartshare","ar":"SmartShare","en":"SmartShare","icon":"folder"},
   {"id":"com.webos.app.miracast","ar":"مشاركة الشاشة","en":"Screen Share","icon":"input"},

@@ -33,6 +33,8 @@ class JavaChecks(unittest.TestCase):
             ("tv", "platforms/android-tv/src/main/java/tv/miqat/home", "SettingsActivity.java",
              "offsets.isha|offsets.isha|", 'for (int i = 0; i < t.prayerNames().length; i++) {', '{',
              'for (int i = 0; i < t.prayerNames().length - 1; i++) {'),
+            ("tv", "platforms/android-tv/src/main/java/tv/miqat/home", "SettingsActivity.java",
+             "tests.card|tests.card|", '            testAction("tests.card", ', 'this::showTestCard),\n', ''),
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
              "device.about|device.about|", 'a.views.navigationRow(support, "book"', '.setTag("phone.section.about");', ''),
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
@@ -223,7 +225,8 @@ class JavaChecks(unittest.TestCase):
                 "SharedPreferences.java": "package android.content; public interface SharedPreferences { int getInt(String k, int d); String getString(String k, String d); boolean getBoolean(String k, boolean d); Editor edit(); interface Editor { Editor putInt(String k, int v); Editor putString(String k, String v); Editor putBoolean(String k, boolean v); Editor remove(String k); void apply(); } }",
                 "Log.java": "package android.util; public final class Log { public static int w(String tag, String message, Throwable error) { return 0; } }",
                 "DateFormat.java": "package android.text.format; public class DateFormat { public static boolean is24HourFormat(android.content.Context c) { return true; } }",
-                "IslamicCalendar.java": "package android.icu.util; public class IslamicCalendar extends java.util.GregorianCalendar { public static final int RAMADAN = 8; public enum CalculationType { ISLAMIC_UMALQURA } public void setCalculationType(CalculationType t) {} }",
+                "TimeZone.java": "package android.icu.util; public class TimeZone { public static java.util.TimeZone getTimeZone(String id) { return java.util.TimeZone.getTimeZone(id); } }",
+                "IslamicCalendar.java": "package android.icu.util; public class IslamicCalendar extends java.util.GregorianCalendar { public IslamicCalendar(java.util.TimeZone zone) { super(zone); } public static final int RAMADAN = 8; public enum CalculationType { ISLAMIC_UMALQURA } public void setCalculationType(CalculationType t) {} }",
                 "Appearance.java": "package tv.miqat.home; final class Appearance { static String key(android.content.Context c) { return \"\"; } static boolean reduced(android.content.Context c) { return false; } static int cycleMinutes(android.content.Context c) { return 0; } }",
             }
             for name, source in sources.items():
