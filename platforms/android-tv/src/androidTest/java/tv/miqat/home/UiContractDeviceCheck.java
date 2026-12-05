@@ -92,7 +92,7 @@ final class UiContractDeviceCheck {
                 SharedPreferences.Editor fixture = prefs.edit();
                 if (language.equals("ar")) fixture.remove("digits"); else fixture.putString("digits", "");
                 check(fixture.putString("locale", language).putString("theme", "mihrab")
-                    .remove("theme_json").remove(Prefs.ADHAN_VOLUME).commit(), "Set test prerequisites");
+                    .remove("theme_json").remove(Prefs.ADHAN_VOLUME).remove(Prefs.SCHEDULED_ALERTS).commit(), "Set test prerequisites");
                 active[0] = (SettingsActivity) test.startActivitySync(new Intent(test.getTargetContext(), SettingsActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 test.waitForIdleSync();
@@ -115,6 +115,7 @@ final class UiContractDeviceCheck {
                 onMain(test, () -> check((int) field(active[0], "section") == 1 && (boolean) field(active[0], "onNav"), "Up previews Reminders and retains sidebar focus"));
                 key(test, active[0], language.equals("ar") ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT);
                 onMain(test, () -> check(!(boolean) field(active[0], "onNav"), "Content-direction arrow enters the previewed section"));
+                checkScheduledAlerts(test, active[0], prefs);
                 int[] volumeIndex = {-1};
                 onMain(test, () -> {
                     List<?> rows = (List<?>) field(active[0], "rows");
@@ -151,11 +152,12 @@ final class UiContractDeviceCheck {
                     if (section == 1) {
                         // Open the six-stepper editor from Reminders & adhan.
                         key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
+                        key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                         key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
                         collect(test, active[0], bound, "offsets", offered);
                         key(test, active[0], KeyEvent.KEYCODE_BACK);
                         onMain(test, () -> {
-                            SettingsActivity.Row offset = (SettingsActivity.Row) ((List<?>) field(active[0], "rows")).get(0);
+                            SettingsActivity.Row offset = (SettingsActivity.Row) active[0].getCurrentFocus().getTag();
                             check(offset.contract.getId().equals("prayer.offsets") && offset.tile.isFocused(),
                                 "Back from offsets restores focus in Reminders & adhan");
                         });
@@ -463,6 +465,45 @@ final class UiContractDeviceCheck {
             key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
         }
         throw new AssertionError("Display contains the prayer bar timeout");
+    }
+
+    private static void checkScheduledAlerts(Instrumentation test, SettingsActivity settings, SharedPreferences prefs) {
+        int originalSize = Prefs.uiScale(settings);
+        int enter = settings.t.ar ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT;
+        check(Prefs.scheduledAlerts(settings) && !prefs.contains(Prefs.SCHEDULED_ALERTS), "Existing TV settings default to enabled");
+        check(prefs.edit().putInt("remind", 20).putBoolean("remind_voice", false)
+            .putBoolean("bell_0", true).putBoolean("bell_2", false).commit(), "Independent reminder preferences");
+        for (int scale : new int[] {80, 100, 150}) {
+            onMain(test, () -> { Prefs.setUiScale(settings, scale); settings.loadSettings(null); settings.build(); });
+            test.waitForIdleSync();
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            key(test, settings, KeyEvent.KEYCODE_BACK);
+            key(test, settings, enter);
+            onMain(test, () -> {
+                SettingsActivity.Row row = (SettingsActivity.Row) settings.getCurrentFocus().getTag();
+                View toggle = row.control.getChildAt(0);
+                RectF visible = inWindow((View) field(settings, "rowScroll"), false);
+                check(visible.intersect(inWindow(settings.findViewById(android.R.id.content), false))
+                    && visible.contains(inWindow(row.label, false)) && visible.contains(inWindow(toggle, false)),
+                    "Scheduled alerts label and switch fit at " + scale);
+                check(row.contract.getId().equals("reminders.enabled") && toggle instanceof ToggleView
+                    && !(boolean) field(toggle, "on") && !prefs.getBoolean(Prefs.SCHEDULED_ALERTS, true),
+                    "Scheduled alerts stay off after Back and re-entry");
+                for (Object item : (List<?>) field(settings, "rows")) {
+                    SettingsActivity.Row child = (SettingsActivity.Row) item;
+                    check(child.tile.isEnabled() && child.tile.isFocusable(), child.contract.getId() + " remains accessible while paused");
+                }
+            });
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            onMain(test, () -> {
+                SettingsActivity.Row row = (SettingsActivity.Row) settings.getCurrentFocus().getTag();
+                check(row.on() && (boolean) field(row.control.getChildAt(0), "on") && prefs.getBoolean(Prefs.SCHEDULED_ALERTS, false),
+                    "Scheduled alerts save immediately and keep focus");
+            });
+            check(Prefs.remindMinutes(settings) == 20 && !Prefs.remindVoice(settings) && Prefs.bell(settings, 0)
+                && !Prefs.bell(settings, 2), "Pause and resume preserve the selected lead, speech and bells");
+        }
+        onMain(test, () -> { Prefs.setUiScale(settings, originalSize); settings.loadSettings(null); settings.build(); });
     }
 
     private static void checkDigits(Instrumentation test, SettingsActivity settings, SharedPreferences prefs, String language) {

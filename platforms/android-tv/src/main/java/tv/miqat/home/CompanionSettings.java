@@ -41,7 +41,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
             "appearance.custom-theme","theme_json","device.redirects","redirects");
         map(numbers,"prayer.hijri","hijri_offset","prayer.facing","facing","reminders.before","remind","reminders.close","call_close","reminders.volume",Prefs.ADHAN_VOLUME,
             "radio.screen-off","radio_dark","display.size","ui_scale","appearance.mihrab-opacity","mihrab_opacity","appearance.lighting","lighting","appearance.cycle","appearance_cycle");
-        map(toggles,"reminders.spoken","remind_voice","reminders.adhan","adhan","reminders.announce","announce","radio.resume","radio_resume",
+        map(toggles,"reminders.enabled",Prefs.SCHEDULED_ALERTS,"reminders.spoken","remind_voice","reminders.adhan","adhan","reminders.announce","announce","radio.resume","radio_resume",
             "display.hide-system-apps","hide_system_apps","display.quick-labels","quick_labels","appearance.focus-lighting","focus_lighting",
             "appearance.reduce-motion","reduce_motion","device.repair","repair_service","device.remote-enabled","remote_enabled");
         for(int i=0;i<PRAYERS.length;i++) {

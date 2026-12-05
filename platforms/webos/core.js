@@ -5,6 +5,7 @@
   'use strict';
   var rules = portable.tv.miqat.core.PrayerRules;
   var reminders = portable.tv.miqat.core.ReminderRules;
+  var displayText = portable.tv.miqat.core.DisplayText;
   var uiContract = portable.tv.miqat.core.UiContract;
   var appearanceKeys = ['preset', 'theme', 'background', 'mihrabOpacity', 'lighting', 'appearanceCycle', 'focusLighting', 'reduceMotion',
     'homeLayout', 'archSide', 'homeBar', 'prayerMode'];
@@ -30,7 +31,7 @@
     Object.keys(defaults).forEach(function (k) {
       var v = value[k] === undefined ? defaults[k] : value[k]; result[k] = Array.isArray(v) ? v.slice() : v;
     });
-    if ((result.lang !== 'ar' && result.lang !== 'en') || !city(result.city) ||
+    if (portable.tv.miqat.core.UiContract.choices('display.language').indexOf(result.lang) < 0 || !city(result.city) ||
         (result.method !== null && data.methods.indexOf(result.method) < 0) || typeof result.hanafi !== 'boolean' ||
         (result.utcOffset !== null && (typeof result.utcOffset !== 'number' || !isFinite(result.utcOffset) ||
           result.utcOffset % 15 !== 0 || result.utcOffset < -720 || result.utcOffset > 840))) {
@@ -55,7 +56,7 @@
     if (result.voice === 'alafasy') { result.voice = defaults.voice; }
     if (result.fajrVoice === 'alafasy') { result.fajrVoice = defaults.fajrVoice; }
     invalid(!voice(result.voice) || !voice(result.fajrVoice) || !station(result.station));
-    invalid(['auto', 'western', 'eastern'].indexOf(result.digits) < 0 || ['12', '24'].indexOf(result.clock) < 0);
+    invalid(['auto', 'western', 'eastern'].indexOf(result.digits) < 0 || portable.tv.miqat.core.UiContract.choices('display.clock').indexOf(result.clock) < 0);
     invalid(['top', 'bottom'].indexOf(result.dockPosition) < 0 || [0, 10, 20, 30].indexOf(result.dockAutoHide) < 0);
     invalid(data.themes.indexOf(result.theme) < 0 || data.backgrounds.indexOf(result.background) < 0);
     invalid(result.preset !== null && data.themes.indexOf(result.preset) < 0);
@@ -107,10 +108,12 @@
   function wall(time, p) { return new Date(+time + (p.utcOffset === null ? -new Date(+time).getTimezoneOffset() : p.utcOffset) * 60000); }
   function lighting(p, theme) { return portable.tv.miqat.core.AppearanceLighting.resolve(p.lighting, data.presetLighting[theme || p.theme]); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
-  function clock(time, p) {
+  function clock(time, p, system) {
     var d = wall(time, p), h = d.getUTCHours();
-    return (p.clock === '12' ? (h % 12 || 12) : pad(h)) + ':' + pad(d.getUTCMinutes()) +
-      (p.clock === '12' ? ' ' + (p.lang === 'ar' ? (h < 12 ? 'ص' : 'م') : (h < 12 ? 'AM' : 'PM')) : '');
+    var hour12 = displayText.clock(p.clock, system ? system.clock : '', '') === '12';
+    var language = displayText.language(p.lang, system ? system.language : '');
+    return (hour12 ? (h % 12 || 12) : pad(h)) + ':' + pad(d.getUTCMinutes()) +
+      (hour12 ? ' ' + (language === 'ar' ? (h < 12 ? 'ص' : 'م') : (h < 12 ? 'AM' : 'PM')) : '');
   }
   function day(now, p) {
     var c = city(p.city), name = p.method || c.method;
