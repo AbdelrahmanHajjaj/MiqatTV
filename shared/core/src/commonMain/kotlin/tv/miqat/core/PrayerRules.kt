@@ -23,7 +23,8 @@ object PrayerRules {
 
     fun prayerDayShift(now: Double, civilMidnight: Double, previousIsha: Double?, todayFajr: Double, tomorrowFajr: Double, deliveryWindow: Double): Int = when {
         now >= tomorrowFajr -> 1
-        now < todayFajr && previousIsha != null && (previousIsha >= civilMidnight || now - previousIsha < deliveryWindow) -> -1
+        now < todayFajr && previousIsha != null && previousIsha < todayFajr &&
+            (previousIsha >= civilMidnight || now - previousIsha < deliveryWindow) -> -1
         else -> 0
     }
 

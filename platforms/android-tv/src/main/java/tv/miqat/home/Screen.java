@@ -364,8 +364,12 @@ abstract class Screen extends Activity {
 
     /** "Wednesday 21 October 2026" in the screen's language and digits. */
     String gregorian(Date now) {
+        return gregorian(now, Prefs.zone(this));
+    }
+
+    String gregorian(Date now, TimeZone zone) {
         Locale dateLocale = t.ar ? Locale.forLanguageTag("ar-EG-u-nu-latn") : Locale.UK;
-        return t.d(format(now, "EEEE d MMMM yyyy", dateLocale, Prefs.zone(this)));
+        return t.d(format(now, "EEEE d MMMM yyyy", dateLocale, zone));
     }
 
     /** "10 Jumada al-Ula 1448 AH". */

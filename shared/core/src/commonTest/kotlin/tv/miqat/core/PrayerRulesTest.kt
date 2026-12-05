@@ -24,6 +24,8 @@ class PrayerRulesTest {
         assertEquals(-1, PrayerRules.prayerDayShift(13.0, 10.0, 13.0, 18.0, 42.0, 2.0))
         assertEquals(-1, PrayerRules.prayerDayShift(10.0, 10.0, 9.0, 18.0, 42.0, 2.0))
         assertEquals(0, PrayerRules.prayerDayShift(11.0, 10.0, 9.0, 18.0, 42.0, 2.0))
+        assertEquals(0, PrayerRules.prayerDayShift(12.0, 10.0, 18.0, 18.0, 42.0, 2.0))
+        assertEquals(0, PrayerRules.prayerDayShift(12.0, 10.0, 19.0, 18.0, 42.0, 2.0))
         assertEquals(0, PrayerRules.prayerDayShift(18.0, 10.0, null, 18.0, 42.0, 2.0))
         assertEquals(1, PrayerRules.prayerDayShift(42.0, 34.0, null, 18.0, 42.0, 2.0))
     }

@@ -149,9 +149,16 @@ public class OnlinePrayerActivity extends Screen {
         reportRow(true, new String[] {"", t.onlineCalculated(), t.onlineReference(), t.onlineDifference()});
         for (int i = 0; i < 6; i++) {
             int delta = result.differences[i];
-            reportRow(false, new String[] {t.prayerNames()[i], clock(t, new Date((long) result.calculated[i]), h24, 1f, source.displayZone).toString(),
-                clock(t, new Date((long) result.reference[i]), h24, 1f, source.displayZone).toString(), t.d((delta > 0 ? "+" : "") + delta)});
+            reportRow(false, new String[] {t.prayerNames()[i], comparisonClock(result.calculated[i], source),
+                comparisonClock(result.reference[i], source), t.d((delta > 0 ? "+" : "") + delta)});
         }
+    }
+
+    private String comparisonClock(double epoch, OnlinePrayer source) {
+        Date instant = new Date((long) epoch);
+        String time = clock(t, instant, h24, 1f, source.displayZone).toString();
+        if (PrayerDay.civilDate(instant, source.displayZone).equals(source.date)) return time;
+        return time + "\n" + gregorian(instant, source.displayZone);
     }
 
     private void reportRow(boolean heading, String[] values) {

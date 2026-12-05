@@ -156,7 +156,9 @@ final class OnlinePrayerDeviceCheck {
         SettingsActivity[] parent = new SettingsActivity[1];
         try {
             for (String language : new String[] {"ar", "en"}) for (int size : new int[] {80, 100, 150}) {
-                check(prefs.edit().putString("locale", language).putString("clock", "24").putInt("ui_scale", size).commit(), "Set UI language, clock and size");
+                check(prefs.edit().putString("locale", language).putString("digits", language.equals("ar") ? "eastern" : "western")
+                    .putString("clock", "24").putInt("ui_scale", size).putString(Prefs.PRAYER_ZONE, "840").commit(),
+                    "Set UI language, digits, clock, size and fixed offset");
                 parent[0] = (SettingsActivity) test.startActivitySync(new Intent(test.getTargetContext(), SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 test.waitForIdleSync(); UiContractDeviceCheck.waitFocus(parent[0]);
                 if (parent[0].getCurrentFocus() == null || !(parent[0].getCurrentFocus().getTag() instanceof SettingsActivity.Row)) UiContractDeviceCheck.key(test, parent[0], KeyEvent.KEYCODE_DPAD_CENTER);
@@ -170,6 +172,8 @@ final class OnlinePrayerDeviceCheck {
                 check(active[0] != null, "Settings action opens the native comparison");
                 OnlinePrayerActivity view = active[0]; test.waitForIdleSync(); UiContractDeviceCheck.waitFocus(view);
                 OnlinePrayer source = request(); OnlinePrayer.Result value = source.parse(fixture().toString());
+                OnlinePrayer fixed = new OnlinePrayer(CAIRO, source.method, source.school, new int[6], DATE, Prefs.zone(view));
+                OnlinePrayer.Result fixedValue = fixed.parse(fixture().toString());
                 UiContractDeviceCheck.onMain(test, () -> {
                     OnlinePrayer old = (OnlinePrayer) UiContractDeviceCheck.field(view, "request");
                     set(view, "request", source); if (old != null) old.cancel();
@@ -181,14 +185,22 @@ final class OnlinePrayerDeviceCheck {
                     set(view, "request", source); deliver(view, source, value);
                     check(cell(view, 4, 1).equals(view.t.d("5:00") + " " + view.t.ampm(false)), "Comparison honors saved 12-hour clock");
                     check(prefs.edit().putString("clock", "24").commit(), "Restore 24-hour fixture");
-                    set(view, "request", source); deliver(view, source, value);
+                    set(view, "request", fixed); deliver(view, fixed, fixedValue);
+                    TextView metadata = (TextView) UiContractDeviceCheck.field(view, "metadata");
+                    check(metadata.getText().toString().contains(view.t.d("12-11-2026")), "Report preserves the requested date");
+                    String date = view.t.d(language.equals("ar") ? "الجمعة 13 نوفمبر 2026" : "Friday 13 November 2026");
+                    for (int column : new int[] {1, 2}) {
+                        check(cell(view, 0, column).equals(view.t.d("16:48")), "Same-day Fajr needs no date qualifier");
+                        check(cell(view, 4, column).equals(view.t.d("05:00") + "\n" + date), "Next-day Maghrib shows its actual localized date");
+                    }
+                    check(cell(view, 4, 3).equals(view.t.d("0")), "Date qualifiers preserve the original comparison pair");
                 });
                 test.waitForIdleSync();
                 layout(test, view, language, size);
                 OnlinePrayer paused = request();
                 UiContractDeviceCheck.onMain(test, () -> {
                     OnlinePrayer pending = request(); set(view, "request", pending); deliver(view, source, null);
-                    check(UiContractDeviceCheck.field(view, "result") == value, "Stale callback preserves current request/report");
+                    check(UiContractDeviceCheck.field(view, "result") == fixedValue, "Stale callback preserves current request/report");
                     deliver(view, pending, null);
                     check(((TextView) UiContractDeviceCheck.field(view, "status")).getText().toString().equals(view.t.onlineUnavailable()), "Retryable localized failure");
                 });
@@ -229,7 +241,7 @@ final class OnlinePrayerDeviceCheck {
             if (active[0] != null) test.runOnMainSync(() -> active[0].finish());
             if (parent[0] != null) test.runOnMainSync(() -> parent[0].finish());
             SharedPreferences.Editor restore = prefs.edit();
-            for (String key : new String[] {"locale", "clock"}) {
+            for (String key : new String[] {"locale", "digits", "clock", Prefs.PRAYER_ZONE}) {
                 if (saved.containsKey(key)) restore.putString(key, (String) saved.get(key)); else restore.remove(key);
             }
             if (saved.containsKey("ui_scale")) restore.putInt("ui_scale", (int) saved.get("ui_scale")); else restore.remove("ui_scale");

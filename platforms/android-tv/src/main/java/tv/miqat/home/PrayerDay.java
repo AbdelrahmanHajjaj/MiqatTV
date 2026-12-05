@@ -52,18 +52,16 @@ final class PrayerDay {
         LocalDate civil = civilDate(now, zone);
         PrayerTimes today = calculate(civil, where, params);
         PrayerTimes tomorrow = calculate(civil.plusDays(1), where, params);
-        if (override != null) {
-            PrayerTimes previous = now.before(minute(today.fajr)) ? calculate(civil.minusDays(1), where, params) : null;
-            Double previousIsha = previous == null || previous.isha == null ? null : (double) minute(previous.isha).getTime();
-            int shift = PrayerRules.INSTANCE.prayerDayShift(now.getTime(), civil.atStartOfDay(zone.toZoneId()).toInstant().toEpochMilli(),
-                previousIsha, minute(today.fajr).getTime(), minute(tomorrow.fajr).getTime(), Reminders.CALL_WINDOW_MS);
-            if (shift > 0) {
-                today = tomorrow;
-                tomorrow = calculate(civil.plusDays(2), where, params);
-            } else if (shift < 0) {
-                tomorrow = today;
-                today = previous;
-            }
+        PrayerTimes previous = now.before(minute(today.fajr)) ? calculate(civil.minusDays(1), where, params) : null;
+        Double previousIsha = previous == null || previous.isha == null ? null : (double) minute(previous.isha).getTime();
+        int shift = PrayerRules.INSTANCE.prayerDayShift(now.getTime(), civil.atStartOfDay(zone.toZoneId()).toInstant().toEpochMilli(),
+            previousIsha, minute(today.fajr).getTime(), minute(tomorrow.fajr).getTime(), Reminders.CALL_WINDOW_MS);
+        if (shift > 0) {
+            today = tomorrow;
+            tomorrow = calculate(civil.plusDays(2), where, params);
+        } else if (shift < 0) {
+            tomorrow = today;
+            today = previous;
         }
         System.arraycopy(times(today), 0, times, 0, 6);
         Date tomorrowFajr = minute(tomorrow.fajr);
