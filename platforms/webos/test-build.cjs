@@ -24,16 +24,30 @@ for (const file of sentinels) {
 }
 execFileSync(process.execPath, [path.join(__dirname, 'build.cjs')], {stdio: 'inherit'});
 for (const file of sentinels) assert.ok(!fs.existsSync(file), 'stale generated output must not be packaged');
-const {contract, bindings} = readUiBindings(path.join(out, 'app'));
-assert.throws(() => validateUi(contract, bindings.filter(binding => binding.id !== 'about.credits')),
-  /Missing UI control: about\.credits/);
-assert.throws(() => validateUi(contract, bindings.map(binding => binding.id === 'about.credits' ? {...binding, kind: 'number'} : binding)),
+const appDir = path.join(out, 'app');
+const appSource = fs.readFileSync(path.join(appDir, 'app.js'), 'utf8');
+const {contract, screens} = readUiBindings(appDir);
+const mapBindings = change => screens.map(screen => ({...screen, bindings: screen.bindings.map(change)}));
+assert.throws(() => validateUi(contract, mapBindings(binding => binding.id === 'about.credits' ? {...binding, kind: 'number'} : binding)),
   /Wrong UI control kind: about\.credits/);
-assert.throws(() => validateUi(contract, bindings.map(binding => binding.id === 'appearance.position' ?
+assert.throws(() => validateUi(contract, mapBindings(binding => binding.id === 'appearance.position' ?
   {...binding, values: binding.values.filter(value => value !== 'top')} : binding)),
   /Missing UI choice: appearance\.position=top/);
-assert.throws(() => validateUi(contract, [...bindings, {id: 'about.check-updates', kind: 'action'}]),
+assert.throws(() => validateUi(contract, [...screens, {name: 'undeclared', bindings: [{id: 'about.check-updates', kind: 'action'}]}]),
   /Duplicate UI control: about\.check-updates/);
+function validateApp(source, language = 'ar') {
+  assert.notEqual(source, appSource);
+  const app = readUiBindings(appDir, source, language);
+  validateUi(app.contract, app.screens);
+}
+assert.throws(() => validateApp(appSource.replace('html = aboutMarkup();', "html = '';")),
+  /Missing UI control: about\./);
+assert.throws(() => validateApp(appSource.replace("(binding ? ' data-ui=", "(binding && binding.id !== 'about.credits' ? ' data-ui=")),
+  /Missing UI control: about\.credits/);
+assert.throws(() => validateApp(appSource.replace('html = aboutMarkup();', 'html = aboutMarkup() + aboutMarkup();')),
+  /Duplicate LG UI control: about\.changelog on about/);
+assert.throws(() => validateApp(appSource.replace('html = aboutMarkup();', "html = prefs.lang === 'en' ? '' : aboutMarkup();"), 'en'),
+  /Missing UI control: about\./);
 const appinfo = readJson('build/app/appinfo.json');
 assert.equal(appinfo.version, process.env.MIQAT_RELEASE_VERSION || version);
 assert.equal(readJson('build/service/package.json').version, appinfo.version);

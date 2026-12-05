@@ -191,7 +191,9 @@ struct RadioSettings: View {
     @State private var query = ""
 
     var body: some View {
-        let station = RadioStation.catalog.first { $0.id == preferences.radioStation } ?? RadioStation.catalog[0]
+        let stationPicker = PhoneUi.bindRadioStation()
+        let stations = RadioStation.catalog.filter { stationPicker.choices.contains($0.id) }
+        let station = stations.first { $0.id == preferences.radioStation } ?? stations[0]
         Form {
             Section {
                 LabeledContent(station.title(preferences), value: station.place(preferences))
@@ -209,9 +211,8 @@ struct RadioSettings: View {
                 .disabled(audio.prayer != nil)
                 if radio.hasSession { PhoneUi.bindRadioStop().button(preferences) { radio.stop() } }
             }
-            let stationPicker = PhoneUi.bindRadioStation()
             Section {
-                ForEach(RadioStation.catalog.filter(matches)) { option in
+                ForEach(stations.filter(matches)) { option in
                     Button {
                         let playing = radio.wantsPlay
                         preferences.radioStation = option.id
@@ -226,10 +227,10 @@ struct RadioSettings: View {
                             Spacer()
                             if option.id == station.id { Image(systemName: "checkmark") }
                         }
-                    }
+                    }.accessibilityIdentifier("\(stationPicker.definition.id).\(option.id)")
                 }
             } header: {
-                stationPicker.identify(Text(stationPicker.title(preferences)))
+                Text(stationPicker.title(preferences))
             }
         }
         .navigationTitle(preferences.text("phone_radio"))

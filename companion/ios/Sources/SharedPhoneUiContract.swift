@@ -400,7 +400,8 @@ extension SharedPhoneUiContract {
 }
 
 enum SharedPhoneUiDefinition {
-    static let prayerLocation = PhoneUiDefinition(id: "prayer.location", label: "location")
+    static let prayerLocation = PhoneUiDefinition(id: "prayer.location", label: "location",
+        choices: ["cairo", "giza", "alexandria", "mansoura", "tanta", "portsaid", "suez", "asyut", "luxor", "aswan", "makkah", "madinah", "riyadh", "jeddah", "dammam", "taif", "tabuk", "abha", "dubai", "abudhabi", "sharjah", "alain", "kuwait", "doha", "amman", "irbid", "zarqa", "aqaba", "jerusalem", "ramallah", "nablus", "hebron", "bethlehem", "jenin", "tulkarm", "qalqilya", "salfit", "tubas", "jericho", "gaza", "jabalia", "deiralbalah", "khanyunis", "rafah", "beirut", "tripoli", "sidon", "tyre", "baalbek", "damascus", "aleppo", "homs", "hama", "latakia", "deirezzor", "baghdad", "basra", "mosul", "erbil", "najaf", "karbala", "kirkuk", "sulaymaniyah", "manama", "muharraq", "muscat", "salalah", "sohar", "nizwa", "sanaa", "aden", "taiz", "hodeidah", "mukalla", "newyork", "chicago", "dallas", "houston", "losangeles", "toronto", "bangalore", "kozhikode", "mumbai", "delhi", "hyderabad", "chennai", "kolkata", "ahmedabad", "pune", "lucknow", "srinagar", "kochi", "malappuram", "bhopal", "patna", "karachi", "lahore", "islamabad", "rawalpindi", "peshawar", "dhaka", "chittagong", "colombo", "male", "jakarta", "surabaya", "bandung", "medan", "kualalumpur", "penang", "singapore", "brunei", "bangkok", "tokyo", "seoul", "istanbul", "ankara", "london", "birmingham", "manchester", "leamingtonspa", "paris", "berlin", "frankfurt", "amsterdam", "brussels", "vienna", "zurich", "rome", "madrid", "sarajevo", "nairobi", "lagos", "johannesburg", "sydney", "melbourne", "auckland"])
     static let prayerMethod = PhoneUiDefinition(id: "prayer.method", label: "method",
         choices: ["EGYPTIAN", "UMM_AL_QURA", "MUSLIM_WORLD_LEAGUE", "KARACHI", "DUBAI", "KUWAIT", "QATAR", "NORTH_AMERICA", "MOON_SIGHTING_COMMITTEE", "SINGAPORE", "FRANCE", "TURKEY", "RUSSIA", "JAKIM", "KEMENAG", "TUNISIA", "ALGERIA", "MOROCCO", "GULF"])
     static let prayerAsr = PhoneUiDefinition(id: "prayer.asr", label: "asrSchool",
@@ -411,12 +412,15 @@ enum SharedPhoneUiDefinition {
     static let remindersEnabled = PhoneUiDefinition(id: "reminders.enabled", label: "scheduledAlerts")
     static let prayerOffsets = PhoneUiDefinition(id: "prayer.offsets", label: "prayerOffsets")
     static let remindersVoice = PhoneUiDefinition(id: "reminders.voice", label: "voiceRow")
-    static let remindersFajrVoice = PhoneUiDefinition(id: "reminders.fajr-voice", label: "fajrVoiceRow")
+    static let remindersFajrVoice = PhoneUiDefinition(id: "reminders.fajr-voice", label: "fajrVoiceRow",
+        choices: ["almalki", "alarkani", "chebae_fajr", "alhamathani", "alzahrani", "deghreri", "alqatami", "khatba", "menshawy", "refaat", "abdulbasit", "nuyne", "makkah"])
     static let remindersVolume = PhoneUiDefinition(id: "reminders.volume", label: "appVolume")
-    static let radioStation = PhoneUiDefinition(id: "radio.station", label: "stationRow")
+    static let radioStation = PhoneUiDefinition(id: "radio.station", label: "stationRow",
+        choices: ["cairo", "nablus", "shabab", "qatar", "qatar2", "jordan", "mishary_alafasi", "abdulbasit_abdulsamad", "mohammed_siddiq_alminshawi", "mahmoud_khalil_alhussary", "maher", "saad_alghamdi", "abdulrahman_alsudaes", "yasser_aldosari", "nasser_alqatami", "mohammad_rashad_alshareef"])
     static let radioPlay = PhoneUiDefinition(id: "radio.play", label: "radioPlay")
     static let radioStop = PhoneUiDefinition(id: "radio.stop", label: "radioStop")
-    static let displayLanguage = PhoneUiDefinition(id: "display.language", label: "language")
+    static let displayLanguage = PhoneUiDefinition(id: "display.language", label: "language",
+        choices: ["system", "ar", "en"])
     static let displayDigits = PhoneUiDefinition(id: "display.digits", label: "digits",
         choices: ["auto", "western", "eastern"])
     static let displayClock = PhoneUiDefinition(id: "display.clock", label: "clockRow",

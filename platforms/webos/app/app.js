@@ -1,7 +1,7 @@
 (function (mount) {
   if (typeof module === 'object' && module.exports) { module.exports = mount; }
   else { mount(window, document); }
-}(function (window, document, collectUiBinding) {
+}(function (window, document, captureUiScreen, fixtureLanguage) {
   'use strict';
   var A = window.Miqat, D = window.MiqatData;
   var homeNavigation = window['tv.miqat:core'].tv.miqat.core.HomeNavigation;
@@ -48,7 +48,6 @@
   function digits(value) { return prefs.digits === 'eastern' || prefs.digits === 'auto' && prefs.lang === 'ar' ? String(value).replace(/[0-9]/g, function (n) { return '٠١٢٣٤٥٦٧٨٩'.charAt(Number(n)); }) : String(value); }
   function button(action, label, value, className, accessibleLabel, control, choiceValues, checked, expanded) {
     var binding = control && {id: control.id, kind: control.kind, values: choiceValues};
-    if (binding && collectUiBinding) { collectUiBinding(binding); }
     return '<button data-action="' + action + '" data-value="' + escape(value === undefined ? '' : value) + '" class="' + (className || '') + '"' +
       (binding ? ' data-ui="' + binding.id + '" data-ui-kind="' + binding.kind + '"' : '') +
       (binding && binding.values ? ' data-ui-values="' + escape(JSON.stringify(binding.values)) + '"' : '') +
@@ -1367,32 +1366,47 @@
       });
     }
   }
-  if (collectUiBinding) {
-    var now = new Date(2026, 0, 1, 12);
+  var screen = document.getElementById('screen'), video = document.getElementById('input-video');
+  var overlay = document.getElementById('overlay');
+  if (captureUiScreen) {
+    prefs.lang = fixtureLanguage;
     inputs = A.inputIds.map(A.input);
     prefs.bootToInput = true;
+    show('settings');
     appearanceAdvanced = true;
     sections.concat('offsets').forEach(function (id) {
       section = id;
       if (id === 'appearance') {
         choices('homeLayout').forEach(function (item) {
           prefs.homeLayout = item.value;
-          settingsMarkup();
+          render();
+          captureUiScreen('settings/' + id + '/' + item.value, screen.innerHTML);
         });
-      } else { settingsMarkup(); }
+      } else {
+        render();
+        captureUiScreen('settings/' + id, screen.innerHTML);
+      }
     });
-    companion = {supported: true, phones: [{id: 'fixture-phone', name: 'Fixture phone'}]};
-    pairingMarkup();
+    section = 'device';
+    render();
+    activate('about');
+    captureUiScreen('about', screen.innerHTML);
+    show('settings');
+    companion = {supported: true, phones: [
+      {id: 'fixture-phone', name: 'Fixture phone'}, {id: 'other-phone', name: 'Another phone'}
+    ]};
+    activate('companion');
+    captureUiScreen('pairing', screen.innerHTML);
     companion.open = companion.ownsPairing = true;
     companion.pending = {name: 'Fixture phone', code: '123456'};
-    pairingMarkup();
-    aboutMarkup();
-    prayerDayMarkup(now, A.city(prefs.city));
-    adhanMarkup({prayerTime: now}, s('prayerNames')[0]);
+    render();
+    captureUiScreen('pairing/request', screen.innerHTML);
+    activate('prayer-day');
+    captureUiScreen('prayer-day', screen.innerHTML);
+    startAlert({mode: 'adhan', prayer: 0, test: true, prayerTime: new Date()});
+    captureUiScreen('adhan', overlay.innerHTML);
     return;
   }
-  var screen = document.getElementById('screen'), video = document.getElementById('input-video');
-  var overlay = document.getElementById('overlay');
   document.getElementById('stage').addEventListener('click', function (event) {
     if (busy) { return; }
     var stepTarget = event.target;
