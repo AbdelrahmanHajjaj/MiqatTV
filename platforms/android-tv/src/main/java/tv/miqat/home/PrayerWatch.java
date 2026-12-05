@@ -38,6 +38,9 @@ final class PrayerWatch {
      */
     private String reminded, called, announced;
     private View banner;
+    private Runnable pendingTest;
+    private boolean testBanner;
+    private final Runnable dismissBanner = this::hideBanner;
 
     private final Runnable check = new Runnable() {
         @Override
@@ -61,6 +64,7 @@ final class PrayerWatch {
 
     void stop() {
         handler.removeCallbacksAndMessages(null);
+        pendingTest = null;
         hideBanner();
     }
 
@@ -108,6 +112,7 @@ final class PrayerWatch {
     }
 
     private void openCall(int prayer, Date time, boolean scheduled) {
+        if (scheduled) cancelTest();
         RemoteKeys.hideDock();
         hideBanner();
         wakeScreen();
@@ -141,8 +146,12 @@ final class PrayerWatch {
 
     // ---------------------------------------------------------------- banner
 
-    @SuppressLint("RtlHardcoded")
     void showBanner(PrayerDay day, Date now) {
+        showBanner(day, day.nextIndex, day.nextTime, now, false);
+    }
+
+    @SuppressLint("RtlHardcoded")
+    private boolean showBanner(PrayerDay day, int prayer, Date time, Date now, boolean preview) {
         hideBanner();
         Appearance.load(service);
         Ui.init(service);
@@ -168,13 +177,13 @@ final class PrayerWatch {
         LinearLayout words = new LinearLayout(service);
         words.setOrientation(LinearLayout.VERTICAL);
         String[] names = t.prayerNamesFor(day.friday);
-        long minutes = Reminders.minutesLeft(day, now);
+        long minutes = Reminders.minutesLeft(time, now);
         TextView label = text(ui, 20, Palette.MIST_400, t.apLabel());
         if (!t.ar) label.setLetterSpacing(0.2f);
         TextView title = text(display, 44, Palette.PLASTER_100,
-            t.apTitle(names[day.nextIndex], minutes, Screen.duration(Screen.secondsUntil(day.nextTime, now), false)));
-        PrayerIcon.set(title, day.nextIndex, title.getText());
-        TextView sub = text(ui, 22, Palette.MIST_400, t.apSub(Screen.clock(t, day.nextTime, h24, 1f, day.zone)));
+            t.apTitle(names[prayer], minutes, Screen.duration(Screen.secondsUntil(time, now), false)));
+        PrayerIcon.set(title, prayer, title.getText());
+        TextView sub = text(ui, 22, Palette.MIST_400, t.apSub(Screen.clock(t, time, h24, 1f, day.zone)));
         words.addView(label);
         words.addView(title);
         words.addView(sub);
@@ -212,17 +221,21 @@ final class PrayerWatch {
             wm.addView(content, lp);
         } catch (RuntimeException failure) {
             Log.w("MiqatPrayerWatch", "Prayer banner could not be shown", failure);
-            return;
+            return false;
         }
         banner = content;
+        testBanner = preview;
         fill.post(() -> {
             fill.setPivotX(t.ar ? fill.getWidth() : 0);
             fill.animate().scaleX(0f).setDuration(BANNER_SECONDS * 1000L).setInterpolator(null).start();
         });
-        handler.postDelayed(this::hideBanner, BANNER_SECONDS * 1000L);
+        handler.postDelayed(dismissBanner, BANNER_SECONDS * 1000L);
+        return true;
     }
 
     void hideBanner() {
+        handler.removeCallbacks(dismissBanner);
+        testBanner = false;
         if (banner == null) return;
         try {
             service.getSystemService(WindowManager.class).removeView(banner);
@@ -242,6 +255,36 @@ final class PrayerWatch {
     }
 
     // ---------------------------------------------------------------- testing
+
+    boolean previewBanner(int prayer) {
+        if (banner != null && !testBanner) return false;
+        PrayerDay day = new PrayerDay(service, new Date());
+        Date time = day.times[prayer];
+        return showBanner(day, prayer, time, Reminders.previewStart(service, time), true);
+    }
+
+    void scheduleTest(int prayer) {
+        cancelTest();
+        pendingTest = () -> {
+            pendingTest = null;
+            PowerManager power = service.getSystemService(PowerManager.class);
+            CompanionApplication app = (CompanionApplication) service.getApplication();
+            if (power != null && power.isInteractive() && !(app.activity() instanceof NowActivity)) {
+                try {
+                    service.startActivity(AdhanPreviewActivity.intent(service, prayer, false).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (android.content.ActivityNotFoundException | SecurityException failure) {
+                    Log.w("MiqatPrayerWatch", "Scheduled Adhan preview could not start", failure);
+                }
+            }
+        };
+        handler.postDelayed(pendingTest, tv.miqat.core.ReminderRules.TEST_BACKGROUND_DELAY_MS);
+    }
+
+    void cancelTest() {
+        if (pendingTest != null) handler.removeCallbacks(pendingTest);
+        pendingTest = null;
+        if (testBanner) hideBanner();
+    }
 
     /**
      * For checking on the TV without waiting for a prayer: the banner (with the spoken reminder, if on), the call

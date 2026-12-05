@@ -9,20 +9,10 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `display.open-clock` | unimplemented | Clock exists as a native screensaver; no standalone Settings action. |
 | `device.startup` | os-unsupported | Android selects the Home launcher at startup and restricts independent background launches at boot. |
 | `device.startup-show-input` | os-unsupported | Android TV uses the system Home lifecycle and does not embed inputs at startup. |
 | `device.startup-input` | os-unsupported | Android TV does not have an embedded startup input. |
 | `device.exit-input` | os-unsupported | The Android shell is system HOME, not an app over an embedded LG input. |
-| `tests.prayer` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.banner` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.card` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.adhan-short` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.adhan-full` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.spoken` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.announcement` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.background` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.cancel` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
 | `offsets.reset` | unimplemented | Each prayer has a stepper; no Reset adjustments action. |
 | `adhan.quiet-input` | os-unsupported | Android TV does not own the playing app or HDMI decoder. The adhan uses native audio focus. |
 

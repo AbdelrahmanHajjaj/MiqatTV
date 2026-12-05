@@ -32,11 +32,18 @@ public final class RemindersCheck {
             new Coordinates(30.0444, 31.2357), PrayerMethod.EGYPTIAN, Madhab.SHAFI, 0, new int[6]);
         check(Prefs.adhan(c) && Prefs.announce(c) && Prefs.remindVoice(c), "Native audio defaults remain enabled");
         check(!Prefs.bell(c, 1) && Prefs.remindMinutes(c) == 15, "Native bell/lead defaults");
+        check(Prefs.testPrayer(c) == PrayerDay.FAJR, "New TV test selector starts at Fajr");
+        saved.values.put("test_prayer", PrayerDay.SUNRISE);
+        check(Prefs.testPrayer(c) == PrayerDay.FAJR, "Sunrise cannot select an Adhan test recording");
+        saved.values.put("test_prayer", PrayerDay.ISHA);
+        Date testTime = day.times[Prefs.testPrayer(c)];
         check(Prefs.scheduledAlerts(c), "Existing installations keep their scheduled alerts");
         saved.values.put("bell_0", true);
         saved.values.put("bell_2", false);
         for (boolean enabled : new boolean[] {false, true}) {
             saved.values.put(Prefs.SCHEDULED_ALERTS, enabled);
+            check(testTime.equals(day.times[PrayerDay.ISHA]) && Reminders.minutesLeft(testTime, Reminders.previewStart(c, testTime)) == 15,
+                "Selected test prayer uses the configured reminder lead");
             check(Reminders.dueCall(c, day, day.times[0]) == (enabled ? 0 : -1), "Scheduled calls obey the master and saved bell");
             check(Reminders.dueAnnounce(c, day, day.times[2]) == (enabled ? 2 : -1), "Silent-prayer announcements obey the master");
             check(Reminders.dueReminder(c, day, new Date(day.nextTime.getTime() - 60_000)) == enabled, "Reminder cards and banners obey the master");
@@ -64,7 +71,7 @@ public final class RemindersCheck {
             check(!Reminders.dueReminder(c, day, new Date(day.nextTime.getTime() - 1)), "Disabled reminders");
         }
         for (long[] sample : new long[][] {{-1,0}, {0,0}, {1,1}, {60000,1}, {60001,2}, {120000,2}}) {
-            check(Reminders.minutesLeft(day, new Date(day.nextTime.getTime() - sample[0])) == sample[1], "Ceiling minutes");
+            check(Reminders.minutesLeft(day.nextTime, new Date(day.nextTime.getTime() - sample[0])) == sample[1], "Ceiling minutes");
         }
     }
 
