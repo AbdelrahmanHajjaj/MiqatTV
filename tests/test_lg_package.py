@@ -8,7 +8,6 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
-from test_java import core_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -35,6 +34,8 @@ def package(control, path='./control', data=True):
 class LgPackageChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        from test_java import core_runtime
+
         cls.temp = tempfile.TemporaryDirectory()
         cls.output = Path(cls.temp.name)
         runtime = core_runtime()
