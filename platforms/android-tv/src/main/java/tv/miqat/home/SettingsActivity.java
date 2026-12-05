@@ -51,6 +51,7 @@ public class SettingsActivity extends Screen {
     private boolean largeUi;
     private float sideStart, contentStart, contentWidth, headerTop, rowsTop, canvasHeight;
     private static final float NAV_TOP = 152, NAV_H = 76, NAV_GAP = 10;
+    private final Radio.Listener onRadio = state -> updateRadioPlayback();
 
     /** One row: what it shows and what OK (and ◀▶ to adjust) do. */
     abstract class Row {
@@ -604,6 +605,11 @@ public class SettingsActivity extends Screen {
                         openChooser(t.stationRow(), t.stationGroups(), sel, i -> root.post(() -> openStations(i == 1, this::open)));
                     }
                 },
+                new Row("radio.playback") {
+                    String label() { return t.sectionRadio(); }
+                    boolean on() { return Radio.on(); }
+                    void set(boolean active) { if (active) Radio.start(c); else Radio.stop(); }
+                },
                 new Row("radio.play") {
                     String label() { return t.radioPlay(); }
                     void open() { Radio.start(c); refresh(); }
@@ -907,6 +913,8 @@ public class SettingsActivity extends Screen {
     @Override
     protected void onResume() {
         super.onResume();
+        Radio.listen(onRadio);
+        updateRadioPlayback();
         // Re-read immediate settings after another screen or a paired phone changes them.
         if (section == APPEARANCE && !appearanceDirty) {
             showSection();
@@ -916,8 +924,16 @@ public class SettingsActivity extends Screen {
 
     @Override
     protected void onPause() {
+        Radio.unlisten(onRadio);
         stopPreview();
         super.onPause();
+    }
+
+    private void updateRadioPlayback() {
+        if (section != RADIO) return;
+        for (Row row : rows) {
+            if (row.contract.getId().equals("radio.playback")) render(row, row.tile.isFocused());
+        }
     }
 
     private String[] digits(String[] s) {
@@ -1235,7 +1251,7 @@ public class SettingsActivity extends Screen {
 
     private void toggle(Row row) {
         row.set(!row.on());
-        showSaved();
+        if (!row.contract.getId().equals("radio.playback")) showSaved();
         refresh();
     }
 

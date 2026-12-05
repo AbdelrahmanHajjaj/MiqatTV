@@ -151,13 +151,16 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     const gaps = read(gapPath + 'ui-gaps.json'), choiceGaps = read(gapPath + 'ui-choice-gaps.json');
     const unsupported = new Set(gaps.map(x=>x.id));
     const localAppearance = id => ['appearance.advanced', 'appearance.apply', 'appearance.presets'].includes(id);
-    // Keep the paired-phone playback setting for older clients, alongside native Play and Stop.
-    if (platform === 'android') ['tests.prayer','radio.playback'].forEach(id=>unsupported.delete(id));
+    if (platform === 'android') unsupported.delete('tests.prayer');
     // Older version-1 clients reject unknown IDs even when a control is unavailable.
     const entries = all.filter(c => !wireOnly || c.id !== 'reminders.pause-media').map(c=>{
       const onDevice = c.id === 'reminders.pause-media';
       const missing = choiceGaps.find(x=>x.id===c.id)?.values || [];
       let options = c.options.filter(x=>!missing.includes(x.value));
+      if (platform === 'lg' && c.id === 'appearance.background') {
+        const local = ['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky'];
+        options = options.filter(option => !local.includes(option.value));
+      }
       // The phone exposes the two independently persisted positions as separate editors.
       if(c.id==='appearance.position')options=options.filter(x=>!['top','bottom'].includes(x.value));
       let def = defaults[c.id];
