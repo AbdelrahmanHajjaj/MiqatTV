@@ -121,7 +121,7 @@ public final class CompanionCheck extends Instrumentation {
             }
             if (updateInstalled) {
                 tv.miqat.companion.about.UpdateMetadataCheck.installed(getTargetContext());
-                result.putString("stream", "PASS: update installed without Android confirmation\n");
+                result.putString("stream", "PASS: the committed update version is installed\n");
                 finish(-1, result);
                 return;
             }

@@ -142,7 +142,7 @@ public final class UpdateMetadataCheck {
     public static void installed(Context context) throws Exception {
         PackageInfo candidate = context.getPackageManager().getPackageArchiveInfo(fixture(context).toString(), 0);
         if (candidate == null || AboutUpdates.code(AboutMiqat.packageInfo(context)) != AboutUpdates.code(candidate)) {
-            throw new AssertionError("The committed update did not install without confirmation");
+            throw new AssertionError("The committed update is not installed");
         }
     }
 

@@ -111,7 +111,7 @@ prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line.
 | `widget-small` | Every widget at minimum and larger bounds, both languages and text scales, circle ring refresh. | Exact alarms available; up to 11 minutes. |
 | `public-release` | Release selection, checksums and atomic downloads, without network. | — |
 | `update-install` | Update identity check; Android's install confirmation below API 31. | Newer same-signed APK at the app cache's `update-fixture.apk`. |
-| `update-installed` | On API 31+, after `update-install`, the fixture installed with no confirmation. | Wait for the update to finish first. |
+| `update-installed` | On API 31+, after `update-install`, the fixture version is installed. | Wait for the update to finish; watch that no Android confirmation opens. |
 | `lan` | Pinned TLS, approval/revocation, credential recovery, QR decoding, no replay. | — |
 | `camera` | Scanner opens and releases the virtual camera. | — |
 | `guided-tv-cleanup` | Android TV cleanup and app recovery from the phone. | Disposable TV AVD with fixtures. |
