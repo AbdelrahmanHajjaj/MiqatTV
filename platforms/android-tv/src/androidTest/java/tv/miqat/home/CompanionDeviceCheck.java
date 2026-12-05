@@ -177,8 +177,28 @@ final class CompanionDeviceCheck {
             check(Prefs.city(app).id.equals("makkah")&&Prefs.method(app)==PrayerMethod.UMM_AL_QURA&&Prefs.prayerOffset(app,2)==3,"TV owns dependent defaults");
             base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
             check(!prefs.contains("method")&&base.getString("prayer.method").equals("UMM_AL_QURA"),"Paired city change preserves City default and projects the new recommendation");
+            check(prefs.edit().putString("city","cairo").putString("madhab","hanafi").commit(),"City default with a selected Asr school");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            JSONObject locationSync=Json.object("prayer.location","makkah").put("prayer.method",base.getString("prayer.method"))
+                .put("prayer.asr",base.getString("prayer.asr"));
+            JSONObject synced=client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",locationSync),credential).body;
+            base=synced.getJSONObject("values");
+            check(synced.getString("status").equals("saved")&&base.getString("prayer.location").equals("makkah")
+                &&base.getString("prayer.method").equals("UMM_AL_QURA")&&!prefs.contains("method")
+                &&base.getString("prayer.asr").equals("hanafi"),"Location-only sync follows the city recommendation and keeps the TV Asr school");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("prayer.method","UMM_AL_QURA")),credential).body.getString("status").equals("saved")
                 &&"UMM_AL_QURA".equals(prefs.getString("method",null)),"Explicit paired write overrides City default even when the projected value matches");
+            check(prefs.edit().putString("city","cairo").putString("method","EGYPTIAN").commit(),"Fixed TV method fixture");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",locationSync),credential).body.getString("status").equals("saved")
+                &&Prefs.city(app).id.equals("makkah")&&"EGYPTIAN".equals(prefs.getString("method",null)),"Location-only sync keeps a fixed TV method");
+            check(prefs.edit().putString("city","cairo").remove("method").putString("madhab","shafi").commit(),"City default calculation sync fixture");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",locationSync),credential).body.getString("status").equals("saved")
+                &&"EGYPTIAN".equals(prefs.getString("method",null))&&Prefs.madhab(app)==com.batoulapps.adhan.Madhab.HANAFI,
+                "Paired city and Asr change applies the supplied calculation settings");
+            check(prefs.edit().putString("city","cairo").remove("method").commit(),"City default with explicit sync method fixture");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
             JSONObject overrides=Json.object("prayer.location","makkah").put("prayer.method","KARACHI").put("prayer.asr","hanafi");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",overrides),credential).body.getString("status").equals("saved")
                 &&Prefs.method(app)==PrayerMethod.KARACHI,"Paired city and method patch honors explicit overrides");
@@ -249,7 +269,8 @@ final class CompanionDeviceCheck {
         try {
             check(android.os.Build.HARDWARE.contains("ranchu") || android.os.Build.FINGERPRINT.contains("generic"),"Emulator host only");
             check(!qr.exists()&&!stop.exists(),"No stale host fixture may be replaced");
-            check(prefs.edit().putString("locale","en").putInt("ui_scale",100).putInt("home_side",0).putString("theme","mihrab").commit(),"Host prerequisites");
+            check(prefs.edit().putString("locale","en").putInt("ui_scale",100).putInt("home_side",0).putString("theme","mihrab")
+                .putString("city","cairo").remove("method").putString("madhab","hanafi").commit(),"Host prerequisites");
             activity=launch(test);app=(CompanionApplication)activity.getApplication();CompanionApplication ready=app;
             check(app.pairing.clients().isEmpty(),"Host requires fresh emulator trust");app.open();until(()->!ready.token.isEmpty());
             JSONObject payload=new JSONObject().put("type","miqat-tv-pair").put("version",app.config.qrVersion).put("url",app.endpoint()).put("pin",app.identity.pin)

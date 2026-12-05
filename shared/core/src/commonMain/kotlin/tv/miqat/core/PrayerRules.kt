@@ -22,6 +22,14 @@ object PrayerRules {
         return if (choice == CITY_DEFAULT_METHOD) cityMethod else choice
     }
 
+    fun hasPairedMethodOverride(
+        currentChoice: String, changingCity: Boolean, currentMethod: String, currentAsr: String,
+        requestedMethod: String?, requestedAsr: String?,
+    ): Boolean =
+        // A v1 location sync echoes both effective calculation values without sending the mode.
+        requestedMethod != null && (currentChoice != CITY_DEFAULT_METHOD || !changingCity ||
+            requestedMethod != currentMethod || requestedAsr != currentAsr)
+
     fun floorToMinute(epochMilliseconds: Double): Double {
         require(epochMilliseconds.isFinite()) { "Invalid prayer time" }
         return floor(epochMilliseconds / 60000.0) * 60000.0

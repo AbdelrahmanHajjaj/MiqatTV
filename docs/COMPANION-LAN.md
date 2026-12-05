@@ -71,7 +71,10 @@ Failures keep the phone's draft. After an uncertain write, the phone re-reads th
 TV before another edit and never replays blindly.
 
 **Sync settings** sends the selected shared settings. Syncing a city alone also
-sends the TV's current calculation values so city defaults do not change them.
+sends the TV's current method and Asr school, carrying any fixed method and the
+Asr school into the new city. On Android TV, when both values match the current
+TV values and the city changes, a TV using City default follows the new city's
+recommendation.
 
 Android TV can accept custom Adhan audio: one fixed-length upload per request to
 the general or Fajr slot. The phone is authorized before the body is read, and the

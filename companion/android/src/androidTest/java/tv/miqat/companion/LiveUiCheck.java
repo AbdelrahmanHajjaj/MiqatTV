@@ -115,7 +115,29 @@ final class LiveUiCheck {
             test.runOnMainSync(()->a.settingsUi.openSection("display"));click(test,a,"display.size.plus");
             untilUi(test,()->!a.networkBusy&&a.settingsUi.snapshot.getValues().get("display.size").equals("110"));
             check(verifier.call("GET","/v1/settings",null,phone.credential()).body.getJSONObject("values").getString("display.size").equals("110"),"Phone saved to real TV preference adapter");
-            if (expectedProfile.equals("lg")) {
+            if (expectedProfile.equals("android")) {
+                check(initial.getString("prayer.location").equals("cairo") && initial.getString("prayer.method").equals("EGYPTIAN"),
+                        "Android TV host starts in Cairo");
+                PhoneStore savedPhone = PhoneStore.read(context);
+                String syncKey = "sync-categories-" + a.real().key;
+                try {
+                    savedPhone.changed(Map.of("prayer.location-ready", "true", "prayer.location", "makkah",
+                            "prayer.latitude", "21.3891", "prayer.longitude", "39.8579",
+                            "prayer.method", "UMM_AL_QURA", "prayer.asr", "shafi")).save(context);
+                    test.runOnMainSync(() -> { a.section = ""; a.render(); });
+                    click(test, a, "tv.sync-phone");
+                    click(test, a, "tv.sync.calculation");
+                    click(test, a, "tv.sync.offsets");
+                    click(test, a, "tv.sync.now");
+                    untilUi(test, () -> !a.networkBusy && "makkah".equals(a.settingsUi.snapshot.getValues().get("prayer.location")));
+                    JSONObject synced = verifier.call("GET","/v1/settings",null,phone.credential()).body.getJSONObject("values");
+                    check(synced.getString("prayer.method").equals("UMM_AL_QURA") && synced.getString("prayer.asr").equals("hanafi"),
+                            "Location-only sync follows the new city method and keeps the selected TV Asr school");
+                } finally {
+                    savedPhone.save(context);
+                    context.getSharedPreferences("companion",0).edit().remove(syncKey).apply();
+                }
+            } else {
                 PhoneStore savedPhone = PhoneStore.read(context);
                 try {
                     savedPhone.changed(Map.of("prayer.location-ready", "true", "prayer.location", "london",

@@ -4,6 +4,8 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class PrayerRulesTest {
     @Test fun cityDefaultTracksTheCityAndExplicitMethodsStayDistinct() {
@@ -16,6 +18,18 @@ class PrayerRulesTest {
             assertEquals(method, PrayerRules.methodChoice(method))
             assertEquals(method, PrayerRules.effectiveMethod(method, "UMM_AL_QURA"))
         }
+    }
+
+    @Test fun pairedMethodKeepsCityDefaultOnlyForAnEchoOfBothCalculationValues() {
+        val cityDefault = PrayerRules.CITY_DEFAULT_METHOD
+        assertFalse(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi"))
+        assertFalse(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", null, null))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "KARACHI", "hanafi"))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", "shafi"))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", null))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, false, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi"))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, false, "EGYPTIAN", "hanafi", "EGYPTIAN", null))
+        assertTrue(PrayerRules.hasPairedMethodOverride("EGYPTIAN", true, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi"))
     }
 
     @Test fun prayerMinutesAlwaysRoundDown() {
