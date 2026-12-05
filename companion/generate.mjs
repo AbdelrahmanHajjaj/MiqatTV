@@ -157,6 +157,8 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
       const onDevice = c.id === 'reminders.pause-media';
       const missing = choiceGaps.find(x=>x.id===c.id)?.values || [];
       let options = c.options.filter(x=>!missing.includes(x.value));
+      // Older LG pairing clients validate the complete list of options against their bundled profile.
+      if (platform === 'lg' && ['display.language', 'display.clock'].includes(c.id)) options = options.filter(x => x.value !== 'system');
       // Android v1 clients require a concrete calculation method for the nearby prayer comparison.
       if (platform === 'android' && c.id === 'prayer.method') options = options.filter(x => x.value !== 'city-default');
       // Paired v1 Android phones reject the entire settings response if it offers a new digit option.

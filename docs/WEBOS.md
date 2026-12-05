@@ -66,6 +66,10 @@ The app is `tv.miqat.webos` and its service is `tv.miqat.webos.service`.
 - Settings follow the [UI contract](UI-CONTRACT.md). Numbers change in their row
   with Left/Right and save immediately. Unavailable controls are listed in
   [UI gaps](UI-GAPS.md).
+- **Display & controls → Language / Clock** can follow the TV. When the TV
+  supplies no usable language, Miqat uses the browser locale, then Arabic if
+  the locale is unavailable. The clock uses the selected TV hour format, then
+  the available locale convention, then 12-hour time.
 - Choose a preset, or open **Customize** to preview a theme and background.
   **Theme** in the Background carousel uses the preset's artwork. **Apply theme**
   saves the selection. [Themes](THEMES.md)

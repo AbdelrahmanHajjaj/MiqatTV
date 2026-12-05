@@ -39,6 +39,16 @@ const server = http.createServer((req, res) => {
       window.mediaCalls = [];
       window.volumeCalls = [];
       window.onlineCalls = [];
+      window.systemFormatReports = [];
+      window.systemFormatBridge = null;
+      window.publishSystemFormats = () => {
+        const bridge = window.systemFormatBridge;
+        const fixture = JSON.parse(sessionStorage.getItem('system-format-fixture') || 'null');
+        const reply = fixture ? {returnValue:true, settings:{localeInfo:fixture}} : {returnValue:false};
+        const finish = () => bridge.onservicecallback(JSON.stringify(reply));
+        if (window.deferSystemFormat) (window.systemFormatReplies ||= []).push(finish);
+        else setTimeout(finish, 5);
+      };
       window.updateCalls = []; window.updateReplies = [];
       window.closeCount = 0; window.close = () => { window.closeCount++; };
       window.companionCalls=[]; window.companionState={supported:true,starting:false,failure:'',phones:[],open:false,pending:null,approved:false,ownsPairing:false,qr:null};
@@ -60,9 +70,19 @@ const server = http.createServer((req, res) => {
         setTimeout(() => this.dispatchEvent(new Event('playing')), 0); return Promise.resolve();
       };
       window.PalmServiceBridge = function () {
-        this.cancel=()=>{window.companionCalls.push({action:'bridge-cancel'});if(window.companionBridge===this)window.companionBridge=null;};
+        this.cancel=()=>{
+          if(window.systemFormatBridge===this) {window.systemFormatBridge=null;return;}
+          window.companionCalls.push({action:'bridge-cancel'});if(window.companionBridge===this)window.companionBridge=null;
+        };
         this.call = (uri, raw) => {
           const p = JSON.parse(raw), method = uri.split('/').pop();
+          if (uri === 'luna://com.webos.settingsservice/getSystemSettings') {
+            if (!Array.isArray(p.keys) || p.keys.join(',') !== 'localeInfo' || p.subscribe !== true || window.systemFormatBridge) throw Error('Unexpected locale subscription');
+            window.systemFormatBridge = this;
+            window.publishSystemFormats();
+            return;
+          }
+          if (method === 'report' && p.systemFormats) window.systemFormatReports.push({...p.systemFormats, view:p.view});
           if (method === 'checkUpdates') {
             window.updateCalls.push(p);
             window.updateReplies.push(reply => this.onservicecallback(JSON.stringify(reply)));
@@ -220,6 +240,154 @@ const server = http.createServer((req, res) => {
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
     const smoke = process.argv.includes('--smoke');
+    const formatsOnly = process.argv.includes('--system-formats');
+    async function checkSystemFormats(lang, uiScale) {
+      const other = lang === 'ar' ? 'en' : 'ar';
+      const locale = language => language === 'ar' ? 'ar_EG' : 'en-GB';
+      const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs);
+      const tvSettings = async (language, clock, formatLocale, expected, legacy = false) => {
+        await page.evaluate(({ui, clock, formatLocale, legacy}) => {
+          if (legacy) window.Intl = undefined;
+          sessionStorage.setItem('system-format-fixture', JSON.stringify({locales:{UI:ui,FMT:formatLocale}, clock}));
+          window.systemFormatReports = [];
+          if (window.systemFormatBridge) window.publishSystemFormats();
+          else document.dispatchEvent(new Event('webOSLocaleChange'));
+        }, {ui:locale(language),clock,formatLocale,legacy});
+        await page.waitForFunction(({language,clock}) =>
+          window.systemFormatReports.some(report => report.language === language && report.clock === clock), {language,clock:expected});
+      };
+      const display = () => page.locator('.settings-nav [data-value=display]').click();
+      const homeClock = page.locator('.home-clock [data-clock]');
+      const markers = / (AM|PM|ص|م)$/;
+      const assertClock = async hour12 => assert.equal(markers.test((await homeClock.textContent()).trim()), hour12);
+      const queueLocale = async (language, clock) => {
+        await page.evaluate(({ui, clock}) => {
+          window.deferSystemFormat = true;
+          window.systemFormatReports = [];
+          sessionStorage.setItem('system-format-fixture', JSON.stringify({locales:{UI:ui,FMT:ui},clock}));
+          window.publishSystemFormats();
+        }, {ui:locale(language),clock});
+        await page.waitForFunction(() => window.systemFormatReplies?.length === 1);
+      };
+      await tvSettings(other, '24', 'en-US', '24');
+      assert.equal(await page.locator('html').getAttribute('lang'), lang, 'explicit language takes priority over the native locale');
+      await display();
+      assert.deepEqual(JSON.parse(await page.locator('[data-ui="display.language"]').getAttribute('data-ui-values')), ['system','ar','en']);
+      assert.deepEqual(JSON.parse(await page.locator('[data-ui="display.clock"]').getAttribute('data-ui-values')), ['system','12','24']);
+      await selectInlineChoice('language', 'system');
+      assert.equal(await page.locator('html').getAttribute('lang'), other);
+      assert.equal(await page.locator('html').getAttribute('dir'), other === 'ar' ? 'rtl' : 'ltr');
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'display.language');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press(other === 'ar' ? 'ArrowLeft' : 'ArrowRight');
+      assert.equal(await page.locator(':focus').evaluate(el => !!el.closest('.settings-rows')), true);
+      for (let i = 0; i < 3 && await page.locator(':focus').getAttribute('data-ui') !== 'display.language'; i++)
+        await page.keyboard.press('ArrowUp');
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'display.language');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'display.clock');
+      await selectInlineChoice('clock', 'system');
+      await fits('[data-ui="display.language"] .segments, [data-ui="display.clock"] .segments');
+      if (capture) await page.screenshot({path:path.join(shots, 'browser-system-formats-' + other + '-' + uiScale + '.png')});
+      await page.locator('[data-ui="display.quick-labels"]').click();
+      assert.equal((await stored()).lang, 'system');
+      assert.equal((await stored()).clock, 'system');
+      await page.locator('[data-action=settings-back]').click();
+      await assertClock(false);
+      await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
+      await page.locator('[data-action=home]').click();
+      assert.equal(await page.locator('html').getAttribute('lang'), other);
+      await assertClock(false);
+      await page.evaluate(() => {
+        const info = JSON.parse(sessionStorage.getItem('system-format-fixture'));
+        info.clock = '12';
+        sessionStorage.setItem('system-format-fixture', JSON.stringify(info));
+        window.systemFormatReports = [];
+        window.publishSystemFormats();
+      });
+      await page.waitForFunction(() => window.systemFormatReports.some(report => report.view === 'home' && report.clock === '12'));
+      await assertClock(true);
+      const report = await page.evaluate(() => window.systemFormatReports.at(-1));
+      const snapshot = require('./build/service/companion-settings').snapshot({prefs:await stored()}, report);
+      assert.equal(snapshot.values['display.clock'], '12');
+      assert.equal(snapshot.values['display.language'], other);
+      assert.equal((await stored()).clock, 'system');
+      await queueLocale(lang, '12');
+      await page.evaluate(() => {
+        window.oldSystemFormatCallback = window.systemFormatBridge.onservicecallback;
+        Object.defineProperty(document, 'hidden', {configurable:true,value:true});
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.systemFormatReplies.shift()();
+      });
+      assert.equal(await page.evaluate(() => window.systemFormatBridge === null), true, 'hiding cancels the OS subscription');
+      assert.deepEqual(await page.evaluate(() => window.systemFormatReports), [{language:other,clock:'12',view:'hidden'}],
+        'a pending locale reply preserves the last hidden service report');
+      await page.evaluate(() => {
+        window.deferSystemFormat = false;
+        Object.defineProperty(document, 'hidden', {configurable:true,value:false});
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await page.waitForFunction(language => window.systemFormatReports.some(report => report.view === 'home' &&
+        report.language === language && report.clock === '12'), lang);
+      await page.evaluate(() => {
+        window.oldSystemFormatCallback(JSON.stringify({returnValue:true,settings:{localeInfo:{clock:'24'}}}));
+      });
+      assert.equal(await page.locator('html').getAttribute('lang'), lang);
+      assert.equal(await page.locator('html').getAttribute('dir'), lang === 'ar' ? 'rtl' : 'ltr');
+      await assertClock(true);
+      await page.evaluate(() => {
+        const state = JSON.parse(localStorage.getItem('fixture'));
+        state.pendingAlert = {id:'system-formats:adhan:' + Date.now(), mode:'adhan', prayer:0, test:true};
+        localStorage.setItem('fixture', JSON.stringify(state));
+        document.dispatchEvent(new CustomEvent('webOSRelaunch', {detail:{alertId:state.pendingAlert.id}}));
+      });
+      const dismiss = page.locator('#overlay [data-action=dismiss-alert]');
+      await dismiss.waitFor({state:'visible'});
+      await queueLocale(other, '24');
+      await page.evaluate(() => { window.deferSystemFormat = false; window.systemFormatReplies.shift()(); });
+      assert.equal(await page.locator('html').getAttribute('lang'), lang, 'a locale reply leaves the active alert in its original layout');
+      assert.equal(await dismiss.evaluate(el => document.activeElement === el), true, 'the active alert keeps remote focus');
+      await page.keyboard.press('Escape');
+      await dismiss.waitFor({state:'detached'});
+      assert.equal(await page.locator('html').getAttribute('lang'), other, 'dismissal applies the pending locale');
+      await assertClock(false);
+      await page.evaluate(() => {
+        const state = JSON.parse(localStorage.getItem('fixture'));
+        delete state.pendingAlert;
+        localStorage.setItem('fixture', JSON.stringify(state));
+      });
+      await tvSettings(lang, 'locale', 'en-US', '12');
+      assert.equal(await page.locator('html').getAttribute('lang'), lang);
+      await assertClock(true);
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'language', {configurable:true, value:'en-GB'});
+      });
+      await tvSettings(lang, 'locale', 'zz-ZZ', '24');
+      assert.equal(await page.locator('html').getAttribute('lang'), lang, 'the browser clock fallback preserves the TV language');
+      await assertClock(false);
+      await tvSettings(other, '24', 'en-GB', '24', true);
+      await assertClock(false);
+      await tvSettings(other, 'locale', 'en-GB', '12', true);
+      await assertClock(true);
+      await page.locator('.home-quick [data-action=settings]').click();
+      await display();
+      assert.match(await page.locator('[data-ui="display.clock"] .segment.selected').textContent(),
+        other === 'ar' ? /افتراضيًا/ : /fallback/);
+      await fits('[data-ui="display.clock"] .segments');
+      await selectInlineChoice('language', lang);
+      await selectInlineChoice('clock', '24');
+      assert.equal((await stored()).lang, lang);
+      assert.equal((await stored()).clock, '24');
+      await page.locator('[data-action=settings-back]').click();
+      await assertClock(false);
+      assert.equal(await page.evaluate(() => {
+        if (!window.systemFormatBridge) throw Error('Missing resumed settings subscription');
+        window.dispatchEvent(new Event('pagehide'));
+        sessionStorage.removeItem('system-format-fixture');
+        return window.systemFormatBridge === null;
+      }), true, 'page teardown cancels the OS subscription');
+    }
     const appearanceControlsOnly = process.argv.includes('--appearance-controls');
     const focusMotionOnly = process.argv.includes('--focus-motion');
     async function checkFocusMotion(lang, size) {
@@ -583,13 +751,14 @@ const server = http.createServer((req, res) => {
       console.log('PASS: all eight LG background choices, shared artwork, clock effects, remote preview/Apply/Back and persistence in Arabic and English at 80%, 100% and 150%.');
       return;
     }
-    const scales = appearanceControlsOnly || aboutUpdatesOnly || focusMotionOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
+    const scales = formatsOnly || appearanceControlsOnly || aboutUpdatesOnly || focusMotionOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
     for (const lang of ['ar', 'en']) for (const uiScale of scales) {
       const prefs = {lang, uiScale};
       if (appearanceControlsOnly || uiScale === 100) prefs.background = lang === 'ar' ? 'theme' : 'halo';
       await page.evaluate(prefs => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs(prefs),input:'HDMI_1'})), prefs);
       await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
       await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
+      if (formatsOnly) { await checkSystemFormats(lang, uiScale); continue; }
       if (focusMotionOnly) { await checkFocusMotion(lang, uiScale); continue; }
       if (appearanceControlsOnly) { await checkAppearanceControls(lang); continue; }
       await page.locator('[data-action=section][data-value=prayer]').focus();
@@ -706,6 +875,11 @@ const server = http.createServer((req, res) => {
     }
     await page.evaluate(original => original===null ? localStorage.removeItem('fixture') : localStorage.setItem('fixture', original), beforeSpacing);
     await page.reload(); await inputRestored();
+    if (formatsOnly) {
+      assert.deepEqual(errors, []);
+      console.log('PASS: LG system language and clock in both languages at 80%, 100% and 150%, explicit overrides, locale and legacy fallback, hidden replies and active alert focus.');
+      return;
+    }
     if (focusMotionOnly) {
       assert.deepEqual(errors, []);
       console.log('PASS: Arabic and English LG app focus lighting and Reduce motion at 80%, 100% and 150%.');
@@ -1276,14 +1450,16 @@ const server = http.createServer((req, res) => {
     assert.ok(bottomSetting.y >= 172 && bottomSetting.y + bottomSetting.height <= 972, 'focused row scrolls fully into view');
     if(capture)await page.screenshot({path: path.join(shots, 'reminders-ar.png')});
     await page.locator('[data-action=section][data-value=display]').click();
-    async function selectInlineChoice(action, index) {
+    async function selectInlineChoice(action, value) {
       const row = page.locator('[data-action=' + action + ']');
+      const index = JSON.parse(await row.getAttribute('data-ui-values')).indexOf(value);
+      assert.ok(index >= 0, action + ' offers ' + value);
       await row.focus(); await page.keyboard.press('Enter');
       await row.locator('[data-choice-index="' + index + '"]').click();
       await page.keyboard.press('Enter');
       await page.locator('[data-action=' + action + ']:not(.editing)').waitFor();
     }
-    await selectInlineChoice('language', 1);
+    await selectInlineChoice('language', 'en');
     await page.waitForFunction(() => document.documentElement.dir === 'ltr');
     assert.equal(await page.locator('html').getAttribute('dir'), 'ltr');
     await settingsValuesFit();
@@ -1296,7 +1472,7 @@ const server = http.createServer((req, res) => {
     await page.locator('[data-action=choose][data-value=giza]').click();
     await page.waitForSelector('[data-action=city]');
     assert.match(await page.locator('[data-action=city]').innerText(), /Giza/);
-    await selectInlineChoice('hanafi', 1);
+    await selectInlineChoice('hanafi', 'hanafi');
     assert.match(await page.locator('[data-action=hanafi] .segment.selected').innerText(), /Hanafi/);
     await page.locator('[data-action=section][data-value=device]').click();
     await page.locator('[data-action=startup]').click();
@@ -1638,7 +1814,7 @@ const server = http.createServer((req, res) => {
     assert.equal(saved.automatic, false, 'test buttons do not enable real alarms');
     await tests();
     await page.locator('[data-action=section][data-value=display]').click();
-    await selectInlineChoice('language', 0);
+    await selectInlineChoice('language', 'ar');
     await page.waitForFunction(() => document.documentElement.dir === 'rtl');
     await page.locator('[data-action=section][data-value=tests]').click();
     await page.locator('[data-action=test-adhan]').click();
@@ -2019,7 +2195,7 @@ const server = http.createServer((req, res) => {
       for (const position of ['top','bottom']) {
         if (!(await page.locator('[data-action=settings]').count())) { await page.keyboard.press('Enter'); }
         await page.locator('[data-action=settings]').click(); await page.locator('[data-action=section][data-value=display]').click();
-        await selectInlineChoice('dockPosition', position === 'top' ? 0 : 1);
+        await selectInlineChoice('dockPosition', position);
         await page.locator('[data-action=bar]').click(); await fits('.bar,.bar button,.bar .prayer');
         const bar = await page.locator('.bar').boundingBox();
         assert.ok(Math.abs(bar.x) < 0.2 && Math.abs(bar.width - 1920) < 0.2, 'prayer bar fits full width');
