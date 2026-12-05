@@ -123,16 +123,17 @@ public class SettingsActivity extends Screen {
     }
 
     private int section = PRAYER;
-    @Override boolean companionEditing() { return chooser != null; }
+    @Override boolean companionEditing() { return chooser != null || testCard != null; }
     private boolean onNav = true;
     private int rowIndex;
-    private boolean prayerOffsetsPage;
+    private String remindersPage = "";
+    private android.app.AlertDialog testCard;
     private final int[] homeChoices = new int[5];
     private ScrollView rowScroll;
     private LinearLayout rowList;
     private HomeLayout homePreviewLayout;
     private int homePreviewSlots;
-    private int offsetsParentRow;
+    private int remindersParentRow;
     private FrameLayout appearancePreview;
     private TextView appearanceName;
     private LinearLayout appearanceSwatches;
@@ -274,7 +275,11 @@ public class SettingsActivity extends Screen {
     }
 
     private void showSection() {
-        sectionLabel.setText(prayerOffsetsPage ? t.prayerOffsets() : sectionName(section));
+        sectionLabel.setText(switch (remindersPage) {
+            case "offsets" -> t.prayerOffsets();
+            case "tests" -> t.testPrayerAlerts();
+            default -> sectionName(section);
+        });
         if (section == NETWORK) sectionLabel.setText(t.sectionNetwork(null));
         for (int i = 0; i < SECTIONS; i++) styleNav(i);
         if (appearancePreview != null) root.removeView(appearancePreview);
@@ -330,7 +335,11 @@ public class SettingsActivity extends Screen {
     private void buildRows() {
         rowList.removeAllViews();
         rows.clear();
-        rows.addAll(prayerOffsetsPage ? offsetRows() : rowsFor(section));
+        rows.addAll(switch (remindersPage) {
+            case "offsets" -> offsetRows();
+            case "tests" -> testRows();
+            default -> rowsFor(section);
+        });
         for (int i = 0; i < rows.size(); i++) {
             Row row = rows.get(i);
             if (row.contract.getId().equals("appearance.countdown")) {
@@ -537,7 +546,7 @@ public class SettingsActivity extends Screen {
                         for (int n : Prefs.prayerOffsets(c)) if (n != 0) changed++;
                         return t.offsetCount(changed);
                     }
-                    void open() { openPrayerOffsets(); }
+                    void open() { openRemindersPage("offsets"); }
                 },
                 new Row("reminders.before") {
                     // Six choices are too many for a segmented control: a list, like the adhan voices.
@@ -606,15 +615,7 @@ public class SettingsActivity extends Screen {
                 },
                 new Row("tests.open") {
                     String label() { return t.testPrayerAlerts(); }
-                    String help() { return !RemoteKeys.isRunning() ? t.serviceHelp() : t.testPrayerHelp(); }
-                    void open() {
-                        if (!RemoteKeys.isRunning()) {
-                            SystemScreens.open(SettingsActivity.this, Settings.ACTION_ACCESSIBILITY_SETTINGS);
-                            return;
-                        }
-                        openChooser(t.testPrayerAlerts(), t.testPrayerChoices(), 0,
-                            i -> RemoteKeys.testPrayer(i == 0 ? "banner" : "call", 0));
-                    }
+                    void open() { openRemindersPage("tests"); }
                 });
             case RADIO: return Arrays.asList(
                 new Row("radio.station") {
@@ -962,6 +963,7 @@ public class SettingsActivity extends Screen {
     protected void onPause() {
         Radio.unlisten(onRadio);
         stopPreview();
+        Announce.cancelPreview(this);
         super.onPause();
     }
 
@@ -1293,6 +1295,11 @@ public class SettingsActivity extends Screen {
 
     /** Brief feedback after a settings change. */
     private void showSaved() {
+        showStatus(t.saved());
+    }
+
+    private void showStatus(String message) {
+        saved.setText(message);
         saved.removeCallbacks(hideSaved);
         saved.animate().alpha(1).setDuration(Appearance.motion(Tokens.MOTION_OVERLAY_FADE_MS));
         saved.postDelayed(hideSaved, Tokens.MOTION_SAVED_LIFETIME_MS);
@@ -1302,7 +1309,7 @@ public class SettingsActivity extends Screen {
         if (i < 0 || i >= SECTIONS || i == section) return;
         section = i;
         appearanceAdvanced = false;
-        prayerOffsetsPage = false;
+        remindersPage = "";
         onNav = true;
         showSection();
         focusNav();
@@ -1326,10 +1333,10 @@ public class SettingsActivity extends Screen {
         }
         if (k == KeyEvent.KEYCODE_BACK) {
             if (!down) {
-                if (prayerOffsetsPage) {
-                    prayerOffsetsPage = false;
+                if (!remindersPage.isEmpty()) {
+                    remindersPage = "";
                     showSection();
-                    focusRow(offsetsParentRow);
+                    focusRow(remindersParentRow);
                 }
                 else if (onNav) finish();
                 else focusNav();
@@ -1429,11 +1436,77 @@ public class SettingsActivity extends Screen {
         chooserBack = back;
     }
 
-    private void openPrayerOffsets() {
-        offsetsParentRow = rowIndex;
-        prayerOffsetsPage = true;
+    private void openRemindersPage(String page) {
+        remindersParentRow = rowIndex;
+        remindersPage = page;
         showSection();
         focusRow(0);
+    }
+
+    private List<Row> testRows() {
+        return Arrays.asList(
+            new Row("tests.prayer") {
+                String[] keys() { return UiContract.INSTANCE.choices(contract.getId()); }
+                String label() { return t.testPrayer(); }
+                String value() { return t.prayerNames()[Prefs.testPrayer(SettingsActivity.this)]; }
+                void open() {
+                    String[] keys = keys();
+                    String[] labels = Arrays.stream(keys).map(key -> t.prayerNames()[Integer.parseInt(key)]).toArray(String[]::new);
+                    int selected = Arrays.asList(keys).indexOf(String.valueOf(Prefs.testPrayer(SettingsActivity.this)));
+                    openChooser(label(), labels, selected, index -> {
+                        prefs().edit().putInt("test_prayer", Integer.parseInt(keys[index])).apply();
+                        showSaved();
+                    }, null, contract.getId(), keys);
+                }
+            },
+            testAction("tests.banner", t.testBanner(), () -> {
+                if (!RemoteKeys.isRunning()) showStatus(t.testServiceUnavailable());
+                else showStatus(RemoteKeys.previewBanner(Prefs.testPrayer(this)) ? t.testBanner() : t.testBannerUnavailable());
+            }),
+            testAction("tests.card", t.testCard(), this::showTestCard),
+            testAction("tests.adhan-short", t.testAdhanShort(), () -> startSafely(AdhanPreviewActivity.intent(this, Prefs.testPrayer(this), false))),
+            testAction("tests.adhan-full", t.testAdhanFull(), () -> startSafely(AdhanPreviewActivity.intent(this, Prefs.testPrayer(this), true))),
+            testAction("tests.spoken", t.testSpoken(), () -> previewSpeech(true)),
+            testAction("tests.announcement", t.testAnnouncement(), () -> previewSpeech(false)),
+            testAction("tests.background", t.testBackground(), () -> showStatus(RemoteKeys.schedulePrayerTest(Prefs.testPrayer(this)) ? t.testScheduled() : t.testServiceUnavailable())),
+            testAction("tests.cancel", t.cancelTest(), () -> {
+                RemoteKeys.cancelPrayerTest();
+                Announce.cancelPreview(this);
+                showStatus(t.testCancelled());
+            })
+        );
+    }
+
+    private Row testAction(String id, String title, Runnable run) {
+        return new Row(id) {
+            String label() { return title; }
+            String help() {
+                return !RemoteKeys.isRunning() && (id.equals("tests.banner") || id.equals("tests.background")) ? t.testServiceUnavailable() : "";
+            }
+            void open() { run.run(); }
+        };
+    }
+
+    private void showTestCard() {
+        int prayer = Prefs.testPrayer(this);
+        PrayerDay today = new PrayerDay(this, new Date());
+        Date at = today.times[prayer];
+        LinearLayout card = reminderCard(prayer, at, Reminders.previewStart(this, at), today.friday);
+        card.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        testCard = new android.app.AlertDialog.Builder(Ui.dialogContext(this)).setView(Ui.sizedPanel(card)).setPositiveButton(t.apOk(), null).create();
+        testCard.setOnDismissListener(dialog -> testCard = null);
+        testCard.show();
+    }
+
+    private void previewSpeech(boolean before) {
+        boolean started = Announce.preview(this, before, Prefs.testPrayer(this), new PrayerDay(this, new Date()).friday);
+        showStatus(started ? (before ? t.testSpoken() : t.testAnnouncement()) : t.testAudioUnavailable());
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (testCard != null) testCard.dismiss();
+        super.onDestroy();
     }
 
     private List<Row> offsetRows() {
