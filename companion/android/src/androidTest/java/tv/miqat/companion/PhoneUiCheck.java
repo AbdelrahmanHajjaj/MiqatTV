@@ -50,6 +50,7 @@ final class PhoneUiCheck {
                     check(a.body.findViewWithTag("phone.about.check-updates").isEnabled(), "Sideloaded phone has a manual update check");
                     check(a.body.findViewWithTag("phone.about.changelog").isEnabled(), "About must offer the changelog");
                     check(a.body.findViewWithTag("phone.about.credits").isEnabled(), "About must offer credits");
+                    tv.miqat.companion.about.UpdateMetadataCheck.aboutTextDirection(a.views.dialog(), a.ar);
                     Switch automatic = a.body.findViewWithTag("phone.about.auto-updates.edit");
                     check(automatic != null && !automatic.isChecked(), "Automatic updates must require opt-in");
                     automatic.performClick();

@@ -7,6 +7,7 @@ import android.content.pm.PackageInfo;
 import android.view.View;
 import android.view.ViewParent;
 import android.widget.ScrollView;
+import android.widget.TextView;
 
 /** One automatic presentation per installed upgrade. The About action is always available. */
 public final class ReleaseNotes {
@@ -34,7 +35,9 @@ public final class ReleaseNotes {
         AlertDialog dialog = builder.setTitle(title).setMessage(notes)
                 .setPositiveButton(close, null).show();
         dialog.getWindow().getDecorView().setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        for (ViewParent parent = dialog.findViewById(android.R.id.message).getParent(); parent instanceof View; parent = parent.getParent()) {
+        TextView message = dialog.findViewById(android.R.id.message);
+        message.setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
+        for (ViewParent parent = message.getParent(); parent instanceof View; parent = parent.getParent()) {
             if (parent instanceof ScrollView) {
                 ScrollView scroll = (ScrollView) parent;
                 scroll.setFocusable(true);

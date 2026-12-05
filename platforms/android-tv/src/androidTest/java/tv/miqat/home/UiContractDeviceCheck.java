@@ -362,6 +362,9 @@ final class UiContractDeviceCheck {
             onMain(test, () -> {
                 View focused = about.getCurrentFocus();
                 check(focused instanceof ScrollView && "about.text".equals(focused.getTag()), "TV " + id + " opens on its text at " + scale + "%");
+                TextView body = (TextView) ((ScrollView) focused).getChildAt(0);
+                int direction = about.rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR;
+                check(body.getTextDirection() == direction, "TV " + id + " uses the selected language's text direction");
                 check(((ViewGroup) focused.getParent()).getClipChildren(), "TV " + id + " text is clipped to its area");
                 View screen = about.getWindow().getDecorView();
                 RectF visible = inWindow(about.root, false);

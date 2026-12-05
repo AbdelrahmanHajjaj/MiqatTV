@@ -13,7 +13,6 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Bundled About texts as sections: a bold heading over a bulleted list, in the chosen language. */
 public final class AboutText {
     private AboutText() {}
 

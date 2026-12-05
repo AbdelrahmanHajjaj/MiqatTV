@@ -5,6 +5,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -155,6 +156,7 @@ public final class AboutActivity extends Screen {
         scroll.setFocusable(true);
         scroll.setVerticalScrollBarEnabled(true);
         TextView body = text(ui400, 30, Palette.PLASTER_100);
+        body.setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
         body.setText(credits ? AboutText.credits(this, rtl) : AboutText.changelog(this, rtl));
         body.setLineSpacing(0, 1.3f);
         scroll.addView(body, new FrameLayout.LayoutParams(-1, -2));
