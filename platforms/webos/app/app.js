@@ -1108,7 +1108,11 @@
     var list = screen.querySelector('.voice-list') || screen.querySelector('.settings-rows'); if (list && !context.focus) { list.scrollTop = context.scroll; }
     armDock();
   }
-  function finishOverlay() { dismissOverlay(); restoreContext(); }
+  function finishOverlay() {
+    dismissOverlay();
+    if (media && media.kind !== 'radio' && returnContext && !returnContext.external) { media.viewRestored = true; }
+    restoreContext();
+  }
   function mediaReport(event, detail) {
     if (media) { request('media', {kind: media.kind, event: event, time: isFinite(media.audio.currentTime) ? media.audio.currentTime : 0, detail: detail || ''}); }
   }
@@ -1129,8 +1133,9 @@
     if (old.audio.parentNode) { old.audio.parentNode.removeChild(old.audio); }
     dismissOverlay();
     var restoreSerial = audioSerial, external = returnContext && returnContext.external;
-    var keepView = returnContext && returnContext.view !== 'input';
-    if (restore && !external && !(document.hidden || document.webkitHidden)) { restoreContext(); }
+    var viewRestored = !returnContext && old.viewRestored;
+    var keepView = returnContext ? returnContext.view !== 'input' : viewRestored && view !== 'input';
+    if (restore && !external && !viewRestored && !(document.hidden || document.webkitHidden)) { restoreContext(); }
     releaseAudioVolume(old, function () {
       if (restoreSerial !== audioSerial || media || !restore || document.hidden || document.webkitHidden) { return; }
       if (external && restoreContext() === false) { return; }
@@ -1149,7 +1154,7 @@
     var audio = document.createElement('audio'), serial = ++audioSerial, decoderReadyAt = Date.now() + 450;
     audio.setAttribute('preload', 'none'); audio.volume = prefs.volume / 100;
     var id = instance + '-' + (++volumeSerial);
-    var item = {kind: kind, audio: audio, serial: serial, started: false, volumeId: id};
+    var item = {kind: kind, audio: audio, serial: serial, started: false, volumeId: id, viewRestored: false};
     media = item;
     companionUiState();
     document.getElementById('stage').appendChild(audio);
