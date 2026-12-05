@@ -1,6 +1,7 @@
 'use strict';
 var https = require('https');
 var tls = require('constants');
+var updateCa = require('fs').readFileSync(__dirname + '/trust/isrg-root-x1.pem');
 var versions = require('./Miqat-core').tv.miqat.core.WebOsRelease;
 var installedVersion = require('./data.json').appVersion;
 
@@ -19,7 +20,7 @@ module.exports = function (callback) {
   }
   try {
     req = https.get({hostname: 'abdelrahmanhajjaj.github.io', port: 443, path: '/MiqatTV/updates.json',
-      agent: false, rejectUnauthorized: true,
+      agent: false, rejectUnauthorized: true, ca: [updateCa],
       secureOptions: tls.SSL_OP_NO_SSLv2 | tls.SSL_OP_NO_SSLv3 | tls.SSL_OP_NO_TLSv1 | tls.SSL_OP_NO_TLSv1_1,
       headers: {Accept: 'application/json', 'Accept-Encoding': 'identity', 'Cache-Control': 'no-cache'}}, function (res) {
       res.on('error', function (error) { finish(error); });
