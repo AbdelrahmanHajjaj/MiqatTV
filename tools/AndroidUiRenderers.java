@@ -291,9 +291,15 @@ class AndroidUiRenderers {
         for (var loop : settings.loops)
             if (loop.getStatement().toString().equals("control(data.controls.get(id));")) strings(loop.getExpression()).forEach(this::storageRow);
         for (var loop : settings.indexed) {
-            var body = nodes(loop.getStatement());
-            var key = body.variables.get("id");
-            if (key instanceof ConditionalExpressionTree id && body.calls("control").stream().anyMatch(c -> c.getArguments().get(0).toString().equals("data.controls.get(id)"))) {
+            if (!completePrayerLoop(loop, "PhoneStore.PRAYERS.length") || !(loop.getStatement() instanceof BlockTree block)
+                    || block.getStatements().size() != 2 || !(block.getStatements().get(0) instanceof VariableTree key)
+                    || !key.getName().contentEquals("id") || !(key.getInitializer() instanceof ConditionalExpressionTree id)
+                    || !id.getCondition().toString().equals("i == 1")
+                    || !(block.getStatements().get(1) instanceof ExpressionStatementTree statement)
+                    || !(statement.getExpression() instanceof MethodInvocationTree call)
+                    || !call.getMethodSelect().toString().equals("control")
+                    || !call.getArguments().get(0).toString().equals("data.controls.get(id)")) continue;
+            if (prayers.equals(List.of("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"))) {
                 storageRow(string(id.getTrueExpression()));
                 if (id.getFalseExpression().toString().equals("\"call.\" + PhoneStore.PRAYERS[i] + \".offset\""))
                     for (String prayer : prayers) storageRow("call." + prayer + ".offset");

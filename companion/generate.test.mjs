@@ -230,6 +230,12 @@ test('iPhone renderer checks require reachable SwiftUI controls and complete gro
     /Missing iPhone SwiftUI renderers: .*appearance\.background/);
   rejects(settings.replace('ForEach(PhoneUi.offsets.indices, id:', 'ForEach(PhoneUi.offsets.indices.prefix(5), id:'),
     /Missing iPhone SwiftUI renderers: .*offsets\.isha/);
+  rejects(settings.replace('presetRail(current: current, ground: ground)',
+    'if row != .appearancePresets { presetRail(current: current, ground: ground) }'),
+    /Missing iPhone SwiftUI renderers: .*appearance\.presets/);
+  const offsetRow = settings.match(/PhoneUi\.offsets\[index\]\.control\.minute\([^\n]*\r?\n[^\n]*/)[0];
+  rejects(settings.replace(offsetRow, 'if prayer != 5 {\n' + offsetRow + '\n}'),
+    /Missing iPhone SwiftUI renderers: .*offsets\.isha/);
   const withoutSunrise = {...phone, iosGaps: [...phone.iosGaps,
     {id: 'offsets.sunrise', state: 'unimplemented', reason: 'Offset omitted in the fixture.'}]};
   const offsets = renderIOSSharedUi(definitions, withoutSunrise).match(/static var offsets[^\n]+\n([^\n]+)/)?.[1];

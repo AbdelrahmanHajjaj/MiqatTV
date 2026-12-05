@@ -255,7 +255,10 @@ export function validateIOSRenderedUi(controls, phone, sources) {
           const clause = items.slice(start, i).filter(item => item.value !== 'else');
           const condition = clause[0]?.value === 'if' ? clause.slice(1) : [];
           const literal = values(condition.length === 1 && condition[0].value === '(' ? condition[0].children : condition);
-          if (!guaranteed && literal !== 'false') live = block(token.children, type, locals, offsetIndex, appearanceScreen) || live;
+          if (!guaranteed && literal !== 'false') {
+            const complete = clause[0]?.value === 'switch' || literal === 'true';
+            live = block(token.children, type, locals, complete ? offsetIndex : '', complete ? appearanceScreen : '') || live;
+          }
           guaranteed ||= literal === 'true';
           start = i + 1;
         }

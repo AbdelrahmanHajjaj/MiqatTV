@@ -37,6 +37,9 @@ class JavaChecks(unittest.TestCase):
              "device.about|device.about|", 'a.views.navigationRow(support, "book"', '.setTag("phone.section.about");', ''),
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
              "prayer.method|prayer.method|calculation", 'control(data.controls.get(rows.getString(i)))', ';', ';'),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
+             "offsets.isha|call.isha.offset|offsets", 'for (int i = 0; i < PhoneStore.PRAYERS.length; i++) {', '{',
+             'for (int i = 0; i < PhoneStore.PRAYERS.length - 1; i++) {'),
         ]
         with tempfile.TemporaryDirectory() as temp:
             subprocess.run([shutil.which("javac"), "-d", temp, str(ROOT / "tools/AndroidUiRenderers.java")], check=True)
