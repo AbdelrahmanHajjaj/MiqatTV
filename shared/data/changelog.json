@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "LG Radio settings add a switch to start or stop the selected station without leaving Settings.",
+     "ar": "تضيف إعدادات الإذاعة على تلفاز LG مفتاحًا لتشغيل المحطة المختارة أو إيقافها من صفحة الإعدادات."},
     {"en": "Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.",
      "ar": "يعرض «سجل التغييرات» في صفحة «عن ميقات» على هاتف ميقات وتلفاز أندرويد كل الإصدارات بلغتك، ويمكن التمرير فيه بجهاز التحكم في التلفاز."},
     {"en": "LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.",

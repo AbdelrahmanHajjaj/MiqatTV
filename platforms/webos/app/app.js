@@ -333,7 +333,7 @@
       return button(action, label + '<span class="value segments">' + segments + '</span>', '', 'choice-row', '', control, values);
     }
     if (control.kind === 'toggle') {
-      var checked = action === 'startup' ? startup : !!prefs[action];
+      var checked = action === 'startup' ? startup : action === 'radioPlayback' ? radioPlaying() : !!prefs[action];
       return button(action, label + '<span class="value switch' + (checked ? ' on' : '') + '" aria-hidden="true"><span></span></span>', '', '', controlLabel(control), control, null, checked);
     }
     return button(action, label + '<span class="value">' + escape(value) + '<span class="chevron" aria-hidden="true">›</span></span>', '', '', '', control, values);
@@ -427,6 +427,7 @@
         row('reminders.per-prayer', 'prayer-day', '') + row('tests.open', 'tests', '');
     } else if (section === 'radio') {
       result = row('radio.station', 'station', A.station(prefs.station)[prefs.lang], 'choice') +
+        row('radio.playback', 'radioPlayback', '', 'toggle') +
         row('radio.play', 'radio-play', '') + row('radio.stop', 'radio-stop', '') +
         row('radio.resume', 'radioResume', onOff(prefs.radioResume), 'toggle');
     } else if (section === 'display') {
@@ -1075,6 +1076,7 @@
     var restoreSerial = audioSerial, external = returnContext && returnContext.external;
     var keepView = returnContext && returnContext.view !== 'input';
     if (restore && !external && !(document.hidden || document.webkitHidden)) { restoreContext(); }
+    refreshRadioPlayback();
     releaseAudioVolume(old, function () {
       if (restoreSerial !== audioSerial || media || !restore || document.hidden || document.webkitHidden) { return; }
       if (external && restoreContext() === false) { return; }
@@ -1095,6 +1097,7 @@
     var id = instance + '-' + (++volumeSerial);
     var item = {kind: kind, audio: audio, serial: serial, started: false, volumeId: id};
     media = item;
+    refreshRadioPlayback();
     companionUiState();
     document.getElementById('stage').appendChild(audio);
     function active() { return media && media.serial === serial; }
@@ -1164,6 +1167,14 @@
   }
   function startRadio(keepView) {
     radioBeforeCall = false; dismissOverlay(); startAudio('radio', A.station(prefs.station).url, 0); if (!keepView) { show('radio'); }
+  }
+  function radioPlaying() { return !!media && media.kind === 'radio'; }
+  function refreshRadioPlayback() {
+    var control = screen.querySelector('[data-action=radioPlayback]');
+    if (!control) { return; }
+    var playing = radioPlaying();
+    control.setAttribute('aria-checked', String(playing));
+    control.querySelector('.switch').className = 'value switch' + (playing ? ' on' : '');
   }
   function adhanMarkup(alert, label) {
     return '<div class="alert-content"><svg class="call-frame" width="720" height="1080" viewBox="0 0 600 900" aria-hidden="true"><path class="outer" d="' + D.mihrab.outer + '"/>' +
@@ -1331,6 +1342,12 @@
     }
     if (action === 'refresh') { discover(false); }
     if (action === 'clock-view') { show('clock'); }
+    if (action === 'radioPlayback') {
+      if (radioPlaying()) {
+        radioBeforeCall = false; returnContext = rememberContext(); stopAudio('stopped', true);
+      } else { startRadio(true); }
+      return;
+    }
     if (action === 'radio-play') { startRadio(); }
     if (action === 'radio-stop') { radioBeforeCall = false; stopAudio('stopped', true); }
     if (action === 'radio-settings') { section = 'radio'; show('settings'); openPicker('station'); }

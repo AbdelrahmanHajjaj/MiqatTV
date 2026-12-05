@@ -148,6 +148,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     // Older version-1 clients reject unknown IDs even when a control is unavailable.
     const entries = all.filter(c => !wireOnly || c.id !== 'reminders.pause-media').map(c=>{
       const onDevice = c.id === 'reminders.pause-media';
+      const localPlayback = platform === 'lg' && c.id === 'radio.playback';
       const missing = choiceGaps.find(x=>x.id===c.id)?.values || [];
       let options = c.options.filter(x=>!missing.includes(x.value));
       // The phone exposes the two independently persisted positions as separate editors.
@@ -158,9 +159,10 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
       if (platform === 'android' && c.id === 'reminders.volume') def = String(c.bounds[1]);
       const save = c.id === 'appearance.theme' || c.id === 'appearance.background' ? 'immediate' : c.save;
       return {...c, save, options, default:def ?? (c.kind==='toggle' ? String(trueIds.includes(c.id)) : c.kind==='number' ? '0' : options[0]?.value || ''),
-        available:!unsupported.has(c.id) && !localAppearance(c.id) && !onDevice,
+        available:!unsupported.has(c.id) && !localAppearance(c.id) && !onDevice && !localPlayback,
         reason:localAppearance(c.id) ? 'This action belongs to the Appearance preview on the TV.' :
-          gaps.find(x=>x.id===c.id)?.reason || (onDevice ? 'Change this setting on the TV.' : '')};
+          gaps.find(x=>x.id===c.id)?.reason || (localPlayback ? 'Use the Play and Stop actions for this TV.' :
+            onDevice ? 'Change this setting on the TV.' : '')};
     });
     entries.push(...extras.filter(x=>x.profiles?.includes(platform)||!x.profiles&&platform==='android').map(x=>({...x,available:true})));
     if (platform === 'android') entries.push(...buttons.map(x=>({...x,available:true})));

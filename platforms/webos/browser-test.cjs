@@ -1615,6 +1615,23 @@ const server = http.createServer((req, res) => {
       await page.locator('.home-quick [data-action=inputs]').click();
       await page.locator('[data-action=refresh]:focus').waitFor(); await fits('.picker button'); await page.keyboard.press('Escape');
       await page.locator('.home-quick [data-action=radio]').click(); await fits('.page button'); await page.keyboard.press('Escape');
+      await page.locator('[data-action=settings]').click();
+      await page.locator('[data-action=section][data-value=radio]').click();
+      const playback = page.getByRole('switch', {name:lang === 'ar' ? 'الإذاعة' : 'Radio', exact:true});
+      await page.locator('[data-ui="radio.station"]').focus(); await page.keyboard.press('ArrowDown');
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'radio.playback');
+      assert.equal(await playback.getAttribute('aria-checked'), 'false');
+      await fits('[data-ui="radio.playback"]');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.querySelector('audio')?.getAttribute('src'));
+      assert.equal(await playback.getAttribute('aria-checked'), 'true');
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'radio.playback');
+      if (capture && [80,100,150].includes(size)) await page.screenshot({path:path.join(shots,'browser-radio-playback-' + lang + '-' + size + '.png')});
+      await page.keyboard.press('Enter');
+      await inputRestored();
+      assert.equal(await playback.getAttribute('aria-checked'), 'false');
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'radio.playback');
+      await page.locator('[data-action=settings-back]').click();
       for (const position of ['top','bottom']) {
         if (!(await page.locator('[data-action=settings]').count())) { await page.keyboard.press('Enter'); }
         await page.locator('[data-action=settings]').click(); await page.locator('[data-action=section][data-value=display]').click();
