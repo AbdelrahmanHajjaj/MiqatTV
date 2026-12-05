@@ -71,7 +71,7 @@ final class PrayerWatch {
         RemoteKeys.tickDock(now, asleep);
         // Asleep: nothing to show, unless the radio plays with the screen off (TCL Audio Only); then the call
         // still comes, waking the screen.
-        if (asleep && !Radio.on()) return;
+        if (!Prefs.scheduledAlerts(service) || asleep && !Radio.on()) return;
         PrayerDay day = new PrayerDay(service, now);
 
         int call = Reminders.dueCall(service, day, now);

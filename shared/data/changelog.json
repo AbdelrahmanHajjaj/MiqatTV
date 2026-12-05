@@ -36,7 +36,9 @@
     {"en": "On Android TV, choose Automatic under Digits to use Eastern Arabic digits in Arabic and Western digits in English.",
      "ar": "على تلفاز أندرويد، اختر «تلقائي» ضمن «الأرقام» لعرض الأرقام المشرقية بالعربية والغربية بالإنجليزية."},
     {"en": "Language and Clock on LG can follow the TV's settings. The clock uses 12-hour time when the TV and browser provide no hour format.",
-     "ar": "يمكن للغة والساعة على تلفاز LG اتباع إعدادات التلفاز. وتعرض الساعة الوقت بنظام ١٢ ساعة إذا لم يوفّر التلفاز أو المتصفح صيغةً للوقت."}
+     "ar": "يمكن للغة والساعة على تلفاز LG اتباع إعدادات التلفاز. وتعرض الساعة الوقت بنظام ١٢ ساعة إذا لم يوفّر التلفاز أو المتصفح صيغةً للوقت."},
+    {"en": "On Android TV, turn off Scheduled alerts to pause reminders, spoken announcements and the Adhan. Turn it back on to resume with your saved settings.",
+     "ar": "على تلفاز أندرويد، أوقف «التنبيهات المجدولة» لإيقاف التذكيرات والإعلانات الصوتية والأذان مؤقتًا، ثم أعد تشغيلها لاستئناف التنبيهات بإعداداتك المحفوظة."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},

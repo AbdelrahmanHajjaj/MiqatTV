@@ -5,11 +5,6 @@
     "reason": "Uses the TV time zone; no app-local override editor."
   },
   {
-    "id": "reminders.enabled",
-    "state": "unimplemented",
-    "reason": "Native reminder and adhan switches are independent; no master scheduled-alert switch."
-  },
-  {
     "id": "display.bar-timeout",
     "state": "unimplemented",
     "reason": "No configurable bar timeout row."
