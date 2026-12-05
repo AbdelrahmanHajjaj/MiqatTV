@@ -4,7 +4,6 @@
   "defaultFajrVoice": "chebae_fajr",
   "choiceGaps": [
     {"id":"appearance.theme","values":["custom"],"state":"unimplemented","reason":"Phone appearance uses bundled themes and has no theme import."},
-    {"id":"appearance.background","values":["theme","lattice","panorama","daylight","mountains","dunes","halo","night_sky","arches","eight_point_stars","mashrabiya","arabesque","star_tiles","rosettes","octagon_lattice","corner_medallions"],"state":"unimplemented","reason":"Phone backgrounds support solid fill and bundled artwork. TV procedural and pattern backgrounds have no phone renderer."},
     {"id":"display.clock","values":["system"],"state":"unimplemented","reason":"Phone prayer clocks offer explicit 12- and 24-hour formats. Following the OS clock setting is not implemented."},
     {"id":"prayer.method","values":["city-default"],"state":"unimplemented","reason":"Selecting a phone city applies its calculation defaults. A persistent city-default method choice is not implemented."}
   ],

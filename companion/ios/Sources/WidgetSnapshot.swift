@@ -43,6 +43,7 @@ struct WidgetSnapshot: Codable {
     var palettes: [Palette]?
     var scenes: [Scene]?
     var phoneScene: String?
+    var phoneArtwork: Data?
     var locationConfirmed: Bool?
     var locationMessage: String?
     var unavailableMessage: String?
@@ -100,6 +101,7 @@ struct WidgetSnapshot: Codable {
     }
 
     func sceneID(for choice: String?) -> String? {
+        if choice == "app", phoneArtwork != nil { return phoneScene }
         let id = choice == "app" ? phoneScene : choice
         guard let id, id != "plain", scenes?.contains(where: { $0.id == id }) == true else { return nil }
         return id

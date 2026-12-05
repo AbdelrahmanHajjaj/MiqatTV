@@ -38,6 +38,7 @@ struct PrayerWidgetSceneQuery: EntityQuery {
 
 struct PrayerWidgetBackdrop: View {
     let sceneID: String?
+    let phoneArtwork: Data?
     let ground: Color
     let opacity: Double
 
@@ -59,6 +60,9 @@ struct PrayerWidgetBackdrop: View {
     }
 
     private func thumbnail(_ id: String) -> CGImage? {
+        if let phoneArtwork, let source = CGImageSourceCreateWithData(phoneArtwork as CFData, nil) {
+            return CGImageSourceCreateImageAtIndex(source, 0, nil)
+        }
         guard id.range(of: "^[a-z_]+$", options: .regularExpression) != nil,
               let url = Bundle.main.url(forResource: id, withExtension: "jpg", subdirectory: "backgrounds"),
               let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }

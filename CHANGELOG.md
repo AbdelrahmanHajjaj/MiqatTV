@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- On Android and iPhone, choose from 16 more backgrounds, including geometric patterns, the current theme’s artwork and Daylight, which follows your phone’s clock.
 - Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
 - LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.
 - LG adds eight Background choices, including the theme’s own artwork and Daylight, which follows the TV’s clock.

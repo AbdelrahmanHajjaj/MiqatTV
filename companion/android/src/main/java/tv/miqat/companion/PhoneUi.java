@@ -525,7 +525,11 @@ final class PhoneUi {
         if (id.equals("display.digits") && value.equals("auto")) return a.t("phone_auto");
         if (id.equals("prayer.zone")) return value.equals("system") ? a.t("phone_system") : value;
         if (id.endsWith(".duration") && value.equals("0")) return a.t("phone_full");
-        if (id.equals("appearance.background") && value.equals("plain")) return a.t("phone_plain");
+        if (id.equals("appearance.background")) {
+            if (value.equals("plain")) return a.t("phone_plain");
+            return data.source.getJSONObject("backgroundArt").getJSONObject("labels")
+                    .getJSONObject(value).getString(a.ar ? "ar" : "en");
+        }
         if (id.endsWith(".volume") || id.equals("display.size")) return digits(value) + "%";
         if (value.equals("custom")) {
             if (id.endsWith(".voice")) {

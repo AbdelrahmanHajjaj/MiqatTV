@@ -128,8 +128,7 @@ struct PhoneAppearanceEditor: View {
     }
 
     private func presetBackground(_ id: String) -> String {
-        let background = PhoneAppearance.catalog.themes[id]?.background ?? "miqat_signature"
-        return PhoneAppearance.catalog.backgrounds.contains(background) ? background : "plain"
+        PhoneAppearance.catalog.resolved("theme", theme: id)
     }
 
     private func appearance(_ selection: AppearanceDraft) -> PhonePreferences {
@@ -156,7 +155,7 @@ struct PhoneAppearanceEditor: View {
                     .padding(.horizontal, 16)
                     .background {
                         PhoneBackdrop(ground: PhoneAppearance.color("lapis-900", preferences: preview),
-                                      scene: preview.background, shade: 0.74, portrait: false)
+                                      scene: preview.background, theme: preview.theme, shade: 0.74, portrait: false)
                     }
                     .clipShape(.rect(cornerRadius: 16))
             }
@@ -183,7 +182,7 @@ struct PhoneAppearanceEditor: View {
             if let finish { Button(preferences.text("setup_finish"), action: finish) }
         }
         .scrollContentBackground(.hidden)
-        .background { PhoneBackdrop(ground: ground, scene: preferences.background, shade: 0.76).ignoresSafeArea() }
+        .background { PhoneBackdrop(ground: ground, scene: preferences.background, theme: preferences.theme, shade: 0.76).ignoresSafeArea() }
         .navigationTitle(preferences.text(finish == nil ? "phone_appearance" : "setup_appearance"))
         .toolbarBackground(ground, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
@@ -197,7 +196,7 @@ struct PhoneAppearanceEditor: View {
              name: { PhoneAppearance.themeName($0, preferences: preferences) },
              change: { draft = current.pickPreset(id: $0, background: presetBackground($0)) }) { id in
             PhoneBackdrop(ground: PhoneAppearance.color(PhoneAppearance.catalog.themes[id]?.colors["lapis-900"]) ?? ground,
-                          scene: presetBackground(id), shade: 0, portrait: false, maxPixelSize: 240)
+                          scene: presetBackground(id), theme: id, shade: 0, portrait: false, maxPixelSize: 240)
         }
     }
 
@@ -220,7 +219,7 @@ struct PhoneAppearanceEditor: View {
                  anchor: current.background,
                  name: { PhoneAppearance.backgroundName($0, preferences: preferences) },
                  change: { draft = current.pickBackground(id: $0) }) { id in
-                PhoneBackdrop(ground: ground, scene: id, shade: 0, portrait: false, maxPixelSize: 240)
+                PhoneBackdrop(ground: ground, scene: id, theme: current.theme, shade: 0, portrait: false, maxPixelSize: 240)
             }
         }
     }

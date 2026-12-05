@@ -59,6 +59,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(deferLocation.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["متابعة"].isEnabled)
         tap(deferLocation)
+        checkBackgroundChoices(in: app, arabic: true)
         finishSetup(in: app, arabic: true)
 
         app.terminate()
@@ -239,6 +240,7 @@ final class FirstUseTests: XCTestCase {
         let app = launch()
         tap(app.buttons["Get started"])
         tap(app.buttons["Set up later"])
+        checkBackgroundChoices(in: app, arabic: false)
         finishSetup(in: app)
 
         let settings = app.tabBars.buttons["Settings"]
@@ -453,6 +455,28 @@ final class FirstUseTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "\(language)_\(region)"]
         app.launch()
         return app
+    }
+
+    @MainActor
+    private func checkBackgroundChoices(in app: XCUIApplication, arabic: Bool) {
+        let customize = app.buttons["appearance.advanced"]
+        reveal(customize, in: app)
+        tap(customize)
+        let theme = app.buttons["appearance.background.theme"]
+        reveal(theme, in: app)
+        XCTAssertTrue(theme.label.contains(arabic ? "حسب السمة" : "Theme"))
+        let rail = app.scrollViews["appearance.background"]
+        let daylight = app.buttons["appearance.background.daylight"]
+        for _ in 0..<5 where !daylight.isHittable {
+            if arabic { rail.swipeRight() } else { rail.swipeLeft() }
+        }
+        XCTAssertTrue(daylight.label.contains(arabic ? "ضوء النهار" : "Daylight"))
+        tap(daylight)
+        let apply = app.buttons["appearance.apply"]
+        reveal(apply, in: app)
+        XCTAssertTrue(apply.isEnabled)
+        tap(apply)
+        XCTAssertFalse(apply.isEnabled)
     }
 
     @MainActor

@@ -15,6 +15,30 @@ test('phone controls retain independent defaults, real canonical locations/voice
   assert.ok(phone.contract.perPrayer.some(c=>c.suffix==='after'));
   assert.ok(phone.backgrounds.includes(phone.contract.controls.find(c=>c.id==='appearance.background').default));
 });
+test('phone carousels name and render every background with offline assets in each theme', () => {
+  const phone = generatePhone();
+  const art = phone.backgroundArt;
+  assert.deepEqual(generatePhone('ios').backgroundArt, art);
+  assert.equal(phone.backgrounds.length, 25);
+  for (const id of phone.backgrounds) {
+    assert.ok(art.labels[id].en && art.labels[id].ar);
+    if (id === 'theme' || id === 'plain' || art.scenes.includes(id)) continue;
+    for (const theme of Object.keys(art.recipes)) {
+      const layers = art.recipes[theme][id];
+      assert.ok(layers.length > 0, theme + '/' + id);
+      for (const layer of layers) {
+        assert.ok(Number.isFinite(layer.opacity) && layer.opacity >= 0 && layer.opacity <= 1);
+        const path = art.patterns.includes(layer.mask)
+          ? '../platforms/android-tv/src/main/res/drawable-nodpi/bg_' + layer.mask + '.png'
+          : '../shared/design/phone/masks/' + layer.mask + '.png';
+        assert.equal(readFileSync(new URL(path, import.meta.url)).toString('ascii', 1, 4), 'PNG');
+      }
+    }
+  }
+  assert.equal(art.daylight.length, 24 * 60);
+  assert.ok(art.daylight[0] < art.daylight[540] && art.daylight[540] < art.daylight[720]);
+  assert.equal(art.daylight[0], art.daylight[1439]);
+});
 test('native icons reuse canonical geometry, preserve filled dots and reject active SVG',()=>{
   const icons=JSON.parse(readFileSync(new URL('../shared/design/icons.json',import.meta.url)));
   for(const svg of Object.values(icons)){const vector=vectorIcon(svg);assert.match(vector,/viewportWidth="24"/);assert.match(vector,/android:pathData=/);}

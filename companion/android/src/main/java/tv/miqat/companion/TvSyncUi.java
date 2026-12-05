@@ -122,8 +122,10 @@ final class TvSyncUi {
             if (phone.locationReady && !city.equals("custom") && !city.equals("detected"))
                 phoneValues.put("prayer.location", city);
             for (String id : new String[] {"prayer.method", "prayer.asr", "reminders.voice",
-                    "reminders.volume", "appearance.theme", "appearance.background",
+                    "reminders.volume", "appearance.theme",
                     "display.clock", "display.digits", "display.size"}) phoneValues.put(id, phone.value(id));
+            phoneValues.put("appearance.background", phone.data.background(
+                    phone.value("appearance.background"), phone.value("appearance.theme")));
             phoneValues.put("prayer.hijri", phone.value("prayer.hijri-offset"));
             phoneValues.put("appearance.reduce-motion", phone.value("display.reduce-motion"));
             phoneValues.put("reminders.adhan", Boolean.toString(phone.enabled));

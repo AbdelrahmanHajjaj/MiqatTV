@@ -314,6 +314,7 @@ final class PhoneUiCheck {
             String id=control.optString("id");
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing appearance control "+id);
         }
+        backgroundChoices(a);
         for(String prayer:new String[]{"fajr","dhuhr","asr","maghrib","isha"}) {
             a.phoneUi.open(prayer);String prefix="phone.call."+prayer+".";
             check(a.body.findViewWithTag(prefix+"enabled.edit") instanceof Switch,"Missing prayer enable switch "+prayer);
@@ -332,6 +333,39 @@ final class PhoneUiCheck {
         }
         a.phoneUi.open("permissions");
         check(a.body.findViewWithTag("phone.reminders.enabled.edit")!=null,"Existing global opt-out lost its settings control");
+    }
+
+    private static void backgroundChoices(MainActivity a) {
+        JSONObject art = a.phoneUi.data.source.optJSONObject("backgroundArt");
+        JSONObject labels = art.optJSONObject("labels");
+        String original = a.phoneUi.settings.value("appearance.background");
+        Set<Integer> images = new HashSet<>();
+        for (Iterator<String> ids = labels.keys(); ids.hasNext();) {
+            String id = ids.next();
+            LinearLayout tile = a.body.findViewWithTag("phone.appearance.background.option." + id);
+            check(tile != null, "Missing background tile " + id);
+            if (!id.equals("plain"))
+                check(tile.getContentDescription().equals(labels.optJSONObject(id).optString(a.ar ? "ar" : "en")),
+                        "Missing localized background " + id);
+            if (art.optJSONObject("recipes").optJSONObject("mihrab").has(id) && !id.equals("daylight")) {
+                android.graphics.drawable.Drawable swatch = tile.getChildAt(0).getBackground();
+                android.graphics.Rect previous = new android.graphics.Rect(swatch.getBounds());
+                Bitmap bitmap = Bitmap.createBitmap(240, 135, Bitmap.Config.ARGB_8888);
+                swatch.setBounds(0, 0, 240, 135);
+                swatch.draw(new android.graphics.Canvas(bitmap));
+                swatch.setBounds(previous);
+                int[] pixels = new int[240 * 135];
+                bitmap.getPixels(pixels, 0, 240, 0, 0, 240, 135);
+                bitmap.recycle();
+                check(images.add(Arrays.hashCode(pixels)), "Duplicate rendered background " + id);
+            }
+        }
+        a.body.findViewWithTag("phone.appearance.background.option.daylight").performClick();
+        check(a.phoneUi.settings.value("appearance.background").equals(original), "Preview saved before Apply");
+        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        check(a.phoneUi.settings.value("appearance.background").equals("daylight"), "Daylight did not persist");
+        a.body.findViewWithTag("phone.appearance.background.option." + original).performClick();
+        a.body.findViewWithTag("phone.appearance.apply").performClick();
     }
 
     private static void dayOverrides(MainActivity a) {

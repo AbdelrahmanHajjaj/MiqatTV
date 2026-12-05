@@ -239,7 +239,7 @@ struct AdhanPlayback: View {
         .foregroundStyle(ink)
         .tint(accent)
         .background {
-            PhoneBackdrop(ground: ground, scene: preferences.showArtwork ? preferences.background : "plain",
+            PhoneBackdrop(ground: ground, scene: preferences.showArtwork ? preferences.background : "plain", theme: preferences.theme,
                           shade: 0.82).ignoresSafeArea()
         }
         .interactiveDismissDisabled()

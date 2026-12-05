@@ -39,9 +39,12 @@ object TvSync {
         val unavailable = linkedSetOf<String>()
         for (category in categories.filter { it in selected }) {
             for (id in fields[category].orEmpty()) {
-                val value = phone[id]
+                val background = id == "appearance.background"
+                val options = if (background) choices[id].orEmpty() else choices[id]
+                val resolved = phone[id]
+                val value = if (background && resolved == "plain" && "solid" in options.orEmpty()) "solid" else resolved
                 if (id in uploads) continue
-                if (value == null || id !in current || choices[id]?.contains(value) == false) {
+                if (value == null || id !in current || options?.contains(value) == false) {
                     unavailable += category
                 } else if (current[id] != value || id in customSlots) {
                     changes[id] = value

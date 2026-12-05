@@ -7,6 +7,25 @@ import kotlin.test.assertTrue
 
 class TvSyncTest {
     @Test
+    fun syncsResolvedBackgroundOnlyWhenTheTvOffersIt() {
+        val current = mapOf("appearance.theme" to "mihrab", "appearance.background" to "miqat_signature",
+            "appearance.reduce-motion" to "false")
+        val other = mapOf("appearance.theme" to "ember", "appearance.reduce-motion" to "true")
+        fun patch(selection: String, options: Map<String, List<String>>) = TvSync.patch(listOf("appearance"),
+            other + ("appearance.background" to selection), current, options, emptyList(), emptyList())
+        val full = mapOf("appearance.background" to listOf("miqat_signature", "dunes", "solid"))
+        assertEquals(other + ("appearance.background" to "dunes"), patch("dunes", full).changes)
+        assertEquals(other + ("appearance.background" to "solid"), patch("plain", full).changes)
+        val limited = mapOf("appearance.background" to listOf("miqat_signature", "plain"))
+        assertEquals(other + ("appearance.background" to "plain"), patch("plain", limited).changes)
+        for (options in listOf(limited, emptyMap())) {
+            val skipped = patch("dunes", options)
+            assertEquals(other, skipped.changes)
+            assertEquals(setOf("appearance"), skipped.unavailable)
+        }
+    }
+
+    @Test
     fun cityOnlyKeepsTheTvsCalculationAndAppearance() {
         val tv = mapOf("prayer.location" to "cairo", "prayer.method" to "EGYPTIAN",
             "prayer.asr" to "hanafi", "appearance.theme" to "mihrab")
