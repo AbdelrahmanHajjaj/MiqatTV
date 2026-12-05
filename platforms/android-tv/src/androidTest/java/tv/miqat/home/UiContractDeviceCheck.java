@@ -81,7 +81,9 @@ final class UiContractDeviceCheck {
                 }
             }
             for (String language : new String[] {"ar", "en"}) {
-                check(prefs.edit().putString("locale", language).putString("theme", "mihrab")
+                SharedPreferences.Editor fixture = prefs.edit();
+                if (language.equals("ar")) fixture.remove("digits"); else fixture.putString("digits", "");
+                check(fixture.putString("locale", language).putString("theme", "mihrab")
                     .remove("theme_json").remove(Prefs.ADHAN_VOLUME).commit(), "Set test prerequisites");
                 active[0] = (SettingsActivity) test.startActivitySync(new Intent(test.getTargetContext(), SettingsActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -150,6 +152,7 @@ final class UiContractDeviceCheck {
                         });
                         key(test, active[0], KeyEvent.KEYCODE_BACK);
                     }
+                    if (section == 3) checkDigits(test, active[0], prefs, language);
                     if (section < 6) key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 }
                 checkAbout(test, active[0]);
@@ -274,6 +277,76 @@ final class UiContractDeviceCheck {
             }
         }
         test.finish(code, result);
+    }
+
+    private static void checkDigits(Instrumentation test, SettingsActivity settings, SharedPreferences prefs, String language) {
+        boolean arabic = language.equals("ar");
+        int next = arabic ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT;
+        int previous = arabic ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT;
+        int originalScale = Prefs.uiScale(settings);
+        key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+        key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+        onMain(test, () -> check(displayRow(settings, "display.digits").selected() == 0 && settings.t.d("12").equals(arabic ? "١٢" : "12"),
+            "Unset and legacy empty digits follow the selected language"));
+        for (int scale : new int[] {80, 100, 150}) {
+            onMain(test, () -> { Prefs.setUiScale(settings, scale); settings.loadSettings(null); settings.build(); });
+            test.waitForIdleSync();
+            onMain(test, () -> {
+                SettingsActivity.Row row = displayRow(settings, "display.digits");
+                check(row.tile.isFocused(), "Digits keeps focus at " + scale);
+                ViewGroup segments = (ViewGroup) row.control.getChildAt(0);
+                String[] labels = {arabic ? "تلقائي" : "Automatic", "0123", "٠١٢٣"};
+                RectF viewport = inWindow((View) field(settings, "rowScroll"), false);
+                check(viewport.intersect(inWindow(settings.findViewById(android.R.id.content), false)), "Visible settings list");
+                check(segments.getChildCount() == labels.length, "Three digit choices at " + scale);
+                for (int i = 0; i < labels.length; i++) {
+                    TextView segment = (TextView) segments.getChildAt(i);
+                    check(segment.getText().toString().equals(labels[i]) && viewport.contains(inWindow(segment, false))
+                        && segment.getLayout() != null && segment.getLayout().getEllipsisCount(0) == 0,
+                        "Visible digit choice " + labels[i] + " at " + scale);
+                }
+            });
+            key(test, settings, next);
+            checkDigitMode(test, settings, prefs, "western", scale == 100);
+            key(test, settings, next);
+            checkDigitMode(test, settings, prefs, "eastern", scale == 100);
+            key(test, settings, previous);
+            key(test, settings, previous);
+            checkDigitMode(test, settings, prefs, "auto", scale == 100);
+        }
+        key(test, settings, KeyEvent.KEYCODE_BACK);
+        key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+        key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+        checkDigitMode(test, settings, prefs, "auto", false);
+        onMain(test, () -> { Prefs.setUiScale(settings, originalScale); settings.loadSettings(null); settings.build(); });
+        key(test, settings, KeyEvent.KEYCODE_BACK);
+    }
+
+    private static SettingsActivity.Row displayRow(SettingsActivity settings, String id) {
+        for (Object item : (List<?>) field(settings, "rows")) {
+            SettingsActivity.Row row = (SettingsActivity.Row) item;
+            if (id.equals(row.contract.getId())) return row;
+        }
+        throw new AssertionError("Missing Display row " + id);
+    }
+
+    private static void checkDigitMode(Instrumentation test, SettingsActivity settings, SharedPreferences prefs,
+                                       String mode, boolean changeLanguage) {
+        onMain(test, () -> {
+            boolean originalArabic = settings.t.ar;
+            for (int i = 0; i < (changeLanguage ? 3 : 1); i++) {
+                boolean arabic = i == 1 ? !originalArabic : originalArabic;
+                if (i > 0) displayRow(settings, "display.language").select(arabic ? 1 : 2);
+                SettingsActivity.Row digits = displayRow(settings, "display.digits");
+                check(mode.equals(prefs.getString("digits", "")) && mode.equals(digits.keys()[digits.selected()]),
+                    "The saved digit choice remains selected: " + mode);
+                boolean eastern = mode.equals("eastern") || mode.equals("auto") && arabic;
+                String expected = tv.miqat.core.DisplayText.INSTANCE.digits(Prefs.uiScale(settings) + "%", eastern);
+                TextView size = (TextView) displayRow(settings, "display.size").control.getChildAt(1);
+                check(settings.t.ar == arabic && expected.contentEquals(size.getText()),
+                    "Rendered interface size for " + mode + " in " + (arabic ? "ar" : "en"));
+            }
+        });
     }
 
     private static void checkAbout(Instrumentation test, SettingsActivity settings) throws Exception {

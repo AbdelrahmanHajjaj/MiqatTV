@@ -48,6 +48,9 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.deepEqual(Object.keys(generate(['lg']).profiles),['lg']);
   assert.deepEqual(generate(['lg']).profiles.lg,data.profiles.lg);
   const item=(profile,id)=>data.profiles[profile].find(x=>x.id===id);
+  assert.deepEqual(item('android','display.digits').options.map(x=>x.value),['western','eastern']);
+  assert.deepEqual(generate(['android'],{wireOnly:true}).profiles.android.find(c=>c.id==='display.digits').options,
+    item('android','display.digits').options);
   assert.equal(item('android','reminders.volume').available,true);
   assert.equal(item('android','reminders.volume').default,'100');
   assert.equal(item('lg','reminders.volume').available,true);

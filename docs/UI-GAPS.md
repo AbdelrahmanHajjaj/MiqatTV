@@ -36,7 +36,6 @@ must account for every other ID; this report alone does not prove implementation
 | Control | Missing values | State | Reason |
 | --- | --- | --- | --- |
 | `prayer.method` | `city-default` | unimplemented | Selecting a city sets its method; the method chooser has no persistent city-default option. |
-| `display.digits` | `auto` | unimplemented | The initial default follows language, but the editor offers only explicit Western/Eastern digits. |
 
 ## LG webOS
 

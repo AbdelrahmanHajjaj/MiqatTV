@@ -110,7 +110,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     if (choiceArrays[c.id]) return indexed(choiceArrays[c.id], index);
     if (c.id === 'appearance.position') return index < 3 ? indexed('homeSides', index) : indexed('homeBars', index - 3);
     if (c.id === 'display.language') return [pair('لغة التلفاز','TV language'),pair('العربية','Arabic'),pair('الإنجليزية','English')][index];
-    if (c.id === 'display.digits') return [pair('تلقائي','Automatic'),pair('0123456789','0123456789'),pair('٠١٢٣٤٥٦٧٨٩','٠١٢٣٤٥٦٧٨٩')][index];
+    if (c.id === 'display.digits') return [label('automatic'),pair('0123456789','0123456789'),pair('٠١٢٣٤٥٦٧٨٩','٠١٢٣٤٥٦٧٨٩')][index];
     if (c.id === 'display.bar-timeout') return value === '0' ? pair('دائماً','Always') : pair(value + ' ثانية', value + ' seconds');
     if (c.id === 'tests.prayer') return indexed('prayerNames', Number(value));
     if (c.id === 'device.startup-input') {
@@ -150,6 +150,8 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
       const onDevice = c.id === 'reminders.pause-media';
       const missing = choiceGaps.find(x=>x.id===c.id)?.values || [];
       let options = c.options.filter(x=>!missing.includes(x.value));
+      // Paired v1 Android phones reject the entire settings response if it offers a new digit option.
+      if(platform==='android' && c.id==='display.digits') options=options.filter(x=>x.value!=='auto');
       // The phone exposes the two independently persisted positions as separate editors.
       if(c.id==='appearance.position')options=options.filter(x=>!['top','bottom'].includes(x.value));
       let def = defaults[c.id];

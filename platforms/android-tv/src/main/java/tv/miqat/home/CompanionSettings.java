@@ -170,7 +170,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         if(id.equals("prayer.location"))return Prefs.city(app).id;
         if(id.equals("prayer.method"))return Prefs.method(app).name();
         if(id.equals("prayer.asr"))return Prefs.madhab(app)==com.batoulapps.adhan.Madhab.HANAFI?"hanafi":"shafi";
-        if(id.equals("display.digits"))return p.getString("digits",Screen.loadText(app).eastern?"eastern":"western");
+        if(id.equals("display.digits"))return Screen.loadText(app).eastern?"eastern":"western";
         if(id.equals("display.clock"))return Prefs.clock(app);
         if(id.equals("display.bar-position"))return p.getString("dock_position","bottom");
         if(id.equals("display.size"))return String.valueOf(Prefs.uiScale(app));
