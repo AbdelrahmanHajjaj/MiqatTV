@@ -21,8 +21,12 @@ public final class ReleaseNotes {
 
     public static AlertDialog showAfterUpdate(AlertDialog.Builder builder, boolean ar, String title, String close) {
         Context context = builder.getContext();
+        return claimAfterUpdate(context) ? show(builder, ar, title, changelog(context, ar), close) : null;
+    }
+
+    public static boolean claimAfterUpdate(Context context) {
         SharedPreferences prefs = context.getSharedPreferences("miqat-release-notes", Context.MODE_PRIVATE);
-        return claim(prefs, AboutMiqat.packageInfo(context)) ? show(builder, ar, title, changelog(context, ar), close) : null;
+        return claim(prefs, AboutMiqat.packageInfo(context));
     }
 
     static synchronized boolean claim(SharedPreferences prefs, PackageInfo installed) {

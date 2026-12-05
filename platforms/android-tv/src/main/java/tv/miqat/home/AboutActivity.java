@@ -3,9 +3,11 @@ package tv.miqat.home;
 import android.app.AlertDialog;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import tv.miqat.companion.about.AboutMiqat;
 import tv.miqat.companion.about.AboutUpdates;
@@ -14,21 +16,26 @@ import tv.miqat.companion.qr.QrImage;
 import tv.miqat.core.UiContract;
 
 public final class AboutActivity extends Screen {
+    static final String PAGE = "tv.miqat.home.ABOUT_PAGE";
+    static final String CHANGELOG = "changelog", CREDITS = "credits";
     private static final float ACTION_GAP = 26;
+    private String page;
+    private boolean pageOnly;
+
+    @Override protected void onCreate(android.os.Bundle state) {
+        page = getIntent().getStringExtra(PAGE);
+        pageOnly = page != null;
+        super.onCreate(state);
+    }
 
     @Override void build() {
         newRoot();
         float scale = Math.max(1, Ui.factor(this)), reach = FocusTile.REACH, inline = Tokens.SPACE_SAFE_INLINE / scale;
-        LinearLayout page = new LinearLayout(this) {
-            @Override protected void onMeasure(int widthSpec, int heightSpec) {
-                super.onMeasure(MeasureSpec.makeMeasureSpec(Math.round(MeasureSpec.getSize(widthSpec) / scale), MeasureSpec.EXACTLY),
-                        MeasureSpec.makeMeasureSpec(Math.round(MeasureSpec.getSize(heightSpec) / scale), MeasureSpec.EXACTLY));
-            }
-        };
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setClipToPadding(false);
-        page.setClipChildren(false);
-        page.setPaddingRelative(Ui.ipx(inline - reach), Ui.ipx(64 / scale / scale), Ui.ipx(inline - reach), Ui.ipx(74 / scale - reach));
+        LinearLayout page = scaledPage(scale, reach, inline);
+        if (this.page != null) {
+            buildText(page, scale, reach);
+            return;
+        }
 
         float tight = scale * scale, body = 1020 / scale;
         TextView title = line(page, t.aboutMiqat(), 60, Palette.PLASTER_100, 0, 105 / tight, 1450 / scale);
@@ -86,11 +93,9 @@ public final class AboutActivity extends Screen {
             addAction(actions, action(t.aboutCheckUpdates(), this::checkForUpdates), "about.check-updates", 670);
         }
         UiContract.INSTANCE.bind("about.changelog", "action");
-        addAction(actions, action(t.aboutChangelog(), () -> ReleaseNotes.show(new AlertDialog.Builder(this), rtl,
-                t.aboutChangelog(), ReleaseNotes.changelog(this, rtl), t.back())), "about.changelog", 490);
+        addAction(actions, action(t.aboutChangelog(), () -> openPage(CHANGELOG)), "about.changelog", 490);
         UiContract.INSTANCE.bind("about.credits", "action");
-        addAction(actions, action(t.aboutCredits(), () -> ReleaseNotes.show(new AlertDialog.Builder(this), rtl,
-                t.aboutCredits(), t.aboutCreditsText(), t.back())), "about.credits", 400);
+        addAction(actions, action(t.aboutCredits(), () -> openPage(CREDITS)), "about.credits", 400);
         LinearLayout.LayoutParams row = new LinearLayout.LayoutParams(
                 Ui.ipx(Math.min(visible, 1920 / scale - 2 * inline) + 2 * reach), Ui.ipx(76 + 2 * reach));
         row.topMargin = Ui.ipx(17 / scale - reach);
@@ -103,6 +108,71 @@ public final class AboutActivity extends Screen {
         root.addView(page, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
         setContentView(root);
         back.requestFocus();
+    }
+
+    private LinearLayout scaledPage(float scale, float reach, float inline) {
+        LinearLayout page = new LinearLayout(this) {
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                super.onMeasure(MeasureSpec.makeMeasureSpec(Math.round(MeasureSpec.getSize(widthSpec) / scale), MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(Math.round(MeasureSpec.getSize(heightSpec) / scale), MeasureSpec.EXACTLY));
+            }
+        };
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setClipToPadding(false);
+        page.setClipChildren(false);
+        page.setPaddingRelative(Ui.ipx(inline - reach), Ui.ipx(64 / scale / scale), Ui.ipx(inline - reach), Ui.ipx(74 / scale - reach));
+        return page;
+    }
+
+    private void buildText(LinearLayout page, float scale, float reach) {
+        boolean credits = CREDITS.equals(this.page);
+        TextView title = line(page, credits ? t.aboutCredits() : t.aboutChangelog(), 60, Palette.PLASTER_100, 0, 105 / (scale * scale), -1);
+        ((LinearLayout.LayoutParams) title.getLayoutParams()).setMarginStart(Ui.ipx(reach));
+        ScrollView scroll = new ScrollView(this);
+        scroll.setTag("about.text");
+        scroll.setFocusable(true);
+        scroll.setVerticalScrollBarEnabled(true);
+        TextView body = text(ui400, 30, Palette.PLASTER_100);
+        body.setText(credits ? t.aboutCreditsText() : ReleaseNotes.changelog(this, rtl));
+        body.setLineSpacing(0, 1.3f);
+        scroll.addView(body, new FrameLayout.LayoutParams(-1, -2));
+        // Android clips a scroll view's content only when the scroll view's parent clips children; the page does not.
+        FrameLayout clip = new FrameLayout(this);
+        clip.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout.LayoutParams text = new LinearLayout.LayoutParams(-1, 0, 1);
+        text.setMarginStart(Ui.ipx(reach));
+        text.setMarginEnd(Ui.ipx(reach));
+        text.topMargin = Ui.ipx(24 / scale);
+        page.addView(clip, text);
+        FocusTile back = action(t.back(), this::closePage);
+        back.setTag("about.text-back");
+        LinearLayout.LayoutParams backSize = new LinearLayout.LayoutParams(Ui.ipx(280 + 2 * reach), Ui.ipx(64 + 2 * reach));
+        backSize.topMargin = Ui.ipx(32 / scale - 2 * reach);
+        page.addView(back, backSize);
+        root.addView(page, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+        setContentView(root);
+        scroll.requestFocus();
+    }
+
+    private void openPage(String id) {
+        page = id;
+        build();
+    }
+
+    private void closePage() {
+        if (pageOnly) { finish(); return; }
+        String opened = page;
+        page = null;
+        build();
+        root.findViewWithTag("about." + opened).requestFocus();
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (page != null && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            if (event.getAction() == KeyEvent.ACTION_UP) closePage();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     private LinearLayout column() {

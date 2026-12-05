@@ -167,8 +167,8 @@ public class MainActivity extends Screen {
         super.onWindowFocusChanged(focused);
         if (!focused || checkedReleaseNotes || t == null) return;
         checkedReleaseNotes = true;
-        tv.miqat.companion.about.ReleaseNotes.showAfterUpdate(new android.app.AlertDialog.Builder(this), rtl,
-                t.aboutChangelog(), t.back());
+        if (tv.miqat.companion.about.ReleaseNotes.claimAfterUpdate(this))
+            startActivity(new Intent(this, AboutActivity.class).putExtra(AboutActivity.PAGE, AboutActivity.CHANGELOG));
     }
 
     @Override
