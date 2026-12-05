@@ -20,6 +20,7 @@ controls.forEach(function (control) {
   if (control.available && control.kind !== 'action' && control.section !== 'tests') { specs[control.id] = control; }
 });
 function value(p, state, id) {
+  if (id === 'appearance.theme' && p.theme === 'custom') { return p.preset || core.defaults.theme; }
   if (fields[id]) { return String(p[fields[id]]); }
   if (id === 'prayer.method') { return p.method || core.city(p.city).method; }
   if (id === 'prayer.asr') { return p.hanafi ? 'hanafi' : 'shafi'; }

@@ -11,6 +11,27 @@ module.exports = function checkCompanionSettings(adapter, core) {
   assert.equal(baseline['prayer.zone'], 'system');
   assert.equal(baseline['appearance.mihrab-opacity'], '85');
   assert.equal(adapter.patch(state, baseline, {'appearance.mihrab-opacity':'70'}).prefs.mihrabOpacity,70);
+  const palette = Object.fromEntries(Object.entries(require('../../shared/design/mihrab/tokens.json').color)
+    .filter(([role]) => require('../../shared/design/appearance.json').colors.includes(role)).map(([role, token]) => [role, token.$value]));
+  const local = {prefs:core.prefs({theme:'custom', preset:'mosaic', customPalette:palette})};
+  const legacy = adapter.snapshot(local);
+  assert.equal(legacy.values['appearance.theme'], 'mosaic');
+  assert.deepEqual(Array.from(legacy.controls.find(c => c.id === 'appearance.theme').options, o => o.value), require('../../shared/design/themes.json').filter(id=>id !== 'custom'));
+  assert.ok(!legacy.controls.some(c => c.id === 'appearance.custom-theme'));
+  assert.throws(()=>adapter.patch(local, legacy.values, {'appearance.theme':'custom'}));
+  for (const [id, text] of [['radio.resume','false'], ['appearance.background','solid']]) {
+    const saved = adapter.patch(local, legacy.values, {[id]:text}).prefs;
+    assert.equal(saved.theme, 'custom');
+    assert.deepEqual(saved.customPalette, local.prefs.customPalette);
+  }
+  const switched = adapter.patch(local, legacy.values, {'appearance.theme':'aurora'}).prefs;
+  assert.equal(switched.theme, 'aurora'); assert.deepEqual(switched.customPalette, local.prefs.customPalette);
+  for (const invalid of [null, {}, {...palette, 'lapis-900':'#FFFFFF'}, {...palette, 'gold-200':'red'}, {...palette, url:'bad'}]) {
+    assert.throws(()=>core.prefs({theme:'custom', customPalette:invalid}), /Invalid preferences/);
+  }
+  const stale = core.prefs(local.prefs), concurrent = core.prefs(local.prefs);
+  concurrent.customPalette['lapis-950'] = '#000000'; stale.background = 'plain';
+  assert.deepEqual(Array.from(core.mergePrefs(concurrent, local.prefs, stale).conflicts), ['customPalette']);
   const unchanged = JSON.stringify(state);
   for (const spec of editable) {
     const result = adapter.patch(state, baseline, {[spec.id]:baseline[spec.id]});

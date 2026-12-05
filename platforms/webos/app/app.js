@@ -11,6 +11,8 @@
   var AppearanceDraft = window['tv.miqat:core'].tv.miqat.core.AppearanceDraft;
   var appearanceCarousel = window['tv.miqat:core'].tv.miqat.core.AppearanceCarousel;
   var appearanceDraft = null, appearanceAdvanced = false;
+  var paletteDraft = null, paletteEditor = false, paletteRole = 0, appliedPaletteKey = '';
+  var themeStyle = window.MiqatThemeStyle, themeTemplate = window.MiqatThemeTemplate;
   var prayerRules = window['tv.miqat:core'].tv.miqat.core.PrayerRules;
   var tv = typeof window.PalmServiceBridge !== 'undefined';
   var prefs = A.prefs(), startup = false, loaded = false, busy = false;
@@ -179,10 +181,10 @@
   function pairingMarkup() {
     var content = '', qr = companion.qr;
     if (qr && companion.open) {
-      var payload = window.PairingQr.encode(qr), key = payload + ':' + prefs.theme;
+      var payload = window.PairingQr.encode(qr), key = payload + ':' + themeKey();
       if (key !== pairingSvgKey) {
         var code = window.qrcode(0, D.qrStyle.errorCorrection); code.addData(payload, 'Alphanumeric'); code.make();
-        pairingSvg = window.mihrabQr(code, D.qrStyle, D.palettes[prefs.theme] || D.palettes.mihrab, D.palettes.mihrab['plaster-100'], D.qrMark);
+        pairingSvg = window.mihrabQr(code, D.qrStyle, colorsFor(prefs.theme, prefs.customPalette), D.palettes.mihrab['plaster-100'], D.qrMark);
         pairingSvgKey = key;
       }
       content = '<div class="pairing-qr" role="img" aria-label="' + escape(s('pairingScan')) + '"><div class="pairing-symbol">' + pairingSvg + '</div></div>';
@@ -314,6 +316,10 @@
     var parts = control.labelKey.split(':'), label = s(parts[0]);
     return parts.length === 1 ? label : label[Number(parts[1])];
   }
+  function stepper(value, direction) {
+    return '<span class="value inline-step"><span data-number-step="-1" aria-hidden="true">−</span><strong dir="' + direction + '">' +
+      value + '</strong><span data-number-step="1" aria-hidden="true">+</span></span>';
+  }
   function row(id, action, value, kind) {
     var control = uiContract.bind(id, kind || 'action');
     var label = '<span class="row-label">' + escape(controlLabel(control)) + '</span>';
@@ -321,8 +327,7 @@
     var help = id === 'appearance.mihrab-opacity' ? '<small class="opacity-help">' + escape(digits(s('mihrabOpacityHelp'))) + '</small>' : '';
     if (control.kind === 'number' && uiContract.numberEditor(id) === 'inline') {
       var suffix = control.range === 'percent' || control.range === 'ui-scale' || control.range === 'mihrab-opacity' ? '%' : control.range === 'prayer-offset' ? ' ' + f('minuteUnit') : '';
-      return button(action, label + '<span class="value inline-step"><span data-number-step="-1" aria-hidden="true">−</span><strong dir="ltr">' +
-        digits(inlineValue(action)) + escape(suffix) + '</strong><span data-number-step="1" aria-hidden="true">+</span></span>' + help, '', '', '', control);
+      return button(action, label + stepper(digits(inlineValue(action)) + escape(suffix), 'ltr') + help, '', '', '', control);
     }
     var values = control.kind === 'choice' ? choiceValues(id, choices(action, true)) : null;
     if (control.kind === 'choice' && uiContract.choiceEditor(id) === 'segments') {
@@ -356,12 +361,35 @@
   function previewAppearance() {
     var draft = currentAppearance(), result = A.prefs(prefs);
     result.theme = draft.theme;
+    if (draft.theme === 'custom') { result.customPalette = paletteDraft || prefs.customPalette || D.palettes.mihrab; }
     result.background = draft.background;
     return result;
   }
+  function clearAppearance() {
+    appearanceDraft = null; paletteDraft = null; paletteEditor = false; paletteRole = 0;
+  }
+  function colorsFor(theme, custom) { return theme === 'custom' ? custom || D.palettes.mihrab : D.palettes[theme]; }
+  function surfaceFor(theme, colors) { return theme === 'custom' ? themeStyle.surface(themeTemplate.tokens, colors, 'classic') : D.surfaces[theme]; }
+  function themeKey() { return prefs.theme === 'custom' ? JSON.stringify(prefs.customPalette) : prefs.theme; }
+  function patternImage(theme, colors, background) {
+    if (theme !== 'custom') { return 'patterns/' + theme + '-' + background + '.svg'; }
+    var svg = themeStyle.pattern(themeTemplate.patterns[background], colors['gold-400'], 35, themeTemplate.tokens);
+    return 'data:image/svg+xml,' + encodeURIComponent(svg).replace(/[()']/g, function (c) { return '%' + c.charCodeAt(0).toString(16); });
+  }
+  function customArtwork(p) {
+    var c = p.customPalette;
+    function rgb(key) { return parseInt(c[key].slice(1), 16); }
+    var shade = window['tv.miqat:core'].tv.miqat.core.ThemePalette.artworkOpacity(rgb('lapis-900'), rgb('plaster-100'), rgb('mist-400'), rgb('gold-400'), 0);
+    var ground = rgb('lapis-900'), tint = 'rgba(' + [ground >> 16, (ground >> 8) & 255, ground & 255, shade / 255].join(',') + ')';
+    var image = D.scenes.indexOf(p.background) >= 0 ? 'backgrounds/' + p.background + '.jpg' : patternImage('custom', c, p.background);
+    return 'background-image:linear-gradient(' + tint + ',' + tint + '),url(' + image + ');background-size:100% 100%;';
+  }
   function changeSection(next) {
-    if (section !== next && appearanceDraft) { appearanceDraft = null; companionUiState(); }
-    if (section !== next) { appearanceAdvanced = false; }
+    if (section !== next) {
+      var hadDraft = !!appearanceDraft;
+      clearAppearance(); appearanceAdvanced = false;
+      if (hadDraft) { companionUiState(); }
+    }
     section = next;
   }
   function carouselIndex(list, value) {
@@ -380,12 +408,13 @@
     for (var i = start; i < Math.min(list.length, start + 3); i++) {
       var theme = key === 'background' ? draft.theme : list[i].value;
       var background = key === 'background' ? list[i].value : D.presetBackgrounds[theme];
-      var image = D.scenes.indexOf(background) >= 0 ? 'backgrounds/' + background + '.jpg' : background === 'plain' ? '' : 'patterns/' + theme + '-' + background + '.svg';
+      var colors = colorsFor(theme, paletteDraft || prefs.customPalette);
+      var image = key === 'theme' ? '' : D.scenes.indexOf(background) >= 0 ? 'backgrounds/' + background + '.jpg' : background === 'plain' ? '' : patternImage(theme, colors, background);
       var selected = i === index && (key !== 'preset' || draft.matchesPreset(D.presetBackgrounds[draft.preset]));
       var art = key === 'theme' ? ['lapis-900','lapis-800','gold-400','plaster-100'].map(function (color) {
-        return '<span style="background:' + D.palettes[theme][color] + '"></span>';
+        return '<span style="background:' + colors[color] + '"></span>';
       }).join('') : '';
-      cards += '<span class="carousel-card' + (i === index ? ' current' : '') + (selected ? ' selected' : '') + '" data-card="' + list[i].value + '"><span class="carousel-art' + (art ? ' carousel-swatches' : '') + '" style="background-color:' + D.palettes[theme]['lapis-900'] + ';' + (!art && image ? 'background-image:url(' + image + ');' : '') + '">' + art + '</span><span>' + (selected ? '✓ ' : '') + escape(list[i].label) + '</span></span>';
+      cards += '<span class="carousel-card' + (i === index ? ' current' : '') + (selected ? ' selected' : '') + '" data-card="' + list[i].value + '"><span class="carousel-art' + (art ? ' carousel-swatches' : '') + '" style="background-color:' + colors['lapis-900'] + ';' + (!art && image ? 'background-image:url(' + image + ');' : '') + '">' + art + '</span><span>' + (selected ? '✓ ' : '') + escape(list[i].label) + '</span></span>';
     }
     return '<div class="carousel-row">' + button('carousel', '<span class="row-label">' + escape(label) + '</span><span class="carousel-cards">' + cards + '</span>', key, 'carousel-main', '', control, choiceValues(id, list)) +
       arrow(-1, index === 0) + arrow(1, index === list.length - 1) + '</div>';
@@ -396,12 +425,37 @@
     var draft = currentAppearance(), list = choices(key), index = carouselIndex(list, draft[key]);
     var next = list[Math.max(0, Math.min(list.length - 1, index + delta))].value;
     if (next === draft[key] && (delta !== 0 || key !== 'preset' || draft.matchesPreset(D.presetBackgrounds[next]))) { return; }
+    if (key !== 'background') { paletteEditor = false; }
     appearanceDraft = key === 'preset' ? draft.pickPreset(next, D.presetBackgrounds[next]) :
       key === 'theme' ? draft.pickTheme(next, draft.background) : draft.pickBackground(next);
     companionUiState();
     render('[data-action=carousel][data-value=' + key + ']');
   }
 
+  function paletteRows() {
+    var html = button('palette-edit', escape(s('phone_theme_edit')) + '<span class="value">' + (paletteEditor ? '−' : '+') + '</span>', '', '', '', null, null, null, paletteEditor);
+    if (!paletteEditor) { return html; }
+    var role = D.paletteRoles[paletteRole], color = previewAppearance().customPalette[role];
+    html += button('palette-role', '<span class="row-label">' + t('اللون', 'Colour') + '</span>' + stepper(escape(s(role)), 'auto'));
+    [t('أحمر', 'Red'), t('أخضر', 'Green'), t('أزرق', 'Blue')].forEach(function (label, index) {
+      html += button('palette-channel-' + index, '<span class="row-label">' + label + '</span>' + stepper(digits(parseInt(color.slice(1 + index * 2, 3 + index * 2), 16)), 'ltr'));
+    });
+    return html;
+  }
+  function paletteStep(action) { return action === 'palette-role' || action.indexOf('palette-channel-') === 0; }
+  function changePalette(action, delta) {
+    if (!paletteEditor || settingsConflict) { return; }
+    if (action === 'palette-role') {
+      paletteRole = Math.max(0, Math.min(D.paletteRoles.length - 1, paletteRole + delta));
+    } else {
+      var at = 1 + Number(action.slice(-1)) * 2, role = D.paletteRoles[paletteRole], colors = previewAppearance().customPalette;
+      var color = colors[role], value = Math.max(0, Math.min(255, parseInt(color.slice(at, at + 2), 16) + delta));
+      paletteDraft = D.paletteRoles.reduce(function (copy, key) { copy[key] = colors[key]; return copy; }, {});
+      paletteDraft[role] = color.slice(0, at) + ('0' + value.toString(16).toUpperCase()).slice(-2) + color.slice(at + 2);
+      appearanceDraft = currentAppearance(); companionUiState();
+    }
+    render(action);
+  }
   function methodName(id) { return D.methodNames[id][prefs.lang]; }
   function onOff(value) { return value ? t('مفعّل', 'On') : t('متوقف', 'Off'); }
   function settingRows() {
@@ -441,7 +495,10 @@
     } else if (section === 'appearance') {
       result = uiContract.appearanceRows(appearanceAdvanced).map(function (id) {
         var control = uiContract.control(id);
-        if (control.component === 'carousel') { return carousel(id, id === 'appearance.presets' ? 'preset' : id.split('.')[1]); }
+        if (control.component === 'carousel') {
+          var editor = id === 'appearance.theme' && currentAppearance().theme === 'custom' ? paletteRows() : '';
+          return carousel(id, id === 'appearance.presets' ? 'preset' : id.split('.')[1]) + editor;
+        }
         if (control.component === 'disclosure') {
           return button('appearance-customize', escape(controlLabel(control)) + '<span class="value">' + (appearanceAdvanced ? '−' : '+') + '</span>',
             '', '', '', uiContract.bind(id, 'action'), null, null, appearanceAdvanced);
@@ -522,8 +579,8 @@
     });
   }
   function appearancePreview(p) {
-    var c = D.palettes[p.theme], rtl = prefs.lang === 'ar', name = s('themeNames')[D.themes.indexOf(p.theme)];
-    var surface = D.surfaces[p.theme];
+    var c = colorsFor(p.theme, p.customPalette), rtl = prefs.lang === 'ar', name = s('themeNames')[p.theme === 'custom' ? D.themes.length : D.themes.indexOf(p.theme)];
+    var surface = surfaceFor(p.theme, c);
     var mihrab = p.homeLayout === 'mihrab', compact = p.homeLayout === 'compact';
     var onRight = p.archSide === 'right' || p.archSide === 'auto' && rtl;
     var archWidth = mihrabWidth(p), x = mihrab && !onRight ? 96 + archWidth + D.homeMihrab.gap : 96;
@@ -535,7 +592,8 @@
       return '<rect x="' + rx + '" y="' + ry + '" width="' + rw + '" height="' + rh + '" rx="' + (prayerCell ? surface.prayerRadius : surface.radius === null ? 14 : surface.radius) + '" fill="' + (fill === c['lapis-800'] ? surface.fill : fill) + '"' + (stroke ? ' stroke="' + (surface.stroke ? surface.edge : stroke) + '" stroke-width="' + (surface.stroke || 3) + '"' : '') + '/>';
     }
     var svg = '', background = 'background-color:' + c['lapis-900'] + ';';
-    if (D.scenes.indexOf(p.background) >= 0) {
+    if (p.theme === 'custom' && p.background !== 'plain') { background += customArtwork(p); }
+    else if (D.scenes.indexOf(p.background) >= 0) {
       background += 'background-image:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),url(backgrounds/' + p.background + '.jpg);background-size:100% 100%;';
     } else if (p.background !== 'plain') {
       // Old WebKit clips later controls when an SVG image paints the pattern.
@@ -552,7 +610,7 @@
     svg += rect(x, tiles + 276, 300, 76, c['lapis-800']) + rect(x + 320, tiles + 276, 260, 76, c['lapis-800']);
     return '<div class="appearance-model"><svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" style="' + background + '" role="img" aria-label="' + escape(t('معاينة تخطيط ', 'Layout preview: ') + name) + '">' + svg + '</svg></div><div class="appearance-caption"><h2>' + escape(name) + '</h2><div class="swatches">' +
       ['lapis-900', 'lapis-800', 'gold-400', 'plaster-100'].map(function (key) { return '<span style="background:' + c[key] + '"></span>'; }).join('') +
-      '</div></div>';
+      '</div>' + (p.theme === 'custom' && paletteEditor ? '<p class="palette-sample" dir="ltr"><span style="background:' + c[D.paletteRoles[paletteRole]] + '"></span>' + c[D.paletteRoles[paletteRole]] + '</p>' : '') + '</div>';
   }
   function bindHomeFocus() {
     homeNodes = [];
@@ -595,20 +653,26 @@
       setTimeout(function () { document.getElementById("splash").style.display = "none"; }, Math.max(0, 600 - (Date.now() - splashStarted)));
     }
     document.documentElement.lang = prefs.lang; document.documentElement.dir = prefs.lang === 'ar' ? 'rtl' : 'ltr';
-    var stage = document.getElementById('stage'), sheet = prefs.theme === 'mihrab' ? 'style.css' : 'theme-' + prefs.theme + '.css';
+    var stage = document.getElementById('stage'), sheet = prefs.theme === 'mihrab' || prefs.theme === 'custom' ? 'style.css' : 'theme-' + prefs.theme + '.css';
     if (document.getElementById('theme-style').getAttribute('href') !== sheet) { document.getElementById('theme-style').setAttribute('href', sheet); }
+    var paletteKey = prefs.theme === 'custom' ? themeKey() : '';
+    if (paletteKey !== appliedPaletteKey) {
+      document.getElementById('custom-theme-style').textContent = paletteKey ? themeStyle.stylesheet(themeTemplate.css, themeTemplate.tokens,
+        prefs.customPalette, prefs.customPalette, surfaceFor('custom', prefs.customPalette)) : '';
+      appliedPaletteKey = paletteKey;
+    }
     stage.setAttribute('data-layout', prefs.homeLayout); stage.setAttribute('data-side', prefs.archSide);
     stage.setAttribute('data-pattern', prefs.background); stage.setAttribute('data-prayers', prefs.prayerMode);
     stage.setAttribute('data-home-bar', prefs.homeBar); stage.setAttribute('data-quick-labels', String(prefs.quickLabels));
-    var pairingKey = view === 'pairing' && companion.open && companion.qr ? window.PairingQr.encode(companion.qr) + ':' + prefs.theme + ':' + prefs.lang + ':' + prefs.uiScale : '';
+    var pairingKey = view === 'pairing' && companion.open && companion.qr ? window.PairingQr.encode(companion.qr) + ':' + themeKey() + ':' + prefs.lang + ':' + prefs.uiScale : '';
     var pairingControls = pairingKey && pairingKey === pairingRenderKey && screen.querySelector('.pairing-controls');
     var html = '', now = new Date(), city = A.city(prefs.city);
     try {
       if (view === 'bar') {
         html = '<section class="bar ' + prefs.dockPosition + '" aria-label="' + escape(inputName() + ' · ' + city[prefs.lang]) + '"><div class="dock-prayers" data-prayers>' + prayers(now) + '</div>' + dockActions() + '</section>';
       } else if (view === 'home') {
-        html = '<section class="page home"><div class="arch"><svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
-          '<path class="outer" style="fill:' + D.surfaces[prefs.theme].archFill + ';fill-opacity:' + prefs.mihrabOpacity / 100 + '" d="' + D.mihrab.outer + '"/>' +
+        html = '<section class="page home"' + (prefs.theme === 'custom' && prefs.background !== 'plain' ? ' style="' + customArtwork(prefs) + '"' : '') + '><div class="arch"><svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
+          '<path class="outer" style="fill:' + surfaceFor(prefs.theme, prefs.customPalette).archFill + ';fill-opacity:' + prefs.mihrabOpacity / 100 + '" d="' + D.mihrab.outer + '"/>' +
           '<path class="inner" d="' + D.mihrab.inner + '"/></svg>' +
           '<div class="verse" lang="ar" dir="rtl">' + D.sacred.prayerVerse.map(escape).join('<br>') + '</div>' +
           '<div class="arch-info"><div class="card-metadata"><div class="card-hijri" data-hijri></div><p class="city-name">' + escape(city[prefs.lang]) + '</p></div><p class="eyebrow">' + s('nextPrayer') +
@@ -787,7 +851,7 @@
   }
   function show(nextView, focusAction) {
     if (nextView !== 'settings' && view === 'settings') {
-      appearanceDraft = null; appearanceAdvanced = false;
+      clearAppearance(); appearanceAdvanced = false;
     }
     if (nextView !== 'online-prayer') { cancelOnline(); }
     clearTimeout(noticeTimer); document.getElementById('notice').style.display = 'none';
@@ -798,7 +862,7 @@
     var code = window.qrcode(0, D.qrStyle.errorCorrection);
     code.addData(D.feedbackUrl);
     code.make();
-    var qr = window.mihrabQr(code, D.qrStyle, D.palettes[prefs.theme], D.palettes.mihrab['plaster-100'], D.qrMark);
+    var qr = window.mihrabQr(code, D.qrStyle, colorsFor(prefs.theme, prefs.customPalette), D.palettes.mihrab['plaster-100'], D.qrMark);
     return '<section class="page about-page">' + header(s('aboutMiqat'), 'about-back') +
       '<div class="about-body"><div class="about-details"><p>' + escape(s('aboutVersion')) +
       ' <strong dir="ltr" class="about-version">' + escape(D.appVersion) + '</strong></p><p>' + escape(s('aboutDeveloper')) +
@@ -891,7 +955,7 @@
     }
     if (key === 'voice' || key === 'fajrVoice') { return D.voices.map(function (v) { return {value: v.id, label: v[prefs.lang]}; }); }
     if (key === 'station') { return D.stations.map(function (v) { return {value: v.id, label: v[prefs.lang] + ' · ' + (v[prefs.lang === 'ar' ? 'whereAr' : 'whereEn'] || '')}; }); }
-    if (key === 'theme' || key === 'preset') { return D.themes.map(function (id, i) { return {value: id, label: s('themeNames')[i]}; }); }
+    if (key === 'theme' || key === 'preset') { return (key === 'theme' ? D.themes.concat('custom') : D.themes).map(function (id, i) { return {value: id, label: s('themeNames')[i]}; }); }
     if (key === 'testPrayer') { return [0, 2, 3, 4, 5].map(function (i) { return {value: i, label: s('prayerNames')[i]}; }); }
     var options = {
       language: [['ar', 'العربية'], ['en', 'English']],
@@ -948,6 +1012,7 @@
     show('picker');
   }
   function changeInlineNumber(key, delta) {
+    if (paletteStep(key)) { changePalette(key, delta); return; }
     var id = inlineControl(key); if (!id) { return; }
     var current = inlineValue(key), value;
     if (uiContract.control(id).kind === 'number') { value = uiContract.adjustNumber(id, current, delta); }
@@ -1235,7 +1300,7 @@
       busy = true; request('status', {}, function (reply) {
         busy = false;
         if (!reply.returnValue) { notify(t('تعذر تحميل الإعدادات.', 'Could not load settings.'), reply.errorText); return; }
-        prefs = A.prefs(reply.state.prefs); appearanceDraft = null; settingsConflict = false; cacheKey = ''; view = 'settings'; render();
+        prefs = A.prefs(reply.state.prefs); clearAppearance(); settingsConflict = false; cacheKey = ''; view = 'settings'; render();
       });
       return;
     }
@@ -1251,12 +1316,15 @@
     }
     if (action === 'carousel') { if (value === 'preset') { changeAppearance(value, 0); } return; }
     if (action === 'carousel-step') { var step = value.split(':'); changeAppearance(step[0], Number(step[1])); return; }
+    if (action === 'palette-edit') { paletteEditor = !paletteEditor; render(action); return; }
+    if (paletteStep(action)) { return; }
     if (action === 'appearance-customize') { appearanceAdvanced = !appearanceAdvanced; render(action); return; }
     if (action === 'appearance-apply') {
       if (!appearanceDraft) { return; }
       var appearance = previewAppearance();
+      if (appearance.theme === 'custom' && !A.validPalette(appearance.customPalette)) { notify(s('phone_theme_colors_invalid')); return; }
       appearance.preset = appearanceDraft.preset;
-      savePrefs(appearance, action, null, function () { appearanceDraft = null; });
+      savePrefs(appearance, action, null, clearAppearance);
       return;
     }
     if (action === 'reset-layout') {
@@ -1551,7 +1619,7 @@
       }
       return;
     }
-    if (view === 'settings' && inlineKey && inlineControl(inlineKey) && (key === 37 || key === 39)) {
+    if (view === 'settings' && inlineKey && (inlineControl(inlineKey) || paletteStep(inlineKey)) && (key === 37 || key === 39)) {
       changeInlineNumber(inlineKey, (key === 37) !== (prefs.lang === 'ar') ? -1 : 1); return;
     }
     if (view === 'settings' && document.activeElement && document.activeElement.getAttribute('data-action') === 'carousel' && (key === 37 || key === 39)) {
@@ -1559,7 +1627,8 @@
     }
     if (key === 461 || key === 27) {
       if (voicePreview) { stopAudio('stopped', true); }
-      if (view === 'picker' && picker === 'city') { openPicker('country'); }
+      if (view === 'settings' && paletteEditor && inlineKey && inlineKey.indexOf('palette-') === 0) { paletteEditor = false; render('palette-edit'); }
+      else if (view === 'picker' && picker === 'city') { openPicker('country'); }
       else if (view === 'picker') { activate('settings'); }
       else if (view === 'settings' && section === 'offsets') { section = offsetsControl.section; render('offsets'); }
       else if (view === 'settings' && document.activeElement && ['section', 'settings-back'].indexOf(document.activeElement.getAttribute('data-action')) < 0) { render('[data-action=section][data-value=' + section + ']'); }

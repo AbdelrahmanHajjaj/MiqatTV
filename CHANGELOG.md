@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- On LG TVs, choose Custom in Appearance to edit palette colours with the remote. Apply theme saves the colours and background on the TV.
 - Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable.
 - Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
 - LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.

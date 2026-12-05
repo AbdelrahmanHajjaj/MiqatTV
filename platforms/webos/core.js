@@ -5,13 +5,13 @@
   'use strict';
   var rules = portable.tv.miqat.core.PrayerRules;
   var reminders = portable.tv.miqat.core.ReminderRules;
-  var appearanceKeys = ['preset', 'theme', 'background', 'mihrabOpacity', 'homeLayout', 'archSide', 'homeBar', 'prayerMode'];
+  var appearanceKeys = ['preset', 'theme', 'customPalette', 'background', 'mihrabOpacity', 'homeLayout', 'archSide', 'homeBar', 'prayerMode'];
   var inputIds = ['DTV', 'ATV', 'HDMI_1', 'HDMI_2', 'HDMI_3', 'HDMI_4', 'AV_1', 'AV_2', 'COMP_1'];
   var defaults = {lang: 'ar', city: 'cairo', method: null, hanafi: false, utcOffset: null,
     automatic: false, adhan: true, remind: 15, remindVoice: false, announce: true, callClose: 0,
     voice: 'almalki', fajrVoice: 'chebae_fajr', volume: 60, bells: [true, false, true, true, true, true],
     offsets: [0, 0, 0, 0, 0, 0], hijriOffset: 0, digits: 'auto', clock: '12', uiScale: portable.tv.miqat.core.UiScale.DEFAULT_PERCENT,
-    dockPosition: 'top', dockAutoHide: 20, preset: null, theme: 'mihrab', mihrabOpacity: portable.tv.miqat.core.UiContract.MIHRAB_OPACITY_DEFAULT, background: data.defaultBackground,
+    dockPosition: 'top', dockAutoHide: 20, preset: null, theme: 'mihrab', customPalette: null, mihrabOpacity: portable.tv.miqat.core.UiContract.MIHRAB_OPACITY_DEFAULT, background: data.defaultBackground,
     homeLayout: 'mihrab', archSide: 'auto', homeBar: 'top', prayerMode: 'all', quickLabels: false,
     station: 'cairo', radioResume: true, bootToInput: false, bootInput: 'DTV'};
   var methods = {EGYPTIAN: 'Egyptian', UMM_AL_QURA: 'UmmAlQura', MUSLIM_WORLD_LEAGUE: 'MuslimWorldLeague',
@@ -20,6 +20,12 @@
   function city(id) {
     for (var i = 0; i < data.cities.length; i++) { if (data.cities[i].id === id) { return data.cities[i]; } }
     return null;
+  }
+  function validPalette(colors) {
+    return !!colors && typeof colors === 'object' && !Array.isArray(colors) &&
+      Object.keys(colors).length === data.paletteRoles.length && data.paletteRoles.every(function (role) {
+        return Object.prototype.hasOwnProperty.call(colors, role) && typeof colors[role] === 'string';
+      }) && portable.tv.miqat.core.ThemePalette.readablePalette(data.paletteRoles, data.paletteRoles.map(function (role) { return colors[role]; }));
   }
   function prefs(value) {
     value = value || {};
@@ -51,7 +57,11 @@
     invalid(!voice(result.voice) || !voice(result.fajrVoice) || !station(result.station));
     invalid(['auto', 'western', 'eastern'].indexOf(result.digits) < 0 || ['12', '24'].indexOf(result.clock) < 0);
     invalid(['top', 'bottom'].indexOf(result.dockPosition) < 0 || [0, 10, 20, 30].indexOf(result.dockAutoHide) < 0);
-    invalid(data.themes.indexOf(result.theme) < 0 || result.background !== 'plain' && data.patterns.indexOf(result.background) < 0 && data.scenes.indexOf(result.background) < 0);
+    if (result.customPalette !== null) {
+      invalid(!validPalette(result.customPalette));
+      result.customPalette = data.paletteRoles.reduce(function (copy, role) { copy[role] = value.customPalette[role].toUpperCase(); return copy; }, {});
+    }
+    invalid((result.theme === 'custom' ? !result.customPalette : data.themes.indexOf(result.theme) < 0) || result.background !== 'plain' && data.patterns.indexOf(result.background) < 0 && data.scenes.indexOf(result.background) < 0);
     invalid(result.preset !== null && data.themes.indexOf(result.preset) < 0);
     invalid(['mihrab', 'compact', 'hidden'].indexOf(result.homeLayout) < 0 || ['auto', 'left', 'right'].indexOf(result.archSide) < 0 ||
       ['top', 'bottom'].indexOf(result.homeBar) < 0 || ['all', 'current', 'next', 'both', 'none'].indexOf(result.prayerMode) < 0);
@@ -163,6 +173,6 @@
     return reminders.deliveryState(time, now, 90000);
   }
   return {defaults: defaults, maxPrayerOffset: rules.MAX_OFFSET_MINUTES, maxHijriOffset: rules.MAX_HIJRI_OFFSET_DAYS,
-    prefs: prefs, mergePrefs: mergePrefs, appearanceKeys: appearanceKeys, city: city, input: input, inputIds: inputIds.slice(), wall: wall, clock: clock, day: day, next: next, select: select,
+    validPalette: validPalette, prefs: prefs, mergePrefs: mergePrefs, appearanceKeys: appearanceKeys, city: city, input: input, inputIds: inputIds.slice(), wall: wall, clock: clock, day: day, next: next, select: select,
     duration: duration, voice: voice, station: station, app: app, hijri: hijri, qibla: qibla, nextEvent: nextEvent, deliveryState: deliveryState};
 }));

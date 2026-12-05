@@ -12,12 +12,6 @@
     "reason": "The clock editor offers 12/24-hour formats without TV-format following."
   },
   {
-    "id": "appearance.theme",
-    "state": "unimplemented",
-    "values": ["custom"],
-    "reason": "Imported custom themes are not implemented; the shared preset catalog remains available."
-  },
-  {
     "id": "appearance.background",
     "state": "unimplemented",
     "values": ["theme", "lattice", "panorama", "daylight", "mountains", "dunes", "halo", "night_sky"],

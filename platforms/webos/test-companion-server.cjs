@@ -11,7 +11,8 @@ const identity=()=>new Promise((resolve,reject)=>identities.load({read:()=>null,
   for(const address of ['127.0.0.1','172.15.0.1','172.32.0.1','192.168.01.1','192.168.1.999','8.8.8.8','localhost','::1'])assert.equal(server.privateAddress(address),false);
   let saved=[], notifications=0, reads=0, writes=0, commands=0;
   const pairing=new Pairing({read:()=>saved,write(value){saved=value;}},config), id=await identity();
-  const state={prefs:core.prefs({volume:25})};
+  const customPalette = require('./build/service/data.json').palettes.mihrab;
+  const state={prefs:core.prefs({volume:25, theme:'custom', customPalette})};
   const settings={
     info(done){done(null,{protocol:1,profile:'lg',name:'LG fixture',version:'test',systemLanguage:'ar'});},
     read(done){reads++;done(null,adapter.snapshot(state));},
@@ -55,8 +56,12 @@ const identity=()=>new Promise((resolve,reject)=>identities.load({read:()=>null,
     assert.equal((await call('POST','/v1/command',{id:'pairing.approve',value:''},credential)).status,400);assert.equal(commands,1);assert.equal(reads,0);assert.equal(writes,0);
     const before=(await call('GET','/v1/settings',undefined,credential)).body;
     assert.equal(before.values['reminders.volume'],'25');
+    assert.equal(before.values['appearance.theme'],'mihrab');
+    assert.ok(!before.controls.find(c => c.id === 'appearance.theme').options.some(o => o.value === 'custom'));
+    assert.ok(!JSON.stringify(before).includes('customPalette'));
     assert.equal((await call('POST','/v1/settings',{expected:before.values,changes:{'reminders.volume':'30'}},credential)).body.status,'saved');
     assert.equal(state.prefs.volume,30);
+    assert.equal(state.prefs.theme,'custom'); assert.deepEqual(state.prefs.customPalette,customPalette);
     assert.equal((await call('POST','/v1/settings',{expected:before.values,changes:{'reminders.volume':'35'}},credential)).body.status,'conflict');
     assert.equal(writes,1);
     assert.equal((await call('POST','/v1/settings',{expected:before.values,changes:{'display.size':'85'}},credential)).status,400);

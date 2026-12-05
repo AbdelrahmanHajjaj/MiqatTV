@@ -94,6 +94,7 @@ body, button { font: {{font.size.body}} Alexandria, sans-serif; color: {{color.p
 .appearance-caption { display: inline-block; width: 42%; padding: 0 36px; vertical-align: middle; }
 .appearance-caption h2 { font-size: 36px; font-weight: normal; margin: 0 0 16px; }
 .swatches span { display: inline-block; width: 48px; height: 48px; border: 1px solid {{color.mist-400}}; border-radius: 24px; margin: 0 8px; }
+.palette-sample span { display: inline-block; width: 1em; height: 1em; margin-right: .4em; border: 1px solid {{color.mist-400}}; vertical-align: middle; }
 .muted { color: {{color.mist-400}}; line-height: 1.8; }
 button { border: 2px solid transparent; border-radius: {{radius.row}}; background: {{color.lapis-800}}; padding: 18px 28px; min-height: 76px; cursor: pointer; text-align: inherit; }
 button:focus { color: {{color.lapis-900}}; background: {{color.gold-400}}; border-color: transparent; outline: {{focus.ring-width}} solid {{color.plaster-100}}; outline-offset: {{focus.ring-offset}}; }

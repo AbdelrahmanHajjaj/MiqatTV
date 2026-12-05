@@ -151,6 +151,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
       const onDevice = c.id === 'reminders.pause-media';
       const missing = choiceGaps.find(x=>x.id===c.id)?.values || [];
       let options = c.options.filter(x=>!missing.includes(x.value));
+      if (platform === 'lg' && c.id === 'appearance.theme') options = options.filter(x => x.value !== 'custom');
       // The phone exposes the two independently persisted positions as separate editors.
       if(c.id==='appearance.position')options=options.filter(x=>!['top','bottom'].includes(x.value));
       let def = defaults[c.id];

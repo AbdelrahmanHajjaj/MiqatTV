@@ -1,6 +1,17 @@
+@file:OptIn(kotlin.js.ExperimentalJsExport::class)
+
 package tv.miqat.core
 
+import kotlin.js.JsExport
+import kotlin.js.JsExport.Ignore
+
+@JsExport
 object ThemePalette {
+    fun readablePalette(roles: Array<String>, values: Array<String>): Boolean {
+        if (roles.size != values.size || values.any { !validColor(it) }) return false
+        return readable(roles.zip(values).toMap(), "classic", 1f)
+    }
+
     fun importLimit(): Int = 16_384
 
     private val groundRoles = listOf("lapis-950", "lapis-900", "lapis-800", "lapis-700")
@@ -24,6 +35,7 @@ object ThemePalette {
         return fieldCount == decodedFieldCount
     }
 
+    @Ignore
     fun readable(colors: Map<String, String>, surface: String?, glassOpacity: Float): Boolean {
         fun rgb(role: String): Int? = colors[role]?.takeIf(::validColor)?.substring(1)?.toInt(16)
         val grounds = groundRoles.map { rgb(it) ?: return false }

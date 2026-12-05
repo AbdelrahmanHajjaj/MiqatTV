@@ -57,7 +57,7 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
     setTimeout: () => 0, setInterval: () => 0, clearTimeout() {}, clearInterval() {},
   });
   context.window = context;
-  for (const name of ['compat.js', 'adhan.js', 'data.js', 'kotlin-kotlin-stdlib.js', 'Miqat-core.js', 'core.js', 'qrcode.js', 'qr-style.js']) {
+  for (const name of ['compat.js', 'adhan.js', 'data.js', 'kotlin-kotlin-stdlib.js', 'Miqat-core.js', 'core.js', 'qrcode.js', 'qr-style.js', 'theme-template.js', 'theme-style.js']) {
     const filename = path.join(appDir, name);
     vm.runInContext(fs.readFileSync(filename, 'utf8'), context, {filename});
   }
