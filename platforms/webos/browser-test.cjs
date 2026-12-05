@@ -362,6 +362,20 @@ const server = http.createServer((req, res) => {
       assert.ok(spacing.width<=561, 'sidebar stays slim when interface size increases');
       assert.ok(spacing.navLeft>=48 && spacing.navRight<=1872, 'navigation keeps padding from the TV edges');
       if(uiScale===110) if(capture)await page.screenshot({path:path.join(shots,'settings-spacing-'+lang+'-110.png')});
+      await page.locator('[data-action=section][data-value=appearance]').focus();
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await page.locator(':focus').getAttribute('data-value'), 'network');
+      await page.keyboard.press(lang==='ar'?'ArrowLeft':'ArrowRight');
+      const network = page.locator('[data-ui="network.settings"]');
+      assert.equal(await network.evaluate(el => el === document.activeElement), true);
+      assert.equal(await network.locator('.row-label').innerText(), lang === 'ar' ? 'إعدادات الشبكة في التلفاز' : 'TV network settings');
+      assert.equal(await network.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth;
+      }), true, 'Network shortcut fits the viewport');
+      if (capture && [80, 100, 150].includes(uiScale)) await page.screenshot({path:path.join(shots,`browser-network-settings-${lang}-${uiScale}.png`)});
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => JSON.parse(localStorage.getItem('fixture')).launchedApp === 'com.palm.app.settings');
       await page.locator('[data-action=section][data-value=device]').click();
       const about = page.locator('[data-ui="device.about"]');
       await about.focus();
@@ -792,7 +806,7 @@ const server = http.createServer((req, res) => {
           }
         }
       }
-      for (const section of ['prayer', 'reminders', 'radio', 'display', 'appearance', 'device', 'tests']) {
+      for (const section of ['prayer', 'reminders', 'radio', 'display', 'appearance', 'network', 'device', 'tests']) {
         await page.locator('[data-action=section][data-value=' + section + ']').click();
         if(section === 'appearance') await page.locator('[data-action=appearance-customize]').click();
         await collect(section);

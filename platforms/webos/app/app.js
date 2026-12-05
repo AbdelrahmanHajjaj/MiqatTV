@@ -32,13 +32,13 @@
   var pickerControl = null;
   var onlineId = null, onlineSerial = 0, onlineData = null, onlineError = false;
   var appearanceKeys = A.appearanceKeys;
-  var sections = ['prayer', 'reminders', 'radio', 'display', 'appearance', 'device', 'tests'];
+  var sections = ['prayer', 'reminders', 'radio', 'display', 'appearance', 'network', 'device', 'tests'];
   var aboutScroll = 0, aboutText = 'changelog';
   var firstSettingsRow = '[class~=settings-rows] button:not(:disabled):not([tabindex="-1"])';
   function sectionName(id) { return {
     prayer: t('الصلاة والقبلة', 'Prayer & Qibla'), reminders: t('الأذان والتنبيهات', 'Adhan & reminders'),
     radio: t('إذاعة القرآن', 'Quran radio'), display: t('العرض والتحكم', 'Display & controls'),
-    appearance: t('الرئيسية والمظهر', 'Home & appearance'), device: t('التلفاز والتشغيل', 'TV & startup'),
+    appearance: t('الرئيسية والمظهر', 'Home & appearance'), network: t('الشبكة', 'Network'), device: t('التلفاز والتشغيل', 'TV & startup'),
     tests: t('اختبار التنبيهات', 'Test alerts')
   }[id]; }
   function t(ar, en) { return prefs.lang === 'ar' ? ar : en; }
@@ -473,6 +473,8 @@
         row('appearance.mihrab-opacity', 'mihrabOpacity', '', 'number') +
         row('appearance.reset', 'reset-layout', '') +
         row('appearance.home', 'home', '');
+    } else if (section === 'network') {
+      result = row('network.settings', 'tv-settings', '');
     } else if (section === 'device') {
       result = row('device.startup', 'startup', onOff(startup), 'toggle') +
         row('device.startup-show-input', 'bootToInput', onOff(prefs.bootToInput), 'toggle') +

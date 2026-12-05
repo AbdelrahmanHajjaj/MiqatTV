@@ -17,6 +17,10 @@
      "ar": "تظهر «شكر وتقدير» في صفحة «عن ميقات» مقسّمة إلى أقسام مثل الخطوط والمكتبات، لكل قسم قائمة، في كل تطبيقات ميقات، وتظهر عناوين الإصدارات في «سجل التغييرات» بخط عريض على أندرويد."},
     {"en": "Start or stop the selected station with the Radio switch in Android TV settings.",
      "ar": "شغّل المحطة المختارة أو أوقفها بمفتاح «الإذاعة» في إعدادات تلفاز أندرويد."},
+    {"en": "On LG webOS, open TV network settings from Miqat’s new Network section.",
+     "ar": "على تلفاز LG، افتح إعدادات الشبكة في التلفاز من قسم «الشبكة» الجديد في ميقات."},
+    {"en": "On Android phones, turn on Reduce motion in Appearance & display to limit animations in Miqat.",
+     "ar": "على هواتف أندرويد، فعّل «تقليل الحركة» في «المظهر والعرض» للحد من تأثيرات الحركة في ميقات."},
     {"en": "On Android TV, choose City default under Calculation method to follow the recommendation for your selected city.",
      "ar": "على تلفاز أندرويد، اختر «حسب المدينة» ضمن «طريقة الحساب» لاستخدام الطريقة الموصى بها للمدينة المحددة."}
   ],

@@ -12,9 +12,7 @@
     {"id":"about.check-updates","state":"os-unsupported","reason":"The iPhone app is updated through its Apple distribution channel."},
     {"id":"reminders.pause-media","state":"os-unsupported","reason":"iOS audio sessions can interrupt other audio, while playback commands belong to the app playing the media."}
   ],
-  "androidGaps": [
-    {"id":"appearance.reduce-motion","state":"unimplemented","reason":"Android phone follows system motion and honours retained legacy settings. The standalone settings page offers no app motion switch."}
-  ],
+  "androidGaps": [],
   "shared": [
     {"id":"device.about","section":"about"},
     {"id":"about.check-updates","section":"about"},
@@ -32,7 +30,7 @@
     {"id":"reminders.fajr-voice","section":"audio","native":true},
     {"id":"radio.station","section":"radio","native":true},
     {"id":"display.language","section":"display","native":true},
-    {"id":"appearance.reduce-motion","section":"appearance","native":true},
+    {"id":"appearance.reduce-motion","section":"appearance","storageId":"display.reduce-motion","default":"false"},
     {"id":"prayer.zone","section":"calculation","default":"system","choiceSource":"timezones"},
     {"id":"prayer.hijri","section":"calculation","default":"0","storageId":"prayer.hijri-offset"},
     {"id":"reminders.voice","section":"audio","default":"almalki","choiceSource":"voices"},
@@ -149,7 +147,6 @@
     {"id":"reminders.full-screen","section":"audio","kind":"toggle","label":"phone_full_screen","default":"false","since":3},
     {"id":"reminders.volume-keys","section":"audio","kind":"toggle","label":"phone_volume_keys","default":"false","since":3},
     {"id":"reminders.duration","section":"audio","kind":"number","label":"phone_duration","minimum":0,"maximum":600,"step":30,"default":"0"},
-    {"id":"display.reduce-motion","section":"legacy-display","kind":"toggle","label":"phone_reduce_motion","default":"false"},
     {"id":"appearance.home-background","section":"appearance","kind":"toggle","label":"phone_home_background","default":"true","since":5},
     {"id":"prayer.background-location","section":"calculation","kind":"toggle","label":"phone_automatic_location","default":"false","since":6},
     {"id":"prayer.travel-refresh","section":"calculation","kind":"toggle","label":"phone_travel_refresh","default":"false","since":2},
