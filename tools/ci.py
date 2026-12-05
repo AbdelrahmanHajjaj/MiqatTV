@@ -14,12 +14,12 @@ def affected(paths):
     jobs = set()
     for path in paths:
         if path in ("LICENSE", "docs/CLEANYOURTV-LICENSE.txt", "docs/THIRD-PARTY.md",
-                    "docs/UI-GAPS.md"):
+                    "docs/UI-GAPS.md", "CHANGELOG.md"):
             jobs.update(JOBS)
         elif path.startswith("docs/screenshots/") and path.endswith(".png"):
             jobs.add("preview")
         elif path.startswith("docs/") or path in (
-                "README.md", "AGENTS.md", "CONTRIBUTING.md", "CHANGELOG.md",
+                "README.md", "AGENTS.md", "CONTRIBUTING.md",
                 ".github/pull_request_template.md"):
             continue
         elif path.startswith("site/"):

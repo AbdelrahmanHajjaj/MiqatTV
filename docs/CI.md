@@ -24,11 +24,11 @@ catalogs, shared validation and media hashes before builds can regenerate them.
 
 `tools/ci.py` selects jobs from the changed paths:
 
-- `docs/` (except below), `README.md`, `AGENTS.md`, `CONTRIBUTING.md`,
-  `CHANGELOG.md` and the PR template: gate only.
+- `docs/` (except below), `README.md`, `AGENTS.md`, `CONTRIBUTING.md` and the
+  PR template: gate only.
 - `docs/screenshots/*.png` and `site/`: Preview.
 - `LICENSE`, `docs/CLEANYOURTV-LICENSE.txt`, `docs/THIRD-PARTY.md`,
-  `docs/UI-GAPS.md` and shell `ui-gaps.json`/`ui-choice-gaps.json`: all jobs.
+  `docs/UI-GAPS.md`, the generated `CHANGELOG.md` and shell `ui-gaps.json`/`ui-choice-gaps.json`: all jobs.
 - `platforms/android-tv/`: Android build. `platforms/webos/`: LG.
 - `installer/`: Android build and Miqat Phone.
 - `companion/android/`, `companion/core/`: Miqat Phone. Other `companion/`

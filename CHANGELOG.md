@@ -11,6 +11,7 @@ No user-visible changes.
 
 ## v0.7.20
 
+- Android TV focus lighting on Home also shows with the Carbon, Cinema and Signal themes, whose unlit backgrounds use the default lighting.
 - Android TV About fits the screen at every Interface size; at the largest sizes its text, QR code and buttons no longer overlap or get cut off.
 - About on Android phone and Android TV has a Credits page listing the libraries, fonts, artwork, recordings and voice Miqat uses.
 
@@ -19,7 +20,7 @@ No user-visible changes.
 - Android TV radio bars adjust to each station's volume as soon as you switch, instead of carrying over the last station's range.
 - Android TV spoken prayer reminders stay silent when Android refuses them the audio, for example during a call.
 - Android TV radio no longer plays when Android refuses it the audio, for example during a call.
-- Android TV focus lighting on Home follows the theme's lighting until you choose your own. Carbon, Cinema and Signal, whose backgrounds are unlit, use the default lighting for it.
+- Android TV focus lighting on Home follows the theme's lighting until you choose your own.
 - Android TV setup on the phone no longer closes when the typed pairing port is out of range. Pair stays off until the port is valid.
 - Android keeps saved TVs visible when their connection details are unusable and verifies the pairing was saved before confirming it.
 

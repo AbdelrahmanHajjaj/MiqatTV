@@ -3,6 +3,8 @@
   "releases": [
     {"version": "0.7.21", "changes": []},
     {"version": "0.7.20", "changes": [
+      {"en": "Android TV focus lighting on Home also shows with the Carbon, Cinema and Signal themes, whose unlit backgrounds use the default lighting.",
+       "ar": "تظهر إضاءة التحديد في الشاشة الرئيسية على تلفاز أندرويد مع سمات «كربون» و«سينما» و«إشارة» أيضًا، وتستخدم خلفياتها غير المضاءة الإضاءة الافتراضية."},
       {"en": "Android TV About fits the screen at every Interface size; at the largest sizes its text, QR code and buttons no longer overlap or get cut off.",
        "ar": "تتسع صفحة «عن ميقات» على تلفاز أندرويد للشاشة مع كل قيم «حجم الواجهة»؛ فلا يتداخل نصها ورمز QR والأزرار ولا تُقص عند أكبر الأحجام."},
       {"en": "About on Android phone and Android TV has a Credits page listing the libraries, fonts, artwork, recordings and voice Miqat uses.",
@@ -15,8 +17,8 @@
        "ar": "تبقى تذكيرات الصلاة المنطوقة على تلفاز أندرويد صامتة عندما يمنعها أندرويد من الصوت، كما في أثناء مكالمة."},
       {"en": "Android TV radio no longer plays when Android refuses it the audio, for example during a call.",
        "ar": "لم تعد الإذاعة على تلفاز أندرويد تعمل عندما يمنعها أندرويد من الصوت، كما في أثناء مكالمة."},
-      {"en": "Android TV focus lighting on Home follows the theme's lighting until you choose your own. Carbon, Cinema and Signal, whose backgrounds are unlit, use the default lighting for it.",
-       "ar": "تتبع إضاءة التحديد في الشاشة الرئيسية على تلفاز أندرويد إضاءة السمة حتى تختار إضاءتك. وتستخدم سمات «كربون» و«سينما» و«إشارة»، وخلفياتها غير مضاءة، الإضاءة الافتراضية."},
+      {"en": "Android TV focus lighting on Home follows the theme's lighting until you choose your own.",
+       "ar": "تتبع إضاءة التحديد في الشاشة الرئيسية على تلفاز أندرويد إضاءة السمة حتى تختار إضاءتك."},
       {"en": "Android TV setup on the phone no longer closes when the typed pairing port is out of range. Pair stays off until the port is valid.",
        "ar": "لم يعد إعداد تلفاز أندرويد من الهاتف يُغلق عند كتابة منفذ إقران خارج النطاق، ويبقى زر الإقران معطّلًا حتى يصبح المنفذ صالحًا."},
       {"en": "Android keeps saved TVs visible when their connection details are unusable and verifies the pairing was saved before confirming it.",
