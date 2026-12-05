@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.util.Log;
 import android.widget.LinearLayout;
 import android.widget.Switch;
 
@@ -15,6 +16,7 @@ import java.util.Map;
 
 /** An explicit background opt-in, separate from older foreground travel preferences. */
 final class PhoneBackgroundPermission {
+    private static final String TAG = "MiqatPhoneBackgroundPermission";
     private final MainActivity a;
     private final PhoneUi ui;
     private int stage;
@@ -113,6 +115,7 @@ final class PhoneBackgroundPermission {
                 a.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:" + a.getPackageName())));
             } catch (android.content.ActivityNotFoundException unavailable) {
+                Log.w(TAG, "Background location settings unavailable", unavailable);
                 stage = 0;
                 a.notice("phone_background_location_denied");
                 a.render();
@@ -173,6 +176,7 @@ final class PhoneBackgroundPermission {
                 ui.locationUi.refreshTravel();
             }
         } catch (Exception invalid) {
+            Log.e(TAG, "Saving background location failed", invalid);
             a.notice("phone_save_failed");
             a.render();
         }

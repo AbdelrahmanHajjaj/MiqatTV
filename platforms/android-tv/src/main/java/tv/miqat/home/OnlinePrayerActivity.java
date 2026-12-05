@@ -1,6 +1,7 @@
 package tv.miqat.home;
 
 import android.os.Bundle;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -76,7 +77,7 @@ public class OnlinePrayerActivity extends Screen {
         request = started; renderReport(); back.requestFocus();
         new Thread(() -> {
             OnlinePrayer.Result value;
-            try { value = started.load(); } catch (Exception error) { value = null; }
+            try { value = started.load(); } catch (Exception error) { Log.w("MiqatOnlinePrayer", "Online prayer times could not be loaded", error); value = null; }
             OnlinePrayer.Result completed = value;
             tick.post(() -> complete(started, completed));
         }, "prayer-check").start();

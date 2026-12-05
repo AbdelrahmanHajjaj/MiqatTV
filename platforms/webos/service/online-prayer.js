@@ -69,10 +69,10 @@ module.exports = function (prefs, now, callback) {
           var differences = comparison.minutes(new Float64Array(calculated), new Float64Array(times));
           finish(null, {date: date, timezone: meta.timezone, calculated: calculated, reference: times,
             differences: Array.prototype.slice.call(differences)});
-        } catch (error) { finish(error); }
+        } catch (error) { console.error('Online prayer comparison failed', error && error.message); finish(error); }
       });
     });
     req.on('error', function (error) { finish(error); });
-  } catch (error) { finish(error); }
+  } catch (error) { console.error('Online prayer request failed', error && error.message); finish(error); }
   return function () { finish(new Error('Online check cancelled')); };
 };

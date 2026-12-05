@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.pm.PackageInstaller;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import android.widget.Toast;
 
 /** Opens Android's installer confirmation when the user commits an update. */
@@ -26,7 +27,7 @@ public final class UpdateConfirmation extends Activity {
                     finish();
                     return;
                 } catch (ActivityNotFoundException | SecurityException unavailable) {
-                    // The device has no usable confirmation activity.
+                    Log.w("MiqatUpdate", "The device has no usable confirmation activity", unavailable);
                 }
             }
             int id = result.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1);

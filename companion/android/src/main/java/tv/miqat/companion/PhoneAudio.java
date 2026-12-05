@@ -3,6 +3,7 @@ package tv.miqat.companion;
 import android.content.Context;
 import android.media.*;
 
+import android.util.Log;
 import java.io.*;
 import java.nio.file.*;
 import java.security.*;
@@ -10,6 +11,7 @@ import java.util.*;
 
 /** Imports only bounded local audio; settings reference an immutable private content identity. */
 final class PhoneAudio {
+    private static final String TAG = "MiqatPhoneAudio";
     static final long MAX_BYTES = 20L * 1024 * 1024;
 
     static File directory(Context context) throws IOException {
@@ -78,8 +80,7 @@ final class PhoneAudio {
                     try {
                         cleanup(context);
                     } catch (Exception ignored) {
-                        /* Committed audio remains selected; reclaim unused files on the next import. */
-                    }
+                        Log.w(TAG, "Unused audio cleanup failed", ignored); }
                 }
             } finally {
                 Files.deleteIfExists(part.toPath());
@@ -175,7 +176,7 @@ final class PhoneAudio {
             } catch (IOException deletion) {
                 if (!edits.isEmpty()) {
                     try { current.save(c); }
-                    catch (Exception restore) { deletion.addSuppressed(restore); }
+                    catch (Exception restore) { Log.w(TAG, "Restoring custom audio failed", restore); deletion.addSuppressed(restore); }
                 }
                 throw deletion;
             }

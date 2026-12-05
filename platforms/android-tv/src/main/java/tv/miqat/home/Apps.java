@@ -11,6 +11,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
+import android.util.Log;
 
 import java.text.Collator;
 import java.util.ArrayList;
@@ -219,8 +220,8 @@ final class Apps {
         try {
             c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
             remember(c, pkg);
-        } catch (ActivityNotFoundException | SecurityException ignored) {
-            // The app went away or refuses outside launches; stay where we are.
+        } catch (ActivityNotFoundException | SecurityException failure) {
+            Log.w("MiqatApps", "App could not be launched", failure);
         }
     }
 

@@ -9,6 +9,7 @@ import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -64,6 +65,7 @@ public final class AboutUpdates {
                     && !"com.huawei.appmarket".equals(installer)
                     && !"org.fdroid.fdroid".equals(installer);
         } catch (PackageManager.NameNotFoundException | IllegalArgumentException unavailable) {
+            Log.w("MiqatUpdate", "Could not read the install source", unavailable);
             return false;
         }
     }
@@ -133,6 +135,7 @@ public final class AboutUpdates {
             try {
                 result = read(stableMetadata(), installed.packageName);
             } catch (IOException | JSONException invalid) {
+                Log.w("MiqatUpdate", "Update check failed", invalid);
                 result = null;
             }
             Result found = result;
@@ -153,6 +156,7 @@ public final class AboutUpdates {
                             if (dialog.isShowing() && !activity.isDestroyed()) showProgress(dialog, labels, percent);
                         }));
             } catch (IOException | PackageManager.NameNotFoundException | RuntimeException failure) {
+                Log.w("MiqatUpdate", "Could not stage the update", failure);
                 activity.runOnUiThread(() -> {
                     if (!activity.isFinishing() && !activity.isDestroyed()) installFailed(dialog, labels);
                 });
@@ -170,6 +174,7 @@ public final class AboutUpdates {
                     UpdatePackage.confirm(activity, session, labels.installFailed());
                     dialog.dismiss();
                 } catch (IOException | RuntimeException failure) {
+                    Log.w("MiqatUpdate", "Could not confirm the update install", failure);
                     installer.abandonSession(session);
                     installFailed(dialog, labels);
                 }

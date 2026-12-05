@@ -2,6 +2,7 @@ package tv.miqat.companion;
 
 import android.content.Context;
 
+import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 
 final class Catalog {
+    private static final String TAG = "MiqatCatalog";
     final JSONObject data;
 
     Catalog(Context context) throws Exception {
@@ -96,8 +98,7 @@ final class Catalog {
                     spec.validate(stored.get(spec.getId()));
                     values.put(spec.getId(), stored.get(spec.getId()));
                 } catch (IllegalArgumentException ignored) {
-                    /* Demo catalog updates retain valid saved values. */
-                }
+                    Log.w(TAG, "Demo catalog value rejected", ignored); }
             }
         Map<String, Map<String, String>> cities = new LinkedHashMap<>();
         JSONArray list = data.optJSONArray("cities");

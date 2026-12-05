@@ -2,12 +2,14 @@ package tv.miqat.companion;
 
 import android.content.Context;
 
+import android.util.Log;
 import org.json.JSONObject;
 
 import java.util.Arrays;
 
 /** Per-instance presentation only; prayer settings always come from PhoneStore. */
 final class WidgetOptions {
+    private static final String TAG = "MiqatWidgetOptions";
     static final String[] LAYOUTS = {"next", "day", "strip", "circle"};
     static final int CIRCLE_SIZE = 160;
     static final String[] SHAPES = {"rounded", "soft", "square"};
@@ -49,8 +51,7 @@ final class WidgetOptions {
             options.date = data.optBoolean("date", false);
             options.size = data.optInt("size") == 120 ? 120 : 100;
         } catch (Exception invalid) {
-            /* Invalid presentation falls back without losing prayer settings. */
-        }
+            Log.w(TAG, "Widget presentation invalid", invalid); }
         return options;
     }
 

@@ -4,12 +4,14 @@ import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.*;
 import android.os.*;
+import android.util.Log;
 import android.widget.*;
 
 import java.util.*;
 
 /** The same preview/customization for launcher configuration and the in-app widget gallery. */
 final class WidgetUi {
+    private static final String TAG = "MiqatWidgetUi";
     private final MainActivity a;
     private WidgetOptions draft;
     private int id = AppWidgetManager.INVALID_APPWIDGET_ID;
@@ -197,6 +199,7 @@ final class WidgetUi {
                             changed();
                         });
         } catch (Exception unavailable) {
+            Log.w(TAG, "Widget settings failed", unavailable);
             a.notice("phone_settings_failed");
         }
         opacity(preview);

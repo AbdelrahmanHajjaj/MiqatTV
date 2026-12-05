@@ -2,12 +2,14 @@ package tv.miqat.companion;
 
 import android.content.*;
 
+import android.util.Log;
 import tv.miqat.core.ReminderEvent;
 
 /**
  * Private, direct-boot-aware entry point. Boot/time changes only reschedule; they never play audio.
  */
 public final class PrayerAlarm extends BroadcastReceiver {
+    private static final String TAG = "MiqatPrayerAlarm";
     @Override
     public void onReceive(Context context, Intent intent) {
         if (PhoneAlertTest.FIRE.equals(intent.getAction())) {
@@ -46,6 +48,7 @@ public final class PrayerAlarm extends BroadcastReceiver {
                     else PhoneAlarms.notify(context, event, false);
                 }
             } catch (Exception failure) {
+                Log.e(TAG, "Prayer alarm handling failed", failure);
                 if (event != null) PhoneAlarms.notify(context, event, true);
             }
         }

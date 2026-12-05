@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -86,6 +87,7 @@ final class Personalise {
                     else prayer();
                 });
             } catch (Exception e) {
+                Log.w("MiqatInstaller", "Could not read the TV state", e);
                 a.post(g, this::clean);
             }
         });
@@ -301,6 +303,7 @@ final class Personalise {
                 try {
                     if (png == null) png = tv.icon(pkg);
                 } catch (Exception e) {
+                    Log.w("MiqatInstaller", "Could not read an app icon", e);
                     png = null;
                 }
                 if (png == null) continue;
@@ -339,8 +342,8 @@ final class Personalise {
         a.work.execute(() -> {
             try {
                 a.adbOrNull().shell("am start -a android.intent.action.MAIN -c android.intent.category.HOME");
-            } catch (Exception ignored) {
-                // The user can press Home.
+            } catch (Exception failure) {
+                Log.w("MiqatInstaller", "Could not return the TV to Home", failure);
             }
         });
     }
@@ -362,6 +365,7 @@ final class Personalise {
             try {
                 saved = job.run();
             } catch (Exception unavailable) {
+                Log.w("MiqatInstaller", "Could not save the personalisation", unavailable);
                 saved = false;
             }
             a.post(g, saved ? next : failed);

@@ -51,6 +51,7 @@ jobs:
       - name: Test CI and release gates
         run: |
           python3 -S -B -m unittest discover -s tests -p test_ci.py -v
+          python3 -S -B -m unittest discover -s tests -p test_errors.py -v
           python3 -S -B -m unittest discover -s tests -p test_release*.py -v
           python3 -S -B -m unittest discover -s tests -p test_delivery.py -v
           python3 -S -B -m unittest discover -s tests -p test_stable_promotion.py -v

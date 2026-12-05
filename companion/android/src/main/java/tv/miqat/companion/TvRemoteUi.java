@@ -3,6 +3,7 @@ package tv.miqat.companion;
 import android.app.AlertDialog;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.RippleDrawable;
+import android.util.Log;
 import android.view.*;
 import android.widget.*;
 
@@ -10,6 +11,7 @@ import org.json.*;
 
 /** Foreground remote commands and readback; no cached command is replayed automatically. */
 final class TvRemoteUi {
+    private static final String TAG = "MiqatTvRemoteUi";
     private final MainActivity a;
     boolean remoteLoading;
     private int remoteGeneration;
@@ -107,6 +109,7 @@ final class TvRemoteUi {
                     if (a.real() == target && a.page.equals("overview")) a.render();
                 });
             } catch (Exception unavailable) {
+                Log.w(TAG, "TV remote unavailable", unavailable);
                 a.runOnUiThread(() -> {
                     if (a.isDestroyed() || generation != remoteGeneration) return;
                     remoteLoading = false;

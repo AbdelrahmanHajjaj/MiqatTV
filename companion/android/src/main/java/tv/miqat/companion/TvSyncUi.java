@@ -1,5 +1,6 @@
 package tv.miqat.companion;
 
+import android.util.Log;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -14,6 +15,7 @@ import tv.miqat.installer.Timeline;
 
 /** Foreground phone-to-TV sync selection and its installation-style timeline. */
 final class TvSyncUi {
+    private static final String TAG = "MiqatTvSyncUi";
     private final MainActivity a;
     private TvSyncProgress runningSync;
     private TvSyncProgressSnapshot syncProgress;
@@ -132,7 +134,7 @@ final class TvSyncUi {
                     expectedRecordings.add(id);
                     boolean defaults = id.equals("reminders.voice") || phone.value("call.fajr.voice").equals("inherit");
                     try { recordings.put(id, PhoneAudio.file(a, phone, 0, defaults)); }
-                    catch (java.io.IOException unavailable) { /* Report the missing slot in the sync timeline. */ }
+                    catch (java.io.IOException unavailable) { Log.w(TAG, "Sync slot unavailable", unavailable); }
                 }
             }
             phoneValues.put("display.language", a.prefs().getString("language", "system"));
@@ -144,6 +146,7 @@ final class TvSyncUi {
                         Boolean.toString(phone.enabled && phone.prayerEnabled(i) && phone.modes[i] == 2));
             }
         } catch (Exception invalid) {
+            Log.e(TAG, "Sync settings failed", invalid);
             a.notice("phone_settings_failed");
             return;
         }

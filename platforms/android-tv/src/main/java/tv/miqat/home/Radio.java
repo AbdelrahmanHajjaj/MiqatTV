@@ -12,6 +12,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.util.Log;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -173,7 +174,8 @@ final class Radio {
         try {
             mp.setDataSource(station(app).url);
             mp.prepareAsync();
-        } catch (Exception e) {
+        } catch (Exception failure) {
+            Log.w("MiqatRadio", "Radio station could not be opened", failure);
             retry();
         }
     }
@@ -199,8 +201,8 @@ final class Radio {
                 try {
                     p.reset();
                     p.release();
-                } catch (RuntimeException ignored) {
-                    // Already gone.
+                } catch (RuntimeException failure) {
+                    Log.w("MiqatRadio", "Radio player was already released", failure);
                 }
             }, "radio-release").start();
         }
@@ -266,8 +268,8 @@ final class Radio {
             } else {
                 restoreSleep(app);
             }
-        } catch (SecurityException ignored) {
-            // No WRITE_SECURE_SETTINGS grant: the TV's own timer stays, and may stop a long session.
+        } catch (SecurityException failure) {
+            Log.w("MiqatRadio", "TV sleep timer could not be changed", failure);
         }
         WifiManager wm = app.getSystemService(WifiManager.class);
         if (on && wm != null && wifiLock == null) {
@@ -288,8 +290,8 @@ final class Radio {
         try {
             Settings.Secure.putInt(c.getContentResolver(), "sleep_timeout", saved);
             Prefs.of(c).edit().remove("sleep_saved").apply();
-        } catch (SecurityException ignored) {
-            // No grant; nothing was changed either.
+        } catch (SecurityException failure) {
+            Log.w("MiqatRadio", "TV sleep timer could not be restored", failure);
         }
     }
 
@@ -317,6 +319,7 @@ final class Radio {
             measured = enabled == Visualizer.SUCCESS;
             Prefs.of(app).edit().putString("radio_viz", "session " + p.getAudioSessionId() + " enabled " + enabled).apply();
         } catch (RuntimeException e) {
+            Log.w("MiqatRadio", "Audio visualizer is unavailable", e);
             visualizer = null;
             measured = false;
             // Kept for diagnosis: why the bars fell back to breathing.
@@ -329,8 +332,8 @@ final class Radio {
             try {
                 visualizer.setEnabled(false);
                 visualizer.release();
-            } catch (RuntimeException ignored) {
-                // Already released with the player.
+            } catch (RuntimeException failure) {
+                Log.w("MiqatRadio", "Audio visualizer was already released", failure);
             }
             visualizer = null;
         }

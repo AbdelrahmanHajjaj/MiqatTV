@@ -12,6 +12,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 
+import android.util.Log;
 import org.json.JSONObject;
 
 import java.util.LinkedHashMap;
@@ -19,6 +20,7 @@ import java.util.Map;
 
 /** Optional, OS-scheduled travel refresh; no foreground service or network transport. */
 final class PhoneBackgroundLocation {
+    private static final String TAG = "MiqatPhoneBackgroundLocation";
     static final int JOB = 41703;
     private static final String GENERATION = "background-location-generation";
     private static final String[] CALIBRATION = {
@@ -43,6 +45,7 @@ final class PhoneBackgroundLocation {
                     && settings.value("prayer.background-location").equals("true")
                     && allowed(context);
         } catch (Exception unavailable) {
+            Log.w(TAG, "Background location state unavailable", unavailable);
             return false;
         }
     }
@@ -65,6 +68,7 @@ final class PhoneBackgroundLocation {
                     .apply();
             return result == JobScheduler.RESULT_SUCCESS;
         } catch (RuntimeException unavailable) {
+            Log.w(TAG, "Background location scheduling failed", unavailable);
             unavailable(context);
             return false;
         }
@@ -89,6 +93,7 @@ final class PhoneBackgroundLocation {
             if (!saved) PhoneStore.preferences(context).edit().putString("background-location-error", "phone_save_failed").apply();
             return saved;
         } catch (RuntimeException unavailable) {
+            Log.w(TAG, "Background location cancel failed", unavailable);
             unavailable(context);
             return false;
         }
@@ -98,6 +103,7 @@ final class PhoneBackgroundLocation {
         try {
             PhoneStore.preferences(context).edit().putString("background-location-error", "phone_background_unavailable").apply();
         } catch (RuntimeException storageUnavailable) {
+            Log.w(TAG, "Background location diagnostic not stored", storageUnavailable);
             // A best-effort diagnostic must not turn optional refresh into an Activity crash.
         }
     }

@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
 import android.text.InputType;
+import android.util.Log;
 import android.view.*;
 import android.widget.*;
 
@@ -24,6 +25,7 @@ import java.util.*;
 
 /** Independent phone screens; TV settings never enter this controller. */
 final class PhoneUi {
+    private static final String TAG = "MiqatPhoneUi";
     private android.app.AlertDialog updateDialog;
     private int foregroundUpdateCheck;
     final MainActivity a;
@@ -112,6 +114,7 @@ final class PhoneUi {
             a.getWindow().setStatusBarColor(a.ground);
             a.getWindow().setNavigationBarColor(a.ground);
         } catch (Exception invalid) {
+            Log.w(TAG, "Settings unavailable", invalid);
             settings = null;
         }
     }
@@ -126,6 +129,7 @@ final class PhoneUi {
             if (a.page.equals("prayers")) home.render(System.currentTimeMillis());
             else preferences();
         } catch (Exception invalid) {
+            Log.e(TAG, "Settings unavailable", invalid);
             a.body.addView(a.views.text(a.t("phone_settings_failed"), 16, a.ink));
             reset(a.body);
         }
@@ -324,6 +328,7 @@ final class PhoneUi {
         try {
             return PhoneStore.read(a).value("about.auto-updates").equals("true");
         } catch (Exception unavailable) {
+            Log.w(TAG, "Setting state unavailable", unavailable);
             return false;
         }
     }
@@ -341,6 +346,7 @@ final class PhoneUi {
         try {
             a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (ActivityNotFoundException missing) {
+            Log.w(TAG, "Browser unavailable", missing);
             a.notice("aboutBrowserUnavailable");
         }
     }
@@ -523,7 +529,7 @@ final class PhoneUi {
         if (value.equals("custom")) {
             if (id.endsWith(".voice")) {
                 try { return PhoneAudio.name(a, settings, id); }
-                catch (Exception unavailable) { return a.t("phone_custom"); }
+                catch (Exception unavailable) { Log.w(TAG, "Custom label unavailable", unavailable); return a.t("phone_custom"); }
             }
             return a.t("phone_custom");
         }
@@ -559,6 +565,7 @@ final class PhoneUi {
             String label = a.catalog.value("android", source, value, a.ar);
             return id.equals("display.digits") ? label : digits(label);
         } catch (Exception absent) {
+            Log.w(TAG, "Number formatting failed", absent);
             return digits(value);
         }
     }
@@ -719,6 +726,7 @@ final class PhoneUi {
                     try {
                         choose(id, data.options(c));
                     } catch (Exception invalid) {
+                        Log.w(TAG, "Settings input invalid: " + invalid.getClass().getSimpleName());
                         a.notice("invalid");
                     }
                 });
@@ -861,6 +869,7 @@ final class PhoneUi {
                                 try {
                                     save(id, spec.adjust(numberValue(spec, input.getText().toString()), direction));
                                 } catch (Exception invalid) {
+                                    Log.w(TAG, "Settings input invalid: " + invalid.getClass().getSimpleName());
                                     input.setError(a.t("invalid"));
                                 }
                             });
@@ -887,6 +896,7 @@ final class PhoneUi {
                 input.setError(null);
                 if (prayerTimePreview(id)) refreshPrayerTimePreviews(id);
             } catch (Exception invalid) {
+                Log.w(TAG, "Settings input invalid: " + invalid.getClass().getSimpleName());
                 input.setError(text.isEmpty() || normalize(text).equals("-") ? null : a.t("invalid"));
             }
         }));
@@ -901,7 +911,7 @@ final class PhoneUi {
                 pending = "";
                 a.render();
                 editorFocus(id);
-            } catch (Exception invalid) { input.setError(a.t("invalid")); }
+            } catch (Exception invalid) { Log.w(TAG, "Settings input invalid: " + invalid.getClass().getSimpleName()); input.setError(a.t("invalid")); }
             return true;
         });
     }
@@ -971,6 +981,7 @@ final class PhoneUi {
                         settings.value(id),
                         choice -> save(id, choice));
         } catch (Exception invalid) {
+            Log.w(TAG, "Settings input invalid: " + invalid.getClass().getSimpleName());
             a.notice("invalid");
         }
     }
@@ -1088,6 +1099,7 @@ final class PhoneUi {
             }
             return true;
         } catch (Exception failure) {
+            Log.e(TAG, "Saving settings failed", failure);
             a.notice("phone_save_failed");
             return false;
         }
@@ -1097,6 +1109,7 @@ final class PhoneUi {
         try {
             control(data.controls.get("reminders.enabled"));
         } catch (Exception invalid) {
+            Log.w(TAG, "Settings input invalid: " + invalid.getClass().getSimpleName());
             a.notice("invalid");
         }
         a.body.addView(a.views.text(a.t(PhoneAlarms.status(a, settings)), 18, a.ink));
@@ -1151,6 +1164,7 @@ final class PhoneUi {
         try {
             a.startActivity(intent);
         } catch (ActivityNotFoundException missing) {
+            Log.w(TAG, "Permission screen unavailable", missing);
             a.notice("phone_permission_missing");
         }
     }
@@ -1181,6 +1195,7 @@ final class PhoneUi {
                                                 a.page = "onboarding";
                                                 a.recreate();
                                             } catch (Exception failure) {
+                                                Log.e(TAG, "Saving settings failed", failure);
                                                 a.notice("phone_save_failed");
                                             }
                                         })

@@ -1,6 +1,7 @@
 package tv.miqat.home;
 
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
@@ -54,7 +55,7 @@ public final class PairingActivity extends Screen {
                 image.setContentDescription(t.pairingScan());
                 FrameLayout symbol=new FrameLayout(this);symbol.addView(image,new FrameLayout.LayoutParams(-1,-1));
                 float size=400/Math.max(1,Ui.factor(this));place(symbol,1330,220,size,size);
-            }catch(Exception error){state.setText(t.pairingFailed());}
+            }catch(Exception error){Log.e("MiqatPairing","Pairing QR could not be shown: "+error.getClass().getSimpleName());state.setText(t.pairingFailed());}
             TextView address=text(ui400,26,Palette.MIST_400);address.setText(h.endpoint());address.setTextDirection(View.TEXT_DIRECTION_LTR);body.addView(address);
             action(body,"pairing.cancel",t.cancel(),h::cancel);
         } else {

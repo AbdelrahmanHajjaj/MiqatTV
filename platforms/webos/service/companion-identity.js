@@ -26,7 +26,7 @@ function checked(saved) {
 function load(store, callback) {
   var saved, existing;
   try { saved = store.read(); if (saved !== null) { existing = checked(saved); } }
-  catch (error) { callback(error); return; }
+  catch (error) { console.error('Companion identity unreadable', error && error.name); callback(error); return; }
   if (saved !== null) { callback(null, existing); return; }
   function generated(error, publicKey, privateKey) {
     if (error) { callback(error); return; }
@@ -39,7 +39,7 @@ function load(store, callback) {
       cert.setExtensions([{name: 'basicConstraints', cA: false}, {name: 'keyUsage', digitalSignature: true, keyEncipherment: true}, {name: 'extKeyUsage', serverAuth: true}]);
       cert.sign(pki.privateKeyFromPem(privateKey), forge.md.sha256.create());
       saved = {key: privateKey, cert: pki.certificateToPem(cert)}; identity = checked(saved); store.write(saved);
-    } catch (failure) { callback(failure); return; }
+    } catch (failure) { console.error('Companion identity generation failed', failure && failure.name); callback(failure); return; }
     callback(null, identity);
   }
   if (typeof crypto.generateKeyPair === 'function') {
@@ -55,14 +55,14 @@ function load(store, callback) {
               if (failure) { generated(failure); return; }
               generated(null, pki.publicKeyToPem(pair.publicKey), pki.privateKeyToPem(pair.privateKey));
             });
-          } catch (failure) { callback(failure); }
+          } catch (failure) { console.error('Companion key generation failed', failure && failure.name); callback(failure); }
           return;
         }
         if (error) { callback(error); return; }
         try {
           var keys = library(), privateKey = keys.privateKeyFromPem(key);
           generated(null, keys.publicKeyToPem(keys.setRsaPublicKey(privateKey.n, privateKey.e)), key);
-        } catch (failure) { callback(failure); }
+        } catch (failure) { console.error('Companion key restore failed', failure && failure.name); callback(failure); }
       });
   }
 }

@@ -1,5 +1,6 @@
 package tv.miqat.companion;
 
+import android.util.Log;
 import android.widget.TextView;
 import java.io.File;
 import java.io.IOException;
@@ -13,6 +14,7 @@ import tv.miqat.installer.PublicRelease;
 
 /** Foreground update flow for the currently paired TV. No setup steps run during an update. */
 final class TvUpdates {
+    private static final String TAG = "MiqatTvUpdates";
     private record Check(String installed, PublicRelease.Asset available, long code) {}
 
     private final MainActivity a;
@@ -92,6 +94,7 @@ final class TvUpdates {
             try {
                 asset = PublicRelease.latest(lg, chosenChannel);
             } catch (PublicRelease.Unavailable unavailable) {
+                Log.w(TAG, "Public release unavailable", unavailable);
                 asset = null;
             }
             if (lg) {
@@ -125,6 +128,7 @@ final class TvUpdates {
                     .setPositiveButton(a.t("aboutInstallUpdate"), (dialog, which) -> install(target, checked))
                     .show();
         } catch (IOException invalid) {
+            Log.w(TAG, "TV update check failed", invalid);
             failed(target.phone.profile.equals("lg"));
         }
     }

@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.provider.Settings;
 import android.text.InputType;
+import android.util.Log;
 import android.view.View;
 import android.widget.*;
 
@@ -13,6 +14,7 @@ import java.util.*;
 
 /** Location editing and foreground fix session; never changes a TV's calibration. */
 final class PhoneLocationUi {
+    private static final String TAG = "MiqatPhoneLocationUi";
     final MainActivity a;
     final PhoneUi ui;
     final PhoneLocation locator;
@@ -57,6 +59,7 @@ final class PhoneLocationUi {
             return selectedCountry.isEmpty()
                     || country(currentCity(), false).equals(selectedCountry);
         } catch (Exception unknown) {
+            Log.w(TAG, "Location catalog match unavailable: " + unknown.getClass().getSimpleName());
             return selectedCountry.isEmpty();
         }
     }
@@ -66,8 +69,7 @@ final class PhoneLocationUi {
         try {
             city = currentCity();
         } catch (Exception unknown) {
-            /* Coordinates need no catalog match. */
-        }
+            Log.w(TAG, "Coordinate catalog match unavailable: " + unknown.getClass().getSimpleName()); }
         if (selectedCountry.isEmpty() && city != null) selectedCountry = country(city, false);
         LinearLayout panel = a.views.navigationGroup(a.body);
         panel.setTag("phone.location.fields");
@@ -171,6 +173,7 @@ final class PhoneLocationUi {
                         chooseCity();
                     });
         } catch (Exception invalid) {
+            Log.w(TAG, "Location input invalid: " + invalid.getClass().getSimpleName());
             a.notice("invalid");
         }
     }
@@ -210,10 +213,12 @@ final class PhoneLocationUi {
                             longitude = "";
                             ui.save(changes, false);
                         } catch (Exception invalid) {
+                            Log.w(TAG, "Location input invalid: " + invalid.getClass().getSimpleName());
                             a.notice("invalid");
                         }
                     });
         } catch (Exception invalid) {
+            Log.w(TAG, "Location input invalid: " + invalid.getClass().getSimpleName());
             a.notice("invalid");
         }
     }
@@ -246,6 +251,7 @@ final class PhoneLocationUi {
                                                     ? TimeZone.getDefault().getID() : selected);
                                         });
                             } catch (Exception invalid) {
+                                Log.w(TAG, "Location input invalid: " + invalid.getClass().getSimpleName());
                                 a.notice("invalid");
                             }
                         });
@@ -294,6 +300,7 @@ final class PhoneLocationUi {
                     a.render();
                 }
             } catch (Exception invalid) {
+                Log.w(TAG, "Latitude input invalid: " + invalid.getClass().getSimpleName());
                 lat.setError(a.t("invalid"));
             }
         });
@@ -363,6 +370,7 @@ final class PhoneLocationUi {
                         PhoneAlarms.rebuild(a);
                         a.render();
                     } catch (Exception failed) {
+                        Log.e(TAG, "Travel location failed", failed);
                         locationMessage = "phone_travel_failed";
                         a.render();
                     }
@@ -433,6 +441,7 @@ final class PhoneLocationUi {
             if (ui.save(changes, false) && a.page.equals("prayers") && !homeRequest) ui.open("calculation");
             homeRequest = false;
         } catch (Exception invalid) {
+            Log.w(TAG, "Location fix failed", invalid);
             locationMessage = "phone_location_timeout";
             a.render();
         }

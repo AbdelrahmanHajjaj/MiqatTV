@@ -17,7 +17,7 @@ Nothing builds or deploys automatically on merge.
 ## PR gate
 
 **Select checks** runs on every PR: actionlint, CI/release/delivery regressions
-(`tests/test_ci.py`, `test_release*.py`, `test_delivery.py`,
+(`tests/test_ci.py`, `test_errors.py`, `test_release*.py`, `test_delivery.py`,
 `test_stable_promotion.py`), `git diff --check` over the merge-base diff, and
 `tools/ci.py select`. When any platform job is selected it also checks canonical
 catalogs, shared validation and media hashes before builds can regenerate them.

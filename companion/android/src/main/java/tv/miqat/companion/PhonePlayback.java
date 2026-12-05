@@ -7,6 +7,7 @@ import android.media.*;
 import android.media.session.*;
 import android.os.*;
 
+import android.util.Log;
 import java.util.*;
 import tv.miqat.audio.MediaPause;
 
@@ -15,6 +16,7 @@ import tv.miqat.audio.MediaPause;
  * sticky.
  */
 public final class PhonePlayback extends Service {
+    private static final String TAG = "MiqatPhonePlayback";
     static final String STOP = "tv.miqat.companion.STOP_ADHAN";
     static final String PAUSE = "tv.miqat.companion.PAUSE_ADHAN",
             RESUME = "tv.miqat.companion.RESUME_ADHAN";
@@ -32,7 +34,7 @@ public final class PhonePlayback extends Service {
         public void run() {
             if(active!=PhonePlayback.this || !started || paused)return;
             try {publishPlayback();progressClock.postDelayed(this,1000);}
-            catch(Exception failure){failed();}
+            catch(Exception failure){Log.e(TAG,"Playback tick failed",failure);failed();}
         }
     };
     private boolean preview, started, paused, defaultAudio, lengthPreview, testing;
@@ -106,6 +108,7 @@ public final class PhonePlayback extends Service {
                 if (service.started) service.armLimit(latest);
 
             } catch (Exception invalid) {
+                Log.w(TAG, "Playback cancel failed", invalid);
                 stop(c);
             }
         });
@@ -228,6 +231,7 @@ public final class PhonePlayback extends Service {
             startForeground(NOTIFICATION, notification(settings));
             preparePlayer(prayer, voice, token);
         } catch (Exception error) {
+            Log.e(TAG, "Playback start failed", error);
             failed();
         }
         return START_NOT_STICKY;
@@ -396,6 +400,7 @@ public final class PhonePlayback extends Service {
             audio.abandonAudioFocusRequest(focus);
             publishPlayback();
         } catch (Exception failure) {
+            Log.e(TAG, "Playback failed", failure);
             failed();
         }
     }
@@ -421,6 +426,7 @@ public final class PhonePlayback extends Service {
             publishPlayback();
             progressClock.postDelayed(progressTick,1000);
         } catch (Exception failure) {
+            Log.e(TAG, "Playback failed", failure);
             failed();
         }
     }
@@ -482,6 +488,7 @@ public final class PhonePlayback extends Service {
             }
             beginOutput(ready, latest, prayer, attributes);
         } catch (Exception invalid) {
+            Log.e(TAG, "Playback failed", invalid);
             failed();
         }
     }
@@ -516,6 +523,7 @@ public final class PhonePlayback extends Service {
                 vibrator.vibrate(VibrationEffect.createWaveform(new long[] {0, 120, 100, 120}, -1), attributes);
             armLimit(settings);
         } catch (Exception invalid) {
+            Log.e(TAG, "Playback failed", invalid);
             failed();
         }
     }
@@ -556,7 +564,7 @@ public final class PhonePlayback extends Service {
         }
         if (volume != null) {
             try { volume.release(); }
-            catch (Exception restricted) { PhoneStore.preferences(this).edit().putString("audio-error","phone_audio_failed").apply(); }
+            catch (Exception restricted) { Log.w(TAG, "Audio volume restore failed", restricted); PhoneStore.preferences(this).edit().putString("audio-error","phone_audio_failed").apply(); }
             volume = null;
         }
         if (audio != null && focus != null) audio.abandonAudioFocusRequest(focus);

@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
 
 /**
@@ -33,8 +34,8 @@ final class Redirects {
             s.startActivities(new Intent[] {home, open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                     | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)});
             Apps.remember(s, to);
-        } catch (RuntimeException ignored) {
-            // The target refuses outside launches; stay where we are.
+        } catch (RuntimeException failure) {
+            Log.w("MiqatRedirects", "Redirect target could not be opened", failure);
         }
     }
 

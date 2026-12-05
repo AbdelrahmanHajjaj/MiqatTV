@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.util.Log;
 
 import java.util.Objects;
 
@@ -49,13 +50,13 @@ final class ServiceRepair {
                             && plan.withoutService.equals(Settings.Secure.getString(resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES))) {
                         enable(resolver, plan.withService);
                     }
-                } catch (RuntimeException ignored) {
-                    // The system can reject changes, leaving manual accessibility setup available.
+                } catch (RuntimeException failure) {
+                    Log.w("MiqatServiceRepair", "Accessibility service could not be re-enabled", failure);
                 } finally {
                     rebinding = false;
                 }
             }, 1000);
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException failure) { Log.w("MiqatServiceRepair", "Accessibility service repair could not start", failure); }
     }
 
     private static void enable(ContentResolver resolver, String list) {

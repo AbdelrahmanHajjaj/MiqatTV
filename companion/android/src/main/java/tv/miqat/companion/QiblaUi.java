@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.hardware.*;
+import android.util.Log;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
@@ -16,6 +17,7 @@ import tv.miqat.core.QiblaRules;
 
 /** Foreground compass. No location tracking or sensor service survives the screen. */
 final class QiblaUi implements SensorEventListener {
+    private static final String TAG = "MiqatQiblaUi";
     static final int LOCATION_PERMISSION = 82;
 
     private final MainActivity a;
@@ -219,6 +221,7 @@ final class QiblaUi implements SensorEventListener {
                                         android.content
                                                         .ActivityNotFoundException
                                                 unavailable) {
+                                    Log.w(TAG, "Maps app unavailable", unavailable);
                                     status.setText(
                                             a.t("phone_map_unavailable"));
                                 }
@@ -264,6 +267,7 @@ final class QiblaUi implements SensorEventListener {
             String page = "https://abdelrahmanhajjaj.github.io/MiqatTV/qibla/";
             map.loadDataWithBaseURL(page, html, "text/html", null, page);
         } catch (RuntimeException unavailable) {
+            Log.w(TAG, "Qibla map unavailable", unavailable);
             mapFailed(retry);
         }
     }

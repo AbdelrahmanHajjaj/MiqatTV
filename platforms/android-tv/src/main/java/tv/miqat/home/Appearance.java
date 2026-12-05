@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.*;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import android.util.Log;
 import org.json.JSONObject;
 import java.util.*;
 
@@ -129,7 +130,7 @@ final class Appearance {
                 if (changes.has(ThemeSpec.COLORS[i])) style.colors[i] = ThemeSpec.color(changes.getString(ThemeSpec.COLORS[i]));
             style.mode = object.optString("background", ThemeCatalog.DEFAULT_BACKGROUND); style.lighting = object.optInt("lighting", DEFAULT_LIGHTING);
             style.surface = new ThemeSurface(object.optString("surface", "classic"), style.colors);
-        } catch (Exception ignored) { /* Invalid saved data falls back to the original Mihrab. */ }
+        } catch (Exception failure) { Log.w("MiqatAppearance", "Saved theme is invalid; using the original Mihrab", failure); }
         if (Arrays.asList(ThemeSpec.BACKGROUNDS).contains(background)) style.mode = background;
         if (light >= 0 && light <= 100) style.lighting = light;
         return style;
@@ -197,7 +198,7 @@ final class Appearance {
                     canvas.drawRect(0, 0, 480, 270, p);
                     return next;
                 }
-            } catch (java.io.IOException ignored) { /* Fall back to the theme ground. */ }
+            } catch (java.io.IOException failure) { Log.w("MiqatAppearance", "Theme artwork could not be read; using the theme ground", failure); }
         }
         float hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) + Calendar.getInstance().get(Calendar.MINUTE) / 60f;
         float daylight = "daylight".equals(style.mode) ? Math.max(.15f, (float)Math.sin((hour - 6) / 12 * Math.PI)) : .7f;

@@ -4,6 +4,7 @@ import android.app.*;
 import android.content.*;
 import android.graphics.Color;
 import android.os.*;
+import android.util.Log;
 import android.view.*;
 import android.widget.*;
 
@@ -11,6 +12,7 @@ import org.json.JSONObject;
 
 /** Optional view of the existing playback session; leaving the view never owns playback. */
 public final class PhoneAdhanScreen extends Activity {
+    private static final String TAG = "MiqatPhoneAdhanScreen";
     private final Handler clock = new Handler(Looper.getMainLooper());
     private String eventId;
     private boolean volumeKeys;
@@ -124,6 +126,7 @@ public final class PhoneAdhanScreen extends Activity {
                             Math.round(80 * density), Math.round(136 * density)));
             setContentView(shell);
         } catch (Exception unavailable) {
+            Log.w(TAG, "Adhan screen unavailable", unavailable);
             finish();
         }
     }

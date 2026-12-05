@@ -1,6 +1,7 @@
 package tv.miqat.companion.lan;
 
 import org.json.JSONObject;
+import android.util.Log;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -90,7 +91,7 @@ public final class LanClient {
         try {
             connection.setSSLSocketFactory(factory);
             connection.setHostnameVerifier((host,session)->{
-                try{return Pairing.equal(endpoint.pin,Pairing.sha256(session.getPeerCertificates()[0].getEncoded()));}catch(Exception e){return false;}
+                try{return Pairing.equal(endpoint.pin,Pairing.sha256(session.getPeerCertificates()[0].getEncoded()));}catch(Exception e){Log.w("MiqatLan","Could not verify the peer certificate",e);return false;}
             });
             connection.setInstanceFollowRedirects(false);connection.setUseCaches(false);
             connection.setConnectTimeout(config.timeoutMillis);

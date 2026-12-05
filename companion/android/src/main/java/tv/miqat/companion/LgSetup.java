@@ -3,6 +3,7 @@ package tv.miqat.companion;
 import android.net.Uri;
 import android.content.res.ColorStateList;
 import android.text.InputType;
+import android.util.Log;
 import android.view.View;
 import android.widget.*;
 
@@ -20,6 +21,7 @@ import java.util.function.Consumer;
 
 /** Uses the companion's native surfaces/controls; all privileged work is explicit. */
 final class LgSetup {
+    private static final String TAG = "MiqatLgSetup";
     private final MainActivity a;
     private final LgCredentials credentials;
     private volatile LgInstall client;
@@ -80,6 +82,7 @@ final class LgSetup {
                     preview = state.getBoolean("lg-preview");
                 }
             } catch (IOException invalid) {
+                Log.w(TAG, "LG package unavailable", invalid);
                 message = "lg_no_package";
             }
     }
@@ -251,6 +254,7 @@ final class LgSetup {
         try {
             host = LgInstall.host(address.trim());
         } catch (IOException invalid) {
+            Log.w(TAG, "LG host invalid", invalid);
             message = "lg_invalid_host";
             a.render();
             return;
@@ -281,6 +285,7 @@ final class LgSetup {
                                 transport.connect(host, pinned, attempt, privateKey);
                             }
                         } catch (LgInstall.Trust trust) {
+                            Log.w(TAG, "LG host key not trusted", trust);
                             transport.close();
                             return new String[] {trust.key, ""};
                         }
@@ -292,6 +297,7 @@ final class LgSetup {
                             if (keep && !phrase.isEmpty()) credentials.save(host, pinned, pass, privateKey);
                             else if (!keep) credentials.clearPassphrase(host);
                         } catch (Exception unavailable) {
+                            Log.w(TAG, "Saving LG TV failed", unavailable);
                             saved = false;
                         }
                         return new String[] {"", installed, Boolean.toString(saved)};
@@ -307,6 +313,7 @@ final class LgSetup {
                         try {
                             fingerprint = LgInstall.fingerprint(result[0]);
                         } catch (Exception invalid) {
+                            Log.e(TAG, "LG install failed", invalid);
                             message = "lg_failed";
                             a.render();
                             return;
@@ -424,6 +431,7 @@ final class LgSetup {
                                 StandardCopyOption.REPLACE_EXISTING);
                         return new Object[] {LgPackage.read(cached), asset.staging};
                     } catch (PublicRelease.Unavailable unavailable) {
+                        Log.w(TAG, "LG release unavailable", unavailable);
                         return null;
                     }
                 },
@@ -476,6 +484,7 @@ final class LgSetup {
                 return;
             }
         } catch (IOException invalid) {
+            Log.e(TAG, "LG setup failed", invalid);
             message = "lg_failed";
             a.render();
             return;

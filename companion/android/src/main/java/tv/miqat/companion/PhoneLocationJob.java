@@ -4,9 +4,11 @@ import android.app.job.JobParameters;
 import android.app.job.JobService;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
 /** A persisted periodic job owns one bounded location request, even without an Activity. */
 public final class PhoneLocationJob extends JobService {
+    private static final String TAG = "MiqatPhoneLocationJob";
     private final Handler main = new Handler(Looper.getMainLooper());
     private PhoneLocation locator;
     private JobParameters current;
@@ -36,6 +38,7 @@ public final class PhoneLocationJob extends JobService {
                 try {
                     PhoneBackgroundLocation.accept(this, requested, generation, fix);
                 } catch (Exception failure) {
+                    Log.e(TAG, "Saving background location failed", failure);
                     PhoneStore.preferences(this).edit().putString("background-location-error", "phone_save_failed").apply();
                 }
                 finishRequest();
@@ -45,6 +48,7 @@ public final class PhoneLocationJob extends JobService {
                 finishRequest();
             });
         } catch (Exception failure) {
+            Log.e(TAG, "Background location settings failed", failure);
             PhoneStore.preferences(this).edit().putString("background-location-error", "phone_settings_failed").apply();
             finishRequest();
         }

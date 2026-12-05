@@ -5,12 +5,14 @@ import android.content.*;
 import android.content.pm.PackageManager;
 import android.location.*;
 import android.os.*;
+import android.util.Log;
 import java.util.*;
 import java.util.function.Consumer;
 import tv.miqat.companion.core.PhonePrayerRules;
 
 /** A bounded OS fix; callers gate foreground/background access. Miqat sends no coordinates. */
 final class PhoneLocation {
+    private static final String TAG = "MiqatPhoneLocation";
     private final LocationManager manager;
     private final Context context;
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -43,12 +45,12 @@ final class PhoneLocation {
                 ? usablePrecise(value, SystemClock.elapsedRealtimeNanos())
                 : usable(value, SystemClock.elapsedRealtimeNanos());
         for(String name:precise ? Arrays.asList(LocationManager.GPS_PROVIDER, "fused")
-                : Arrays.asList(LocationManager.NETWORK_PROVIDER,LocationManager.GPS_PROVIDER,"fused"))try{if(manager.getAllProviders().contains(name)&&manager.isProviderEnabled(name))providers.add(name);}catch(RuntimeException ignored){/* Other providers may remain usable. */}
+                : Arrays.asList(LocationManager.NETWORK_PROVIDER,LocationManager.GPS_PROVIDER,"fused"))try{if(manager.getAllProviders().contains(name)&&manager.isProviderEnabled(name))providers.add(name);}catch(RuntimeException ignored){Log.w(TAG,"Location provider unavailable",ignored); }
         if(providers.isEmpty()){failed.accept("phone_location_disabled");return;}
         running=true;
         Consumer<Location> accept=value->{if(token!=generation||!running||!usableFix.test(value))return;Location copy=new Location(value);close();found.accept(copy);};
         Location best=null;
-        for(String provider:providers)try{Location value=manager.getLastKnownLocation(provider);if(usableFix.test(value)&&(best==null||value.getAccuracy()<best.getAccuracy()))best=value;}catch(SecurityException ignored){/* Approximate access can exclude a provider on older Android. */}
+        for(String provider:providers)try{Location value=manager.getLastKnownLocation(provider);if(usableFix.test(value)&&(best==null||value.getAccuracy()<best.getAccuracy()))best=value;}catch(SecurityException ignored){Log.w(TAG,"Last known location unavailable",ignored); }
         if(best!=null){accept.accept(best);return;}
         main.postDelayed(()->{if(token==generation){close();failed.accept("phone_location_timeout");}},20000);
         for(String provider:providers)try {
@@ -65,19 +67,19 @@ final class PhoneLocation {
                 else manager.requestSingleUpdate(provider,listener,Looper.getMainLooper());
             }
         } catch (SecurityException denied) {
+            Log.w(TAG, "Location permission denied", denied);
             if (!(precise ? preciseAllowed(context) : allowed(context))) {
                 close();
                 failed.accept("phone_location_denied");
                 return;
             }
         } catch (RuntimeException unavailable) {
-            /* Another enabled provider may return a fix before the timeout. */
-        }
+            Log.w(TAG, "Location updates unavailable", unavailable); }
     }
     void close(){
         generation++;running=false;main.removeCallbacksAndMessages(null);
         for(CancellationSignal signal:cancellations)signal.cancel();cancellations.clear();
-        for(LocationListener listener:listeners)try{manager.removeUpdates(listener);}catch(RuntimeException ignored){/* Revoked permission also ends the request. */}
+        for(LocationListener listener:listeners)try{manager.removeUpdates(listener);}catch(RuntimeException ignored){Log.w(TAG,"Removing location updates failed",ignored); }
         listeners.clear();
     }
 }

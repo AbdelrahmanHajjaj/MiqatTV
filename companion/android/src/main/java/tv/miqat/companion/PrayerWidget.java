@@ -6,6 +6,7 @@ import android.appwidget.*;
 import android.content.*;
 import android.os.Bundle;
 import android.os.Build;
+import android.util.Log;
 import android.util.SizeF;
 import android.widget.RemoteViews;
 
@@ -15,6 +16,7 @@ import tv.miqat.core.PrayerSelection;
 
 /** Offline widget rendering, refreshed by the existing prayer lifecycle and launcher. */
 public class PrayerWidget extends AppWidgetProvider {
+    private static final String TAG = "MiqatPrayerWidget";
     // Android needs a receiver component per default size in the launcher picker.
     public static final class Next extends PrayerWidget {}
 
@@ -189,6 +191,7 @@ public class PrayerWidget extends AppWidgetProvider {
                             alarms.setExact(AlarmManager.RTC, target, refresh);
                             return;
                         } catch (SecurityException revoked) {
+                            Log.w(TAG, "Timing access revoked", revoked);
                             // Timing access can be revoked while settings are being applied.
                         }
                     }

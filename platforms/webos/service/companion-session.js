@@ -17,11 +17,11 @@ module.exports = function (service, io) {
   }
   function publish(settings) {
     var current = null, unavailable = false;
-    if (settings) { try { current = io.current(); } catch (error) { unavailable = true; } }
+    if (settings) { try { current = io.current(); } catch (error) { console.error('Companion settings read failed', error && error.message); unavailable = true; } }
     Object.keys(sessions).forEach(function (token) {
       var session = sessions[token], reply = {returnValue: true, subscribed: true, session: session.id, companion: state(session)};
       if (settings) { if (unavailable) { reply.currentUnavailable = true; } else { reply.current = current; } }
-      try { session.message.respond(reply); } catch (error) { remove(token); }
+      try { session.message.respond(reply); } catch (error) { console.error('Companion subscriber reply failed', error && error.message); remove(token); }
     });
   }
   function stop() {
@@ -58,7 +58,7 @@ module.exports = function (service, io) {
       var target = sessions[ids[ids.length - 1]], request = require('./companion-pairing').token();
       remoteCommand = {session: target.id, request: request, done: done, timer: setTimeout(function () { finishCommand('uncertain'); }, 4000)};
       try { target.message.respond({returnValue: true, subscribed: true, session: target.id, companion: state(target), command: {request: request, id: id, value: value}}); }
-      catch (error) { finishCommand('uncertain'); }
+      catch (error) { console.error('Companion command delivery failed', error && error.message); finishCommand('uncertain'); }
     },
     apply: function (expected, changes, done) {
       if (!active()) { throw new Error('Launcher inactive'); }
@@ -93,7 +93,7 @@ module.exports = function (service, io) {
     }
     var store;
     try { store = require('./companion-files')(io.directory, 'companion-identity.json'); }
-    catch (error) { finish(error); return; }
+    catch (error) { console.error('Companion identity store unavailable', error && error.name); finish(error); return; }
     require('./companion-identity').load({read: store.read, write: function (value) {
       if (generation !== epoch || !active()) { throw new Error('Launcher inactive'); } store.write(value);
     }}, function (error, value) {
@@ -105,7 +105,7 @@ module.exports = function (service, io) {
           if (error) { pending.close(); finish(error); return; }
           address = selected; listener = pending; finish(null);
         });
-      } catch (failure) { finish(failure); }
+      } catch (failure) { console.error('Companion listener failed', failure && failure.message); finish(failure); }
     });
   }
   function initialize() {
@@ -126,8 +126,8 @@ module.exports = function (service, io) {
         initializing = false;
         if (pairing.list().length) { ensureListener(function () {}); }
         publish(false);
-      } catch (error) { initializing = false; failure = 'storage'; hold = null; release(activity); publish(false); }
-    }); } catch (error) { initializing = false; failure = 'service'; publish(false); }
+      } catch (error) { console.error('Companion storage failed', error && error.name); initializing = false; failure = 'storage'; hold = null; release(activity); publish(false); }
+    }); } catch (error) { console.error('Companion start failed', error && error.message); initializing = false; failure = 'service'; publish(false); }
   }
   function checked(message) {
     if (message.sender !== appId) { throw new Error('TV launcher required'); }
@@ -136,7 +136,7 @@ module.exports = function (service, io) {
     if (!session || !pairing) { throw new Error('No active TV session'); } return session;
   }
   function register(name, action) { service.register(name, function (message) {
-    try { action(message); } catch (error) { message.respond({returnValue: false, errorText: 'Companion operation unavailable'}); }
+    try { action(message); } catch (error) { console.error('Companion operation failed', error && error.message); message.respond({returnValue: false, errorText: 'Companion operation unavailable'}); }
   }); }
   service.register('companionForeground', function (message) {
     if (message.sender !== appId || !message.isSubscription || typeof message.uniqueToken !== 'string') { message.respond({returnValue: false}); return; }
@@ -186,6 +186,7 @@ module.exports = function (service, io) {
         }
         if (p.action !== 'open') { message.respond({returnValue: true}); } publish(false);
       } catch (operationError) {
+        console.error('Companion pairing action failed', operationError && operationError.message);
         if (p.action === 'open') { failure = 'connection'; publish(false); }
         else { message.respond({returnValue: false}); }
       }

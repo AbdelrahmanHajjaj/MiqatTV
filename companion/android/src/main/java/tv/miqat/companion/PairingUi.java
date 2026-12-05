@@ -1,11 +1,13 @@
 package tv.miqat.companion;
 
 import android.content.res.ColorStateList;
+import android.util.Log;
 import android.view.*;
 import android.widget.*;
 
 /** Foreground approval journey and polling; transport/credential storage remain separate. */
 final class PairingUi {
+    private static final String TAG = "MiqatPairingUi";
     private final MainActivity a;
     PairRequest pairing;
     String pairState = "", pairCode = "";
@@ -161,6 +163,7 @@ final class PairingUi {
             pairing = new PairRequest(qr, a, a.phones);
             requestPairing(pairing);
         } catch (Exception invalid) {
+            Log.w(TAG, "Pairing code invalid: " + invalid.getClass().getSimpleName());
             a.render();
             a.notice("invalid_qr");
         }
@@ -222,6 +225,7 @@ final class PairingUi {
                                     else schedulePoll();
                                 });
                             } catch (Exception closed) {
+                                Log.w(TAG, "Pairing session closed", closed);
                                 a.runOnUiThread(() -> {
                                     if (a.isDestroyed() || generation != pairGeneration) return;
                                     cancelPairing();
@@ -250,6 +254,7 @@ final class PairingUi {
             else a.remoteUi.readRemote();
             a.notice("paired");
         } catch (Exception failed) {
+            Log.e(TAG, "Pairing vault failed", failed);
             cancelPairing();
             a.render();
             a.notice("vault_failed");

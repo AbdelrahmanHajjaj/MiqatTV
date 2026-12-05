@@ -3,6 +3,7 @@ package tv.miqat.companion;
 import android.content.Context;
 import android.graphics.Color;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -16,6 +17,7 @@ import java.util.Locale;
 
 /** One prayer/settings snapshot rendered as native launcher views. */
 final class WidgetRenderer {
+    private static final String TAG = "MiqatWidgetRenderer";
     private final Context context;
     private final RemoteViews view;
     private final WidgetOptions options;
@@ -53,6 +55,7 @@ final class WidgetRenderer {
         try {
             new WidgetRenderer(context, view, options, width, height, initialLayout, now).render();
         } catch (Exception unavailable) {
+            Log.w(TAG, "Widget render failed", unavailable);
             if (presentation.equals("circle")) {
                 view.setTextViewText(R.id.widget_next_label, PhoneAlarms.text(context, "phone_settings_failed"));
                 view.setViewVisibility(R.id.widget_next_icon, View.GONE);

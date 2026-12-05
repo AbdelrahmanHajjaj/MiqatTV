@@ -2,6 +2,7 @@ package tv.miqat.installer;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.util.Log;
 import android.view.View;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
@@ -76,6 +77,7 @@ final class CleanupUi {
                     render(review);
                 });
             } catch (Exception unavailable) {
+                Log.w("MiqatInstaller", "Could not scan the TV apps", unavailable);
                 a.post(generation, () -> {
                     frame(R.string.clean_connection);
                     a.foot(Ui.primary(a, a.getString(R.string.try_again), v -> a.go(this::scan)));
@@ -102,6 +104,7 @@ final class CleanupUi {
             protectedApps.add(screensaver);
             applyAvailable = miqatHome && inventory.installed().stream().noneMatch(pkg -> pkg.startsWith("com.cvte."));
         } catch (Exception unavailable) {
+            Log.w("MiqatInstaller", "Could not inspect the TV for cleanup", unavailable);
             applyAvailable = false;
         }
         try {
@@ -113,7 +116,7 @@ final class CleanupUi {
                 if (!label.trim().isEmpty()) names.put(app.getString("p"), label);
             }
         } catch (Exception unavailable) {
-            // Package names remain available for recovery.
+            Log.w("MiqatInstaller", "Could not read app names from the TV", unavailable);
         }
         Map<String, Setup.Bloat> relevant = new LinkedHashMap<>();
         for (Setup.Bloat app : source.apps) if (inventory.installed().contains(app.pkg)) relevant.put(app.pkg, app);
@@ -137,6 +140,7 @@ final class CleanupUi {
             for (String line; (line = reader.readLine()) != null;) text.append(line).append('\n');
             return Setup.parseCatalogue(text.toString(), firmware);
         } catch (IOException unavailable) {
+            Log.w("MiqatInstaller", "Could not read the cleanup catalogue", unavailable);
             return Setup.parseCatalogue(null, firmware);
         }
     }
@@ -287,7 +291,7 @@ final class CleanupUi {
                         else if (!reviewedFirmware.equals(tv.cleanupFirmware())) outcome = Tv.Outcome.UNKNOWN;
                         else if (catalogue.keepEnabled.contains(row.id())) outcome = Tv.Outcome.PROTECTED;
                         else outcome = tv.disable(row.id());
-                    } catch (Exception unavailable) { outcome = Tv.Outcome.UNKNOWN; }
+                    } catch (Exception unavailable) { Log.w("MiqatInstaller", "Could not disable a TV app", unavailable); outcome = Tv.Outcome.UNKNOWN; }
                     results.put(row, outcome);
                 }
             } finally {

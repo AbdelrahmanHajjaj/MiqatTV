@@ -2,12 +2,14 @@ package tv.miqat.companion;
 
 import android.content.Context;
 import android.graphics.*;
+import android.util.Log;
 import android.view.View;
 import org.json.JSONObject;
 import java.util.Map;
 
 /** Small illustrative Home, not the TV renderer or a calculated prayer schedule. */
 final class HomePreview extends View {
+    private static final String TAG = "MiqatHomePreview";
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path arch=new Path();
     private static final String[] TIMES={"05:10","12:00","15:15","17:30","19:00"};
@@ -32,7 +34,7 @@ final class HomePreview extends View {
             try {
                 JSONObject changes=new JSONObject(values.get("appearance.custom-theme")).getJSONObject("colors");
                 palette=new JSONObject(palette.toString());java.util.Iterator<String> keys=changes.keys();while(keys.hasNext()){String k=keys.next();palette.put(k,changes.getString(k));}
-            } catch(Exception ignored) { /* No custom colours imported yet: use the canonical base. */ }
+            } catch(Exception ignored) {Log.w(TAG,"Custom preview colours unavailable",ignored); }
         }
         colors=palette;
         setContentDescription(catalog.label(catalog.data.optJSONObject("text").optJSONObject("preview"),ar));

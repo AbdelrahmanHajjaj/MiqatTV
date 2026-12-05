@@ -3,6 +3,7 @@ package tv.miqat.home;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.KeyEvent;
 import android.widget.Toast;
 import java.util.*;
@@ -112,7 +113,7 @@ public final class RemoteButtonsActivity extends Activity {
         for (Map.Entry<Integer, String> item : next.entrySet()) table.add(item.getKey() + "=" + item.getValue());
         String value = android.text.TextUtils.join(",", table);
         try { RemoteKeys.validate(value); }
-        catch (IllegalArgumentException e) { Toast.makeText(this, t.buttonsFailed(), Toast.LENGTH_LONG).show(); return false; }
+        catch (IllegalArgumentException e) { Log.w("MiqatButtons", "Remote button mapping is invalid", e); Toast.makeText(this, t.buttonsFailed(), Toast.LENGTH_LONG).show(); return false; }
         if (!Prefs.of(this).edit().putString("keys", value).putBoolean("remote_enabled", enabled).commit()) {
             Toast.makeText(this, t.buttonsFailed(), Toast.LENGTH_LONG).show(); return false;
         }

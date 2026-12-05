@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo;
 import android.media.tv.TvContract;
 import android.media.tv.TvInputInfo;
 import android.media.tv.TvInputManager;
+import android.util.Log;
 import android.widget.Toast;
 import java.util.*;
 
@@ -63,7 +64,7 @@ final class InputSources {
                     if (live != null) out.add(new Source(t.liveTv(), live));
                 }
             }
-        } catch (RuntimeException ignored) { /* The TV's source menu remains the fallback. */ }
+        } catch (RuntimeException failure) { Log.w("MiqatInputs", "TV inputs could not be listed", failure); }
         return out;
     }
 
@@ -84,6 +85,6 @@ final class InputSources {
     static boolean launch(Context c, Intent target) {
         if (target == null) return false;
         try { c.startActivity(new Intent(target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; }
-        catch (RuntimeException unavailable) { return false; }
+        catch (RuntimeException failure) { Log.w("MiqatInputs", "TV input could not be opened", failure); return false; }
     }
 }

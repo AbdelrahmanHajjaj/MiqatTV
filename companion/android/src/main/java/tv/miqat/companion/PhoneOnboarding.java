@@ -1,10 +1,12 @@
 package tv.miqat.companion;
 
 import android.os.Build;
+import android.util.Log;
 import android.widget.*;
 
 /** Resumable welcome, location confirmation and full-page personalization. */
 final class PhoneOnboarding {
+    private static final String TAG = "MiqatPhoneOnboarding";
     private final MainActivity a;
 
     PhoneOnboarding(MainActivity activity) {
@@ -113,6 +115,7 @@ final class PhoneOnboarding {
                 a.phoneUi.locationUi.confirmLocation();
             }
         } catch (Exception invalid) {
+            Log.e(TAG, "Onboarding settings failed", invalid);
             a.body.addView(a.views.text(a.t("phone_settings_failed"), 16, a.ink));
         }
     }

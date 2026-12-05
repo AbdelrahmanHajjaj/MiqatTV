@@ -1,5 +1,6 @@
 package tv.miqat.installer;
 
+import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -57,6 +58,7 @@ final class Tv {
             String s = query("info");
             return s == null ? null : new JSONObject(s);
         } catch (JSONException e) {
+            Log.w("MiqatInstaller", "Could not parse the launcher info", e);
             return null;
         }
     }
@@ -66,6 +68,7 @@ final class Tv {
             String s = query(path);
             return s == null ? new JSONArray() : new JSONArray(s);
         } catch (JSONException e) {
+            Log.w("MiqatInstaller", "Could not parse a launcher list", e);
             return new JSONArray();
         }
     }
@@ -99,6 +102,7 @@ final class Tv {
             Adb.Result result = adb.shell(Setup.FIRMWARE_QUERY);
             return result.ok() ? result.out.replace("\r\n", "\n") : "";
         } catch (IOException e) {
+            Log.w("MiqatInstaller", "Could not read the TV firmware", e);
             return "";
         }
     }
