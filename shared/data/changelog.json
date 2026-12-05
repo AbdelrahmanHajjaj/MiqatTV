@@ -1,16 +1,26 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
-    {"en": "On Android phones, turn on Reduce motion in Appearance & display to limit animations in Miqat.",
-     "ar": "على هواتف أندرويد، فعّل «تقليل الحركة» في «المظهر والعرض» للحد من تأثيرات الحركة في ميقات."},
+    {"en": "On Android TV, Arabic Changelog and Credits paragraphs read from right to left.",
+     "ar": "على تلفاز أندرويد، تُعرض فقرات «سجل التغييرات» و«شكر وتقدير» بالعربية من اليمين إلى اليسار."},
     {"en": "Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.",
      "ar": "يعرض «سجل التغييرات» في صفحة «عن ميقات» على هاتف ميقات وتلفاز أندرويد كل الإصدارات بلغتك، ويمكن التمرير فيه بجهاز التحكم في التلفاز."},
     {"en": "LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.",
      "ar": "تضيف صفحة «عن ميقات» على تلفاز LG صفحتي «سجل التغييرات» و«شكر وتقدير»، ويمكن التمرير فيهما بزرّي الأعلى والأسفل في جهاز التحكم."},
+    {"en": "LG adds eight Background choices, including the theme’s own artwork and Daylight, which follows the TV’s clock.",
+     "ar": "يضيف ميقات على تلفاز LG ثمانية خيارات للخلفية، منها خلفية السمة نفسها وخلفية «ضوء النهار» التي تتبع ساعة التلفاز."},
     {"en": "Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.",
      "ar": "يعرض تلفاز أندرويد «سجل التغييرات» و«شكر وتقدير» في نافذة منبثقة بسمة ميقات يمرّرها جهاز التحكم وتتبع حجم الواجهة، ومنها سجل التغييرات بعد التحديث."},
     {"en": "iPhone About adds Changelog and Credits pages.",
-     "ar": "تضيف صفحة «عن ميقات» على الآيفون صفحتي «سجل التغييرات» و«شكر وتقدير»."}
+     "ar": "تضيف صفحة «عن ميقات» على الآيفون صفحتي «سجل التغييرات» و«شكر وتقدير»."},
+    {"en": "Credits in About are grouped into sections such as Fonts and Libraries, each a list, on every Miqat app; changelog releases are headed in bold on Android.",
+     "ar": "تظهر «شكر وتقدير» في صفحة «عن ميقات» مقسّمة إلى أقسام مثل الخطوط والمكتبات، لكل قسم قائمة، في كل تطبيقات ميقات، وتظهر عناوين الإصدارات في «سجل التغييرات» بخط عريض على أندرويد."},
+    {"en": "Start or stop the selected station with the Radio switch in Android TV settings.",
+     "ar": "شغّل المحطة المختارة أو أوقفها بمفتاح «الإذاعة» في إعدادات تلفاز أندرويد."},
+    {"en": "On LG webOS, open TV network settings from Miqat’s new Network section.",
+     "ar": "على تلفاز LG، افتح إعدادات الشبكة في التلفاز من قسم «الشبكة» الجديد في ميقات."},
+    {"en": "On Android phones, turn on Reduce motion in Appearance & display to limit animations in Miqat.",
+     "ar": "على هواتف أندرويد، فعّل «تقليل الحركة» في «المظهر والعرض» للحد من تأثيرات الحركة في ميقات."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},

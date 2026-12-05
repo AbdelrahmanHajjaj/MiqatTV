@@ -136,7 +136,7 @@ export function resolvePhoneUi(controls, phone, platform = 'android') {
     }
     if (kind === 'number') {
       if (bounds) [control.minimum, control.maximum, control.step] = bounds;
-      else if (['prayer-offset', 'hijri-offset'].includes(definition.range)) control.range = definition.range;
+      else if (['prayer-offset', 'hijri-offset', 'mihrab-opacity', 'percent'].includes(definition.range)) control.range = definition.range;
       else throw new Error('Shared phone stepper needs bounds: ' + id);
     }
     control.semanticId = id;

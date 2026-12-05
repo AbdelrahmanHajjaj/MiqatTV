@@ -1,0 +1,42 @@
+{
+  "sections": [
+    {"title": {"en": "Prayer times", "ar": "مواقيت الصلاة"}, "items": [
+      {"en": "adhan-java and adhan-js by Batoul Apps (MIT)", "ar": "adhan-java وadhan-js من Batoul Apps (رخصة MIT)"}
+    ]},
+    {"title": {"en": "Fonts", "ar": "الخطوط"}, "items": [
+      {"en": "Amiri by Khaled Hosny (SIL Open Font Licence 1.1)", "ar": "Amiri من خالد حسني (رخصة SIL للخطوط المفتوحة 1.1)"},
+      {"en": "Alexandria by Mohamed Gaber and Julieta Ulanovsky (SIL Open Font Licence 1.1)", "ar": "Alexandria من محمد جابر وجولييتا أولانوفسكي (رخصة SIL للخطوط المفتوحة 1.1)"},
+      {"en": "Marcellus by Astigmatic (SIL Open Font Licence 1.1)", "ar": "Marcellus من Astigmatic (رخصة SIL للخطوط المفتوحة 1.1)"}
+    ]},
+    {"title": {"en": "Artwork", "ar": "الرسوم"}, "items": [
+      {"en": "Landscape backgrounds and App focus lighting colours: CleanYourTV by Gathin (MIT)", "ar": "خلفيات المناظر الطبيعية وألوان «إضاءة حسب التطبيق»: CleanYourTV من Gathin (رخصة MIT)"}
+    ]},
+    {"title": {"en": "Adhan recordings", "ar": "تسجيلات الأذان"}, "items": [
+      {"en": "The Athan-MP3 collection by abodehq, included with the maintainer’s permission", "ar": "مجموعة Athan-MP3 من abodehq، مضمّنة بإذن صاحبها"}
+    ]},
+    {"title": {"en": "Spoken reminders", "ar": "التذكير الصوتي"}, "items": [
+      {"en": "Microsoft’s Arabic Hamed voice, generated with edge-tts", "ar": "صوت Hamed العربي من Microsoft، مولَّد بأداة edge-tts"}
+    ]},
+    {"title": {"en": "Radio", "ar": "الإذاعة"}, "items": [
+      {"en": "Each radio stream belongs to its station.", "ar": "بثّ كل إذاعة ملك لمحطتها."},
+      {"en": "Reciter channels belong to mp3quran.net.", "ar": "قنوات القرّاء ملك لموقع mp3quran.net."},
+      {"en": "Miqat is not affiliated with any of them.", "ar": "ميقات غير تابع لأيٍّ منها."}
+    ]},
+    {"title": {"en": "Libraries", "ar": "المكتبات"}, "items": [
+      {"en": "ZXing (Apache 2.0)", "ar": "ZXing (رخصة Apache 2.0)"},
+      {"en": "Conscrypt (Apache 2.0)", "ar": "Conscrypt (رخصة Apache 2.0)"},
+      {"en": "OpenSSL (Apache 2.0)", "ar": "OpenSSL (رخصة Apache 2.0)"},
+      {"en": "Kotlin standard library by JetBrains (Apache 2.0)", "ar": "مكتبة Kotlin القياسية من JetBrains (رخصة Apache 2.0)"},
+      {"en": "BoringSSL by Google (OpenSSL and ISC)", "ar": "BoringSSL من Google (رخصتا OpenSSL وISC)"},
+      {"en": "QR Code Generator by Kazuhiko Arase (MIT)", "ar": "QR Code Generator من Kazuhiko Arase (رخصة MIT)"},
+      {"en": "Forge by Digital Bazaar (BSD)", "ar": "Forge من Digital Bazaar (رخصة BSD)"},
+      {"en": "JSch by JCraft (BSD)", "ar": "JSch من JCraft (رخصة BSD)"},
+      {"en": "libssh2 (BSD)", "ar": "libssh2 (رخصة BSD)"},
+      {"en": "libadb-android by Muntashir Al-Islam (Apache 2.0)", "ar": "libadb-android من Muntashir Al-Islam (رخصة Apache 2.0)"},
+      {"en": "spake2 by Muntashir Al-Islam (LGPL 3.0)", "ar": "spake2 من Muntashir Al-Islam (رخصة LGPL 3.0)"}
+    ]},
+    {"title": {"en": "Licences", "ar": "الرخص"}, "items": [
+      {"en": "Each app includes the full licence texts of the components it uses.", "ar": "يتضمّن كل تطبيق نصوص الرخص الكاملة للمكوّنات التي يستخدمها."}
+    ]}
+  ]
+}
