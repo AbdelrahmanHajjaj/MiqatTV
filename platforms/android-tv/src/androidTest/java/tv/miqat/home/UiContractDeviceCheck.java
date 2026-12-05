@@ -303,7 +303,7 @@ final class UiContractDeviceCheck {
             });
             SharedPreferences prefs = Prefs.of(opened);
             boolean hadScale = prefs.contains("ui_scale");
-            int savedScale = Prefs.uiScale(opened);
+            int savedScale = prefs.getInt("ui_scale", 100);
             try {
                 for (int scale : new int[] {80, 100, 150}) {
                     check(prefs.edit().putInt("ui_scale", scale).commit(), "About size fixture");
@@ -343,6 +343,14 @@ final class UiContractDeviceCheck {
             for (android.graphics.Rect other : shown)
                 check(!android.graphics.Rect.intersects(visible, other), "About parts do not overlap at " + scale + ": " + part);
             shown.add(visible);
+        }
+        if (scale != 100) return;
+        String[] tags = {"about.version", "about.email", "about.github", "about.changelog"};
+        float[] tops = {214, 655, 328, 795 - FocusTile.REACH};
+        for (int i = 0; i < tags.length; i++) {
+            int[] at = new int[2];
+            about.root.findViewWithTag(tags[i]).getLocationOnScreen(at);
+            check(Math.abs(at[1] - Ui.ipx(tops[i])) <= 1, "About keeps its design position at 100%: " + tags[i] + " at " + at[1]);
         }
     }
 

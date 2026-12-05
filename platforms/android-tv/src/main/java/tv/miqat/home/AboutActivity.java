@@ -3,7 +3,6 @@ package tv.miqat.home;
 import android.app.AlertDialog;
 import android.util.Log;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -26,21 +25,24 @@ public final class AboutActivity extends Screen {
         page.setClipChildren(false);
         page.setPaddingRelative(Ui.ipx(inline - reach), Ui.ipx(64 / scale / scale), Ui.ipx(inline - reach), Ui.ipx(74 / scale - reach));
 
+        float tight = scale * scale, body = 1020 / scale;
+        TextView title = line(page, t.aboutMiqat(), 60, Palette.PLASTER_100, 0, 105 / tight, 1450 / scale);
+        ((LinearLayout.LayoutParams) title.getLayoutParams()).setMarginStart(Ui.ipx(reach));
+
         LinearLayout details = new LinearLayout(this);
         LinearLayout text = column();
-        line(text, t.aboutMiqat(), 60, Palette.PLASTER_100, 0);
-        line(text, t.aboutVersion() + " \u2066" + AboutMiqat.version(this) + "\u2069", 36, Palette.PLASTER_100, 45 / scale / scale)
+        line(text, t.aboutVersion() + " \u2066" + AboutMiqat.version(this) + "\u2069", 36, Palette.PLASTER_100, 0, 70 / tight, body)
                 .setTag("about.version");
-        line(text, t.aboutDeveloper(), 32, Palette.PLASTER_100, 28 / scale / scale);
-        line(text, t.aboutSadaqah(), 28, Palette.PLASTER_100, 28 / scale / scale);
-        text.addView(new View(this), new LinearLayout.LayoutParams(0, 0, 1));
-        TextView email = line(text, t.aboutEmail(), 28, Palette.MIST_400, 28 / scale / scale);
+        line(text, t.aboutDeveloper(), 32, Palette.PLASTER_100, 28 / tight, 90 / tight, body);
+        line(text, t.aboutSadaqah(), 28, Palette.PLASTER_100, 13 / tight, 180 / tight, body);
+        TextView email = line(text, t.aboutEmail(), 28, Palette.MIST_400, 60 / tight, 108 / tight, body);
         email.setTag("about.email");
         email.setEnabled(false);
         details.addView(text, new LinearLayout.LayoutParams(0, -1, 1));
 
         LinearLayout feedbackColumn = column();
-        TextView feedback = line(feedbackColumn, t.aboutGithub(), 28, Palette.PLASTER_100, 150 / scale);
+        TextView feedback = line(feedbackColumn, t.aboutGithub(), 28, Palette.PLASTER_100, 0, 0, -1);
+        feedback.getLayoutParams().height = Ui.ipx(90 / scale);
         feedback.setGravity(Gravity.CENTER);
         ImageView qr = new ImageView(this) {
             @Override protected void onMeasure(int widthSpec, int heightSpec) {
@@ -67,6 +69,7 @@ public final class AboutActivity extends Screen {
         LinearLayout.LayoutParams detailsSize = new LinearLayout.LayoutParams(-1, 0, 1);
         detailsSize.setMarginStart(Ui.ipx(reach));
         detailsSize.setMarginEnd(Ui.ipx(reach));
+        detailsSize.topMargin = Ui.ipx(45 / tight);
         page.addView(details, detailsSize);
 
         boolean sideloaded = AboutUpdates.available(this);
@@ -103,10 +106,11 @@ public final class AboutActivity extends Screen {
         return column;
     }
 
-    private TextView line(LinearLayout column, String value, int size, int color, float top) {
+    private TextView line(LinearLayout column, String value, int size, int color, float top, float minHeight, float width) {
         TextView line = text(ui500, size, color);
         line.setText(value);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        line.setMinHeight(Ui.ipx(minHeight));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(width < 0 ? -1 : Ui.ipx(width), -2);
         lp.topMargin = Ui.ipx(top);
         column.addView(line, lp);
         return line;
