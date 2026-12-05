@@ -178,6 +178,12 @@ final class Prefs {
 
     // ---------------------------------------------------------------- reminders
 
+    static final String SCHEDULED_ALERTS = "scheduled_alerts";
+
+    static boolean scheduledAlerts(Context c) {
+        return of(c).getBoolean(SCHEDULED_ALERTS, true);
+    }
+
     /** Minutes before each prayer to show the reminder; 0 is off. */
     static int remindMinutes(Context c) {
         return of(c).getInt("remind", 15);
@@ -373,6 +379,8 @@ final class Prefs {
                 + Appearance.key(c)
                 + "|"
                 + Appearance.reduced(c)
+                + "|"
+                + scheduledAlerts(c)
                 + "|"
                 + p.getBoolean("hide_system_apps", false)
                 + "|"
