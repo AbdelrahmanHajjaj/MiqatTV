@@ -15,6 +15,7 @@
 - On Android phones, turn on Reduce motion in Appearance & display to limit animations in Miqat.
 - Check for a newer stable version from About on LG. Install updates through Miqat Phone.
 - Device health in Settings shows whether your prayer location is confirmed, plus alert status and notification permissions.
+- On Android TV, choose City default under Calculation method to follow the recommendation for your selected city.
 - LG Appearance adds ambient lighting and can rotate the Home theme and background every 15 or 30 minutes.
 
 ## v0.7.21

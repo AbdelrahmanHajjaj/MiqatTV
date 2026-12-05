@@ -1,11 +1,5 @@
 [
   {
-    "id": "prayer.method",
-    "state": "unimplemented",
-    "values": ["city-default"],
-    "reason": "Selecting a city sets its method; the method chooser has no persistent city-default option."
-  },
-  {
     "id": "display.digits",
     "state": "unimplemented",
     "values": ["auto"],

@@ -27,11 +27,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.IntConsumer;
 
-import tv.miqat.core.UiContract;
-import tv.miqat.ui.AndroidUiBinding;
-import tv.miqat.core.UiControl;
 import tv.miqat.core.AppearanceCarousel;
 import tv.miqat.core.AppearanceDraft;
+import tv.miqat.core.PrayerRules;
+import tv.miqat.core.UiContract;
+import tv.miqat.core.UiControl;
+import tv.miqat.ui.AndroidUiBinding;
 
 /**
  * Miqat Settings (design/Settings.dc.html): sections down the start side, the section's rows beside them, and
@@ -458,18 +459,18 @@ public class SettingsActivity extends Screen {
                     }
                 },
                 new Row("prayer.method") {
-                    String[] keys() { return Arrays.stream(Prefs.METHODS).map(method -> method.name()).toArray(String[]::new); }
+                    String[] keys() { return UiContract.INSTANCE.choices(contract.getId()); }
                     String label() { return t.method(); }
                     String help() { return t.methodAngles(Prefs.method(c)); }
-                    String value() { return t.methodName(Prefs.method(c)); }
+                    String methodLabel(String key) {
+                        return PrayerRules.CITY_DEFAULT_METHOD.equals(key) ? t.cityDefaultMethod() : t.methodName(PrayerMethod.valueOf(key));
+                    }
+                    String value() { return methodLabel(Prefs.methodChoice(c)); }
                     void open() {
-                        String[] names = new String[Prefs.METHODS.length];
-                        int sel = 0;
-                        for (int i = 0; i < names.length; i++) {
-                            names[i] = t.methodName(Prefs.METHODS[i]);
-                            if (Prefs.METHODS[i] == Prefs.method(c)) sel = i;
-                        }
-                        openChooser(t.method(), names, sel, i -> { Prefs.setMethod(c, Prefs.METHODS[i]); showSaved(); }, null, contract.getId(), keys());
+                        String[] methods = keys();
+                        String[] names = Arrays.stream(methods).map(this::methodLabel).toArray(String[]::new);
+                        int sel = Arrays.asList(methods).indexOf(Prefs.methodChoice(c));
+                        openChooser(t.method(), names, sel, i -> { Prefs.setMethod(c, methods[i]); showSaved(); }, null, contract.getId(), methods);
                     }
                 },
                 new Row("prayer.asr") {
