@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { generate, generatePhone, shortTone } from '../generate.mjs';
 import { renderIOSSharedUi } from '../../tools/ui-enforcement-ios.mjs';
+import { readIOSSwiftSources, validateIOSRenderedUi } from '../../tools/validate-ios-rendered-ui.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(here, '../..');
@@ -17,6 +18,7 @@ const phoneProfile = JSON.parse(readFileSync(join(root, 'shared/data/phone-ui-co
 if (generatedContract !== renderIOSSharedUi(definitions, phoneProfile)) {
   throw new Error('iPhone shared UI bindings are stale. Run node tools/catalogs.mjs.');
 }
+validateIOSRenderedUi(definitions, phoneProfile, readIOSSwiftSources(join(here, 'Sources')));
 
 mkdirSync(join(destination, 'Notices'), { recursive: true });
 for (const name of [

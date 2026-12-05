@@ -7,6 +7,7 @@ import android.graphics.drawable.Drawable;
 import android.util.Log;
 import org.json.JSONObject;
 import java.util.*;
+import tv.miqat.core.AppearanceLighting;
 
 /** Local themes; one bounded screen-resolution background shares the existing foreground clock tick. */
 final class Appearance {
@@ -27,7 +28,7 @@ final class Appearance {
     static ThemeSurface surface() { return current.surface; }
     static int focusLighting(Context c) {
         load(c);
-        return current.lighting == 0 && Prefs.of(c).getInt("lighting", -1) < 0 ? DEFAULT_LIGHTING : current.lighting;
+        return AppearanceLighting.INSTANCE.focusStrength(Prefs.of(c).getInt("lighting", -1), current.lighting, DEFAULT_LIGHTING);
     }
     static android.graphics.drawable.GradientDrawable panel(int color, float radius) {
         ThemeSurface s = surface();
@@ -132,7 +133,7 @@ final class Appearance {
             style.surface = new ThemeSurface(object.optString("surface", "classic"), style.colors);
         } catch (Exception failure) { Log.w("MiqatAppearance", "Saved theme is invalid; using the original Mihrab", failure); }
         if (Arrays.asList(ThemeSpec.BACKGROUNDS).contains(background)) style.mode = background;
-        if (light >= 0 && light <= 100) style.lighting = light;
+        style.lighting = AppearanceLighting.INSTANCE.resolve(light, style.lighting);
         return style;
     }
 

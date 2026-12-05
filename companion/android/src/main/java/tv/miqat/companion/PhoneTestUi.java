@@ -9,8 +9,6 @@ import tv.miqat.ui.AndroidUiBinding.Widget;
 
 /** Foreground controls for explicit OS-delivery checks, separate from real prayer configuration. */
 final class PhoneTestUi {
-    private static final String TEST_PRAYER = "tests.prayer";
-
     static void render(MainActivity a, LinearLayout parent, boolean previews) {
         boolean pending = PhoneAlertTest.pending(a), running = running();
         if (!pending && !running && previews) renderSamples(a, parent);
@@ -63,25 +61,30 @@ final class PhoneTestUi {
     }
 
     private static void renderSamples(MainActivity a, LinearLayout parent) {
-        var chooser = PhoneControls.INSTANCE.binding(TEST_PRAYER).require(Widget.LIST);
-        int stored = a.prefs().getInt(TEST_PRAYER, PhoneTestPreview.defaultPrayer);
+        String prayerId = PhoneControls.id("tests.prayer", Widget.LIST);
+        int stored = a.prefs().getInt(prayerId, PhoneTestPreview.defaultPrayer);
         int prayer = PhoneTestPreview.Companion.isPrayer(stored) ? stored : PhoneTestPreview.defaultPrayer;
         String current = Integer.toString(prayer);
         var choices = new ArrayList<Choices.Option>();
-        for (String choice : UiContract.INSTANCE.choices(chooser.getId()))
+        for (String choice : UiContract.INSTANCE.choices(prayerId))
             choices.add(new Choices.Option(choice, a.phoneUi.data.prayerName(Integer.parseInt(choice), a.ar)));
-        a.views.navigationRow(parent, "clock", a.t(chooser.getLabelKey()), a.phoneUi.data.prayerName(prayer, a.ar),
-                () -> a.phoneUi.picker(a.t(chooser.getLabelKey()), choices, current, id -> {
-                    a.prefs().edit().putInt(TEST_PRAYER, Integer.parseInt(id)).apply();
+        a.views.navigationRow(parent, "clock", label(a, prayerId), a.phoneUi.data.prayerName(prayer, a.ar),
+                () -> a.phoneUi.picker(label(a, prayerId), choices, current, id -> {
+                    a.prefs().edit().putInt(prayerId, Integer.parseInt(id)).apply();
                     a.render();
-                })).setTag(TEST_PRAYER);
-        for (PhoneTestPreview kind : PhoneTestPreview.values()) {
-            String id = PhoneControls.id(kind.getControlId(), Widget.BUTTON);
-            a.views.navigationRow(parent, "bell", label(a, id), "", () -> {
-                String result = PhoneAlertTest.preview(a, prayer, kind);
-                if (!result.isEmpty()) a.notice(result);
-            }).setTag(id);
-        }
+                })).setTag(prayerId);
+        String shortAdhan = PhoneControls.id("tests.adhan-short", Widget.BUTTON);
+        a.views.navigationRow(parent, "bell", label(a, shortAdhan), "",
+                preview(a, prayer, PhoneTestPreview.ADHAN_SHORT)).setTag(shortAdhan);
+        String fullAdhan = PhoneControls.id("tests.adhan-full", Widget.BUTTON);
+        a.views.navigationRow(parent, "bell", label(a, fullAdhan), "",
+                preview(a, prayer, PhoneTestPreview.ADHAN_FULL)).setTag(fullAdhan);
+        String spoken = PhoneControls.id("tests.spoken", Widget.BUTTON);
+        a.views.navigationRow(parent, "bell", label(a, spoken), "",
+                preview(a, prayer, PhoneTestPreview.SPOKEN)).setTag(spoken);
+        String announcement = PhoneControls.id("tests.announcement", Widget.BUTTON);
+        a.views.navigationRow(parent, "bell", label(a, announcement), "",
+                preview(a, prayer, PhoneTestPreview.ANNOUNCEMENT)).setTag(announcement);
         String background = PhoneControls.id("tests.background", Widget.BUTTON);
         a.views.navigationRow(parent, "clock", label(a, background), "", () -> {
             String result = PhoneAlertTest.schedule(a, prayer);
@@ -89,6 +92,14 @@ final class PhoneTestUi {
             a.render();
         }).setTag(background);
     }
+
+    private static Runnable preview(MainActivity a, int prayer, PhoneTestPreview kind) {
+        return () -> {
+            String result = PhoneAlertTest.preview(a, prayer, kind);
+            if (!result.isEmpty()) a.notice(result);
+        };
+    }
+
     private static String label(MainActivity a, String id) {
         return a.t(a.phoneUi.data.actionLabel(id));
     }

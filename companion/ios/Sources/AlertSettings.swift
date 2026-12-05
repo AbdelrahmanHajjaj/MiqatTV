@@ -140,8 +140,10 @@ struct PrayerAlertSettings: View {
                         Text(preferences.text(soundModes[i].1)).tag(soundModes[i].0)
                     }
                 }
-                PhoneUi.offsets[index].minute(preferences, label: preferences.text("phone_offset"),
-                                              value: $preferences.offsets[index], preview: time)
+                if let offset = PhoneUi.offsets.first(where: { $0.prayer == index }) {
+                    offset.control.minute(preferences, label: preferences.text("phone_offset"),
+                                          value: $preferences.offsets[index], preview: time)
+                }
                 let lead = Binding(get: { setting.wrappedValue.beforeMinutes(preferences.beforeReminder) },
                                    set: {
                                        var next = setting.wrappedValue
