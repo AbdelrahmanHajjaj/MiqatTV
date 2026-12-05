@@ -54,7 +54,6 @@ must account for every other ID; this report alone does not prove implementation
 | `appearance.cycle` | unimplemented | Automatic appearance cycling is not ported. |
 | `appearance.focus-lighting` | unimplemented | App-derived focus lighting is not ported. |
 | `appearance.reduce-motion` | unimplemented | The renderer is already static with no CSS animation/transition; no user toggle is implemented. |
-| `network.settings` | unimplemented | Device settings opens LG network settings too; no separate Network section shortcut. |
 | `device.home` | os-unsupported | webOS does not expose supported system Home replacement for this app. |
 | `device.screensaver` | os-unsupported | No supported app-controlled system screensaver selection on the tested old LG. |
 | `device.remote` | os-unsupported | No supported global remote-key interception while this app is closed. |
