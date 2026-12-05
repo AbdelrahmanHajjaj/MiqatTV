@@ -3,6 +3,7 @@ package tv.miqat.installer;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.util.Log;
 
 import java.io.File;
 import java.io.IOException;
@@ -56,7 +57,7 @@ public final class PairedAndroidUpdate implements AutoCloseable {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
             remember(context, host, port, adb);
         } catch (Exception failure) {
-            try { close(); } catch (IOException closing) { failure.addSuppressed(closing); }
+            try { close(); } catch (IOException closing) { Log.w("MiqatInstaller", "Could not close the failed connection", closing); failure.addSuppressed(closing); }
             throw failure;
         }
     }
@@ -68,6 +69,7 @@ public final class PairedAndroidUpdate implements AutoCloseable {
         try {
             return adb.connect(host, port);
         } catch (IOException | AdbPairingRequiredException unavailable) {
+            Log.w("MiqatInstaller", "Could not connect to the paired TV", unavailable);
             return false;
         }
     }

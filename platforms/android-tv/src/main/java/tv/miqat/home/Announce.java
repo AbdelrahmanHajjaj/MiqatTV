@@ -6,6 +6,7 @@ import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
+import android.util.Log;
 
 import java.io.IOException;
 
@@ -48,7 +49,8 @@ final class Announce {
             mp.setAudioAttributes(attrs);
             mp.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
             mp.prepare();
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException failure) {
+            Log.w("MiqatAnnounce", "Announcement could not play", failure);
             mp.release();
             return;
         }

@@ -9,6 +9,7 @@ import android.hardware.Camera;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -20,6 +21,7 @@ import java.util.*;
 /** Camera frames are decoded locally, never photographed, saved or uploaded. */
 @SuppressWarnings("deprecation")
 public final class ScanActivity extends Activity implements SurfaceHolder.Callback {
+    private static final String TAG = "MiqatScanActivity";
     private final HandlerThread thread=new HandlerThread("companion-qr-camera");
     private Handler cameraHandler;
     private volatile Camera camera;
@@ -52,7 +54,7 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
             FrameLayout.LayoutParams close=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.END);close.topMargin=dp(12);close.setMarginEnd(dp(12));root.addView(cancel,close);
             root.addView(controls,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));setContentView(root);
             thread.start();cameraHandler=new Handler(thread.getLooper());
-        }catch(Exception unavailable){finish();}
+        }catch(Exception unavailable){Log.e(TAG,"Scanner unavailable",unavailable);finish();}
     }
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
     @Override protected void onResume() {
@@ -99,17 +101,17 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
                 if(decoded!=null&&!recognizesQr(decoded)){runOnUiThread(()->{if(!isFinishing()&&!status.getText().toString().equals(otherCode))status.setText(otherCode);});decoded=null;}
                 final String code=decoded;
                 if(code!=null){delivered=true;release();runOnUiThread(()->{if(!isFinishing()){status.setText(detected);setResult(RESULT_OK,new Intent().putExtra("qr",code));finish();}});}
-                else cameraHandler.postDelayed(()->{if(active&&source==camera)try{source.addCallbackBuffer(bytes);}catch(RuntimeException closed){release();}},150);
+                else cameraHandler.postDelayed(()->{if(active&&source==camera)try{source.addCallbackBuffer(bytes);}catch(RuntimeException closed){Log.w(TAG,"Camera buffer unavailable",closed);release();}},150);
             });
             camera.addCallbackBuffer(new byte[width*height*3/2]);camera.startPreview();
-        }catch(Exception failure){release();if(active)unavailable();}
+        }catch(Exception failure){Log.e(TAG,"Camera unavailable",failure);release();if(active)unavailable();}
     }
     static String decode(MultiFormatReader reader,byte[] bytes,int width,int height) {
         if(bytes==null||width<=0||height<=0||width>1920||height>1920||width*height>1920*1080||bytes.length<width*height*3/2)return null;
         byte[] plane=bytes;int w=width,h=height;
         for(int turn=0;turn<4;turn++) {
             try{return reader.decodeWithState(new BinaryBitmap(new HybridBinarizer(new PlanarYUVLuminanceSource(plane,w,h,0,0,w,h,false)))).getText();}
-            catch(ReaderException invalid){if(turn==3)return null;}finally{reader.reset();}
+            catch(ReaderException notFound){if(turn==3)return null;}finally{reader.reset();}
             // Preview orientation does not rotate camera bytes; retry the luminance plane without changing its buffer.
             byte[] rotated=new byte[w*h];for(int y=0;y<h;y++)for(int x=0;x<w;x++)rotated[(w-1-x)*h+y]=plane[y*w+x];
             plane=rotated;int previous=w;w=h;h=previous;
@@ -118,12 +120,12 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
     }
     static boolean recognizesQr(String code){
         if(code==null||code.length()>4096)return false;
-        if(code.startsWith("MIQ3:")){try{tv.miqat.companion.lan.PairingQr.decode(code);return true;}catch(IllegalArgumentException invalid){return false;}}
+        if(code.startsWith("MIQ3:")){try{tv.miqat.companion.lan.PairingQr.decode(code);return true;}catch(IllegalArgumentException invalid){Log.w(TAG,"Pairing code invalid: "+invalid.getClass().getSimpleName());return false;}}
         try{
             org.json.JSONObject value=tv.miqat.companion.lan.Json.read(code);Object version=value.get("version");
             if(!(version instanceof Number)||!(value.getDouble("version")==1||value.getDouble("version")==2))return false;
             return value.optString("type").equals("miqat-tv-pair")&&value.optString("url").startsWith("https://")&&value.optString("pin").matches("[0-9a-f]{64}")&&tv.miqat.companion.lan.Pairing.tokenShape(value.optString("token"))&&(value.getInt("version")==2||value.has("certificate"));
-        }catch(Exception invalid){return false;}
+        }catch(Exception invalid){Log.w(TAG,"QR payload invalid: "+invalid.getClass().getSimpleName());return false;}
     }
     private static final class Guide extends android.view.View {
         final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -142,6 +144,6 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
         MultiFormatReader reader=new MultiFormatReader();Map<DecodeHintType,Object> hints=new EnumMap<>(DecodeHintType.class);
         hints.put(DecodeHintType.POSSIBLE_FORMATS,Collections.singletonList(BarcodeFormat.QR_CODE));hints.put(DecodeHintType.TRY_HARDER,Boolean.TRUE);reader.setHints(hints);return reader;
     }
-    private void release(){if(camera!=null){try{camera.setPreviewCallbackWithBuffer(null);camera.stopPreview();}catch(RuntimeException ignored){}camera.release();camera=null;}}
+    private void release(){if(camera!=null){try{camera.setPreviewCallbackWithBuffer(null);camera.stopPreview();}catch(RuntimeException ignored){Log.w(TAG,"Camera stop failed",ignored);}camera.release();camera=null;}}
     private void unavailable(){runOnUiThread(()->{if(!isFinishing()){Toast.makeText(this,cameraFailed,Toast.LENGTH_LONG).show();finish();}});}
 }

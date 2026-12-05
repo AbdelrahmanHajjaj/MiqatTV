@@ -5,6 +5,7 @@ import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Build;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -43,7 +44,7 @@ public class NowActivity extends Screen {
     private boolean restoreMute;
     private boolean started;
     boolean companionPreview(){return getIntent().getBooleanExtra("companionPreview",false);}
-    String companionPlayback(){try{return player==null?"idle":player.isPlaying()?"playing":"loading";}catch(RuntimeException stopped){return "idle";}}
+    String companionPlayback(){try{return player==null?"idle":player.isPlaying()?"playing":"loading";}catch(RuntimeException stopped){Log.w("MiqatNow","Player state is unavailable",stopped);return "idle";}}
 
     private final Runnable autoClose = this::finish;
 

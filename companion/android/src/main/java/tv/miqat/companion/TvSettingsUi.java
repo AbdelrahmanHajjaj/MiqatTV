@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.text.InputType;
+import android.util.Log;
 import android.view.*;
 import android.widget.*;
 
@@ -15,6 +16,7 @@ import java.util.*;
 
 /** TV setting snapshots and validated edits; never edits the independent phone preference store. */
 final class TvSettingsUi {
+    private static final String TAG = "MiqatTvSettingsUi";
     private final MainActivity a;
     SettingsSnapshot snapshot;
     private String pendingId = "", pendingValue = "";
@@ -479,6 +481,7 @@ final class TvSettingsUi {
             validateSpecial(s, pendingValue);
             s.validate(pendingValue);
         } catch (Exception e) {
+            Log.w(TAG, "TV setting input invalid: " + e.getClass().getSimpleName());
             a.notice("invalid");
             return;
         }
@@ -517,6 +520,7 @@ final class TvSettingsUi {
             input.setText(next);
             save(new LinkedHashMap<>(pendingBase), Collections.singletonMap(s.getId(), next), false);
         } catch (IllegalArgumentException e) {
+            Log.w(TAG, "TV setting input invalid: " + e.getClass().getSimpleName());
             input.setError(a.t("invalid"));
         }
     }
@@ -583,6 +587,7 @@ final class TvSettingsUi {
                                     try {
                                         spec.validate(pendingValue);
                                     } catch (IllegalArgumentException e) {
+                                        Log.w(TAG, "TV setting input invalid: " + e.getClass().getSimpleName());
                                         input.setError(a.t("invalid"));
                                         return;
                                     }
@@ -769,6 +774,7 @@ final class TvSettingsUi {
         try {
             theme = new JSONObject(pendingValue);
         } catch (Exception e) {
+            Log.w(TAG, "TV theme unavailable", e);
             theme = new JSONObject();
         }
         JSONObject palette = theme.optJSONObject("colors");

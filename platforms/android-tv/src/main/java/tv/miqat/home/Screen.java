@@ -16,6 +16,7 @@ import android.os.Looper;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.RelativeSizeSpan;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -401,8 +402,8 @@ abstract class Screen extends Activity {
             WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
             WifiInfo info = wm == null ? null : wm.getConnectionInfo();
             if (info != null) ssid = info.getSSID();
-        } catch (SecurityException ignored) {
-            // Location not granted: no name.
+        } catch (SecurityException failure) {
+            Log.w("MiqatScreen", "Wi-Fi name is unavailable", failure);
         }
         if (ssid == null || ssid.isEmpty() || "<unknown ssid>".equals(ssid)) return null;
         if (ssid.length() > 1 && ssid.startsWith("\"") && ssid.endsWith("\"")) ssid = ssid.substring(1, ssid.length() - 1);
@@ -412,8 +413,8 @@ abstract class Screen extends Activity {
     void startSafely(Intent i) {
         try {
             startActivity(i);
-        } catch (ActivityNotFoundException | SecurityException ignored) {
-            // Nothing to open on this firmware; stay where we are.
+        } catch (ActivityNotFoundException | SecurityException failure) {
+            Log.w("MiqatScreen", "Screen could not be opened", failure);
         }
     }
 

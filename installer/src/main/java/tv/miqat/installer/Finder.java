@@ -8,6 +8,7 @@ import android.net.Network;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.net.wifi.WifiManager;
+import android.util.Log;
 
 import java.net.Inet4Address;
 import java.net.InetAddress;
@@ -85,8 +86,8 @@ final class Finder {
             try {
                 nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, d);
                 discoveries.add(d);
-            } catch (RuntimeException ignored) {
-                // Discovery can refuse to start (no Wi-Fi); the sweep still runs.
+            } catch (RuntimeException failure) {
+                Log.w("MiqatInstaller", "Service discovery could not start", failure);
             }
         }
         if (sweep) sweepClassic();
@@ -96,8 +97,8 @@ final class Finder {
         for (NsdManager.DiscoveryListener d : discoveries) {
             try {
                 nsd.stopServiceDiscovery(d);
-            } catch (RuntimeException ignored) {
-                // Already stopped.
+            } catch (RuntimeException failure) {
+                Log.w("MiqatInstaller", "Could not stop service discovery", failure);
             }
         }
         discoveries.clear();
@@ -155,6 +156,7 @@ final class Finder {
                 }
             });
         } catch (RuntimeException e) {
+            Log.w("MiqatInstaller", "Could not resolve a discovered service", e);
             resolving = false;
         }
     }
@@ -223,6 +225,7 @@ final class Finder {
             s.connect(new InetSocketAddress(host, port), timeoutMs);
             return true;
         } catch (Exception e) {
+            Log.w("MiqatInstaller", "Port probe failed", e);
             return false;
         }
     }
@@ -233,8 +236,8 @@ final class Finder {
             for (java.net.NetworkInterface n : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
                 for (InetAddress a : java.util.Collections.list(n.getInetAddresses())) out.add(a.getHostAddress());
             }
-        } catch (Exception ignored) {
-            // Nothing to exclude.
+        } catch (Exception failure) {
+            Log.w("MiqatInstaller", "Could not list local addresses", failure);
         }
         return out;
     }

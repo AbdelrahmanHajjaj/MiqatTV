@@ -23,6 +23,7 @@ import android.provider.Settings;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
+import android.util.Log;
 import android.util.TypedValue;
 import android.text.format.DateFormat;
 import android.text.style.RelativeSizeSpan;
@@ -1071,8 +1072,8 @@ public class MainActivity extends Screen {
                 if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) {
                     try {
                         startActivity(source.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                    } catch (RuntimeException ignored) {
-                        // Not exported or gone after all; the key just does nothing.
+                    } catch (RuntimeException failure) {
+                        Log.w("MiqatHome", "Remote key target could not be opened", failure);
                     }
                 }
                 return true;

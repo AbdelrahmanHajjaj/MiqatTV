@@ -20,7 +20,7 @@ function supported() {
     else { crypto.createCredentials(selected); }
     if (crypto.randomBytes(32).length !== 32) { return false; }
     return true;
-  } catch (error) { return false; }
+  } catch (error) { console.error('Companion TLS unavailable', error && error.message); return false; }
 }
 function privateAddress(address, loopback) {
   if (typeof address !== 'string' || !/^(0|[1-9][0-9]{0,2})(\.(0|[1-9][0-9]{0,2})){3}$/.test(address)) { return false; }
@@ -42,7 +42,7 @@ function listen(identity, pairing, settings, changed, host, config, ready, loopb
     function respond(status, body) {
       if (done || socket.destroyed) { return; } done = true;
       var text;
-      try { text = JSON.stringify(body); } catch (error) { status = 500; text = '{"error":"unavailable"}'; }
+      try { text = JSON.stringify(body); } catch (error) { console.error('Companion response encoding failed', error && error.message); status = 500; text = '{"error":"unavailable"}'; }
       if (typeof text !== 'string' || Buffer.byteLength(text) > config.maxResponseBytes) { status = 500; text = '{"error":"unavailable"}'; }
       socket.end('HTTP/1.1 ' + status + ' Response\r\nContent-Type: application/json\r\nContent-Length: ' + Buffer.byteLength(text) +
         '\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n' + text);
@@ -60,7 +60,7 @@ function listen(identity, pairing, settings, changed, host, config, ready, loopb
           } else {
             var grant = pairing.poll(token, nonce, now); response = grant ? {state: 'approved', id: grant.id, secret: grant.secret} : {state: 'pending'};
           }
-        } catch (denied) { respond(403, {error: 'denied'}); return; }
+        } catch (denied) { console.error('Companion request denied', denied && denied.message); respond(403, {error: 'denied'}); return; }
         respond(200, response); return;
       }
       var authorization = request.headers.authorization || '';
@@ -88,7 +88,7 @@ function listen(identity, pairing, settings, changed, host, config, ready, loopb
       if (input.length + chunk.length > 8192 + config.maxBodyBytes) { respond(400, {error: 'invalid'}); return; }
       input = Buffer.concat([input, chunk]);
       try { var request = wire.request(input, config.maxBodyBytes); if (request) { socket.pause(); route(request); } }
-      catch (error) { respond(400, {error: 'invalid'}); }
+      catch (error) { console.error('Companion request invalid', error && error.message); respond(400, {error: 'invalid'}); }
     });
     socket.on('error', function () {});
   });

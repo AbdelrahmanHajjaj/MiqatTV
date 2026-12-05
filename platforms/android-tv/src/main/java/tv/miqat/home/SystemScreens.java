@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.*;
 import android.content.pm.ResolveInfo;
 import android.provider.Settings;
+import android.util.Log;
 import android.widget.Toast;
 import java.util.*;
 
@@ -18,7 +19,7 @@ final class SystemScreens {
             ResolveInfo target = a.getPackageManager().resolveActivity(i, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
             if (target != null && target.activityInfo != null
                     && "com.google.android.tv.frameworkpackagestubs".equals(target.activityInfo.packageName)) continue;
-            try { if (!(a instanceof Activity)) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); a.startActivity(i); return; } catch (ActivityNotFoundException | SecurityException ignored) { }
+            try { if (!(a instanceof Activity)) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); a.startActivity(i); return; } catch (ActivityNotFoundException | SecurityException failure) { Log.w("MiqatSystem", "System screen could not be opened", failure); }
         }
         Toast.makeText(a, Screen.loadText(a).systemUnavailable(), Toast.LENGTH_LONG).show();
     }
@@ -31,7 +32,7 @@ final class SystemScreens {
             android.app.role.RoleManager roles = a.getSystemService(android.app.role.RoleManager.class);
             if (roles != null && roles.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) && !roles.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) {
                 try { a.startActivityForResult(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME), 90); return; }
-                catch (RuntimeException ignored) { }
+                catch (RuntimeException failure) { Log.w("MiqatSystem", "Home role request could not be shown", failure); }
             }
         }
         open(a, Settings.ACTION_HOME_SETTINGS);
@@ -54,7 +55,7 @@ final class SystemScreens {
                 if (!Settings.Secure.putString(a.getContentResolver(), "screensaver_components", components.get(index))
                         || !Settings.Secure.putInt(a.getContentResolver(), "screensaver_enabled", 1)) throw new SecurityException();
                 Toast.makeText(a, t.saved(), Toast.LENGTH_SHORT).show();
-            } catch (SecurityException e) { open(a, Settings.ACTION_DREAM_SETTINGS); }
+            } catch (SecurityException e) { Log.w("MiqatSystem", "Screensaver could not be set", e); open(a, Settings.ACTION_DREAM_SETTINGS); }
         }).setNegativeButton(t.back(), null).show();
     }
 }

@@ -2,6 +2,7 @@ package tv.miqat.companion;
 
 import android.content.Context;
 
+import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -13,6 +14,7 @@ import java.util.*;
 
 /** Blocking adapter called only by the phone's IO worker. It never writes from connect/read. */
 final class LanTv implements TvSettings {
+    private static final String TAG = "MiqatLanTv";
     final String key;
     Phones.Phone phone;
     volatile boolean online;
@@ -80,6 +82,7 @@ final class LanTv implements TvSettings {
             online = true;
             return true;
         } catch (Exception unavailable) {
+            Log.w(TAG, "TV unavailable", unavailable);
             online = false;
             needsRefresh = true;
             return false;
@@ -179,6 +182,7 @@ final class LanTv implements TvSettings {
             remoteUncertain = status.equals("uncertain");
             return result.body;
         } catch (Exception error) {
+            Log.w(TAG, "TV settings refresh failed", error);
             online = false;
             needsRefresh = true;
             remoteUncertain = true;
@@ -190,6 +194,7 @@ final class LanTv implements TvSettings {
         try {
             accept(Json.read(cache));
         } catch (Exception invalid) {
+            Log.w(TAG, "TV settings snapshot invalid", invalid);
             controls = new JSONArray();
             specs = new ArrayList<>();
             last = new SettingsSnapshot(Collections.emptyMap());
@@ -308,6 +313,7 @@ final class LanTv implements TvSettings {
             if (status.equals("uncertain")) needsRefresh = true;
             return new SaveResult(status, actual, conflicts);
         } catch (Exception uncertain) {
+            Log.w(TAG, "TV settings save uncertain", uncertain);
             online = false;
             needsRefresh = true;
             return new SaveResult("uncertain", last, Collections.emptyList());

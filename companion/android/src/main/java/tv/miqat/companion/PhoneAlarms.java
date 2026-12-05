@@ -6,6 +6,7 @@ import android.content.*;
 import android.content.pm.PackageManager;
 import android.os.*;
 
+import android.util.Log;
 import org.json.*;
 
 import tv.miqat.companion.core.PhonePrayerRules;
@@ -15,6 +16,7 @@ import java.util.*;
 
 /** One next prayer event and a bounded daily recovery check; never an idle service. */
 final class PhoneAlarms {
+    private static final String TAG = "MiqatPhoneAlarms";
     static final String FIRE = "tv.miqat.companion.PRAYER_ALARM",
             REFRESH = "tv.miqat.companion.REFRESH_ALARMS";
     static final String ALERTS = PhonePrayerRules.ALERTS_CHANNEL,
@@ -53,6 +55,7 @@ final class PhoneAlarms {
         try {
             return PhoneData.get(c).text(key, arabic(c));
         } catch (Exception unavailable) {
+            Log.w(TAG, "Localized app name unavailable", unavailable);
             return "Miqat";
         }
     }
@@ -260,6 +263,7 @@ final class PhoneAlarms {
                     manager(c).setAlarmClock(new AlarmManager.AlarmClockInfo(time, open(c)), operation);
                     return;
                 } catch (SecurityException revoked) {
+                    Log.w(TAG, "Exact alarm access revoked", revoked);
                     // Exact access can be revoked between inspection and registration.
                 }
             }
@@ -334,7 +338,7 @@ final class PhoneAlarms {
                     .setCategory(Notification.CATEGORY_REMINDER).build();
             c.getSystemService(NotificationManager.class).notify(PhoneAlertTest.NOTICE, notice);
             return true;
-        } catch (Exception unavailable) { return false; }
+        } catch (Exception unavailable) { Log.w(TAG, "Alarm state unavailable", unavailable); return false; }
     }
 
     static void notify(Context c, ReminderEvent event, boolean failure) {

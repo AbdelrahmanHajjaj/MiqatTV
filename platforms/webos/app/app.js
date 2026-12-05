@@ -79,7 +79,7 @@
     if (method === 'onlinePrayer') { return {returnValue: data.action === 'cancel'}; }
     if (method === 'audioVolume') { return {returnValue: true, mode: 'element'}; }
     var state;
-    try { state = JSON.parse(localStorage.getItem('miqat-webos-preview') || '{}'); } catch (error) { state = {}; }
+    try { state = JSON.parse(localStorage.getItem('miqat-webos-preview') || '{}'); } catch (error) { console.warn('Preview state unreadable'); state = {}; }
     if (method === 'savePrefs') {
       var merged = A.mergePrefs(state.prefs, data.expected, data.prefs);
       if (merged.conflicts.length) { return {returnValue: false, conflicts: merged.conflicts, prefs: merged.prefs}; }
@@ -100,7 +100,7 @@
   function request(method, data, callback) {
     callback = callback || function () {};
     if (!tv) {
-      try { callback(preview(method, data)); } catch (error) { callback({returnValue: false, errorText: error.message}); }
+      try { callback(preview(method, data)); } catch (error) { console.warn('Preview request failed', error.message); callback({returnValue: false, errorText: error.message}); }
       return;
     }
     var bridge = new PalmServiceBridge(), done = false;
@@ -113,11 +113,11 @@
     }
     bridge.onservicecallback = function (raw) {
       var reply;
-      try { reply = JSON.parse(raw); } catch (error) { reply = {returnValue: false, errorText: 'Invalid service response'}; }
+      try { reply = JSON.parse(raw); } catch (error) { console.warn('Service response unreadable'); reply = {returnValue: false, errorText: 'Invalid service response'}; }
       finish(reply || {returnValue: false});
     };
     try { bridge.call('luna://tv.miqat.webos.service/' + method, JSON.stringify(data)); }
-    catch (error) { finish({returnValue: false, errorText: error.message}); }
+    catch (error) { console.warn('Service call failed', error.message); finish({returnValue: false, errorText: error.message}); }
   }
   function report(name) { companionUiState(); request('report', {view: name || view, instance: instance, input: input ? input.id : null, error: lastError}); }
   function tvEditing() { return !!(busy || appearanceDraft || view === 'picker' || media || overlay.firstChild || settingsConflict); }
@@ -132,7 +132,7 @@
     companionBridge = null; companionSession = ''; companionUi = ''; pairingSvgKey = ''; pairingSvg = ''; clearTimeout(companionTimer);
     companion = {supported: null, starting: false, phones: [], open: false};
     if (session) { request('companionLeave', {session: session}); }
-    if (bridge) { bridge.onservicecallback = function () {}; try { bridge.cancel(); } catch (error) {} }
+    if (bridge) { bridge.onservicecallback = function () {}; try { bridge.cancel(); } catch (error) { console.warn('Companion cancel failed', error.message); } }
   }
   function startCompanion() {
     if (!loaded || companionBridge || document.hidden || document.webkitHidden) { return; }
@@ -145,7 +145,7 @@
     bridge.onservicecallback = function (raw) {
       if (companionBridge !== bridge || document.hidden || document.webkitHidden) { return; }
       var reply;
-      try { reply = JSON.parse(raw); } catch (error) { reply = {returnValue: false}; }
+      try { reply = JSON.parse(raw); } catch (error) { console.warn('Companion reply unreadable'); reply = {returnValue: false}; }
       if (!reply.returnValue || !reply.subscribed || typeof reply.session !== 'string' || !reply.companion) {
         stopCompanion(); companion.failure = 'service'; if (view === 'pairing') { render(); } return;
       }
@@ -163,7 +163,7 @@
             if (tvEditing()) { settingsConflict = true; refresh = view === 'settings'; }
             else { prefs = current; startup = !!reply.current.startup; cacheKey = ''; refresh = true; }
           }
-        } catch (error) { settingsConflict = true; refresh = view === 'settings'; }
+        } catch (error) { console.warn('Companion settings update failed', error.message); settingsConflict = true; refresh = view === 'settings'; }
       }
       if (companion.pending && companion.pending.nonce !== oldNonce && companion.ownsPairing) { focus = 'pairing-reject'; }
       if (companion.pending && companion.approved) { focus = 'pairing-cancel'; }
@@ -172,7 +172,7 @@
       if (refresh || view === 'pairing' && previous !== JSON.stringify(companion)) { render(focus); }
     };
     try { bridge.call('luna://tv.miqat.webos.service/companionForeground', JSON.stringify({subscribe: true})); }
-    catch (error) { stopCompanion(); companion.failure = 'service'; }
+    catch (error) { console.warn('Companion subscribe failed', error.message); stopCompanion(); companion.failure = 'service'; }
   }
   function pairingMarkup() {
     var content = '', qr = companion.qr;
@@ -240,7 +240,7 @@
       else if (command.id === 'tests.cancel') { if (media && media.remotePreview) { stopAudio('stopped', true); } }
       else { done('unavailable'); return; }
       done('accepted');
-    } catch (error) { done('unavailable'); }
+    } catch (error) { console.warn('Remote command failed', error.message); done('unavailable'); }
   }
   function pairingAction(action, id) {
     if (!companionSession || companion.supported !== true || companion.starting || companion.failure) { return; }
@@ -660,7 +660,7 @@
           (start + 6 < list.length ? button('next', t('التالي', 'Next')) : '') + button('settings', t('رجوع', 'Back')) + '</div></div></section>';
         }
       }
-    } catch (error) { html = '<section class="page">' + header(t('تعذر عرض الصفحة', 'Page unavailable')) + actions(false) + '</section>'; lastError = error.message; }
+    } catch (error) { console.warn('Page render failed', error.message); html = '<section class="page">' + header(t('تعذر عرض الصفحة', 'Page unavailable')) + actions(false) + '</section>'; lastError = error.message; }
     if (pairingControls) { pairingControls.innerHTML = html; }
     else { screen.innerHTML = html; }
     pairingRenderKey = pairingKey;
@@ -830,7 +830,7 @@
       for (var i = 0; i < rows.length; i++) {
         if (rows[i].getAttribute('data-key') !== key) { rows[i].innerHTML = prayers(now); rows[i].setAttribute('data-key', key); }
       }
-    } catch (error) { put('[data-countdown]', '—'); }
+    } catch (error) { console.warn('Countdown update failed', error.message); put('[data-countdown]', '—'); }
     if (view === 'home' && window['tv.miqat:core'].tv.miqat.core.UiScale.percent(prefs.uiScale) > 110) { layoutLargeHome(); }
   }
   function layoutLargeHome() {
@@ -982,7 +982,7 @@
       video.appendChild(source); video.load();
       var started = video.play();
       if (adhanInputMode && started && started.catch) {
-        started.catch(function () { if (media && media.kind === 'adhan' && video.firstChild === source) { hideAdhanInput(); } });
+        started.catch(function (error) { console.warn('Adhan video playback failed', error && error.message); if (media && media.kind === 'adhan' && video.firstChild === source) { hideAdhanInput(); } });
       }
     }
     report();
@@ -1110,8 +1110,8 @@
         mediaTimer = setTimeout(function () {
           if (!active()) { return; }
           audio.src = url; audio.load();
-          try { var started = audio.play(); if (started && started.catch) { started.catch(function (error) { failed(error.message); }); } }
-          catch (error) { failed(error.message); }
+          try { var started = audio.play(); if (started && started.catch) { started.catch(function (error) { console.warn('Audio playback failed', error && error.message); failed(error.message); }); } }
+          catch (error) { console.warn('Audio playback failed', error.message); failed(error.message); }
           if (active() && !item.started) {
             audioTimer = setTimeout(function () { failed('Audio did not start within 15 seconds'); }, 15000);
           }
@@ -1524,7 +1524,7 @@
   window.addEventListener('beforeunload', stopCompanion);
   function launched(event) {
     var p = event.detail || {};
-    if (typeof p === 'string') { try { p = JSON.parse(p); } catch (error) { p = {}; } }
+    if (typeof p === 'string') { try { p = JSON.parse(p); } catch (error) { console.warn('Launch parameters unreadable'); p = {}; } }
     if (typeof p.alertId === 'string' && p.alertId.length < 120) { pendingLaunch = p.alertId; consumeAlert(); }
     else if (loaded && !media) { discover(true); }
   }
@@ -1544,7 +1544,7 @@
         if (!retry) { setTimeout(function () { load(true); }, 1000); return; }
         show('home'); notify(t('تعذر تحميل الإعدادات. أعد فتح المشغل للمحاولة.', 'Settings could not be loaded. Reopen the launcher to retry.'), reply.errorText); return;
       }
-      try { prefs = A.prefs(reply.state.prefs); } catch (error) { show('home'); notify(t('تعذر قراءة الإعدادات المحفوظة.', 'Saved settings could not be read.'), error.message); return; }
+      try { prefs = A.prefs(reply.state.prefs); } catch (error) { console.warn('Saved settings unreadable', error.message); show('home'); notify(t('تعذر قراءة الإعدادات المحفوظة.', 'Saved settings could not be read.'), error.message); return; }
       startup = !!(reply.state.startup && reply.state.startup.enabled); loaded = true;
       if (!reply.state.startup) {
         request('setStartup', {enabled: true}, function (result) {

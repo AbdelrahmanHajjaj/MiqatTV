@@ -75,7 +75,7 @@ final class PrayerDock {
     void hide() { remove(); page = ""; }
 
     private void remove() {
-        if (window != null) try { wm.removeView(window); } catch (RuntimeException ignored) { }
+        if (window != null) try { wm.removeView(window); } catch (RuntimeException failure) { android.util.Log.w("MiqatDock", "Prayer bar window could not be removed", failure); }
         window = null; next = null; java.util.Arrays.fill(times, null); java.util.Arrays.fill(names, null);
         java.util.Arrays.fill(tags, null); java.util.Arrays.fill(cells, null);
         shownMinute = -1;

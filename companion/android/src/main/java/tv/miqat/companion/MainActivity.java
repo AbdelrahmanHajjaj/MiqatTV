@@ -9,6 +9,7 @@ import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
@@ -23,6 +24,7 @@ import java.util.function.Consumer;
 
 /** Native phone settings and explicit foreground Remote, with optional isolated demo TVs. */
 public final class MainActivity extends Activity {
+    private static final String TAG = "MiqatMainActivity";
     final CompanionViews views = new CompanionViews(this);
     Catalog catalog;
     TvListUi tvListUi;
@@ -89,6 +91,7 @@ public final class MainActivity extends Activity {
         try {
             config.fontScale *= PhoneStore.read(base).number("display.size") / 100f;
         } catch (Exception unavailable) {
+            Log.w(TAG, "Locale preferences invalid", unavailable);
             /* TV access survives invalid prayer preferences. */
         }
         base = base.createConfigurationContext(config);
@@ -143,6 +146,7 @@ public final class MainActivity extends Activity {
                 phones = new Phones(this);
                 for (Phones.Phone phone : phones.read()) addPhone(phone);
             } catch (Exception unavailable) {
+                Log.w(TAG, "Phone vault unavailable", unavailable);
                 vaultFailed = true;
             }
             if (state != null) {
@@ -303,6 +307,7 @@ public final class MainActivity extends Activity {
             if (!tv.cached().getValues().isEmpty())
                 prefs().edit().putString("cache-" + tv.key, tv.cache()).apply();
         } catch (Exception invalid) {
+            Log.w(TAG, "TV status refresh failed", invalid);
             tv.online = false;
             tv.needsRefresh = true;
         }
@@ -325,6 +330,7 @@ public final class MainActivity extends Activity {
                             done.accept(result);
                         });
                     } catch (Exception error) {
+                        Log.w(TAG, "Network task failed", error);
                         runOnUiThread(() -> {
                             if (isDestroyed() || generation != networkGeneration) return;
                             networkTask = null;

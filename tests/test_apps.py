@@ -105,6 +105,7 @@ public class PackageManager {
     "android/graphics/drawable/Drawable.java": "package android.graphics.drawable; public class Drawable {}",
     "android/os/Build.java": "package android.os; public class Build { public static class VERSION { public static int SDK_INT; } }",
     "android/os/SystemClock.java": "package android.os; public class SystemClock { public static long now; public static long uptimeMillis() { return now; } }",
+    "android/util/Log.java": "package android.util; public final class Log { public static int w(String tag, String message, Throwable error) { return 0; } }",
     "android/text/TextUtils.java": 'package android.text; public class TextUtils { public static String join(CharSequence separator, Iterable<?> values) { java.util.StringJoiner j = new java.util.StringJoiner(separator); for (Object v : values) j.add(v.toString()); return j.toString(); } }',
     "tv/miqat/home/Text.java": "package tv.miqat.home; final class Text { final boolean ar; Text(boolean arabic) { ar = arabic; } }",
 }

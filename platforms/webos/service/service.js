@@ -18,7 +18,7 @@ function save(state) { fs.writeFileSync(path + '.tmp', JSON.stringify(state)); f
 function boot() { return fs.readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim(); }
 function register(name, fn) {
   service.register(name, function (message) {
-    try { fn(message); } catch (error) { message.respond({returnValue: false, errorText: error.message}); }
+    try { fn(message); } catch (error) { console.error('Service call failed', error && error.message); message.respond({returnValue: false, errorText: error.message}); }
   });
 }
 function call(uri, params, callback) {
@@ -26,10 +26,10 @@ function call(uri, params, callback) {
   var timer = setTimeout(function () { finish({returnValue: false, errorText: 'Service response timed out'}); }, 6000);
   function finish(result) { if (done) { return; } done = true; clearTimeout(timer); callback(result); }
   try { service.call(uri, params, function (reply) { finish(reply.payload || {}); }); }
-  catch (error) { finish({returnValue: false, errorText: error.message}); }
+  catch (error) { console.error('Luna call failed', error && error.message); finish({returnValue: false, errorText: error.message}); }
 }
 function safe(message, callback) {
-  return function (result) { try { callback(result); } catch (error) { message.respond({returnValue: false, errorText: error.message}); } };
+  return function (result) { try { callback(result); } catch (error) { console.error('Service callback failed', error && error.message); message.respond({returnValue: false, errorText: error.message}); } };
 }
 var volumeQueue = [], volumeSdk = null;
 function volumeId(id) { return typeof id === 'string' && /^[0-9]{1,16}-[0-9]{1,10}$/.test(id); }
@@ -59,7 +59,7 @@ function runVolume() {
       try {
         if (reply.returnValue !== true) { throw new Error(reply.errorText || 'TV audio level request failed'); }
         next(reply);
-      } catch (error) { finish({returnValue: false, errorText: error.message}); }
+      } catch (error) { console.error('TV audio level failed', error && error.message); finish({returnValue: false, errorText: error.message}); }
     });
   }
   function current(next) {
@@ -114,7 +114,7 @@ function runVolume() {
         volumeSdk = Number(reply.sdkVersion.split('.')[0]); prepare();
       });
     }
-  } catch (error) { finish({returnValue: false, errorText: error.message}); }
+  } catch (error) { console.error('TV audio request failed', error && error.message); finish({returnValue: false, errorText: error.message}); }
 }
 register('audioVolume', function (message) {
   var p = message.payload;
@@ -246,12 +246,12 @@ function runSchedule() {
     finally { scheduleQueue.shift(); if (scheduleQueue.length) { runSchedule(); } }
   }
   try { scheduleNextAlert(finish); }
-  catch (error) { finish({returnValue: false, errorText: error.message}); }
+  catch (error) { console.error('Alert scheduling failed', error && error.message); finish({returnValue: false, errorText: error.message}); }
 }
 function scheduleNextAlert(callback) {
   var state = read(), p = core.prefs(state.prefs), next, calculationError = null;
   try { next = core.nextEvent(new Date(), p, state.handled); }
-  catch (error) { next = null; calculationError = error.message; }
+  catch (error) { console.error('Next alert calculation failed', error && error.message); next = null; calculationError = error.message; }
   var generation = (state.alarmGeneration || 0) + 1;
   state.alarmGeneration = generation; state.alarm = next; save(state);
   if (!next) {
@@ -269,7 +269,7 @@ function scheduleNextAlert(callback) {
     start: true, subscribe: false, replace: true
   }, function (result) {
     try { var latest = read(); latest.alarmResult = result; save(latest); }
-    catch (error) { callback({returnValue: false, errorText: error.message}); return; }
+    catch (error) { console.error('Alarm result save failed', error && error.message); callback({returnValue: false, errorText: error.message}); return; }
     callback({returnValue: !!result.returnValue, next: next, errorText: result.errorText});
   });
 }
@@ -383,7 +383,7 @@ var companion = require('./companion-session')(service, {
     function finish(status, conflicts) {
       var result;
       try { result = companionSnapshot(); result.status = status; result.conflicts = conflicts || []; }
-      catch (error) { callback(error); return; }
+      catch (error) { console.error('Companion snapshot failed', error && error.message); callback(error); return; }
       callback(null, result);
     }
     if (planned.conflicts.length) { finish('conflict', planned.conflicts); return; }
@@ -391,7 +391,7 @@ var companion = require('./companion-session')(service, {
       setStartup({payload: {enabled: planned.startup}, respond: function (reply) { finish(reply.returnValue ? 'saved' : 'uncertain'); }}); return;
     }
     try { state.prefs = planned.prefs; save(state); }
-    catch (error) { finish('uncertain'); return; }
+    catch (error) { console.error('Settings save failed', error && error.message); finish('uncertain'); return; }
     scheduleAlerts(function () { finish('saved'); });
   }
 });

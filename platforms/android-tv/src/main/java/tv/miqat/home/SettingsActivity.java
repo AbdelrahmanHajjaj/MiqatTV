@@ -7,6 +7,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.drawable.GradientDrawable;
 import android.provider.Settings;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -878,6 +879,7 @@ public class SettingsActivity extends Screen {
                             Prefs.setVoice(SettingsActivity.this, fajr, Adhans.VOICES[i][0]);
                             showSaved();
                         } catch (java.io.IOException failed) {
+                            Log.e("MiqatSettings", "Fajr recording could not be changed", failed);
                             android.widget.Toast.makeText(SettingsActivity.this,
                                 t.ar ? "تعذّر تغيير التسجيل" : "Couldn’t change the recording",
                                 android.widget.Toast.LENGTH_SHORT).show();

@@ -13,6 +13,7 @@ import android.os.Looper;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -134,7 +135,7 @@ public abstract class MainActivity extends Activity {
         work.shutdownNow();
         if (adb != null) {
             Adb a = adb;
-            new Thread(() -> { try { a.disconnect(); } catch (IOException ignored) { } }).start();
+            new Thread(() -> { try { a.disconnect(); } catch (IOException failure) { Log.w("MiqatInstaller", "Could not disconnect from the TV", failure); } }).start();
         }
         super.onDestroy();
     }
@@ -378,10 +379,11 @@ public abstract class MainActivity extends Activity {
                             return;
                         }
                     } catch (AdbPairingRequiredException e) {
+                        Log.i("MiqatInstaller", "Pairing is required", e);
                         post(g, () -> showPair(host, port));
                         return;
                     } catch (Exception notAdb) {
-                        // Next port.
+                        Log.i("MiqatInstaller", "Port is not an ADB endpoint", notAdb);
                     } finally {
                         a.setTimeout(90, TimeUnit.SECONDS);
                     }
@@ -392,6 +394,7 @@ public abstract class MainActivity extends Activity {
                 }
                 fail(g, getString(R.string.scan_none, host));
             } catch (Exception e) {
+                Log.w("MiqatInstaller", "Could not scan for the TV", e);
                 fail(g, getString(R.string.error_connect, message(e)));
             }
         });
@@ -411,6 +414,7 @@ public abstract class MainActivity extends Activity {
                 a = adb();
                 a.disconnect();
             } catch (Exception e) {
+                Log.w("MiqatInstaller", "Could not prepare the TV connection", e);
                 fail(g, getString(R.string.error_connect, message(e)));
                 return;
             }
@@ -421,9 +425,11 @@ public abstract class MainActivity extends Activity {
                         return;
                     }
                 } catch (AdbPairingRequiredException e) {
+                    Log.i("MiqatInstaller", "Pairing is required", e);
                     post(g, () -> showPair(host, tls));
                     return;
                 } catch (Exception e) {
+                    Log.w("MiqatInstaller", "Could not connect to the TV", e);
                     if (classic == 0) {
                         fail(g, getString(R.string.error_connect, message(e)));
                         return;
@@ -439,6 +445,7 @@ public abstract class MainActivity extends Activity {
                     }
                     fail(g, getString(R.string.not_accepted));
                 } catch (Exception e) {
+                    Log.w("MiqatInstaller", "Could not connect to the TV", e);
                     fail(g, getString(R.string.error_connect, message(e)));
                 }
                 return;
@@ -562,6 +569,7 @@ public abstract class MainActivity extends Activity {
                     fail(g, getString(R.string.error_connect, host));
                 }
             } catch (Exception e) {
+                Log.w("MiqatInstaller", "Pairing failed", e);
                 fail(g, getString(R.string.pair_failed, message(e)));
             }
         });
@@ -606,6 +614,7 @@ public abstract class MainActivity extends Activity {
                 PairedAndroidUpdate.remember(this, manageHost, port, connection);
                 post(generation, () -> openCleanup(target, false, this::finish));
             } catch (Exception error) {
+                Log.w("MiqatInstaller", "Could not reconnect to the TV for cleanup", error);
                 fail(generation, getString(R.string.cleanup_reconnect));
             }
         });
@@ -676,6 +685,7 @@ public abstract class MainActivity extends Activity {
                 }
                 send(g, a, apk, release != null);
             } catch (Exception e) {
+                Log.w("MiqatInstaller", "Install failed", e);
                 fail(g, e instanceof PublicRelease.Unavailable?getString(R.string.public_unavailable):getString(R.string.error_install,message(e)));
             }
         });
@@ -854,7 +864,7 @@ public abstract class MainActivity extends Activity {
                 try {
                     tv.recovery.restore(tv);
                     post(g, () -> { installedOk = false; showDone(java.util.Collections.singletonList(getString(R.string.backup_restored)), false); });
-                } catch (Exception e) { fail(g, message(e)); }
+                } catch (Exception e) { Log.w("MiqatInstaller", "Could not restore the backup", e); fail(g, message(e)); }
             })).setNegativeButton(R.string.cancel, null).show()));
     }
 
@@ -871,7 +881,7 @@ public abstract class MainActivity extends Activity {
                         if(archive==null||!Setup.PACKAGE.equals(archive.packageName))throw new IOException("Choose a Miqat APK");
                     });
                     post(generation,()->{localApk=selected;go(this::showFind);});
-                } catch (Exception e) { fail(generation, message(e)); }
+                } catch (Exception e) { Log.w("MiqatInstaller", "Could not read the selected APK", e); fail(generation, message(e)); }
             });
             return;
         }
@@ -885,7 +895,7 @@ public abstract class MainActivity extends Activity {
                 byte[] bytes = new byte[8192];
                 int n;
                 while ((n = in.read(bytes)) != -1) out.write(bytes, 0, n);
-            } catch (Exception e) { fail(gen, message(e)); }
+            } catch (Exception e) { Log.w("MiqatInstaller", "Could not copy the selected APK", e); fail(gen, message(e)); }
         });
     }
 

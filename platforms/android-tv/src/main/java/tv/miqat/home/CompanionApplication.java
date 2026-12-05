@@ -7,6 +7,7 @@ import android.os.SystemClock;
 import android.net.ConnectivityManager;
 import android.net.LinkAddress;
 import android.net.LinkProperties;
+import android.util.Log;
 import tv.miqat.companion.lan.*;
 import java.net.Inet4Address;
 import java.util.concurrent.ExecutorService;
@@ -32,7 +33,7 @@ public final class CompanionApplication extends Application implements Applicati
 
     @Override public void onCreate() {
         super.onCreate();registerActivityLifecycleCallbacks(this);
-        worker.execute(()->{try{initialize();refresh();}catch(Exception error){unavailable(error);}});
+        worker.execute(()->{try{initialize();refresh();}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});
     }
     private void initialize()throws Exception {
         if(config==null)config=new LanConfig(this);
@@ -58,13 +59,13 @@ public final class CompanionApplication extends Application implements Applicati
         long request=++generation;failed=false;
         worker.execute(()->{
             try{initialize();refresh();if(request==generation && foreground && pairingPage && server!=null)token=pairing.open(SystemClock.elapsedRealtime());}
-            catch(Exception error){unavailable(error);}
+            catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}
         });
     }
-    void cancel(){generation++;token="";Pairing ready=pairing;if(ready!=null)ready.close();worker.execute(()->{try{refresh();}catch(Exception error){unavailable(error);}});}
-    void approve(String nonce){failed=false;worker.execute(()->{try{if(foreground && pairingPage)pairing.approve(nonce,SystemClock.elapsedRealtime());}catch(Exception error){unavailable(error);}});}
-    void reject(String nonce){failed=false;worker.execute(()->{try{if(foreground && pairingPage){pairing.reject(nonce,SystemClock.elapsedRealtime());token="";}}catch(Exception error){unavailable(error);}});}
-    void revoke(String id){failed=false;worker.execute(()->{try{if(foreground && pairingPage)pairing.revoke(id);}catch(Exception error){unavailable(error);}});}
+    void cancel(){generation++;token="";Pairing ready=pairing;if(ready!=null)ready.close();worker.execute(()->{try{refresh();}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});}
+    void approve(String nonce){failed=false;worker.execute(()->{try{if(foreground && pairingPage)pairing.approve(nonce,SystemClock.elapsedRealtime());}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});}
+    void reject(String nonce){failed=false;worker.execute(()->{try{if(foreground && pairingPage){pairing.reject(nonce,SystemClock.elapsedRealtime());token="";}}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});}
+    void revoke(String id){failed=false;worker.execute(()->{try{if(foreground && pairingPage)pairing.revoke(id);}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});}
     boolean busy(){return !foreground || !(resumed instanceof Screen) || !resumed.hasWindowFocus() || resumed instanceof NowActivity || ((Screen)resumed).companionEditing();}
     Activity activity(){return resumed;}
     void refreshScreen(){if(resumed instanceof Screen){Screen screen=(Screen)resumed;screen.loadSettings(null);screen.build();}}
@@ -74,12 +75,12 @@ public final class CompanionApplication extends Application implements Applicati
             LinkProperties properties=manager==null?null:manager.getLinkProperties(manager.getActiveNetwork());
             if(properties!=null && config!=null)for(LinkAddress address:properties.getLinkAddresses())
                 if(address.getAddress() instanceof Inet4Address && address.getAddress().isSiteLocalAddress())return "https://"+address.getAddress().getHostAddress()+":"+config.port;
-        }catch(SecurityException ignored){}
+        }catch(SecurityException failure){Log.w("MiqatCompanion","Network address is unavailable",failure);}
         return "";
     }
     @Override public void onActivityStarted(Activity activity){
         started++;foreground=true;if(activity instanceof PairingActivity)pairingPages.add(activity);pairingPage=!pairingPages.isEmpty();
-        worker.execute(()->{try{initialize();refresh();}catch(Exception error){unavailable(error);}});
+        worker.execute(()->{try{initialize();refresh();}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});
     }
     @Override public void onActivityStopped(Activity activity){
         if(pairingPages.remove(activity)&&pairingPages.isEmpty()){pairingPage=false;cancel();}

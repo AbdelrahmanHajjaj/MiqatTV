@@ -1,5 +1,6 @@
 package tv.miqat.companion.lan;
 
+import android.util.Log;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -18,6 +19,7 @@ import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.SSLSocket;
 
 public final class TlsServer implements AutoCloseable {
+    private static final String TAG = "MiqatLan";
     public interface Handler { Response handle(Http.Request request)throws Exception; }
     public static final class Response {
         public final int status;public final String json;
@@ -46,8 +48,8 @@ public final class TlsServer implements AutoCloseable {
                     final SSLSocket accepted=socket;final long deadline=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(config.timeoutMillis);
                     workers.execute(()->serve(accepted,deadline,config,handler));
                 } catch(Exception error) {
-                    if(socket!=null){sockets.remove(socket);try{socket.close();}catch(IOException ignored){}}
-                    else if(!closed)close();
+                    if(socket!=null){sockets.remove(socket);try{socket.close();}catch(IOException closeFailure){Log.w(TAG,"Could not close a rejected connection",closeFailure);}}
+                    else if(!closed){Log.w(TAG,"The listener stopped accepting connections",error);close();}
                 }
             }
         },"companion-lan-accept");accept.start();
@@ -75,25 +77,25 @@ public final class TlsServer implements AutoCloseable {
                 if(request.recording!=null)readDeadline[0]=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(Http.RECORDING_TIMEOUT_MILLIS);
                 response=handler.handle(request);
             }
-            catch(SecurityException denied){response=new Response(403,"{\"error\":\"denied\"}");}
-            catch(IllegalArgumentException|IOException|org.json.JSONException malformed){response=new Response(400,"{\"error\":\"invalid\"}");}
-            catch(Exception failed){response=new Response(500,"{\"error\":\"failed\"}");}
+            catch(SecurityException denied){Log.w(TAG,"A request was denied",denied);response=new Response(403,"{\"error\":\"denied\"}");}
+            catch(IllegalArgumentException|IOException|org.json.JSONException malformed){Log.w(TAG,"A request was malformed",malformed);response=new Response(400,"{\"error\":\"invalid\"}");}
+            catch(Exception failed){Log.w(TAG,"A request failed",failed);response=new Response(500,"{\"error\":\"failed\"}");}
             byte[] body=response.json.getBytes(StandardCharsets.UTF_8);
             if(body.length>config.maxResponseBytes){response=new Response(500,"");body="{}".getBytes(StandardCharsets.UTF_8);}
             byte[] header=("HTTP/1.1 "+response.status+" Result\r\nContent-Type: application/json\r\nContent-Length: "+body.length+
                 "\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
             // A non-reading peer must not hold either worker indefinitely.
-            java.util.concurrent.ScheduledFuture<?> timeout=writeTimeout.schedule(()->{try{owned.close();}catch(IOException ignored){}},config.timeoutMillis,TimeUnit.MILLISECONDS);
+            java.util.concurrent.ScheduledFuture<?> timeout=writeTimeout.schedule(()->{try{owned.close();}catch(IOException closeFailure){Log.w(TAG,"Could not close a stalled connection",closeFailure);}},config.timeoutMillis,TimeUnit.MILLISECONDS);
             try{owned.getOutputStream().write(header);owned.getOutputStream().write(body);owned.getOutputStream().flush();}finally{timeout.cancel(false);}
-        } catch(Exception ignored) {
-            // Invalid peers and disconnected clients have no effect on launcher state.
+        } catch(Exception failure) {
+            Log.w(TAG,"A connection ended with an error",failure);
         } finally {sockets.remove(socket);}
     }
     private final java.util.concurrent.ScheduledThreadPoolExecutor writeTimeout=new java.util.concurrent.ScheduledThreadPoolExecutor(1);
     {writeTimeout.setRemoveOnCancelPolicy(true);}
     @Override public void close() {
-        closed=true;try{listener.close();}catch(IOException ignored){}
-        for(SSLSocket socket:sockets)try{socket.close();}catch(IOException ignored){}
+        closed=true;try{listener.close();}catch(IOException failure){Log.w(TAG,"Could not close the listener",failure);}
+        for(SSLSocket socket:sockets)try{socket.close();}catch(IOException failure){Log.w(TAG,"Could not close a connection",failure);}
         workers.shutdownNow();writeTimeout.shutdownNow();
     }
 }

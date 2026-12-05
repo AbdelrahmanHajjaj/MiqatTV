@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -117,8 +118,8 @@ final class PrayerWatch {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             service.startActivity(i);
-        } catch (RuntimeException ignored) {
-            // Blocked on this firmware; the reminder and Home still show the time.
+        } catch (RuntimeException failure) {
+            Log.w("MiqatPrayerWatch", "Prayer call screen could not be opened", failure);
         }
     }
 
@@ -133,8 +134,8 @@ final class PrayerWatch {
             PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK
                 | PowerManager.ACQUIRE_CAUSES_WAKEUP | PowerManager.ON_AFTER_RELEASE, "miqat:call");
             wl.acquire(5000);
-        } catch (RuntimeException ignored) {
-            // No wake lock; the call opens when the screen next comes on.
+        } catch (RuntimeException failure) {
+            Log.w("MiqatPrayerWatch", "Screen wake lock was refused", failure);
         }
     }
 
@@ -209,7 +210,8 @@ final class PrayerWatch {
         WindowManager wm = service.getSystemService(WindowManager.class);
         try {
             wm.addView(content, lp);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException failure) {
+            Log.w("MiqatPrayerWatch", "Prayer banner could not be shown", failure);
             return;
         }
         banner = content;
@@ -224,8 +226,8 @@ final class PrayerWatch {
         if (banner == null) return;
         try {
             service.getSystemService(WindowManager.class).removeView(banner);
-        } catch (RuntimeException ignored) {
-            // Already gone with the service.
+        } catch (RuntimeException failure) {
+            Log.w("MiqatPrayerWatch", "Prayer banner could not be removed", failure);
         }
         banner = null;
     }

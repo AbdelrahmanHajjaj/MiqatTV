@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ResolveInfo;
 import android.provider.Settings;
+import android.util.Log;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 
@@ -195,12 +196,12 @@ public class RemoteKeys extends AccessibilityService {
             }
             if (app != null) {
                 try { startActivity(target(this, app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Apps.remember(this, app); }
-                catch (RuntimeException ignored) { }
+                catch (RuntimeException failure) { Log.w("MiqatRemoteKeys", "App could not be opened from its key", failure); }
             } else {
                 try {
                     startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                } catch (ActivityNotFoundException ignored) {
-                    // No input switcher or settings on this build; the key just does nothing.
+                } catch (ActivityNotFoundException failure) {
+                    Log.w("MiqatRemoteKeys", "No input switcher or settings on this build", failure);
                 }
             }
         }

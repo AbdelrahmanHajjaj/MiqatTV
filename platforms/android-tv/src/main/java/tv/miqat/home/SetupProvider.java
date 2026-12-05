@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+import android.util.Log;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -68,6 +69,7 @@ public final class SetupProvider extends ContentProvider {
                 default: return null;
             }
         } catch (JSONException e) {
+            Log.w("MiqatSetup", "Setup data could not be built", e);
             return null;
         }
         MatrixCursor out = new MatrixCursor(new String[] {"json"});
@@ -80,6 +82,7 @@ public final class SetupProvider extends ContentProvider {
         try {
             version = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
         } catch (Exception e) {
+            Log.w("MiqatSetup", "App version is unavailable", e);
             version = "";
         }
         return new JSONObject()
@@ -194,8 +197,8 @@ public final class SetupProvider extends ContentProvider {
             new Thread(() -> {
                 try (OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])) {
                     b.compress(Bitmap.CompressFormat.PNG, 100, out);
-                } catch (IOException ignored) {
-                    // The reader went away.
+                } catch (IOException failure) {
+                    Log.w("MiqatSetup", "Setup image stream ended early", failure);
                 }
             }).start();
             return pipe[0];

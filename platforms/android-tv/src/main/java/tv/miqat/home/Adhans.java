@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.res.AssetFileDescriptor;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
+import android.util.Log;
 
 import java.io.IOException;
 
@@ -58,7 +59,8 @@ final class Adhans {
             if (beforeStart != null) beforeStart.run();
             mp.start();
             return mp;
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException failure) {
+            Log.e("MiqatAdhans", "Adhan could not start", failure);
             mp.release();
             return null;
         }
@@ -68,8 +70,8 @@ final class Adhans {
         if (mp == null) return;
         try {
             mp.stop();
-        } catch (IllegalStateException ignored) {
-            // Already finished.
+        } catch (IllegalStateException failure) {
+            Log.w("MiqatAdhans", "Adhan player was already stopped", failure);
         }
         mp.release();
     }

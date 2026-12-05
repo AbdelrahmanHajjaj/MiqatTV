@@ -2,6 +2,7 @@ package tv.miqat.installer;
 
 import android.content.Context;
 import android.os.Build;
+import android.util.Log;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -101,6 +102,7 @@ final class Adb extends AbsAdbConnectionManager {
         try {
             packet = getAdbConnection().getMaxData();
         } catch (Exception e) {
+            Log.w("MiqatInstaller", "Could not read the ADB packet size", e);
             packet = 4096;
         }
         byte[] buf = new byte[Math.max(1024, Math.min(packet, 256 * 1024))];
@@ -141,6 +143,7 @@ final class Adb extends AbsAdbConnectionManager {
             // Once the peer has closed, nothing more arrives: stop when what came is read (see peerClosed).
             while (!(peerClosed(stream) && in.available() == 0) && (n = in.read(buf)) >= 0) all.write(buf, 0, n);
         } catch (IOException closed) {
+            Log.i("MiqatInstaller", "The ADB stream closed while reading", closed);
             // The library reports a peer-closed stream as "Stream closed." rather than -1; what came before stands.
         } finally {
             if (!stream.isClosed()) stream.close();
@@ -156,6 +159,7 @@ final class Adb extends AbsAdbConnectionManager {
             f.setAccessible(true);
             return f;
         } catch (NoSuchFieldException e) {
+            Log.w("MiqatInstaller", "The ADB stream close flag is unavailable", e);
             return null;
         }
     }
@@ -169,6 +173,7 @@ final class Adb extends AbsAdbConnectionManager {
         try {
             return PENDING_CLOSE != null && PENDING_CLOSE.getBoolean(stream);
         } catch (IllegalAccessException e) {
+            Log.w("MiqatInstaller", "Could not read the ADB stream close flag", e);
             return false;
         }
     }

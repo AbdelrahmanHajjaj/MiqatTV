@@ -1,6 +1,7 @@
 package tv.miqat.companion;
 
 import android.content.Context;
+import android.util.Log;
 import org.json.JSONObject;
 import tv.miqat.companion.lan.*;
 import java.nio.charset.StandardCharsets;
@@ -9,6 +10,7 @@ import java.util.Base64;
 
 /** One explicitly scanned window. It cannot apply launcher settings. */
 final class PairRequest {
+    private static final String TAG = "MiqatPairRequest";
     final Endpoint endpoint;
     String certificate;
     final String token,nonce,code;
@@ -40,7 +42,7 @@ final class PairRequest {
         for(Phones.Phone known:store.read())if(known.pin.equals(endpoint.pin)) {
             certificate=known.certificate;client=new LanClient(endpoint,config,certificate);
             Phones.Phone moved=new Phones.Phone(endpoint.url,endpoint.pin,certificate,known.id,known.secret,known.name,known.profile,known.pending);
-            if(moved.pending)try{return complete(moved,client,store);}catch(java.io.IOException expired){return null;}
+            if(moved.pending)try{return complete(moved,client,store);}catch(java.io.IOException expired){Log.w(TAG,"Pair completion expired",expired);return null;}
             LanClient.Result info=client.call("GET","/v1/info",null,moved.credential());
             if(info.status==200){Phones.Phone learned=confirmed(moved,info.body);return store.update(moved,current->new Phones.Phone(learned.url,learned.pin,learned.certificate,current.id,current.secret,current.name,learned.profile,false));}
         }
@@ -64,7 +66,7 @@ final class PairRequest {
     static Phones.Phone complete(Phones.Phone phone,LanClient client,Phones store)throws Exception {
         if(phone.pending) {
             try { client.call("POST","/v1/pair-complete",new JSONObject(),phone.credential()); }
-            catch(java.io.IOException uncertain) { /* The authenticated read below resolves a lost acknowledgement. */ }
+            catch(java.io.IOException uncertain) {Log.w(TAG,"Pair acknowledgement lost",uncertain); /* The authenticated read below resolves a lost acknowledgement. */ }
         }
         LanClient.Result info=client.call("GET","/v1/info",null,phone.credential());
         if(info.status!=200)throw new java.io.IOException("Pair completion not confirmed");

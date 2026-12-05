@@ -28,6 +28,7 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
 
+import android.util.Log;
 import org.json.JSONObject;
 
 import java.io.IOException;
@@ -35,6 +36,7 @@ import java.util.UUID;
 
 /** Owns one user-started live stream. Service, player and Adhan callbacks run on the main thread. */
 public final class PhoneRadio extends Service {
+    private static final String TAG = "MiqatPhoneRadio";
     static final String CHANNEL = "phone-radio";
     static final String STATION_PREFERENCE = "phone-radio-station";
     private static final int NOTIFICATION = 42600;
@@ -240,6 +242,7 @@ public final class PhoneRadio extends Service {
             }
             connect();
         } catch (IllegalStateException | SecurityException unavailable) {
+            Log.e(TAG, "Radio playback failed", unavailable);
             suspend(State.FAILED);
         }
     }
@@ -257,6 +260,7 @@ public final class PhoneRadio extends Service {
                     ready.start();
                     onAir();
                 } catch (IllegalStateException unavailable) {
+                    Log.w(TAG, "Radio retry failed", unavailable);
                     retry();
                 }
             });
@@ -281,6 +285,7 @@ public final class PhoneRadio extends Service {
             next.prepareAsync();
             handler.postDelayed(timeout, TIMEOUT);
         } catch (IOException | IllegalArgumentException | IllegalStateException | SecurityException unavailable) {
+            Log.w(TAG, "Radio stream failed", unavailable);
             retry();
         }
     }

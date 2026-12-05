@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -30,8 +31,8 @@ public class ScreenOffActivity extends Activity implements Radio.Listener {
         if (!Radio.on() || audioOnly(c)) return;
         try {
             c.startActivity(new Intent(c, ScreenOffActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (RuntimeException ignored) {
-            // Nothing to show it with; the radio still plays.
+        } catch (RuntimeException failure) {
+            Log.w("MiqatScreenOff", "Screen-off page could not be shown", failure);
         }
     }
 
@@ -48,8 +49,8 @@ public class ScreenOffActivity extends Activity implements Radio.Listener {
                     .setPackage(pkg)
                     .putExtra("Type", "AudioOnly"));
                 if (cn != null) return true;
-            } catch (RuntimeException ignored) {
-                // Not in this package; try the next.
+            } catch (RuntimeException failure) {
+                Log.w("MiqatScreenOff", "Audio-only window is unavailable in a package", failure);
             }
         }
         return false;

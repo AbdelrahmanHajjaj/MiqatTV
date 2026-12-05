@@ -1,5 +1,6 @@
 package tv.miqat.companion;
 
+import android.util.Log;
 import com.jcraft.jsch.*;
 import org.json.*;
 import java.io.*;
@@ -10,6 +11,7 @@ import java.util.*;
 
 /** Foreground Developer Mode transport. No root, arbitrary commands or saved SSH private keys. */
 final class LgInstall implements AutoCloseable {
+    private static final String TAG = "MiqatLgInstall";
     enum Stage {
         SEND("lg_sending"), CHECK_TRANSFER("lg_checking_transfer"),
         INSTALL("lg_installing"), CHECK_VERSION("lg_verifying_install");
@@ -135,7 +137,7 @@ final class LgInstall implements AutoCloseable {
             progress.on(Stage.CHECK_VERSION, -1);
             if(!pkg.version.equals(installedVersion()))throw new IOException("LG has not confirmed the selected version; check status before retrying");
             finished=true;
-        } finally {if(finished)try{command("rm -f "+remote,null,false);}catch(Exception ignored){/* Installed app is verified; only our temporary package remains. */}}
+        } finally {if(finished)try{command("rm -f "+remote,null,false);}catch(Exception ignored){Log.w(TAG,"Temporary package cleanup failed",ignored);/* Installed app is verified; only our temporary package remains. */}}
     }
     private JSONObject luna(String endpoint,JSONObject params,boolean installation)throws Exception {
         String raw=command("/usr/bin/luna-send-pub "+(installation?"-i ":"-n 1 ")+"luna://"+endpoint+" '"+params.toString().replace("'","'\\''")+"'",null,installation);
@@ -177,5 +179,5 @@ final class LgInstall implements AutoCloseable {
         }
         return out;
     }
-    @Override public void close(){closed=true;Session s=session;if(s!=null)s.disconnect();try{ssh.removeAllIdentity();}catch(JSchException ignored){/* Session is already closed. */}}
+    @Override public void close(){closed=true;Session s=session;if(s!=null)s.disconnect();try{ssh.removeAllIdentity();}catch(JSchException ignored){Log.w(TAG,"Releasing SSH identities failed",ignored);/* Session is already closed. */}}
 }

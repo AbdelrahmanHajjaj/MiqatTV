@@ -2,6 +2,7 @@ package tv.miqat.companion;
 
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.util.Log;
 import android.view.*;
 import android.widget.*;
 
@@ -9,6 +10,7 @@ import java.util.*;
 
 /** Draft voice selection, bounded audition and private audio import. */
 final class PhoneSound {
+    private static final String TAG = "MiqatPhoneSound";
     private final MainActivity a;
     private final PhoneUi ui;
     String audioImport = "";
@@ -155,6 +157,7 @@ final class PhoneSound {
                                                                                         / 5f)
                                                                         * 5)));
                             } catch (Exception failed) {
+                                Log.e(TAG, "Audio preview failed", failed);
                                 a.notice("phone_audio_failed");
                             }
                         })
@@ -191,7 +194,7 @@ final class PhoneSound {
         try {
             for (PhoneAudioLibrary.Entry entry : PhoneAudio.library(a))
                 voices.add(new Choices.Option("library:" + entry.hash, entry.name));
-        } catch (Exception unavailable) { a.notice("phone_custom_audio_failed"); }
+        } catch (Exception unavailable) { Log.w(TAG, "Custom audio unavailable", unavailable); a.notice("phone_custom_audio_failed"); }
         String selectedVoice = ui.settings.value(id);
         if (selectedVoice.equals("custom")) {
             String hash = ui.settings.value("audio.custom." + PhoneAudio.slot(id));
@@ -268,7 +271,7 @@ final class PhoneSound {
                     boolean available = true;
                     if (candidate[0].startsWith("library:")) {
                         try { PhoneAudio.file(a, candidate[0].substring(8)); }
-                        catch (Exception unavailable) { available = false; }
+                        catch (Exception unavailable) { Log.w(TAG, "Custom audio check failed", unavailable); available = false; }
                     }
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(available);
                 };
@@ -355,7 +358,7 @@ final class PhoneSound {
     private void reopenVoicePicker(String id, List<Choices.Option> options, String draft, String query) {
         a.render();
         try { choose(id, options, draft, query); }
-        catch (Exception unavailable) { a.notice("phone_save_failed"); }
+        catch (Exception unavailable) { Log.e(TAG, "Saving sound failed", unavailable); a.notice("phone_save_failed"); }
     }
 
     void importAudio(String id) {
@@ -367,6 +370,7 @@ final class PhoneSound {
                             .addCategory(Intent.CATEGORY_OPENABLE),
                     79);
         } catch (android.content.ActivityNotFoundException missing) {
+            Log.w(TAG, "Audio picker unavailable", missing);
             audioImport = "";
             a.notice("phone_permission_missing");
         }
@@ -394,7 +398,7 @@ final class PhoneSound {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(ignored -> {
             String label;
             try { label = PhoneAudioLibrary.validName(name.getText().toString()); }
-            catch (IllegalArgumentException invalid) { name.setError(a.t("invalid")); return; }
+            catch (IllegalArgumentException invalid) { Log.w(TAG, "Audio name invalid", invalid); name.setError(a.t("invalid")); return; }
             dialog.dismiss();
             a.network(
                     () -> {
@@ -418,7 +422,7 @@ final class PhoneSound {
         try (android.database.Cursor cursor = a.getContentResolver().query(uri,
                 new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) display = cursor.getString(0);
-        } catch (Exception unavailable) { /* A provider need not expose a display name. */ }
+        } catch (Exception unavailable) { Log.w(TAG, "Audio display name unavailable", unavailable); /* A provider need not expose a display name. */ }
         if (display == null) display = a.t("phone_audio_import_default");
         int extension = display.lastIndexOf('.');
         if (extension > 0) display = display.substring(0, extension);
@@ -436,7 +440,7 @@ final class PhoneSound {
             edits.put(id, "custom");
             edits.put("audio.custom." + PhoneAudio.slot(id), hash);
             if (ui.save(edits, false)) ui.editorFocus(id);
-        } catch (Exception unavailable) { a.notice("phone_custom_audio_failed"); }
+        } catch (Exception unavailable) { Log.e(TAG, "Custom audio failed", unavailable); a.notice("phone_custom_audio_failed"); }
     }
 
     void preview(String id, String candidate) {
@@ -463,6 +467,7 @@ final class PhoneSound {
             if (candidate.startsWith("library:")) intent.putExtra("custom-audio-hash", candidate.substring(8));
             a.startForegroundService(intent);
         } catch (Exception error) {
+            Log.e(TAG, "Audio preview failed", error);
             a.notice("phone_audio_failed");
         }
     }

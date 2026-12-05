@@ -3,6 +3,7 @@ package tv.miqat.home;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.text.format.DateFormat;
+import android.util.Log;
 
 import com.batoulapps.adhan.Coordinates;
 import com.batoulapps.adhan.Madhab;
@@ -301,7 +302,8 @@ final class Prefs {
     static int uiScale(Context c) {
         try {
             return UiScale.INSTANCE.percent(of(c).getInt("ui_scale", UiScale.DEFAULT_PERCENT));
-        } catch (ClassCastException ignored) {
+        } catch (ClassCastException failure) {
+            Log.w("MiqatPrefs", "Saved interface scale is invalid", failure);
             return UiScale.DEFAULT_PERCENT;
         }
     }

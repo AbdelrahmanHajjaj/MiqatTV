@@ -4,6 +4,7 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.*;
 import android.graphics.drawable.Drawable;
+import android.util.Log;
 import android.view.View;
 import java.util.HashMap;
 import java.util.Map;
@@ -63,7 +64,7 @@ final class FocusGlow extends View {
             d.setBounds(0, 0, 12, 12);
             d.draw(new Canvas(image));
             image.getPixels(pixels, 0, 12, 0, 0, 12, 12);
-        } catch (RuntimeException e) { return Palette.GOLD_400; }
+        } catch (RuntimeException failure) { Log.w("MiqatFocusGlow", "Focus glow color could not be sampled", failure); return Palette.GOLD_400; }
         finally { d.setBounds(saved); image.recycle(); }
         int best = Palette.GOLD_400, count = 0;
         float bestScore = -1;

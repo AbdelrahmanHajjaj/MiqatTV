@@ -4,12 +4,14 @@ import android.app.*;
 import android.content.*;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.util.Log;
 import org.json.JSONObject;
 import java.io.IOException;
 import java.util.UUID;
 
 /** Explicit one-shot delivery checks; never edits the real schedule or prayer enable flags. */
 final class PhoneAlertTest {
+    private static final String TAG = "MiqatPhoneAlertTest";
     static final String FIRE = "tv.miqat.companion.TEST_PRAYER_ALERT";
     static final long GRACE_MS = 30000, EXPIRY_MS = 120000;
     static final int NOTICE = 42510;
@@ -67,11 +69,12 @@ final class PhoneAlertTest {
                 boolean exact = PhoneAlarms.exact(c);
                 if (exact) {
                     try { manager(c).setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, now + GRACE_MS, pending); }
-                    catch (SecurityException revoked) { exact = false; }
+                    catch (SecurityException revoked) { Log.w(TAG, "Exact test alarm access revoked", revoked); exact = false; }
                 }
                 if (!exact) manager(c).setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, now + GRACE_MS, pending);
                 return exact ? "phone_test_pending" : "phone_alerts_approximate";
             } catch (Exception failed) {
+                Log.e(TAG, "Test alert scheduling failed", failed);
                 cancel(c);
                 PhoneStore.preferences(c).edit().putString("test-result", "phone_test_failed").apply();
                 return "phone_test_failed";
@@ -89,7 +92,7 @@ final class PhoneAlertTest {
                     if (record == null || !record.optString("state").equals("claimed")) return false;
                 }
                 if (valid(c, record, SystemClock.elapsedRealtime())) return true;
-            } catch (Exception invalid) { /* Fail closed for stale or malformed private state. */ }
+            } catch (Exception invalid) { Log.w(TAG, "Test alert token invalid", invalid); /* Fail closed for stale or malformed private state. */ }
             PhoneStore.preferences(c).edit().remove(key).putString("test-result", "phone_test_failed").apply();
             return false;
         }
@@ -97,7 +100,7 @@ final class PhoneAlertTest {
     static long remainingSeconds(Context c) {
         synchronized (PhoneStore.LOCK) {
             try { JSONObject record = read(c, PENDING);return record == null ? 0 : Math.max(0, (record.getLong("due") - SystemClock.elapsedRealtime() + 999) / 1000); }
-            catch (Exception invalid) { return 0; }
+            catch (Exception invalid) { Log.w(TAG, "Test alert state invalid", invalid); return 0; }
         }
     }
     // Persist one-shot consumption before any output can begin, including stale callback cleanup.
@@ -124,7 +127,7 @@ final class PhoneAlertTest {
                         || now < record.getLong("due")) return false;
                 record.put("state", "playing");
                 return PhoneStore.preferences(c).edit().putString(ACTIVE, record.toString()).commit();
-            } catch (Exception invalid) { return false; }
+            } catch (Exception invalid) { Log.w(TAG, "Test alert state invalid", invalid); return false; }
         }
     }
     static boolean allowed(Context c, String id) {
@@ -133,7 +136,7 @@ final class PhoneAlertTest {
                 JSONObject record = read(c, ACTIVE);
                 return record != null && record.getInt("boot") == boot(c) && record.getString("id").equals(id)
                         && record.optString("state").equals("playing") && record.getString("mode").equals("adhan");
-            } catch (Exception invalid) { return false; }
+            } catch (Exception invalid) { Log.w(TAG, "Test alert state invalid", invalid); return false; }
         }
     }
     // Complete the durable token before a later callback or service start can inspect it.
@@ -144,7 +147,7 @@ final class PhoneAlertTest {
                 JSONObject record = read(c, ACTIVE);
                 if (record == null || !record.getString("id").equals(id)) return;
                 PhoneStore.preferences(c).edit().remove(ACTIVE).putString("test-result", result).commit();
-            } catch (Exception invalid) { PhoneStore.preferences(c).edit().remove(ACTIVE).apply(); }
+            } catch (Exception invalid) { Log.w(TAG, "Test alert token invalid", invalid); PhoneStore.preferences(c).edit().remove(ACTIVE).apply(); }
         }
     }
     // Cancellation must be visible to queued receivers before this method returns.
@@ -181,9 +184,11 @@ final class PhoneAlertTest {
                         .putExtra("test-token",id).putExtra("default-audio",true).putExtra("default-voice",true)
                         .putExtra("test-cap-seconds",record.getInt("cap")));
             } catch (RuntimeException unavailable) {
+                Log.e(TAG, "Test alert start failed", unavailable);
                 PhoneAlarms.notifyTest(c,true);finished(c,id,"phone_test_failed");
             }
         } catch (Exception failed) {
+            Log.e(TAG, "Test alert finish failed", failed);
             PhoneStore.preferences(c).edit().remove(PENDING).remove(ACTIVE).putString("test-result","phone_test_failed").apply();
         }
     }

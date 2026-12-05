@@ -51,7 +51,7 @@ module.exports = function (directory, name) {
         fd = fs.openSync(directory, flags.O_RDONLY | flags.O_DIRECTORY | flags.O_NOFOLLOW);
         try { safe(fs.fstatSync(fd), true); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
       } finally {
-        if (created && !renamed) { try { fs.unlinkSync(temporary); } catch (cleanup) {} }
+        if (created && !renamed) { try { fs.unlinkSync(temporary); } catch (cleanup) { console.error('Temporary file cleanup failed', cleanup && cleanup.message); } }
       }
     }
   };
