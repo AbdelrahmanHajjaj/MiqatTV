@@ -38,6 +38,7 @@ const server = http.createServer((req, res) => {
       // Mock the TV boundary and decoder events; the physical LG validates actual picture/sound.
       window.mediaCalls = [];
       window.volumeCalls = [];
+      window.preferenceSaves = 0;
       window.hiddenReports = [];
       window.onlineCalls = [];
       window.systemFormatReports = [];
@@ -116,6 +117,7 @@ const server = http.createServer((req, res) => {
             state.startup ||= {enabled: false};
           }
           if (method === 'savePrefs') {
+            window.preferenceSaves++;
             const merged = window.Miqat.mergePrefs(state.prefs, p.expected, p.prefs);
             if (merged.conflicts.length) {
               setTimeout(() => this.onservicecallback(JSON.stringify({returnValue: false, conflicts: merged.conflicts, prefs: merged.prefs})), 5); return;
@@ -1005,6 +1007,64 @@ const server = http.createServer((req, res) => {
         }
       }
     }
+    async function checkPairedRoomConflict(lang) {
+      const reload = screen.locator('[data-action=reload-settings]');
+      const save = screen.locator('[data-action=room-confirm]');
+      const value = screen.locator('.room-value');
+      const status = screen.locator('[role=status]');
+      const number = degrees => lang === 'ar' ? String(degrees).replace(/\d/g, digit => String.fromCharCode(0x660 + Number(digit))) : String(degrees);
+      for (const origin of ['settings', 'prayer-day']) {
+        await page.evaluate(lang => localStorage.setItem('fixture',
+          JSON.stringify({prefs: window.Miqat.prefs({lang}), input:null, startup:{enabled:false}})), lang);
+        await page.reload();
+        if (origin === 'settings') {
+          await page.locator('.home-quick [data-action=settings]').click();
+          await screen.locator('.settings-nav [data-value=prayer]').click();
+        } else {
+          await page.locator('.home-quick [data-action=prayer-day]').click();
+        }
+        await page.waitForFunction(() => window.companionEditing === false);
+        await page.evaluate(() => {
+          const state = JSON.parse(localStorage.getItem('fixture'));
+          state.prefs.facing = 73;
+          localStorage.setItem('fixture', JSON.stringify(state));
+          window.deliverPairedEdit = () => window.publishCompanion({current:{prefs:state.prefs, startup:false}});
+        });
+        const opener = screen.locator('[data-ui="prayer.facing"]');
+        await opener.click();
+        await page.keyboard.press('ArrowRight');
+        assert.ok((await value.textContent()).startsWith(number(5) + '\u00b0'));
+        assert.equal(await save.evaluate(el => el === document.activeElement), true);
+        await page.waitForFunction(() => window.companionEditing === true);
+        if (origin === 'prayer-day') await scheduledAlert('banner');
+        await page.evaluate(() => window.deliverPairedEdit());
+        if (origin === 'prayer-day') {
+          assert.equal(await dismissAlert.evaluate(el => el === document.activeElement), true, 'A delayed paired edit leaves alert focus intact');
+          await page.keyboard.press('Escape');
+        }
+        await reload.waitFor({timeout:2000});
+        assert.equal(await reload.evaluate(el => el === document.activeElement), true, 'A delayed paired edit focuses recovery');
+        assert.equal(await status.isVisible(), true);
+        assert.equal(await save.count(), 0, 'A stale draft offers reload in place of Save');
+        assert.ok((await value.textContent()).startsWith(number(5) + '\u00b0'), 'The draft remains visible until deliberately discarded');
+        if (origin === 'prayer-day') {
+          await page.keyboard.press('Escape');
+          assert.equal(await opener.evaluate(el => el === document.activeElement), true);
+          await page.keyboard.press('Enter');
+          assert.equal(await reload.evaluate(el => el === document.activeElement), true, 'Reopening Room direction still offers recovery');
+        }
+        assert.equal(await page.evaluate(() => window.preferenceSaves), 0, 'The stale draft was never sent to the service');
+        await page.keyboard.press('Enter');
+        await reload.waitFor({state:'detached'});
+        assert.equal(await opener.evaluate(el => el === document.activeElement), true, 'Reload returns focus to the original Room direction opener');
+        await opener.click();
+        assert.ok((await value.textContent()).startsWith(number(73) + '\u00b0'), 'A new draft starts from the paired bearing');
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('Enter');
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs.facing), 78);
+        assert.equal(await opener.evaluate(el => el === document.activeElement), true);
+      }
+    }
     const scales = bearingOnly ? bearingScales : formatsOnly || appearanceControlsOnly || aboutUpdatesOnly || focusMotionOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
     for (const lang of ['ar', 'en']) for (const uiScale of scales) {
       const prefs = {lang, uiScale};
@@ -1012,7 +1072,11 @@ const server = http.createServer((req, res) => {
       await page.evaluate(prefs => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs(prefs),input:'HDMI_1'})), prefs);
       await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
       await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
-      if (bearingOnly) { await checkRoomBearing(lang, uiScale); continue; }
+      if (bearingOnly) {
+        await checkRoomBearing(lang, uiScale);
+        if (uiScale === 100) await checkPairedRoomConflict(lang);
+        continue;
+      }
       if (formatsOnly) { await checkSystemFormats(lang, uiScale); continue; }
       if (focusMotionOnly) { await checkFocusMotion(lang, uiScale); continue; }
       if (appearanceControlsOnly) { await checkAppearanceControls(lang); continue; }

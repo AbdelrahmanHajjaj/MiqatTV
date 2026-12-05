@@ -246,17 +246,22 @@
       var oldNonce = companion.pending && companion.pending.nonce, previous = JSON.stringify(companion); companion = reply.companion;
       if (companion.starting || companion.open) { pairingMessage = ''; }
       var focused = document.activeElement, action = focused && focused.getAttribute('data-action');
-      var focus = action && '[data-action=' + JSON.stringify(action) + '][data-value=' + JSON.stringify(focused.getAttribute('data-value')) + ']', refresh = false;
-      if (reply.currentUnavailable) { settingsConflict = true; refresh = view === 'settings'; notify(s('pairingFailed')); }
+      var focus = action && '[data-action=' + JSON.stringify(action) + '][data-value=' + JSON.stringify(focused.getAttribute('data-value')) + ']';
+      var refresh = false, conflict = reply.currentUnavailable;
+      if (conflict) { notify(s('pairingFailed')); }
       if (reply.current) {
         try {
           if (!reply.current.prefs || Object.keys(reply.current.prefs).sort().join(',') !== Object.keys(A.defaults).sort().join(',') || typeof reply.current.startup !== 'boolean') { throw new Error('Incomplete settings notification'); }
           var current = A.prefs(reply.current.prefs);
           if (JSON.stringify(current) !== JSON.stringify(prefs) || startup !== reply.current.startup) {
-            if (tvEditing()) { settingsConflict = true; refresh = view === 'settings'; }
+            if (conflict || tvEditing()) { conflict = true; }
             else { setPrefs(current); startup = !!reply.current.startup; refresh = true; }
           }
-        } catch (error) { console.warn('Companion settings update failed', error && error.message); settingsConflict = true; refresh = view === 'settings'; }
+        } catch (error) { console.warn('Companion settings update failed', error && error.message); conflict = true; }
+      }
+      if (conflict) {
+        settingsConflict = true;
+        refresh = view === 'settings' || view === 'room-bearing' && !overlay.firstChild;
       }
       if (companion.pending && companion.pending.nonce !== oldNonce && companion.ownsPairing) { focus = 'pairing-reject'; }
       if (companion.pending && companion.approved) { focus = 'pairing-cancel'; }
@@ -652,13 +657,16 @@
     }
     return result;
   }
+  function settingsConflictMarkup() {
+    return '<p role="status">' + t('تغيرت الإعدادات على التلفاز.', 'Settings changed on the TV.') + '</p>' +
+      button('reload-settings', t('تحديث وإلغاء التعديل', 'Reload and discard draft'));
+  }
   function settingsMarkup() {
     return '<section class="page settings-page' + (section === 'appearance' ? ' appearance-settings' : '') + '"><div class="settings-sidebar" aria-hidden="true"></div><div class="settings-heading">' + button('settings-back', icon('back'), '', 'round-back', t('رجوع', 'Back')) + '<h1>' + t('الإعدادات', 'Settings') + '</h1></div>' +
       '<nav class="settings-nav" aria-label="' + t('الأقسام', 'Sections') + '">' + sections.map(function (id) {
         return button('section', sectionName(id), id, id === section || section === 'offsets' && id === offsetsControl.section ? 'selected' : '');
       }).join('') + '</nav>' + (section === 'appearance' ? '<div class="appearance-preview">' + appearancePreview(previewAppearance()) + '</div>' : '') + '<div class="settings-rows"><h2>' + (section === 'offsets' ? controlLabel(offsetsControl) : sectionName(section)) +
-      '</h2>' + (settingsConflict ? '<p role="status">' + t('تغيرت الإعدادات على التلفاز.', 'Settings changed on the TV.') + '</p>' +
-        button('reload-settings', t('تحديث وإلغاء التعديل', 'Reload and discard draft')) : '') + settingRows() + '</div></section>';
+      '</h2>' + (settingsConflict ? settingsConflictMarkup() : '') + settingRows() + '</div></section>';
   }
   function onlineMarkup() {
     var body = '<p role="status">' + escape(s(onlineError ? 'onlineUnavailable' : 'onlineLoading')) + '</p>';
@@ -759,8 +767,8 @@
       '<div class="room-card">' + compassMarkup(relative, true) + '<div class="room-instructions">' +
       '<strong class="room-value" aria-live="polite">' + escape(bearingLabel(facing)) + '</strong>' +
       '<p class="room-relative">' + (relative === null ? '—' : escape(relativeLabel(relative))) + '</p>' +
-      '<p class="footnote">' + escape(s('roomTip')) + '</p><p class="room-keys" dir="ltr">' + escape(s('roomKeys')) + '</p>' +
-      button('room-confirm', t('حفظ', 'Save')) + '</div></div></section>';
+      (settingsConflict ? settingsConflictMarkup() : '<p class="footnote">' + escape(s('roomTip')) + '</p><p class="room-keys" dir="ltr">' + escape(s('roomKeys')) + '</p>' +
+        button('room-confirm', t('حفظ', 'Save'))) + '</div></div></section>';
   }
   function adjustRoomBearing(key) {
     roomDraft.facing = qiblaRules.adjustFacing(roomDraft.facing, key === 38 || key === 39 ? 1 : -1, key === 38 || key === 40);
@@ -790,6 +798,7 @@
       button('tests', t('اختبار التنبيهات', 'Test alerts')) + button('home', t('الرئيسية', 'Home')) + '</div></section>';
   }
   function render(focusAction) {
+    if (view === 'room-bearing' && settingsConflict) { focusAction = 'reload-settings'; }
     applyPendingSystemFormats();
     var previousRows = screen.querySelector('.settings-rows'), savedScroll = previousRows ? previousRows.scrollTop : 0;
     if (splashPending) {
@@ -1227,6 +1236,7 @@
   }
   function savePrefs(next, focusAction, returnView, saved) {
     if (!loaded || busy || settingsConflict) { return; } busy = true;
+    var conflictView = view === 'room-bearing' ? view : 'settings';
     screen.setAttribute('aria-busy', 'true'); companionUiState();
     request('savePrefs', {expected: prefs, prefs: next}, function (reply) {
       busy = false; screen.setAttribute('aria-busy', 'false');
@@ -1236,7 +1246,7 @@
         notify(reply.scheduleResult && !reply.scheduleResult.returnValue ? t('تم الحفظ لكن تعذر جدولة التنبيهات. راجع حالة الخدمة.', 'Saved, but alert scheduling failed. Check service status.') : t('تم الحفظ', 'Saved'));
       }
       else if (reply.conflicts && reply.conflicts.length) {
-        settingsConflict = true; renderAfterSave('settings', 'reload-settings');
+        settingsConflict = true; renderAfterSave(conflictView, 'reload-settings');
         notify(t('تغيرت الإعدادات على التلفاز. راجع القيم الحالية قبل إعادة التعديل.', 'Settings changed on the TV. Reload current values before editing again.'));
       }
       else { notify(t('لم تُحفظ الإعدادات. حاول مرة أخرى.', 'Settings were not saved. Please try again.'), reply.errorText); }
@@ -1517,7 +1527,7 @@
     if (busy) { return; }
     armDock();
     if (action === 'room-bearing' && (view === 'settings' || view === 'prayer-day')) {
-      if (!loaded || settingsConflict) { return; }
+      if (!loaded) { return; }
       roomDraft = {facing: qiblaRules.initialFacing(prefs.facing), parent: view};
       show('room-bearing', 'room-confirm'); return;
     }
@@ -1542,11 +1552,15 @@
     if (action === 'about-text-back') { show('about', 'about-' + aboutText); return; }
     if (action === 'pairing-retry') { stopCompanion(); startCompanion(); render('pairing-back'); return; }
     if (['pairing-open', 'pairing-cancel', 'pairing-approve', 'pairing-reject', 'pairing-revoke'].indexOf(action) >= 0) { pairingAction(action.slice(8), value); return; }
-    if (action === 'reload-settings') {
+    if (action === 'reload-settings' && settingsConflict) {
+      var roomParent = view === 'room-bearing' ? roomDraft.parent : null;
       busy = true; request('status', {}, function (reply) {
         busy = false;
         if (!reply.returnValue) { notify(t('تعذر تحميل الإعدادات.', 'Could not load settings.'), reply.errorText); return; }
-        setPrefs(A.prefs(reply.state.prefs)); appearanceDraft = null; settingsConflict = false; view = 'settings'; render();
+        setPrefs(A.prefs(reply.state.prefs));
+        startup = !!(reply.state.startup && reply.state.startup.enabled);
+        appearanceDraft = null; roomDraft = null; settingsConflict = false;
+        renderAfterSave(roomParent || 'settings', roomParent ? 'room-bearing' : null);
       });
       return;
     }
@@ -1877,7 +1891,7 @@
     }
     if (view === 'room-bearing') {
       if (key === 27 || key === 461) { activate('room-cancel'); return; }
-      if (key >= 37 && key <= 40) { adjustRoomBearing(key); return; }
+      if (!settingsConflict && key >= 37 && key <= 40) { adjustRoomBearing(key); return; }
     }
     var inlineKey = document.activeElement && document.activeElement.getAttribute('data-action');
     if (view === 'settings' && inlineKey === 'section' && (key === 38 || key === 40)) {
