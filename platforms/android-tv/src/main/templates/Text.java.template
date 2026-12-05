@@ -385,6 +385,7 @@ final class Text {
     String appVolume() { {{STRINGS:appVolume}} }
     String perPrayerAdhan() { {{STRINGS:perPrayerAdhan}} }
     String dockAutoHide() { {{STRINGS:dockAutoHide}} }
+    String[] dockAutoHideChoices() { {{STRINGS:dockAutoHideChoices}} }
     String clockScreen() { {{STRINGS:clockScreen}} }
     String tvApps() { {{STRINGS:tvApps}} }
     String startupLauncher() { {{STRINGS:startupLauncher}} }

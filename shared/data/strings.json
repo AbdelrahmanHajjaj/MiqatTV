@@ -1080,6 +1080,10 @@
     "ar": "إخفاء الشريط تلقائيًا",
     "en": "Hide prayer bar after"
   },
+  "dockAutoHideChoices": {
+    "ar": ["يدويًا", "10 ث", "20 ث", "30 ث"],
+    "en": ["Manual", "10 sec", "20 sec", "30 sec"]
+  },
   "clockScreen": {
     "ar": "شاشة الساعة",
     "en": "Clock screen"
