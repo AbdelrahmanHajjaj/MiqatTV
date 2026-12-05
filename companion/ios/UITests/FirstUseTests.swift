@@ -411,29 +411,36 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     func testAboutChangelogAndCredits() {
-        for arabic in [false, true] {
-            let app = launch(language: arabic ? "ar" : "en", region: arabic ? "EG" : "US")
-            tap(app.buttons[arabic ? "ابدأ الآن" : "Get started"])
-            tap(app.buttons[arabic ? "الإعداد لاحقاً" : "Set up later"])
-            finishSetup(in: app, arabic: arabic)
-            tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
-            let about = app.buttons[arabic ? "عن ميقات" : "About Miqat"]
-            reveal(about, in: app)
-            tap(about)
-            let changelog = app.buttons[arabic ? "سجل التغييرات" : "Changelog"]
-            reveal(changelog, in: app)
-            tap(changelog)
-            XCTAssertTrue(app.navigationBars[arabic ? "سجل التغييرات" : "Changelog"].waitForExistence(timeout: 10))
-            XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "0.7.20")).firstMatch.waitForExistence(timeout: 10))
-            tap(app.navigationBars.buttons.firstMatch)
-            let credits = app.buttons[arabic ? "شكر وتقدير" : "Credits"]
-            reveal(credits, in: app)
-            tap(credits)
-            XCTAssertTrue(app.navigationBars[arabic ? "شكر وتقدير" : "Credits"].waitForExistence(timeout: 10))
-            XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Batoul Apps")).firstMatch.waitForExistence(timeout: 10))
-            XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "• ")).firstMatch.exists)
-            app.terminate()
-        }
+        checkAboutPages(arabic: false)
+    }
+
+    @MainActor
+    func testAboutChangelogAndCreditsInArabic() {
+        checkAboutPages(arabic: true)
+    }
+
+    @MainActor
+    private func checkAboutPages(arabic: Bool) {
+        let app = launch(language: arabic ? "ar" : "en", region: arabic ? "EG" : "US")
+        tap(app.buttons[arabic ? "ابدأ الآن" : "Get started"])
+        tap(app.buttons[arabic ? "الإعداد لاحقاً" : "Set up later"])
+        finishSetup(in: app, arabic: arabic)
+        tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
+        let about = app.buttons[arabic ? "عن ميقات" : "About Miqat"]
+        reveal(about, in: app)
+        tap(about)
+        let changelog = app.buttons[arabic ? "سجل التغييرات" : "Changelog"]
+        reveal(changelog, in: app)
+        tap(changelog)
+        XCTAssertTrue(app.navigationBars[arabic ? "سجل التغييرات" : "Changelog"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "0.7.20")).firstMatch.waitForExistence(timeout: 10))
+        tap(app.navigationBars.buttons.firstMatch)
+        let credits = app.buttons[arabic ? "شكر وتقدير" : "Credits"]
+        reveal(credits, in: app)
+        tap(credits)
+        XCTAssertTrue(app.navigationBars[arabic ? "شكر وتقدير" : "Credits"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Batoul Apps")).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "• ")).firstMatch.exists)
     }
 
     @MainActor

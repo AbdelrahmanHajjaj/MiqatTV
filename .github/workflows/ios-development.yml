@@ -26,6 +26,7 @@ on:
           - testOfflinePhoneSettingsAndTVDemo
           - testQiblaWithSimulatedCairoLocation
           - testAboutChangelogAndCredits
+          - testAboutChangelogAndCreditsInArabic
 
 permissions:
   contents: read
