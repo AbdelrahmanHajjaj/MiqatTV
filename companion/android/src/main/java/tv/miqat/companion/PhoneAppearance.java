@@ -256,6 +256,7 @@ final class PhoneAppearance {
         }
         ScrollView scroll = new ScrollView(a);
         LinearLayout fields = a.views.column();
+        fields.setLayoutDirection(a.ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         fields.setPadding(a.views.dp(20), a.views.dp(8), a.views.dp(20), a.views.dp(8));
         scroll.addView(fields);
         ThemeColorFields.add(a, fields, preview.data.themeKeys, colors, (key, value) -> {

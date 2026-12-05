@@ -24,6 +24,7 @@ on:
           - testDeferLocationInArabic
           - testCairoTimetableMatchesAndroid
           - testOfflinePhoneSettingsAndTVDemo
+          - testCustomThemeInArabic
           - testQiblaWithSimulatedCairoLocation
           - testAboutChangelogAndCredits
           - testAboutChangelogAndCreditsInArabic
@@ -217,6 +218,7 @@ jobs:
               testManualCityWithLocationDenied testAllowNotificationsDuringSetup testDenyNotificationsDuringSetup
               testCustomCoordinatesAndTimeZone testDeferLocationInArabic testCairoTimetableMatchesAndroid
               testOfflinePhoneSettingsAndTVDemo testQiblaWithSimulatedCairoLocation
+              testCustomThemeInArabic
             )
             if [ -n "$MIQAT_FIRST_USE_CASE" ] && [ "$MIQAT_FIRST_USE_CASE" != all ]; then
               cases=("$MIQAT_FIRST_USE_CASE")

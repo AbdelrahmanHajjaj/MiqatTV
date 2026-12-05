@@ -104,6 +104,7 @@ be opaque `#RRGGBB`. `surface` defaults to `classic`, `background` must be a kno
 background ID and `lighting` is 0–100. Unknown fields, files over 16 KiB and text
 below 4.5:1 contrast on any surface colour (or, for glass, on the panel over white)
 are rejected before saving. Choose a built-in theme to leave the custom one.
+On phones, the four dark surface colours also need 4.5:1 contrast with white system controls.
 
 ## Prayer icons
 

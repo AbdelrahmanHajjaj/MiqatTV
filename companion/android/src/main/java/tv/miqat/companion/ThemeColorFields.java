@@ -16,6 +16,7 @@ final class ThemeColorFields {
             field.setId(View.generateViewId());
             field.setTag("theme.colour." + key);
             field.setSingleLine(true);
+            field.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
             field.setTextDirection(View.TEXT_DIRECTION_LTR);
             field.setText(colors.optString(key));
             android.widget.TextView label = a.views.text(a.t(key), 14, a.muted);

@@ -1,6 +1,7 @@
 import SwiftUI
 import ImageIO
 import MiqatKit
+import OSLog
 import UIKit
 
 struct PhoneAppearance: Decodable {
@@ -32,6 +33,12 @@ struct PhoneAppearance: Decodable {
         let overrides = preferences.theme == "custom" ? preferences.customTheme?.draft?.colors
             : catalog.themes[preferences.theme]?.colors
         return base.merging(overrides ?? [:]) { _, selected in selected }
+    }
+
+    static func readTheme(_ input: String) -> TVThemeDraft? {
+        TVThemeDraft.readPhone(input, maximum: Int(ThemePalette.shared.importLimit())) { count in
+            ThemePalette.shared.hasUniqueFields(document: input, decodedFieldCount: Int32(count))
+        }
     }
 
     static func acceptTheme(_ draft: TVThemeDraft) -> PhoneCustomTheme? {
@@ -83,8 +90,13 @@ struct PhoneCustomTheme: Codable, Equatable {
     }
 
     init(from decoder: Decoder) throws {
-        payload = (try? decoder.singleValueContainer().decode(String.self)) ?? ""
-        draft = payload.isEmpty ? nil : TVThemeDraft.read(payload, maximum: Int(ThemePalette.shared.importLimit()))
+        do {
+            payload = try decoder.singleValueContainer().decode(String.self)
+        } catch {
+            Logger(subsystem: "tv.miqat.ios", category: "Appearance").error("Stored phone theme is not a string")
+            payload = ""
+        }
+        draft = PhoneAppearance.readTheme(payload)
     }
 
     func encode(to encoder: Encoder) throws {

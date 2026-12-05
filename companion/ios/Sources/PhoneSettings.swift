@@ -316,7 +316,7 @@ struct PhoneAppearanceEditor: View {
                 }.value
                 guard !Task.isCancelled else { return }
                 guard !data.isEmpty, let input = String(data: data, encoding: .utf8),
-                      let theme = TVThemeDraft.read(input, maximum: maximum),
+                      let theme = PhoneAppearance.readTheme(input),
                       let accepted = PhoneAppearance.acceptTheme(theme) else {
                     importFailed = true
                     return

@@ -9,6 +9,21 @@ object ThemePalette {
 
     fun validColor(value: String): Boolean = hex.matches(value)
 
+    fun hasUniqueFields(document: String, decodedFieldCount: Int): Boolean {
+        var fieldCount = 0
+        var quoted = false
+        var escaped = false
+        for (character in document) {
+            when {
+                escaped -> escaped = false
+                quoted && character == '\\' -> escaped = true
+                character == '"' -> quoted = !quoted
+                !quoted && character == ':' -> fieldCount++
+            }
+        }
+        return fieldCount == decodedFieldCount
+    }
+
     fun readable(colors: Map<String, String>, surface: String?, glassOpacity: Float): Boolean {
         fun rgb(role: String): Int? = colors[role]?.takeIf(::validColor)?.substring(1)?.toInt(16)
         val grounds = groundRoles.map { rgb(it) ?: return false }
@@ -18,6 +33,7 @@ object ThemePalette {
         } else {
             grounds
         }
-        return panels.all { panel -> text.all { ThemeContrast.ratio(panel, it) >= 4.5 } }
+        return grounds.all { ThemeContrast.ratio(it, 0xFFFFFF) >= 4.5 } &&
+            panels.all { panel -> text.all { ThemeContrast.ratio(panel, it) >= 4.5 } }
     }
 }

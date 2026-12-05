@@ -102,7 +102,9 @@ final class PhoneUiCheck {
                     a.phoneUi.open("calculation");a.phoneUi.save("prayer.zone","Asia/Tokyo");check(!a.phoneUi.settings.locationReady,"Changed timezone must need confirmation");
                     a.phoneUi.save("prayer.zone","system");a.getWindow().getDecorView().findViewWithTag("phone.location.confirm").performClick();
                     a.phoneUi.open("appearance");a.phoneUi.save("appearance.theme","dusk");check(a.ground==android.graphics.Color.parseColor("#211C32")&&a.color("lapis-700")==android.graphics.Color.parseColor("#403147"),"Phone theme not applied to all surfaces");
-                    customTheme(a);
+                });
+                customTheme(test, a, capture);
+                on(test,()->{
                     boundControls(a);
                     a.phoneUi.save("appearance.theme", a.phoneUi.data.defaults.get("appearance.theme"));
                     a.tab("prayers");
@@ -335,17 +337,32 @@ final class PhoneUiCheck {
         check(a.body.findViewWithTag("phone.reminders.enabled.edit")!=null,"Existing global opt-out lost its settings control");
     }
 
-    private static void customTheme(MainActivity a) {
+    private static void customTheme(Instrumentation test, MainActivity a, boolean capture) throws Exception {
         PhoneStore saved = a.phoneUi.settings;
+        on(test, () -> openCustomPalette(a));
+        LiveUiCheck.untilUi(test, () -> paletteAccent(a).isLaidOut());
+        capture(test, a, (a.ar ? "ar" : "en") + "-phone-emulator-custom-palette", capture);
+        on(test, () -> checkCustomPalette(a, saved));
+    }
+
+    private static EditText paletteAccent(MainActivity a) {
+        return a.phoneUi.choiceDialog.getWindow().getDecorView().findViewWithTag("theme.colour.gold-400");
+    }
+
+    private static void openCustomPalette(MainActivity a) {
         check(a.phoneUi.save(Map.of("display.size", a.ar ? "150" : "80"), false), "Could not set theme editor size fixture");
         a.body.findViewWithTag("phone.appearance.advanced").performClick();
         View custom = a.body.findViewWithTag("phone.appearance.theme.option.custom");
         check(custom.getContentDescription().toString().equals(a.ar ? "مخصصة" : "Custom"), "Custom theme label");
         check(a.body.findViewWithTag("phone.appearance.preset.option.custom") == null, "Custom was offered as a preset");
         custom.performClick();
+    }
+
+    private static void checkCustomPalette(MainActivity a, PhoneStore saved) {
         android.app.AlertDialog editor = a.phoneUi.choiceDialog;
-        EditText accent = editor.getWindow().getDecorView().findViewWithTag("theme.colour.gold-400");
-        check(accent.getTextDirection() == View.TEXT_DIRECTION_LTR, "Hex fields keep their direction in Arabic");
+        EditText accent = paletteAccent(a);
+        check(accent.getTextDirection() == View.TEXT_DIRECTION_LTR
+                && accent.getLayoutDirection() == View.LAYOUT_DIRECTION_LTR, "Hex fields remain left to right");
         accent.setText("#111111");
         editor.getButton(-1).performClick();
         check(editor.isShowing(), "Unreadable colours could close the editor");

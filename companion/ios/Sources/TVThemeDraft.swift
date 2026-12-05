@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 
 struct TVThemeDraft: Codable, Equatable {
     let version: Int
@@ -6,19 +7,34 @@ struct TVThemeDraft: Codable, Equatable {
     var background: String?
     var lighting: Int?
     var surface: String?
+    private static let logger = Logger(subsystem: "tv.miqat.ios", category: "Appearance")
 
-    static func read(_ value: String, maximum: Int = 8192) -> Self? {
+    static func read(_ value: String) -> Self? {
         if value.isEmpty {
             return Self(version: 1, colors: nil, background: nil, lighting: nil, surface: nil)
         }
+        return decode(value, maximum: 8192, hasUniqueFields: { _ in true })
+    }
+
+    static func readPhone(_ value: String, maximum: Int, hasUniqueFields: (Int) -> Bool) -> Self? {
+        decode(value, maximum: maximum, hasUniqueFields: hasUniqueFields)
+    }
+
+    private static func decode(_ value: String, maximum: Int, hasUniqueFields: (Int) -> Bool) -> Self? {
         let data = Data(value.utf8)
-        guard data.count <= maximum,
-              let fields = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              Set(fields.keys).isSubset(of: ["version", "colors", "background", "lighting", "surface"]),
-              fields.values.allSatisfy({ !($0 is NSNull) }),
-              let theme = try? JSONDecoder().decode(Self.self, from: data),
-              theme.version == 1 else { return nil }
-        return theme
+        guard data.count <= maximum else { return nil }
+        do {
+            guard let fields = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  Set(fields.keys).isSubset(of: ["version", "colors", "background", "lighting", "surface"]),
+                  fields.values.allSatisfy({ !($0 is NSNull) }),
+                  hasUniqueFields(fields.count + ((fields["colors"] as? [String: Any])?.count ?? 0))
+            else { return nil }
+            let theme = try JSONDecoder().decode(Self.self, from: data)
+            return theme.version == 1 ? theme : nil
+        } catch {
+            logger.error("Theme JSON could not be decoded")
+            return nil
+        }
     }
 
     func changes(keys: [String], backgrounds: [String], surfaces: [String], maximum: Int) -> [String: String]? {
@@ -35,8 +51,13 @@ struct TVThemeDraft: Codable, Equatable {
               }),
               background.map({ $0 != "theme" && backgrounds.contains($0) }) ?? true,
               lighting.map({ (0...100).contains($0) }) ?? true,
-              surface.map(surfaces.contains) ?? true,
-              let data = try? JSONEncoder().encode(self), data.count <= maximum else { return nil }
-        return String(decoding: data, as: UTF8.self)
+              surface.map(surfaces.contains) ?? true else { return nil }
+        do {
+            let data = try JSONEncoder().encode(self)
+            return data.count <= maximum ? String(decoding: data, as: UTF8.self) : nil
+        } catch {
+            Self.logger.error("Theme JSON could not be encoded")
+            return nil
+        }
     }
 }
