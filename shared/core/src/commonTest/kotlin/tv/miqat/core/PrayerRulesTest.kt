@@ -20,16 +20,18 @@ class PrayerRulesTest {
         }
     }
 
-    @Test fun pairedMethodKeepsCityDefaultOnlyForAnEchoOfBothCalculationValues() {
+    @Test fun pairedMethodKeepsCityDefaultForALocationOnlyEcho() {
         val cityDefault = PrayerRules.CITY_DEFAULT_METHOD
-        assertFalse(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi"))
-        assertFalse(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", null, null))
-        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "KARACHI", "hanafi"))
-        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", "shafi"))
-        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", null))
-        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, false, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi"))
-        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, false, "EGYPTIAN", "hanafi", "EGYPTIAN", null))
-        assertTrue(PrayerRules.hasPairedMethodOverride("EGYPTIAN", true, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi"))
+        assertFalse(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi", false))
+        assertFalse(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", null, null, false))
+        assertFalse(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", null, null, true))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi", true))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "KARACHI", "hanafi", false))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", "shafi", false))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", null, false))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, false, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi", false))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, false, "EGYPTIAN", "hanafi", "EGYPTIAN", null, false))
+        assertTrue(PrayerRules.hasPairedMethodOverride("EGYPTIAN", true, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi", false))
     }
 
     @Test fun prayerMinutesAlwaysRoundDown() {

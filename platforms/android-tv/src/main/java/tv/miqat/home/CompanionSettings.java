@@ -216,7 +216,8 @@ final class CompanionSettings implements PairingRoutes.Settings {
         String requestedCity=patch.get("prayer.location");
         boolean methodOverride=PrayerRules.INSTANCE.hasPairedMethodOverride(Prefs.methodChoice(app),
             requestedCity!=null&&!requestedCity.equals(values.getString("prayer.location")),
-            values.getString("prayer.method"),values.getString("prayer.asr"),patch.get("prayer.method"),patch.get("prayer.asr"));
+            values.getString("prayer.method"),values.getString("prayer.asr"),patch.get("prayer.method"),patch.get("prayer.asr"),
+            patch.containsKey("prayer.hijri"));
         if(requestedCity!=null)for(Prefs.City city:Prefs.CITIES)if(city.id.equals(requestedCity)) {
             if(!methodOverride)patch.put("prayer.method",city.method.name());
             patch.putIfAbsent("prayer.asr",city.madhab==com.batoulapps.adhan.Madhab.HANAFI?"hanafi":"shafi");

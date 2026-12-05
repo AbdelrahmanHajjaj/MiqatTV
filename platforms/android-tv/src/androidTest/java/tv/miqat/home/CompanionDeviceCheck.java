@@ -197,6 +197,16 @@ final class CompanionDeviceCheck {
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",locationSync),credential).body.getString("status").equals("saved")
                 &&"EGYPTIAN".equals(prefs.getString("method",null))&&Prefs.madhab(app)==com.batoulapps.adhan.Madhab.HANAFI,
                 "Paired city and Asr change applies the supplied calculation settings");
+            check(prefs.edit().putString("city","cairo").remove("method").putInt("hijri_offset",0).commit(),"City default with a Hijri adjustment sync fixture");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            JSONObject calculationSync=Json.object("prayer.location","makkah").put("prayer.method",base.getString("prayer.method"))
+                .put("prayer.asr",base.getString("prayer.asr")).put("prayer.hijri","1");
+            synced=client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",calculationSync),credential).body;
+            base=synced.getJSONObject("values");
+            check(synced.getString("status").equals("saved")&&base.getString("prayer.location").equals("makkah")
+                &&base.getString("prayer.method").equals("EGYPTIAN")&&"EGYPTIAN".equals(prefs.getString("method",null))
+                &&base.getString("prayer.asr").equals("hanafi")&&base.getString("prayer.hijri").equals("1"),
+                "Paired city and Hijri change applies the supplied calculation settings");
             check(prefs.edit().putString("city","cairo").remove("method").commit(),"City default with explicit sync method fixture");
             base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
             JSONObject overrides=Json.object("prayer.location","makkah").put("prayer.method","KARACHI").put("prayer.asr","hanafi");
