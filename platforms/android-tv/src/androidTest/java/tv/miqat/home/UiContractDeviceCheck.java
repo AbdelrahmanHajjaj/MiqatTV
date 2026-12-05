@@ -43,7 +43,7 @@ final class UiContractDeviceCheck {
         StringBuilder trace = new StringBuilder();
         try {
             Prefs.City city = Prefs.city(test.getTargetContext());
-            PrayerMethod customMethod = city.method == Prefs.METHODS[0] ? Prefs.METHODS[1] : Prefs.METHODS[0];
+            PrayerMethod customMethod = city.method == PrayerMethod.EGYPTIAN ? PrayerMethod.UMM_AL_QURA : PrayerMethod.EGYPTIAN;
             prefs.edit().putString("city", city.id).putString("method", customMethod.name())
                 .putString("madhab", city.madhab == Madhab.HANAFI ? "shafi" : "hanafi").commit();
             Map<String, ?> customPrayer = prefs.getAll();
@@ -140,6 +140,7 @@ final class UiContractDeviceCheck {
                 for (int section = 0; section < 7; section++) {
                     collect(test, active[0], bound, sections[section], offered);
                     trace.append(language).append(':').append(section).append(' ').append(bound).append('\n');
+                    if (section == 0) checkCityMethod(test, active[0], prefs);
                     if (section == 1) {
                         // Open the six-stepper editor from Reminders & adhan.
                         key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
@@ -278,6 +279,81 @@ final class UiContractDeviceCheck {
             }
         }
         test.finish(code, result);
+    }
+
+    private static void checkCityMethod(Instrumentation test, SettingsActivity settings, SharedPreferences prefs) {
+        int previousScale = Prefs.uiScale(settings);
+        String previousCity = prefs.getString("city", null), previousMethod = prefs.getString("method", null), previousSchool = prefs.getString("madhab", null);
+        for (int scale : new int[] {80, 100, 150}) {
+            onMain(test, () -> {
+                prefs.edit().putString("city", "cairo").putString("method", "EGYPTIAN").apply();
+                Prefs.setUiScale(settings, scale);
+                settings.loadSettings(null);
+                settings.build();
+            });
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+            SettingsActivity.Row method = (SettingsActivity.Row) settings.getCurrentFocus().getTag();
+            check(method.contract.getId().equals("prayer.method"), "Remote focuses the calculation method");
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            checkMethodOption(test, settings, "EGYPTIAN", settings.t.methodName(PrayerMethod.EGYPTIAN));
+            methodPickerKey(test, KeyEvent.KEYCODE_DPAD_UP);
+            checkMethodOption(test, settings, "city-default", settings.t.cityDefaultMethod());
+            methodPickerKey(test, KeyEvent.KEYCODE_BACK);
+            check(method.tile.isFocused() && "EGYPTIAN".equals(prefs.getString("method", null)), "Back preserves a legacy explicit method");
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            methodPickerKey(test, KeyEvent.KEYCODE_DPAD_UP);
+            methodPickerKey(test, KeyEvent.KEYCODE_DPAD_CENTER);
+            check(method.tile.isFocused() && method.value().equals(settings.t.cityDefaultMethod()) && !prefs.contains("method"),
+                "City default saves immediately and returns focus");
+            ContentValues location = new ContentValues();
+            location.put("name", "city");
+            location.put("value", "makkah");
+            Uri setup = Uri.parse("content://tv.miqat.home.setup/settings");
+            check(setup.equals(settings.getContentResolver().insert(setup, location)) && Prefs.city(settings).id.equals("makkah")
+                && !prefs.contains("method") && Prefs.method(settings) == PrayerMethod.UMM_AL_QURA, "Setup city changes preserve City default");
+            java.util.Date now = new java.util.Date();
+            PrayerDay expected = new PrayerDay(now, Prefs.where(settings), PrayerMethod.UMM_AL_QURA, Prefs.madhab(settings),
+                Prefs.hijriOffset(settings), Prefs.prayerOffsets(settings));
+            check(java.util.Arrays.equals(new PrayerDay(settings, now).times, expected.times), "All six prayers use the new city's method");
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            checkMethodOption(test, settings, "city-default", settings.t.cityDefaultMethod());
+            methodPickerKey(test, KeyEvent.KEYCODE_DPAD_DOWN);
+            methodPickerKey(test, KeyEvent.KEYCODE_DPAD_DOWN);
+            checkMethodOption(test, settings, "UMM_AL_QURA", settings.t.methodName(PrayerMethod.UMM_AL_QURA));
+            methodPickerKey(test, KeyEvent.KEYCODE_DPAD_CENTER);
+            check(method.tile.isFocused() && "UMM_AL_QURA".equals(prefs.getString("method", null)),
+                "Choosing the recommended method by name stores an explicit selection");
+            key(test, settings, KeyEvent.KEYCODE_BACK);
+            Bundle progress = new Bundle();
+            progress.putString("stream", "PASS: city-default method " + (settings.t.ar ? "ar " : "en ") + scale + "%\n");
+            test.sendStatus(0, progress);
+        }
+        onMain(test, () -> {
+            prefs.edit().putString("city", previousCity).putString("method", previousMethod).putString("madhab", previousSchool).apply();
+            Prefs.setUiScale(settings, previousScale);
+            settings.loadSettings(null);
+            settings.build();
+        });
+        test.waitForIdleSync();
+    }
+
+    private static void methodPickerKey(Instrumentation test, int key) {
+        test.sendKeyDownUpSync(key);
+        test.waitForIdleSync();
+    }
+
+    private static void checkMethodOption(Instrumentation test, SettingsActivity settings, String id, String label) {
+        onMain(test, () -> {
+            View focused = settings.getCurrentFocus();
+            check(focused != null && focused.getTag() instanceof String[]
+                && java.util.Arrays.equals((String[]) focused.getTag(), new String[] {"prayer.method", id})
+                && label.equals(firstText(focused)), "Focused calculation method: " + label);
+            RectF bounds = inWindow(focused, false);
+            android.graphics.Rect visible = new android.graphics.Rect();
+            check(focused.getGlobalVisibleRect(visible) && visible.width() >= bounds.width() - 2
+                && visible.height() >= bounds.height() - 2, "Focused calculation method is fully visible: " + label);
+        });
     }
 
     private static void checkRadioPlayback(Instrumentation test, SettingsActivity settings, SharedPreferences prefs) throws Exception {

@@ -106,7 +106,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     let item;
     if (c.choices === 'cities') { item = cities.find(x => x.id === value); return pair(item.ar + ' · ' + item.countryAr, item.en + ' · ' + item.countryEn); }
     if (['methods','voices','stations'].includes(c.choices)) {
-      if (value === 'city-default') return pair('حسب المدينة','City default');
+      if (value === 'city-default') return label('cityDefaultMethod');
       item = ({methods,voices,stations})[c.choices].find(x => x.id === value);
       return pair(item.ar + (item.whereAr ? ' · ' + item.whereAr : ''), item.en + (item.whereEn ? ' · ' + item.whereEn : ''));
     }
@@ -157,6 +157,8 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
       const onDevice = c.id === 'reminders.pause-media';
       const missing = choiceGaps.find(x=>x.id===c.id)?.values || [];
       let options = c.options.filter(x=>!missing.includes(x.value));
+      // Android v1 clients require a concrete calculation method for the nearby prayer comparison.
+      if (platform === 'android' && c.id === 'prayer.method') options = options.filter(x => x.value !== 'city-default');
       if (platform === 'lg' && c.id === 'appearance.background') {
         const local = ['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky'];
         options = options.filter(option => !local.includes(option.value));
