@@ -47,7 +47,7 @@ struct FastingAlerts: Codable, Equatable {
 @MainActor
 final class PrayerNotifications: ObservableObject {
     static let shared = PrayerNotifications()
-    @Published private(set) var permission = UNAuthorizationStatus.notDetermined
+    @Published private(set) var authorization: UNAuthorizationStatus?
     @Published private(set) var scheduleFailed = false
     @Published private(set) var alertSoundsBlocked = false
     @Published private(set) var testDate: Date?
@@ -58,12 +58,13 @@ final class PrayerNotifications: ObservableObject {
     private var testCancelled = false
     private static let schedulePrefix = "miqat.schedule."
 
+    var permission: UNAuthorizationStatus { authorization ?? .notDetermined }
     var permissionMissing: Bool { permission == .denied || alertSoundsBlocked }
 
     func authorize() async -> Bool {
         do {
             let allowed = try await center.requestAuthorization(options: [.alert, .sound])
-            permission = await center.notificationSettings().authorizationStatus
+            authorization = await center.notificationSettings().authorizationStatus
             return allowed
         } catch {
             return false
@@ -161,7 +162,7 @@ final class PrayerNotifications: ObservableObject {
             hasWidget = false
         }
         guard !Task.isCancelled else { return false }
-        permission = permissions.authorizationStatus
+        authorization = permissions.authorizationStatus
         let ours = existing.filter { $0.identifier.hasPrefix(Self.schedulePrefix) }
         guard preferences.locationConfirmed, preferences.valid,
               [.authorized, .provisional, .ephemeral].contains(permissions.authorizationStatus) else {

@@ -1,0 +1,11 @@
+ISRG Root X1
+
+Public CA trust anchor used only for abdelrahmanhajjaj.github.io update metadata.
+Publisher: https://letsencrypt.org/certificates/
+Certificate: https://letsencrypt.org/certs/isrgrootx1.pem
+SHA-256: 96BCEC06264976F37460779ACF28C5A7CFE8A3C0AAE11A8FFCEE05C0BDDF08C6
+Certificate expiration: 2035-06-04 11:04:38 UTC
+
+This certificate supplies the root missing from the legacy Node trust store.
+The request still verifies the hostname and the full certificate chain. The
+certificate contains no private key and does not change TV system trust.

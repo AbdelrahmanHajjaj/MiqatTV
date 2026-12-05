@@ -18,7 +18,13 @@ public final class PrefsCheck {
                 public Editor putInt(String k, int v) { pending.put(k, v); return this; }
                 public Editor putString(String k, String v) { pending.put(k, v); return this; }
                 public Editor putBoolean(String k, boolean v) { pending.put(k, v); return this; }
-                public void apply() { values.putAll(pending); writes++; }
+                public Editor remove(String k) { pending.put(k, null); return this; }
+                public void apply() {
+                    pending.forEach((key, value) -> {
+                        if (value == null) values.remove(key); else values.put(key, value);
+                    });
+                    writes++;
+                }
             };
         }
     }
@@ -34,6 +40,17 @@ public final class PrefsCheck {
     public static void main(String[] args) {
         Memory saved = new Memory();
         Context context = context(saved);
+        check(Prefs.methodChoice(context).equals("city-default") && Prefs.method(context) == PrayerMethod.EGYPTIAN, "An unset method follows Cairo");
+        Prefs.setMethod(context, "EGYPTIAN");
+        check(Prefs.methodChoice(context).equals("EGYPTIAN"), "An explicit recommendation stays explicit");
+        Prefs.setMethod(context, "city-default");
+        int makkah = 0;
+        while (!Prefs.CITIES[makkah].id.equals("makkah")) makkah++;
+        Prefs.setCity(context, makkah);
+        check(!saved.values.containsKey("method") && Prefs.method(context) == PrayerMethod.UMM_AL_QURA, "City default follows Makkah without pinning its method");
+        Prefs.setMethod(context, "KARACHI");
+        Prefs.setCity(context, makkah);
+        check(Prefs.method(context) == PrayerMethod.KARACHI, "Keeping the native city preserves its explicit method");
         check(java.util.Arrays.equals(Prefs.prayerOffsets(context), new int[6]), "Default offsets stay zero");
         saved.values.put("theme", "aurora"); saved.values.put("startup", true); saved.values.put("input", "HDMI_2");
         for (int prayer = 0; prayer < 6; prayer++) {

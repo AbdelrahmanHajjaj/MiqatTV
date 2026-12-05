@@ -30,6 +30,7 @@ final class TvControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindRemindersPerPrayer(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindTestsOpen(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindRadioStation(Choice control) { return control.list(); }
+    @Override public AndroidUiBinding bindRadioPlayback(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindRadioPlay(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindRadioStop(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindRadioResume(Toggle control) { return control.switchRow(); }

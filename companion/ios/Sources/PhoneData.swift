@@ -44,6 +44,11 @@ enum PhoneData {
         let changes: [Localized<String>]
     }
     private struct Changelog: Decodable { let releases: [Release] }
+    struct CreditSection: Decodable {
+        let title: Localized<String>
+        let items: [Localized<String>]
+    }
+    private struct Credits: Decodable { let sections: [CreditSection] }
     private struct PhoneContract: Decodable {
         struct Control: Decodable {
             let id: String
@@ -64,6 +69,7 @@ enum PhoneData {
     static let adhanCall = sacredText.adhanCall
     static let feedback: [String: URL] = load("feedback")
     static let changelog = load("changelog", as: Changelog.self).releases
+    static let credits = load("credits", as: Credits.self).sections
     private static let contract: PhoneContract = load("phone-ui-contract")
     static let defaultCity = cities.first(where: { $0.id == contract.defaultCity })!
     static let defaultFajrVoice = contract.defaultFajrVoice
@@ -136,6 +142,7 @@ struct PhonePreferences: Codable, Equatable {
     }
 
     var city: City { PhoneData.cities.first { $0.id == cityID } ?? PhoneData.defaultCity }
+    var effectiveMethod: String { PrayerRules.shared.effectiveMethod(saved: method, cityMethod: city.method) }
     var coordinates: Coordinates { custom ?? Coordinates(latitude: city.lat, longitude: city.lng) }
     var zone: TimeZone { TimeZone(identifier: zoneID) ?? .autoupdatingCurrent }
     var arabic: Bool {
@@ -161,7 +168,7 @@ struct PhonePreferences: Codable, Equatable {
         var next = self
         next.cityID = city.id
         next.custom = nil
-        next.method = city.method
+        next.method = PrayerRules.shared.methodAfterCitySelection(saved: method, cityMethod: city.method)
         next.hanafi = city.hanafi
         next.locationConfirmed = false
         next.automaticLocation = false
@@ -176,7 +183,7 @@ struct PhonePreferences: Codable, Equatable {
         next.custom = point
         next.zoneID = ""
         if !locationConfirmed {
-            next.method = nearest.method
+            next.method = PrayerRules.shared.methodAfterCitySelection(saved: method, cityMethod: nearest.method)
             next.hanafi = nearest.hanafi
         }
         next.locationConfirmed = confirmed
