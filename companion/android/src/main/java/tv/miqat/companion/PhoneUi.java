@@ -17,6 +17,7 @@ import org.json.*;
 
 import tv.miqat.companion.about.AboutMiqat;
 import tv.miqat.companion.about.AboutUpdates;
+import tv.miqat.companion.about.AboutText;
 import tv.miqat.companion.about.ReleaseNotes;
 import tv.miqat.companion.core.CompanionContract;
 import tv.miqat.companion.core.SettingSpec;
@@ -269,12 +270,9 @@ final class PhoneUi {
         }
         if (a.section.equals("calculation")) locationUi.locationEditor();
         if (a.section.equals("appearance")) appearance.editor(a.body, false);
-        for (JSONObject c : data.controls.values())
-            if (c.getString("section").equals(a.section)
-                    && !c.getString("id").startsWith("appearance.")
-                    && !c.getString("id").equals("prayer.travel-refresh")
-                    && !c.getString("id").equals("prayer.zone")
-                    && !c.getString("id").equals("prayer.background-location")) control(c);
+        org.json.JSONArray rows = data.source.getJSONObject("contract").getJSONObject("settingsRows").optJSONArray(a.section);
+        if (rows != null)
+            for (int i = 0; i < rows.length(); i++) control(data.controls.get(rows.getString(i)));
         if (a.section.equals("calculation")) {
             locationUi.advancedRow();
             locationUi.confirmLocation();
@@ -302,11 +300,11 @@ final class PhoneUi {
         }
         String changelog = a.t(data.actionLabel(PhoneControls.id("about.changelog", Widget.BUTTON)));
         a.views.button(a.body, changelog, () -> updateDialog = ReleaseNotes.show(
-                a.views.dialog(), a.ar, changelog, ReleaseNotes.changelog(a, a.ar), a.t("back")))
+                a.views.dialog(), a.ar, changelog, AboutText.changelog(a, a.ar), a.t("back")))
                 .setTag("phone.about.changelog");
         String credits = a.t(data.actionLabel(PhoneControls.id("about.credits", Widget.BUTTON)));
         a.views.button(a.body, credits, () -> updateDialog = ReleaseNotes.show(
-                a.views.dialog(), a.ar, credits, a.t("aboutCreditsText"), a.t("back")))
+                a.views.dialog(), a.ar, credits, AboutText.credits(a, a.ar), a.t("back")))
                 .setTag("phone.about.credits");
         a.views.button(a.body, a.t(data.actionLabel("about.github")),
                 () -> openAboutLink(AboutMiqat.FEEDBACK_URL)).setTag("phone.about.github");
