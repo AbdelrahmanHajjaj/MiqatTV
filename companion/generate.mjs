@@ -153,6 +153,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
       // The phone exposes the two independently persisted positions as separate editors.
       if(c.id==='appearance.position')options=options.filter(x=>!['top','bottom'].includes(x.value));
       let def = defaults[c.id];
+      if (platform === 'android' && c.id === 'reminders.enabled') def = 'true';
       if (platform === 'lg' && c.id === 'appearance.background') def = read('shared/design/appearance.json').defaultBackground;
       if (platform === 'lg' && c.id === 'display.language') def = 'ar';
       if (platform === 'android' && c.id === 'reminders.volume') def = String(c.bounds[1]);
