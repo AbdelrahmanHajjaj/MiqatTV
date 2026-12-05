@@ -32,7 +32,7 @@
   var appearanceKeys = A.appearanceKeys;
   var overlay = document.getElementById('overlay');
   var sections = ['prayer', 'reminders', 'radio', 'display', 'appearance', 'device', 'tests'];
-  var aboutScroll = 0;
+  var aboutScroll = 0, aboutText = 'changelog';
   var firstSettingsRow = '[class~=settings-rows] button:not(:disabled):not([tabindex="-1"])';
   function sectionName(id) { return {
     prayer: t('الصلاة والقبلة', 'Prayer & Qibla'), reminders: t('الأذان والتنبيهات', 'Adhan & reminders'),
@@ -611,6 +611,8 @@
         html = pairingControls ? pairingControlsMarkup() : pairingMarkup();
       } else if (view === 'about') {
         html = aboutMarkup();
+      } else if (view === 'about-text') {
+        html = aboutTextMarkup();
       } else if (view === 'prayer-day') {
         dayViewMinute = Math.floor(+now / 60000);
         var today = schedule(now), daySelection = A.select(today, now), h = A.hijri(now, prefs), bearing = A.qibla(prefs);
@@ -797,7 +799,18 @@
       ' <strong dir="ltr" class="about-version">' + escape(D.appVersion) + '</strong></p><p>' + escape(s('aboutDeveloper')) +
       '</p><p>' + escape(s('aboutSadaqah')) + '</p><button type="button" disabled>' + escape(s('aboutEmail')) +
       '</button></div><div class="about-feedback"><p>' + escape(s('aboutGithub')) +
-      '</p><div class="about-qr" role="img" aria-label="' + escape(s('aboutGithub')) + '">' + qr + '</div></div></div></section>';
+      '</p><div class="about-qr" role="img" aria-label="' + escape(s('aboutGithub')) + '">' + qr + '</div></div></div><div class="actions about-actions">' +
+      button('about-changelog', escape(s('aboutChangelog')), '', '', '', uiContract.bind('about.changelog', 'action')) +
+      button('about-credits', escape(s('aboutCredits')), '', '', '', uiContract.bind('about.credits', 'action')) + '</div></section>';
+  }
+  function aboutTextMarkup() {
+    function list(lines) { return '<ul>' + lines.map(function (line) { return '<li>' + escape(line) + '</li>'; }).join('') + '</ul>'; }
+    var body = aboutText === 'credits' ? list(D.credits[prefs.lang]) : D.changelog.map(function (release) {
+      return '<h2>' + escape(release.title[prefs.lang].replace(/[\u2066\u2069]/g, '')) + '</h2>' +
+        list(release.changes.map(function (change) { return change[prefs.lang]; }));
+    }).join('');
+    return '<section class="page about-text-page">' + header(s(aboutText === 'credits' ? 'aboutCredits' : 'aboutChangelog'), 'about-text-back') +
+      '<div class="about-text">' + body + '</div></section>';
   }
   function closeAbout() {
     show('settings', 'about');
@@ -1204,6 +1217,8 @@
       show('about', 'about-back'); return;
     }
     if (action === 'about-back') { closeAbout(); return; }
+    if (action === 'about-changelog' || action === 'about-credits') { aboutText = action.slice(6); show('about-text', 'about-text-back'); return; }
+    if (action === 'about-text-back') { show('about', 'about-' + aboutText); return; }
     if (action === 'pairing-retry') { stopCompanion(); startCompanion(); render('pairing-back'); return; }
     if (['pairing-open', 'pairing-cancel', 'pairing-approve', 'pairing-reject', 'pairing-revoke'].indexOf(action) >= 0) { pairingAction(action.slice(8), value); return; }
     if (action === 'reload-settings') {
@@ -1411,6 +1426,11 @@
   }, true);
   function move(key) {
     var current = document.activeElement;
+    if (view === 'about-text' && (key === 38 || key === 40)) {
+      var text = screen.querySelector('.about-text');
+      text.scrollTop += (key === 40 ? 1 : -1) * Math.round(text.clientHeight * 0.6);
+      return;
+    }
     if (view === 'pairing' && (key === 38 || key === 40)) {
       var column = Array.prototype.filter.call(screen.querySelectorAll('[data-action=pairing-back], .pairing-controls button'), function (button) {
         return !button.disabled && button.getAttribute('tabindex') !== '-1';
@@ -1492,6 +1512,7 @@
       else if (view === 'online-prayer') { show('settings', 'online-prayer'); }
       else if (view === 'pairing') { show('settings', 'companion'); }
       else if (view === 'about') { closeAbout(); }
+      else if (view === 'about-text') { activate('about-text-back'); }
       else {
         var backView = ['settings', 'inputs', 'prayer-day', 'radio', 'apps'].indexOf(view) >= 0 ? 'home' : view === 'input' ? 'bar' : 'input';
         if (backView === 'input' && media) { radioBeforeCall = false; stopAudio('stopped', true); } else { show(backView); }

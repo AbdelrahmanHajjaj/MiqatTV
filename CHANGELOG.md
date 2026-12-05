@@ -4,6 +4,7 @@
 ## Unreleased
 
 - Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
+- LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.
 
 ## v0.7.21
 

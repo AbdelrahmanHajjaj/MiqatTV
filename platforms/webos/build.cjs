@@ -47,6 +47,8 @@ write(path.join(out, 'app/pairing-qr.js'), read('companion/qr.js'));
   const data = {
     appVersion,
     feedbackUrl: json('shared/data/feedback.json').github,
+    changelog: json('companion/android-shared/src/main/assets/changelog.json').releases,
+    credits: Object.fromEntries(['ar', 'en'].map(language => [language, json('shared/data/strings.json').aboutCreditsText[language].split('\n').map(line => line.replace(/^• /, ''))])),
     qrStyle: json('shared/design/assets/qr-style.json'),
     qrMark: 'data:image/png;base64,' + fs.readFileSync(path.join(root, 'shared/design/assets/qr-mark.png')).toString('base64'),
     companionCommands: JSON.parse(read('companion/protocol/lan.json')).commands,

@@ -266,6 +266,31 @@ const server = http.createServer((req, res) => {
         return qr.width > 240 && qr.bottom <= page.bottom && qr.left >= page.left && qr.right <= page.right;
       }), 'the full feedback QR is visible');
       if (capture && uiScale === 150) await page.screenshot({path:path.join(shots,'about-'+lang+'.png')});
+      for (const [action, heading] of [['about-changelog', lang === 'ar' ? 'سجل التغييرات' : 'Changelog'], ['about-credits', lang === 'ar' ? 'شكر وتقدير' : 'Credits']]) {
+        const opener = page.locator(`[data-action=${action}]`);
+        assert.ok(await opener.evaluate(el => { const box = el.getBoundingClientRect(), frame = el.closest('.about-page').getBoundingClientRect(); return box.bottom <= frame.bottom && box.top >= frame.top; }), `${lang} ${uiScale}% About shows ${action}`);
+        const step = action === 'about-changelog' ? 'ArrowDown' : lang === 'ar' ? 'ArrowLeft' : 'ArrowRight';
+        for (let i = 0; i < 6 && await page.locator(':focus').getAttribute('data-action') !== action; i++) await page.keyboard.press(step);
+        assert.equal(await page.locator(':focus').getAttribute('data-action'), action, `${lang} ${uiScale}% the remote reaches ${action}`);
+        await page.keyboard.press('Enter');
+        assert.equal(await page.locator('.subtitle').textContent(), heading);
+        assert.equal(await page.locator(':focus').getAttribute('data-action'), 'about-text-back');
+        const text = page.locator('.about-text');
+        if (action === 'about-changelog') {
+          assert.match(await text.innerText(), lang === 'ar' ? /ميقات 0\.7\.4/ : /Miqat 0\.7\.4/, 'the changelog lists the oldest bundled release');
+          assert.ok(await text.evaluate(el => el.scrollHeight > el.clientHeight), 'the changelog is taller than the page');
+          for (let i = 0; i < 200 && await text.evaluate(el => el.scrollTop + el.clientHeight < el.scrollHeight - 1); i++) await page.keyboard.press('ArrowDown');
+          assert.ok(await text.evaluate(el => el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1), 'Down reaches the end of the changelog');
+          await page.keyboard.press('ArrowUp');
+          assert.ok(await text.evaluate(el => el.scrollTop + el.clientHeight < el.scrollHeight - 1), 'Up scrolls back');
+        } else {
+          assert.match(await text.innerText(), /Batoul Apps/, 'credits name the prayer-time library');
+          assert.ok(await text.locator('li').evaluateAll(items => items.length >= 5 && items.every(el => !/^•|\n/.test(el.textContent))), 'credits keep one line per item');
+        }
+        if (capture && uiScale === 150) await page.screenshot({path:path.join(shots,action+'-'+lang+'.png')});
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator(':focus').getAttribute('data-action'), action, 'Back returns to the opener');
+      }
       await page.keyboard.press('Escape');
       assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'device.about');
       assert.equal(await page.locator('.settings-rows').evaluate(el => el.scrollTop), beforeAbout);
@@ -704,6 +729,12 @@ const server = http.createServer((req, res) => {
       await page.keyboard.press('Escape');
       await page.waitForSelector('.settings-page');
       assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'prayer.today', 'Back restores the originating setting');
+      await page.locator('[data-action=section][data-value=device]').click();
+      await page.locator('[data-ui="device.about"]').click();
+      for (const control of await page.locator('.about-actions button').evaluateAll(items => items.map(el => ({id: el.getAttribute('data-ui'), kind: el.getAttribute('data-ui-kind')})))) {
+        assert.equal(control.kind, 'action'); seen.add(control.id);
+      }
+      await page.keyboard.press('Escape');
       await page.locator('[data-action=section][data-value=tests]').click();
       await page.locator('[data-action=test-adhan]').click();
       const quietInput = page.locator('[data-action=quiet-input]');

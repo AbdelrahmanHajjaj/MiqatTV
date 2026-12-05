@@ -59,7 +59,7 @@ export function renderChangelog(changelog) {
 export function appChangelog(changelog) {
   validateChangelog(changelog);
   const title = version => Object.fromEntries(['ar', 'en'].map(language =>
-    [language, changelog.title[language].replace('{version}', '⁦' + version + '⁩')]));
+    [language, changelog.title[language].replace('{version}', '\u2066' + version + '\u2069')]));
   return JSON.stringify({releases: changelog.releases.filter(release => release.changes.length)
     .map(release => ({title: title(release.version), changes: release.changes}))}, null, 1) + '\n';
 }

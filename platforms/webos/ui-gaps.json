@@ -5,16 +5,6 @@
     "reason": "LG updates are checked and installed through Miqat Phone TV setup."
   },
   {
-    "id": "about.changelog",
-    "state": "unimplemented",
-    "reason": "The LG About page has no changelog viewer yet."
-  },
-  {
-    "id": "about.credits",
-    "state": "unimplemented",
-    "reason": "The LG About page has no credits viewer."
-  },
-  {
     "id": "prayer.facing",
     "state": "unimplemented",
     "reason": "Qibla shows true north; manual screen-facing calibration is not ported."
