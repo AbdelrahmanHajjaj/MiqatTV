@@ -5,6 +5,9 @@ import android.app.Instrumentation;
 import android.content.res.TypedArray;
 import android.graphics.Matrix;
 import android.graphics.Rect;
+import android.graphics.Typeface;
+import android.text.Spanned;
+import android.text.style.StyleSpan;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewTreeObserver;
@@ -12,11 +15,46 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.animation.Animation;
 import android.view.animation.AnimationUtils;
 import android.view.animation.Transformation;
+import android.widget.TextView;
+import java.lang.reflect.Field;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /** Checks real sheet layout and its configured entrance transform. */
 final class PhoneDialogCheck {
+    static void aboutPages(Instrumentation test, MainActivity a, boolean capture) throws Exception {
+        Field active = PhoneUi.class.getDeclaredField("updateDialog");
+        active.setAccessible(true);
+        for (String page : new String[] {"changelog", "credits"}) {
+            LiveUiCheck.click(test, a, "phone.about." + page);
+            AlertDialog dialog = (AlertDialog) active.get(a.phoneUi);
+            try {
+                PhoneUiCheck.on(test, () -> {
+                    PhoneUiCheck.check(dialog != null && dialog.isShowing(), "About must open " + page);
+                    TextView message = dialog.findViewById(android.R.id.message);
+                    int direction = a.ar ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR;
+                    PhoneUiCheck.check(message.getTextDirection() == direction, "About text follows the selected language");
+                    Spanned text = (Spanned) message.getText();
+                    String contents = text.toString();
+                    boolean credits = page.equals("credits");
+                    String heading = credits ? a.ar ? "الخطوط" : "Fonts" : contents.split("\n", 2)[0];
+                    String firstItem = credits ? a.ar ? "Amiri من خالد حسني" : "Amiri by Khaled Hosny" : "";
+                    int start = contents.indexOf(heading + "\n• " + firstItem);
+                    PhoneUiCheck.check(start >= 0 && (credits || heading.startsWith(a.ar ? "ميقات " : "Miqat ")),
+                            "About must show the localized " + page + " heading followed by its items");
+                    int end = start + heading.length();
+                    PhoneUiCheck.check(java.util.Arrays.stream(text.getSpans(start, end, StyleSpan.class))
+                            .anyMatch(span -> span.getStyle() == Typeface.BOLD && text.getSpanStart(span) == start
+                                    && text.getSpanEnd(span) == end), "About must show a bold " + page + " heading");
+                });
+                PhoneUiCheck.capture(test, a, (a.ar ? "ar" : "en") + "-phone-" + page, capture);
+            } finally {
+                LiveUiCheck.key(test, KeyEvent.KEYCODE_BACK);
+                LiveUiCheck.untilUi(test, a::hasWindowFocus);
+            }
+        }
+    }
+
     static void updatePopup(Instrumentation test, MainActivity a, boolean capture) throws Exception {
         LiveUiCheck.click(test, a, "phone.about.check-updates");
         try {

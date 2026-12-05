@@ -397,6 +397,9 @@ extension SharedPhoneUiContract {
         HiddenPhoneUiBinding(id: "apps.uninstall", state: "os-unsupported",
                              reason: "The television owns its launcher grid, favourite tiles and installed TV apps.")
     }
+    static var offsets: [(prayer: Int, control: PhoneNumberBinding)] {
+        [(0, bindOffsetsFajr()), (1, bindOffsetsSunrise()), (2, bindOffsetsDhuhr()), (3, bindOffsetsAsr()), (4, bindOffsetsMaghrib()), (5, bindOffsetsIsha())]
+    }
 }
 
 enum SharedPhoneUiDefinition {
