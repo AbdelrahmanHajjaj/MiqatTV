@@ -42,7 +42,7 @@ final class PhoneCustomCheck {
                     "Fresh phone settings must default to a 12-hour clock");
             Calendar noon = new GregorianCalendar(current.zone());
             noon.clear(); noon.set(2026, 10, 21, 12, 5);
-            PhoneUiCheck.check(PhoneTime.formatter(current, Locale.US).format(noon.getTime())
+            PhoneUiCheck.check(PhoneTime.formatter(c, current, Locale.US).format(noon.getTime())
                             .equals("12:05 PM"), "Default clock must include its day period");
             current.changed(Collections.singletonMap("display.clock", "24")).save(c);
             PhoneUiCheck.check(PhoneStore.read(c).value("display.clock").equals("24"),

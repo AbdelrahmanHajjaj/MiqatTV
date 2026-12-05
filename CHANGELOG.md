@@ -7,6 +7,7 @@
 - LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.
 - Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.
 - iPhone About adds Changelog and Credits pages.
+- Choose System under Clock to follow your Android phone or iPhone’s 12- or 24-hour time setting.
 
 ## v0.7.21
 
