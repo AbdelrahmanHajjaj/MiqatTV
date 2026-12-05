@@ -1142,6 +1142,10 @@
       if (callback) { callback(); }
     });
   }
+  function stopForInput() {
+    radioBeforeCall = false; returnContext = null; media.viewRestored = false;
+    stopAudio('stopped', true);
+  }
   function stopAudio(reason, restore, detail) {
     if (!media) { if (restore) { finishOverlay(); } return; }
     mediaReport(reason || 'stopped', detail);
@@ -1179,8 +1183,10 @@
     function active() { return media && media.serial === serial; }
     function failed(detail) {
       if (!active()) { return; }
+      var staysOnPage = item.viewRestored && !returnContext && view !== 'input';
       stopAudio('error', true, detail);
-      notify(t('تعذر تشغيل الصوت. تمت العودة للمدخل.', 'Audio could not play. Returning to input.'), detail);
+      notify(staysOnPage ? t('تعذر تشغيل الصوت.', 'Audio could not play.')
+        : t('تعذر تشغيل الصوت. تمت العودة للمدخل.', 'Audio could not play. Returning to input.'), detail);
     }
     function startPlayback() {
       clearTimeout(mediaTimer); clearTimeout(audioTimer);
@@ -1370,7 +1376,7 @@
       screen.querySelector('.voice-list').scrollTop = scroll; return;
     }
     if (['input', 'home', 'settings', 'inputs', 'bar', 'prayer-day', 'radio', 'apps'].indexOf(action) >= 0) {
-      if (action === 'input' && media) { radioBeforeCall = false; stopAudio('stopped', true); return; }
+      if (action === 'input' && media) { stopForInput(); return; }
       if (action === 'input' && !input) { show('inputs'); discover(false); return; }
       if (action === 'settings' && view !== 'picker' && view !== 'settings') { settingsParent = view === 'apps' ? 'apps' : 'home'; }
       if (action === 'prayer-day') { dayParent = view === 'apps' || view === 'settings' ? view : 'home'; }
@@ -1710,7 +1716,7 @@
       else if (view === 'about-text') { activate('about-text-back'); }
       else {
         var backView = ['settings', 'inputs', 'prayer-day', 'radio', 'apps'].indexOf(view) >= 0 ? 'home' : view === 'input' ? 'bar' : 'input';
-        if (backView === 'input' && media) { radioBeforeCall = false; stopAudio('stopped', true); } else { show(backView); }
+        if (backView === 'input' && media) { stopForInput(); } else { show(backView); }
       }
     }
     else if (view === 'input') { show('bar'); }
