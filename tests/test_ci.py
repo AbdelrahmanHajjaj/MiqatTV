@@ -81,6 +81,7 @@ class CiChecks(unittest.TestCase):
             (["docs/CLEANYOURTV-LICENSE.txt"], set(JOBS)),
             (["docs/THIRD-PARTY.md"], set(JOBS)),
             (["docs/UI-GAPS.md"], set(JOBS)),
+            (["CHANGELOG.md"], set(JOBS)),
             (["platforms/webos/ui-gaps.json"], set(JOBS)),
             (["site/new.ts", "platforms/webos/new.js"], {"preview", "webos"}),
             (["site/old.ts", "shared/data/new.json"], set(JOBS)),

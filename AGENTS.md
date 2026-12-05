@@ -41,7 +41,8 @@ from one set of shared rules, data and design sources.
   signing failure ([Releasing](docs/RELEASING.md)). Ship the MIT and third-party notices.
 - Product copy is short: labels, useful status and required actions. Website copy follows
   [site/README.md](site/README.md).
-- Update `CHANGELOG.md` for user-visible changes; the apps bundle it.
+- Add user-visible changes in English and Arabic to `unreleased` in `shared/data/changelog.json`;
+  `CHANGELOG.md` and the after-update notes are generated from it.
 - Audible, remote, power and physical-TV checks need a human watcher and a target the owner
   selected. See [Testing](docs/TESTING.md).
 

@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderText, validateSacredText } from './strings.mjs';
+import { releaseNotes, renderChangelog } from './changelog.mjs';
 import { validateIcons, validatePrayerIcons, validateAppearance } from './design.mjs';
 import { resolvePhoneUi, validateUiContract, validateUiGaps, validateUiChoiceGaps, renderUiCatalog, renderUiGaps } from './ui-contract.mjs';
 
@@ -135,7 +136,12 @@ function generate() {
   const themes = JSON.parse(read('shared/design/themes.json'));
   const prayerIcons = JSON.parse(read('shared/design/prayer-icons.json'));
   const appearance = JSON.parse(read('shared/design/appearance.json'));
-  const strings = JSON.parse(read('shared/data/strings.json'));
+  const changelog = JSON.parse(read('shared/data/changelog.json'));
+  const notes = releaseNotes(changelog);
+  const stringsText = read('shared/data/strings.json').replace(/\n  "aboutReleaseNotes": \{\n    "ar": .*,\n    "en": .*\n  \},\n/,
+    () => '\n  "aboutReleaseNotes": {\n    "ar": ' + JSON.stringify(notes.ar) + ',\n    "en": ' + JSON.stringify(notes.en) + '\n  },\n');
+  const strings = JSON.parse(stringsText);
+  if (strings.aboutReleaseNotes.ar !== notes.ar || strings.aboutReleaseNotes.en !== notes.en) throw new Error('Release notes entry is not in the expected layout');
   const ui = JSON.parse(read('shared/data/ui-contract.json'));
   validateUiContract(ui, strings);
   const profiles = [
@@ -218,7 +224,9 @@ function generate() {
     [referencePath, referenceMethods],
     ['docs/UI-GAPS.md', renderUiGaps(profiles)],
     ...vectors,
-    ['platforms/android-tv/src/main/java/tv/miqat/home/Text.java', renderText(JSON.parse(read('shared/data/strings.json')), read('platforms/android-tv/src/main/templates/Text.java.template'), JSON.parse(read('shared/data/format-text.json')))],
+    ['CHANGELOG.md', renderChangelog(changelog)],
+    ['shared/data/strings.json', stringsText],
+    ['platforms/android-tv/src/main/java/tv/miqat/home/Text.java', renderText(strings, read('platforms/android-tv/src/main/templates/Text.java.template'), JSON.parse(read('shared/data/format-text.json')))],
   ]) {
     if (args[0] === '--check') {
       if (read(destination) !== output) throw new Error(destination + ' is stale; run node tools/catalogs.mjs');

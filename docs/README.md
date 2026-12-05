@@ -14,4 +14,4 @@
 - [UI contract](UI-CONTRACT.md), [platform gaps](UI-GAPS.md), [TV pairing protocol](COMPANION-LAN.md)
 - [Android TV shell](ANDROID-TV.md), [Android device integration](ANDROID-INTEGRATION.md), [iPhone](../companion/ios/README.md), [website source](../site/README.md)
 - [CI](CI.md), [releases](RELEASING.md), [repository](REPOSITORY.md)
-- [Third-party licences](THIRD-PARTY.md), [changelog](../CHANGELOG.md)
+- [Third-party licences](THIRD-PARTY.md), [changelog](../CHANGELOG.md) and its [archive](CHANGELOG-ARCHIVE.md)
