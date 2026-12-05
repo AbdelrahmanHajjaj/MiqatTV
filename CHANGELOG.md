@@ -15,6 +15,7 @@
 - On Android phones, turn on Reduce motion in Appearance & display to limit animations in Miqat.
 - Check for a newer stable version from About on LG. Install updates through Miqat Phone.
 - Device health in Settings shows whether your prayer location is confirmed, plus alert status and notification permissions.
+- On Android TV, choose City default under Calculation method to follow the recommendation for your selected city.
 
 ## v0.7.21
 

@@ -24,7 +24,9 @@
     {"en": "Check for a newer stable version from About on LG. Install updates through Miqat Phone.",
      "ar": "تحقّق من توفر إصدار مستقر أحدث من «عن ميقات» على تلفاز LG، وثبّت التحديثات من تطبيق ميقات للهاتف."},
     {"en": "Device health in Settings shows whether your prayer location is confirmed, plus alert status and notification permissions.",
-     "ar": "تعرض «حالة الجهاز» في الإعدادات ما إذا كان موقع الصلاة مؤكّدًا، بالإضافة إلى حالة التنبيهات وأذونات الإشعارات."}
+     "ar": "تعرض «حالة الجهاز» في الإعدادات ما إذا كان موقع الصلاة مؤكّدًا، بالإضافة إلى حالة التنبيهات وأذونات الإشعارات."},
+    {"en": "On Android TV, choose City default under Calculation method to follow the recommendation for your selected city.",
+     "ar": "على تلفاز أندرويد، اختر «حسب المدينة» ضمن «طريقة الحساب» لاستخدام الطريقة الموصى بها للمدينة المحددة."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},
