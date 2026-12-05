@@ -1075,7 +1075,8 @@
     dismissOverlay();
     var restoreSerial = audioSerial, external = returnContext && returnContext.external;
     var keepView = returnContext && returnContext.view !== 'input';
-    if (restore && !external && !(document.hidden || document.webkitHidden)) { restoreContext(); }
+    var keepCurrentView = !returnContext && old.keepViewOnEnd && (reason === 'ended' || reason === 'error');
+    if (restore && !external && !keepCurrentView && !(document.hidden || document.webkitHidden)) { restoreContext(); }
     refreshRadioPlayback();
     releaseAudioVolume(old, function () {
       if (restoreSerial !== audioSerial || media || !restore || document.hidden || document.webkitHidden) { return; }
@@ -1083,11 +1084,11 @@
       mediaTimer = setTimeout(function () {
         if (restoreSerial !== audioSerial || media) { return; }
         if (radioBeforeCall && prefs.radioResume) { radioBeforeCall = false; startRadio(keepView); }
-        else { radioBeforeCall = false; play(input); }
+        else { radioBeforeCall = false; if (input || !keepCurrentView) { play(input); } }
       }, 450);
     });
   }
-  function startAudio(kind, url, seconds) {
+  function startAudio(kind, url, seconds, keepViewOnEnd) {
     if (media) { stopAudio('stopped', false); }
     var adhanInput = kind === 'adhan' && input && /^HDMI_[1-4]$/.test(input.id) ? input : null;
     // Legacy TVs ignore element mute and may change master volume during preparation.
@@ -1095,7 +1096,7 @@
     var audio = document.createElement('audio'), serial = ++audioSerial, decoderReadyAt = Date.now() + 450;
     audio.setAttribute('preload', 'none'); audio.volume = prefs.volume / 100;
     var id = instance + '-' + (++volumeSerial);
-    var item = {kind: kind, audio: audio, serial: serial, started: false, volumeId: id};
+    var item = {kind: kind, audio: audio, serial: serial, started: false, volumeId: id, keepViewOnEnd: keepViewOnEnd};
     media = item;
     refreshRadioPlayback();
     companionUiState();
@@ -1103,8 +1104,10 @@
     function active() { return media && media.serial === serial; }
     function failed(detail) {
       if (!active()) { return; }
+      var staysOnPage = item.keepViewOnEnd && !returnContext;
       stopAudio('error', true, detail);
-      notify(t('تعذر تشغيل الصوت. تمت العودة للمدخل.', 'Audio could not play. Returning to input.'), detail);
+      notify(staysOnPage ? t('تعذر تشغيل الصوت.', 'Audio could not play.')
+        : t('تعذر تشغيل الصوت. تمت العودة للمدخل.', 'Audio could not play. Returning to input.'), detail);
     }
     function startPlayback() {
       clearTimeout(mediaTimer); clearTimeout(audioTimer);
@@ -1166,7 +1169,7 @@
     startPlayback();
   }
   function startRadio(keepView) {
-    radioBeforeCall = false; dismissOverlay(); startAudio('radio', A.station(prefs.station).url, 0); if (!keepView) { show('radio'); }
+    radioBeforeCall = false; dismissOverlay(); startAudio('radio', A.station(prefs.station).url, 0, keepView); if (!keepView) { show('radio'); }
   }
   function radioPlaying() { return !!media && media.kind === 'radio'; }
   function refreshRadioPlayback() {
