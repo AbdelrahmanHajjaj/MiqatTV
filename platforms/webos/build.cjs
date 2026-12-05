@@ -99,11 +99,13 @@ data.homeHeader = {clockShare: tokens.layout.home['header-clock-share'].$value, 
 data.palettes = {};
 data.surfaces = {};
 data.presetBackgrounds = {};
+data.presetLighting = {};
 for (const theme of data.themes) {
   const preset = theme === 'mihrab' ? {background: json('shared/design/appearance.json').defaultBackground} : json('shared/design/assets/themes/' + theme + '.json');
   const colors = preset.colors || {};
   const appearance = json('shared/design/appearance.json');
   data.presetBackgrounds[theme] = [...appearance.patterns, ...appearance.scenes].includes(preset.background) ? preset.background : 'plain';
+  data.presetLighting[theme] = preset.lighting ?? 35;
   data.palettes[theme] = {};
   for (const key of json('shared/design/appearance.json').colors) {
     data.palettes[theme][key] = colors[key] || tokens.color[key].$value;
@@ -166,7 +168,7 @@ for (const theme of data.themes) {
     return value.$value;
   });
   const c = data.palettes[theme];
-  const patternOpacity = (Math.round(255 * tokens.background['pattern-opacity'].$value) + Math.floor((preset.lighting ?? 35) / 6)) / 255;
+  const patternOpacity = (Math.round(255 * tokens.background['pattern-opacity'].$value) + Math.floor(data.presetLighting[theme] / 6)) / 255;
   const scenes = data.scenes.map(id => '[data-pattern=' + id + '] .home { background-image:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),url("backgrounds/' + id + '.jpg");background-size:1920px 1080px; }').join('\n');
   const patterns = data.patterns.map(name => {
     const filename = theme + '-' + name + '.svg';

@@ -211,11 +211,71 @@ const server = http.createServer((req, res) => {
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
     const smoke = process.argv.includes('--smoke');
-    const scales = smoke ? [110] : [110,80,90,100,120,130,140,150];
+    const appearanceControlsOnly = process.argv.includes('--appearance-controls');
+    const scales = appearanceControlsOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
+    async function checkAppearanceControls(lang) {
+      const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs);
+      const display = () => page.locator('.settings-nav [data-value=appearance]').click();
+      const row = name => page.locator('[data-ui="appearance.' + name + '"]');
+      const goHome = () => page.locator('[data-action=settings-back]').click();
+      const settings = () => page.locator('.home-quick [data-action=settings]').click();
+      const sheet = () => page.locator('#theme-style').getAttribute('href');
+      const pattern = () => page.locator('#stage').getAttribute('data-pattern');
+      const end = lang === 'ar' ? 'ArrowLeft' : 'ArrowRight';
+      const start = lang === 'ar' ? 'ArrowRight' : 'ArrowLeft';
+      const theme = await sheet(), background = await pattern(), initial = await stored();
+      await page.evaluate(() => {
+        const now = Date.now.bind(Date);
+        window.appearanceTimeOffset = 0;
+        Date.now = () => now() + window.appearanceTimeOffset;
+      });
+      await display();
+      assert.equal(initial.lighting, -1);
+      const previewLight = page.locator('.appearance-preview svg > rect').first();
+      assert.equal(await previewLight.getAttribute('fill-opacity'), '0');
+      await fits('[data-ui="appearance.lighting"], [data-ui="appearance.cycle"]');
+      await row('lighting').focus(); await page.keyboard.press(end);
+      assert.equal((await stored()).lighting, 36);
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'appearance.lighting');
+      assert.ok(Number(await previewLight.getAttribute('fill-opacity')) > 0);
+      assert.deepEqual(JSON.parse(await row('cycle').getAttribute('data-ui-values')), ['0','15','30']);
+      await row('cycle').focus(); await page.keyboard.press(end);
+      assert.equal((await stored()).appearanceCycle, 15);
+      await page.keyboard.press(end); await page.keyboard.press(end);
+      assert.equal((await stored()).appearanceCycle, 30);
+      await page.keyboard.press(start);
+      assert.equal((await stored()).appearanceCycle, 15);
+      if(capture) await page.screenshot({path:path.join(shots,'browser-appearance-lighting-' + lang + '-' + initial.uiScale + '.png')});
+      await goHome();
+      const ambient = page.locator('.home-ambient');
+      assert.ok(await ambient.evaluate(el => Number(getComputedStyle(el).opacity) > 0));
+      await settings(); await display();
+      const beforeDraft = await page.locator('.appearance-caption h2').textContent();
+      await page.locator('[data-ui="appearance.presets"]').focus(); await page.keyboard.press(end);
+      assert.notEqual(await page.locator('.appearance-caption h2').textContent(), beforeDraft);
+      await page.evaluate(() => { window.appearanceTimeOffset = 16 * 60000; });
+      await page.waitForTimeout(1100);
+      assert.equal(await sheet(), theme, 'a draft and its stylesheet stay unchanged when the deadline passes in Settings');
+      assert.equal((await stored()).theme, initial.theme);
+      await goHome();
+      await page.waitForFunction(previous => document.querySelector('#theme-style').getAttribute('href') !== previous, theme);
+      assert.notEqual(await pattern(), background);
+      assert.equal(await page.locator(':focus').getAttribute('data-action'), 'settings');
+      assert.equal((await stored()).theme, initial.theme);
+      assert.equal((await stored()).background, initial.background);
+      await settings(); await display();
+      assert.equal(await page.locator('.appearance-caption h2').textContent(), beforeDraft, 'leaving discarded the unapplied draft');
+      await row('cycle').focus(); await page.keyboard.press(start);
+      assert.equal((await stored()).appearanceCycle, 0);
+      await goHome();
+      assert.equal(await sheet(), theme);
+      assert.equal(await pattern(), background);
+    }
     for (const lang of ['ar', 'en']) for (const uiScale of scales) {
       await page.evaluate(({lang,uiScale}) => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs({lang,uiScale}),input:'HDMI_1'})), {lang,uiScale});
       await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
       await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
+      if (appearanceControlsOnly) { await checkAppearanceControls(lang); continue; }
       await page.locator('[data-action=section][data-value=prayer]').focus();
       await page.keyboard.press('ArrowDown');
       assert.equal(await page.locator('.settings-nav .selected').getAttribute('data-value'),'reminders','Down previews the focused sidebar section without OK');
@@ -313,6 +373,11 @@ const server = http.createServer((req, res) => {
     }
     await page.evaluate(original => original===null ? localStorage.removeItem('fixture') : localStorage.setItem('fixture', original), beforeSpacing);
     await page.reload(); await inputRestored();
+    if (appearanceControlsOnly) {
+      assert.deepEqual(errors, []);
+      console.log('PASS: Arabic and English LG ambient light and Home-only appearance rotation at 80%, 100% and 150%.');
+      return;
+    }
     console.log('PASS: Settings spacing, About version/QR/return focus and appearance bounds in both languages.');
     if(smoke) {
       assert.deepEqual(errors, []);

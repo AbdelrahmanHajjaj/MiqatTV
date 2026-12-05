@@ -43,16 +43,6 @@ var hidden = [
     "reason": "Home uses fixed shortcuts; configurable favourite rows are not ported."
   },
   {
-    "id": "appearance.lighting",
-    "state": "unimplemented",
-    "reason": "Ambient lighting is not ported."
-  },
-  {
-    "id": "appearance.cycle",
-    "state": "unimplemented",
-    "reason": "Automatic appearance cycling is not ported."
-  },
-  {
     "id": "appearance.focus-lighting",
     "state": "unimplemented",
     "reason": "App-derived focus lighting is not ported."
