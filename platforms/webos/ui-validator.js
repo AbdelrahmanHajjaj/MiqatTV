@@ -95,22 +95,6 @@ var hidden = [
 ];
 var missingChoices = [
   {
-    "id": "display.language",
-    "state": "unimplemented",
-    "values": [
-      "system"
-    ],
-    "reason": "The language control switches Arabic/English; TV-locale following is not implemented."
-  },
-  {
-    "id": "display.clock",
-    "state": "unimplemented",
-    "values": [
-      "system"
-    ],
-    "reason": "The clock editor offers 12/24-hour formats without TV-format following."
-  },
-  {
     "id": "appearance.theme",
     "state": "unimplemented",
     "values": [
