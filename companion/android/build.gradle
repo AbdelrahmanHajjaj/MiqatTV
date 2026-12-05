@@ -34,6 +34,7 @@ android {
     bundle { language { enableSplit = false } }
     packaging.resources.excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF']
     sourceSets.main {
+        java.srcDir layout.buildDirectory.dir('generated/shared-ui')
         java.srcDir generatedAdhan
         java.srcDir file('../../platforms/android-tv/src/main/java/com/batoulapps/adhan/data')
         java.srcDir file('../android-shared/src/main/java')
@@ -61,11 +62,12 @@ dependencies {
 }
 tasks.withType(JavaCompile).configureEach { dependsOn(unpackAdhan) }
 def generateCompanion = tasks.register('generateCompanion', Exec) {
-    inputs.files(file('../generate.mjs'), file('../icons.mjs'), file('../contract.json'), file('../strings.json'), file('../protocol/lan.json'), file('../../tools/ui-contract.mjs'))
+    inputs.files(file('../generate.mjs'), file('../icons.mjs'), file('../contract.json'), file('../strings.json'), file('../protocol/lan.json'), file('../../tools/ui-contract.mjs'), file('../../tools/ui-enforcement-android.mjs'))
     inputs.dir file('../../shared/data')
     inputs.dir file('../../shared/design')
     inputs.file file('../../shared/design/mihrab/tokens.json')
     inputs.files file('../../platforms/android-tv/src/androidTest/assets/ui-gaps.json'), file('../../platforms/android-tv/src/androidTest/assets/ui-choice-gaps.json'), file('../../platforms/webos/ui-gaps.json'), file('../../platforms/webos/ui-choice-gaps.json')
+    outputs.dir layout.buildDirectory.dir('generated/shared-ui')
     outputs.file layout.buildDirectory.file('generated/companion/catalog.json')
     outputs.file layout.buildDirectory.file('generated/companion/phone.json')
     outputs.dir layout.buildDirectory.dir('generated/companion-res')

@@ -196,17 +196,21 @@ struct RadioSettings: View {
             Section {
                 LabeledContent(station.title(preferences), value: station.place(preferences))
                 if let status = radio.status { Text(preferences.text(status)).foregroundStyle(.secondary) }
-                Button(preferences.text(PhoneData.actionLabels[radio.wantsPlay ? "radio.pause" : "radio.play"]!)) {
-                    if radio.wantsPlay { radio.pause() }
-                    else {
-                        audio.stop(previewOnly: true)
-                        radio.play(station: station, preferences: preferences)
+                Group {
+                    if radio.wantsPlay {
+                        Button(preferences.text("phone_pause")) { radio.pause() }
+                    } else {
+                        PhoneUi.bindRadioPlay().button(preferences) {
+                            audio.stop(previewOnly: true)
+                            radio.play(station: station, preferences: preferences)
+                        }
                     }
                 }
                 .disabled(audio.prayer != nil)
-                if radio.hasSession { Button(preferences.text(PhoneData.actionLabels["radio.stop"]!)) { radio.stop() } }
+                if radio.hasSession { PhoneUi.bindRadioStop().button(preferences) { radio.stop() } }
             }
-            Section(preferences.text(PhoneData.actionLabels["radio.station"]!)) {
+            let stationPicker = PhoneUi.bindRadioStation()
+            Section {
                 ForEach(RadioStation.catalog.filter(matches)) { option in
                     Button {
                         let playing = radio.wantsPlay
@@ -224,6 +228,8 @@ struct RadioSettings: View {
                         }
                     }
                 }
+            } header: {
+                stationPicker.identify(Text(stationPicker.title(preferences)))
             }
         }
         .navigationTitle(preferences.text("phone_radio"))

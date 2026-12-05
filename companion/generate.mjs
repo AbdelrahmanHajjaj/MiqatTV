@@ -2,6 +2,7 @@ import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {resolvePhoneUi, uiChoices, validateUiContract} from '../tools/ui-contract.mjs';
+import {renderAndroidBindings} from '../tools/ui-enforcement-android.mjs';
 import {vectorIcon} from './icons.mjs';
 import {validateStations} from '../tools/catalogs.mjs';
 
@@ -177,8 +178,16 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
   return {version:1,setupPlatforms:read('shared/data/tv-platforms.json'),commands,profiles,demoSystemLanguage:'ar',sections,colors,themeKeys:read('shared/design/appearance.json').colors,themeSurfaces:read('shared/design/appearance.json').surfaces,themes:themeData,appOptions,prayerNames:strings.prayerNames,text:phoneText(strings,controls), cities:cities.map(c=>({id:c.id,method:c.method,asr:c.hanafi?'hanafi':'shafi'}))};
 }
 
+function writeAndroidBindings(project, gaps) {
+  const directory = new URL(project + '/build/generated/shared-ui/tv/miqat/ui/', root);
+  mkdirSync(directory, {recursive: true});
+  for (const [name, source] of renderAndroidBindings(read('shared/data/ui-contract.json'), gaps))
+    writeFileSync(new URL(name, directory), source);
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if(process.argv[2]==='--android-tv') {
+    writeAndroidBindings('platforms/android-tv', read('platforms/android-tv/src/androidTest/assets/ui-gaps.json'));
     const output=new URL('platforms/android-tv/build/generated/companion/',root);mkdirSync(output,{recursive:true});
     writeFileSync(new URL('catalog.json',output),JSON.stringify(generate(['android'], {wireOnly:true})));process.exit(0);
   }
@@ -190,6 +199,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   mkdirSync(output,{recursive:true});
   writeFileSync(new URL('catalog.json',output),JSON.stringify(generate()));
   const phone=generatePhone();
+  const profile=read('shared/data/phone-ui-contract.json');
+  writeAndroidBindings('companion/android', [...profile.shared.filter(binding => binding.state), ...profile.androidGaps]);
   writeFileSync(new URL('phone.json',output),JSON.stringify(phone));
   const res = new URL('android/build/generated/companion-res/',import.meta.url);
   mkdirSync(new URL('drawable/',res),{recursive:true});

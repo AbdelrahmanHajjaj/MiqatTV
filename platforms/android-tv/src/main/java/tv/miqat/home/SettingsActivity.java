@@ -28,6 +28,7 @@ import java.util.Locale;
 import java.util.function.IntConsumer;
 
 import tv.miqat.core.UiContract;
+import tv.miqat.ui.AndroidUiBinding;
 import tv.miqat.core.UiControl;
 import tv.miqat.core.AppearanceCarousel;
 import tv.miqat.core.AppearanceDraft;
@@ -61,14 +62,17 @@ public class SettingsActivity extends Screen {
         String artworkKey;
         GradientDrawable carouselSelection;
 
-        Row(String id, int kind) {
-            this.kind = kind;
-            contract = UiContract.INSTANCE.control(id);
-            String semantic = contract.getKind();
-            boolean valid = kind == VALUE ? semantic.equals("choice") || semantic.equals("action") || semantic.equals("number") && UiContract.INSTANCE.numberEditor(id).equals("bearing")
-                : kind == SEG ? semantic.equals("choice")
-                : semantic.equals(kind == STEP ? "number" : kind == TOGGLE ? "toggle" : "choice");
-            if (!valid) throw new IllegalArgumentException("Wrong UI row kind: " + id);
+        Row(String id) {
+            AndroidUiBinding binding = TvControls.INSTANCE.binding(id);
+            contract = binding.control();
+            kind = switch (binding.widget()) {
+                case LIST, BUTTON, DISCLOSURE, COMPASS -> VALUE;
+                case SEGMENTS -> SEG;
+                case STEPPER -> STEP;
+                case SWITCH -> TOGGLE;
+                case CAROUSEL -> CAROUSEL;
+                case HIDDEN -> throw new IllegalStateException(id + " is hidden: " + binding.reason());
+            };
         }
 
         abstract String label();
@@ -353,14 +357,14 @@ public class SettingsActivity extends Screen {
 
     private List<Row> homeRows() {
         return Arrays.asList(
-            new Row("appearance.countdown", SEG) {
+            new Row("appearance.countdown") {
                 String[] keys() { return new String[] {"mihrab", "compact", "hidden"}; }
                 String label() { return t.homeCountdown(); }
                 String[] segs() { return t.homeCountdowns(); }
                 int selected() { return homeChoices[0]; }
                 void select(int i) { homeChoices[0] = i; prefs().edit().putInt("home_countdown", i).apply(); }
             },
-            new Row("appearance.position", SEG) {
+            new Row("appearance.position") {
                 String[] keys() { return homeChoices[0] == HomeLayout.HIDDEN ? new String[0] : homeChoices[0] == HomeLayout.COMPACT ? new String[] {"top", "bottom"} : new String[] {"auto", "left", "right"}; }
                 String label() { return t.homePosition(); }
                 String[] segs() { return homeChoices[0] == HomeLayout.HIDDEN ? new String[] {"—"} : homeChoices[0] == HomeLayout.COMPACT ? t.homeBars() : t.homeSides(); }
@@ -372,14 +376,14 @@ public class SettingsActivity extends Screen {
                     prefs().edit().putInt(compact ? "home_bar" : "home_side", i).apply();
                 }
             },
-            new Row("appearance.prayers", SEG) {
+            new Row("appearance.prayers") {
                 String[] keys() { return new String[] {"all", "current", "next", "both", "none"}; }
                 String label() { return t.homePrayers(); }
                 String[] segs() { return t.homePrayerModes(); }
                 int selected() { return homeChoices[3]; }
                 void select(int i) { homeChoices[3] = i; prefs().edit().putInt("home_prayers", i).apply(); }
             },
-            new Row("appearance.favourites", SEG) {
+            new Row("appearance.favourites") {
                 String[] keys() { return new String[] {"two_rows", "classic"}; }
                 String label() { return t.homeFavourites(); }
                 String[] segs() { return t.homeLayouts(); }
@@ -441,7 +445,7 @@ public class SettingsActivity extends Screen {
         Context c = this;
         switch (s) {
             case PRAYER: return Arrays.asList(
-                new Row("prayer.location", VALUE) {
+                new Row("prayer.location") {
                     String[] keys() { return Arrays.stream(Prefs.CITIES).map(city -> city.id).toArray(String[]::new); }
                     String label() { return t.location(); }
                     String help() { Prefs.City city = Prefs.city(c); return t.locationHelp(city.lat, city.lng); }
@@ -452,7 +456,7 @@ public class SettingsActivity extends Screen {
                             i -> root.post(() -> openCountries(i, this::open)));
                     }
                 },
-                new Row("prayer.method", VALUE) {
+                new Row("prayer.method") {
                     String[] keys() { return Arrays.stream(Prefs.METHODS).map(method -> method.name()).toArray(String[]::new); }
                     String label() { return t.method(); }
                     String help() { return t.methodAngles(Prefs.method(c)); }
@@ -467,7 +471,7 @@ public class SettingsActivity extends Screen {
                         openChooser(t.method(), names, sel, i -> { Prefs.setMethod(c, Prefs.METHODS[i]); showSaved(); }, null, contract.getId(), keys());
                     }
                 },
-                new Row("prayer.asr", SEG) {
+                new Row("prayer.asr") {
                     String[] keys() { return new String[] {"shafi", "hanafi"}; }
                     String label() { return t.asrSchool(); }
                     String help() {
@@ -478,30 +482,30 @@ public class SettingsActivity extends Screen {
                     int selected() { return Prefs.madhab(c) == Madhab.HANAFI ? 1 : 0; }
                     void select(int i) { Prefs.setMadhab(c, i == 1 ? Madhab.HANAFI : Madhab.SHAFI); }
                 },
-                new Row("prayer.hijri", STEP) {
+                new Row("prayer.hijri") {
                     String label() { return t.hijriAdjust(); }
                     String help() { return t.hijriToday(hijri(day)); }
                     int amount() { return Prefs.hijriOffset(c); }
                     void setAmount(int n) { Prefs.setHijriOffset(c, n); }
                     String valueOf(int n) { return t.days(n); }
                 },
-                new Row("prayer.facing", VALUE) {
+                new Row("prayer.facing") {
                     String label() { return t.roomRow(); }
                     String help() { return t.roomHelp(); }
                     String value() { int f = facing(); return f < 0 ? t.notSet() : t.bearingLabel(f); }
                     void open() { startSafely(new Intent(c, PrayerDayActivity.class).putExtra("room", true)); }
                 },
-                new Row("prayer.today", VALUE) {
+                new Row("prayer.today") {
                     String label() { return t.today(); }
                     void open() { startSafely(new Intent(c, PrayerDayActivity.class)); }
                 },
-                new Row("prayer.online", VALUE) {
+                new Row("prayer.online") {
                     String label() { return t.checkOnline(); }
                     String help() { return t.onlineHelp(); }
                     void open() { startSafely(new Intent(c, OnlinePrayerActivity.class)); }
                 });
             case REMINDERS: return Arrays.asList(
-                new Row("prayer.offsets", VALUE) {
+                new Row("prayer.offsets") {
                     String label() { return t.prayerOffsets(); }
                     String help() { return t.prayerOffsetsHelp(); }
                     String value() {
@@ -511,7 +515,7 @@ public class SettingsActivity extends Screen {
                     }
                     void open() { openPrayerOffsets(); }
                 },
-                new Row("reminders.before", VALUE) {
+                new Row("reminders.before") {
                     // Six choices are too many for a segmented control: a list, like the adhan voices.
                     final int[] minutes = {5, 10, 15, 20, 30, 0};
                     String[] keys() { return numberKeys(minutes); }
@@ -528,24 +532,24 @@ public class SettingsActivity extends Screen {
                             i -> { Prefs.setRemindMinutes(c, minutes[i]); showSaved(); }, null, contract.getId(), keys());
                     }
                 },
-                new Row("reminders.spoken", TOGGLE) {
+                new Row("reminders.spoken") {
                     String label() { return t.remindVoiceRow(); }
                     String help() { return t.remindVoiceHelp(); }
                     boolean on() { return Prefs.remindVoice(c); }
                     void set(boolean on) { Prefs.setRemindVoice(c, on); }
                 },
-                new Row("reminders.adhan", TOGGLE) {
+                new Row("reminders.adhan") {
                     String label() { return t.adhanRow(); }
                     String help() { return t.adhanHelp(); }
                     boolean on() { return Prefs.adhan(c); }
                     void set(boolean on) { Prefs.setAdhan(c, on); }
                 },
-                new Row("reminders.pause-media", TOGGLE) {
+                new Row("reminders.pause-media") {
                     String label() { return t.pauseMediaForAdhan(); }
                     boolean on() { return Prefs.pauseMediaForAdhan(c); }
                     void set(boolean on) { prefs().edit().putBoolean(Prefs.ADHAN_PAUSE_MEDIA, on).apply(); }
                 },
-                new Row("reminders.announce", TOGGLE) {
+                new Row("reminders.announce") {
                     String label() { return t.announceRow(); }
                     String help() { return t.announceHelp(); }
                     boolean on() { return Prefs.announce(c); }
@@ -553,13 +557,13 @@ public class SettingsActivity extends Screen {
                 },
                 voiceRow(false),
                 voiceRow(true),
-                new Row("reminders.volume", STEP) {
+                new Row("reminders.volume") {
                     String label() { return t.appVolume(); }
                     int amount() { return Prefs.adhanVolume(c); }
                     String valueOf(int n) { return t.d(n + "%"); }
                     void setAmount(int n) { prefs().edit().putInt(Prefs.ADHAN_VOLUME, n).apply(); }
                 },
-                new Row("reminders.close", SEG) {
+                new Row("reminders.close") {
                     final int[] minutes = {0, 1, 5, 10};
                     String[] keys() { return numberKeys(minutes); }
                     String label() { return t.callCloseRow(); }
@@ -572,11 +576,11 @@ public class SettingsActivity extends Screen {
                     }
                     void select(int i) { Prefs.setCallCloseMinutes(c, minutes[i]); }
                 },
-                new Row("reminders.per-prayer", VALUE) {
+                new Row("reminders.per-prayer") {
                     String label() { return t.perPrayerAdhan(); }
                     void open() { startSafely(new Intent(c, PrayerDayActivity.class)); }
                 },
-                new Row("tests.open", VALUE) {
+                new Row("tests.open") {
                     String label() { return t.testPrayerAlerts(); }
                     String help() { return !RemoteKeys.isRunning() ? t.serviceHelp() : t.testPrayerHelp(); }
                     void open() {
@@ -589,7 +593,7 @@ public class SettingsActivity extends Screen {
                     }
                 });
             case RADIO: return Arrays.asList(
-                new Row("radio.station", VALUE) {
+                new Row("radio.station") {
                     String[] keys() { return Arrays.stream(Radio.STATIONS).map(station -> station.id).toArray(String[]::new); }
                     String label() { return t.stationRow(); }
                     String help() { return t.stationGroups()[Radio.station(c).reciter ? 1 : 0]; }
@@ -600,21 +604,21 @@ public class SettingsActivity extends Screen {
                         openChooser(t.stationRow(), t.stationGroups(), sel, i -> root.post(() -> openStations(i == 1, this::open)));
                     }
                 },
-                new Row("radio.play", VALUE) {
+                new Row("radio.play") {
                     String label() { return t.radioPlay(); }
                     void open() { Radio.start(c); refresh(); }
                 },
-                new Row("radio.stop", VALUE) {
+                new Row("radio.stop") {
                     String label() { return t.radioStop(); }
                     void open() { Radio.stop(); refresh(); }
                 },
-                new Row("radio.resume", TOGGLE) {
+                new Row("radio.resume") {
                     String label() { return t.afterAdhanRow(); }
                     String help() { return t.afterAdhanHelp(); }
                     boolean on() { return Prefs.radioResume(c); }
                     void set(boolean on) { Prefs.setRadioResume(c, on); }
                 },
-                new Row("radio.screen-off", SEG) {
+                new Row("radio.screen-off") {
                     final int[] minutes = {0, 15, -1};
                     String[] keys() { return numberKeys(minutes); }
                     String label() { return t.radioDarkRow(); }
@@ -628,7 +632,7 @@ public class SettingsActivity extends Screen {
                     void select(int i) { Prefs.setRadioScreenOff(c, minutes[i]); }
                 });
             case DISPLAY: return Arrays.asList(
-                new Row("display.language", SEG) {
+                new Row("display.language") {
                     final String[] values = {"system", "ar", "en"};
                     String[] keys() { return values.clone(); }
                     String label() { return t.language(); }
@@ -637,14 +641,14 @@ public class SettingsActivity extends Screen {
                     int selected() { return Math.max(0, Arrays.asList(values).indexOf(prefs().getString("locale", "system"))); }
                     void select(int i) { prefs().edit().putString("locale", values[i]).apply(); relaunch(); }
                 },
-                new Row("display.digits", SEG) {
+                new Row("display.digits") {
                     String[] keys() { return new String[] {"western", "eastern"}; }
                     String label() { return t.digits(); }
                     String[] segs() { return new String[] {"0123", "٠١٢٣"}; }
                     int selected() { return t.eastern ? 1 : 0; }
                     void select(int i) { prefs().edit().putString("digits", i == 1 ? "eastern" : "western").apply(); relaunch(); }
                 },
-                new Row("display.clock", SEG) {
+                new Row("display.clock") {
                     final String[] values = {"system", "12", "24"};
                     String[] keys() { return values.clone(); }
                     String label() { return t.clockRow(); }
@@ -653,25 +657,25 @@ public class SettingsActivity extends Screen {
                     int selected() { return Math.max(0, Arrays.asList(values).indexOf(Prefs.clock(c))); }
                     void select(int i) { prefs().edit().putString("clock", values[i]).apply(); readClockFormat(); }
                 },
-                new Row("display.size", STEP) {
+                new Row("display.size") {
                     String label() { return t.uiSize(); }
                     String help() { return t.uiSizeHelp(); }
                     int amount() { return Prefs.uiScale(c); }
                     String valueOf(int n) { return t.d(n + "%"); }
                     void setAmount(int n) { Prefs.setUiScale(c, n); relaunch(); }
                 },
-                new Row("display.hide-system-apps", TOGGLE) {
+                new Row("display.hide-system-apps") {
                     String label() { return t.hideSystemApps(); }
                     String help() { return t.hideSystemAppsHelp(); }
                     boolean on() { return prefs().getBoolean("hide_system_apps", false); }
                     void set(boolean on) { prefs().edit().putBoolean("hide_system_apps", on).apply(); }
                 },
-                new Row("display.quick-labels", TOGGLE) {
+                new Row("display.quick-labels") {
                     String label() { return t.quickLabels(); }
                     boolean on() { return Prefs.quickLabels(c); }
                     void set(boolean on) { prefs().edit().putBoolean("quick_labels", on).apply(); }
                 },
-                new Row("display.bar-mode", VALUE) {
+                new Row("display.bar-mode") {
                     final String[] modes = {"hidden", "tab", "off"};
                     String[] keys() { return modes.clone(); }
                     String label() { return t.prayerDock(); }
@@ -679,20 +683,20 @@ public class SettingsActivity extends Screen {
                     String value() { return t.dockModes()[selected()]; }
                     void open() { openChooser(label(), t.dockModes(), selected(), i -> { prefs().edit().putString("dock_mode", modes[i]).apply(); showSaved(); }, null, contract.getId(), keys()); }
                 },
-                new Row("display.bar-position", SEG) {
+                new Row("display.bar-position") {
                     String[] keys() { return new String[] {"top", "bottom"}; }
                     String label() { return t.dockPosition(); }
                     String[] segs() { return t.dockPositions(); }
                     int selected() { return "top".equals(prefs().getString("dock_position", "bottom")) ? 0 : 1; }
                     void select(int i) { prefs().edit().putString("dock_position", i == 0 ? "top" : "bottom").apply(); }
                 },
-                new Row("display.open-bar", VALUE) {
+                new Row("display.open-bar") {
                     String label() { return t.openDock(); }
                     void open() { if (!RemoteKeys.toggleDock()) SystemScreens.open(c, Settings.ACTION_ACCESSIBILITY_SETTINGS); }
                 });
             case APPEARANCE: {
                 List<Row> appearance = new ArrayList<>();
-                appearance.add(new Row("appearance.presets", CAROUSEL) {
+                appearance.add(new Row("appearance.presets") {
                     String label() { return t.appearancePresets(); }
                     String[] keys() { return PRESETS.clone(); }
                     String[] segs() { return Arrays.copyOf(t.themeNames(), PRESETS.length); }
@@ -702,7 +706,7 @@ public class SettingsActivity extends Screen {
                         selectAppearance(appearanceDraft().pickPreset(PRESETS[i], "theme"));
                     }
                 });
-                appearance.add(new Row("appearance.advanced", VALUE) {
+                appearance.add(new Row("appearance.advanced") {
                     String label() { return t.customizeAppearance(); }
                     String value() { return appearanceAdvanced ? "−" : "+"; }
                     void open() {
@@ -713,7 +717,7 @@ public class SettingsActivity extends Screen {
                     }
                 });
                 appearance.addAll(Arrays.asList(
-                new Row("appearance.theme", CAROUSEL) {
+                new Row("appearance.theme") {
                     String[] keys() { return Arrays.copyOf(Appearance.PRESETS, segs().length); }
                     String label() { return t.themeRow(); }
                     String[] segs() { return Arrays.copyOf(t.themeNames(), Appearance.PRESETS.length - (prefs().contains("theme_json") ? 0 : 1)); }
@@ -722,7 +726,7 @@ public class SettingsActivity extends Screen {
                         selectAppearance(appearanceDraft().pickTheme(Appearance.PRESETS[i], previewStyle.mode));
                     }
                 },
-                new Row("appearance.background", CAROUSEL) {
+                new Row("appearance.background") {
                     String[] keys() { return BACKGROUNDS.clone(); }
                     String label() { return t.backgroundRow(); }
                     String[] segs() {
@@ -732,7 +736,7 @@ public class SettingsActivity extends Screen {
                     int selected() { return backgroundChoice; }
                     void select(int i) { selectAppearance(appearanceDraft().pickBackground(BACKGROUNDS[i])); }
                 }));
-                appearance.add(new Row("appearance.apply", VALUE) {
+                appearance.add(new Row("appearance.apply") {
                     String label() { return t.applyAppearance(); }
                     void open() {
                         if (!appearanceDirty) return;
@@ -751,20 +755,20 @@ public class SettingsActivity extends Screen {
                 appearance = editor;
                 appearance.addAll(homeRows());
                 appearance.addAll(Arrays.asList(
-                new Row("appearance.mihrab-opacity", STEP) {
+                new Row("appearance.mihrab-opacity") {
                     String label() { return t.mihrabOpacity(); }
                     String help() { return t.d(t.mihrabOpacityHelp()); }
                     int amount() { return mihrabOpacityChoice; }
                     String valueOf(int n) { return t.d(n + "%"); }
                     void setAmount(int n) { mihrabOpacityChoice = n; prefs().edit().putInt("mihrab_opacity", n).apply(); }
                 },
-                new Row("appearance.lighting", STEP) {
+                new Row("appearance.lighting") {
                     String label() { return t.lightingRow(); }
                     int amount() { return previewStyle.lighting; }
                     String valueOf(int n) { return t.d(n + "%"); }
                     void setAmount(int n) { lightChoice = n; prefs().edit().putInt("lighting", n).apply(); }
                 },
-                new Row("appearance.cycle", SEG) {
+                new Row("appearance.cycle") {
                     String[] keys() { return numberKeys(AppearanceCycle.MINUTES); }
                     String label() { return t.appearanceCycle(); }
                     String help() { return t.appearanceCycleHelp(); }
@@ -779,18 +783,18 @@ public class SettingsActivity extends Screen {
                         save.apply();
                     }
                 },
-                new Row("appearance.focus-lighting", TOGGLE) {
+                new Row("appearance.focus-lighting") {
                     String label() { return t.focusLighting(); }
                     String help() { return t.focusLightingHelp(); }
                     boolean on() { return focusChoice; }
                     void set(boolean on) { focusChoice = on; prefs().edit().putBoolean("focus_lighting", on).apply(); }
                 },
-                new Row("appearance.reduce-motion", TOGGLE) {
+                new Row("appearance.reduce-motion") {
                     String label() { return t.reduceMotion(); }
                     boolean on() { return motionChoice; }
                     void set(boolean on) { motionChoice = on; prefs().edit().putBoolean("reduce_motion", on).apply(); }
                 },
-                new Row("appearance.reset", VALUE) {
+                new Row("appearance.reset") {
                     String label() { return t.homeReset(); }
                     void open() {
                         Arrays.fill(homeChoices, 0);
@@ -803,55 +807,55 @@ public class SettingsActivity extends Screen {
                 return appearance;
             }
             case NETWORK: return Arrays.asList(
-                new Row("network.settings", VALUE) {
+                new Row("network.settings") {
                     String label() { return t.networkRow(); }
                     String help() { return t.networkHelp(); }
                     String value() { String s = ssid(); return s == null ? "" : s; }
                     void open() { SystemScreens.open(SettingsActivity.this, Settings.ACTION_WIFI_SETTINGS); }
                 });
             default: return Arrays.asList(
-                new Row("device.companion", VALUE) {
+                new Row("device.companion") {
                     String label() { return t.companionPhones(); }
                     void open() { startSafely(new Intent(c, PairingActivity.class)); }
                 },
-                new Row("device.settings", VALUE) {
+                new Row("device.settings") {
                     String label() { return t.deviceRow(); }
                     String help() { return t.deviceHelp(); }
                     void open() { SystemScreens.open(SettingsActivity.this, Settings.ACTION_SETTINGS); }
                 },
-                new Row("device.home", VALUE) {
+                new Row("device.home") {
                     String label() { return t.homeSettings(); }
                     void open() { SystemScreens.home(SettingsActivity.this); }
                 },
-                new Row("device.inputs", VALUE) {
+                new Row("device.inputs") {
                     String label() { return t.inputsTitle(); }
                     void open() { startSafely(new Intent(c, InputsActivity.class)); }
                 },
-                new Row("device.apps", VALUE) {
+                new Row("device.apps") {
                     String label() { return t.tvApps(); }
                     void open() { startSafely(new Intent(c, AllAppsActivity.class)); }
                 },
-                new Row("device.screensaver", VALUE) {
+                new Row("device.screensaver") {
                     String label() { return t.screensaver(); }
                     void open() { SystemScreens.dreams(SettingsActivity.this); }
                 },
-                new Row("device.remote", VALUE) {
+                new Row("device.remote") {
                     String label() { return t.remoteButtons(); }
                     void open() { startSafely(new Intent(c, RemoteButtonsActivity.class)); }
                 },
-                new Row("device.health", VALUE) {
+                new Row("device.health") {
                     String label() { return t.serviceHealth(); }
                     String help() { return t.serviceHelp(); }
                     String value() { return !RemoteKeys.isRunning() ? t.serviceStopped() : t.serviceRunning(); }
                     void open() { SystemScreens.open(SettingsActivity.this, Settings.ACTION_ACCESSIBILITY_SETTINGS); }
                 },
-                new Row("device.repair", TOGGLE) {
+                new Row("device.repair") {
                     String label() { return t.repairService(); }
                     String help() { return t.repairHelp(); }
                     boolean on() { return prefs().getBoolean("repair_service", false); }
                     void set(boolean on) { prefs().edit().putBoolean("repair_service", on).apply(); }
                 },
-                new Row("device.about", VALUE) {
+                new Row("device.about") {
                     String label() { return t.aboutMiqat(); }
                     void open() { startSafely(new Intent(c, AboutActivity.class)); }
                 });
@@ -860,7 +864,7 @@ public class SettingsActivity extends Screen {
 
     /** The adhan recording for every prayer but Fajr, or for Fajr: a list that plays each voice as focus reaches it. */
     private Row voiceRow(boolean fajr) {
-        return new Row(fajr ? "reminders.fajr-voice" : "reminders.voice", VALUE) {
+        return new Row(fajr ? "reminders.fajr-voice" : "reminders.voice") {
             String[] keys() { return Arrays.stream(Adhans.VOICES).map(voice -> voice[0]).toArray(String[]::new); }
             String label() { return fajr ? t.fajrVoiceRow() : t.voiceRow(); }
             String help() { return fajr ? t.fajrVoiceHelp() : t.voiceHelp(); }
@@ -1384,7 +1388,7 @@ public class SettingsActivity extends Screen {
         List<Row> result = new ArrayList<>();
         for (int i = 0; i < t.prayerNames().length; i++) {
             final int prayer = i;
-            result.add(new Row("offsets." + new String[] {"fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"}[prayer], STEP) {
+            result.add(new Row("offsets." + new String[] {"fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"}[prayer]) {
                 String label() { return t.prayerNames()[prayer]; }
                 int prayer() { return prayer; }
                 String help() {

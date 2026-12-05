@@ -9,7 +9,7 @@ struct AlertSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle(preferences.text(PhoneData.controlLabels["reminders.enabled"]!), isOn: $preferences.alertsEnabled)
+                PhoneUi.bindRemindersEnabled().toggle($preferences)
                 if notifications.permissionMissing {
                     AlertPermissionRepair(preferences: preferences)
                 }
@@ -19,10 +19,8 @@ struct AlertSettings: View {
                 if notifications.scheduleFailed {
                     Text(preferences.text("phone_alert_schedule_failed")).foregroundStyle(.secondary)
                 }
-                NavigationLink {
+                PhoneUi.bindPrayerOffsets().link(preferences, systemImage: "clock") {
                     PrayerOffsets(preferences: $preferences, schedule: schedule)
-                } label: {
-                    Label(preferences.text(PhoneData.actionLabels["prayer.offsets"]!), systemImage: "clock")
                 }
             }
             Section(preferences.text("phone_prayer_settings")) {
@@ -49,14 +47,14 @@ struct AlertSettings: View {
             Section {
                 if notifications.schedulingTest {
                     ProgressView()
-                    Button(preferences.text(PhoneData.actionLabels["tests.cancel"]!), action: notifications.cancelTest)
+                    PhoneUi.bindTestsCancel().button(preferences, action: notifications.cancelTest)
                 } else if let date = notifications.testDate {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         let seconds = Int(ceil(date.timeIntervalSince(context.date)))
                         if seconds > 0 {
                             Text(preferences.text("phone_test_pending").replacingOccurrences(of: "%s",
                                 with: preferences.displayDigits(String(seconds))))
-                            Button(preferences.text(PhoneData.actionLabels["tests.cancel"]!), action: notifications.cancelTest)
+                            PhoneUi.bindTestsCancel().button(preferences, action: notifications.cancelTest)
                         } else {
                             Text(preferences.text("phone_test_sent"))
                             testButtons
@@ -117,8 +115,8 @@ struct PrayerAlertSettings: View {
                         Text(preferences.text(soundModes[i].1)).tag(soundModes[i].0)
                     }
                 }
-                PrayerMinuteControl(preferences: preferences, label: preferences.text("phone_offset"),
-                                    value: $preferences.offsets[index], range: PhoneData.offsetRange(index), preview: time)
+                PhoneUi.offsets[index].minute(preferences, label: preferences.text("phone_offset"),
+                                              value: $preferences.offsets[index], preview: time)
                 PrayerMinuteControl(preferences: preferences, label: preferences.text("phone_before"),
                                     value: setting.before, range: 0...60,
                                     preview: before == 0 ? nil : time?.addingTimeInterval(-Double(before * 60)))

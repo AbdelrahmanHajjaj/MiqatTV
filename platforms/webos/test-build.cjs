@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
+const {readUiBindings} = require('./check-ui.cjs');
+const validateUi = require('./ui-validator');
 
 const readJson = file => JSON.parse(fs.readFileSync(path.join(__dirname, file), 'utf8'));
 const version = readJson('package.json').version;
@@ -22,6 +24,16 @@ for (const file of sentinels) {
 }
 execFileSync(process.execPath, [path.join(__dirname, 'build.cjs')], {stdio: 'inherit'});
 for (const file of sentinels) assert.ok(!fs.existsSync(file), 'stale generated output must not be packaged');
+const {contract, bindings} = readUiBindings(path.join(out, 'app'));
+assert.throws(() => validateUi(contract, bindings.filter(binding => binding.id !== 'about.credits')),
+  /Missing UI control: about\.credits/);
+assert.throws(() => validateUi(contract, bindings.map(binding => binding.id === 'about.credits' ? {...binding, kind: 'number'} : binding)),
+  /Wrong UI control kind: about\.credits/);
+assert.throws(() => validateUi(contract, bindings.map(binding => binding.id === 'appearance.position' ?
+  {...binding, values: binding.values.filter(value => value !== 'top')} : binding)),
+  /Missing UI choice: appearance\.position=top/);
+assert.throws(() => validateUi(contract, [...bindings, {id: 'about.check-updates', kind: 'action'}]),
+  /Duplicate UI control: about\.check-updates/);
 const appinfo = readJson('build/app/appinfo.json');
 assert.equal(appinfo.version, process.env.MIQAT_RELEASE_VERSION || version);
 assert.equal(readJson('build/service/package.json').version, appinfo.version);

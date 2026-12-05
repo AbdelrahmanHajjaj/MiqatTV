@@ -3,6 +3,8 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const babel = require('@babel/core');
 const acorn = require('acorn');
+const {checkUi} = require('./check-ui.cjs');
+const {renderWebosUiValidator} = require('../../tools/ui-enforcement-webos.mjs');
 const adhanRoot = path.resolve(path.dirname(require.resolve('adhan')), '../..');
 const root = path.resolve(__dirname, '../..');
 const out = path.join(__dirname, 'build');
@@ -14,6 +16,11 @@ const compact = value => Array.isArray(value) ? value.map(text => text.replace(/
 const strings = Object.fromEntries(Object.entries(json('shared/data/strings.json')).map(([key, entry]) => [key, {...entry, ar: compact(entry.ar), en: compact(entry.en)}]));
 const write = (p, text) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); };
 execFileSync(process.execPath, [path.join(root, 'tools/validate-shared.mjs')], { stdio: 'inherit' });
+const uiValidator = renderWebosUiValidator(json('shared/data/ui-contract.json'),
+  json('platforms/webos/ui-gaps.json'), json('platforms/webos/ui-choice-gaps.json'));
+if (read('platforms/webos/ui-validator.js') !== uiValidator) {
+  throw new Error('LG UI validator is stale; run node tools/catalogs.mjs');
+}
 execFileSync(process.execPath, [path.join(root, 'tools/prepare-adhans.mjs'), '--check'], { stdio: 'inherit' });
 execFileSync(process.execPath, [path.join(root, 'shared/core/build-js.cjs')], { stdio: 'inherit' });
 const outputs = ['app', 'service'].map(part => path.join(out, part));
@@ -195,4 +202,5 @@ for (const part of ['app', 'service']) {
     acorn.parse(fs.readFileSync(path.join(out, part, name), 'utf8'), { ecmaVersion: 5 });
   }
 }
-console.log('Built platforms/webos/build: ES5 app + service, shared product data, tokens and fonts.');
+checkUi(path.join(out, 'app'));
+console.log('Built platforms/webos/build: ES5 app + service, shared data and validated UI bindings.');

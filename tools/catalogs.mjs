@@ -6,6 +6,8 @@ import { renderText, validateSacredText } from './strings.mjs';
 import { appChangelog, renderChangelog } from './changelog.mjs';
 import { validateIcons, validatePrayerIcons, validateAppearance } from './design.mjs';
 import { resolvePhoneUi, validateUiContract, validateUiGaps, validateUiChoiceGaps, renderUiCatalog, renderUiGaps } from './ui-contract.mjs';
+import { renderIOSSharedUi } from './ui-enforcement-ios.mjs';
+import { renderWebosUiValidator } from './ui-enforcement-webos.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = path => readFileSync(resolve(root, path), 'utf8');
@@ -140,9 +142,11 @@ function generate() {
   const strings = JSON.parse(read('shared/data/strings.json'));
   const ui = JSON.parse(read('shared/data/ui-contract.json'));
   validateUiContract(ui, strings);
+  const webosGaps = JSON.parse(read('platforms/webos/ui-gaps.json'));
+  const webosChoiceGaps = JSON.parse(read('platforms/webos/ui-choice-gaps.json'));
   const profiles = [
     ['Android TV', JSON.parse(read('platforms/android-tv/src/androidTest/assets/ui-gaps.json')), JSON.parse(read('platforms/android-tv/src/androidTest/assets/ui-choice-gaps.json'))],
-    ['LG webOS', JSON.parse(read('platforms/webos/ui-gaps.json')), JSON.parse(read('platforms/webos/ui-choice-gaps.json'))],
+    ['LG webOS', webosGaps, webosChoiceGaps],
   ];
   for (const [, gaps, choices] of profiles) {
     validateUiGaps(gaps, ui);
@@ -217,6 +221,8 @@ function generate() {
     ['platforms/android-tv/src/main/java/tv/miqat/home/SacredText.java', nativeSacred],
     ['platforms/android-tv/src/main/java/tv/miqat/home/ThemeCatalog.java', nativeThemes],
     ['shared/core/src/commonMain/kotlin/tv/miqat/core/UiCatalog.kt', renderUiCatalog(ui)],
+    ['companion/ios/Sources/SharedPhoneUiContract.swift', renderIOSSharedUi(ui, phone)],
+    ['platforms/webos/ui-validator.js', renderWebosUiValidator(ui, webosGaps, webosChoiceGaps)],
     [referencePath, referenceMethods],
     ['docs/UI-GAPS.md', renderUiGaps(profiles)],
     ...vectors,

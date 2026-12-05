@@ -29,9 +29,14 @@ export function uiChoices(control) {
     : typeof control.choices === 'string' && Object.hasOwn(choiceSources, control.choices) ? choiceSources[control.choices] : []).slice();
 }
 
+export function sharedUiMethodName(id) {
+  return 'bind' + id.split(/[.-]+/).map(part => part.charAt(0).toUpperCase() + part.slice(1)).join('');
+}
+
 export function validateUiContract(controls, strings) {
   if (!Array.isArray(controls) || !controls.length) throw new Error('Missing UI contract');
   const ids = new Set();
+  const methodNames = new Map();
   for (const control of controls) {
     const {id, section, kind, label, save, range, choices, bounds, shared, component: view, screen, ...extra} = control || {};
     const [key, index] = typeof label === 'string' ? label.split(':') : [];
@@ -62,6 +67,11 @@ export function validateUiContract(controls, strings) {
       throw new Error('Invalid UI control: ' + id);
     }
     ids.add(id);
+    const methodName = sharedUiMethodName(id);
+    if (methodNames.has(methodName)) {
+      throw new Error('Shared UI method name collision: ' + methodNames.get(methodName) + ' and ' + id);
+    }
+    methodNames.set(methodName, id);
   }
 }
 
@@ -128,8 +138,8 @@ export function resolvePhoneUi(controls, phone, platform = 'android') {
       if (bounds) [control.minimum, control.maximum, control.step] = bounds;
       else if (['prayer-offset', 'hijri-offset'].includes(definition.range)) control.range = definition.range;
       else throw new Error('Shared phone stepper needs bounds: ' + id);
-      control.semanticId = id;
     }
+    control.semanticId = id;
     result.controls.push(control);
   }
   return result;

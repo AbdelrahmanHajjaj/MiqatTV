@@ -11,6 +11,7 @@ import android.widget.*;
 import org.json.JSONObject;
 
 import java.util.*;
+import tv.miqat.ui.AndroidUiBinding.Widget;
 
 /** Location editing and foreground fix session; never changes a TV's calibration. */
 final class PhoneLocationUi {
@@ -90,7 +91,7 @@ final class PhoneLocationUi {
         panel.addView(divider, new LinearLayout.LayoutParams(-1, a.views.dp(1)));
         boolean matches = city != null && country(city, false).equals(selectedCountry);
         fieldRow(panel, "phone_city", matches || selectedCountry.isEmpty() ? ui.location() : a.t("phone_choose_city"),
-                "phone.city", this::chooseCity).setTag(R.id.companion_action, "prayer.location");
+                "phone.city", this::chooseCity).setTag(R.id.companion_action, PhoneControls.id("prayer.location", Widget.LIST));
         TextView timezone = a.views.text(a.t(ui.data.controls.get("prayer.zone").getString("label")) + " · " + ui.settings.zone().getID(), 11, a.muted);
         timezone.setPadding(a.views.dp(4), a.views.dp(4), 0, a.views.dp(12));
         a.body.addView(timezone);
@@ -256,6 +257,7 @@ final class PhoneLocationUi {
                             }
                         });
         zone.setTag("phone.location.zone");
+        zone.setTag(R.id.companion_action, PhoneControls.id("prayer.zone", Widget.LIST));
         ScrollView scroll = new ScrollView(a);
         scroll.addView(custom);
         AlertDialog dialog =

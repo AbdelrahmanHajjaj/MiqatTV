@@ -268,6 +268,8 @@ const server = http.createServer((req, res) => {
       if (capture && uiScale === 150) await page.screenshot({path:path.join(shots,'about-'+lang+'.png')});
       for (const [action, heading] of [['about-changelog', lang === 'ar' ? 'سجل التغييرات' : 'Changelog'], ['about-credits', lang === 'ar' ? 'شكر وتقدير' : 'Credits']]) {
         const opener = page.locator(`[data-action=${action}]`);
+        assert.equal(await opener.getAttribute('data-ui'), action.replace('-', '.'));
+        assert.equal(await opener.getAttribute('data-ui-kind'), 'action');
         assert.ok(await opener.evaluate(el => { const box = el.getBoundingClientRect(), frame = el.closest('.about-page').getBoundingClientRect(); return box.bottom <= frame.bottom && box.top >= frame.top; }), `${lang} ${uiScale}% About shows ${action}`);
         const step = action === 'about-changelog' ? 'ArrowDown' : lang === 'ar' ? 'ArrowLeft' : 'ArrowRight';
         for (let i = 0; i < 6 && await page.locator(':focus').getAttribute('data-action') !== action; i++) await page.keyboard.press(step);

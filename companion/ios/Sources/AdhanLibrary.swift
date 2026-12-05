@@ -19,7 +19,7 @@ struct AdhanSelection: Codable, Equatable {
 }
 
 struct AdhanPreferences: Codable, Equatable {
-    static var defaultVoice: String { PhoneData.defaults["reminders.voice"] ?? "almalki" }
+    static var defaultVoice: String { PhoneData.defaults[SharedPhoneUiDefinition.remindersVoice.storageId] ?? "almalki" }
     var selection = AdhanSelection(voice: Self.defaultVoice)
     var fajrVoice = PhoneData.defaultFajrVoice
     var showScreen = false

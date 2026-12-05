@@ -100,7 +100,7 @@ struct HijriMonth: View {
         .navigationTitle(preferences.text("phone_calendar"))
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button(preferences.text(PhoneData.actionLabels["prayer.today"]!)) { selection.select(.now, followMonth: true) }
+                PhoneUi.bindPrayerToday().button(preferences) { selection.select(.now, followMonth: true) }
                 Button(preferences.text("done")) { dismiss() }
             }
         }

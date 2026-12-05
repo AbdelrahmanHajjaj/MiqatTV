@@ -3,11 +3,19 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { generate, generatePhone, shortTone } from '../generate.mjs';
+import { renderIOSSharedUi } from '../../tools/ui-enforcement-ios.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(here, '../..');
 const destination = process.argv[2];
 if (!destination) throw new Error('Missing iOS resource destination');
+
+const generatedContract = readFileSync(join(here, 'Sources/SharedPhoneUiContract.swift'), 'utf8').replaceAll('\r\n', '\n');
+const definitions = JSON.parse(readFileSync(join(root, 'shared/data/ui-contract.json'), 'utf8'));
+const phoneProfile = JSON.parse(readFileSync(join(root, 'shared/data/phone-ui-contract.json'), 'utf8'));
+if (generatedContract !== renderIOSSharedUi(definitions, phoneProfile)) {
+  throw new Error('iPhone shared UI bindings are stale. Run node tools/catalogs.mjs.');
+}
 
 mkdirSync(join(destination, 'Notices'), { recursive: true });
 for (const name of [
@@ -25,7 +33,7 @@ const { backgrounds, voices, contract } = generatePhone('ios');
 writeFileSync(join(destination, 'phone-ui-contract.json'), JSON.stringify(contract));
 const options = id => contract.controls.find(control => control.id === id).choices;
 writeFileSync(join(destination, 'phone-appearance.json'), JSON.stringify({
-  themes, backgrounds, backgroundChoices: options('appearance.background'), themeOrder: options('appearance.preset'),
+  themes, backgrounds, themeOrder: options('appearance.preset'),
 }));
 writeFileSync(join(destination, 'tv-profiles.json'), JSON.stringify({ profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage }));
 copyFileSync(join(root, 'companion/protocol/lan.json'), join(destination, 'lan.json'));

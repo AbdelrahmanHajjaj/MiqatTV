@@ -15,7 +15,7 @@ import tv.miqat.companion.about.AboutMiqat;
 import tv.miqat.companion.about.AboutUpdates;
 import tv.miqat.companion.about.ReleaseNotes;
 import tv.miqat.companion.qr.QrImage;
-import tv.miqat.core.UiContract;
+import tv.miqat.ui.AndroidUiBinding.Widget;
 
 public final class AboutActivity extends Screen {
     static final String PAGE = "tv.miqat.home.ABOUT_PAGE";
@@ -90,12 +90,9 @@ public final class AboutActivity extends Screen {
         actions.setClipChildren(false);
         float visible = (sideloaded ? 670 + ACTION_GAP : 0) + 490 + ACTION_GAP + 400;
         if (sideloaded) {
-            UiContract.INSTANCE.bind("about.check-updates", "action");
             addAction(actions, action(t.aboutCheckUpdates(), this::checkForUpdates), "about.check-updates", 670);
         }
-        UiContract.INSTANCE.bind("about.changelog", "action");
         addAction(actions, action(t.aboutChangelog(), () -> openPage(CHANGELOG)), "about.changelog", 490);
-        UiContract.INSTANCE.bind("about.credits", "action");
         addAction(actions, action(t.aboutCredits(), () -> openPage(CREDITS)), "about.credits", 400);
         LinearLayout.LayoutParams row = new LinearLayout.LayoutParams(
                 Ui.ipx(Math.min(visible, 1920 / scale - 2 * inline) + 2 * reach), Ui.ipx(76 + 2 * reach));
@@ -220,7 +217,7 @@ public final class AboutActivity extends Screen {
     }
 
     private void addAction(LinearLayout row, FocusTile tile, String tag, float width) {
-        tile.setTag(tag);
+        tile.setTag(TvControls.INSTANCE.binding(tag).require(Widget.BUTTON).getId());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, width + 2 * FocusTile.REACH);
         if (row.getChildCount() > 0) lp.setMarginStart(Ui.ipx(ACTION_GAP - 2 * FocusTile.REACH));
         row.addView(tile, lp);

@@ -20,9 +20,9 @@ import java.util.Map;
 import java.util.HashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import tv.miqat.core.UiContract;
 import tv.miqat.core.UiControl;
 import tv.miqat.core.AllAppsNavigation;
+import tv.miqat.ui.AndroidUiBinding.Widget;
 
 /**
  * All apps (design/AllApps.dc.html): five columns, four rows in view, paging a row at a time.
@@ -69,7 +69,7 @@ public class AllAppsActivity extends Screen {
         final Runnable action;
 
         MenuAction(String id, String label, Runnable action) {
-            this.control = UiContract.INSTANCE.bind(id, "action");
+            this.control = TvControls.INSTANCE.binding(id).require(Widget.BUTTON);
             this.label = label;
             this.action = action;
         }

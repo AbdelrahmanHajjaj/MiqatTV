@@ -50,7 +50,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import tv.miqat.core.UiContract;
+import tv.miqat.ui.AndroidUiBinding.Widget;
 
 /** Miqat Home: independently arranged countdown, prayer information and app rows. */
 public class MainActivity extends Screen {
@@ -338,7 +338,7 @@ public class MainActivity extends Screen {
             for (int i = 0; i < NODES; i++) {
                 if (nodes[i] == null) continue;
                 boolean candidate = i >= F0 && i < M0;
-                if (candidate) nodes[i].setTag(UiContract.INSTANCE.bind("favourites.replace", "action"));
+                if (candidate) nodes[i].setTag(TvControls.INSTANCE.binding("favourites.replace").require(Widget.BUTTON));
                 nodes[i].setFocusable(candidate);
                 nodes[i].setEnabled(candidate);
                 if (!candidate) nodes[i].setAlpha(.4f);

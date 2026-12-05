@@ -40,6 +40,7 @@ android {
         assets.srcDir file('../../companion/android-shared/src/main/assets')
         assets.srcDir file('../../companion/protocol')
         assets.srcDir layout.buildDirectory.dir('generated/companion')
+        java.srcDir layout.buildDirectory.dir('generated/shared-ui')
         java.srcDir generatedAdhan
         res.srcDir file('../../shared/design/resources')
         assets.srcDir file('../../shared/design/assets')
@@ -61,11 +62,12 @@ def checkAdhanMedia = tasks.register('checkAdhanMedia', Exec) {
     commandLine 'node', file('../../tools/prepare-adhans.mjs'), '--check'
 }
 def generateCompanion = tasks.register('generateCompanion', Exec) {
-    inputs.files file('../../companion/generate.mjs'), file('../../companion/icons.mjs'), file('../../companion/protocol/lan.json'), file('../../companion/contract.json'), file('../../companion/strings.json'), file('../../tools/ui-contract.mjs')
+    inputs.files file('../../companion/generate.mjs'), file('../../companion/icons.mjs'), file('../../companion/protocol/lan.json'), file('../../companion/contract.json'), file('../../companion/strings.json'), file('../../tools/ui-contract.mjs'), file('../../tools/ui-enforcement-android.mjs')
     inputs.dir file('../../shared/data')
     inputs.dir file('../../shared/design')
     inputs.file file('../../shared/design/mihrab/tokens.json')
     inputs.files file('src/androidTest/assets/ui-gaps.json'), file('src/androidTest/assets/ui-choice-gaps.json')
+    outputs.dir layout.buildDirectory.dir('generated/shared-ui')
     outputs.file layout.buildDirectory.file('generated/companion/catalog.json')
     commandLine 'node', file('../../companion/generate.mjs'), '--android-tv'
 }

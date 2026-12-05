@@ -3,6 +3,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {test} from 'node:test';
 import {generate,generatePhone,shortTone} from './generate.mjs';
 import {vectorIcon} from './icons.mjs';
+import {renderAndroidBindings} from '../tools/ui-enforcement-android.mjs';
 const data=generate();
 test('phone controls retain independent defaults, real canonical locations/voices and bilingual metadata',()=>{
   const phone=generatePhone();
@@ -168,5 +169,23 @@ test('phone variants keep real platform differences and the six existing offset 
  assert.ok(!has(android,'appearance.reduce-motion') && has(ios,'appearance.reduce-motion'));
  const offsets=android.controls.filter(c=>c.range==='prayer-offset');
  assert.deepEqual(offsets.map(c=>c.id),['call.fajr.offset','prayer.sunrise-offset','call.dhuhr.offset','call.asr.offset','call.maghrib.offset','call.isha.offset']);
+ assert.deepEqual(offsets.map(c=>c.semanticId),['offsets.fajr','offsets.sunrise','offsets.dhuhr','offsets.asr','offsets.maghrib','offsets.isha']);
+ assert.equal(android.controls.find(c=>c.id==='appearance.preset').semanticId,'appearance.presets');
+ assert.equal(android.controls.find(c=>c.id==='reminders.enabled').semanticId,'reminders.enabled');
  assert.ok(!android.perPrayer.some(c=>c.suffix==='offset'));
+});
+
+test('Android adapters must implement new visible controls and inherit only declared gaps', () => {
+  const controls = [
+    {id: 'about.tools', kind: 'action', shared: true},
+    {id: 'display.margin', kind: 'number', shared: true},
+  ];
+  const gap = {id: 'display.margin', state: 'os-unsupported', reason: 'The system owns the margin.'};
+  assert.throws(() => renderAndroidBindings(controls, [{...gap, reason: ''}]), /Invalid UI gap/);
+  const files = Object.fromEntries(renderAndroidBindings(controls, [gap]));
+  assert.match(files['SharedUiBindings.java'], /AndroidUiBinding bindAboutTools\(Action control\);/);
+  assert.match(files['SharedUiBindings.java'], /AndroidUiBinding bindDisplayMargin\(NumberControl control\);/);
+  assert.doesNotMatch(files['DeclaredUiGaps.java'], /bindAboutTools/);
+  assert.match(files['DeclaredUiGaps.java'], /final AndroidUiBinding bindDisplayMargin/);
+  assert.ok(files['DeclaredUiGaps.java'].includes('control.hidden("os-unsupported", "The system owns the margin.")'));
 });

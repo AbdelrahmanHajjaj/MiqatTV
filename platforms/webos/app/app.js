@@ -1,4 +1,7 @@
-(function () {
+(function (mount) {
+  if (typeof module === 'object' && module.exports) { module.exports = mount; }
+  else { mount(window, document); }
+}(function (window, document, collectUiBinding) {
   'use strict';
   var A = window.Miqat, D = window.MiqatData;
   var homeNavigation = window['tv.miqat:core'].tv.miqat.core.HomeNavigation;
@@ -18,7 +21,6 @@
   var companion = {supported: null, starting: false, phones: [], open: false}, pairingMessage = '';
   var lastRemoteRequest = '', pairingSvgKey = '', pairingSvg = '', pairingRenderKey = '';
   var input = null, inputs = [], view = 'input', picker = null, page = 0, inputStarted = false;
-  var screen = document.getElementById('screen'), video = document.getElementById('input-video');
   var bridges = [], instance = String(Date.now()), cachedDay = null, cacheKey = '', noticeTimer;
   var lastError = null;
   var section = 'prayer', testPrayer = 0, dockTimer, overlayTimer, audioTimer, mediaTimer, media = null;
@@ -30,7 +32,6 @@
   var pickerControl = null;
   var onlineId = null, onlineSerial = 0, onlineData = null, onlineError = false;
   var appearanceKeys = A.appearanceKeys;
-  var overlay = document.getElementById('overlay');
   var sections = ['prayer', 'reminders', 'radio', 'display', 'appearance', 'device', 'tests'];
   var aboutScroll = 0, aboutText = 'changelog';
   var firstSettingsRow = '[class~=settings-rows] button:not(:disabled):not([tabindex="-1"])';
@@ -46,9 +47,11 @@
   function escape(value) { return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
   function digits(value) { return prefs.digits === 'eastern' || prefs.digits === 'auto' && prefs.lang === 'ar' ? String(value).replace(/[0-9]/g, function (n) { return '٠١٢٣٤٥٦٧٨٩'.charAt(Number(n)); }) : String(value); }
   function button(action, label, value, className, accessibleLabel, control, choiceValues, checked, expanded) {
+    var binding = control && {id: control.id, kind: control.kind, values: choiceValues};
+    if (binding && collectUiBinding) { collectUiBinding(binding); }
     return '<button data-action="' + action + '" data-value="' + escape(value === undefined ? '' : value) + '" class="' + (className || '') + '"' +
-      (control ? ' data-ui="' + control.id + '" data-ui-kind="' + control.kind + '"' : '') +
-      (choiceValues ? ' data-ui-values="' + escape(JSON.stringify(choiceValues)) + '"' : '') +
+      (binding ? ' data-ui="' + binding.id + '" data-ui-kind="' + binding.kind + '"' : '') +
+      (binding && binding.values ? ' data-ui-values="' + escape(JSON.stringify(binding.values)) + '"' : '') +
       (typeof checked === 'boolean' ? ' role="switch" aria-checked="' + checked + '"' : '') +
       (typeof expanded === 'boolean' ? ' aria-expanded="' + expanded + '"' : '') +
       (accessibleLabel ? ' aria-label="' + escape(accessibleLabel) + '" title="' + escape(accessibleLabel) + '"' : '') + '>' + label + '</button>';
@@ -442,7 +445,7 @@
         if (control.component === 'carousel') { return carousel(id, id === 'appearance.presets' ? 'preset' : id.split('.')[1]); }
         if (control.component === 'disclosure') {
           return button('appearance-customize', escape(controlLabel(control)) + '<span class="value">' + (appearanceAdvanced ? '−' : '+') + '</span>',
-            '', '', '', control, null, null, appearanceAdvanced);
+            '', '', '', uiContract.bind(id, 'action'), null, null, appearanceAdvanced);
         }
         if (id === 'appearance.apply') { return row(id, 'appearance-apply', ''); }
         throw new Error('Missing appearance row: ' + id);
@@ -573,6 +576,19 @@
     appNodes[allAppsNavigation.SETTINGS] = screen.querySelector('[data-action=settings]');
     Object.keys(appNodes).forEach(function (id) { appNodes[id].setAttribute('data-app-focus', id); });
   }
+  function prayerDayMarkup(now, city) {
+    var today = schedule(now), daySelection = A.select(today, now), h = A.hijri(now, prefs), bearing = A.qibla(prefs);
+    return '<section class="page">' + header(t('اليوم والقبلة', 'Today & Qibla')) + '<div class="day-times">' + today.times.map(function (time, i) {
+      var state = i === daySelection.next && time === daySelection.nextTime ? 'next' : i === daySelection.current ? 'current' : time < +now ? 'past' : 'up';
+      return '<div class="day-row ' + state + '"><span>' + prayerLabel(i, s('prayerNames')[i]) + '</span><strong>' + digits(A.clock(time, prefs)) + '</strong>' +
+        (!prayerRules.isPrayer(i) ? '<span class="muted">' + t('لا أذان للشروق', 'No adhan') + '</span>' : button('bell', '<span class="switch' + (prefs.bells[i] ? ' on' : '') + '" aria-hidden="true"><span></span></span>', i, '', t('أذان ', 'Adhan for ') + s('prayerNames')[i], uiContract.bind(uiContract.prayerAdhanId(i), 'toggle'), null, prefs.bells[i])) + '</div>';
+    }).join('') + '</div><div class="day-details"><h2>' + escape(city[prefs.lang]) + '</h2><p>' +
+      (h ? digits(h.day + ' ' + s('hijriMonths')[h.month] + ' ' + h.year) : t('التاريخ الهجري غير متاح', 'Hijri date unavailable')) +
+      '</p><div class="qibla-arrow" style="-webkit-transform:rotate(' + bearing + 'deg);transform:rotate(' + bearing + 'deg)">↑</div><h2>' +
+      t('القبلة ', 'Qibla ') + digits(Math.round(bearing)) + '°</h2><p class="footnote">' +
+      t('الزاوية من الشمال الحقيقي، وليست اتجاه شاشة التلفاز.', 'Bearing clockwise from true north, not from the TV screen.') + '</p>' +
+      button('tests', t('اختبار التنبيهات', 'Test alerts')) + button('home', t('الرئيسية', 'Home')) + '</div></section>';
+  }
   function render(focusAction) {
     var previousRows = screen.querySelector('.settings-rows'), savedScroll = previousRows ? previousRows.scrollTop : 0;
     if (splashPending) {
@@ -615,17 +631,7 @@
         html = aboutTextMarkup();
       } else if (view === 'prayer-day') {
         dayViewMinute = Math.floor(+now / 60000);
-        var today = schedule(now), daySelection = A.select(today, now), h = A.hijri(now, prefs), bearing = A.qibla(prefs);
-        html = '<section class="page">' + header(t('اليوم والقبلة', 'Today & Qibla')) + '<div class="day-times">' + today.times.map(function (time, i) {
-          var state = i === daySelection.next && time === daySelection.nextTime ? 'next' : i === daySelection.current ? 'current' : time < +now ? 'past' : 'up';
-          return '<div class="day-row ' + state + '"><span>' + prayerLabel(i, s('prayerNames')[i]) + '</span><strong>' + digits(A.clock(time, prefs)) + '</strong>' +
-            (!prayerRules.isPrayer(i) ? '<span class="muted">' + t('لا أذان للشروق', 'No adhan') + '</span>' : button('bell', '<span class="switch' + (prefs.bells[i] ? ' on' : '') + '" aria-hidden="true"><span></span></span>', i, '', t('أذان ', 'Adhan for ') + s('prayerNames')[i], uiContract.bind(uiContract.prayerAdhanId(i), 'toggle'), null, prefs.bells[i])) + '</div>';
-        }).join('') + '</div><div class="day-details"><h2>' + escape(city[prefs.lang]) + '</h2><p>' +
-          (h ? digits(h.day + ' ' + s('hijriMonths')[h.month] + ' ' + h.year) : t('التاريخ الهجري غير متاح', 'Hijri date unavailable')) +
-          '</p><div class="qibla-arrow" style="-webkit-transform:rotate(' + bearing + 'deg);transform:rotate(' + bearing + 'deg)">↑</div><h2>' +
-          t('القبلة ', 'Qibla ') + digits(Math.round(bearing)) + '°</h2><p class="footnote">' +
-          t('الزاوية من الشمال الحقيقي، وليست اتجاه شاشة التلفاز.', 'Bearing clockwise from true north, not from the TV screen.') + '</p>' +
-          button('tests', t('اختبار التنبيهات', 'Test alerts')) + button('home', t('الرئيسية', 'Home')) + '</div></section>';
+        html = prayerDayMarkup(now, city);
       } else if (view === 'online-prayer') {
         html = onlineMarkup();
       } else if (view === 'radio') {
@@ -1158,6 +1164,15 @@
   function startRadio(keepView) {
     radioBeforeCall = false; dismissOverlay(); startAudio('radio', A.station(prefs.station).url, 0); if (!keepView) { show('radio'); }
   }
+  function adhanMarkup(alert, label) {
+    return '<div class="alert-content"><svg class="call-frame" width="720" height="1080" viewBox="0 0 600 900" aria-hidden="true"><path class="outer" d="' + D.mihrab.outer + '"/>' +
+      '<path class="inner" d="' + D.mihrab.inner + '"/></svg><section class="call-column">' +
+      '<div class="call-verse" lang="ar" dir="rtl">' + escape(D.sacred.adhanCall) + '</div><p class="call-label">' + (alert.test ? t('اختبار الأذان', 'Adhan test') : t('حان وقت الصلاة', 'Time for prayer')) +
+      '</p><div class="call-name">' + escape(label) + '</div><div class="call-time">' + digits(A.clock(alert.prayerTime || new Date(), prefs)) + '</div>' +
+      button('dismiss-alert', t('إغلاق', 'Close'), '', 'call-dismiss') +
+      '<p class="call-status" data-audio-status>' + t('جارٍ تحميل الصوت…', 'Loading audio…') + '</p></section></div>' +
+      button('quiet-input', s('adhanMuteInput'), '', 'call-input-sound', '', uiContract.bind('adhan.quiet-input', 'action'));
+  }
   function startAlert(alert) {
     if ([0, 2, 3, 4, 5].indexOf(alert.prayer) < 0 || ['banner', 'card', 'adhan', 'spoken', 'announcement'].indexOf(alert.mode) < 0) { return; }
     cancelOnline();
@@ -1183,13 +1198,7 @@
     overlay.className = audible ? 'audio-overlay' : alert.mode === 'card' ? 'card-overlay' : 'banner-overlay';
     if (alert.mode === 'adhan') {
       overlay.className += ' adhan-overlay'; screen.style.visibility = 'hidden';
-      overlay.innerHTML = '<div class="alert-content"><svg class="call-frame" width="720" height="1080" viewBox="0 0 600 900" aria-hidden="true"><path class="outer" d="' + D.mihrab.outer + '"/>' +
-        '<path class="inner" d="' + D.mihrab.inner + '"/></svg><section class="call-column">' +
-        '<div class="call-verse" lang="ar" dir="rtl">' + escape(D.sacred.adhanCall) + '</div><p class="call-label">' + (alert.test ? t('اختبار الأذان', 'Adhan test') : t('حان وقت الصلاة', 'Time for prayer')) +
-        '</p><div class="call-name">' + escape(label) + '</div><div class="call-time">' + digits(A.clock(alert.prayerTime || new Date(), prefs)) + '</div>' +
-        button('dismiss-alert', t('إغلاق', 'Close'), '', 'call-dismiss') +
-        '<p class="call-status" data-audio-status>' + t('جارٍ تحميل الصوت…', 'Loading audio…') + '</p></section></div>' +
-        button('quiet-input', s('adhanMuteInput'), '', 'call-input-sound', '', uiContract.bind('adhan.quiet-input', 'action'));
+      overlay.innerHTML = adhanMarkup(alert, label);
     } else {
       overlay.innerHTML = '<div class="alert-content"><section class="alert-box' + (alert.mode === 'banner' ? ' banner-box' : '') + '"><p class="eyebrow">' + (alert.test ? t('اختبار · ميقات', 'Test · Miqat') : t('تذكير بالصلاة', 'Prayer reminder')) +
       '</p><h1>' + title + prayerLabel(alert.prayer, label) + '</h1><p>' + escape(A.city(prefs.city)[prefs.lang]) + ' · ' + digits(A.clock(alert.prayerTime || new Date(), prefs)) +
@@ -1358,6 +1367,32 @@
       });
     }
   }
+  if (collectUiBinding) {
+    var now = new Date(2026, 0, 1, 12);
+    inputs = A.inputIds.map(A.input);
+    prefs.bootToInput = true;
+    appearanceAdvanced = true;
+    sections.concat('offsets').forEach(function (id) {
+      section = id;
+      if (id === 'appearance') {
+        choices('homeLayout').forEach(function (item) {
+          prefs.homeLayout = item.value;
+          settingsMarkup();
+        });
+      } else { settingsMarkup(); }
+    });
+    companion = {supported: true, phones: [{id: 'fixture-phone', name: 'Fixture phone'}]};
+    pairingMarkup();
+    companion.open = companion.ownsPairing = true;
+    companion.pending = {name: 'Fixture phone', code: '123456'};
+    pairingMarkup();
+    aboutMarkup();
+    prayerDayMarkup(now, A.city(prefs.city));
+    adhanMarkup({prayerTime: now}, s('prayerNames')[0]);
+    return;
+  }
+  var screen = document.getElementById('screen'), video = document.getElementById('input-video');
+  var overlay = document.getElementById('overlay');
   document.getElementById('stage').addEventListener('click', function (event) {
     if (busy) { return; }
     var stepTarget = event.target;
@@ -1584,4 +1619,4 @@
     });
   }
   load(false); setInterval(updateClock, 1000);
-}());
+}));
