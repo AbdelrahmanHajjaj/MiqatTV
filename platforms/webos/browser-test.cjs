@@ -278,7 +278,11 @@ const server = http.createServer((req, res) => {
       }
       await expectPlayback(false);
       await fits('[data-ui="radio.playback"]');
-      for (const outcome of ['stop', 'error', 'ended']) {
+      const radioStatus = page.locator('[data-radio-status]');
+      for (const [surface, outcome] of [
+        ['settings', 'stop'], ['settings', 'error'], ['settings', 'ended'],
+        ['radio', 'error'], ['radio', 'ended']
+      ]) {
         await page.keyboard.press('Enter');
         await page.waitForFunction(() => {
           const media = JSON.parse(localStorage.getItem('fixture')).media;
@@ -286,6 +290,11 @@ const server = http.createServer((req, res) => {
         });
         const audio = page.locator('audio[src]');
         await expectPlayback(true);
+        if (surface === 'radio') {
+          await page.locator('[data-action=settings-back]').click();
+          await page.locator('.home-quick [data-action=radio]').click();
+          assert.equal(await radioStatus.textContent(), lang === 'ar' ? 'جارٍ التشغيل' : 'Playing');
+        }
         if (outcome === 'stop') {
           if (capture && hasInput && [80,100,150].includes(size)) await page.screenshot({path:path.join(shots,'browser-radio-playback-' + lang + '-' + size + '.png')});
           await page.keyboard.press('Enter');
@@ -302,6 +311,15 @@ const server = http.createServer((req, res) => {
           await page.waitForTimeout(650);
           assert.equal(await audio.count(), 0);
           assert.equal(await page.locator('#input-video source').count(), 0);
+        }
+        if (surface === 'radio') {
+          assert.equal(await radioStatus.isVisible(), true, 'Radio stays open after ' + outcome);
+          assert.equal(await radioStatus.textContent(), lang === 'ar' ? 'متوقفة' : 'Stopped',
+            'Radio shows Stopped after ' + outcome);
+          await page.keyboard.press('Escape');
+          await page.locator('.home-quick [data-action=settings]').click();
+          await page.locator('[data-action=section][data-value=radio]').click();
+          await playback.focus();
         }
         await expectPlayback(false);
       }
@@ -1389,7 +1407,7 @@ const server = http.createServer((req, res) => {
     }
     if (radioPlaybackOnly) {
       assert.deepEqual(errors, []);
-      console.log('PASS: Arabic and English LG Radio playback stop, error and end preserve Settings focus and restore input at 80%, 100% and 150%.');
+      console.log('PASS: Arabic and English LG Radio playback preserves Settings focus, updates Radio status on error and end, and restores input at 80%, 100% and 150%.');
       return;
     }
     if (bearingOnly) {
