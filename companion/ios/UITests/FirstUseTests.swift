@@ -529,24 +529,39 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     private func checkHomeLayout(in app: XCUIApplication, arabic: Bool) {
-        let countdown = app.segmentedControls["appearance.countdown"]
-        reveal(countdown, in: app)
+        func layoutRow(_ identifier: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", identifier)).firstMatch
+        }
+        func revealLayoutRow(_ element: XCUIElement, forward: Bool = true) {
+            let x = arabic ? 0.17 : 0.83
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: forward ? 0.66 : 0.42))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: forward ? 0.42 : 0.66))
+            for _ in 0..<10 {
+                if element.exists && element.isHittable { return }
+                from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.15)
+            }
+            XCTAssertTrue(element.exists && element.isHittable, app.debugDescription)
+        }
+        XCTAssertTrue(app.navigationBars[arabic ? "المظهر والعرض" : "Appearance & display"].waitForExistence(timeout: 10))
+        let countdown = layoutRow("appearance.countdown")
+        revealLayoutRow(countdown)
         XCTAssertEqual(countdown.label, arabic ? "العد التنازلي للصلاة" : "Prayer countdown")
         let hidden = countdown.buttons[arabic ? "مخفي" : "Hidden"]
         tap(hidden)
         XCTAssertTrue(hidden.isSelected)
-        let position = app.segmentedControls["appearance.position"]
-        reveal(position, in: app)
+        let position = layoutRow("appearance.position")
+        revealLayoutRow(position)
         XCTAssertTrue(position.buttons[arabic ? "يسار" : "Left"].exists)
-        let information = app.segmentedControls["appearance.prayers"]
-        reveal(information, in: app)
+        let information = layoutRow("appearance.prayers")
+        revealLayoutRow(information)
         XCTAssertTrue(information.buttons[arabic ? "جميع المواقيت" : "All times"].exists)
         tap(app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"])
         XCTAssertFalse(app.descendants(matching: .any)["phone.home.countdown"].firstMatch.exists)
         tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
         let reset = app.buttons["appearance.reset"]
-        reveal(reset, in: app)
+        revealLayoutRow(reset)
         tap(reset)
+        if !countdown.isHittable { revealLayoutRow(countdown, forward: false) }
         XCTAssertTrue(countdown.buttons[arabic ? "محراب" : "Mihrab"].isSelected)
     }
 
