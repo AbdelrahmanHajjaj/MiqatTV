@@ -112,6 +112,10 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(latitude.waitForExistence(timeout: 10))
         XCTAssertEqual(latitude.value as? String, "30.0501")
         XCTAssertEqual(longitude.value as? String, "31.2401")
+        tap(app.buttons["إلغاء"])
+        tap(settings)
+        tap(app.navigationBars["تنبيهات الصلاة"].buttons.firstMatch)
+        checkUnavailableClock(in: app, arabic: true)
     }
 
     @MainActor
@@ -335,6 +339,9 @@ final class FirstUseTests: XCTestCase {
         demo.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertEqual(demo.value as? String, "0")
         XCTAssertFalse(android.exists)
+        tap(settings)
+        tap(app.navigationBars["Fasting reminders"].buttons.firstMatch)
+        checkUnavailableClock(in: app, arabic: false)
     }
 
     @MainActor
@@ -475,6 +482,48 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     private func checkClockScreen(in app: XCUIApplication, arabic: Bool) {
+        let customize = app.descendants(matching: .any)["appearance.customize"].firstMatch
+        let apply = app.buttons["appearance.apply"]
+        let preset = app.buttons[arabic ? "appearance.preset.aurora" : "appearance.preset.mihrab"]
+        app.swipeDown()
+        reveal(preset, in: app)
+        tap(preset)
+        reveal(customize, in: app)
+        tap(customize)
+        reveal(apply, in: app)
+        XCTAssertTrue(apply.isEnabled)
+        let originalHeight = clockFaceHeight(in: app, arabic: arabic)
+
+        let theme = app.buttons["appearance.theme.mihrab"]
+        for _ in 0..<6 where !theme.isHittable { app.swipeDown() }
+        reveal(theme, in: app)
+        reveal(apply, in: app)
+        XCTAssertTrue(apply.isEnabled, "Clock Back keeps the unapplied theme")
+
+        let stepper = app.steppers["display.size"]
+        reveal(stepper, in: app)
+        for _ in 0..<4 { tap(stepper.buttons.element(boundBy: 1)) }
+        XCTAssertGreaterThan(clockFaceHeight(in: app, arabic: arabic), originalHeight,
+                             "Clock face grows with Interface size")
+        app.swipeDown()
+        reveal(stepper, in: app)
+        for _ in 0..<4 { tap(stepper.buttons.element(boundBy: 0)) }
+    }
+
+    @MainActor
+    private func checkUnavailableClock(in app: XCUIApplication, arabic: Bool) {
+        tap(app.buttons[arabic ? "الموقع والحساب" : "Location & calculation"])
+        tap(app.buttons[arabic ? "إحداثيات مخصّصة" : "Custom coordinates"])
+        replace(app.textFields[arabic ? "خط العرض" : "Latitude"], with: "90")
+        replace(app.textFields[arabic ? "خط الطول" : "Longitude"], with: "0")
+        tap(app.buttons[arabic ? "تطبيق" : "Apply"])
+        tap(app.navigationBars[arabic ? "الموقع" : "Location"].buttons.firstMatch)
+        tap(app.buttons[arabic ? "المظهر والعرض" : "Appearance & display"])
+        _ = clockFaceHeight(in: app, arabic: arabic, unavailable: true)
+    }
+
+    @MainActor
+    private func clockFaceHeight(in app: XCUIApplication, arabic: Bool, unavailable: Bool = false) -> CGFloat {
         let clock = app.buttons["display.open-clock"]
         reveal(clock, in: app)
         let title = arabic ? "شاشة الساعة" : "Clock screen"
@@ -483,7 +532,14 @@ final class FirstUseTests: XCTestCase {
         let face = app.staticTexts["phone.clock.time"]
         XCTAssertTrue(face.waitForExistence(timeout: 10))
         XCTAssertTrue(face.label.contains(":"))
+        let height = face.frame.height
+        XCTAssertFalse(app.staticTexts["phone.clock.hijri"].label.isEmpty)
+        let next = arabic ? "الصلاة القادمة" : "Next prayer"
+        let missing = arabic ? "مواقيت الصلاة غير متاحة لهذا الموقع والتاريخ."
+            : "Prayer times unavailable for this location and date."
+        reveal(app.staticTexts[unavailable ? missing : next], in: app)
         tap(app.navigationBars[title].buttons.firstMatch)
+        return height
     }
 
     @MainActor

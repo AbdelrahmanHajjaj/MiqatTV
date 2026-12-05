@@ -143,6 +143,7 @@ final class PhoneHome {
         clockTime.setGravity(Gravity.CENTER);
         face.addView(clockTime, new LinearLayout.LayoutParams(-1, -2));
         TextView date = a.views.text(ui.digits(PhoneTime.hijri(ui.settings, now, a.ar)), 18, a.muted);
+        date.setTag("phone.clock.hijri");
         date.setGravity(Gravity.CENTER);
         face.addView(date, new LinearLayout.LayoutParams(-1, -2));
         nextPrayer(face, now, true);

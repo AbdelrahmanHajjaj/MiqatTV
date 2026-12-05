@@ -471,7 +471,9 @@ public final class MainActivity extends Activity {
         LinearLayout shell = views.column();
         shell.setBackgroundColor(ground);
         boolean stylePage = page.equals("phone-settings") && section.equals("appearance");
-        if (!stylePage && !(page.equals("onboarding") && onboarding.style())) phoneUi.appearance.leaveEditor();
+        boolean clockPage = page.equals("phone-settings") && section.equals("clock");
+        if (!stylePage && !clockPage && !(page.equals("onboarding") && onboarding.style()))
+            phoneUi.appearance.leaveEditor();
         boolean homeBackground = page.equals("prayers")
                 && phoneUi.settings.value("appearance.home-background").equals("true");
         if (page.equals("onboarding")) onboarding.background(shell);

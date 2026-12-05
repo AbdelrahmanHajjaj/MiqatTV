@@ -275,6 +275,7 @@ struct PhoneAppearanceEditor: View {
 private struct PhoneClockScreen: View {
     let preferences: PhonePreferences
     let schedule: PrayerSchedule
+    @ScaledMetric(relativeTo: .largeTitle) private var faceSize: CGFloat = 64
 
     var body: some View {
         let ground = PhoneAppearance.color("lapis-900", preferences: preferences)
@@ -283,14 +284,17 @@ private struct PhoneClockScreen: View {
             ScrollView {
                 VStack(spacing: 20) {
                     Text(preferences.time(timeline.date))
-                        .font(.system(size: 64, weight: .semibold, design: .rounded))
+                        .font(.system(size: faceSize, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .accessibilityIdentifier("phone.clock.time")
                     Text(preferences.hijriDate(timeline.date))
+                        .accessibilityIdentifier("phone.clock.hijri")
                     if let next = schedule.current(at: timeline.date, prefs: preferences).next(at: timeline.date) {
                         let date = Date(timeIntervalSince1970: next.nextTime / 1000)
                         Text(preferences.text("phone_next")).font(.subheadline)
                         Text(preferences.prayerNames()[Int(next.next)] + " · " + preferences.time(date)).font(.title2)
+                    } else {
+                        Text(preferences.text("phone_unavailable")).foregroundStyle(.secondary)
                     }
                 }
                 .multilineTextAlignment(.center)

@@ -17,6 +17,7 @@ final class PhoneSizeCheck {
         String language = c.getSharedPreferences("companion", 0).getString("language", "system");
         MainActivity[] active = {null};
         float systemScale = c.getResources().getConfiguration().fontScale;
+        float[] smallClockFace = {0};
         try {
             for (String lang : new String[] {"en", "ar"})
                 for (int size = 80; size <= 150; size += 10) {
@@ -240,8 +241,18 @@ final class PhoneSizeCheck {
                         PhoneUiCheck.capture(test, a, lang + "-phone-weekdays-" + size, capture);
                     }
                     PhoneUiCheck.on(test, () -> a.tab("prayers"));
-                    if (size == 80 || size == 150)
+                    if (size == 80 || size == 150) {
                         PhoneUiCheck.capture(test, a, lang + "-phone-size-" + size, capture);
+                        PhoneUiCheck.on(test, () -> {
+                            a.getWindow().getDecorView().findViewWithTag("nav.phone-settings").performClick();
+                            a.body.findViewWithTag("phone.section.appearance").performClick();
+                            a.body.findViewWithTag("phone.display.open-clock").performClick();
+                            TextView face = a.body.findViewWithTag("phone.clock.time");
+                            if (expected == 80) smallClockFace[0] = face.getTextSize();
+                            else PhoneUiCheck.check(face.getTextSize() > smallClockFace[0],
+                                    "Clock face grows with Interface size");
+                        });
+                    }
                     PhoneUiCheck.on(test, a::finish);
                     LiveUiCheck.untilUi(test, a::isDestroyed);
                     active[0] = null;
