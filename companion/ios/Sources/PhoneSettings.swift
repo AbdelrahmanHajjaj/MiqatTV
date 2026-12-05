@@ -346,8 +346,9 @@ struct AboutMiqat: View {
             }
             let credits = PhoneUi.bindAboutCredits()
             credits.link(preferences) {
-                AboutText(title: credits.title(preferences), sections: [("", preferences.text("aboutCreditsText")
-                    .split(separator: "\n").map { $0.hasPrefix("• ") ? String($0.dropFirst(2)) : String($0) })])
+                AboutText(title: credits.title(preferences), sections: PhoneData.credits.map { section in
+                    (section.title.value(preferences.arabic), section.items.map { $0.value(preferences.arabic) })
+                })
             }
         }
         .navigationTitle(PhoneUi.bindDeviceAbout().title(preferences))

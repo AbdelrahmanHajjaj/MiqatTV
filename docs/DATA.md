@@ -16,6 +16,7 @@ generated files.
 | `ui-contract.json`, `phone-ui-contract.json` | Shared controls and the phone profile. See [UI contract](UI-CONTRACT.md). |
 | `hijri-events.json`, `tv-platforms.json` | Phone Hijri calendar events and TV platform choices, read by `companion/generate.mjs`. |
 | `adhan-edits.json` | Approved adhan cut points with source and output hashes, used by `tools/prepare-adhans.mjs`. |
+| `credits.json` | Bilingual About credits as titled sections of items. `tools/catalogs.mjs` validates it and bundles it for Android, iPhone and LG. |
 | `feedback.json` | Feedback issue URL, used by the LG build. |
 | `android-tv-cleanup-guidance.tsv` | Bilingual package guidance, read by `tools/gen-clean-catalog.py`. |
 
