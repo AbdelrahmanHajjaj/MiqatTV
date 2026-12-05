@@ -26,9 +26,10 @@ All sources are in `src/commonMain/kotlin/tv/miqat/core/`.
   Shells own scheduling, claims, persistence and output.
 - `LocationRules`: usable fixes need finite coordinates, accuracy 0–10,000 m and
   age 0–120,000 ms; `distanceKm` is great-circle distance.
-- `QiblaRules.bearing`: degrees clockwise from true north to the Kaaba; returns
-  null at poles and near/antipodal points. Declination, sensors and calibration
-  stay in the shell.
+- `QiblaRules`: degrees clockwise from true north to the Kaaba, with no bearing
+  at poles or near the destination and its antipode. It also resolves relative
+  room angles, octants and compass draft steps. Shells own sensors, declination
+  and saving the room direction.
 - `DisplayText.digits`: converts Western, Arabic-Indic and Persian digits to
   Western or Arabic-Indic output.
 - `HomeNavigation` and `AllAppsNavigation`: semantic focus nodes and logical
