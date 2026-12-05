@@ -18,7 +18,6 @@
   "aboutVerifyingUpdate": {"ar": "جارٍ التحقّق من التحديث…", "en": "Verifying update…"},
   "aboutChangelog": {"ar": "سجل التغييرات", "en": "Changelog"},
   "aboutCredits": {"ar": "شكر وتقدير", "en": "Credits"},
-  "aboutCreditsText": {"ar": "• مواقيت الصلاة: adhan-java وadhan-js من Batoul Apps (رخصة MIT).\n• الخطوط: Amiri من خالد حسني، وAlexandria من محمد جابر وجولييتا أولانوفسكي، وMarcellus من Astigmatic (رخصة SIL للخطوط المفتوحة 1.1).\n• خلفيات المناظر الطبيعية وألوان «إضاءة حسب التطبيق»: CleanYourTV من Gathin (رخصة MIT).\n• تسجيلات الأذان: مجموعة Athan-MP3 من abodehq، مضمّنة بإذن صاحبها.\n• التذكير الصوتي: صوت Hamed العربي من Microsoft، مولَّد بأداة edge-tts.\n• بثّ كل إذاعة ملك لمحطتها، وقنوات القرّاء ملك لموقع mp3quran.net. ميقات غير تابع لأيٍّ منها.\n• المكتبات: ZXing وConscrypt وOpenSSL ومكتبة Kotlin القياسية من JetBrains (رخصة Apache 2.0)؛ وBoringSSL من Google (رخصتا OpenSSL وISC)؛ وQR Code Generator من Kazuhiko Arase (رخصة MIT)؛ وForge من Digital Bazaar وJSch من JCraft وlibssh2 (رخص BSD)؛ وlibadb-android (رخصة Apache 2.0) وspake2 (رخصة LGPL 3.0) من Muntashir Al-Islam.\n• يتضمّن كل تطبيق نصوص الرخص الكاملة للمكوّنات التي يستخدمها.", "en": "• Prayer times: adhan-java and adhan-js by Batoul Apps (MIT).\n• Fonts: Amiri by Khaled Hosny, Alexandria by Mohamed Gaber and Julieta Ulanovsky, and Marcellus by Astigmatic (SIL Open Font Licence 1.1).\n• Landscape backgrounds and App focus lighting colours: CleanYourTV by Gathin (MIT).\n• Adhan recordings: the Athan-MP3 collection by abodehq, included with the maintainer’s permission.\n• Spoken reminders: Microsoft’s Arabic Hamed voice, generated with edge-tts.\n• Each radio stream belongs to its station, and reciter channels to mp3quran.net. Miqat is not affiliated with any of them.\n• Libraries: ZXing, Conscrypt, OpenSSL and the Kotlin standard library by JetBrains (Apache 2.0); BoringSSL by Google (OpenSSL and ISC); QR Code Generator by Kazuhiko Arase (MIT); Forge by Digital Bazaar, JSch by JCraft and libssh2 (BSD); libadb-android (Apache 2.0) and spake2 (LGPL 3.0) by Muntashir Al-Islam.\n• Each app includes the full licence texts of the components it uses."},
   "pauseMediaForAdhan": {
     "ar": "إيقاف الوسائط الأخرى مؤقتًا عند الأذان",
     "en": "Pause other media for Adhan"
@@ -386,6 +385,10 @@
   "method": {
     "ar": "طريقة الحساب",
     "en": "Calculation method"
+  },
+  "cityDefaultMethod": {
+    "ar": "حسب المدينة",
+    "en": "City default"
   },
   "asrSchool": {
     "ar": "مذهب العصر",

@@ -3,11 +3,6 @@
 
 var hidden = [
   {
-    "id": "about.check-updates",
-    "state": "unimplemented",
-    "reason": "LG updates are checked and installed through Miqat Phone TV setup."
-  },
-  {
     "id": "prayer.facing",
     "state": "unimplemented",
     "reason": "Qibla shows true north; manual screen-facing calibration is not ported."
@@ -43,16 +38,6 @@ var hidden = [
     "reason": "Home uses fixed shortcuts; configurable favourite rows are not ported."
   },
   {
-    "id": "appearance.lighting",
-    "state": "unimplemented",
-    "reason": "Ambient lighting is not ported."
-  },
-  {
-    "id": "appearance.cycle",
-    "state": "unimplemented",
-    "reason": "Automatic appearance cycling is not ported."
-  },
-  {
     "id": "appearance.focus-lighting",
     "state": "unimplemented",
     "reason": "App-derived focus lighting is not ported."
@@ -61,11 +46,6 @@ var hidden = [
     "id": "appearance.reduce-motion",
     "state": "unimplemented",
     "reason": "The renderer is already static with no CSS animation/transition; no user toggle is implemented."
-  },
-  {
-    "id": "network.settings",
-    "state": "unimplemented",
-    "reason": "Device settings opens LG network settings too; no separate Network section shortcut."
   },
   {
     "id": "device.home",
@@ -119,8 +99,8 @@ var hidden = [
   },
   {
     "id": "apps.uninstall",
-    "state": "unimplemented",
-    "reason": "No native app-uninstall action is implemented in this shell."
+    "state": "os-unsupported",
+    "reason": "LG reserves app removal for its native app manager. The public Application Manager API supports launch and status."
   }
 ];
 var missingChoices = [
@@ -147,21 +127,6 @@ var missingChoices = [
       "custom"
     ],
     "reason": "Imported custom themes are not implemented; the shared preset catalog remains available."
-  },
-  {
-    "id": "appearance.background",
-    "state": "unimplemented",
-    "values": [
-      "theme",
-      "lattice",
-      "panorama",
-      "daylight",
-      "mountains",
-      "dunes",
-      "halo",
-      "night_sky"
-    ],
-    "reason": "The renderer offers plain solid fill, shared pattern masks and static landscapes; Android procedural backgrounds are not ported."
   }
 ];
 

@@ -8,9 +8,25 @@ module.exports = function checkCompanionSettings(adapter, core) {
   assert.equal(baseline['reminders.volume'], '25');
   assert.equal(baseline['device.startup'], 'true');
   assert.equal(baseline['appearance.background'], 'miqat_signature');
+  const background = adapter.snapshot(state).controls.find(control => control.id === 'appearance.background');
+  for (const id of ['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky']) {
+    assert.ok(!background.options.some(option => option.value === id));
+    assert.throws(() => adapter.patch(state, baseline, {'appearance.background':id}), /Invalid choice/);
+    const updated = {...state, prefs: core.prefs({...state.prefs, background:id})};
+    const projected = adapter.snapshot(updated).values;
+    assert.equal(projected['appearance.background'], 'miqat_signature');
+    assert.equal(adapter.patch(updated, projected, {'reminders.volume':'30'}).prefs.background, id);
+    assert.equal(adapter.patch(updated, projected, {'appearance.background':'solid'}).prefs.background, 'plain');
+  }
   assert.equal(baseline['prayer.zone'], 'system');
   assert.equal(baseline['appearance.mihrab-opacity'], '85');
   assert.equal(adapter.patch(state, baseline, {'appearance.mihrab-opacity':'70'}).prefs.mihrabOpacity,70);
+  assert.equal(baseline['appearance.lighting'], '35');
+  assert.equal(baseline['appearance.cycle'], '0');
+  const ambient = adapter.patch(state, baseline, {'appearance.lighting':'0','appearance.cycle':'30'});
+  assert.equal(ambient.prefs.lighting, 0);
+  assert.equal(ambient.prefs.appearanceCycle, 30);
+  assert.equal(adapter.patch(state, baseline, {'reminders.volume':'20'}).prefs.lighting, -1);
   const unchanged = JSON.stringify(state);
   for (const spec of editable) {
     const result = adapter.patch(state, baseline, {[spec.id]:baseline[spec.id]});

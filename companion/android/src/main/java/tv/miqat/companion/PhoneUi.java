@@ -17,6 +17,7 @@ import org.json.*;
 
 import tv.miqat.companion.about.AboutMiqat;
 import tv.miqat.companion.about.AboutUpdates;
+import tv.miqat.companion.about.AboutText;
 import tv.miqat.companion.about.ReleaseNotes;
 import tv.miqat.companion.core.CompanionContract;
 import tv.miqat.companion.core.SettingSpec;
@@ -215,6 +216,8 @@ final class PhoneUi {
             LinearLayout support = a.views.navigationGroup(a.body);
             a.views.navigationRow(
                     support, "refresh", a.t("setup_again"), "", () -> a.onboarding.open());
+            a.views.navigationRow(support, "bell", a.t("phone_device_health"), "", () -> open("health"))
+                    .setTag(PhoneControls.id("device.health", Widget.BUTTON));
             a.views.navigationRow(support, "book", a.t(data.actionLabel(PhoneControls.id("device.about", Widget.BUTTON))), "",
                     () -> open("about")).setTag("phone.section.about");
             reset(a.body);
@@ -241,7 +244,7 @@ final class PhoneUi {
                     }) control(data.controls.get(id));
             return;
         }
-        if (a.section.equals("permissions")) {
+        if (a.section.equals("permissions") || a.section.equals("health")) {
             permissions();
             return;
         }
@@ -266,12 +269,9 @@ final class PhoneUi {
         }
         if (a.section.equals("calculation")) locationUi.locationEditor();
         if (a.section.equals("appearance")) appearance.editor(a.body, false);
-        for (JSONObject c : data.controls.values())
-            if (c.getString("section").equals(a.section)
-                    && !c.getString("id").startsWith("appearance.")
-                    && !c.getString("id").equals("prayer.travel-refresh")
-                    && !c.getString("id").equals("prayer.zone")
-                    && !c.getString("id").equals("prayer.background-location")) control(c);
+        org.json.JSONArray rows = data.source.getJSONObject("contract").getJSONObject("settingsRows").optJSONArray(a.section);
+        if (rows != null)
+            for (int i = 0; i < rows.length(); i++) control(data.controls.get(rows.getString(i)));
         if (a.section.equals("calculation")) {
             locationUi.advancedRow();
             locationUi.confirmLocation();
@@ -299,11 +299,11 @@ final class PhoneUi {
         }
         String changelog = a.t(data.actionLabel(PhoneControls.id("about.changelog", Widget.BUTTON)));
         a.views.button(a.body, changelog, () -> updateDialog = ReleaseNotes.show(
-                a.views.dialog(), a.ar, changelog, ReleaseNotes.changelog(a, a.ar), a.t("back")))
+                a.views.dialog(), a.ar, changelog, AboutText.changelog(a, a.ar), a.t("back")))
                 .setTag("phone.about.changelog");
         String credits = a.t(data.actionLabel(PhoneControls.id("about.credits", Widget.BUTTON)));
         a.views.button(a.body, credits, () -> updateDialog = ReleaseNotes.show(
-                a.views.dialog(), a.ar, credits, a.t("aboutCreditsText"), a.t("back")))
+                a.views.dialog(), a.ar, credits, AboutText.credits(a, a.ar), a.t("back")))
                 .setTag("phone.about.credits");
         a.views.button(a.body, a.t(data.actionLabel("about.github")),
                 () -> openAboutLink(AboutMiqat.FEEDBACK_URL)).setTag("phone.about.github");
@@ -502,6 +502,7 @@ final class PhoneUi {
     }
 
     String sectionTitle() {
+        if (a.section.equals("health")) return a.t("phone_device_health");
         if (a.section.equals("about")) return a.t(data.actionLabel(PhoneControls.id("device.about", Widget.BUTTON)));
         if (a.section.startsWith("days:") || a.section.startsWith("day:"))
             return a.t("phone_day_overrides");
@@ -1119,17 +1120,35 @@ final class PhoneUi {
     }
 
     void permissions() {
+        boolean health = a.section.equals("health");
+        if (health) {
+            healthStatus("location", "phone_location",
+                    settings.locationReady ? "phone_health_confirmed" : "phone_health_unconfirmed");
+            if (!settings.locationReady)
+                a.views.button(a.body, a.t("phone_calculation"), () -> open("calculation"))
+                        .setTag("phone.health.location-settings");
+        }
         try {
             control(data.controls.get("reminders.enabled"));
         } catch (Exception invalid) {
             Log.w(TAG, "Settings input invalid: " + invalid.getClass().getSimpleName());
             a.notice("invalid");
         }
-        a.body.addView(a.views.text(a.t(PhoneAlarms.status(a, settings)), 18, a.ink));
-        if (!PhoneAlarms.notifications(a))
+        TextView status = a.views.text(a.t(PhoneAlarms.status(a, settings)), 18, a.ink);
+        status.setTag("phone.health.alerts");
+        a.body.addView(status);
+        boolean notifications = PhoneAlarms.notifications(a), exact = PhoneAlarms.exact(a);
+        if (health) {
+            healthStatus("notifications", "phone_notifications",
+                    notifications ? "phone_health_allowed" : "phone_health_blocked");
+            healthStatus("timing", "phone_health_exact_timing",
+                    exact ? "phone_health_exact" : "phone_health_approximate");
+        }
+        if (!notifications)
             a.views.button(
-                    a.body, a.t("phone_permission_notifications"), this::requestNotifications);
-        if (!PhoneAlarms.exact(a))
+                    a.body, a.t("phone_permission_notifications"), this::requestNotifications)
+                    .setTag("phone.health.notification-permission");
+        if (!exact)
             a.views.button(a.body, a.t("phone_permission_exact"), this::requestExact);
         a.views.button(
                 a.body,
@@ -1137,8 +1156,13 @@ final class PhoneUi {
                 () ->
                         system(
                                 new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                        .putExtra(Settings.EXTRA_APP_PACKAGE, a.getPackageName())));
+                                        .putExtra(Settings.EXTRA_APP_PACKAGE, a.getPackageName())))
+                .setTag("phone.health.notification-settings");
         a.body.addView(a.views.heading(a.t("phone_power_title")));
+        if (health) {
+            boolean optimized = !a.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(a.getPackageName());
+            healthStatus("battery", "phone_health_battery", optimized ? "on" : "off");
+        }
         a.views
                 .button(
                         a.body,
@@ -1152,6 +1176,12 @@ final class PhoneUi {
                 .setTag("phone.power-settings");
         if (!a.page.equals("onboarding"))
             a.views.button(a.body, a.t("phone_audio"), () -> open("audio"));
+    }
+
+    private void healthStatus(String id, String label, String value) {
+        TextView row = a.views.text(a.t(label) + " · " + a.t(value), 15, a.ink);
+        row.setTag("phone.health." + id);
+        a.body.addView(row);
     }
 
     void requestNotifications() {

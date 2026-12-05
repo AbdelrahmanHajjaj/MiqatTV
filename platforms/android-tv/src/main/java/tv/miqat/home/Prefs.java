@@ -89,11 +89,11 @@ final class Prefs {
         City city = CITIES[index];
         SharedPreferences prefs = of(c);
         if (city.id.equals(prefs.getString("city", "cairo"))) return;
-        prefs.edit()
+        SharedPreferences.Editor save = prefs.edit()
                 .putString("city", city.id)
-                .putString("method", city.method.name())
-                .putString("madhab", city.madhab == Madhab.HANAFI ? "hanafi" : "shafi")
-                .apply();
+                .putString("madhab", city.madhab == Madhab.HANAFI ? "hanafi" : "shafi");
+        applyCityMethod(c, save, city.method.name());
+        save.apply();
     }
 
     /**
@@ -136,16 +136,21 @@ final class Prefs {
 
     // ---------------------------------------------------------------- calculation
 
-    static final PrayerMethod[] METHODS = PrayerMethod.values();
-
-    static PrayerMethod method(Context c) {
-        String name = of(c).getString("method", null);
-        if (name != null) for (PrayerMethod m : METHODS) if (m.name().equals(name)) return m;
-        return city(c).method;
+    static String methodChoice(Context c) {
+        return PrayerRules.INSTANCE.methodChoice(of(c).getString("method", null));
     }
 
-    static void setMethod(Context c, PrayerMethod m) {
-        of(c).edit().putString("method", m.name()).apply();
+    static PrayerMethod method(Context c) {
+        return PrayerMethod.valueOf(PrayerRules.INSTANCE.effectiveMethod(of(c).getString("method", null), city(c).method.name()));
+    }
+
+    static void setMethod(Context c, String choice) {
+        of(c).edit().putString("method", PrayerRules.CITY_DEFAULT_METHOD.equals(choice) ? null : PrayerMethod.valueOf(choice).name()).apply();
+    }
+
+    static void applyCityMethod(Context c, SharedPreferences.Editor save, String cityMethod) {
+        if (PrayerRules.CITY_DEFAULT_METHOD.equals(methodChoice(c))) save.remove("method");
+        else save.putString("method", cityMethod);
     }
 
     static Madhab madhab(Context c) {
@@ -355,7 +360,7 @@ final class Prefs {
                 + "|"
                 + cityIndex(c)
                 + "|"
-                + method(c)
+                + methodChoice(c)
                 + "|"
                 + madhab(c)
                 + "|"

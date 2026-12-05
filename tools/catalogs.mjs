@@ -78,6 +78,17 @@ export function validateStations(stations) {
   }
 }
 
+export function validateCredits(credits) {
+  const text = value => value && Object.keys(value).sort().join() === 'ar,en' &&
+    ['ar', 'en'].every(language => typeof value[language] === 'string' && value[language].trim() && !/[\x00-\x1f]/.test(value[language]));
+  if (!credits || Object.keys(credits).join() !== 'sections' || !Array.isArray(credits.sections) || !credits.sections.length ||
+      credits.sections.some(section => !section || Object.keys(section).sort().join() !== 'items,title' || !text(section.title) ||
+        !Array.isArray(section.items) || !section.items.length || !section.items.every(text))) {
+    throw new Error('Credits need sections, each with an ar/en title and ar/en items');
+  }
+  return JSON.stringify(credits, null, 1) + '\n';
+}
+
 export function validateVoices(voices) {
   if (!Array.isArray(voices) || voices[0]?.id !== 'almalki' || !voices.some(voice => voice?.id === 'chebae_fajr')) {
     throw new Error('Voice catalog must retain regular and Fajr defaults');
@@ -139,6 +150,7 @@ function generate() {
   const prayerIcons = JSON.parse(read('shared/design/prayer-icons.json'));
   const appearance = JSON.parse(read('shared/design/appearance.json'));
   const changelog = JSON.parse(read('shared/data/changelog.json'));
+  const credits = validateCredits(JSON.parse(read('shared/data/credits.json')));
   const strings = JSON.parse(read('shared/data/strings.json'));
   const ui = JSON.parse(read('shared/data/ui-contract.json'));
   validateUiContract(ui, strings);
@@ -228,6 +240,7 @@ function generate() {
     ...vectors,
     ['CHANGELOG.md', renderChangelog(changelog)],
     ['companion/android-shared/src/main/assets/changelog.json', appChangelog(changelog)],
+    ['companion/android-shared/src/main/assets/credits.json', credits],
     ['platforms/android-tv/src/main/java/tv/miqat/home/Text.java', renderText(strings, read('platforms/android-tv/src/main/templates/Text.java.template'), JSON.parse(read('shared/data/format-text.json')))],
   ]) {
     if (args[0] === '--check') {

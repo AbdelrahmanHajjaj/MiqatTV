@@ -9,6 +9,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import tv.miqat.companion.lan.Json;
 import tv.miqat.companion.lan.PairingRoutes;
+import tv.miqat.core.PrayerRules;
 import tv.miqat.core.SettingChanges;
 import tv.miqat.core.UiContract;
 import java.io.ByteArrayOutputStream;
@@ -212,8 +213,14 @@ final class CompanionSettings implements PairingRoutes.Settings {
         for(int i=0;i<catalog.length();i++){JSONObject c=catalog.getJSONObject(i);if(values.has(c.getString("id")))specs.put(c.getString("id"),c);}
         LinkedHashMap<String,String> patch=new LinkedHashMap<>();
         for(Iterator<String> it=changes.keys();it.hasNext();) {String id=it.next();validate(id,Json.string(changes,id),specs);patch.put(id,Json.string(changes,id));}
-        if(patch.containsKey("prayer.location"))for(Prefs.City city:Prefs.CITIES)if(city.id.equals(patch.get("prayer.location"))) {
-            patch.putIfAbsent("prayer.method",city.method.name());patch.putIfAbsent("prayer.asr",city.madhab==com.batoulapps.adhan.Madhab.HANAFI?"hanafi":"shafi");
+        String requestedCity=patch.get("prayer.location");
+        boolean methodOverride=PrayerRules.INSTANCE.hasPairedMethodOverride(Prefs.methodChoice(app),
+            requestedCity!=null&&!requestedCity.equals(values.getString("prayer.location")),
+            values.getString("prayer.method"),values.getString("prayer.asr"),patch.get("prayer.method"),patch.get("prayer.asr"),
+            patch.containsKey("prayer.hijri"));
+        if(requestedCity!=null)for(Prefs.City city:Prefs.CITIES)if(city.id.equals(requestedCity)) {
+            if(!methodOverride)patch.put("prayer.method",city.method.name());
+            patch.putIfAbsent("prayer.asr",city.madhab==com.batoulapps.adhan.Madhab.HANAFI?"hanafi":"shafi");
         }
         for(Iterator<String> it=expected.keys();it.hasNext();)if(!specs.containsKey(it.next()))throw new IllegalArgumentException("Unknown baseline");
         String[] ids=specs.keySet().toArray(new String[0]),groups=new String[ids.length],before=new String[ids.length],base=new String[ids.length];
@@ -225,7 +232,8 @@ final class CompanionSettings implements PairingRoutes.Settings {
         SharedPreferences.Editor save=Prefs.of(app).edit();LinkedHashMap<Integer,String> mapping=mappings();boolean keysChanged=false;
         for(Map.Entry<String,String> item:patch.entrySet()) {
             String id=item.getKey(),value=item.getValue();
-            if(strings.containsKey(id))save.putString(strings.get(id),value);
+            if(id.equals("prayer.method") && !methodOverride)Prefs.applyCityMethod(app,save,value);
+            else if(strings.containsKey(id))save.putString(strings.get(id),value);
             else if(numbers.containsKey(id))save.putInt(numbers.get(id),Integer.parseInt(value));
             else if(toggles.containsKey(id))save.putBoolean(toggles.get(id),Boolean.parseBoolean(value));
             else if(positions(id)!=null)save.putInt(positionKey(id),Arrays.asList(positions(id)).indexOf(value));
