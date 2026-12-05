@@ -9,12 +9,10 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.ImageView;
-import com.google.zxing.BinaryBitmap;
 import com.google.zxing.RGBLuminanceSource;
-import com.google.zxing.common.HybridBinarizer;
-import com.google.zxing.qrcode.QRCodeReader;
 import org.json.JSONObject;
 import tv.miqat.companion.lan.*;
+import tv.miqat.companion.qr.QrScan;
 import java.util.*;
 import java.util.concurrent.Callable;
 
@@ -67,7 +65,8 @@ final class CompanionDeviceCheck {
             check(Prefs.of(activity).edit().putInt("ui_scale",100).commit(),"Restore pairing size");test.runOnMainSync(()->{activity.loadSettings(null);activity.build();});test.waitForIdleSync();
             Bitmap[] bitmap={null};test.runOnMainSync(()->{ImageView image=activity.root.findViewWithTag("pairing.qr");check(image!=null,"Rendered QR");bitmap[0]=((BitmapDrawable)image.getDrawable()).getBitmap();});
             int[] pixels=new int[bitmap[0].getWidth()*bitmap[0].getHeight()];bitmap[0].getPixels(pixels,0,bitmap[0].getWidth(),0,0,bitmap[0].getWidth(),bitmap[0].getHeight());
-            String rawQr=new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(bitmap[0].getWidth(),bitmap[0].getHeight(),pixels)))).getText();
+            int width=bitmap[0].getWidth(),height=bitmap[0].getHeight();byte[] frame=Arrays.copyOf(new RGBLuminanceSource(width,height,pixels).getMatrix(),width*height*3/2);
+            String rawQr=QrScan.decode(QrScan.reader(),frame,width,height);check(rawQr!=null,"Phone scanner reads the pairing QR");
             PairingQr.Data decoded=PairingQr.decode(rawQr);
             JSONObject qr=new JSONObject().put("version",3).put("url",decoded.url).put("pin",decoded.pin).put("token",decoded.token);
             check(qr.getString("pin").equals(app.identity.pin)&&qr.getString("token").equals(app.token),"QR carries this TV's live identity/window");

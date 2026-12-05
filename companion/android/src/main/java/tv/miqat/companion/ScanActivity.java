@@ -14,9 +14,9 @@ import android.view.Gravity;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.widget.*;
-import com.google.zxing.*;
-import com.google.zxing.common.HybridBinarizer;
+import com.google.zxing.MultiFormatReader;
 import java.util.*;
+import tv.miqat.companion.qr.QrScan;
 
 /** Camera frames are decoded locally, never photographed, saved or uploaded. */
 @SuppressWarnings("deprecation")
@@ -32,7 +32,7 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
     private String cameraFailed;
     private TextView status;
     private String detected,otherCode;
-    private final MultiFormatReader decoder=qrReader();
+    private final MultiFormatReader decoder=QrScan.reader();
 
     @Override protected void attachBaseContext(android.content.Context base){super.attachBaseContext(MainActivity.localized(base));}
     @Override public void onCreate(Bundle state) {
@@ -97,7 +97,7 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
             camera.setErrorCallback((error,source)->{release();if(active)unavailable();});
             camera.setPreviewCallbackWithBuffer((bytes,source)->{
                 if(!active||delivered||source!=camera)return;
-                String decoded=decode(decoder,bytes,width,height);
+                String decoded=QrScan.decode(decoder,bytes,width,height);
                 if(decoded!=null&&!recognizesQr(decoded)){runOnUiThread(()->{if(!isFinishing()&&!status.getText().toString().equals(otherCode))status.setText(otherCode);});decoded=null;}
                 final String code=decoded;
                 if(code!=null){delivered=true;release();runOnUiThread(()->{if(!isFinishing()){status.setText(detected);setResult(RESULT_OK,new Intent().putExtra("qr",code));finish();}});}
@@ -105,18 +105,6 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
             });
             camera.addCallbackBuffer(new byte[width*height*3/2]);camera.startPreview();
         }catch(Exception failure){Log.e(TAG,"Camera unavailable",failure);release();if(active)unavailable();}
-    }
-    static String decode(MultiFormatReader reader,byte[] bytes,int width,int height) {
-        if(bytes==null||width<=0||height<=0||width>1920||height>1920||width*height>1920*1080||bytes.length<width*height*3/2)return null;
-        byte[] plane=bytes;int w=width,h=height;
-        for(int turn=0;turn<4;turn++) {
-            try{return reader.decodeWithState(new BinaryBitmap(new HybridBinarizer(new PlanarYUVLuminanceSource(plane,w,h,0,0,w,h,false)))).getText();}
-            catch(ReaderException notFound){if(turn==3)return null;}finally{reader.reset();}
-            // Preview orientation does not rotate camera bytes; retry the luminance plane without changing its buffer.
-            byte[] rotated=new byte[w*h];for(int y=0;y<h;y++)for(int x=0;x<w;x++)rotated[(w-1-x)*h+y]=plane[y*w+x];
-            plane=rotated;int previous=w;w=h;h=previous;
-        }
-        return null;
     }
     static boolean recognizesQr(String code){
         if(code==null||code.length()>4096)return false;
@@ -140,10 +128,6 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
             paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor((ground&0x00ffffff)|0xb3000000);canvas.drawPath(shade,paint);
             paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(2*unit);paint.setColor(accent);canvas.drawPath(frame,paint);
         }
-    }
-    static MultiFormatReader qrReader() {
-        MultiFormatReader reader=new MultiFormatReader();Map<DecodeHintType,Object> hints=new EnumMap<>(DecodeHintType.class);
-        hints.put(DecodeHintType.POSSIBLE_FORMATS,Collections.singletonList(BarcodeFormat.QR_CODE));hints.put(DecodeHintType.TRY_HARDER,Boolean.TRUE);reader.setHints(hints);return reader;
     }
     private void release(){if(camera!=null){try{camera.setPreviewCallbackWithBuffer(null);camera.stopPreview();}catch(RuntimeException ignored){Log.w(TAG,"Camera stop failed",ignored);}camera.release();camera=null;}}
     private void unavailable(){runOnUiThread(()->{if(!isFinishing()){Toast.makeText(this,cameraFailed,Toast.LENGTH_LONG).show();finish();}});}

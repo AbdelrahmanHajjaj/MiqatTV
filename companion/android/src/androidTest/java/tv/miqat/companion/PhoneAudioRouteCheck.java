@@ -78,6 +78,10 @@ final class PhoneAudioRouteCheck {
         } finally { prefs.edit().remove("audio-level-restore").commit();audio.setStreamVolume(stream,saved,0); }
     }
 
+    private static boolean playing(AudioManager audio, int usage) {
+        return audio.getActivePlaybackConfigurations().stream().anyMatch(p -> p.getAudioAttributes().getUsage()==usage);
+    }
+
     private static void audition(Instrumentation test, Context c, int usage, boolean edit) throws Exception {
         AudioManager audio = c.getSystemService(AudioManager.class);
         int stream = usage == AudioAttributes.USAGE_ALARM ? AudioManager.STREAM_ALARM : AudioManager.STREAM_MUSIC;
@@ -90,8 +94,9 @@ final class PhoneAudioRouteCheck {
         long end = SystemClock.elapsedRealtime()+10000;
         while (!PhonePlayback.outputStarted() && SystemClock.elapsedRealtime()<end) SystemClock.sleep(50);
         PhoneUiCheck.check(PhonePlayback.outputStarted(),"Route audition did not start");
-        PhoneUiCheck.check(c.getSystemService(AudioManager.class).getActivePlaybackConfigurations().stream()
-                        .anyMatch(p -> p.getAudioAttributes().getUsage()==usage),
+        end = SystemClock.elapsedRealtime()+5000;
+        while (!playing(audio,usage) && SystemClock.elapsedRealtime()<end) SystemClock.sleep(50);
+        PhoneUiCheck.check(playing(audio,usage),
                 "Live Adhan player is not using expected audio usage " + usage);
         int expected = Math.max(1,(audio.getStreamMaxVolume(stream)*70+50)/100);
         PhoneUiCheck.check(audio.getStreamVolume(stream)==expected,
