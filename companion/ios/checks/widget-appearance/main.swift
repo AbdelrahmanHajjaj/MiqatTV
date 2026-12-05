@@ -17,6 +17,15 @@ precondition(restored.contrast(for: nil, artwork: false)?.minimumHighlightOpacit
 precondition(restored.contrast(for: "sand", artwork: true) == nil)
 snapshot.palettes?.append(.init(id: "mihrab", name: "Mihrab", colors: snapshot.colors))
 precondition(snapshot.contrast(for: nil, artwork: true) == nil)
+var historicalPreset = snapshot
+historicalPreset.palettes = [
+    .init(id: "mihrab", name: "Mihrab", colors: ["lapis-900": "#112233", "gold-400": "#778899", "disabled-text": "#333333"]),
+    .init(id: "aurora", name: "Aurora", colors: ["lapis-900": "#333355", "gold-400": "#AABBEE"])
+]
+historicalPreset.colors = ["lapis-900": "#333355", "gold-400": "#AABBEE"]
+let restoredPreset = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(historicalPreset))
+precondition(restoredPreset.contrast(for: nil, artwork: true) == nil)
+precondition(restoredPreset.contrast(for: "app", artwork: false) == nil)
 snapshot.phoneTheme = "custom"
 snapshot.plainContrast = .init(shade: 255, minimumOpacity: 185, minimumHighlightOpacity: 204)
 snapshot.sceneContrast = .init(shade: 153, minimumOpacity: 241, minimumHighlightOpacity: 256)

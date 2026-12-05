@@ -121,7 +121,9 @@ struct WidgetSnapshot: Codable {
             guard phoneTheme == "custom" else { return nil }
         } else {
             let base = palettes?.first(where: { $0.id == "mihrab" })?.colors ?? [:]
-            if palettes?.contains(where: { base.merging($0.colors) { _, selected in selected } == colors }) == true {
+            if palettes?.contains(where: {
+                $0.colors == colors || base.merging($0.colors) { _, selected in selected } == colors
+            }) == true {
                 return nil
             }
         }
