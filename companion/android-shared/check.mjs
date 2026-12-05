@@ -19,3 +19,4 @@ for(const name of ['PairingCheck','HttpCheck','EndpointCheck','PairingQrCheck'])
 run('javac',['-d',output,join(root,'companion/android/src/main/java/tv/miqat/companion/PhoneClock.java'),
   join(tests,'../PhoneClockCheck.java')]);
 run('java',['-cp',output,'tv.miqat.companion.PhoneClockCheck']);
+run(process.execPath,[join(root,'companion/generate.mjs'),'--check-android-rows','phone']);

@@ -115,8 +115,10 @@ struct PrayerAlertSettings: View {
                         Text(preferences.text(soundModes[i].1)).tag(soundModes[i].0)
                     }
                 }
-                PhoneUi.offsets[index].minute(preferences, label: preferences.text("phone_offset"),
-                                              value: $preferences.offsets[index], preview: time)
+                if let offset = PhoneUi.offsets.first(where: { $0.prayer == index }) {
+                    offset.control.minute(preferences, label: preferences.text("phone_offset"),
+                                          value: $preferences.offsets[index], preview: time)
+                }
                 PrayerMinuteControl(preferences: preferences, label: preferences.text("phone_before"),
                                     value: setting.before, range: 0...60,
                                     preview: before == 0 ? nil : time?.addingTimeInterval(-Double(before * 60)))
