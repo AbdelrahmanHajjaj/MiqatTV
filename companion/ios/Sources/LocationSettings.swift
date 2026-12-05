@@ -208,15 +208,16 @@ struct LocationSettings: View {
             }
             Section {
                 let method = PhoneUi.bindPrayerMethod()
+                let methodName: (String) -> String? = { id in
+                    if id == "city-default" { return preferences.text("cityDefaultMethod") }
+                    return PhoneData.methods.first(where: { $0.id == id }).map { preferences.arabic ? $0.ar : $0.en }
+                }
                 method.picker(preferences, selection: $preferences.method) {
                     ForEach(method.choices, id: \.self) { id in
-                        if id == "city-default" {
-                            Text(preferences.text("cityDefaultMethod")).tag(id)
-                        } else if let option = PhoneData.methods.first(where: { $0.id == id }) {
-                            Text(preferences.arabic ? option.ar : option.en).tag(id)
-                        }
+                        if let name = methodName(id) { Text(name).tag(id) }
                     }
                 }
+                .accessibilityValue(Text(methodName(preferences.method) ?? ""))
                 let school = PhoneUi.bindPrayerAsr()
                 VStack(alignment: .leading) {
                     Text(school.title(preferences)).accessibilityHidden(true)

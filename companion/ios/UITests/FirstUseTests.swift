@@ -360,7 +360,7 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     private func cityDefault(in app: XCUIApplication, label: String, select: Bool) {
-        let picker = app.descendants(matching: .any)["prayer.method"].firstMatch
+        let picker = app.buttons["prayer.method"]
         reveal(picker, in: app)
         if select {
             tap(picker)
