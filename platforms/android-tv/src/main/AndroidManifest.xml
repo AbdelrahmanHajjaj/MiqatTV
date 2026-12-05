@@ -13,6 +13,7 @@
     <!-- Opens Android's user-confirmed uninstall screen from All apps. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Quran Radio and manual prayer comparisons use the network. Radio also keeps the CPU/Wi-Fi
          awake under the screensaver and provides level bars
          (RECORD_AUDIO, granted with pm grant at install) and the TV's sleep timer (WRITE_SECURE_SETTINGS, also

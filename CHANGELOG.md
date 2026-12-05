@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- On Android 12 and later, updates from About on Miqat Phone and Android TV install without Android’s confirmation screen.
 - On Android TV, Arabic Changelog and Credits paragraphs read from right to left.
 - Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
 - LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.
@@ -22,6 +23,8 @@
 - On Android TV, choose Automatic under Digits to use Eastern Arabic digits in Arabic and Western digits in English.
 - Language and Clock on LG can follow the TV's settings. The clock uses 12-hour time when the TV and browser provide no hour format.
 - On Android TV, turn off Scheduled alerts to pause reminders, spoken announcements and the Adhan. Turn it back on to resume with your saved settings.
+- On Android TV, open Home directly from Home & appearance.
+- Set the room direction on LG webOS to see where the Qibla is when you face the TV.
 - On Android TV, choose a prayer to preview its reminder banner, card, spoken reminders or Adhan. You can also schedule a test for 30 seconds later and cancel it. Stop on a paired phone ends only the Adhan preview started from the phone. A scheduled Adhan closes any active Adhan preview.
 
 ## v0.7.21

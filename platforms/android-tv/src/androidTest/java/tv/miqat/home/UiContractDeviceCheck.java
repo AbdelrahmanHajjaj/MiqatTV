@@ -267,7 +267,7 @@ final class UiContractDeviceCheck {
                     UiContract.INSTANCE.validateChoiceCoverage(entry.getKey(), entry.getValue().toArray(new String[0]),
                         choiceGaps.getOrDefault(entry.getKey(), new String[0]));
                 }
-                test.runOnMainSync(() -> active[0].finish());
+                checkAppearanceHome(test, active[0], prefs);
                 test.waitForIdleSync(); active[0] = null;
             }
             checkDelayedPrayerTest(test, prefs);
@@ -529,6 +529,41 @@ final class UiContractDeviceCheck {
             }
         }
         return null;
+    }
+
+    private static void checkAppearanceHome(Instrumentation test, SettingsActivity activity, SharedPreferences prefs) {
+        boolean hadScale = prefs.contains("ui_scale");
+        int previousScale = prefs.getInt("ui_scale", 100);
+        try {
+            for (int scale : new int[] {80, 100, 150}) {
+                check(prefs.edit().putInt("ui_scale", scale).commit(), "Set Appearance Home test size");
+                onMain(test, () -> {
+                    activity.loadSettings(null);
+                    activity.build();
+                    ((FocusTile[]) field(activity, "nav"))[4].requestFocus();
+                });
+                key(test, activity, KeyEvent.KEYCODE_DPAD_CENTER);
+                int[] rows = new int[1];
+                onMain(test, () -> rows[0] = ((List<?>) field(activity, "rows")).size());
+                for (int index = 1; index < rows[0]; index++) key(test, activity, KeyEvent.KEYCODE_DPAD_DOWN);
+                onMain(test, () -> {
+                    SettingsActivity.Row home = appearanceRow(activity, rows[0] - 1);
+                    check(home.contract.getId().equals("appearance.home") && home.tile.isFocused()
+                            && activity.t.home().contentEquals(home.label.getText()), "Home is reachable at " + scale + "%");
+                    RectF viewport = inWindow((ScrollView) field(activity, "rowScroll"), false);
+                    check(viewport.intersect(inWindow(activity.findViewById(android.R.id.content), false)), "Appearance viewport is visible");
+                    viewport.inset(-1f, -1f);
+                    check(viewport.contains(inWindow(home.tile, true)), "Home is fully visible at " + scale + "%");
+                });
+                if (scale != 150) key(test, activity, KeyEvent.KEYCODE_BACK);
+            }
+            key(test, activity, KeyEvent.KEYCODE_DPAD_CENTER);
+            onMain(test, () -> check(activity.isFinishing(), "Home shortcut launches the launcher and leaves Settings"));
+        } finally {
+            SharedPreferences.Editor restore = prefs.edit();
+            if (hadScale) restore.putInt("ui_scale", previousScale); else restore.remove("ui_scale");
+            check(restore.commit(), "Restore Appearance Home test size");
+        }
     }
 
     private static void checkScheduledAlerts(Instrumentation test, SettingsActivity settings, SharedPreferences prefs) {
