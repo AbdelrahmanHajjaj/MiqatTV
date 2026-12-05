@@ -275,7 +275,8 @@ const server = http.createServer((req, res) => {
       await page.keyboard.press('ArrowRight'); await assertAngle(100);
       if (capture) await page.screenshot({path:path.join(shots,`browser-room-bearing-${lang}-${uiScale}.png`)});
       const backgroundDuringAlert = uiScale === 80 || uiScale === 150;
-      await page.evaluate(mode => { window.interruptRoomSave = mode; }, backgroundDuringAlert ? 'adhan' : 'banner');
+      const replaceAlert = uiScale === 110;
+      await page.evaluate(mode => { window.interruptRoomSave = mode; }, backgroundDuringAlert || replaceAlert ? 'adhan' : 'banner');
       await page.locator('[data-action=room-confirm]').click();
       const dismiss = page.locator('#overlay [data-action=dismiss-alert]');
       await dismiss.waitFor();
@@ -283,6 +284,17 @@ const server = http.createServer((req, res) => {
       assert.equal(await stored(), 100);
       assert.equal(await page.locator('#notice').innerText(), lang === 'ar' ? 'تم الحفظ' : 'Saved');
       assert.equal(await dismiss.evaluate(el => el === document.activeElement), true, 'The saved bearing leaves focus on the interrupted alert');
+      if (replaceAlert) {
+        await page.evaluate(() => {
+          const state = JSON.parse(localStorage.getItem('fixture'));
+          state.pendingAlert = {id: 'room-bearing:replacement:' + Date.now(), mode:'banner', prayer:2};
+          localStorage.setItem('fixture', JSON.stringify(state));
+          document.dispatchEvent(new CustomEvent('webOSRelaunch', {detail:{alertId:state.pendingAlert.id}}));
+        });
+        await page.locator('#overlay.banner-overlay').waitFor();
+        assert.equal(await dismiss.evaluate(el => el === document.activeElement), true,
+          'The replacement alert owns focus until dismissal');
+      }
       if (backgroundDuringAlert) {
         await page.evaluate(() => {
           Object.defineProperty(document, 'hidden', {configurable:true, value:true});

@@ -1229,7 +1229,9 @@
     cancelOnline();
     var audible = ['adhan', 'spoken', 'announcement'].indexOf(alert.mode) >= 0, hadAudio = !!media;
     var changedInput = alert.input && (!input || input.id !== alert.input);
-    returnContext = alert.returnToPrevious ? {external: true} : rememberContext();
+    if (!returnContext || !overlay.firstChild) {
+      returnContext = alert.returnToPrevious ? {external: true} : rememberContext();
+    }
     if (alert.input && A.input(alert.input)) { input = A.input(alert.input); }
     if (audible && media && media.kind === 'radio') { radioBeforeCall = true; }
     if (media && (audible || alert.test)) { stopAudio('stopped', false); }
