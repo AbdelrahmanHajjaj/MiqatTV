@@ -14,8 +14,10 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 2. Follow the project rules in [AGENTS.md](AGENTS.md) and the module boundaries
    in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 3. Run the checks for every affected area from [docs/TESTING.md](docs/TESTING.md).
-4. Update [CHANGELOG.md](CHANGELOG.md) for visible changes and the relevant guide
-   for changed setup or support.
+4. Add visible changes in English and Arabic to `unreleased` in
+   `shared/data/changelog.json`, run `node tools/catalogs.mjs` to regenerate
+   [CHANGELOG.md](CHANGELOG.md), and update the relevant guide for changed setup
+   or support.
 5. Open a PR to `main` using the template, listing what you verified and what you
    could not.
 

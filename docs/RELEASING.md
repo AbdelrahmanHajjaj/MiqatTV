@@ -11,9 +11,11 @@ webOS together. [CI](CI.md) describes the workflows.
 
 ## Build
 
-Before an Android release, update the Arabic and English `aboutReleaseNotes` in
-`shared/data/strings.json`; the apps show them after an upgrade. Keep
-[CHANGELOG.md](../CHANGELOG.md) current.
+Before a Staging build, move the `unreleased` entries in
+`shared/data/changelog.json` into a new release for the next patch version and
+run `node tools/catalogs.mjs`. Build stops if that version is missing or
+`unreleased` is not empty. The apps show the newest release's changes after an
+upgrade, and [CHANGELOG.md](../CHANGELOG.md) is generated from the same file.
 
 1. Open [Build](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/workflows/build.yml).
 2. **development**: any branch. Download `phone-development`,

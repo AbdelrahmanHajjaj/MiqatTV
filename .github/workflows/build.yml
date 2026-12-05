@@ -67,6 +67,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -S -B -m tools.release_source next
+      - name: Require this version in the changelog
+        if: inputs.channel == 'staging'
+        env:
+          VERSION: ${{ steps.release.outputs.version_name }}
+        run: node tools/changelog.mjs "$VERSION"
 
   build:
     needs: source
