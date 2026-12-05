@@ -5,6 +5,10 @@ module.exports = function checkPreferences(core) {
   assert.equal(retired.voice, 'almalki');
   assert.equal(retired.fajrVoice, 'chebae_fajr');
   assert.equal(retired.volume, 25, 'retired voice migration preserves other settings');
+  for (const background of ['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky', 'plain', 'arches', 'miqat_signature']) {
+    assert.equal(core.prefs({background}).background, background);
+  }
+  assert.throws(() => core.prefs({background: 'outside'}), /Invalid preferences/);
   const baseline = core.prefs({clock:'24'}), current = core.prefs(baseline), edit = core.prefs(baseline);
   current.volume = 25; edit.clock = '12';
   const merged = core.mergePrefs(current, baseline, edit);

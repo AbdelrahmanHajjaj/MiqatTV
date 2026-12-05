@@ -50,6 +50,9 @@ test('every canonical control has bilingual phone metadata and an explicit actio
 test('profiles preserve real differences without treating missing shortcuts as missing functionality',()=>{
   assert.deepEqual(Object.keys(generate(['lg']).profiles),['lg']);
   assert.deepEqual(generate(['lg']).profiles.lg,data.profiles.lg);
+  const sharedBackgrounds = generate(['lg'], {wireOnly:true}).profiles.lg.find(control => control.id === 'appearance.background');
+  assert.ok(sharedBackgrounds.options.some(option => option.value === sharedBackgrounds.default));
+  assert.ok(sharedBackgrounds.options.every(option => !['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky'].includes(option.value)));
   const item=(profile,id)=>data.profiles[profile].find(x=>x.id===id);
   assert.equal(item('android','reminders.volume').available,true);
   assert.equal(item('android','reminders.volume').default,'100');

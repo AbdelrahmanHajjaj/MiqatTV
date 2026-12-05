@@ -51,6 +51,11 @@ write(path.join(out, 'service/licenses/node-forge.txt'), fs.readFileSync(path.jo
 write(path.join(out, 'app/qrcode.js'), fs.readFileSync(require.resolve('qrcode-generator')));
 write(path.join(out, 'app/qr-style.js'), read('shared/design/qr.js'));
 write(path.join(out, 'app/pairing-qr.js'), read('companion/qr.js'));
+const backgroundArt = babel.transformSync(read('shared/design/background-art.mjs'), {
+  configFile: false, babelrc: false, comments: false,
+  presets: [[require.resolve('@babel/preset-env'), {targets: {safari: '7'}, modules: 'commonjs'}]]
+}).code;
+write(path.join(out, 'app/background-art.js'), '(function () { var exports = {};\n' + backgroundArt + '\nwindow.MiqatBackgroundArt = exports; }());\n');
   const data = {
     appVersion,
     feedbackUrl: json('shared/data/feedback.json').github,
@@ -93,19 +98,26 @@ for (const app of data.apps) {
   appIds.add(app.id);
 }
 const tokens = json('shared/design/mihrab/tokens.json');
+const appearance = json('shared/design/appearance.json');
+data.backgroundLabelIds = ['theme', ...appearance.proceduralBackgrounds, ...appearance.patterns, ...appearance.scenes];
+data.backgrounds = data.backgroundLabelIds.map(id => id === 'solid' ? 'plain' : id);
+data.proceduralBackgrounds = appearance.proceduralBackgrounds.filter(id => id !== 'solid');
+data.backgroundTile = {...json('shared/design/background-tile.json'), size: parseFloat(tokens.background['tile-size'].$value),
+  stroke: parseFloat(tokens.background['tile-stroke'].$value), opacity: Number(tokens.color['pattern-line'].$value.match(/,([\d.]+)\)$/)[1])};
 data.settingsLayout = {sidebarWidth: parseFloat(tokens.layout.settings['sidebar-width'].$value), gap: parseFloat(tokens.layout.settings['content-start'].$value) - parseFloat(tokens.layout.settings['sidebar-width'].$value)};
 data.homeMihrab = {width: parseFloat(tokens.layout.home['mihrab-width'].$value), minWidth: parseFloat(tokens.layout.home['mihrab-min-width'].$value), gap: parseFloat(tokens.layout.home['panel-gap'].$value)};
 data.homeHeader = {clockShare: tokens.layout.home['header-clock-share'].$value, gap: parseFloat(tokens.layout.home.gap.$value)};
 data.palettes = {};
 data.surfaces = {};
 data.presetBackgrounds = {};
+data.presetLighting = {};
 for (const theme of data.themes) {
-  const preset = theme === 'mihrab' ? {background: json('shared/design/appearance.json').defaultBackground} : json('shared/design/assets/themes/' + theme + '.json');
+  const preset = theme === 'mihrab' ? {background: appearance.defaultBackground} : json('shared/design/assets/themes/' + theme + '.json');
   const colors = preset.colors || {};
-  const appearance = json('shared/design/appearance.json');
-  data.presetBackgrounds[theme] = [...appearance.patterns, ...appearance.scenes].includes(preset.background) ? preset.background : 'plain';
+  data.presetBackgrounds[theme] = preset.background === 'solid' ? 'plain' : preset.background;
+  data.presetLighting[theme] = preset.lighting ?? 35;
   data.palettes[theme] = {};
-  for (const key of json('shared/design/appearance.json').colors) {
+  for (const key of appearance.colors) {
     data.palettes[theme][key] = colors[key] || tokens.color[key].$value;
   }
   const name = preset.surface || 'classic', treatment = tokens.surface[name] || {}, c = data.palettes[theme];
@@ -123,9 +135,9 @@ for (const theme of data.themes) {
     archStroke: name === 'classic' ? parseFloat(tokens.surface['arch-stroke'].$value) : treatment.stroke ? parseFloat(treatment.stroke.$value) : 0,
     archEdge: name === 'cinema' || name === 'soft' ? panel : edge};
 }
-data.patterns = json('shared/design/appearance.json').patterns.slice().sort();
-data.scenes = json('shared/design/appearance.json').scenes;
-data.defaultBackground = json('shared/design/appearance.json').defaultBackground;
+data.patterns = appearance.patterns.slice().sort();
+data.scenes = appearance.scenes;
+data.defaultBackground = appearance.defaultBackground;
 for (const id of data.scenes) {
   write(path.join(out, 'app/backgrounds', id + '.jpg'), fs.readFileSync(path.join(root, 'shared/design/assets/backgrounds', id + '.jpg')));
 }
@@ -149,7 +161,7 @@ for (const part of ['app', 'service']) {
   write(path.join(out, part, 'licenses/adhan.txt'), fs.readFileSync(path.join(adhanRoot, 'LICENSE'), 'utf8'));
 }
 for (const theme of data.themes) {
-  const preset = theme === 'mihrab' ? {background: json('shared/design/appearance.json').defaultBackground} : json('shared/design/assets/themes/' + theme + '.json');
+  const preset = theme === 'mihrab' ? {} : json('shared/design/assets/themes/' + theme + '.json');
   const colors = preset.colors || {};
   const css = fs.readFileSync(path.join(__dirname, 'app/style.css'), 'utf8').replace(/\{\{([\w.-]+)\}\}/g, (_, key) => {
     if (key.startsWith('color.') && colors[key.slice(6)]) return colors[key.slice(6)];
@@ -166,7 +178,7 @@ for (const theme of data.themes) {
     return value.$value;
   });
   const c = data.palettes[theme];
-  const patternOpacity = (Math.round(255 * tokens.background['pattern-opacity'].$value) + Math.floor((preset.lighting ?? 35) / 6)) / 255;
+  const patternOpacity = (Math.round(255 * tokens.background['pattern-opacity'].$value) + Math.floor(data.presetLighting[theme] / 6)) / 255;
   const scenes = data.scenes.map(id => '[data-pattern=' + id + '] .home { background-image:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),url("backgrounds/' + id + '.jpg");background-size:1920px 1080px; }').join('\n');
   const patterns = data.patterns.map(name => {
     const filename = theme + '-' + name + '.svg';

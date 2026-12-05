@@ -351,7 +351,25 @@
   }
   function currentAppearance() {
     return appearanceDraft || new AppearanceDraft(
-      prefs.preset || (prefs.background === D.presetBackgrounds[prefs.theme] ? prefs.theme : 'mihrab'), prefs.theme, prefs.background);
+      prefs.preset || (backgroundMode(prefs.theme, prefs.background) === D.presetBackgrounds[prefs.theme] ? prefs.theme : 'mihrab'), prefs.theme, prefs.background);
+  }
+  function backgroundMode(theme, background) { return background === 'theme' ? D.presetBackgrounds[theme] : background; }
+  function backgroundImage(theme, mode, now) {
+    if (mode === 'plain') { return ''; }
+    if (D.scenes.indexOf(mode) >= 0) { return 'url("backgrounds/' + mode + '.jpg")'; }
+    if (D.patterns.indexOf(mode) >= 0) { return 'url("patterns/' + theme + '-' + mode + '.svg")'; }
+    var art = window.MiqatBackgroundArt, palette = D.palettes[theme];
+    var svg = mode === 'lattice' ? art.latticeSvg(D.backgroundTile, palette) :
+      art.sceneSvg(mode, palette, D.presetLighting[theme], now.getHours() + now.getMinutes() / 60);
+    return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+  }
+  function backgroundAttributes(theme, mode, now, complete) {
+    var image = backgroundImage(theme, mode, now);
+    if (image && complete && D.scenes.indexOf(mode) >= 0) { image = 'linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),' + image; }
+    var style = 'background-color:' + D.palettes[theme]['lapis-900'] + ';' +
+      (image ? 'background-image:' + image + ';' + (complete ? 'background-size:100% 100%;' : '') : '');
+    return ' style="' + escape(style) + '"' + (mode === 'daylight' ? ' data-daylight-theme="' + theme + '"' +
+      ' data-daylight-minute="' + Math.floor(+now / 60000) + '"' : '');
   }
   function previewAppearance() {
     var draft = currentAppearance(), result = A.prefs(prefs);
@@ -375,17 +393,16 @@
       return '<button tabindex="-1" data-action="carousel-step" data-value="' + key + ':' + delta + '" class="carousel-arrow ' + (delta < 0 ? 'previous' : 'next') + '"' +
         (disabled ? ' disabled' : '') + ' aria-label="' + escape(label + ': ' + (delta < 0 ? t('السابق', 'Previous') : t('التالي', 'Next'))) + '">' + ((delta < 0) !== rtl ? '‹' : '›') + '</button>';
     }
-    var cards = '';
+    var cards = '', now = new Date();
     var start = appearanceCarousel.start(index, list.length);
     for (var i = start; i < Math.min(list.length, start + 3); i++) {
       var theme = key === 'background' ? draft.theme : list[i].value;
-      var background = key === 'background' ? list[i].value : D.presetBackgrounds[theme];
-      var image = D.scenes.indexOf(background) >= 0 ? 'backgrounds/' + background + '.jpg' : background === 'plain' ? '' : 'patterns/' + theme + '-' + background + '.svg';
+      var background = key === 'background' ? backgroundMode(theme, list[i].value) : D.presetBackgrounds[theme];
       var selected = i === index && (key !== 'preset' || draft.matchesPreset(D.presetBackgrounds[draft.preset]));
       var art = key === 'theme' ? ['lapis-900','lapis-800','gold-400','plaster-100'].map(function (color) {
         return '<span style="background:' + D.palettes[theme][color] + '"></span>';
       }).join('') : '';
-      cards += '<span class="carousel-card' + (i === index ? ' current' : '') + (selected ? ' selected' : '') + '" data-card="' + list[i].value + '"><span class="carousel-art' + (art ? ' carousel-swatches' : '') + '" style="background-color:' + D.palettes[theme]['lapis-900'] + ';' + (!art && image ? 'background-image:url(' + image + ');' : '') + '">' + art + '</span><span>' + (selected ? '✓ ' : '') + escape(list[i].label) + '</span></span>';
+      cards += '<span class="carousel-card' + (i === index ? ' current' : '') + (selected ? ' selected' : '') + '" data-card="' + list[i].value + '"><span class="carousel-art' + (art ? ' carousel-swatches' : '') + '"' + backgroundAttributes(theme, art ? 'plain' : background, now, false) + '>' + art + '</span><span>' + (selected ? '✓ ' : '') + escape(list[i].label) + '</span></span>';
     }
     return '<div class="carousel-row">' + button('carousel', '<span class="row-label">' + escape(label) + '</span><span class="carousel-cards">' + cards + '</span>', key, 'carousel-main', '', control, choiceValues(id, list)) +
       arrow(-1, index === 0) + arrow(1, index === list.length - 1) + '</div>';
@@ -397,7 +414,7 @@
     var next = list[Math.max(0, Math.min(list.length - 1, index + delta))].value;
     if (next === draft[key] && (delta !== 0 || key !== 'preset' || draft.matchesPreset(D.presetBackgrounds[next]))) { return; }
     appearanceDraft = key === 'preset' ? draft.pickPreset(next, D.presetBackgrounds[next]) :
-      key === 'theme' ? draft.pickTheme(next, draft.background) : draft.pickBackground(next);
+      key === 'theme' ? draft.pickTheme(next, backgroundMode(draft.theme, draft.background)) : draft.pickBackground(next);
     companionUiState();
     render('[data-action=carousel][data-value=' + key + ']');
   }
@@ -536,13 +553,8 @@
     function rect(rx, ry, rw, rh, fill, stroke, prayerCell) {
       return '<rect x="' + rx + '" y="' + ry + '" width="' + rw + '" height="' + rh + '" rx="' + (prayerCell ? surface.prayerRadius : surface.radius === null ? 14 : surface.radius) + '" fill="' + (fill === c['lapis-800'] ? surface.fill : fill) + '"' + (stroke ? ' stroke="' + (surface.stroke ? surface.edge : stroke) + '" stroke-width="' + (surface.stroke || 3) + '"' : '') + '/>';
     }
-    var svg = '', background = 'background-color:' + c['lapis-900'] + ';';
-    if (D.scenes.indexOf(p.background) >= 0) {
-      background += 'background-image:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),url(backgrounds/' + p.background + '.jpg);background-size:100% 100%;';
-    } else if (p.background !== 'plain') {
-      // Old WebKit clips later controls when an SVG image paints the pattern.
-      background += 'background-image:url(patterns/' + p.theme + '-' + p.background + '.svg);background-size:100% 100%;';
-    }
+    // Old WebKit clips later controls when the preview SVG uses an image or pattern paint server.
+    var svg = '', background = backgroundAttributes(p.theme, backgroundMode(p.theme, p.background), new Date(), true);
     if (mihrab) {
       svg += '<path transform="translate(' + archX + ' 124) scale(' + archWidth / D.homeMihrab.width + ' 1)" d="' + D.mihrab.outer + '" fill="' + surface.archFill + '" fill-opacity="' + (p.mihrabOpacity / 100) + '" stroke="' + surface.archEdge + '" stroke-width="' + surface.archStroke + '"/>' +
         '<text x="' + (archX + archWidth / 2) + '" y="570" text-anchor="middle" font-size="76" fill="' + c['gold-400'] + '">' + escape(s('nextPrayer')) + '</text>';
@@ -552,7 +564,7 @@
     for (i = 0; i < cells; i++) { svg += rect(x + i * (width / cells), top, width / cells - 12, 110, c['lapis-800'], i === cells - 1 ? c['gold-400'] : c['lapis-700'], true); }
     for (i = 0; i < 3; i++) { svg += rect(x + i * (width / 3), tiles + 48, width / 3 - 24, 200, c['lapis-800'], c['lapis-700']); }
     svg += rect(x, tiles + 276, 300, 76, c['lapis-800']) + rect(x + 320, tiles + 276, 260, 76, c['lapis-800']);
-    return '<div class="appearance-model"><svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" style="' + background + '" role="img" aria-label="' + escape(t('معاينة تخطيط ', 'Layout preview: ') + name) + '">' + svg + '</svg></div><div class="appearance-caption"><h2>' + escape(name) + '</h2><div class="swatches">' +
+    return '<div class="appearance-model"><svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg"' + background + ' role="img" aria-label="' + escape(t('معاينة تخطيط ', 'Layout preview: ') + name) + '">' + svg + '</svg></div><div class="appearance-caption"><h2>' + escape(name) + '</h2><div class="swatches">' +
       ['lapis-900', 'lapis-800', 'gold-400', 'plaster-100'].map(function (key) { return '<span style="background:' + c[key] + '"></span>'; }).join('') +
       '</div></div>';
   }
@@ -600,7 +612,8 @@
     var stage = document.getElementById('stage'), sheet = prefs.theme === 'mihrab' ? 'style.css' : 'theme-' + prefs.theme + '.css';
     if (document.getElementById('theme-style').getAttribute('href') !== sheet) { document.getElementById('theme-style').setAttribute('href', sheet); }
     stage.setAttribute('data-layout', prefs.homeLayout); stage.setAttribute('data-side', prefs.archSide);
-    stage.setAttribute('data-pattern', prefs.background); stage.setAttribute('data-prayers', prefs.prayerMode);
+    var background = backgroundMode(prefs.theme, prefs.background);
+    stage.setAttribute('data-pattern', background); stage.setAttribute('data-prayers', prefs.prayerMode);
     stage.setAttribute('data-home-bar', prefs.homeBar); stage.setAttribute('data-quick-labels', String(prefs.quickLabels));
     var pairingKey = view === 'pairing' && companion.open && companion.qr ? window.PairingQr.encode(companion.qr) + ':' + prefs.theme + ':' + prefs.lang + ':' + prefs.uiScale : '';
     var pairingControls = pairingKey && pairingKey === pairingRenderKey && screen.querySelector('.pairing-controls');
@@ -609,7 +622,8 @@
       if (view === 'bar') {
         html = '<section class="bar ' + prefs.dockPosition + '" aria-label="' + escape(inputName() + ' · ' + city[prefs.lang]) + '"><div class="dock-prayers" data-prayers>' + prayers(now) + '</div>' + dockActions() + '</section>';
       } else if (view === 'home') {
-        html = '<section class="page home"><div class="arch"><svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
+        var backgroundStyle = D.proceduralBackgrounds.indexOf(background) >= 0 ? backgroundAttributes(prefs.theme, background, now, true) : '';
+        html = '<section class="page home"' + backgroundStyle + '><div class="arch"><svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
           '<path class="outer" style="fill:' + D.surfaces[prefs.theme].archFill + ';fill-opacity:' + prefs.mihrabOpacity / 100 + '" d="' + D.mihrab.outer + '"/>' +
           '<path class="inner" d="' + D.mihrab.inner + '"/></svg>' +
           '<div class="verse" lang="ar" dir="rtl">' + D.sacred.prayerVerse.map(escape).join('<br>') + '</div>' +
@@ -828,6 +842,16 @@
   function updateClock() {
     if (document.hidden || document.webkitHidden || view === 'input') { return; }
     var now = new Date();
+    if (view === 'home' || view === 'settings' && section === 'appearance') {
+      var minute = String(Math.floor(+now / 60000)), daylight = screen.querySelectorAll('[data-daylight-theme]');
+      for (var backgroundIndex = 0; backgroundIndex < daylight.length; backgroundIndex++) {
+        var element = daylight[backgroundIndex];
+        if (element.getAttribute('data-daylight-minute') !== minute) {
+          element.style.backgroundImage = backgroundImage(element.getAttribute('data-daylight-theme'), 'daylight', now);
+          element.setAttribute('data-daylight-minute', minute);
+        }
+      }
+    }
     function put(selector, text) { var list = screen.querySelectorAll(selector); for (var i = 0; i < list.length; i++) { list[i].textContent = text; } }
     function putPrayer(selector, index, text) { var list = screen.querySelectorAll(selector); for (var i = 0; i < list.length; i++) list[i].innerHTML = prayerLabel(index, text); }
     put('[data-clock]', digits(A.clock(now, prefs)));
@@ -907,13 +931,13 @@
       homeLayout: [['mihrab', t('محراب', 'Mihrab')], ['compact', t('شريط مختصر', 'Compact strip')], ['hidden', t('مخفي', 'Hidden')]],
       archSide: [['auto', t('حسب اللغة', 'Follow language')], ['left', t('يسار', 'Left')], ['right', t('يمين', 'Right')]],
       homeBar: [['top', t('أعلى', 'Top')], ['bottom', t('أسفل', 'Bottom')]],
-      prayerMode: [['all', t('كل المواقيت', 'All prayers')], ['current', t('الحالية فقط', 'Current only')], ['next', t('الصلاة التالية', 'Next prayer')], ['both', t('الحالية والقادمة', 'Current and next')], ['none', t('مخفية', 'Hidden')]],
-      background: [['plain', t('سادة', 'Plain')]].concat(['eight_point_stars', 'mashrabiya', 'arches', 'arabesque', 'star_tiles', 'rosettes', 'octagon_lattice', 'corner_medallions'].map(function (id) {
-        var ids = ['arches', 'eight_point_stars', 'mashrabiya', 'arabesque', 'star_tiles', 'rosettes', 'octagon_lattice', 'corner_medallions'];
-        return [id, s('backgroundNames')[9 + ids.indexOf(id)]];
-      })).concat(D.scenes.map(function (id, i) { return [id, s('backgroundNames')[17 + i]]; }))
+      prayerMode: [['all', t('كل المواقيت', 'All prayers')], ['current', t('الحالية فقط', 'Current only')], ['next', t('الصلاة التالية', 'Next prayer')], ['both', t('الحالية والقادمة', 'Current and next')], ['none', t('مخفية', 'Hidden')]]
     };
-    if (key === 'background') { options.background = options.background.filter(function (a) { return a[0] === D.defaultBackground; }).concat(options.background.filter(function (a) { return a[0] !== D.defaultBackground; })); }
+    if (key === 'background') {
+      return uiContract.choices('appearance.background').map(function (id) {
+        return {value: id === 'solid' ? 'plain' : id, label: s('backgroundNames')[D.backgroundLabelIds.indexOf(id)]};
+      });
+    }
     if (options[key]) { return options[key].map(function (v) { return {value: v[0], label: v[1]}; }); }
     return uiContract.choices('prayer.zone').map(function (value) {
       if (value === 'system') { return {value: '', label: t('توقيت التلفاز', 'TV time zone')}; }
