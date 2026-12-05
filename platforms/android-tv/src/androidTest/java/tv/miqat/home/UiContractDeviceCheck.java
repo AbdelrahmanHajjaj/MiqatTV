@@ -328,12 +328,12 @@ final class UiContractDeviceCheck {
         List<View> parts = new ArrayList<>();
         aboutParts(about.root, parts);
         check(parts.size() >= 10, "About lays out its text, QR and actions at " + scale);
-        View window = about.getWindow().getDecorView();
+        RectF window = inWindow(about.findViewById(android.R.id.content), false);
         List<RectF> shown = new ArrayList<>();
         for (View part : parts) {
             RectF reached = inWindow(part, true);
-            check(reached.left >= -1 && reached.top >= -1 && reached.right <= window.getWidth() + 1
-                    && reached.bottom <= window.getHeight() + 1, "About is fully visible at " + scale + ": " + part + " " + reached);
+            check(reached.left >= window.left - 1 && reached.top >= window.top - 1 && reached.right <= window.right + 1
+                    && reached.bottom <= window.bottom + 1, "About is fully visible at " + scale + ": " + part + " " + reached);
             RectF body = inWindow(part, false);
             if (part instanceof FocusTile) {
                 float reach = Ui.px(FocusTile.REACH) * body.width() / part.getWidth();
