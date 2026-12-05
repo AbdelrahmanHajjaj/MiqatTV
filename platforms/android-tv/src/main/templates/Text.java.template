@@ -51,7 +51,6 @@ final class Text {
     String aboutDownloadingUpdate() { {{STRINGS:aboutDownloadingUpdate}} }
     String aboutVerifyingUpdate() { {{STRINGS:aboutVerifyingUpdate}} }
     String aboutChangelog() { {{STRINGS:aboutChangelog}} }
-    String aboutReleaseNotes() { {{STRINGS:aboutReleaseNotes}} }
     String aboutCredits() { {{STRINGS:aboutCredits}} }
     String aboutCreditsText() { {{STRINGS:aboutCreditsText}} }
     String aboutInstallUpdateFailed() { {{STRINGS:aboutInstallUpdateFailed}} }

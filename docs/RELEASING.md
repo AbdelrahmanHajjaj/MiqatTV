@@ -14,8 +14,9 @@ webOS together. [CI](CI.md) describes the workflows.
 Before a Staging build, move the `unreleased` entries in
 `shared/data/changelog.json` into a new release for the next patch version and
 run `node tools/catalogs.mjs`. Build stops if that version is missing or
-`unreleased` is not empty. The apps show the newest release's changes after an
-upgrade, and [CHANGELOG.md](../CHANGELOG.md) is generated from the same file.
+`unreleased` is not empty. The phone and Android TV apps bundle the changelog
+and open it once after an upgrade; [CHANGELOG.md](../CHANGELOG.md) is generated
+from the same file.
 
 1. Open [Build](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/workflows/build.yml).
 2. **development**: any branch. Download `phone-development`,

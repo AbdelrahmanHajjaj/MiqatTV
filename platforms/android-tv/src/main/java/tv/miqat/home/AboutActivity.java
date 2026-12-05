@@ -87,7 +87,7 @@ public final class AboutActivity extends Screen {
         }
         UiContract.INSTANCE.bind("about.changelog", "action");
         addAction(actions, action(t.aboutChangelog(), () -> ReleaseNotes.show(new AlertDialog.Builder(this), rtl,
-                t.aboutChangelog(), t.aboutReleaseNotes(), t.back())), "about.changelog", 490);
+                t.aboutChangelog(), ReleaseNotes.changelog(this, rtl), t.back())), "about.changelog", 490);
         UiContract.INSTANCE.bind("about.credits", "action");
         addAction(actions, action(t.aboutCredits(), () -> ReleaseNotes.show(new AlertDialog.Builder(this), rtl,
                 t.aboutCredits(), t.aboutCreditsText(), t.back())), "about.credits", 400);

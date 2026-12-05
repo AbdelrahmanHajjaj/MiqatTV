@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { releaseNotes, renderChangelog, requireRelease, validateChangelog } from './changelog.mjs';
+import { appChangelog, renderChangelog, requireRelease, validateChangelog } from './changelog.mjs';
 
 const changelog = JSON.parse(readFileSync(new URL('../shared/data/changelog.json', import.meta.url), 'utf8'));
 validateChangelog(changelog);
 const change = {en: 'Radio resumes.', ar: 'تُستأنف الإذاعة.'};
-const valid = {unreleased: [], releases: [{version: '1.2.10', changes: []}, {version: '1.2.9', changes: [change]}]};
+const valid = {title: {ar: 'ميقات {version}', en: 'Miqat {version}'}, unreleased: [], releases: [{version: '1.2.10', changes: []}, {version: '1.2.9', changes: [change]}]};
 validateChangelog(valid);
 for (const invalid of [
-  null, {releases: valid.releases}, {...valid, extra: []}, {...valid, releases: []},
+  null, {releases: valid.releases}, {...valid, title: {ar: 'ميقات', en: 'Miqat {version}'}}, {...valid, title: {en: 'Miqat {version}'}}, {...valid, extra: []}, {...valid, releases: []},
   {...valid, unreleased: [{en: 'English only.'}]}, {...valid, unreleased: [{...change, ar: ''}]},
   {...valid, unreleased: [{...change, note: 'x'}]}, {...valid, unreleased: [{...change, en: 'Two\nlines'}]},
   {...valid, unreleased: [{...change, en: 'See [docs](docs/README.md)'}]}, {...valid, unreleased: [{...change, en: ' Padded'}]},
@@ -20,8 +20,9 @@ assert.equal(renderChangelog(valid), [
   '<!-- Generated from shared/data/changelog.json by tools/catalogs.mjs. Do not edit. -->\n# Changelog\n',
   '## Unreleased\n\nNothing yet.\n', '## v1.2.10\n\nNo user-visible changes.\n', '## v1.2.9\n\n- Radio resumes.\n',
   'Earlier changes are in [the archive](docs/CHANGELOG-ARCHIVE.md).\n'].join('\n'));
-assert.deepEqual(releaseNotes(valid), {ar: '• تُستأنف الإذاعة.', en: '• Radio resumes.'});
+assert.deepEqual(JSON.parse(appChangelog(valid)),
+  {releases: [{title: {ar: 'ميقات ⁦1.2.9⁩', en: 'Miqat ⁦1.2.9⁩'}, changes: [change]}]});
 requireRelease(valid, '1.2.10');
 assert.throws(() => requireRelease(valid, '1.2.11'), /Add v1\.2\.11/);
 assert.throws(() => requireRelease({...valid, unreleased: [change]}, '1.2.10'), /Move Unreleased/);
-console.log('PASS: bilingual changelog validation, rendering, release notes and release gate');
+console.log('PASS: bilingual changelog validation, rendering, bundled app copy and release gate');

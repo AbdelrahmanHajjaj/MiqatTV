@@ -42,7 +42,7 @@ from one set of shared rules, data and design sources.
 - Product copy is short: labels, useful status and required actions. Website copy follows
   [site/README.md](site/README.md).
 - Add user-visible changes in English and Arabic to `unreleased` in `shared/data/changelog.json`;
-  `CHANGELOG.md` and the after-update notes are generated from it.
+  `CHANGELOG.md` and the in-app changelog are generated from it.
 - Audible, remote, power and physical-TV checks need a human watcher and a target the owner
   selected. See [Testing](docs/TESTING.md).
 

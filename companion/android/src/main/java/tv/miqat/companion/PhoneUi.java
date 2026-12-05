@@ -298,7 +298,7 @@ final class PhoneUi {
         }
         String changelog = a.t(data.actionLabel("about.changelog"));
         a.views.button(a.body, changelog, () -> updateDialog = ReleaseNotes.show(
-                a.views.dialog(), a.ar, changelog, a.t("aboutReleaseNotes"), a.t("back")))
+                a.views.dialog(), a.ar, changelog, ReleaseNotes.changelog(a, a.ar), a.t("back")))
                 .setTag("phone.about.changelog");
         String credits = a.t(data.actionLabel("about.credits"));
         a.views.button(a.body, credits, () -> updateDialog = ReleaseNotes.show(
@@ -320,8 +320,7 @@ final class PhoneUi {
 
     void showReleaseNotesAfterUpdate() {
         if (updateDialog != null && updateDialog.isShowing()) return;
-        updateDialog = ReleaseNotes.showAfterUpdate(a.views.dialog(), a.ar, a.t(data.actionLabel("about.changelog")),
-                a.t("aboutReleaseNotes"), a.t("back"));
+        updateDialog = ReleaseNotes.showAfterUpdate(a.views.dialog(), a.ar, a.t(data.actionLabel("about.changelog")), a.t("back"));
     }
 
     private boolean automaticUpdatesEnabled() {
