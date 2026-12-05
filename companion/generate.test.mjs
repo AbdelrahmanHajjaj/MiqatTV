@@ -236,6 +236,14 @@ test('iPhone renderer checks require reachable SwiftUI controls and complete gro
   const offsetRow = settings.match(/PhoneUi\.offsets\[index\]\.control\.minute\([^\n]*\r?\n[^\n]*/)[0];
   rejects(settings.replace(offsetRow, 'if prayer != 5 {\n' + offsetRow + '\n}'),
     /Missing iPhone SwiftUI renderers: .*offsets\.isha/);
+  rejects(settings.replace(offsetRow, 'switch prayer {\ncase 5: EmptyView()\ndefault:\n' + offsetRow + '\n}'),
+    /Missing iPhone SwiftUI renderers: .*offsets\.isha/);
+  const presets = 'presetRail(current: current, ground: ground)';
+  rejects(settings.replace(presets, 'switch row {\ncase .appearancePresets: EmptyView()\ndefault: ' + presets + '\n}'),
+    /Missing iPhone SwiftUI renderers: .*appearance\.presets/);
+  rejects(settings.replace('case .appearancePresets:\n                        ' + presets,
+    'case .appearancePresets: EmptyView()').replace('case .appearanceApply:', 'case .appearanceApply:\n' + presets),
+    /Missing iPhone SwiftUI renderers: .*appearance\.presets/);
   const withoutSunrise = {...phone, iosGaps: [...phone.iosGaps,
     {id: 'offsets.sunrise', state: 'unimplemented', reason: 'Offset omitted in the fixture.'}]};
   const offsets = renderIOSSharedUi(definitions, withoutSunrise).match(/static var offsets[^\n]+\n([^\n]+)/)?.[1];

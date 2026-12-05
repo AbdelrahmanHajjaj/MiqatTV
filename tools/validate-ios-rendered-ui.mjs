@@ -170,15 +170,15 @@ export function validateIOSRenderedUi(controls, phone, sources) {
     return alias ? { control: alias, tail: items.slice(1) } : {};
   }
 
-  function renderType(name, appearanceScreen = '') {
+  function renderType(name, group = {}) {
     const type = types.get(name);
-    const key = name + ':' + appearanceScreen;
+    const key = [name, group.screen, group.caseName].join(':');
     if (!type || visited.has(key)) return;
     visited.add(key);
-    block(type.body, type, new Map(), '', appearanceScreen);
+    block(type.body, type, new Map(), { screen: group.screen, caseName: group.caseName });
   }
 
-  function expression(items, type, locals, offsetIndex, appearanceScreen) {
+  function expression(items, type, locals, group) {
     const name = items[0]?.value;
     if (!name || items.some((token, index) => token.value === '.' &&
         (items[index + 1]?.value === 'hidden' || values(items.slice(index + 1, index + 3)) === 'opacity (' &&
@@ -187,26 +187,29 @@ export function validateIOSRenderedUi(controls, phone, sources) {
     const method = tail?.[1]?.value;
     const renders = control && tail[0]?.value === '.' && tail[2]?.value === '(' && renderers[control.kind]?.has(method);
     let interactive = renders && (method !== 'identify' ||
-      expression(firstArgument(tail[2].children), type, locals, offsetIndex, appearanceScreen));
-    if (interactive && (!appearanceRows.has(control.id) || appearanceRows.get(control.id) === appearanceScreen))
+      expression(firstArgument(tail[2].children), type, locals, group));
+    if (interactive && (!appearanceRows.has(control.id) ||
+        appearanceRows.get(control.id) === group.screen && control.constant === group.caseName))
       missing.delete(control.id);
-    const offsetRow = offsetIndex && values(items.slice(0, 4)) === 'PhoneUi . offsets [' &&
-        values(items[3].children) === offsetIndex && values(items.slice(4, 9)) === '. control . minute (';
+    const offsetRow = group.offsetIndex && values(items.slice(0, 4)) === 'PhoneUi . offsets [' &&
+        values(items[3].children) === group.offsetIndex && values(items.slice(4, 9)) === '. control . minute (';
     if (offsetRow) {
       for (const offset of offsets) missing.delete(offset.id);
       interactive = true;
     }
-    if (items[1]?.value === '(' || items[1]?.value === '{') renderType(name, appearanceScreen);
+    if (items[1]?.value === '(' || items[1]?.value === '{') renderType(name, group);
     const helper = type.helpers.get(name);
     if (helper && items[1]?.value === '(') {
-      const argument = binding(firstArgument(items[1].children), locals);
+      const first = firstArgument(items[1].children);
+      const argument = binding(first, locals);
       const parameters = new Map();
       if (helper.parameter && argument.control) parameters.set(helper.parameter, { control: argument.control });
-      return block(helper.body, type, parameters, offsetIndex, appearanceScreen);
+      const selector = values(first) === group.selector ? helper.parameter : undefined;
+      return block(helper.body, type, parameters, { ...group, selector });
     }
     if (items.length === 1 && locals.get(name)?.expression) {
       const item = locals.get(name);
-      return expression(item.expression, type, item.locals, offsetIndex, appearanceScreen);
+      return expression(item.expression, type, item.locals, group);
     }
     if (!renders && !containers.has(name) && !types.has(name) && name !== 'Button') return interactive;
     interactive = interactive || name === 'Button' || name === 'NavigationLink';
@@ -220,17 +223,33 @@ export function validateIOSRenderedUi(controls, phone, sources) {
       const token = items[i];
       if (token.value === '.') pending = i === renderDot && direct || modifiers.has(items[i + 1]?.value);
       if (token.value === '{' && pending) {
-        const completeOffsets = iterable === 'PhoneUi . offsets . indices';
-        const appearance = appearanceLoops.get(iterable) ?? appearanceScreen;
-        interactive = block(token.children, type, locals, completeOffsets ? token.children[0]?.value : offsetIndex,
-          appearance) || interactive;
+        const selector = token.children[0]?.value;
+        const appearance = appearanceLoops.get(iterable);
+        const next = appearance ? { screen: appearance, selector } :
+          iterable === 'PhoneUi . offsets . indices' ? { offsetIndex: selector } :
+          loop ? {} : group;
+        interactive = block(token.children, type, locals, next) || interactive;
         pending = false;
       }
     }
     return interactive;
   }
 
-  function block(tokens, type, inherited, offsetIndex, appearanceScreen) {
+  function appearanceCases(tokens, type, locals, screen) {
+    let live = false;
+    for (let start = 0; start < tokens.length;) {
+      const next = tokens.findIndex((token, index) => index > start && ['case', 'default'].includes(token.value));
+      const end = next < 0 ? tokens.length : next;
+      if (tokens[start].value === 'case' && tokens[start + 1]?.value === '.' && tokens[start + 3]?.value === ':') {
+        const caseName = tokens[start + 2].value;
+        live = block(tokens.slice(start + 4, end), type, locals, { screen, caseName }) || live;
+      }
+      start = end;
+    }
+    return live;
+  }
+
+  function block(tokens, type, inherited, group) {
     const locals = new Map(inherited);
     const parameterEnd = tokens.findIndex(token => token.value === 'in');
     if (parameterEnd >= 0 && tokens.slice(0, parameterEnd).every(token => /^[\w$,]+$/.test(token.value)))
@@ -247,7 +266,15 @@ export function validateIOSRenderedUi(controls, phone, sources) {
           expression: items.slice(equal + 1), locals: new Map(locals),
           control: binding(items.slice(equal + 1), locals).control,
         });
-      } else if (name === 'if' || name === 'else' || name === 'switch') {
+      } else if (name === 'switch') {
+        const body = items.at(-1);
+        if (body.value === '{') {
+          const selector = values(items.slice(1, -1));
+          live = (group.selector && selector === group.selector
+            ? appearanceCases(body.children, type, locals, group.screen)
+            : block(body.children, type, locals, {})) || live;
+        }
+      } else if (name === 'if' || name === 'else') {
         let start = 0, guaranteed = false;
         for (let i = 1; i < items.length; i++) {
           const token = items[i];
@@ -256,14 +283,13 @@ export function validateIOSRenderedUi(controls, phone, sources) {
           const condition = clause[0]?.value === 'if' ? clause.slice(1) : [];
           const literal = values(condition.length === 1 && condition[0].value === '(' ? condition[0].children : condition);
           if (!guaranteed && literal !== 'false') {
-            const complete = clause[0]?.value === 'switch' || literal === 'true';
-            live = block(token.children, type, locals, complete ? offsetIndex : '', complete ? appearanceScreen : '') || live;
+            live = block(token.children, type, locals, literal === 'true' ? group : {}) || live;
           }
           guaranteed ||= literal === 'true';
           start = i + 1;
         }
       } else {
-        live = expression(name === 'return' ? items.slice(1) : items, type, locals, offsetIndex, appearanceScreen) || live;
+        live = expression(name === 'return' ? items.slice(1) : items, type, locals, group) || live;
         if (name === 'return') break;
       }
     }
