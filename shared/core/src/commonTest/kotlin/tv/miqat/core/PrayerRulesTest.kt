@@ -20,6 +20,11 @@ class PrayerRulesTest {
         }
     }
 
+    @Test fun selectingAPhoneCityKeepsCityDefaultOrAppliesTheExistingCityPreset() {
+        assertEquals("city-default", PrayerRules.methodAfterCitySelection("city-default", "KARACHI"))
+        assertEquals("KARACHI", PrayerRules.methodAfterCitySelection("EGYPTIAN", "KARACHI"))
+    }
+
     @Test fun pairedMethodKeepsCityDefaultForALocationOnlyEcho() {
         val cityDefault = PrayerRules.CITY_DEFAULT_METHOD
         assertFalse(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi", false))

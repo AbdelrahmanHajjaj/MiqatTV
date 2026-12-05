@@ -22,6 +22,9 @@ object PrayerRules {
         return if (choice == CITY_DEFAULT_METHOD) cityMethod else choice
     }
 
+    fun methodAfterCitySelection(saved: String, cityMethod: String): String =
+        if (saved == CITY_DEFAULT_METHOD) saved else cityMethod
+
     fun hasPairedMethodOverride(
         currentChoice: String, changingCity: Boolean, currentMethod: String, currentAsr: String,
         requestedMethod: String?, requestedAsr: String?, includesHijri: Boolean,
