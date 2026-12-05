@@ -209,7 +209,6 @@ struct AdhanPlayback: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var audio: PhoneAdhan
     let preferences: PhonePreferences
-    var timedCall = false
     @State private var confirm = false
     @State private var deadline: Int64 = 0
     @State private var callTitle: String?
@@ -255,7 +254,7 @@ struct AdhanPlayback: View {
         .interactiveDismissDisabled()
         .onAppear {
             callTitle = audio.mediaTitle
-            if timedCall && deadline == 0 {
+            if deadline == 0 {
                 deadline = PhonePrayerRules.shared.callScreenDeadline(openedAtMillis: elapsed, minutes: Int32(preferences.callClose))
             }
         }

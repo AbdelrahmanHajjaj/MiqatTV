@@ -62,7 +62,7 @@ struct MiqatApp: App {
                 if scenePhase == .active { delegate.presentPendingAdhan() }
             }
             .fullScreenCover(isPresented: $showAdhan) {
-                AdhanPlayback(preferences: store.preferences, timedCall: true).id(playingAdhan)
+                AdhanPlayback(preferences: store.preferences).id(playingAdhan)
             }
             .onChange(of: adhan.prayer) { _, prayer in
                 if prayer == nil {
