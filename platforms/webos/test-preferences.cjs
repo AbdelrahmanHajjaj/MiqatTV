@@ -5,6 +5,14 @@ module.exports = function checkPreferences(core) {
   assert.equal(retired.voice, 'almalki');
   assert.equal(retired.fajrVoice, 'chebae_fajr');
   assert.equal(retired.volume, 25, 'retired voice migration preserves other settings');
+  const automaticDisplay = core.prefs({lang:'system',clock:'system',utcOffset:0});
+  const afternoon = new Date('2026-11-10T16:30:00Z');
+  assert.equal(core.clock(afternoon, automaticDisplay), '4:30 م');
+  assert.equal(core.clock(afternoon, automaticDisplay, {language:'en',clock:'24'}), '16:30');
+  assert.equal(core.clock(afternoon, core.prefs({lang:'en',clock:'12',utcOffset:0}), {language:'ar',clock:'24'}), '4:30 PM');
+  const unrelated = core.prefs(automaticDisplay); unrelated.volume = 30;
+  assert.equal(core.mergePrefs(automaticDisplay, automaticDisplay, unrelated).prefs.lang, 'system');
+  assert.equal(core.mergePrefs(automaticDisplay, automaticDisplay, unrelated).prefs.clock, 'system');
   assert.equal(retired.lighting, -1);
   assert.equal(core.lighting(retired), 35);
   assert.equal(retired.appearanceCycle, 0);

@@ -30,12 +30,6 @@ must account for every other ID; this report alone does not prove implementation
 | `offsets.reset` | unimplemented | Each prayer has a stepper; no Reset adjustments action. |
 | `adhan.quiet-input` | os-unsupported | Android TV does not own the playing app or HDMI decoder. The adhan uses native audio focus. |
 
-### Choice values
-
-| Control | Missing values | State | Reason |
-| --- | --- | --- | --- |
-| `display.digits` | `auto` | unimplemented | The initial default follows language, but the editor offers only explicit Western/Eastern digits. |
-
 ## LG webOS
 
 | Control | State | Reason |
@@ -63,8 +57,6 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | Missing values | State | Reason |
 | --- | --- | --- | --- |
-| `display.language` | `system` | unimplemented | The language control switches Arabic/English; TV-locale following is not implemented. |
-| `display.clock` | `system` | unimplemented | The clock editor offers 12/24-hour formats without TV-format following. |
 | `appearance.theme` | `custom` | unimplemented | Imported custom themes are not implemented; the shared preset catalog remains available. |
 
 ## Phone

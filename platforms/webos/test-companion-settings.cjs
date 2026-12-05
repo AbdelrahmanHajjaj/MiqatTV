@@ -21,6 +21,22 @@ module.exports = function checkCompanionSettings(adapter, core) {
   assert.equal(baseline['prayer.zone'], 'system');
   assert.equal(baseline['appearance.mihrab-opacity'], '85');
   assert.equal(adapter.patch(state, baseline, {'appearance.mihrab-opacity':'70'}).prefs.mihrabOpacity,70);
+  const tv = {language:'en',clock:'24'};
+  const followsTv = {...state, prefs:core.prefs({lang:'system',clock:'system'})};
+  const followSnapshot = adapter.snapshot(followsTv, tv);
+  assert.equal(followSnapshot.systemLanguage, 'en');
+  assert.equal(followSnapshot.values['display.language'], 'en');
+  assert.equal(followSnapshot.values['display.clock'], '24');
+  for (const id of ['display.language', 'display.clock']) {
+    assert.ok(!followSnapshot.controls.find(control => control.id === id).options.some(option => option.value === 'system'));
+  }
+  const otherEdit = adapter.patch(followsTv, followSnapshot.values, {'reminders.volume':'45'}, tv);
+  assert.equal(otherEdit.prefs.lang, 'system');
+  assert.equal(otherEdit.prefs.clock, 'system');
+  const explicit = adapter.patch(followsTv, followSnapshot.values, {'display.clock':'12'}, tv);
+  assert.equal(explicit.prefs.clock, '12');
+  assert.equal(explicit.prefs.lang, 'system');
+  assert.deepEqual(Array.from(adapter.patch(followsTv, followSnapshot.values, {'display.clock':'12'}, {language:'en',clock:'12'}).conflicts), ['display.clock']);
   assert.equal(baseline['appearance.lighting'], '35');
   assert.equal(baseline['appearance.cycle'], '0');
   for (const id of ['appearance.focus-lighting', 'appearance.reduce-motion']) {

@@ -66,6 +66,9 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.ok(sharedBackgrounds.options.some(option => option.value === sharedBackgrounds.default));
   assert.ok(sharedBackgrounds.options.every(option => !['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky'].includes(option.value)));
   const item=(profile,id)=>data.profiles[profile].find(x=>x.id===id);
+  assert.deepEqual(item('android','display.digits').options.map(x=>x.value),['western','eastern']);
+  assert.deepEqual(generate(['android'],{wireOnly:true}).profiles.android.find(c=>c.id==='display.digits').options,
+    item('android','display.digits').options);
   const methods=JSON.parse(readFileSync(new URL('../shared/data/methods.json',import.meta.url))).map(method=>method.id);
   for (const profile of [data,generate(['android'],{wireOnly:true})]) {
     assert.deepEqual(profile.profiles.android.find(c=>c.id==='prayer.method').options.map(o=>o.value),methods);
@@ -79,6 +82,10 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.equal(item('lg','adhan.quiet-input').route,'tv-step');
   assert.equal(data.commands.includes('adhan.quiet-input'),false);
   assert.equal(item('lg','appearance.theme').options.some(x=>x.value==='custom'),false);
+  assert.deepEqual(item('lg','display.language').options.map(x=>x.value), ['ar','en']);
+  assert.deepEqual(item('lg','display.clock').options.map(x=>x.value), ['12','24']);
+  assert.equal(item('android','display.language').options[0].value, 'system');
+  assert.equal(item('android','display.clock').options[0].value, 'system');
   for (const profile of ['android', 'lg']) {
     for (const id of ['appearance.presets', 'appearance.advanced', 'appearance.apply']) {
       assert.equal(item(profile, id).available, false);

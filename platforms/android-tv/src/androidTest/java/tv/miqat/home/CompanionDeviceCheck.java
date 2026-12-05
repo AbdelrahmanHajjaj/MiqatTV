@@ -105,7 +105,7 @@ final class CompanionDeviceCheck {
                 check(prefs.edit().putString("locale",language).commit(),"Language prerequisite");
                 Set<String> bound=bindings(test);check(bound.size()==5,"All pairing actions have real bindings");
             }
-            check(prefs.edit().putString("theme","mihrab").putInt("home_side",0).putInt("ui_scale",100).putBoolean("quick_labels",false).putInt("prayer_offset_2",3).commit(),"Settings prerequisites");
+            check(prefs.edit().putString("theme","mihrab").putInt("home_side",0).putInt("ui_scale",100).putString("digits","auto").putBoolean("quick_labels",false).putInt("prayer_offset_2",3).commit(),"Settings prerequisites");
             phase(test,"Actual settings host");
             activity=launch(test);app=(CompanionApplication)activity.getApplication();CompanionApplication host=app;
             check(app.pairing.clients().isEmpty(),"No existing emulator trust may be replaced");app.open();until(()->!host.token.isEmpty());
@@ -153,12 +153,21 @@ final class CompanionDeviceCheck {
             phase(test,"Settings/lifecycle/revocation");
             check(prefs.edit().putString("city","cairo").remove("method").commit(),"Native City default fixture");
             JSONObject snapshot=client.call("GET","/v1/settings",null,credential).body,base=snapshot.getJSONObject("values");
+            check(base.getString("display.digits").equals(Screen.loadText(app).ar?"eastern":"western"),"Automatic projects the current script for v1 phones");
             check(base.getString("prayer.method").equals("EGYPTIAN"),"Paired comparison sees the concrete city method");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("prayer.method","city-default")),credential).status==400,"Android v1 accepts concrete methods only");
             check(base.getString("display.size").equals("100"),"Actual settings read");
             check(base.getString("appearance.mihrab-opacity").equals("85"),"New opacity default is offered");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("appearance.mihrab-opacity","70")),credential).body.getString("status").equals("saved")&&Prefs.of(app).getInt("mihrab_opacity",0)==70,"Opacity persists through actual companion adapter");
             base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            check("auto".equals(prefs.getString("digits","")),"An unrelated paired edit preserves automatic digits");
+            for(String mode:new String[]{"eastern","western"}) {
+                JSONObject reply=client.call("POST","/v1/settings",new JSONObject().put("expected",base)
+                    .put("changes",Json.object("display.digits",mode)),credential).body;
+                check("saved".equals(reply.getString("status"))&&mode.equals(prefs.getString("digits","")),"Paired phones still save "+mode);
+                base=reply.getJSONObject("values");
+                check(mode.equals(base.getString("display.digits")),"Explicit digits round-trip through v1");
+            }
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("appearance.mihrab-opacity","86")),credential).status==400,"Off-step opacity rejected");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("reminders.volume","71")),credential).status==400,"Off-step Adhan volume rejected");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("reminders.volume","70")),credential).body.getString("status").equals("saved")
