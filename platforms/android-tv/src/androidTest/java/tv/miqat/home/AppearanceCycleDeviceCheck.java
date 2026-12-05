@@ -16,14 +16,15 @@ public final class AppearanceCycleDeviceCheck extends Instrumentation {
     private boolean prayerCheck;
     private boolean uiCheck;
     private boolean onlineCheck, onlineNetwork, companionCheck,companionHost;
-    private boolean sizeCheck, sizeWindows;
+    private boolean sizeCheck, sizeWindows, dockTimeout;
     private String sizeRefresh;
 
     private boolean opacityCheck, callCheck;
 
     @Override public void onCreate(Bundle arguments) {
         String requested = arguments == null ? null : arguments.getString("check");
-        if (requested != null && !requested.equals("opacity") && !requested.equals("call") && !requested.equals("prayer") && !requested.equals("ui") && !requested.equals("online") && !requested.equals("online-network") && !requested.equals("size") && !requested.equals("size-windows") && !requested.equals("companion") && !requested.equals("companion-host")) throw new IllegalArgumentException("Unknown device check: " + requested);
+        dockTimeout = "dock-timeout".equals(requested);
+        if (requested != null && !requested.equals("opacity") && !requested.equals("call") && !requested.equals("prayer") && !requested.equals("ui") && !requested.equals("online") && !requested.equals("online-network") && !requested.equals("size") && !requested.equals("size-windows") && !dockTimeout && !requested.equals("companion") && !requested.equals("companion-host")) throw new IllegalArgumentException("Unknown device check: " + requested);
         companionCheck = "companion".equals(requested);
         companionHost = "companion-host".equals(requested);
         opacityCheck = "opacity".equals(requested);
@@ -50,6 +51,7 @@ public final class AppearanceCycleDeviceCheck extends Instrumentation {
         if (onlineCheck) { OnlinePrayerDeviceCheck.run(this, onlineNetwork); return; }
         if (sizeCheck) { UiScaleDeviceCheck.run(this, sizeRefresh); return; }
         if (sizeWindows) { UiScaleWindowDeviceCheck.run(this); return; }
+        if (dockTimeout) { UiContractDeviceCheck.runDockTimeout(this); return; }
         SharedPreferences prefs = Prefs.of(getTargetContext());
         Map<String, ?> saved = prefs.getAll();
         Bundle result = new Bundle();

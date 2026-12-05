@@ -1,5 +1,6 @@
 import MiqatKit
 import SwiftUI
+import UserNotifications
 
 struct PhoneSettings: View {
     @EnvironmentObject private var audio: PhoneAdhan
@@ -44,6 +45,9 @@ struct PhoneSettings: View {
                         Label(preferences.text("setup_start"), systemImage: "arrow.counterclockwise")
                     }
                 }
+                PhoneUi.bindDeviceHealth().link(preferences, systemImage: "heart.text.square") {
+                    PhoneDeviceHealth(preferences: $preferences, schedule: schedule, notifications: notifications)
+                }
                 PhoneUi.bindDeviceAbout().link(preferences, systemImage: "info.circle") {
                     AboutMiqat(preferences: preferences)
                 }
@@ -71,6 +75,64 @@ struct PhoneSettings: View {
         .alert(preferences.text("phone_reset_cleanup_failed"), isPresented: $resetFailed) {
             Button(preferences.text("done"), role: .cancel) {}
         }
+    }
+}
+
+private struct PhoneDeviceHealth: View {
+    @Binding var preferences: PhonePreferences
+    let schedule: PrayerSchedule
+    @ObservedObject var notifications: PrayerNotifications
+
+    var body: some View {
+        Form {
+            Section {
+                status("phone_location", preferences.locationConfirmed
+                       ? "phone_health_confirmed" : "phone_health_unconfirmed", id: "location")
+                if !preferences.locationConfirmed {
+                    NavigationLink(preferences.text("phone_calculation")) {
+                        LocationSettings(preferences: $preferences, schedule: schedule)
+                    }
+                }
+            }
+            Section {
+                status("scheduledAlerts", preferences.alertsEnabled ? "on" : "off", id: "alerts")
+                status("phone_notifications", notificationStatus, id: "notifications")
+                if notifications.alertSoundsBlocked {
+                    Text(preferences.text("phone_health_sounds_off"))
+                }
+                if notifications.scheduleFailed {
+                    Text(preferences.text("phone_alert_schedule_failed"))
+                }
+                if notifications.permissionMissing {
+                    AlertPermissionRepair(preferences: preferences)
+                        .accessibilityIdentifier("phone.health.app-settings")
+                } else if notifications.authorization == .notDetermined {
+                    Button(preferences.text("phone_permission_notifications")) {
+                        Task { _ = await notifications.authorize() }
+                    }
+                }
+            }
+        }
+        .navigationTitle(PhoneUi.bindDeviceHealth().title(preferences))
+    }
+
+    private var notificationStatus: String {
+        guard let authorization = notifications.authorization else { return "phone_health_checking" }
+        switch authorization {
+        case .notDetermined: return "phone_health_not_requested"
+        case .denied: return "phone_health_blocked"
+        case .authorized: return "phone_health_allowed"
+        case .provisional, .ephemeral: return "phone_health_limited"
+        @unknown default: return "phone_health_unknown"
+        }
+    }
+
+    private func status(_ label: String, _ value: String, id: String) -> some View {
+        LabeledContent(preferences.text(label), value: preferences.text(value))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(preferences.text(label))
+            .accessibilityValue(preferences.text(value))
+            .accessibilityIdentifier("phone.health.\(id)")
     }
 }
 
@@ -283,9 +345,10 @@ struct PrayerOffsets: View {
     var body: some View {
         let times = preferences.locationConfirmed ? schedule.day(at: .now, prefs: preferences) : nil
         Form {
-            ForEach(preferences.prayerNames().indices, id: \.self) { index in
-                PhoneUi.offsets[index].minute(preferences, label: preferences.prayerNames()[index],
-                                              value: $preferences.offsets[index], preview: times?[index])
+            ForEach(PhoneUi.offsets.indices, id: \.self) { index in
+                let prayer = PhoneUi.offsets[index].prayer
+                PhoneUi.offsets[index].control.minute(preferences, label: preferences.prayerNames()[prayer],
+                                                      value: $preferences.offsets[prayer], preview: times?[prayer])
             }
         }
         .navigationTitle(PhoneUi.bindPrayerOffsets().title(preferences))

@@ -12,9 +12,10 @@ Allow location access or choose a country and city. Confirm the location, then
 allow notifications if you want alerts. You can skip setup and resume it from Home.
 
 Under **Location**, the location icon retries detection and **Advanced** takes
-coordinates and a timezone. Calculations use your coordinates; the nearest-city
-name is only a label. Review the method, Asr school and offsets when you move.
-Some polar prayer times may be unavailable.
+coordinates and a timezone. Prayer times use your coordinates. Choose **City
+default** under **Calculation method** to follow the selected city's recommendation.
+Manual coordinates keep the last associated city. Review the Asr school and offsets
+when you move. Some polar prayer times may be unavailable.
 
 **Automatic location** updates the location while Miqat is closed. It needs
 background permission (**Allow all the time**); approximate access works. Android

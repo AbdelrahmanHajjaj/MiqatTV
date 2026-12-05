@@ -15,6 +15,18 @@ body, button { font: {{font.size.body}} Alexandria, sans-serif; color: {{color.p
 [dir=rtl] #screen > *, [dir=rtl] #overlay > * { direction: rtl; }
 #screen[data-page=true] { background: {{color.lapis-900}}; }
 .page { position: absolute; width: 100%; height: 100%; padding: 56px 96px; background: {{color.lapis-900}}; }
+.home-ambient { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
+.home-focus-light {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;
+  -webkit-mask-image: -webkit-radial-gradient(75% 50%, 65% 115%, #000, transparent);
+  mask-image: radial-gradient(ellipse 65% 115% at 75% 50%, #000, transparent);
+  -webkit-transition: background-color 280ms ease-in-out; transition: background-color 280ms ease-in-out;
+}
+[dir=rtl] .home-focus-light {
+  -webkit-mask-image: -webkit-radial-gradient(25% 50%, 65% 115%, #000, transparent);
+  mask-image: radial-gradient(ellipse 65% 115% at 25% 50%, #000, transparent);
+}
+[data-reduce-motion=true] .home-focus-light { -webkit-transition: none; transition: none; }
 .online-check table { width: 100%; border-collapse: collapse; margin: 18px 0; }
 .online-check .brand { margin: 0 24px; }
 .online-check th, .online-check td { padding: 14px 16px; border-bottom: 1px solid {{color.lapis-700}}; text-align: center; }
@@ -61,16 +73,22 @@ body, button { font: {{font.size.body}} Alexandria, sans-serif; color: {{color.p
 .app-tile svg { display: block; width: 52px; height: 52px; margin-bottom: 30px; }
 [dir=rtl] .app-tile svg { margin-left: auto; }
 .app-tile span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.home-apps .app-tile { width: 32%; height: 132px; margin: 0 2% 12px 0; padding: 16px; }
+.home-apps .app-tile { width: 98%; height: 132px; margin: 0 1% 12px; padding: 16px; }
+.home-apps[data-columns="2"] .app-tile { width: 48%; }
+.home-apps[data-columns="3"] .app-tile { width: 31.33%; }
+.home-apps[data-columns="4"] .app-tile { width: 23%; }
+.home-apps[data-columns="5"] .app-tile { width: 18%; }
 .home-apps .app-tile svg { width: 44px; height: 44px; margin-bottom: 12px; }
-[dir=rtl] .home-apps .app-tile { margin: 0 0 12px 2%; }
-.home-apps .app-tile:nth-child(3n), [dir=rtl] .home-apps .app-tile:nth-child(3n) { margin-right: 0; margin-left: 0; }
 .home-links { margin-top: 28px; }
 .home-links button { margin: 0 16px 0 0; }
 [dir=rtl] .home-links button { margin: 0 0 0 16px; }
 .home-links svg { width: 28px; height: 28px; vertical-align: middle; margin: 0 10px; }
-.app-grid { position: absolute; left: 80px; right: 80px; top: 184px; height: 800px; overflow-y: auto; padding: 16px; }
-.app-grid .app-tile { width: 18.4%; height: 168px; margin: 0 .8% 28px; padding: 20px 24px; }
+.app-grid { position: absolute; left: 80px; right: 80px; top: 184px; height: 744px; overflow-y: auto; padding: 16px; }
+.app-grid .app-tile { position: relative; width: 18.4%; height: 168px; margin: 0 .8% 28px; padding: 20px 24px; }
+.app-grid .favourite::after { content: "★"; position: absolute; top: 16px; right: 24px; }
+[dir=rtl] .app-grid .favourite::after { left: 24px; right: auto; }
+.apps-hint { position: absolute; left: 96px; right: 96px; bottom: 36px; margin: 0; text-align: center; color: {{color.mist-400}}; font-size: 22px; }
+.favourites-page .favourites-options { width: 100%; max-width: 920px; height: 730px; overflow-y: auto; padding: 12px; }
 .app-grid .app-tile svg { width: 40px; height: 40px; margin-bottom: 18px; }
 .apps-heading { position: absolute; left: 96px; top: 56px; height: 88px; white-space: nowrap; }
 [dir=rtl] .apps-heading { right: 96px; left: auto; }
@@ -233,8 +251,24 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 .day-row button { width: 32%; }
 .day-details { position: absolute; top: 196px; right: 96px; width: 630px; text-align: center; }
 [dir=rtl] .day-details { right: auto; left: 96px; }
+.day-details h2 { margin: 0; }
+.qibla-true-north small { display: block; font-size: 22px; font-weight: normal; color: {{color.mist-400}}; }
+.day-details p { margin: 10px 0; }
 .day-details button { margin: 12px; }
-.qibla-arrow { font-size: 160px; color: {{color.gold-400}}; line-height: 240px; }
+.day-details .room-opener { display: block; width: 100%; margin: 12px 0 0; }
+.bearing-compass { text-align: center; }
+.bearing-marker { color: {{color.mist-400}}; }
+.bearing-dial { width: 168px; height: 168px; margin: 6px auto 12px; border: 2px solid {{color.line-soft}}; border-radius: 50%; }
+.qibla-arrow { display: block; color: {{color.gold-400}}; font-size: 104px; line-height: 164px; }
+.room-card { display: table; width: 100%; max-width: 1240px; margin: 36px auto 0; padding: 28px; border: 2px solid {{color.line-soft}}; border-radius: {{radius.row}}; background: {{color.lapis-800}}; }
+.room-card .bearing-compass, .room-instructions { display: table-cell; vertical-align: middle; }
+.room-card .bearing-compass { width: 34%; }
+.room-card .bearing-dial { width: 224px; height: 224px; }
+.room-card .qibla-arrow { font-size: 144px; line-height: 220px; }
+.room-instructions { padding: 0 20px; }
+.room-value { font-size: 44px; }
+.room-relative { margin: 6px 0; }
+.room-keys { text-align: inherit; color: {{color.mist-400}}; font-size: 22px; }
 .clock-page { text-align: center; padding-top: 300px; }
 .clock-page [data-clock] { font-size: 180px; direction: ltr; }
 .clock-page button { margin-top: 100px; }

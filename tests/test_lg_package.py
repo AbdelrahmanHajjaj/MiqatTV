@@ -1,6 +1,7 @@
 """IPK metadata validation without a TV, Android runtime or archive extraction."""
 import gzip
 import io
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -33,10 +34,14 @@ def package(control, path='./control', data=True):
 class LgPackageChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        from test_java import core_runtime
+
         cls.temp = tempfile.TemporaryDirectory()
         cls.output = Path(cls.temp.name)
+        runtime = core_runtime()
+        cls.classpath = str(cls.output) + os.pathsep + runtime
         source = ROOT / 'companion/android/src/main/java/tv/miqat/companion/LgPackage.java'
-        subprocess.run([shutil.which('javac'), '-encoding', 'UTF-8', '-d', str(cls.output),
+        subprocess.run([shutil.which('javac'), '-encoding', 'UTF-8', '-cp', runtime, '-d', str(cls.output),
                         str(source), str(ROOT / 'tests/LgPackageCheck.java')], check=True, capture_output=True)
 
     @classmethod
@@ -46,7 +51,7 @@ class LgPackageChecks(unittest.TestCase):
     def run_package(self, data, accept=False):
         path = self.output / 'test.ipk'
         path.write_bytes(data)
-        subprocess.run([shutil.which('java'), '-cp', str(self.output), 'tv.miqat.companion.LgPackageCheck',
+        subprocess.run([shutil.which('java'), '-cp', self.classpath, 'tv.miqat.companion.LgPackageCheck',
                         'accept' if accept else 'reject', str(path)], check=True, capture_output=True)
 
     def test_accepts_miqat_and_rejects_other_apps_or_ambiguous_metadata(self):
@@ -66,5 +71,5 @@ class LgPackageChecks(unittest.TestCase):
                 self.run_package(data)
 
     def test_versions_compare_numerically_for_downgrade_protection(self):
-        subprocess.run([shutil.which('java'), '-cp', str(self.output),
+        subprocess.run([shutil.which('java'), '-cp', self.classpath,
                         'tv.miqat.companion.LgPackageCheck', 'version'], check=True, capture_output=True)

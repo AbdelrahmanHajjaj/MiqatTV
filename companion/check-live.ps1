@@ -19,7 +19,7 @@ function Invoke-FixtureAdb([string[]]$CommandArgs) {
     return $output
 }
 function Test-PhoneMarker([string]$Name) {
-    & $Adb -P $ServerPort -s $Phone shell run-as tv.miqat.companion test -f "files/$Name" 2>$null
+    & $Adb -P $ServerPort -s $Phone shell "run-as tv.miqat.companion sh -c 'test -f files/$Name'" 2>$null
     return $LASTEXITCODE -eq 0
 }
 foreach ($serial in @($Phone,$Tv)) {
@@ -38,7 +38,7 @@ try {
     $tvHost = Start-Process -FilePath $Adb -ArgumentList @('-P',$ServerPort,'-s',$Tv,'shell','am','instrument','-w','-r','-e','check','companion-host','tv.miqat.home.test/tv.miqat.home.AppearanceCycleDeviceCheck') -WindowStyle Hidden -RedirectStandardOutput $hostLog -RedirectStandardError (Join-Path $evidence 'tv-two-emulator.stderr.txt') -PassThru
     $end = (Get-Date).AddSeconds(30)
     do {
-        & $Adb -P $ServerPort -s $Tv shell run-as tv.miqat.home test -f files/companion-host-qr.json 2>$null
+        & $Adb -P $ServerPort -s $Tv shell "run-as tv.miqat.home sh -c 'test -f files/companion-host-qr.json'" 2>$null
         if ($LASTEXITCODE -eq 0) { break }
         $tvHost.Refresh()
         if ($tvHost.HasExited -or (Get-Date) -gt $end) { throw 'TV fixture did not become ready.' }
