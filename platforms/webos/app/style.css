@@ -338,7 +338,12 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 .about-feedback { width:352px; text-align:center; }
 .about-feedback p { margin:0 0 18px; }
 .about-qr, .about-qr > svg { display:block; width:320px; height:320px; margin:auto; }
-
+.about-actions { margin:16px -12px 0; }
+.about-text { position:absolute; top:172px; bottom:56px; left:96px; right:96px; overflow-y:auto; line-height:1.6; }
+.about-text h2 { margin:32px 0 8px; }
+.about-text h2:first-child { margin-top:0; }
+.about-text ul { margin:0; padding:0 0 0 1.2em; }
+[dir=rtl] .about-text ul { padding:0 1.2em 0 0; }
 
 .appearance-group { margin:24px 16px 12px; color:{{color.mist-400}};font-size:24px; }
 
