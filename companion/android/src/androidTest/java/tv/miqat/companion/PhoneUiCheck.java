@@ -43,6 +43,7 @@ final class PhoneUiCheck {
                     a.body.findViewWithTag("tv.demo.toggle").performClick();
                     check(a.body.findViewWithTag("tv.demo.0") == null, "Turning demos off hides demo TVs");
                     a.tab("phone-settings");
+                    deviceHealth(a, prefs, lang);
                     a.body.findViewWithTag("phone.section.about").performClick();
                     TextView version = a.body.findViewWithTag("phone.about.version");
                     check(version.getText().toString().contains(installedVersion), "About must show the installed phone version");
@@ -73,6 +74,8 @@ final class PhoneUiCheck {
                     if(!a.phoneUi.settings.locationReady){enabled.performClick();check(a.section.equals("calculation")&&!a.phoneUi.settings.enabled,"Alerts require location confirmation");}
                     a.phoneUi.open("calculation");if(!a.phoneUi.settings.locationReady)a.getWindow().getDecorView().findViewWithTag("phone.location.confirm").performClick();check(a.phoneUi.settings.locationReady,"Location confirmation not saved");check(a.getWindow().getDecorView().findViewWithTag("phone.location.confirm")==null,"Confirmed location retains a redundant confirmation");
                     advancedLocationDraft(a);
+                    a.tab("phone-settings");
+                    deviceHealth(a, prefs, lang);
                     a.phoneUi.open("default-audio");
                     EditText visibleNumber = a.body.findViewWithTag("phone.reminders.volume.input");
                     check(visibleNumber != null && !visibleNumber.isFocusable()
@@ -203,6 +206,44 @@ final class PhoneUiCheck {
             else companion.edit().putBoolean("show-demo", originalDemo).commit();
         }
     }
+    private static void deviceHealth(MainActivity a, SharedPreferences prefs, String language) {
+        Map<String, ?> saved = prefs.getAll();
+        View entry = a.body.findViewWithTag("device.health");
+        check(entry != null && entry.performClick() && a.section.equals("health"), "Device health route missing");
+        check(a.phoneUi.sectionTitle().equals(language.equals("ar") ? "حالة الجهاز" : "Device health"),
+                "Device health title is not localized");
+        PhoneStore settings = a.phoneUi.settings;
+        healthStatus(a, "location", "phone_location",
+                settings.locationReady ? "phone_health_confirmed" : "phone_health_unconfirmed");
+        check((a.body.findViewWithTag("phone.health.location-settings") != null) == !settings.locationReady,
+                "Location setup action does not match prayer location state");
+        Switch alerts = a.body.findViewWithTag("phone.reminders.enabled.edit");
+        check(alerts != null && alerts.isChecked() == settings.enabled, "Device health alert switch is stale");
+        TextView status = a.body.findViewWithTag("phone.health.alerts");
+        check(status != null && status.getText().toString().equals(a.t(PhoneAlarms.status(a, settings))),
+                "Device health alert delivery status is stale");
+        boolean notifications = PhoneAlarms.notifications(a);
+        healthStatus(a, "notifications", "phone_notifications",
+                notifications ? "phone_health_allowed" : "phone_health_blocked");
+        healthStatus(a, "timing", "phone_health_exact_timing",
+                PhoneAlarms.exact(a) ? "phone_health_exact" : "phone_health_approximate");
+        boolean batteryExempt = a.getSystemService(android.os.PowerManager.class)
+                .isIgnoringBatteryOptimizations(a.getPackageName());
+        healthStatus(a, "battery", "phone_health_battery", batteryExempt ? "off" : "on");
+        check((a.body.findViewWithTag("phone.health.notification-permission") != null) == !notifications
+                        && a.body.findViewWithTag("phone.health.notification-settings") instanceof Button
+                        && a.body.findViewWithTag("phone.power-settings") instanceof Button,
+                "Device health is missing local repair actions");
+        check(a.phoneUi.back() && a.body.findViewWithTag("device.health") != null && saved.equals(prefs.getAll()),
+                "Reading Device health changed preferences or lost the Settings section");
+    }
+
+    private static void healthStatus(MainActivity a, String id, String label, String value) {
+        TextView row = a.body.findViewWithTag("phone.health." + id);
+        check(row != null && row.getText().toString().equals(a.t(label) + " · " + a.t(value)),
+                "Device health status is stale: " + id);
+    }
+
     private static void testControls(Instrumentation test, MainActivity a, String lang, boolean capture) throws Exception {
         check(!PhoneAlertTest.pending(a), "Finish an earlier test before this UI fixture");
         String saved = PhoneStore.preferences(a).getString("settings", null);
