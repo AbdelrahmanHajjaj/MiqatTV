@@ -408,14 +408,25 @@ final class UiContractDeviceCheck {
         for (String id : new String[] {"changelog", "credits"}) {
             onMain(test, () -> about.root.findViewWithTag("about." + id).requestFocus());
             test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
-            test.waitForIdleSync();
+            boolean[] laidOut = new boolean[1];
+            long deadline = SystemClock.uptimeMillis() + 5000;
+            do {
+                onMain(test, () -> {
+                    View focus = about.getCurrentFocus();
+                    laidOut[0] = focus instanceof ScrollView scroll && scroll.getChildAt(0) instanceof TextView body
+                            && body.isLaidOut() && body.getLayout() != null;
+                });
+                if (!laidOut[0]) SystemClock.sleep(25);
+            } while (!laidOut[0] && SystemClock.uptimeMillis() < deadline);
+            check(laidOut[0], "TV " + id + " text lays out before measuring its direction at " + scale + "%");
             boolean[] more = new boolean[1];
             onMain(test, () -> {
                 View focused = about.getCurrentFocus();
                 check(focused instanceof ScrollView && "about.text".equals(focused.getTag()), "TV " + id + " opens on its text at " + scale + "%");
                 TextView body = (TextView) ((ScrollView) focused).getChildAt(0);
                 int direction = about.rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR;
-                check(body.getTextDirection() == direction, "TV " + id + " uses the selected language's text direction");
+                check(body.getTextDirection() == direction, "TV " + id + " uses the selected language's text direction at " + scale
+                        + "%: " + body.getTextDirection() + " instead of " + direction);
                 Spanned text = (Spanned) body.getText();
                 String contents = text.toString();
                 boolean credits = id.equals("credits");
