@@ -171,6 +171,4 @@ must account for every other ID; this report alone does not prove implementation
 | Control | State | Reason |
 | --- | --- | --- |
 | `about.check-updates` | os-unsupported | The iPhone app is updated through its Apple distribution channel. |
-| `about.changelog` | unimplemented | The iPhone About page has no bundled changelog viewer. |
-| `about.credits` | unimplemented | The iPhone About page has no credits viewer. |
 | `reminders.pause-media` | os-unsupported | iOS audio sessions can interrupt other audio, while playback commands belong to the app playing the media. |

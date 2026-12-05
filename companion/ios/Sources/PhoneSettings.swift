@@ -334,7 +334,34 @@ struct AboutMiqat: View {
             if let url = PhoneData.feedback["github"] {
                 Link(preferences.text("aboutGithub"), destination: url)
             }
+            let changelog = preferences.text(PhoneData.actionLabels["about.changelog"]!)
+            NavigationLink(changelog) {
+                AboutText(title: changelog, sections: PhoneData.changelog.map { release in
+                    (release.title.value(preferences.arabic), release.changes.map { $0.value(preferences.arabic) })
+                })
+            }
+            let credits = preferences.text(PhoneData.actionLabels["about.credits"]!)
+            NavigationLink(credits) {
+                AboutText(title: credits, sections: [("", preferences.text("aboutCreditsText")
+                    .split(separator: "\n").map { $0.hasPrefix("• ") ? String($0.dropFirst(2)) : String($0) })])
+            }
         }
         .navigationTitle(preferences.text(PhoneData.actionLabels["device.about"]!))
+    }
+}
+
+private struct AboutText: View {
+    let title: String
+    let sections: [(heading: String, lines: [String])]
+
+    var body: some View {
+        List(sections.indices, id: \.self) { index in
+            Section {
+                ForEach(sections[index].lines, id: \.self) { Text($0) }
+            } header: {
+                if !sections[index].heading.isEmpty { Text(sections[index].heading) }
+            }
+        }
+        .navigationTitle(title)
     }
 }

@@ -25,6 +25,8 @@ on:
           - testCairoTimetableMatchesAndroid
           - testOfflinePhoneSettingsAndTVDemo
           - testQiblaWithSimulatedCairoLocation
+          - testAboutChangelogAndCredits
+          - testAboutChangelogAndCreditsInArabic
 
 permissions:
   contents: read

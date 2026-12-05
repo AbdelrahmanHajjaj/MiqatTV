@@ -45,6 +45,11 @@ enum PhoneData {
         let component: String
     }
     private struct SacredText: Decodable { let prayerVerse: [String]; let adhanCall: String }
+    struct Release: Decodable {
+        let title: Localized<String>
+        let changes: [Localized<String>]
+    }
+    private struct Changelog: Decodable { let releases: [Release] }
     private struct PhoneContract: Decodable {
         struct Control: Decodable {
             let id: String
@@ -71,6 +76,7 @@ enum PhoneData {
     static let verse = sacredText.prayerVerse.joined(separator: " ")
     static let adhanCall = sacredText.adhanCall
     static let feedback: [String: URL] = load("feedback")
+    static let changelog = load("changelog", as: Changelog.self).releases
     private static let contract: PhoneContract = load("phone-ui-contract")
     static let defaultCity = cities.first(where: { $0.id == contract.defaultCity })!
     static let defaultFajrVoice = contract.defaultFajrVoice
