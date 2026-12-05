@@ -81,7 +81,7 @@
     {"id":"device.exit-input","state":"os-unsupported","reason":"The phone app has no integrated TV tuner or HDMI inputs."},
     {"id":"adhan.quiet-input","state":"os-unsupported","reason":"The phone app has no integrated TV tuner or HDMI inputs."},
     {"id":"device.remote","state":"os-unsupported","reason":"The actions configure the television remote key mappings."},
-    {"id":"device.health","state":"unimplemented","reason":"The phone does not run the TV accessibility or LG service. Phone alert status and permissions have their own controls."},
+    {"id":"device.health","section":"support"},
     {"id":"device.repair","state":"os-unsupported","reason":"The recovery switch operates the TV launcher accessibility service."},
     {"id":"device.startup","state":"os-unsupported","reason":"The switch controls launcher startup after the television boots."},
     {"id":"tests.prayer","state":"unimplemented","reason":"Phone tests use the configured phone alert. They offer no independent test-prayer picker."},

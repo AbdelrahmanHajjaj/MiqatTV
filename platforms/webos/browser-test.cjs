@@ -6,6 +6,7 @@ const { chromium } = require('playwright');
 const base = path.join(__dirname, 'build/app');
 const voices = JSON.parse(fs.readFileSync(path.join(__dirname, '../../shared/data/voices.json')));
 const sacred = JSON.parse(fs.readFileSync(path.join(__dirname, '../../shared/data/sacred-text.json')));
+const strings = require('../../shared/data/strings.json');
 const appearance = require('../../shared/design/appearance.json');
 const tileDesign = require('../../shared/design/background-tile.json');
 const uiGaps = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui-gaps.json')));
@@ -38,6 +39,7 @@ const server = http.createServer((req, res) => {
       window.mediaCalls = [];
       window.volumeCalls = [];
       window.onlineCalls = [];
+      window.updateCalls = []; window.updateReplies = [];
       window.closeCount = 0; window.close = () => { window.closeCount++; };
       window.companionCalls=[]; window.companionState={supported:true,starting:false,failure:'',phones:[],open:false,pending:null,approved:false,ownsPairing:false,qr:null};
       window.publishCompanion=(extra={})=>window.companionBridge?.onservicecallback(JSON.stringify({returnValue:true,subscribed:true,session:'owned-frontend',companion:window.companionState,...extra}));
@@ -61,6 +63,11 @@ const server = http.createServer((req, res) => {
         this.cancel=()=>{window.companionCalls.push({action:'bridge-cancel'});if(window.companionBridge===this)window.companionBridge=null;};
         this.call = (uri, raw) => {
           const p = JSON.parse(raw), method = uri.split('/').pop();
+          if (method === 'checkUpdates') {
+            window.updateCalls.push(p);
+            window.updateReplies.push(reply => this.onservicecallback(JSON.stringify(reply)));
+            return;
+          }
           if(method.startsWith('companion')) {
             window.companionCalls.push({method,...p});const fixture=window.companionState;
             const respond=(ok=true)=>setTimeout(()=>this.onservicecallback(JSON.stringify({returnValue:ok})),5);
@@ -215,7 +222,6 @@ const server = http.createServer((req, res) => {
     const smoke = process.argv.includes('--smoke');
     const appearanceControlsOnly = process.argv.includes('--appearance-controls');
     const focusMotionOnly = process.argv.includes('--focus-motion');
-    const scales = appearanceControlsOnly || focusMotionOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
     async function checkFocusMotion(lang, size) {
       const appearance = () => page.locator('.settings-nav [data-value=appearance]').click();
       const goHome = () => page.locator('[data-action=settings-back]').click();
@@ -331,13 +337,19 @@ const server = http.createServer((req, res) => {
       });
       await display();
       assert.equal(initial.lighting, -1);
-      const previewLight = page.locator('.appearance-preview svg > rect').first();
-      assert.equal(await previewLight.getAttribute('fill-opacity'), '0');
+      const preview = page.locator('.appearance-model svg');
+      const previewLight = preview.locator('rect[width="1920"][height="1080"]');
+      const image = locator => locator.evaluate(el => getComputedStyle(el).backgroundImage);
+      const initialPaint = await image(preview);
+      if (initial.background === 'theme') assert.equal(await previewLight.getAttribute('fill-opacity'), '0');
+      else assert.equal(await previewLight.count(), 0);
       await fits('[data-ui="appearance.lighting"], [data-ui="appearance.cycle"]');
       await row('lighting').focus(); await page.keyboard.press(end);
       assert.equal((await stored()).lighting, 36);
       assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'appearance.lighting');
-      assert.ok(Number(await previewLight.getAttribute('fill-opacity')) > 0);
+      if (initial.background === 'theme') assert.ok(Number(await previewLight.getAttribute('fill-opacity')) > 0);
+      else assert.notEqual(await image(preview), initialPaint, 'changing Ambient lighting repaints Halo in the preview');
+      const editedPaint = await image(preview);
       assert.deepEqual(JSON.parse(await row('cycle').getAttribute('data-ui-values')), ['0','15','30']);
       await row('cycle').focus(); await page.keyboard.press(end);
       assert.equal((await stored()).appearanceCycle, 15);
@@ -349,27 +361,30 @@ const server = http.createServer((req, res) => {
       if(capture) await page.screenshot({path:path.join(shots,'browser-appearance-lighting-' + lang + '-' + initial.uiScale + '.png')});
       await goHome();
       const ambient = page.locator('.home-ambient');
-      assert.ok(await ambient.evaluate(el => Number(getComputedStyle(el).opacity) > 0));
+      if (initial.background === 'theme') assert.ok(await ambient.evaluate(el => Number(getComputedStyle(el).opacity) > 0));
+      else {
+        assert.equal(await image(page.locator('.home')), editedPaint);
+        assert.equal(await ambient.count(), 0, 'Halo receives its light only from the artwork');
+      }
       await settings(); await display();
       const beforeDraft = await page.locator('.appearance-caption h2').textContent();
       await page.locator('[data-ui="appearance.presets"]').focus(); await page.keyboard.press(end);
       assert.notEqual(await page.locator('.appearance-caption h2').textContent(), beforeDraft);
       const modes = [...appearance.proceduralBackgrounds.map(id => id === 'solid' ? 'plain' : id), ...appearance.patterns, ...appearance.scenes];
-      async function nextRotation(previous, target) {
-        const choices = modes.filter(id => id !== previous);
-        const draw = (choices.indexOf(target) + 0.5) / choices.length;
+      async function nextRotation(draw) {
         await page.evaluate(draw => {
           Math.random = () => draw;
           window.appearanceTimeOffset += 16 * 60000;
         }, draw);
       }
-      await nextRotation(background, 'lattice');
+      const first = initial.background === 'theme' ? 'miqat_quiet' : 'lattice';
+      await nextRotation(initial.background === 'theme' ? 0.957 : 0);
       await page.waitForTimeout(1100);
       assert.equal(await sheet(), theme, 'a draft and its stylesheet stay unchanged when the deadline passes in Settings');
       assert.equal((await stored()).theme, initial.theme);
       await goHome();
       await page.waitForFunction(previous => document.querySelector('#theme-style').getAttribute('href') !== previous, theme);
-      assert.equal(await pattern(), 'lattice');
+      assert.equal(await pattern(), first, 'the random draw excludes the artwork displayed by the saved background');
       const fallbackTile = page.locator('.home-apps [data-value="com.webos.app.browser"]');
       const temporaryTheme = (await sheet()).replace(/^theme-|\.css$/g, '');
       const [accent, savedAccent] = await page.evaluate(([temporary, saved]) =>
@@ -383,8 +398,10 @@ const server = http.createServer((req, res) => {
       }, accent);
       await page.locator('.home-quick [data-action=settings]').focus();
       for (const target of appearance.proceduralBackgrounds.map(id => id === 'solid' ? 'plain' : id)) {
-        if (target !== 'lattice') {
-          await nextRotation(await pattern(), target);
+        const previous = await pattern();
+        if (target !== previous) {
+          const candidates = modes.filter(id => id !== previous);
+          await nextRotation((candidates.indexOf(target) + 0.5) / candidates.length);
           await page.waitForFunction(id => document.querySelector('#stage').getAttribute('data-pattern') === id, target);
         }
         const paint = await page.locator('.home').evaluate(el => getComputedStyle(el).backgroundImage);
@@ -406,6 +423,52 @@ const server = http.createServer((req, res) => {
       await goHome();
       assert.equal(await sheet(), theme);
       assert.equal(await pattern(), background);
+    }
+    const aboutUpdatesOnly = process.argv.includes('--about-updates');
+    async function checkAboutUpdates(lang) {
+      const opener = page.locator('[data-ui="about.check-updates"]');
+      const status = page.locator('.about-update-status');
+      const back = page.locator('[data-action=about-text-back]');
+      const count = () => page.evaluate(() => window.updateCalls.length);
+      const reply = result => page.evaluate(result => window.updateReplies.shift()(result), result);
+      const text = key => strings[key][lang];
+      assert.equal(await opener.textContent(), text('aboutCheckUpdates'));
+      assert.equal(await count(), 0, 'entering About and its text pages made no update request');
+      await page.keyboard.press(lang === 'ar' ? 'ArrowLeft' : 'ArrowRight');
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'about.check-updates');
+      assert.equal(await count(), 0, 'focus made no update request');
+      await fits('[data-ui="about.check-updates"]');
+      const settings = await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs);
+      for (const [result, label, route] of [
+        [{returnValue: true, available: false, version: appVersion}, 'aboutNoUpdate', false],
+        [{returnValue: true, available: true, version: '1.20.3'}, 'aboutNewUpdate', true],
+        [{returnValue: false}, 'aboutUpdateFailed', true],
+      ]) {
+        await page.keyboard.press('Enter');
+        assert.equal(await status.textContent(), text('aboutCheckingUpdates'));
+        assert.equal(await back.evaluate(el => el === document.activeElement), true);
+        await reply(result);
+        assert.equal(await status.locator('p').first().textContent(), text(label) + (result.available ? ' · ' + result.version : ''));
+        assert.equal(await status.getAttribute('role'), 'status');
+        if (result.available) assert.equal(await status.locator('strong').getAttribute('dir'), 'ltr');
+        if (route) assert.match(await status.locator('p').nth(1).textContent(), lang === 'ar' ? /على هاتف ميقات/ : /On Miqat Phone/);
+        else assert.equal(await status.locator('p').count(), 1);
+        assert.ok(await status.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return box.top >= 0 && box.bottom <= 1080 && box.left >= 0 && box.right <= 1920 && el.scrollHeight <= el.clientHeight;
+        }), 'localized update result fits at the chosen interface size');
+        await page.keyboard.press('Escape');
+        assert.equal(await opener.evaluate(el => el === document.activeElement), true);
+      }
+      await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
+      await page.keyboard.press('Enter');
+      assert.equal(await count(), 4, 're-entering an outstanding check reused the same request');
+      await page.keyboard.press('Escape');
+      await reply({returnValue: true, available: true, version: '1.20.3'});
+      assert.equal(await status.count(), 0, 'a late result kept About open');
+      assert.equal(await opener.evaluate(el => el === document.activeElement), true);
+      assert.deepEqual(await page.evaluate(() => window.updateCalls), [{},{},{},{}], 'metadata request sent no settings or address');
+      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs), settings);
     }
     async function chooseBackground(id, lang) {
       const choice = page.locator('[data-ui="appearance.background"]');
@@ -450,7 +513,8 @@ const server = http.createServer((req, res) => {
       });
       for (const lang of ['ar', 'en']) for (const uiScale of [80, 100, 150]) {
         await page.clock.setFixedTime(new Date(2026, 11, 4, 0));
-        await page.evaluate(({lang,uiScale}) => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs({lang,uiScale,theme:'ember',background:'plain'}),input:'HDMI_1'})), {lang,uiScale});
+        const lighting = uiScale === 80 ? 0 : uiScale === 100 ? 100 : -1;
+        await page.evaluate(prefs => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs(prefs),input:'HDMI_1'})), {lang,uiScale,lighting,theme:'ember',background:'plain'});
         await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
         await page.locator('[data-action=home]').click();
         assert.equal(await home.evaluate(el => getComputedStyle(el).backgroundImage), 'none', 'a saved plain background stays solid even when its preset now has dunes');
@@ -494,7 +558,12 @@ const server = http.createServer((req, res) => {
             await page.clock.setFixedTime(new Date(2026, 11, 4, 12));
             await page.waitForFunction(mark => document.querySelector('.home').getAttribute('data-daylight-minute') !== mark,
               String(Math.floor(+new Date(2026, 11, 4, 0) / 60000)));
-            assert.ok((await artwork(home)).glow > art.glow, 'Daylight becomes brighter at noon on the TV clock');
+            const noon = await artwork(home);
+            if (lighting === -1) assert.ok(noon.glow > art.glow, 'Daylight becomes brighter at noon on the TV clock');
+            else {
+              assert.equal(art.glow, lighting / 100 * 0.15 * 0.45, 'the midnight scene uses the saved Ambient light');
+              assert.equal(noon.glow, lighting / 100 * 0.45, 'the minute refresh keeps the saved Ambient light');
+            }
             assert.equal((await saved()).background, 'daylight', 'clock updates do not write preferences');
           }
           if (id !== 'night_sky') await customize();
@@ -514,9 +583,10 @@ const server = http.createServer((req, res) => {
       console.log('PASS: all eight LG background choices, shared artwork, clock effects, remote preview/Apply/Back and persistence in Arabic and English at 80%, 100% and 150%.');
       return;
     }
+    const scales = appearanceControlsOnly || aboutUpdatesOnly || focusMotionOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
     for (const lang of ['ar', 'en']) for (const uiScale of scales) {
       const prefs = {lang, uiScale};
-      if (appearanceControlsOnly) prefs.background = lang === 'ar' ? 'theme' : 'halo';
+      if (appearanceControlsOnly || uiScale === 100) prefs.background = lang === 'ar' ? 'theme' : 'halo';
       await page.evaluate(prefs => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs(prefs),input:'HDMI_1'})), prefs);
       await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
       await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
@@ -614,6 +684,7 @@ const server = http.createServer((req, res) => {
         await page.keyboard.press('Escape');
         assert.equal(await page.locator(':focus').getAttribute('data-action'), action, 'Back returns to the opener');
       }
+      await checkAboutUpdates(lang);
       await page.keyboard.press('Escape');
       assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'device.about');
       assert.equal(await page.locator('.settings-rows').evaluate(el => el.scrollTop), beforeAbout);
@@ -631,6 +702,7 @@ const server = http.createServer((req, res) => {
         const preview=el.getBoundingClientRect(), rows=document.querySelector('.settings-rows').getBoundingClientRect();
         return preview.left>=rows.left-1 && preview.right<=rows.right+1;
       }), 'appearance preview stays within the content column');
+      if (uiScale === 100) await checkAppearanceControls(lang);
     }
     await page.evaluate(original => original===null ? localStorage.removeItem('fixture') : localStorage.setItem('fixture', original), beforeSpacing);
     await page.reload(); await inputRestored();
@@ -645,7 +717,8 @@ const server = http.createServer((req, res) => {
       return;
     }
     console.log('PASS: Settings spacing, About version/QR/return focus and appearance bounds in both languages.');
-    if(smoke) {
+    if (aboutUpdatesOnly) console.log('PASS: explicit LG About update results and return focus in Arabic and English at 80%, 100% and 150%.');
+    if(smoke || aboutUpdatesOnly) {
       assert.deepEqual(errors, []);
       return;
     }

@@ -4,12 +4,12 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.zip.GZIPInputStream;
+import tv.miqat.core.WebOsRelease;
 
 /** Inspect the IPK control record without extracting or executing package contents. */
 final class LgPackage {
     static final String ID = "tv.miqat.webos";
     static final long MAX_BYTES = 200L * 1024 * 1024;
-    private static final String VERSION="[0-9]{1,8}(?:\\.[0-9]{1,8}){1,3}";
     final String version;
     final File file;
     private LgPackage(File file, String version) { this.file=file;this.version=version; }
@@ -44,18 +44,14 @@ final class LgPackage {
             if(fields.put(key,value)!=null)throw new IOException("Duplicate IPK field");
         }
         String version=fields.get("Version");
-        if(!ID.equals(fields.get("Package"))||version==null||!version.matches(VERSION))
+        if(!ID.equals(fields.get("Package"))||version==null||!WebOsRelease.INSTANCE.validVersion(version))
             throw new IOException("Choose a Miqat webOS IPK");
         return new LgPackage(file,version);
     }
     static int compareVersions(String left,String right)throws IOException {
-        if(!left.matches(VERSION)||!right.matches(VERSION))throw new IOException("Invalid Miqat version");
-        String[] a=left.split("\\."),b=right.split("\\.");
-        for(int i=0;i<Math.max(a.length,b.length);i++){
-            int x=i<a.length?Integer.parseInt(a[i]):0,y=i<b.length?Integer.parseInt(b[i]):0;
-            if(x!=y)return Integer.compare(x,y);
-        }
-        return 0;
+        Integer order=WebOsRelease.INSTANCE.compareVersions(left,right);
+        if(order==null)throw new IOException("Invalid Miqat version");
+        return order;
     }
 
     private static String control(byte[] compressed) throws IOException {
