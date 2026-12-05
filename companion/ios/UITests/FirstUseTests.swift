@@ -39,15 +39,13 @@ final class FirstUseTests: XCTestCase {
         }
         XCTAssertFalse(app.staticTexts["Prayer times unavailable for this location and date."].exists)
 
+        tap(app.tabBars.buttons["Settings"])
+        tap(app.buttons["Location & calculation"])
         checkPrayerComparison(in: app, arabic: false)
     }
 
     @MainActor
     private func checkPrayerComparison(in app: XCUIApplication, arabic: Bool) {
-        tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
-        let alerts = app.navigationBars[arabic ? "تنبيهات الصلاة" : "Prayer alerts"]
-        if alerts.exists { tap(alerts.buttons.firstMatch) }
-        tap(app.buttons[arabic ? "الموقع والحساب" : "Location & calculation"])
         let open = app.buttons["prayer.online"]
         reveal(open, in: app)
         tap(open)
@@ -141,6 +139,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(latitude.waitForExistence(timeout: 10))
         XCTAssertEqual(latitude.value as? String, "30.0501")
         XCTAssertEqual(longitude.value as? String, "31.2401")
+        tap(app.buttons["إلغاء"])
         checkPrayerComparison(in: app, arabic: true)
     }
 

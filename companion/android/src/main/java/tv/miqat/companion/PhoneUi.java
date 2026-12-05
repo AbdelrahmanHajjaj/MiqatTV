@@ -284,7 +284,7 @@ final class PhoneUi {
             locationUi.advancedRow();
             locationUi.confirmLocation();
             String id = PhoneControls.id("prayer.online", Widget.BUTTON);
-            View compare = a.views.navigationRow(a.body, "clock", onlinePrayer.title(), "", () -> open(PhoneOnlinePrayerUi.SECTION));
+            View compare = a.views.navigationRow(a.body, "clock", a.t(data.actionLabel(id)), "", () -> open(PhoneOnlinePrayerUi.SECTION));
             compare.setTag("phone.prayer.online");
             compare.setTag(R.id.companion_action, id);
         }
