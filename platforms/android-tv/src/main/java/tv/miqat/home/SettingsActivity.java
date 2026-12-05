@@ -649,11 +649,11 @@ public class SettingsActivity extends Screen {
                     void select(int i) { prefs().edit().putString("locale", values[i]).apply(); relaunch(); }
                 },
                 new Row("display.digits") {
-                    String[] keys() { return new String[] {"western", "eastern"}; }
+                    String[] keys() { return UiContract.INSTANCE.choices(contract.getId()); }
                     String label() { return t.digits(); }
-                    String[] segs() { return new String[] {"0123", "٠١٢٣"}; }
-                    int selected() { return t.eastern ? 1 : 0; }
-                    void select(int i) { prefs().edit().putString("digits", i == 1 ? "eastern" : "western").apply(); relaunch(); }
+                    String[] segs() { return new String[] {t.automatic(), "0123", "٠١٢٣"}; }
+                    int selected() { return Arrays.asList(keys()).indexOf(Prefs.digits(c)); }
+                    void select(int i) { prefs().edit().putString("digits", keys()[i]).apply(); relaunch(); }
                 },
                 new Row("display.clock") {
                     final String[] values = {"system", "12", "24"};

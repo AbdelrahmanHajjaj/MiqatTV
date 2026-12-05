@@ -30,12 +30,6 @@ must account for every other ID; this report alone does not prove implementation
 | `offsets.reset` | unimplemented | Each prayer has a stepper; no Reset adjustments action. |
 | `adhan.quiet-input` | os-unsupported | Android TV does not own the playing app or HDMI decoder. The adhan uses native audio focus. |
 
-### Choice values
-
-| Control | Missing values | State | Reason |
-| --- | --- | --- | --- |
-| `display.digits` | `auto` | unimplemented | The initial default follows language, but the editor offers only explicit Western/Eastern digits. |
-
 ## LG webOS
 
 | Control | State | Reason |
@@ -146,7 +140,6 @@ must account for every other ID; this report alone does not prove implementation
 | `appearance.theme` | `custom` | unimplemented | Phone appearance uses bundled themes and has no theme import. |
 | `appearance.background` | `theme`, `lattice`, `panorama`, `daylight`, `mountains`, `dunes`, `halo`, `night_sky`, `arches`, `eight_point_stars`, `mashrabiya`, `arabesque`, `star_tiles`, `rosettes`, `octagon_lattice`, `corner_medallions` | unimplemented | Phone backgrounds support solid fill and bundled artwork. TV procedural and pattern backgrounds have no phone renderer. |
 | `display.clock` | `system` | unimplemented | Phone prayer clocks offer explicit 12- and 24-hour formats. Following the OS clock setting is not implemented. |
-| `prayer.method` | `city-default` | unimplemented | Selecting a phone city applies its calculation defaults. A persistent city-default method choice is not implemented. |
 
 ## Android phone
 

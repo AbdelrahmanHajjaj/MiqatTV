@@ -18,6 +18,8 @@
 - On Android TV, choose City default under Calculation method to follow the recommendation for your selected city.
 - LG Appearance adds ambient lighting and can rotate the Home theme and background every 15 or 30 minutes.
 - LG adds App focus lighting on Home and a Reduce motion switch for the lighting transition.
+- On Android and iPhone, choose City default under Calculation method to use the method recommended for your city.
+- On Android TV, choose Automatic under Digits to use Eastern Arabic digits in Arabic and Western digits in English.
 - Language and Clock on LG can follow the TV's settings. The clock uses 12-hour time when the TV and browser provide no hour format.
 
 ## v0.7.21

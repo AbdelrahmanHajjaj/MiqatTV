@@ -67,6 +67,7 @@ final class PhoneUiCheck {
                     check(a.phoneUi.back() && a.body.findViewWithTag("phone.section.about") != null, "Back must return to settings");
                     a.tab("prayers");
                 });
+                cityMethod(test, a);
                 PhoneCalendarCheck.run(test,a);
                 if(test instanceof CompanionCheck && ((CompanionCheck)test).mapNetwork) PhoneCalendarCheck.mapNetwork(test,a,capture);
                 on(test,()->{
@@ -287,7 +288,7 @@ final class PhoneUiCheck {
         check(advanced.isShowing() && latitude.getText().toString().equals("51.5"),
                 "Cancelling timezone discarded the coordinate draft");
         window.findViewWithTag("phone.location.zone").performClick();
-        chooseTimezone(a, "Europe/London");
+        chooseOption(a, "Europe/London");
         check(advanced.isShowing() && a.phoneUi.settings.values.equals(original)
                         && longitude.getText().toString().equals("-0.12"),
                 "Choosing timezone saved early or discarded coordinates");
@@ -300,7 +301,7 @@ final class PhoneUiCheck {
         longitude = window.findViewWithTag("phone_longitude");
         latitude.setText("91"); longitude.setText("-0.12");
         window.findViewWithTag("phone.location.zone").performClick();
-        chooseTimezone(a, "Europe/London");
+        chooseOption(a, "Europe/London");
         advanced.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
         check(advanced.isShowing() && a.phoneUi.settings.values.equals(original),
                 "Invalid coordinates partially saved the timezone draft");
@@ -312,14 +313,75 @@ final class PhoneUiCheck {
                 "Advanced Apply did not save coordinates and timezone together");
         check(a.phoneUi.save(original, false), "Could not restore location draft fixture");
     }
-    private static void chooseTimezone(MainActivity a, String zone) {
+    private static void cityMethod(Instrumentation test, MainActivity a) throws Exception {
+        PhoneStore original = PhoneStore.read(a);
+        PhoneUi ui = a.phoneUi;
+        String savedCountry = ui.locationUi.selectedCountry;
+        long instant = java.time.Instant.parse("2026-11-12T12:00:00Z").toEpochMilli();
+        try {
+            on(test, () -> {
+                ui.open("calculation");
+                a.body.findViewWithTag("phone.prayer.method.edit").performClick();
+                String label = chooseOption(a, "city-default");
+                check(label.equals(a.ar ? "حسب المدينة" : "City default"), "Localized method choice");
+                a.body.findViewWithTag("phone.country").performClick();
+                chooseOption(a, "Saudi Arabia");
+                chooseOption(a, "makkah");
+            });
+            PhoneStore selected = PhoneStore.read(a);
+            check(selected.value("prayer.method").equals("city-default") && selected.effectiveMethod == PrayerMethod.UMM_AL_QURA,
+                    "Changing city keeps City default and resolves Makkah's method");
+            double[] automatic = selected.day(instant, 0).times;
+            check(automatic != null && Arrays.equals(automatic, selected.changed(
+                    Collections.singletonMap("prayer.method", "UMM_AL_QURA")).day(instant, 0).times),
+                    "The timetable must use the city's concrete calculation method");
+            on(test, () -> {
+                ui.locationUi.advanced();
+                android.app.AlertDialog dialog = ui.locationUi.locationDialog;
+                View window = dialog.getWindow().getDecorView();
+                ((EditText) window.findViewWithTag("phone_latitude")).setText("51.5");
+                ((EditText) window.findViewWithTag("phone_longitude")).setText("-0.12");
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+            });
+            PhoneStore custom = PhoneStore.read(a);
+            check(custom.value("prayer.location").equals("custom") && custom.latitude == 51.5
+                    && custom.effectiveMethod == PrayerMethod.UMM_AL_QURA, "Custom coordinates retain the associated city after reload");
+            PhoneStore detected = custom.changed(Collections.singletonMap("prayer.location", "detected:london"));
+            check(detected.effectiveMethod == PrayerMethod.MUSLIM_WORLD_LEAGUE, "A new detected city updates City default");
+            JSONObject legacy = new JSONObject(PhoneStore.preferences(a).getString("settings", ""));
+            legacy.remove("methodCity");
+            check(PhoneStore.preferences(a).edit().putString("settings", legacy.toString()).commit(), "Could not create legacy fixture");
+            check(PhoneStore.read(a).effectiveMethod == PrayerMethod.EGYPTIAN, "An unassociated custom record uses the default city");
+            on(test, () -> {
+                a.body.findViewWithTag("phone.prayer.method.edit").performClick();
+                chooseOption(a, "KARACHI");
+                a.body.findViewWithTag("phone.prayer.method.edit").performClick();
+                ui.choiceDialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
+            });
+            check(PhoneStore.read(a).effectiveMethod == PrayerMethod.KARACHI, "Explicit choice survives cancel and reload");
+            on(test, () -> {
+                a.body.findViewWithTag("phone.country").performClick();
+                chooseOption(a, "Egypt");
+                chooseOption(a, "cairo");
+            });
+            check(PhoneStore.read(a).value("prayer.method").equals("EGYPTIAN"), "Catalog selection still applies concrete city defaults");
+        } finally {
+            original.save(a);
+            on(test, () -> {
+                ui.locationUi.selectedCountry = savedCountry;
+                a.tab("prayers");
+            });
+        }
+    }
+
+    private static String chooseOption(MainActivity a, String value) {
         ListView choices = a.phoneUi.choiceDialog.getWindow().getDecorView()
                 .findViewWithTag("phone.choice.list");
         for(int i=0;i<choices.getAdapter().getCount();i++) {
             Choices.Option option = (Choices.Option) choices.getAdapter().getItem(i);
-            if(option.value.equals(zone)) { choices.performItemClick(null,i,i); return; }
+            if(option.value.equals(value)) { choices.performItemClick(null,i,i); return option.label; }
         }
-        throw new AssertionError("Timezone choice missing: " + zone);
+        throw new AssertionError("Picker choice missing: " + value);
     }
     private static void reducedMotion(Instrumentation test, MainActivity a) throws Exception {
         String key = "display.reduce-motion";

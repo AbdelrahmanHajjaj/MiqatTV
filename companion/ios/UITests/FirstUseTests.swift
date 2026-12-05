@@ -8,10 +8,12 @@ final class FirstUseTests: XCTestCase {
         tap(app.buttons["Get started"])
         XCTAssertTrue(app.staticTexts["Location access is off. Allow it in app settings or choose your city."]
             .waitForExistence(timeout: 10))
+        cityDefault(in: app, label: "City default", select: true)
         tap(app.descendants(matching: .any)["miqat.location.city"].firstMatch)
 
         search("London", in: app)
         tap(app.buttons["London"])
+        cityDefault(in: app, label: "City default", select: false)
         tap(app.buttons["miqat.location.confirm"])
         let continueSetup = app.buttons["Continue"]
         XCTAssertTrue(continueSetup.isEnabled)
@@ -26,6 +28,7 @@ final class FirstUseTests: XCTestCase {
         app.terminate()
         app.launch()
         tap(app.buttons["Finish setting up Miqat"])
+        cityDefault(in: app, label: "City default", select: false)
         reveal(alerts, in: app)
         XCTAssertEqual(alerts.value as? String, "0")
         tap(continueSetup)
@@ -90,6 +93,7 @@ final class FirstUseTests: XCTestCase {
         let confirm = app.buttons["miqat.location.confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
 
+        cityDefault(in: app, label: "حسب المدينة", select: true)
         let custom = app.buttons["إحداثيات مخصّصة"]
         let latitude = app.textFields["خط العرض"]
         let longitude = app.textFields["خط الطول"]
@@ -105,6 +109,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertEqual(longitude.value as? String, "٣١٫٢٤٠١")
         XCTAssertTrue(apply.isEnabled)
         tap(apply)
+        cityDefault(in: app, label: "حسب المدينة", select: false)
         tap(confirm)
         tap(custom)
         XCTAssertTrue(latitude.waitForExistence(timeout: 10))
@@ -352,6 +357,19 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(bearing.isHittable)
         tap(app.buttons["Compass"])
         XCTAssertTrue(bearing.isHittable)
+    }
+
+    @MainActor
+    private func cityDefault(in app: XCUIApplication, label: String, select: Bool) {
+        let picker = app.buttons["prayer.method"]
+        reveal(picker, in: app)
+        if select {
+            tap(picker)
+            tap(app.buttons[label])
+        }
+        XCTAssertEqual(picker.value as? String, label)
+        let city = app.descendants(matching: .any)["miqat.location.city"].firstMatch
+        for _ in 0..<6 where !city.isHittable { app.swipeDown() }
     }
 
     @MainActor

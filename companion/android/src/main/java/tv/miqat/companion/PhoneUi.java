@@ -518,6 +518,7 @@ final class PhoneUi {
     }
 
     String value(String id, String value) throws Exception {
+        if (id.equals("prayer.method") && value.equals(tv.miqat.core.PrayerRules.CITY_DEFAULT_METHOD)) return a.t("cityDefaultMethod");
         if (id.equals("prayer.week-start"))
             return new java.text.DateFormatSymbols(locale()).getWeekdays()[Integer.parseInt(value)];
         if (id.endsWith(".mode") || id.endsWith(".high-latitude") || value.equals("inherit"))
