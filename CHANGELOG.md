@@ -19,6 +19,7 @@
 - LG Appearance adds ambient lighting and can rotate the Home theme and background every 15 or 30 minutes.
 - LG adds App focus lighting on Home and a Reduce motion switch for the lighting transition.
 - On Android and iPhone, choose City default under Calculation method to use the method recommended for your city.
+- On Android TV, choose Automatic under Digits to use Eastern Arabic digits in Arabic and Western digits in English.
 - On Android TV, turn off Scheduled alerts to pause reminders, spoken announcements and the Adhan. Turn it back on to resume with your saved settings.
 
 ## v0.7.21

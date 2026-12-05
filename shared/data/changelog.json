@@ -33,6 +33,8 @@
      "ar": "يضيف تلفاز LG إضاءة التركيز على التطبيقات في الشاشة الرئيسية وخيار «تقليل الحركة» لإيقاف انتقال الإضاءة."},
     {"en": "On Android and iPhone, choose City default under Calculation method to use the method recommended for your city.",
      "ar": "على هواتف أندرويد وآيفون، اختر «حسب المدينة» ضمن «طريقة الحساب» لاستخدام الطريقة الموصى بها لمدينتك."},
+    {"en": "On Android TV, choose Automatic under Digits to use Eastern Arabic digits in Arabic and Western digits in English.",
+     "ar": "على تلفاز أندرويد، اختر «تلقائي» ضمن «الأرقام» لعرض الأرقام المشرقية بالعربية والغربية بالإنجليزية."},
     {"en": "On Android TV, turn off Scheduled alerts to pause reminders, spoken announcements and the Adhan. Turn it back on to resume with your saved settings.",
      "ar": "على تلفاز أندرويد، أوقف «التنبيهات المجدولة» لإيقاف التذكيرات والإعلانات الصوتية والأذان مؤقتًا، ثم أعد تشغيلها لاستئناف التنبيهات بإعداداتك المحفوظة."}
   ],

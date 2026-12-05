@@ -1,8 +1,1 @@
-[
-  {
-    "id": "display.digits",
-    "state": "unimplemented",
-    "values": ["auto"],
-    "reason": "The initial default follows language, but the editor offers only explicit Western/Eastern digits."
-  }
-]
+[]

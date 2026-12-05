@@ -118,7 +118,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     if (choiceArrays[c.id]) return indexed(choiceArrays[c.id], index);
     if (c.id === 'appearance.position') return index < 3 ? indexed('homeSides', index) : indexed('homeBars', index - 3);
     if (c.id === 'display.language') return [pair('لغة التلفاز','TV language'),pair('العربية','Arabic'),pair('الإنجليزية','English')][index];
-    if (c.id === 'display.digits') return [pair('تلقائي','Automatic'),pair('0123456789','0123456789'),pair('٠١٢٣٤٥٦٧٨٩','٠١٢٣٤٥٦٧٨٩')][index];
+    if (c.id === 'display.digits') return [label('automatic'),pair('0123456789','0123456789'),pair('٠١٢٣٤٥٦٧٨٩','٠١٢٣٤٥٦٧٨٩')][index];
     if (c.id === 'display.bar-timeout') return value === '0' ? pair('دائماً','Always') : pair(value + ' ثانية', value + ' seconds');
     if (c.id === 'tests.prayer') return indexed('prayerNames', Number(value));
     if (c.id === 'device.startup-input') {
@@ -159,6 +159,8 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
       let options = c.options.filter(x=>!missing.includes(x.value));
       // Android v1 clients require a concrete calculation method for the nearby prayer comparison.
       if (platform === 'android' && c.id === 'prayer.method') options = options.filter(x => x.value !== 'city-default');
+      // Paired v1 Android phones reject the entire settings response if it offers a new digit option.
+      if (platform === 'android' && c.id === 'display.digits') options = options.filter(x => x.value !== 'auto');
       if (platform === 'lg' && c.id === 'appearance.background') {
         const local = ['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky'];
         options = options.filter(option => !local.includes(option.value));
