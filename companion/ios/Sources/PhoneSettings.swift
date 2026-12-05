@@ -179,7 +179,14 @@ struct PhoneAppearanceEditor: View {
                     }
                 }
             }
-            Section(preferences.text("homeLayout")) { DisplaySettings(preferences: $preferences) }
+            Section(preferences.text("homeLayout")) {
+                DisplaySettings(preferences: $preferences)
+                if finish == nil {
+                    PhoneUi.bindDisplayOpenClock().link(preferences, systemImage: "clock") {
+                        PhoneClockScreen(preferences: preferences, schedule: schedule)
+                    }
+                }
+            }
             if let finish { Button(preferences.text("setup_finish"), action: finish) }
         }
         .scrollContentBackground(.hidden)
@@ -262,6 +269,41 @@ struct PhoneAppearanceEditor: View {
             .scrollIndicators(.hidden)
             .onAppear { reader.scrollTo(anchor, anchor: .center) }
         }.accessibilityElement(children: .contain))
+    }
+}
+
+private struct PhoneClockScreen: View {
+    let preferences: PhonePreferences
+    let schedule: PrayerSchedule
+
+    var body: some View {
+        let ground = PhoneAppearance.color("lapis-900", preferences: preferences)
+        let ink = PhoneAppearance.color("plaster-100", preferences: preferences)
+        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+            ScrollView {
+                VStack(spacing: 20) {
+                    Text(preferences.time(timeline.date))
+                        .font(.system(size: 64, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .accessibilityIdentifier("phone.clock.time")
+                    Text(preferences.hijriDate(timeline.date))
+                    if let next = schedule.current(at: timeline.date, prefs: preferences).next(at: timeline.date) {
+                        let date = Date(timeIntervalSince1970: next.nextTime / 1000)
+                        Text(preferences.text("phone_next")).font(.subheadline)
+                        Text(preferences.prayerNames()[Int(next.next)] + " · " + preferences.time(date)).font(.title2)
+                    }
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(24)
+            }
+        }
+        .foregroundStyle(ink)
+        .background {
+            PhoneBackdrop(ground: ground, scene: preferences.showArtwork ? preferences.background : "plain",
+                          shade: 0.76).ignoresSafeArea()
+        }
+        .navigationTitle(preferences.text("clockScreen"))
     }
 }
 

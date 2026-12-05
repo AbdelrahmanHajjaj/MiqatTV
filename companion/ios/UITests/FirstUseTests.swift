@@ -80,6 +80,9 @@ final class FirstUseTests: XCTestCase {
         XCTAssertGreaterThan(pair.frame.midX, setupTV.frame.midX)
 
         tap(settings)
+        tap(app.buttons["المظهر والعرض"])
+        checkClockScreen(in: app, arabic: true)
+        tap(app.navigationBars["المظهر والعرض"].buttons.firstMatch)
         tap(app.buttons["تنبيهات الصلاة"])
         let alerts = scheduledAlerts(in: app, arabic: true)
         XCTAssertEqual(alerts.value as? String, "0")
@@ -262,6 +265,7 @@ final class FirstUseTests: XCTestCase {
         reveal(applyTheme, in: app)
         tap(applyTheme)
         XCTAssertFalse(applyTheme.isEnabled, "Apply saves the preview")
+        checkClockScreen(in: app, arabic: false)
         tap(appearance.buttons.firstMatch)
         tap(fasting)
         reveal(fastingDays, in: app)
@@ -467,6 +471,19 @@ final class FirstUseTests: XCTestCase {
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), file: file, line: line)
         element.tap()
+    }
+
+    @MainActor
+    private func checkClockScreen(in app: XCUIApplication, arabic: Bool) {
+        let clock = app.buttons["display.open-clock"]
+        reveal(clock, in: app)
+        let title = arabic ? "شاشة الساعة" : "Clock screen"
+        XCTAssertEqual(clock.label, title)
+        tap(clock)
+        let face = app.staticTexts["phone.clock.time"]
+        XCTAssertTrue(face.waitForExistence(timeout: 10))
+        XCTAssertTrue(face.label.contains(":"))
+        tap(app.navigationBars[title].buttons.firstMatch)
     }
 
     @MainActor

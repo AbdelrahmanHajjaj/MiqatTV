@@ -195,6 +195,9 @@ final class PhoneAppearance {
         if (!guided) {
             parent.addView(a.views.text(a.t("homeLayout"), 18, a.ink));
             a.phoneUi.control(a.phoneUi.data.controls.get("appearance.home-background"));
+            String clock = PhoneControls.id("display.open-clock", Widget.BUTTON);
+            a.views.navigationRow(parent, "clock", a.t(a.phoneUi.data.actionLabel(clock)), "",
+                    () -> a.phoneUi.open("clock")).setTag("phone." + clock);
         }
     }
 

@@ -72,7 +72,7 @@
     {"id":"display.bar-position","state":"unimplemented","reason":"The standalone phone does not host the TV prayer dock. Phone widgets and alerts provide glanceable times."},
     {"id":"display.bar-timeout","state":"unimplemented","reason":"The standalone phone does not host the TV prayer dock. Phone widgets and alerts provide glanceable times."},
     {"id":"display.open-bar","state":"unimplemented","reason":"The standalone phone does not host the TV prayer dock. Phone widgets and alerts provide glanceable times."},
-    {"id":"display.open-clock","state":"unimplemented","reason":"The standalone phone prayer page shows the time. It does not host a TV clock or screensaver."},
+    {"id":"display.open-clock","section":"appearance"},
     {"id":"device.screensaver","state":"unimplemented","reason":"The standalone phone prayer page shows the time. It does not host a TV clock or screensaver."},
     {"id":"network.settings","state":"unimplemented","reason":"The standalone phone does not open settings panels on a television."},
     {"id":"device.settings","state":"unimplemented","reason":"The standalone phone does not open settings panels on a television."},

@@ -266,6 +266,10 @@ final class PhoneUi {
             return;
         }
         if (a.section.equals("calculation")) locationUi.locationEditor();
+        if (a.section.equals("clock")) {
+            home.renderClock(System.currentTimeMillis());
+            return;
+        }
         if (a.section.equals("appearance")) appearance.editor(a.body, false);
         for (JSONObject c : data.controls.values())
             if (c.getString("section").equals(a.section)
@@ -503,6 +507,7 @@ final class PhoneUi {
     }
 
     String sectionTitle() {
+        if (a.section.equals("clock")) return a.t("clockScreen");
         if (a.section.equals("about")) return a.t(data.actionLabel(PhoneControls.id("device.about", Widget.BUTTON)));
         if (a.section.startsWith("days:") || a.section.startsWith("day:"))
             return a.t("phone_day_overrides");

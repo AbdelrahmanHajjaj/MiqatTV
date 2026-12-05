@@ -314,6 +314,15 @@ final class PhoneUiCheck {
             String id=control.optString("id");
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing appearance control "+id);
         }
+        View clock = a.body.findViewWithTag("phone.display.open-clock");
+        check(clock != null, "Clock is a bound Appearance action");
+        clock.performClick();
+        TextView clockTime = a.body.findViewWithTag("phone.clock.time");
+        check(a.section.equals("clock") && clockTime != null && clockTime.length() > 0
+                && a.body.findViewWithTag("phone.next.name") != null
+                && a.phoneUi.sectionTitle().equals(a.t("clockScreen")),
+                "Clock shows the local time and next prayer in the current language");
+        check(a.phoneUi.back() && a.section.equals("appearance"), "Clock Back restores Appearance");
         for(String prayer:new String[]{"fajr","dhuhr","asr","maghrib","isha"}) {
             a.phoneUi.open(prayer);String prefix="phone.call."+prayer+".";
             check(a.body.findViewWithTag(prefix+"enabled.edit") instanceof Switch,"Missing prayer enable switch "+prayer);

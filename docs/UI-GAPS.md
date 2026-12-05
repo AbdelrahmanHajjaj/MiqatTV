@@ -112,7 +112,6 @@ must account for every other ID; this report alone does not prove implementation
 | `display.bar-position` | unimplemented | The standalone phone does not host the TV prayer dock. Phone widgets and alerts provide glanceable times. |
 | `display.bar-timeout` | unimplemented | The standalone phone does not host the TV prayer dock. Phone widgets and alerts provide glanceable times. |
 | `display.open-bar` | unimplemented | The standalone phone does not host the TV prayer dock. Phone widgets and alerts provide glanceable times. |
-| `display.open-clock` | unimplemented | The standalone phone prayer page shows the time. It does not host a TV clock or screensaver. |
 | `device.screensaver` | unimplemented | The standalone phone prayer page shows the time. It does not host a TV clock or screensaver. |
 | `network.settings` | unimplemented | The standalone phone does not open settings panels on a television. |
 | `device.settings` | unimplemented | The standalone phone does not open settings panels on a television. |
