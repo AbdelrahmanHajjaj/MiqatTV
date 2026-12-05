@@ -1,5 +1,6 @@
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
+import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {resolvePhoneUi, uiChoices, validateUiContract} from '../tools/ui-contract.mjs';
 import {renderAndroidBindings} from '../tools/ui-enforcement-android.mjs';
@@ -24,6 +25,13 @@ export function shortTone() {
 export function generatePhone(platform = 'android') {
   const controls=read('shared/data/ui-contract.json');
   const contract=resolvePhoneUi(controls,read('shared/data/phone-ui-contract.json'),platform);
+  if (platform === 'android') {
+    contract.settingsRows = {};
+    for (const control of contract.controls) {
+      if (control.id.startsWith('appearance.') || ['prayer.travel-refresh', 'prayer.zone', 'prayer.background-location'].includes(control.id)) continue;
+      (contract.settingsRows[control.section] ??= []).push(control.id);
+    }
+  }
   const cities=read('shared/data/cities.json'),voices=read('shared/data/voices.json');
   const backgrounds=['plain',...read('shared/design/appearance.json').scenes],text=phoneText(read('shared/data/strings.json'), controls);
   const choices={methods:read('shared/data/methods.json').map(x=>x.id),voices:[...voices.map(x=>x.id),'custom'],
@@ -45,7 +53,7 @@ export function generatePhone(platform = 'android') {
     } else if(control.kind!=='toggle'||!['true','false'].includes(control.default))throw Error('Invalid phone control kind: '+id);
   }
   for(const action of contract.actions??[]) {
-    if(typeof action.id!=='string'||ids.has(action.id)||!['about','audio','radio','appearance','calculation','offsets','display','prayers','companion'].includes(action.section)||!text[action.label]?.en||!text[action.label]?.ar)throw Error('Invalid phone action: '+action.id);
+    if(typeof action.id!=='string'||ids.has(action.id)||!['about','audio','radio','appearance','calculation','offsets','display','prayers','companion','support'].includes(action.section)||!text[action.label]?.en||!text[action.label]?.ar)throw Error('Invalid phone action: '+action.id);
     ids.add(action.id);
   }
   const hijriEvents=read('shared/data/hijri-events.json'),eventIds=new Set();
@@ -69,7 +77,7 @@ export function generatePhone(platform = 'android') {
 function phoneText(strings, controls) {
   const sharedLabels = new Set(controls.filter(control => control.shared).map(control => control.label));
   const text = {...read('companion/strings.json'), ...Object.fromEntries(Object.entries(strings).filter(([key]) =>
-    sharedLabels.has(key) || key.startsWith('about') || ['jumuah', 'appearancePresets', 'homeLayout'].includes(key)))};
+    sharedLabels.has(key) || key.startsWith('about') || ['jumuah', 'appearancePresets', 'homeLayout', 'cityDefaultMethod'].includes(key)))};
   for (const label of sharedLabels) {
     const [key, index] = label.split(':');
     if (index !== undefined) text[label] = {ar: strings[key].ar[index], en: strings[key].en[index]};
@@ -99,7 +107,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     let item;
     if (c.choices === 'cities') { item = cities.find(x => x.id === value); return pair(item.ar + ' · ' + item.countryAr, item.en + ' · ' + item.countryEn); }
     if (['methods','voices','stations'].includes(c.choices)) {
-      if (value === 'city-default') return pair('حسب المدينة','City default');
+      if (value === 'city-default') return label('cityDefaultMethod');
       item = ({methods,voices,stations})[c.choices].find(x => x.id === value);
       return pair(item.ar + (item.whereAr ? ' · ' + item.whereAr : ''), item.en + (item.whereEn ? ' · ' + item.whereEn : ''));
     }
@@ -111,7 +119,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     if (choiceArrays[c.id]) return indexed(choiceArrays[c.id], index);
     if (c.id === 'appearance.position') return index < 3 ? indexed('homeSides', index) : indexed('homeBars', index - 3);
     if (c.id === 'display.language') return [pair('لغة التلفاز','TV language'),pair('العربية','Arabic'),pair('الإنجليزية','English')][index];
-    if (c.id === 'display.digits') return [pair('تلقائي','Automatic'),pair('0123456789','0123456789'),pair('٠١٢٣٤٥٦٧٨٩','٠١٢٣٤٥٦٧٨٩')][index];
+    if (c.id === 'display.digits') return [label('automatic'),pair('0123456789','0123456789'),pair('٠١٢٣٤٥٦٧٨٩','٠١٢٣٤٥٦٧٨٩')][index];
     if (c.id === 'display.bar-timeout') return value === '0' ? pair('دائماً','Always') : pair(value + ' ثانية', value + ' seconds');
     if (c.id === 'tests.prayer') return indexed('prayerNames', Number(value));
     if (c.id === 'device.startup-input') {
@@ -144,25 +152,37 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     const gaps = read(gapPath + 'ui-gaps.json'), choiceGaps = read(gapPath + 'ui-choice-gaps.json');
     const unsupported = new Set(gaps.map(x=>x.id));
     const localAppearance = id => ['appearance.advanced', 'appearance.apply', 'appearance.presets'].includes(id);
-    // Keep the paired-phone playback setting for older clients, alongside native Play and Stop.
-    if (platform === 'android') ['tests.prayer','radio.playback'].forEach(id=>unsupported.delete(id));
+    if (platform === 'android') unsupported.delete('tests.prayer');
     // Older version-1 clients reject unknown IDs even when a control is unavailable.
     const entries = all.filter(c => !wireOnly || c.id !== 'reminders.pause-media').map(c=>{
-      const onDevice = c.id === 'reminders.pause-media';
+      const onDevice = c.id === 'reminders.pause-media' || platform === 'lg' && c.section === 'favourites' && c.kind === 'action';
+      const localPlayback = platform === 'lg' && c.id === 'radio.playback';
       const missing = choiceGaps.find(x=>x.id===c.id)?.values || [];
       let options = c.options.filter(x=>!missing.includes(x.value));
       if (platform === 'lg' && c.id === 'appearance.theme') options = options.filter(x => x.value !== 'custom');
+      // Older LG pairing clients validate the complete list of options against their bundled profile.
+      if (platform === 'lg' && ['display.language', 'display.clock'].includes(c.id)) options = options.filter(x => x.value !== 'system');
+      // Android v1 clients require a concrete calculation method for the nearby prayer comparison.
+      if (platform === 'android' && c.id === 'prayer.method') options = options.filter(x => x.value !== 'city-default');
+      // Paired v1 Android phones reject the entire settings response if it offers a new digit option.
+      if (platform === 'android' && c.id === 'display.digits') options = options.filter(x => x.value !== 'auto');
+      if (platform === 'lg' && c.id === 'appearance.background') {
+        const local = ['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky'];
+        options = options.filter(option => !local.includes(option.value));
+      }
       // The phone exposes the two independently persisted positions as separate editors.
       if(c.id==='appearance.position')options=options.filter(x=>!['top','bottom'].includes(x.value));
       let def = defaults[c.id];
+      if (platform === 'android' && c.id === 'reminders.enabled') def = 'true';
       if (platform === 'lg' && c.id === 'appearance.background') def = read('shared/design/appearance.json').defaultBackground;
       if (platform === 'lg' && c.id === 'display.language') def = 'ar';
       if (platform === 'android' && c.id === 'reminders.volume') def = String(c.bounds[1]);
       const save = c.id === 'appearance.theme' || c.id === 'appearance.background' ? 'immediate' : c.save;
       return {...c, save, options, default:def ?? (c.kind==='toggle' ? String(trueIds.includes(c.id)) : c.kind==='number' ? '0' : options[0]?.value || ''),
-        available:!unsupported.has(c.id) && !localAppearance(c.id) && !onDevice,
+        available:!unsupported.has(c.id) && !localAppearance(c.id) && !onDevice && !localPlayback,
         reason:localAppearance(c.id) ? 'This action belongs to the Appearance preview on the TV.' :
-          gaps.find(x=>x.id===c.id)?.reason || (onDevice ? 'Change this setting on the TV.' : '')};
+          gaps.find(x=>x.id===c.id)?.reason || (localPlayback ? 'Use the Play and Stop actions for this TV.' :
+            onDevice ? 'Change this setting on the TV.' : '')};
     });
     entries.push(...extras.filter(x=>x.profiles?.includes(platform)||!x.profiles&&platform==='android').map(x=>({...x,available:true})));
     if (platform === 'android') entries.push(...buttons.map(x=>({...x,available:true})));
@@ -188,6 +208,25 @@ function writeAndroidBindings(project, gaps) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv[2] === '--check-android-rows') {
+    const tv = process.argv[3] === 'tv';
+    if (!tv && process.argv[3] !== 'phone') throw new Error('Expected tv or phone');
+    const profile = read('shared/data/phone-ui-contract.json');
+    const gaps = tv ? read('platforms/android-tv/src/androidTest/assets/ui-gaps.json') :
+      [...profile.shared.filter(binding => binding.state), ...profile.androidGaps];
+    const visible = read('shared/data/ui-contract.json').filter(c => c.shared && !gaps.some(g => g.id === c.id));
+    const config = tv ? null : generatePhone().contract;
+    const rows = visible.map(({id}) => {
+      const c = config?.controls.find(control => control.semanticId === id);
+      const automatic = c && config.settingsRows[c.section]?.includes(c.id);
+      return [id, c?.id ?? id, automatic ? c.section : ''].join('|');
+    });
+    const source = tv ? 'platforms/android-tv/src/main/java/tv/miqat/home' : 'companion/android/src/main/java/tv/miqat/companion';
+    const check = spawnSync('java', [fileURLToPath(new URL('tools/AndroidUiRenderers.java', root)), tv ? 'tv' : 'phone',
+      fileURLToPath(new URL(source, root)), ...rows], {stdio: 'inherit'});
+    if (check.error) throw check.error;
+    process.exit(check.status ?? 1);
+  }
   if(process.argv[2]==='--android-tv') {
     writeAndroidBindings('platforms/android-tv', read('platforms/android-tv/src/androidTest/assets/ui-gaps.json'));
     const output=new URL('platforms/android-tv/build/generated/companion/',root);mkdirSync(output,{recursive:true});

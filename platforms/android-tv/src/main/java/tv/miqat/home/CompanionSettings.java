@@ -9,6 +9,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import tv.miqat.companion.lan.Json;
 import tv.miqat.companion.lan.PairingRoutes;
+import tv.miqat.core.PrayerRules;
 import tv.miqat.core.SettingChanges;
 import tv.miqat.core.UiContract;
 import java.io.ByteArrayOutputStream;
@@ -34,13 +35,13 @@ final class CompanionSettings implements PairingRoutes.Settings {
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;
             while((n=in.read(b))!=-1)bytes.write(b,0,n);catalog=new JSONObject(new String(bytes.toByteArray(),StandardCharsets.UTF_8));
         }
-        map(strings,"prayer.location","city","prayer.method","method","prayer.asr","madhab","reminders.voice","voice","reminders.fajr-voice","voice_fajr",
+        map(strings,"prayer.location","city","prayer.method","method","prayer.asr","madhab","prayer.zone",Prefs.PRAYER_ZONE,"reminders.voice","voice","reminders.fajr-voice","voice_fajr",
             "radio.station","station","display.language","locale","display.digits","digits","display.clock","clock","display.bar-mode","dock_mode",
             "display.bar-position","dock_position","appearance.favourites","home_layout","appearance.theme","theme","appearance.background","background",
             "appearance.custom-theme","theme_json","device.redirects","redirects");
         map(numbers,"prayer.hijri","hijri_offset","prayer.facing","facing","reminders.before","remind","reminders.close","call_close","reminders.volume",Prefs.ADHAN_VOLUME,
             "radio.screen-off","radio_dark","display.size","ui_scale","appearance.mihrab-opacity","mihrab_opacity","appearance.lighting","lighting","appearance.cycle","appearance_cycle");
-        map(toggles,"reminders.spoken","remind_voice","reminders.adhan","adhan","reminders.announce","announce","radio.resume","radio_resume",
+        map(toggles,"reminders.enabled",Prefs.SCHEDULED_ALERTS,"reminders.spoken","remind_voice","reminders.adhan","adhan","reminders.announce","announce","radio.resume","radio_resume",
             "display.hide-system-apps","hide_system_apps","display.quick-labels","quick_labels","appearance.focus-lighting","focus_lighting",
             "appearance.reduce-motion","reduce_motion","device.repair","repair_service","device.remote-enabled","remote_enabled");
         for(int i=0;i<PRAYERS.length;i++) {
@@ -169,8 +170,9 @@ final class CompanionSettings implements PairingRoutes.Settings {
         SharedPreferences p=Prefs.of(app);
         if(id.equals("prayer.location"))return Prefs.city(app).id;
         if(id.equals("prayer.method"))return Prefs.method(app).name();
+        if(id.equals("prayer.zone"))return Prefs.zoneChoice(app);
         if(id.equals("prayer.asr"))return Prefs.madhab(app)==com.batoulapps.adhan.Madhab.HANAFI?"hanafi":"shafi";
-        if(id.equals("display.digits"))return p.getString("digits",Screen.loadText(app).eastern?"eastern":"western");
+        if(id.equals("display.digits"))return Screen.loadText(app).eastern?"eastern":"western";
         if(id.equals("display.clock"))return Prefs.clock(app);
         if(id.equals("display.bar-position"))return p.getString("dock_position","bottom");
         if(id.equals("display.size"))return String.valueOf(Prefs.uiScale(app));
@@ -212,8 +214,14 @@ final class CompanionSettings implements PairingRoutes.Settings {
         for(int i=0;i<catalog.length();i++){JSONObject c=catalog.getJSONObject(i);if(values.has(c.getString("id")))specs.put(c.getString("id"),c);}
         LinkedHashMap<String,String> patch=new LinkedHashMap<>();
         for(Iterator<String> it=changes.keys();it.hasNext();) {String id=it.next();validate(id,Json.string(changes,id),specs);patch.put(id,Json.string(changes,id));}
-        if(patch.containsKey("prayer.location"))for(Prefs.City city:Prefs.CITIES)if(city.id.equals(patch.get("prayer.location"))) {
-            patch.putIfAbsent("prayer.method",city.method.name());patch.putIfAbsent("prayer.asr",city.madhab==com.batoulapps.adhan.Madhab.HANAFI?"hanafi":"shafi");
+        String requestedCity=patch.get("prayer.location");
+        boolean methodOverride=PrayerRules.INSTANCE.hasPairedMethodOverride(Prefs.methodChoice(app),
+            requestedCity!=null&&!requestedCity.equals(values.getString("prayer.location")),
+            values.getString("prayer.method"),values.getString("prayer.asr"),patch.get("prayer.method"),patch.get("prayer.asr"),
+            patch.containsKey("prayer.hijri"));
+        if(requestedCity!=null)for(Prefs.City city:Prefs.CITIES)if(city.id.equals(requestedCity)) {
+            if(!methodOverride)patch.put("prayer.method",city.method.name());
+            patch.putIfAbsent("prayer.asr",city.madhab==com.batoulapps.adhan.Madhab.HANAFI?"hanafi":"shafi");
         }
         for(Iterator<String> it=expected.keys();it.hasNext();)if(!specs.containsKey(it.next()))throw new IllegalArgumentException("Unknown baseline");
         String[] ids=specs.keySet().toArray(new String[0]),groups=new String[ids.length],before=new String[ids.length],base=new String[ids.length];
@@ -225,7 +233,8 @@ final class CompanionSettings implements PairingRoutes.Settings {
         SharedPreferences.Editor save=Prefs.of(app).edit();LinkedHashMap<Integer,String> mapping=mappings();boolean keysChanged=false;
         for(Map.Entry<String,String> item:patch.entrySet()) {
             String id=item.getKey(),value=item.getValue();
-            if(strings.containsKey(id))save.putString(strings.get(id),value);
+            if(id.equals("prayer.method") && !methodOverride)Prefs.applyCityMethod(app,save,value);
+            else if(strings.containsKey(id))save.putString(strings.get(id),value);
             else if(numbers.containsKey(id))save.putInt(numbers.get(id),Integer.parseInt(value));
             else if(toggles.containsKey(id))save.putBoolean(toggles.get(id),Boolean.parseBoolean(value));
             else if(positions(id)!=null)save.putInt(positionKey(id),Arrays.asList(positions(id)).indexOf(value));

@@ -41,13 +41,13 @@ precondition(TVThemeDraft.read(payload) == local)
 precondition(readPhoneFixture(padded + padded, fieldCount: 12) == nil)
 precondition(readPhoneFixture("", fieldCount: 0) == nil)
 precondition(readPhoneFixture(#"{"version":true}"#, fieldCount: 1) == nil)
-precondition(readPhoneFixture(#"{"version":1,"colors":{"gold\u002d400":"#8EDBD2"}}"#, fieldCount: 3) != nil)
+precondition(readPhoneFixture(##"{"version":1,"colors":{"gold\u002d400":"#8EDBD2"}}"##, fieldCount: 3) != nil)
 for duplicate in [#"{"version":1,"version":1}"#, #"{"version":1,"\u0076ersion":1}"#] {
     precondition(readPhoneFixture(duplicate, fieldCount: 2) == nil)
     precondition(TVThemeDraft.read(duplicate) != nil)
 }
-for duplicate in [#"{"version":1,"colors":{"gold-400":"#8EDBD2","gold-400":"#8EDBD2"}}"#,
-                  #"{"version":1,"colors":{"gold-400":"#8EDBD2","gold\u002d400":"#8EDBD2"}}"#] {
+for duplicate in [##"{"version":1,"colors":{"gold-400":"#8EDBD2","gold-400":"#8EDBD2"}}"##,
+                  ##"{"version":1,"colors":{"gold-400":"#8EDBD2","gold\u002d400":"#8EDBD2"}}"##] {
     precondition(readPhoneFixture(duplicate, fieldCount: 4) == nil)
     precondition(TVThemeDraft.read(duplicate) != nil)
 }

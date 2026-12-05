@@ -12,11 +12,13 @@ final class TvControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindPrayerLocation(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindPrayerMethod(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindPrayerAsr(Choice control) { return control.segments(); }
+    @Override public AndroidUiBinding bindPrayerZone(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindPrayerHijri(NumberControl control) { return control.stepper(); }
     @Override public AndroidUiBinding bindPrayerFacing(NumberControl control) { return control.compass(); }
     @Override public AndroidUiBinding bindPrayerToday(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindPrayerOnline(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindPrayerOffsets(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindRemindersEnabled(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindRemindersBefore(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindRemindersSpoken(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindRemindersAdhan(Toggle control) { return control.switchRow(); }
@@ -29,6 +31,7 @@ final class TvControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindRemindersPerPrayer(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindTestsOpen(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindRadioStation(Choice control) { return control.list(); }
+    @Override public AndroidUiBinding bindRadioPlayback(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindRadioPlay(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindRadioStop(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindRadioResume(Toggle control) { return control.switchRow(); }
@@ -57,6 +60,7 @@ final class TvControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindAppearanceFocusLighting(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindAppearanceReduceMotion(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindAppearanceReset(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindAppearanceHome(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindNetworkSettings(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindDeviceSettings(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindDeviceHome(Action control) { return control.button(); }

@@ -23,6 +23,45 @@ def adhan_sources():
             str(ROOT / 'platforms/android-tv/src/main/java/com/batoulapps/adhan/data/CalendarUtil.java')]
 
 class JavaChecks(unittest.TestCase):
+    def test_android_build_requires_rendered_settings_rows(self):
+        cases = [
+            ("tv", "platforms/android-tv/src/main/java/tv/miqat/home", "SettingsActivity.java",
+             "device.about|device.about|", ',\n                new Row("device.about")', '\n                }', ''),
+            ("tv", "platforms/android-tv/src/main/java/tv/miqat/home", "PrayerDayActivity.java",
+             "prayer.adhan-isha|prayer.adhan-isha|", 'boolean prayer = PrayerRules.INSTANCE.isPrayer(i)', ';',
+             'boolean prayer = PrayerRules.INSTANCE.isPrayer(i) && i != PrayerDay.ISHA;'),
+            ("tv", "platforms/android-tv/src/main/java/tv/miqat/home", "SettingsActivity.java",
+             "offsets.isha|offsets.isha|", 'for (int i = 0; i < t.prayerNames().length; i++) {', '{',
+             'for (int i = 0; i < t.prayerNames().length - 1; i++) {'),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
+             "device.about|device.about|", 'a.views.navigationRow(support, "book"', '.setTag("phone.section.about");', ''),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
+             "prayer.method|prayer.method|calculation", 'control(data.controls.get(rows.getString(i)))', ';', ';'),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
+             "offsets.isha|call.isha.offset|offsets", 'for (int i = 0; i < PhoneStore.PRAYERS.length; i++) {', '{',
+             'for (int i = 0; i < PhoneStore.PRAYERS.length - 1; i++) {'),
+        ]
+        with tempfile.TemporaryDirectory() as temp:
+            subprocess.run([shutil.which("javac"), "-d", temp, str(ROOT / "tools/AndroidUiRenderers.java")], check=True)
+            for index, (shell, directory, filename, entry, first, last, replacement) in enumerate(cases):
+                with self.subTest(shell=shell, entry=entry):
+                    source = Path(temp) / str(index)
+                    shutil.copytree(ROOT / directory, source)
+                    command = [shutil.which("java"), "-cp", temp, "AndroidUiRenderers", shell, str(source), entry]
+                    subprocess.run(command, check=True, capture_output=True)
+                    target = source / filename
+                    original = target.read_text(encoding="utf-8")
+                    self.assertEqual(original.count(first), 1)
+                    start = original.index(first)
+                    end = original.index(last, start) + len(last)
+                    changed = original[:start] + replacement + original[end:]
+                    if shell == "phone" and entry.startswith("device.about|"):
+                        self.assertIn('if (a.section.equals("about")) return a.t(data.actionLabel(PhoneControls.id("device.about"', changed)
+                    target.write_text(changed, encoding="utf-8")
+                    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("Missing Android " + shell + " renderer: " + entry.split("|")[0], result.stderr)
+
     def test_phone_schedule_uses_explicit_zone_and_shared_adhan_rules(self):
         runtime = core_runtime()
         with tempfile.TemporaryDirectory() as output:
@@ -34,11 +73,12 @@ class JavaChecks(unittest.TestCase):
                             'tv.miqat.companion.PhoneScheduleCheck'], check=True, capture_output=True)
 
     def test_appearance_rotation_policy(self):
+        runtime = core_runtime()
         with tempfile.TemporaryDirectory() as output:
             source = ROOT / "platforms/android-tv/src/main/java/tv/miqat/home"
-            subprocess.run([shutil.which("javac"), "-encoding", "UTF-8", "-d", output,
-                str(source / "Tokens.java"), str(source / "AppearanceCycle.java"), str(ROOT / "tests/AppearanceCycleCheck.java")], check=True, capture_output=True)
-            subprocess.run([shutil.which("java"), "-cp", output, "tv.miqat.home.AppearanceCycleCheck"], check=True, capture_output=True)
+            subprocess.run([shutil.which("javac"), "-encoding", "UTF-8", "-cp", runtime, "-d", output,
+                str(source / "AppearanceCycle.java"), str(ROOT / "tests/AppearanceCycleCheck.java")], check=True, capture_output=True)
+            subprocess.run([shutil.which("java"), "-cp", output + os.pathsep + runtime, "tv.miqat.home.AppearanceCycleCheck"], check=True, capture_output=True)
 
     def test_background_resolution_and_memory_budget(self):
         with tempfile.TemporaryDirectory() as output:
@@ -178,10 +218,11 @@ class JavaChecks(unittest.TestCase):
             # Platform storage/clock/ICU and appearance are stubbed; Prefs, core and astronomy are real.
             sources = {
                 "Context.java": "package android.content; public class Context { public static final int MODE_PRIVATE = 0; public SharedPreferences getSharedPreferences(String name, int mode) { throw new UnsupportedOperationException(); } }",
-                "SharedPreferences.java": "package android.content; public interface SharedPreferences { int getInt(String k, int d); String getString(String k, String d); boolean getBoolean(String k, boolean d); Editor edit(); interface Editor { Editor putInt(String k, int v); Editor putString(String k, String v); Editor putBoolean(String k, boolean v); void apply(); } }",
+                "SharedPreferences.java": "package android.content; public interface SharedPreferences { int getInt(String k, int d); String getString(String k, String d); boolean getBoolean(String k, boolean d); Editor edit(); interface Editor { Editor putInt(String k, int v); Editor putString(String k, String v); Editor putBoolean(String k, boolean v); Editor remove(String k); void apply(); } }",
                 "Log.java": "package android.util; public final class Log { public static int w(String tag, String message, Throwable error) { return 0; } }",
                 "DateFormat.java": "package android.text.format; public class DateFormat { public static boolean is24HourFormat(android.content.Context c) { return true; } }",
-                "IslamicCalendar.java": "package android.icu.util; public class IslamicCalendar extends java.util.GregorianCalendar { public static final int RAMADAN = 8; public enum CalculationType { ISLAMIC_UMALQURA } public void setCalculationType(CalculationType t) {} }",
+                "TimeZone.java": "package android.icu.util; public class TimeZone { public static java.util.TimeZone getTimeZone(String id) { return java.util.TimeZone.getTimeZone(id); } }",
+                "IslamicCalendar.java": "package android.icu.util; public class IslamicCalendar extends java.util.GregorianCalendar { public IslamicCalendar(java.util.TimeZone zone) { super(zone); } public static final int RAMADAN = 8; public enum CalculationType { ISLAMIC_UMALQURA } public void setCalculationType(CalculationType t) {} }",
                 "Appearance.java": "package tv.miqat.home; final class Appearance { static String key(android.content.Context c) { return \"\"; } static boolean reduced(android.content.Context c) { return false; } static int cycleMinutes(android.content.Context c) { return 0; } }",
             }
             for name, source in sources.items():

@@ -9,14 +9,69 @@ class TvSyncTest {
     @Test
     fun cityOnlyKeepsTheTvsCalculationAndAppearance() {
         val tv = mapOf("prayer.location" to "cairo", "prayer.method" to "EGYPTIAN",
-            "prayer.asr" to "hanafi", "appearance.theme" to "mihrab")
+            "prayer.asr" to "hanafi", "prayer.hijri" to "0", "appearance.theme" to "mihrab")
         val phone = mapOf("prayer.location" to "london", "prayer.method" to "MUSLIM_WORLD_LEAGUE",
-            "prayer.asr" to "shafi", "appearance.theme" to "aurora")
+            "prayer.asr" to "shafi", "prayer.hijri" to "1", "appearance.theme" to "aurora")
         val sync = TvSync.patch(listOf("location"), phone, tv,
             mapOf("prayer.location" to listOf("cairo", "london")), emptyList(), emptyList())
         assertEquals(mapOf("prayer.location" to "london", "prayer.method" to "EGYPTIAN",
             "prayer.asr" to "hanafi"), sync.changes)
+        assertEquals(setOf("location"), sync.writing)
         assertFalse(sync.skipped)
+    }
+
+    @Test
+    fun cityAndMatchingCalculationUseTheHijriValueToPreserveThePhoneMethod() {
+        val tv = mapOf("prayer.location" to "cairo", "prayer.method" to "EGYPTIAN",
+            "prayer.asr" to "hanafi", "prayer.hijri" to "0")
+        val phone = tv + ("prayer.location" to "makkah")
+        val sync = TvSync.patch(listOf("location", "calculation"), phone, tv,
+            mapOf("prayer.method" to listOf("EGYPTIAN", "UMM_AL_QURA")), emptyList(), emptyList())
+
+        assertEquals(phone, sync.changes)
+        assertEquals(setOf("location", "calculation"), sync.writing)
+        assertFalse(sync.skipped)
+    }
+
+    @Test
+    fun cityAndDifferentMethodDoNotResendAnUnchangedHijriValue() {
+        val tv = mapOf("prayer.location" to "cairo", "prayer.method" to "EGYPTIAN",
+            "prayer.asr" to "hanafi", "prayer.hijri" to "0")
+        val phone = tv + mapOf("prayer.location" to "makkah", "prayer.method" to "UMM_AL_QURA")
+        val sync = TvSync.patch(listOf("location", "calculation"), phone, tv,
+            mapOf("prayer.method" to listOf("EGYPTIAN", "UMM_AL_QURA")), emptyList(), emptyList())
+
+        assertEquals(phone - "prayer.hijri", sync.changes)
+        assertEquals(setOf("location", "calculation"), sync.writing)
+        assertFalse(sync.skipped)
+    }
+
+    @Test
+    fun unavailableMethodOrAsrKeepsTheLegacyLocationEchoWithoutAddingHijri() {
+        val tv = mapOf("prayer.location" to "cairo", "prayer.method" to "EGYPTIAN",
+            "prayer.asr" to "hanafi", "prayer.hijri" to "0")
+        val phone = tv + ("prayer.location" to "makkah")
+        val choices = mapOf("prayer.method" to listOf("EGYPTIAN", "UMM_AL_QURA"), "prayer.asr" to listOf("hanafi", "shafi"))
+        val unavailable = listOf(phone - "prayer.method", phone + ("prayer.method" to "KARACHI"), phone - "prayer.asr")
+        for (settings in unavailable) {
+            val sync = TvSync.patch(listOf("location", "calculation"), settings, tv, choices, emptyList(), emptyList())
+
+            assertEquals(phone - "prayer.hijri", sync.changes)
+            assertEquals(setOf("location"), sync.writing)
+            assertEquals(setOf("calculation"), sync.unavailable)
+        }
+    }
+
+    @Test
+    fun matchingCalculationDoesNotSendHijriWhenTheTvDoesNotOfferIt() {
+        val tv = mapOf("prayer.location" to "cairo", "prayer.method" to "EGYPTIAN", "prayer.asr" to "hanafi")
+        val phone = tv + mapOf("prayer.location" to "makkah", "prayer.hijri" to "0")
+        val sync = TvSync.patch(listOf("location", "calculation"), phone, tv,
+            mapOf("prayer.method" to listOf("EGYPTIAN", "UMM_AL_QURA")), emptyList(), emptyList())
+
+        assertEquals(phone - "prayer.hijri", sync.changes)
+        assertEquals(setOf("location"), sync.writing)
+        assertEquals(setOf("calculation"), sync.unavailable)
     }
 
     @Test

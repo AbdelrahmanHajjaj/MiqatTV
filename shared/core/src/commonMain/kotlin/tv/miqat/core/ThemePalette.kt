@@ -50,5 +50,20 @@ object ThemePalette {
     }
 
     fun artworkOpacity(ground: Int, ink: Int, muted: Int, accent: Int, minimum: Int): Int =
-        ThemeContrast.artworkOpacity(ground, intArrayOf(ink, muted, accent), minimum)
+        ThemeContrast.artworkOpacity(ground, intArrayOf(ink, muted, accent), minimum).coerceAtMost(255)
+
+    @Ignore
+    class WidgetContrast(val shade: Int, val minimumOpacity: Int, val minimumHighlightOpacity: Int)
+
+    @Ignore
+    fun widgetContrast(ground: Int, ink: Int, muted: Int, accent: Int, minimumShade: Int,
+                       highlight: Int, highlightAlpha: Int): WidgetContrast {
+        val text = intArrayOf(ink, muted, accent)
+        val shade = artworkOpacity(ground, ink, muted, accent, minimumShade)
+        val dark = ThemeContrast.artworkExtreme(ground, shade, false)
+        val light = ThemeContrast.artworkExtreme(ground, shade, true)
+        val opacity = ThemeContrast.backdropOpacity(dark, light, text, 0, 0, 0).coerceAtMost(255)
+        val highlightOpacity = ThemeContrast.backdropOpacity(dark, light, text, opacity, highlight, highlightAlpha)
+        return WidgetContrast(shade, opacity, highlightOpacity)
+    }
 }

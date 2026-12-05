@@ -23,30 +23,35 @@ object ThemeContrast {
     }
 
     internal fun artworkOpacity(ground: Int, text: IntArray, minimum: Int): Int {
+        return backdropOpacity(ground, ground, text, minimum, 0, 0)
+    }
+
+    internal fun backdropOpacity(darkGround: Int, lightGround: Int, text: IntArray, minimum: Int,
+                                 highlight: Int, highlightAlpha: Int): Int {
         val foregrounds = text.map(::luminance)
+        fun readable(opacity: Int): Boolean {
+            val dark = luminance(blend(highlight, artworkExtreme(darkGround, opacity, false), highlightAlpha, false))
+            val light = luminance(blend(highlight, artworkExtreme(lightGround, opacity, true), highlightAlpha, true))
+            return foregrounds.all { (it < dark && ratio(it, dark) >= MINIMUM_TEXT_RATIO) ||
+                (it > light && ratio(it, light) >= MINIMUM_TEXT_RATIO) }
+        }
         var low = minimum
-        var high = 255
+        var high = 256
         while (low < high) {
             val opacity = (low + high) / 2
-            val dark = luminance(artworkExtreme(ground, opacity, white = false))
-            val light = luminance(artworkExtreme(ground, opacity, white = true))
-            val readable = foregrounds.all {
-                when {
-                    it < dark -> ratio(it, dark) >= MINIMUM_TEXT_RATIO
-                    it > light -> ratio(it, light) >= MINIMUM_TEXT_RATIO
-                    else -> false
-                }
-            }
-            if (readable) high = opacity else low = opacity + 1
+            if (readable(opacity)) high = opacity else low = opacity + 1
         }
         return low
     }
 
-    private fun artworkExtreme(ground: Int, opacity: Int, white: Boolean): Int {
+    internal fun artworkExtreme(ground: Int, opacity: Int, white: Boolean): Int =
+        blend(ground, if (white) 0xFFFFFF else 0, opacity, white)
+
+    private fun blend(color: Int, ground: Int, opacity: Int, roundUp: Boolean): Int {
         var result = 0
         for (shift in 0..16 step 8) {
-            val weighted = ((ground shr shift) and 255) * opacity
-            val channel = if (white) (weighted + 254) / 255 + 255 - opacity else weighted / 255
+            val weighted = ((color shr shift) and 255) * opacity + ((ground shr shift) and 255) * (255 - opacity)
+            val channel = (weighted + if (roundUp) 254 else 0) / 255
             result = result or (channel shl shift)
         }
         return result

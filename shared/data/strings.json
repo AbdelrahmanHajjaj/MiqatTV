@@ -386,6 +386,10 @@
     "ar": "طريقة الحساب",
     "en": "Calculation method"
   },
+  "cityDefaultMethod": {
+    "ar": "حسب المدينة",
+    "en": "City default"
+  },
   "asrSchool": {
     "ar": "مذهب العصر",
     "en": "Asr school"
@@ -477,6 +481,10 @@
   "digits": {
     "ar": "الأرقام",
     "en": "Digits"
+  },
+  "automatic": {
+    "ar": "تلقائي",
+    "en": "Automatic"
   },
   "clockRow": {
     "ar": "الساعة",
@@ -1051,6 +1059,10 @@
   "timeZone": {
     "ar": "التوقيت",
     "en": "Time zone"
+  },
+  "systemTimeZone": {
+    "ar": "توقيت التلفاز",
+    "en": "TV time zone"
   },
   "scheduledAlerts": {
     "ar": "التنبيهات المجدولة",

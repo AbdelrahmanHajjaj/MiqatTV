@@ -71,7 +71,7 @@ final class PrayerWatch {
         RemoteKeys.tickDock(now, asleep);
         // Asleep: nothing to show, unless the radio plays with the screen off (TCL Audio Only); then the call
         // still comes, waking the screen.
-        if (asleep && !Radio.on()) return;
+        if (!Prefs.scheduledAlerts(service) || asleep && !Radio.on()) return;
         PrayerDay day = new PrayerDay(service, now);
 
         int call = Reminders.dueCall(service, day, now);
@@ -174,7 +174,7 @@ final class PrayerWatch {
         TextView title = text(display, 44, Palette.PLASTER_100,
             t.apTitle(names[day.nextIndex], minutes, Screen.duration(Screen.secondsUntil(day.nextTime, now), false)));
         PrayerIcon.set(title, day.nextIndex, title.getText());
-        TextView sub = text(ui, 22, Palette.MIST_400, t.apSub(Screen.clock(t, day.nextTime, h24, 1f)));
+        TextView sub = text(ui, 22, Palette.MIST_400, t.apSub(Screen.clock(t, day.nextTime, h24, 1f, day.zone)));
         words.addView(label);
         words.addView(title);
         words.addView(sub);

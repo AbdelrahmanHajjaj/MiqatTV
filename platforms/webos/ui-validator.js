@@ -3,24 +3,9 @@
 
 var hidden = [
   {
-    "id": "about.check-updates",
-    "state": "unimplemented",
-    "reason": "LG updates are checked and installed through Miqat Phone TV setup."
-  },
-  {
-    "id": "prayer.facing",
-    "state": "unimplemented",
-    "reason": "Qibla shows true north; manual screen-facing calibration is not ported."
-  },
-  {
     "id": "reminders.pause-media",
     "state": "os-unsupported",
     "reason": "Retail webOS provides no supported playback command for another app or an HDMI source."
-  },
-  {
-    "id": "radio.playback",
-    "state": "unimplemented",
-    "reason": "Uses separate Play/Stop actions instead of a station-row toggle."
   },
   {
     "id": "radio.screen-off",
@@ -36,36 +21,6 @@ var hidden = [
     "id": "display.bar-mode",
     "state": "os-unsupported",
     "reason": "The in-app prayer bar works; no Android-style global overlay or edge tab."
-  },
-  {
-    "id": "appearance.favourites",
-    "state": "unimplemented",
-    "reason": "Home uses fixed shortcuts; configurable favourite rows are not ported."
-  },
-  {
-    "id": "appearance.lighting",
-    "state": "unimplemented",
-    "reason": "Ambient lighting is not ported."
-  },
-  {
-    "id": "appearance.cycle",
-    "state": "unimplemented",
-    "reason": "Automatic appearance cycling is not ported."
-  },
-  {
-    "id": "appearance.focus-lighting",
-    "state": "unimplemented",
-    "reason": "App-derived focus lighting is not ported."
-  },
-  {
-    "id": "appearance.reduce-motion",
-    "state": "unimplemented",
-    "reason": "The renderer is already static with no CSS animation/transition; no user toggle is implemented."
-  },
-  {
-    "id": "network.settings",
-    "state": "unimplemented",
-    "reason": "Device settings opens LG network settings too; no separate Network section shortcut."
   },
   {
     "id": "device.home",
@@ -88,74 +43,12 @@ var hidden = [
     "reason": "Android accessibility recovery has no equivalent webOS service permission."
   },
   {
-    "id": "favourites.add",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
-  },
-  {
-    "id": "favourites.remove",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
-  },
-  {
-    "id": "favourites.move-earlier",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
-  },
-  {
-    "id": "favourites.move-later",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
-  },
-  {
-    "id": "favourites.replace",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
-  },
-  {
-    "id": "favourites.cancel",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
-  },
-  {
     "id": "apps.uninstall",
-    "state": "unimplemented",
-    "reason": "No native app-uninstall action is implemented in this shell."
+    "state": "os-unsupported",
+    "reason": "LG reserves app removal for its native app manager. The public Application Manager API supports launch and status."
   }
 ];
-var missingChoices = [
-  {
-    "id": "display.language",
-    "state": "unimplemented",
-    "values": [
-      "system"
-    ],
-    "reason": "The language control switches Arabic/English; TV-locale following is not implemented."
-  },
-  {
-    "id": "display.clock",
-    "state": "unimplemented",
-    "values": [
-      "system"
-    ],
-    "reason": "The clock editor offers 12/24-hour formats without TV-format following."
-  },
-  {
-    "id": "appearance.background",
-    "state": "unimplemented",
-    "values": [
-      "theme",
-      "lattice",
-      "panorama",
-      "daylight",
-      "mountains",
-      "dunes",
-      "halo",
-      "night_sky"
-    ],
-    "reason": "The renderer offers plain solid fill, shared pattern masks and static landscapes; Android procedural backgrounds are not ported."
-  }
-];
+var missingChoices = [];
 
 function gapId(gap) {
   if ((gap.state !== 'unimplemented' && gap.state !== 'os-unsupported') ||

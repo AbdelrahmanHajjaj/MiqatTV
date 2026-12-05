@@ -52,6 +52,23 @@ class ThemePaletteTest {
     }
 
     @Test
+    fun widgetUnderlaysHandleArtworkWallpaperAndTheSelectedFillSeparately() {
+        for (minimumShade in listOf(153, 255)) {
+            for (highlightAlpha in listOf(16, 20, 44)) {
+                val contrast = ThemePalette.widgetContrast(0x767676, 0xFFFFFF, 0, 0xFFFFFF, minimumShade,
+                    0xFFFFFF, highlightAlpha)
+                assertEquals(255, contrast.shade)
+                assertEquals(255, contrast.minimumOpacity)
+                assertTrue(contrast.minimumHighlightOpacity > 255)
+            }
+        }
+        val dark = ThemePalette.widgetContrast(0, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 153, 0xFFFFFF, 20)
+        assertEquals(153, dark.shade)
+        assertTrue(dark.minimumOpacity in 1..254)
+        assertTrue(dark.minimumHighlightOpacity in dark.minimumOpacity + 1..255)
+    }
+
+    @Test
     fun detectsDuplicateFieldsLostDuringJsonDecoding() {
         assertTrue(ThemePalette.hasUniqueFields("""{"version":1,"colors":{"gold\u002d400":"#8EDBD2"}}""", 3))
         assertTrue(ThemePalette.hasUniqueFields("""{"version":1,"surface":"\":\"\\"}""", 2))

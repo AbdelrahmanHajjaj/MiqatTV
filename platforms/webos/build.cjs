@@ -52,6 +52,11 @@ write(path.join(out, 'service/licenses/node-forge.txt'), fs.readFileSync(path.jo
 write(path.join(out, 'app/qrcode.js'), fs.readFileSync(require.resolve('qrcode-generator')));
 write(path.join(out, 'app/qr-style.js'), read('shared/design/qr.js'));
 write(path.join(out, 'app/pairing-qr.js'), read('companion/qr.js'));
+const backgroundArt = babel.transformSync(read('shared/design/background-art.mjs'), {
+  configFile: false, babelrc: false, comments: false,
+  presets: [[require.resolve('@babel/preset-env'), {targets: {safari: '7'}, modules: 'commonjs'}]]
+}).code;
+write(path.join(out, 'app/background-art.js'), '(function () { var exports = {};\n' + backgroundArt + '\nwindow.MiqatBackgroundArt = exports; }());\n');
   const data = {
     appVersion,
     feedbackUrl: json('shared/data/feedback.json').github,
@@ -91,13 +96,19 @@ data.prayerIcons = json('shared/design/prayer-icons.json');
 const appIds = new Set();
 for (const app of data.apps) {
   if (!/^[a-z0-9][a-z0-9._-]{0,127}$/.test(app.id) || appIds.has(app.id) || !app.ar || !app.en || !data.icons[app.icon]) throw new Error('Invalid TV app shortcut');
+  if (app.tint !== undefined && (typeof app.tint !== 'string' || !/^#[0-9a-f]{6}$/i.test(app.tint))) throw new Error('Invalid TV app tint: ' + app.id);
   appIds.add(app.id);
 }
 const tokens = json('shared/design/mihrab/tokens.json');
+const appearance = json('shared/design/appearance.json');
+data.backgroundLabelIds = ['theme', ...appearance.proceduralBackgrounds, ...appearance.patterns, ...appearance.scenes];
+data.backgrounds = data.backgroundLabelIds.map(id => id === 'solid' ? 'plain' : id);
+data.proceduralBackgrounds = appearance.proceduralBackgrounds.filter(id => id !== 'solid');
+data.backgroundTile = {...json('shared/design/background-tile.json'), size: parseFloat(tokens.background['tile-size'].$value),
+  stroke: parseFloat(tokens.background['tile-stroke'].$value), opacity: Number(tokens.color['pattern-line'].$value.match(/,([\d.]+)\)$/)[1])};
 data.settingsLayout = {sidebarWidth: parseFloat(tokens.layout.settings['sidebar-width'].$value), gap: parseFloat(tokens.layout.settings['content-start'].$value) - parseFloat(tokens.layout.settings['sidebar-width'].$value)};
 data.homeMihrab = {width: parseFloat(tokens.layout.home['mihrab-width'].$value), minWidth: parseFloat(tokens.layout.home['mihrab-min-width'].$value), gap: parseFloat(tokens.layout.home['panel-gap'].$value)};
 data.homeHeader = {clockShare: tokens.layout.home['header-clock-share'].$value, gap: parseFloat(tokens.layout.home.gap.$value)};
-const appearance = json('shared/design/appearance.json');
 data.paletteRoles = appearance.colors;
 const editorStrings = json('companion/strings.json');
 for (const key of [...data.paletteRoles, 'phone_theme_edit', 'phone_theme_colors_invalid']) strings[key] = editorStrings[key];
@@ -107,16 +118,20 @@ write(path.join(out, 'app/theme-template.js'), 'var MiqatThemeTemplate = ' + JSO
 data.palettes = {};
 data.surfaces = {};
 data.presetBackgrounds = {};
+data.presetLighting = {};
 for (const theme of data.themes) {
   const preset = theme === 'mihrab' ? {background: appearance.defaultBackground} : json('shared/design/assets/themes/' + theme + '.json');
   const colors = preset.colors || {};
-  data.presetBackgrounds[theme] = [...appearance.patterns, ...appearance.scenes].includes(preset.background) ? preset.background : 'plain';
+  data.presetBackgrounds[theme] = preset.background === 'solid' ? 'plain' : preset.background;
+  data.presetLighting[theme] = preset.lighting ?? 35;
   data.palettes[theme] = {};
   for (const key of appearance.colors) {
     data.palettes[theme][key] = colors[key] || tokens.color[key].$value;
   }
   data.surfaces[theme] = themeStyle.surface(tokens, data.palettes[theme], preset.surface || 'classic');
 }
+data.presetBackgrounds.custom = data.presetBackgrounds.mihrab;
+data.presetLighting.custom = data.presetLighting.mihrab;
 data.patterns = appearance.patterns.slice().sort();
 data.scenes = appearance.scenes;
 data.defaultBackground = appearance.defaultBackground;

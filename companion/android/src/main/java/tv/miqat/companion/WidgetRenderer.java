@@ -10,6 +10,7 @@ import android.widget.RemoteViews;
 import org.json.JSONObject;
 
 import tv.miqat.core.PrayerSelection;
+import tv.miqat.core.ThemePalette;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -31,6 +32,10 @@ final class WidgetRenderer {
     private final long now;
     private final SimpleDateFormat time;
     private final JSONObject colors;
+    private final String scene;
+    private final int backdropOpacity;
+    private final ThemePalette.WidgetContrast contrast;
+    private final boolean outlineHighlight;
 
     static RemoteViews create(Context context, WidgetOptions options, int width, int height) {
         return create(context, options, width, height, null, System.currentTimeMillis());
@@ -106,6 +111,23 @@ final class WidgetRenderer {
         colors = options.theme.equals("app") ? settings.colors() : settings.colors(options.theme);
         ink = Color.parseColor(colors.getString("plaster-100"));
         accent = Color.parseColor(colors.getString("gold-400"));
+        String background = options.scene.equals("app") ? settings.value("appearance.background") : options.scene;
+        boolean custom = options.theme.equals("app") && settings.customTheme();
+        scene = custom && options.opacity == 0 ? "plain" : background;
+        int opacity = options.opacity * 255 / 100;
+        if (custom) {
+            boolean plain = scene.equals("plain");
+            contrast = PhoneTheme.RULES.widgetContrast(
+                    Color.parseColor(colors.getString(plain ? "lapis-800" : "lapis-900")), ink,
+                    Color.parseColor(colors.getString("mist-400")), accent, plain ? 255 : 153,
+                    accent, 20);
+            backdropOpacity = Math.max(opacity, contrast.getMinimumOpacity());
+            outlineHighlight = backdropOpacity < contrast.getMinimumHighlightOpacity();
+        } else {
+            contrast = null;
+            backdropOpacity = opacity;
+            outlineHighlight = false;
+        }
         time = PhoneTime.formatter(settings, locale);
     }
 
@@ -125,8 +147,8 @@ final class WidgetRenderer {
         }
         view.setImageViewBitmap(
                 R.id.widget_backdrop,
-                WidgetBackground.create(context, settings, options, colors, width, height));
-        view.setInt(R.id.widget_backdrop, "setImageAlpha", options.opacity * 255 / 100);
+                WidgetBackground.create(context, options, colors, scene, contrast, width, height));
+        view.setInt(R.id.widget_backdrop, "setImageAlpha", backdropOpacity);
         view.setInt(
                 R.id.widget_root,
                 "setLayoutDirection",
@@ -149,6 +171,7 @@ final class WidgetRenderer {
                 (ar ? "ميقات" : "Miqat") + (options.date ? " · " + date.format(new Date(now)) : "");
         boolean compact = height < 180 && !layout.equals("day");
         if (compact) view.setViewPadding(R.id.widget_content, dp(8), dp(6), dp(8), dp(6));
+        if (outlineHighlight) view.setImageViewResource(R.id.widget_next_highlight, R.drawable.widget_highlight_outline);
         view.setInt(R.id.widget_next_highlight, "setColorFilter", accent);
         view.setViewVisibility(R.id.widget_next_highlight, layout.equals("next") ? View.GONE : View.VISIBLE);
         if (options.hijri) {
@@ -208,8 +231,8 @@ final class WidgetRenderer {
         boolean roomy = largeText && side >= WidgetOptions.CIRCLE_SIZE;
         view.setInt(R.id.widget_root, "setLayoutDirection", ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         view.setImageViewBitmap(R.id.widget_backdrop,
-                WidgetBackground.create(context, settings, options, colors, side, side));
-        view.setInt(R.id.widget_backdrop, "setImageAlpha", options.opacity * 255 / 100);
+                WidgetBackground.create(context, options, colors, scene, contrast, side, side));
+        view.setInt(R.id.widget_backdrop, "setImageAlpha", backdropOpacity);
         int horizontal = Math.round(side * (largeText ? .115f : .13f));
         int top = Math.round(side * .22f);
         int bottom = Math.round(side * (roomy ? .13f : .18f));
@@ -370,7 +393,8 @@ final class WidgetRenderer {
                 R.id.widget_prayer_time, text(time.format(new Date((long) day.times[index]))));
         prayer.setImageViewResource(R.id.widget_prayer_icon, prayerIcon(index));
         prayer.setInt(R.id.widget_prayer_icon, "setColorFilter", next ? accent : ink);
-        if (strip) prayer.setImageViewResource(R.id.widget_prayer_highlight, R.drawable.widget_strip_highlight);
+        if (outlineHighlight) prayer.setImageViewResource(R.id.widget_prayer_highlight, R.drawable.widget_highlight_outline);
+        else if (strip) prayer.setImageViewResource(R.id.widget_prayer_highlight, R.drawable.widget_strip_highlight);
         prayer.setViewVisibility(R.id.widget_prayer_highlight, next ? View.VISIBLE : View.GONE);
         if (strip && next) prayer.setContentDescription(R.id.widget_prayer_name,
                 name + ", " + data.text("phone_next", ar)
