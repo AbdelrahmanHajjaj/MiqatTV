@@ -16,7 +16,7 @@
   var tv = typeof window.PalmServiceBridge !== 'undefined';
   var prefs = A.prefs(), startup = false, loaded = false, busy = false;
   var systemFormats = {language: displayText.language('system', ''), clock: displayText.clock('system', '', ''), fallback: true};
-  var systemFormatRequest = 0;
+  var systemFormatRequest = 0, pendingSystemFormats = null;
   var splashStarted = Date.now(), splashPending = true;
   var pointerDown = false, sidebarKey = 0;
   var settingsConflict = false;
@@ -144,10 +144,10 @@
     } catch (error) { console.warn('TV clock locale unavailable', error && error.message); return ''; }
   }
   function refreshSystemFormats() {
-    if (!loaded) { return; }
+    if (!loaded || document.hidden || document.webkitHidden) { return; }
     var serial = ++systemFormatRequest;
     function apply(reply) {
-      if (serial !== systemFormatRequest) { return; }
+      if (serial !== systemFormatRequest || document.hidden || document.webkitHidden) { return; }
       var info = reply.returnValue && reply.settings && reply.settings.localeInfo || {};
       var locales = info.locales || {};
       var locale = localeTag(locales.UI) || localeTag(locales.TV) || localeTag(window.navigator && window.navigator.language);
@@ -155,20 +155,34 @@
       var convention = nativeClock ? '' : localeClock(localeTag(locales.FMT) || locale);
       var result = {language: displayText.language('system', locale), clock: displayText.clock('system', nativeClock, convention),
         fallback: !nativeClock && !convention};
-      if (result.language === systemFormats.language && result.clock === systemFormats.clock && result.fallback === systemFormats.fallback) { return; }
-      var redraw = prefs.lang === 'system' && result.language !== systemFormats.language || prefs.clock === 'system';
-      systemFormats = result;
-      if (redraw && !busy && !document.hidden && !document.webkitHidden && !overlay.firstChild && view !== 'input') {
-        var active = document.activeElement, action = active && active.getAttribute('data-action');
-        render(action && '[data-action=' + JSON.stringify(action) + '][data-value=' + JSON.stringify(active.getAttribute('data-value')) + ']');
-      } else { report(); }
+      pendingSystemFormats = result.language === systemFormats.language && result.clock === systemFormats.clock &&
+        result.fallback === systemFormats.fallback ? null : result;
+      repaintForSystemFormats();
     }
     if (tv) { requestLuna('luna://com.webos.settingsservice/getSystemSettings', {keys: ['localeInfo']}, apply, 6000); }
     else { apply({}); }
   }
+  function applyPendingSystemFormats() {
+    if (!pendingSystemFormats || busy || overlay.firstChild || document.hidden || document.webkitHidden) { return false; }
+    systemFormats = pendingSystemFormats;
+    pendingSystemFormats = null;
+    return true;
+  }
+  function repaintForSystemFormats() {
+    var previous = systemFormats;
+    if (!applyPendingSystemFormats()) { return false; }
+    var redraw = prefs.lang === 'system' && previous.language !== systemFormats.language ||
+      prefs.clock === 'system' && previous.clock !== systemFormats.clock ||
+      view === 'settings' && section === 'display' && previous.fallback !== systemFormats.fallback;
+    if (!redraw || view === 'input') { report(); return false; }
+    var active = document.activeElement, action = active && active.getAttribute('data-action');
+    render(action && '[data-action=' + JSON.stringify(action) + '][data-value=' + JSON.stringify(active.getAttribute('data-value')) + ']');
+    return true;
+  }
   function report(name) {
     companionUiState();
-    request('report', {view: name || view, instance: instance, input: input ? input.id : null, error: lastError,
+    request('report', {view: document.hidden || document.webkitHidden ? 'hidden' : name || view,
+      instance: instance, input: input ? input.id : null, error: lastError,
       systemFormats: {language: systemFormats.language, clock: systemFormats.clock}});
   }
   function tvEditing() { return !!(busy || appearanceDraft || view === 'picker' || media || overlay.firstChild || settingsConflict); }
@@ -638,6 +652,7 @@
       button('tests', t('اختبار التنبيهات', 'Test alerts')) + button('home', t('الرئيسية', 'Home')) + '</div></section>';
   }
   function render(focusAction) {
+    applyPendingSystemFormats();
     var previousRows = screen.querySelector('.settings-rows'), savedScroll = previousRows ? previousRows.scrollTop : 0;
     if (splashPending) {
       splashPending = false;
@@ -871,7 +886,7 @@
     screen.querySelector('.settings-rows').scrollTop = aboutScroll;
   }
   function updateClock() {
-    if (document.hidden || document.webkitHidden || view === 'input') { return; }
+    if (document.hidden || document.webkitHidden || repaintForSystemFormats() || view === 'input') { return; }
     var now = new Date();
     function put(selector, text) { var list = screen.querySelectorAll(selector); for (var i = 0; i < list.length; i++) { list[i].textContent = text; } }
     function putPrayer(selector, index, text) { var list = screen.querySelectorAll(selector); for (var i = 0; i < list.length; i++) list[i].innerHTML = prayerLabel(index, text); }
@@ -1633,6 +1648,7 @@
   });
   function visibility() {
     if (document.hidden || document.webkitHidden) {
+      systemFormatRequest++; pendingSystemFormats = null;
       stopCompanion();
       if (view === 'pairing') { render(); }
       cancelOnline();
