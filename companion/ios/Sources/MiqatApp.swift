@@ -1,6 +1,7 @@
 import AVFoundation
 import Combine
 import CoreLocation
+import MiqatKit
 import SwiftUI
 import UserNotifications
 
