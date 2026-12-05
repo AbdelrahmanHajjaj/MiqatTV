@@ -58,6 +58,9 @@ The app is `tv.miqat.webos` and its service is `tv.miqat.webos.service`.
 
 - **Settings → TV & startup → About Miqat** shows the version and a QR code for
   the GitHub feedback form. GitHub sign-in is required. Email feedback is disabled.
+- **Check for updates** in About checks for a newer Production version over
+  HTTPS. To install an update, open **TV** in Miqat Phone, select the paired TV,
+  and choose **Check for updates**.
 - OK on an input opens the prayer bar. Home has Prayer, radio, Settings, app
   shortcuts and All apps. Back restores focus.
 - Settings follow the [UI contract](UI-CONTRACT.md). Numbers change in their row
@@ -68,8 +71,8 @@ The app is `tv.miqat.webos` and its service is `tv.miqat.webos.service`.
   the locale is unavailable. The clock uses the selected TV hour format, then
   the available locale convention, then 12-hour time.
 - Choose a preset, or open **Customize** to preview a theme and background.
-  **Apply theme** saves it. A procedural background LG cannot draw becomes a
-  plain fill. [Themes](THEMES.md)
+  **Theme** in the Background carousel uses the preset's artwork. **Apply theme**
+  saves the selection. [Themes](THEMES.md)
 - **Mihrab opacity** runs from 50 to 100% in 5% steps and changes only the
   panel fill.
 

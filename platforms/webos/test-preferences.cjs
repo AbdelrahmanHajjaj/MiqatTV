@@ -13,6 +13,20 @@ module.exports = function checkPreferences(core) {
   const unrelated = core.prefs(automaticDisplay); unrelated.volume = 30;
   assert.equal(core.mergePrefs(automaticDisplay, automaticDisplay, unrelated).prefs.lang, 'system');
   assert.equal(core.mergePrefs(automaticDisplay, automaticDisplay, unrelated).prefs.clock, 'system');
+  assert.equal(retired.lighting, -1);
+  assert.equal(core.lighting(retired), 35);
+  assert.equal(retired.appearanceCycle, 0);
+  assert.equal(retired.focusLighting, false);
+  assert.equal(retired.reduceMotion, false);
+  assert.equal(core.lighting(core.prefs({lighting:0, theme:'aurora'})), 0);
+  for (const bad of [{lighting:-2}, {lighting:101}, {lighting:'0'}, {appearanceCycle:1},
+    {appearanceCycle:'15'}, {focusLighting:1}, {reduceMotion:null}]) {
+    assert.throws(() => core.prefs(bad), /Invalid/);
+  }
+  for (const background of ['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky', 'plain', 'arches', 'miqat_signature']) {
+    assert.equal(core.prefs({background}).background, background);
+  }
+  assert.throws(() => core.prefs({background: 'outside'}), /Invalid preferences/);
   const baseline = core.prefs({clock:'24'}), current = core.prefs(baseline), edit = core.prefs(baseline);
   current.volume = 25; edit.clock = '12';
   const merged = core.mergePrefs(current, baseline, edit);

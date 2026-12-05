@@ -12,6 +12,8 @@ var fields = {
   'display.language': 'lang', 'display.digits': 'digits', 'display.clock': 'clock', 'display.size': 'uiScale',
   'display.quick-labels': 'quickLabels', 'display.bar-position': 'dockPosition', 'display.bar-timeout': 'dockAutoHide',
   'appearance.countdown': 'homeLayout', 'appearance.position': 'archSide', 'appearance.prayers': 'prayerMode',
+  'appearance.lighting': 'lighting', 'appearance.cycle': 'appearanceCycle',
+  'appearance.focus-lighting': 'focusLighting', 'appearance.reduce-motion': 'reduceMotion',
   'appearance.mihrab-opacity': 'mihrabOpacity', 'appearance.theme': 'theme', 'appearance.compact-position': 'homeBar'
 };
 var prayers = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -22,11 +24,15 @@ controls.forEach(function (control) {
 function value(p, state, id, system) {
   if (id === 'display.language') { return portable.DisplayText.language(p.lang, system ? system.language : ''); }
   if (id === 'display.clock') { return portable.DisplayText.clock(p.clock, system ? system.clock : '', ''); }
+  if (id === 'appearance.lighting') { return String(core.lighting(p)); }
   if (fields[id]) { return String(p[fields[id]]); }
   if (id === 'prayer.method') { return p.method || core.city(p.city).method; }
   if (id === 'prayer.asr') { return p.hanafi ? 'hanafi' : 'shafi'; }
   if (id === 'prayer.zone') { return p.utcOffset === null ? 'system' : String(p.utcOffset); }
-  if (id === 'appearance.background') { return p.background === 'plain' ? 'solid' : p.background; }
+  if (id === 'appearance.background') {
+    var background = p.background === 'plain' ? 'solid' : p.background;
+    return specs[id].options.some(function (option) { return option.value === background; }) ? background : specs[id].default;
+  }
   if (id === 'device.startup') { return String(!!(state.startup && state.startup.enabled)); }
   if (id.indexOf('offsets.') === 0) { return String(p.offsets[prayers.indexOf(id.slice(8))]); }
   if (id.indexOf('prayer.adhan-') === 0) { return String(p.bells[prayers.indexOf(id.slice(13))]); }
