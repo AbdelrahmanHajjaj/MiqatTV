@@ -156,7 +156,6 @@ public final class AboutActivity extends Screen {
         scroll.setFocusable(true);
         scroll.setVerticalScrollBarEnabled(true);
         TextView body = text(ui400, 30, Palette.PLASTER_100);
-        body.setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
         body.setText(credits ? AboutText.credits(this, rtl) : AboutText.changelog(this, rtl));
         body.setLineSpacing(0, 1.3f);
         scroll.addView(body, new FrameLayout.LayoutParams(-1, -2));
@@ -179,6 +178,8 @@ public final class AboutActivity extends Screen {
                 Math.round((getResources().getDisplayMetrics().heightPixels - Ui.ipx(144)) / scale), Gravity.CENTER);
         popup.addView(card, size);
         fullOverlay(popup);
+        body.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        body.setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
         scroll.requestFocus();
     }
 
