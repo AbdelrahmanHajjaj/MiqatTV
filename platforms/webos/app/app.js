@@ -859,7 +859,7 @@
         var station = A.station(prefs.station);
         html = '<section class="page">' + header(t('إذاعة القرآن', 'Quran radio')) + '<div class="media-page"><h1>' + escape(station[language()]) +
           '</h1><p>' + escape(station[language() === 'ar' ? 'whereAr' : 'whereEn'] || '') + '</p><p data-radio-status>' +
-          (media && media.kind === 'radio' ? t('جارٍ التشغيل', 'Playing') : t('متوقفة', 'Stopped')) + '</p><div class="actions">' +
+          playbackStatus(radioPlaying()) + '</p><div class="actions">' +
           button('radio-play', t('تشغيل', 'Play')) + button('radio-stop', t('إيقاف', 'Stop')) + button('radio-settings', t('اختيار المحطة', 'Choose station')) +
           button('input', t('العودة للمشاهدة', 'Back to input')) + '</div></div></section>';
       } else if (view === 'apps') {
@@ -1436,7 +1436,7 @@
     audio.addEventListener('playing', function () {
       if (!active()) { return; } media.started = true; clearTimeout(audioTimer); mediaReport('playing');
       var status = overlay.querySelector('[data-audio-status]') || screen.querySelector('[data-radio-status]');
-      if (status) { status.textContent = t('جارٍ التشغيل', 'Playing'); }
+      if (status) { status.textContent = playbackStatus(true); }
     });
     audio.addEventListener('error', function () { failed('Media error ' + (audio.error ? audio.error.code : 'unknown')); });
     audio.addEventListener('ended', function () {
@@ -1461,10 +1461,12 @@
     radioBeforeCall = false; dismissOverlay(); startAudio('radio', A.station(prefs.station).url, 0, keepView); if (!keepView) { show('radio'); }
   }
   function radioPlaying() { return !!media && media.kind === 'radio'; }
+  function playbackStatus(playing) { return playing ? t('جارٍ التشغيل', 'Playing') : t('متوقفة', 'Stopped'); }
   function refreshRadioPlayback() {
+    var playing = radioPlaying(), status = screen.querySelector('[data-radio-status]');
+    if (status) { status.textContent = playbackStatus(playing); }
     var control = screen.querySelector('[data-action=radioPlayback]');
     if (!control) { return; }
-    var playing = radioPlaying();
     control.setAttribute('aria-checked', String(playing));
     control.querySelector('.switch').className = 'value switch' + (playing ? ' on' : '');
   }
