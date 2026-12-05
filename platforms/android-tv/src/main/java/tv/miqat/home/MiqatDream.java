@@ -16,7 +16,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 import java.util.Random;
@@ -168,12 +167,12 @@ public class MiqatDream extends DreamService {
             boolean arrived = day != null && Screen.secondsUntil(day.nextTime, now) == 0;
             day = new PrayerDay(this, arrived ? new Date(now.getTime() + 1000) : now);
             boolean h24 = Prefs.clock24(this);
-            clock.setText(Screen.clock(t, now, h24, 0.35f));
+            clock.setText(Screen.clock(t, now, h24, 0.35f, day.zone));
             Locale loc = t.ar ? Locale.forLanguageTag("ar-EG-u-nu-latn") : Locale.UK;
-            String weekday = new SimpleDateFormat("EEEE", loc).format(now);
+            String weekday = Screen.format(now, "EEEE", loc, day.zone);
             date.setText(t.d(weekday + t.sep() + day.hijriDay + " " + t.hijriMonths()[day.hijriMonth]));
             String[] names = t.prayerNamesFor(day.friday);
-            PrayerIcon.set(next, day.nextIndex, names[day.nextIndex] + " " + Screen.clock(t, day.nextTime, h24, 1f));
+            PrayerIcon.set(next, day.nextIndex, names[day.nextIndex] + " " + Screen.clock(t, day.nextTime, h24, 1f, day.zone));
         }
         long secs = Screen.secondsUntil(day.nextTime, now);
         left.setText(t.inMinutes((secs + 59) / 60, Screen.duration(secs, false)));

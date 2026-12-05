@@ -7,7 +7,7 @@ const validateUi = require('./ui-validator');
 function documentFixture() {
   const nodes = new Map();
   const scrollBox = {scrollTop: 0};
-  const button = {focus() {}};
+  const button = {focus() {}, setAttribute() {}};
   function node() {
     const attributes = new Map();
     return {
@@ -18,6 +18,8 @@ function documentFixture() {
       removeAttribute: key => attributes.delete(key),
       querySelector(selector) {
         if (selector === '.settings-rows' && this.innerHTML.includes('settings-rows')) return scrollBox;
+        const action = /^\[data-action=([a-z-]+)\]$/.exec(selector)?.[1];
+        if (action && this.innerHTML.includes('data-action="' + action + '"')) return button;
         const row = /^\.settings-rows \[data-action="([^"]+)"\]\[data-ui\]$/.exec(selector);
         if (row) {
           const binding = renderedBindings(this.innerHTML).find(item => item.action === row[1]);
@@ -62,7 +64,7 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
     setTimeout: () => 0, setInterval: () => 0, clearTimeout() {}, clearInterval() {},
   });
   context.window = context;
-  for (const name of ['compat.js', 'adhan.js', 'data.js', 'kotlin-kotlin-stdlib.js', 'Miqat-core.js', 'core.js', 'qrcode.js', 'qr-style.js']) {
+  for (const name of ['compat.js', 'adhan.js', 'data.js', 'kotlin-kotlin-stdlib.js', 'Miqat-core.js', 'core.js', 'background-art.js', 'qrcode.js', 'qr-style.js']) {
     const filename = path.join(appDir, name);
     vm.runInContext(fs.readFileSync(filename, 'utf8'), context, {filename});
   }
@@ -70,19 +72,20 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
   context.module = {exports: {}};
   vm.runInContext(source, context, {filename: path.join(appDir, 'app.js')});
   const pickerChoices = new Map();
-  context.module.exports(context, documentFixture(), (name, html, triggerId) => {
-    if (name === 'picker') {
-      const buttons = renderedButtons(html);
-      return {values: buttons.filter(item => item.action === 'choose'), next: buttons.some(item => item.action === 'next')};
-    }
+  context.module.exports(context, documentFixture(), (name, html, triggerId, triggerValue) => {
     if (name === 'picker-choices') {
       pickerChoices.set(triggerId, html);
       return;
     }
-    const bindings = renderedBindings(html);
+    const buttons = renderedButtons(html);
+    if (name === 'picker') {
+      return {values: buttons.filter(item => item.action === 'choose'), next: buttons.some(item => item.action === 'next')};
+    }
+    const bindings = buttons.filter(button => button.id);
     screens.push({name, bindings});
     if (!triggerId) return;
-    const trigger = bindings.find(binding => binding.id === triggerId);
+    const trigger = triggerValue === undefined ? bindings.find(binding => binding.id === triggerId) :
+      buttons.find(button => button.action === triggerId && button.value === triggerValue);
     if (!trigger || !trigger.action) throw new Error('Missing LG UI navigation trigger: ' + triggerId);
     return trigger;
   }, language);

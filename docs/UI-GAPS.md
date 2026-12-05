@@ -9,71 +9,32 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `prayer.zone` | unimplemented | Uses the TV time zone; no app-local override editor. |
-| `reminders.enabled` | unimplemented | Native reminder and adhan switches are independent; no master scheduled-alert switch. |
-| `radio.playback` | unimplemented | Native Radio settings use separate Play and Stop buttons. The existing toggle is available to paired phones. |
-| `display.bar-timeout` | unimplemented | No configurable bar timeout row. |
 | `display.open-clock` | unimplemented | Clock exists as a native screensaver; no standalone Settings action. |
-| `appearance.home` | unimplemented | Back returns Home; no separate appearance Home row. |
-| `device.startup` | unimplemented | Uses Android default Home and accessibility lifecycle; no LG-style once-per-boot switch. |
+| `device.startup` | os-unsupported | Android selects the Home launcher at startup and restricts independent background launches at boot. |
 | `device.startup-show-input` | os-unsupported | Android TV uses the system Home lifecycle and does not embed inputs at startup. |
 | `device.startup-input` | os-unsupported | Android TV does not have an embedded startup input. |
 | `device.exit-input` | os-unsupported | The Android shell is system HOME, not an app over an embedded LG input. |
-| `tests.prayer` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.banner` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.card` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.adhan-short` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.adhan-full` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.spoken` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.announcement` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.background` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `tests.cancel` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
 | `adhan.quiet-input` | os-unsupported | Android TV does not own the playing app or HDMI decoder. The adhan uses native audio focus. |
-
-### Choice values
-
-| Control | Missing values | State | Reason |
-| --- | --- | --- | --- |
-| `prayer.method` | `city-default` | unimplemented | Selecting a city sets its method; the method chooser has no persistent city-default option. |
-| `display.digits` | `auto` | unimplemented | The initial default follows language, but the editor offers only explicit Western/Eastern digits. |
 
 ## LG webOS
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `about.check-updates` | unimplemented | LG updates are checked and installed through Miqat Phone TV setup. |
-| `prayer.facing` | unimplemented | Qibla shows true north; manual screen-facing calibration is not ported. |
 | `reminders.pause-media` | os-unsupported | Retail webOS provides no supported playback command for another app or an HDMI source. |
-| `radio.playback` | unimplemented | Uses separate Play/Stop actions instead of a station-row toggle. |
 | `radio.screen-off` | os-unsupported | No supported production panel-off integration on the tested old LG. |
 | `display.hide-system-apps` | os-unsupported | Uses an allowlisted shortcut snapshot; live installed/system-app classification is unavailable on the tested firmware. |
 | `display.bar-mode` | os-unsupported | The in-app prayer bar works; no Android-style global overlay or edge tab. |
-| `appearance.favourites` | unimplemented | Home uses fixed shortcuts; configurable favourite rows are not ported. |
-| `appearance.lighting` | unimplemented | Ambient lighting is not ported. |
-| `appearance.cycle` | unimplemented | Automatic appearance cycling is not ported. |
-| `appearance.focus-lighting` | unimplemented | App-derived focus lighting is not ported. |
-| `appearance.reduce-motion` | unimplemented | The renderer is already static with no CSS animation/transition; no user toggle is implemented. |
-| `network.settings` | unimplemented | Device settings opens LG network settings too; no separate Network section shortcut. |
 | `device.home` | os-unsupported | webOS does not expose supported system Home replacement for this app. |
 | `device.screensaver` | os-unsupported | No supported app-controlled system screensaver selection on the tested old LG. |
 | `device.remote` | os-unsupported | No supported global remote-key interception while this app is closed. |
 | `device.repair` | os-unsupported | Android accessibility recovery has no equivalent webOS service permission. |
-| `favourites.add` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.remove` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.move-earlier` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.move-later` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.replace` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.cancel` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `apps.uninstall` | unimplemented | No native app-uninstall action is implemented in this shell. |
+| `apps.uninstall` | os-unsupported | LG reserves app removal for its native app manager. The public Application Manager API supports launch and status. |
 
 ### Choice values
 
 | Control | Missing values | State | Reason |
 | --- | --- | --- | --- |
-| `display.language` | `system` | unimplemented | The language control switches Arabic/English; TV-locale following is not implemented. |
-| `display.clock` | `system` | unimplemented | The clock editor offers 12/24-hour formats without TV-format following. |
 | `appearance.theme` | `custom` | unimplemented | Imported custom themes are not implemented; the shared preset catalog remains available. |
-| `appearance.background` | `theme`, `lattice`, `panorama`, `daylight`, `mountains`, `dunes`, `halo`, `night_sky` | unimplemented | The renderer offers plain solid fill, shared pattern masks and static landscapes; Android procedural backgrounds are not ported. |
 
 ## Phone
 
@@ -81,8 +42,8 @@ must account for every other ID; this report alone does not prove implementation
 | --- | --- | --- |
 | `reminders.per-prayer` | unimplemented | The phone lists all prayer alert types directly in Settings. It has no separate TV Adhan switches shortcut. |
 | `tests.open` | unimplemented | The phone renders its real scheduled alert tests directly in Settings. It has no separate TV preview menu. |
-| `device.companion` | unimplemented | This action hosts the TV pairing screen. The phone manages paired TVs in its TV tab. |
-| `prayer.facing` | unimplemented | The phone compass tracks the handset heading and needs no fixed TV room-bearing setup. |
+| `device.companion` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
+| `prayer.facing` | os-unsupported | Phone Qibla follows the handset compass. A fixed room bearing calibrates a stationary TV screen. |
 | `prayer.online` | unimplemented | Standalone phone prayer times are calculated locally. The TV reference comparison has no phone screen. |
 | `reminders.before` | unimplemented | The phone offers independent before-prayer minute controls for each prayer. |
 | `reminders.spoken` | unimplemented | Phone alerts have no TV spoken reminder or fallback announcement clip. |
@@ -97,55 +58,54 @@ must account for every other ID; this report alone does not prove implementation
 | `radio.playback` | unimplemented | Phone radio has separate Play, Pause and Stop session actions. |
 | `radio.resume` | unimplemented | Phone radio waits for Play after Adhan. |
 | `radio.screen-off` | os-unsupported | Phone radio can continue after the user locks the handset. Miqat cannot switch off its panel. |
-| `display.hide-system-apps` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
-| `display.quick-labels` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
-| `device.apps` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
-| `favourites.add` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
-| `favourites.remove` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
-| `favourites.move-earlier` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
-| `favourites.move-later` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
-| `favourites.replace` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
-| `favourites.cancel` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
-| `apps.uninstall` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
-| `display.bar-mode` | unimplemented | The standalone phone does not host the TV prayer dock. Phone widgets and alerts provide glanceable times. |
-| `display.bar-position` | unimplemented | The standalone phone does not host the TV prayer dock. Phone widgets and alerts provide glanceable times. |
-| `display.bar-timeout` | unimplemented | The standalone phone does not host the TV prayer dock. Phone widgets and alerts provide glanceable times. |
-| `display.open-bar` | unimplemented | The standalone phone does not host the TV prayer dock. Phone widgets and alerts provide glanceable times. |
+| `display.hide-system-apps` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
+| `display.quick-labels` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
+| `device.apps` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
+| `favourites.add` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
+| `favourites.remove` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
+| `favourites.move-earlier` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
+| `favourites.move-later` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
+| `favourites.replace` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
+| `favourites.cancel` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
+| `apps.uninstall` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
+| `display.bar-mode` | os-unsupported | The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts. |
+| `display.bar-position` | os-unsupported | The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts. |
+| `display.bar-timeout` | os-unsupported | The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts. |
+| `display.open-bar` | os-unsupported | The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts. |
 | `display.open-clock` | unimplemented | The standalone phone prayer page shows the time. It does not host a TV clock or screensaver. |
-| `device.screensaver` | unimplemented | The standalone phone prayer page shows the time. It does not host a TV clock or screensaver. |
-| `network.settings` | unimplemented | The standalone phone does not open settings panels on a television. |
-| `device.settings` | unimplemented | The standalone phone does not open settings panels on a television. |
-| `device.home` | unimplemented | The phone prayer app does not replace the phone Home launcher. |
+| `device.screensaver` | os-unsupported | The action selects the television screensaver. |
+| `network.settings` | os-unsupported | The action opens native network settings on the television. |
+| `device.settings` | os-unsupported | The action opens native system settings on the television. |
+| `device.home` | os-unsupported | The television owns the Home launcher role. |
 | `device.inputs` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
 | `device.startup-show-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
 | `device.startup-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
 | `device.exit-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
 | `adhan.quiet-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
-| `device.remote` | unimplemented | Global TV remote key mappings belong to the television. The standalone phone does not intercept TV keys. |
-| `device.health` | unimplemented | The phone does not run the TV accessibility or LG service. Phone alert status and permissions have their own controls. |
-| `device.repair` | unimplemented | The phone does not run the TV accessibility or LG service. Phone alert status and permissions have their own controls. |
-| `device.startup` | unimplemented | Phone prayer scheduling has a separate OS lifecycle with no TV startup switch. |
+| `device.remote` | os-unsupported | The actions configure the television remote key mappings. |
+| `device.repair` | os-unsupported | The recovery switch operates the TV launcher accessibility service. |
+| `device.startup` | os-unsupported | The switch controls launcher startup after the television boots. |
 | `tests.prayer` | unimplemented | Phone tests use the configured phone alert. They offer no independent test-prayer picker. |
-| `tests.banner` | unimplemented | The phone test exercises native notification delivery. It does not render the TV banner or card. |
-| `tests.card` | unimplemented | The phone test exercises native notification delivery. It does not render the TV banner or card. |
+| `tests.banner` | os-unsupported | The test renders an overlay over TV input. The phone tests native notification delivery. |
+| `tests.card` | os-unsupported | The test renders an overlay over TV input. The phone tests native notification delivery. |
 | `tests.adhan-short` | unimplemented | Phone tests exercise the saved Adhan configuration. They have no fixed short or forced full TV preview. |
 | `tests.adhan-full` | unimplemented | Phone tests exercise the saved Adhan configuration. They have no fixed short or forced full TV preview. |
 | `tests.spoken` | unimplemented | Phone alerts have no TV spoken reminder or fallback announcement clip to test. |
 | `tests.announcement` | unimplemented | Phone alerts have no TV spoken reminder or fallback announcement clip to test. |
 | `tests.background` | unimplemented | The phone test schedules real OS delivery. It has no separate TV background-launch switch. |
-| `pairing.open` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |
-| `pairing.cancel` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |
-| `pairing.approve` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |
-| `pairing.reject` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |
-| `pairing.revoke` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |
+| `pairing.open` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
+| `pairing.cancel` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
+| `pairing.approve` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
+| `pairing.reject` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
+| `pairing.revoke` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `appearance.countdown` | unimplemented | The standalone phone prayer page has no TV countdown layout picker. |
 | `appearance.position` | unimplemented | The phone prayer page uses a responsive portrait layout and has no TV edge-position editor. |
 | `appearance.prayers` | unimplemented | Phone prayer presentation has its own grid and timetable, with no TV prayer-list mode editor. |
-| `appearance.favourites` | unimplemented | Miqat Phone does not host the TV launcher app grid or its favourite slots. |
+| `appearance.favourites` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
 | `appearance.mihrab-opacity` | unimplemented | The phone prayer page has no independent mihrab opacity editor. |
 | `appearance.lighting` | unimplemented | The phone appearance renderer has no adjustable ambient lighting. |
 | `appearance.cycle` | unimplemented | Phone appearance supports saved selections and has no automatic appearance cycle. |
-| `appearance.focus-lighting` | unimplemented | The phone prayer page does not host TV app tiles with directional focus lighting. |
+| `appearance.focus-lighting` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
 | `appearance.reset` | unimplemented | Phone settings have no appearance-only reset action. |
 | `appearance.home` | unimplemented | The phone prayer page is available through its navigation, with no separate Home shortcut in Appearance. |
 
@@ -156,13 +116,12 @@ must account for every other ID; this report alone does not prove implementation
 | `appearance.theme` | `custom` | unimplemented | Phone appearance uses bundled themes and has no theme import. |
 | `appearance.background` | `theme`, `lattice`, `panorama`, `daylight`, `mountains`, `dunes`, `halo`, `night_sky`, `arches`, `eight_point_stars`, `mashrabiya`, `arabesque`, `star_tiles`, `rosettes`, `octagon_lattice`, `corner_medallions` | unimplemented | Phone backgrounds support solid fill and bundled artwork. TV procedural and pattern backgrounds have no phone renderer. |
 | `display.clock` | `system` | unimplemented | Phone prayer clocks offer explicit 12- and 24-hour formats. Following the OS clock setting is not implemented. |
-| `prayer.method` | `city-default` | unimplemented | Selecting a phone city applies its calculation defaults. A persistent city-default method choice is not implemented. |
 
 ## Android phone
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `appearance.reduce-motion` | unimplemented | Android phone follows system motion and honours retained legacy settings. The standalone settings page offers no app motion switch. |
+
 
 ## iPhone
 
