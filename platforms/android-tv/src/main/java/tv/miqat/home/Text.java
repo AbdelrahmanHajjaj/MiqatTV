@@ -53,7 +53,6 @@ final class Text {
     String aboutVerifyingUpdate() { return ar ? "جارٍ التحقّق من التحديث…" : "Verifying update…"; }
     String aboutChangelog() { return ar ? "سجل التغييرات" : "Changelog"; }
     String aboutCredits() { return ar ? "شكر وتقدير" : "Credits"; }
-    String aboutCreditsText() { return ar ? "• مواقيت الصلاة: adhan-java وadhan-js من Batoul Apps (رخصة MIT).\n• الخطوط: Amiri من خالد حسني، وAlexandria من محمد جابر وجولييتا أولانوفسكي، وMarcellus من Astigmatic (رخصة SIL للخطوط المفتوحة 1.1).\n• خلفيات المناظر الطبيعية وألوان «إضاءة حسب التطبيق»: CleanYourTV من Gathin (رخصة MIT).\n• تسجيلات الأذان: مجموعة Athan-MP3 من abodehq، مضمّنة بإذن صاحبها.\n• التذكير الصوتي: صوت Hamed العربي من Microsoft، مولَّد بأداة edge-tts.\n• بثّ كل إذاعة ملك لمحطتها، وقنوات القرّاء ملك لموقع mp3quran.net. ميقات غير تابع لأيٍّ منها.\n• المكتبات: ZXing وConscrypt وOpenSSL ومكتبة Kotlin القياسية من JetBrains (رخصة Apache 2.0)؛ وBoringSSL من Google (رخصتا OpenSSL وISC)؛ وQR Code Generator من Kazuhiko Arase (رخصة MIT)؛ وForge من Digital Bazaar وJSch من JCraft وlibssh2 (رخص BSD)؛ وlibadb-android (رخصة Apache 2.0) وspake2 (رخصة LGPL 3.0) من Muntashir Al-Islam.\n• يتضمّن كل تطبيق نصوص الرخص الكاملة للمكوّنات التي يستخدمها." : "• Prayer times: adhan-java and adhan-js by Batoul Apps (MIT).\n• Fonts: Amiri by Khaled Hosny, Alexandria by Mohamed Gaber and Julieta Ulanovsky, and Marcellus by Astigmatic (SIL Open Font Licence 1.1).\n• Landscape backgrounds and App focus lighting colours: CleanYourTV by Gathin (MIT).\n• Adhan recordings: the Athan-MP3 collection by abodehq, included with the maintainer’s permission.\n• Spoken reminders: Microsoft’s Arabic Hamed voice, generated with edge-tts.\n• Each radio stream belongs to its station, and reciter channels to mp3quran.net. Miqat is not affiliated with any of them.\n• Libraries: ZXing, Conscrypt, OpenSSL and the Kotlin standard library by JetBrains (Apache 2.0); BoringSSL by Google (OpenSSL and ISC); QR Code Generator by Kazuhiko Arase (MIT); Forge by Digital Bazaar, JSch by JCraft and libssh2 (BSD); libadb-android (Apache 2.0) and spake2 (LGPL 3.0) by Muntashir Al-Islam.\n• Each app includes the full licence texts of the components it uses."; }
     String aboutInstallUpdateFailed() { return ar ? "تعذر تنزيل التحديث أو تثبيته. حاول مرة أخرى." : "Couldn’t download or install the update. Try again."; }
     /** The saved city in this language; set by {@link Screen#loadText}. */
     String cityName = "";
@@ -220,6 +219,7 @@ final class Text {
     }
     String place(String city, String country) { return city + (ar ? "، " : ", ") + country; }
     String method() { return ar ? "طريقة الحساب" : "Calculation method"; }
+    String cityDefaultMethod() { return ar ? "حسب المدينة" : "City default"; }
     String asrSchool() { return ar ? "مذهب العصر" : "Asr school"; }
     String asrSchoolHelp() { return ar ? "يغيّر وقت العصر فقط" : "Only changes the Asr time"; }
     String[] asrSchools() { return ar ? new String[] {"الجمهور", "الحنفي"} : new String[] {"Standard", "Hanafi"}; }
@@ -247,6 +247,7 @@ final class Text {
     String languageHelp() { return ar ? "«التلفاز» يتبع لغة التلفاز" : "“TV” follows the TV's language"; }
     String[] languages() { return ar ? new String[] {"التلفاز", "العربية", "English"} : new String[] {"TV", "العربية", "English"}; }
     String digits() { return ar ? "الأرقام" : "Digits"; }
+    String automatic() { return ar ? "تلقائي" : "Automatic"; }
     String clockRow() { return ar ? "الساعة" : "Clock"; }
     String clockHelp() { return ar ? "«التلفاز» يتبع إعداد الوقت في التلفاز" : "“TV” follows the TV's time setting"; }
     String[] clocks() { return ar ? new String[] {"التلفاز", "12 س", "24 س"} : new String[] {"TV", "12 h", "24 h"}; }

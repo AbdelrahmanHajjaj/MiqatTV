@@ -3,11 +3,24 @@
 
 ## Unreleased
 
-- On Android TV, the prayer bar can close after 10, 20 or 30 seconds without a remote key press. Manual closing remains the default.
+- On Android TV, Arabic Changelog and Credits paragraphs read from right to left.
 - Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
 - LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.
+- LG adds eight Background choices, including the theme’s own artwork and Daylight, which follows the TV’s clock.
 - Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.
 - iPhone About adds Changelog and Credits pages.
+- Credits in About are grouped into sections such as Fonts and Libraries, each a list, on every Miqat app; changelog releases are headed in bold on Android.
+- Start or stop the selected station with the Radio switch in Android TV settings.
+- On LG webOS, open TV network settings from Miqat’s new Network section.
+- On Android phones, turn on Reduce motion in Appearance & display to limit animations in Miqat.
+- Check for a newer stable version from About on LG. Install updates through Miqat Phone.
+- Device health in Settings shows whether your prayer location is confirmed, plus alert status and notification permissions.
+- On Android TV, choose City default under Calculation method to follow the recommendation for your selected city.
+- LG Appearance adds ambient lighting and can rotate the Home theme and background every 15 or 30 minutes.
+- LG adds App focus lighting on Home and a Reduce motion switch for the lighting transition.
+- On Android and iPhone, choose City default under Calculation method to use the method recommended for your city.
+- On Android TV, choose Automatic under Digits to use Eastern Arabic digits in Arabic and Western digits in English.
+- On Android TV, the prayer bar can close after 10, 20 or 30 seconds without a remote key press. Manual closing remains the default.
 
 ## v0.7.21
 

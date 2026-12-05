@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { generate, generatePhone, shortTone } from '../generate.mjs';
 import { renderIOSSharedUi } from '../../tools/ui-enforcement-ios.mjs';
+import { readIOSSwiftSources, validateIOSRenderedUi } from '../../tools/validate-ios-rendered-ui.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(here, '../..');
@@ -16,6 +17,7 @@ const phoneProfile = JSON.parse(readFileSync(join(root, 'shared/data/phone-ui-co
 if (generatedContract !== renderIOSSharedUi(definitions, phoneProfile)) {
   throw new Error('iPhone shared UI bindings are stale. Run node tools/catalogs.mjs.');
 }
+validateIOSRenderedUi(definitions, phoneProfile, readIOSSwiftSources(join(here, 'Sources')));
 
 mkdirSync(join(destination, 'Notices'), { recursive: true });
 for (const name of [
@@ -25,7 +27,9 @@ for (const name of [
   copyFileSync(join(root, 'shared/data', name + '.json'), join(destination, name + '.json'));
 }
 copyFileSync(join(root, 'companion/strings.json'), join(destination, 'phone-strings.json'));
-copyFileSync(join(root, 'companion/android-shared/src/main/assets/changelog.json'), join(destination, 'changelog.json'));
+for (const name of ['changelog', 'credits']) {
+  copyFileSync(join(root, 'companion/android-shared/src/main/assets', name + '.json'), join(destination, name + '.json'));
+}
 copyFileSync(join(root, 'tools/setup-steps.txt'), join(destination, 'android-setup-steps.txt'));
 copyFileSync(join(root, 'tools/clean-catalog.tsv'), join(destination, 'android-clean-catalog.tsv'));
 const { themes, profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage } = generate();
