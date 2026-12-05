@@ -465,6 +465,14 @@ final class FirstUseTests: XCTestCase {
         let spoken = app.switches["reminders.spoken"]
         let masterAdhan = app.switches["reminders.adhan"]
         let announce = app.switches["reminders.announce"]
+        let title = arabic ? "تنبيهات الصلاة" : "Prayer alerts"
+        let alertsPage = app.navigationBars[title]
+        if !alertsPage.exists { tap(app.navigationBars.buttons.firstMatch) }
+        XCTAssertTrue(alertsPage.waitForExistence(timeout: 10))
+        if !spoken.isHittable {
+            tap(alertsPage.buttons.firstMatch)
+            tap(app.buttons[title])
+        }
         reveal(spoken, in: app)
         XCTAssertEqual(spoken.label, arabic ? "تذكير صوتي" : "Spoken reminder")
         XCTAssertEqual(spoken.value as? String, "0")

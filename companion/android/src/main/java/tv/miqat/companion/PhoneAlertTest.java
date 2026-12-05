@@ -96,6 +96,21 @@ final class PhoneAlertTest {
     static boolean isPreview(String id) { return id != null && id.startsWith(PREVIEW); }
     static boolean previewing() { return isPreview(PhonePlayback.currentId()); }
 
+    static Intent previewIntent(Context c, PhoneStore settings, int prayer, PhoneTestPreview kind) {
+        String kindOfNotice = kind.getNoticeKind();
+        Calendar date = Calendar.getInstance(settings.zone());
+        String clip = kindOfNotice == null ? null : PhonePrayerRules.INSTANCE.announcementClip(
+                kindOfNotice, 1, prayer, date.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY, true, true);
+        Intent play = PhonePlayback.intent(c, prayer, settings.voice(prayer), true, PREVIEW + UUID.randomUUID())
+                .putExtra("preview-cap-seconds", kind.getMaxSeconds());
+        if (clip != null) play.putExtra("spoken-test", clip);
+        return play;
+    }
+
+    static void previewResult(Context c, String result) {
+        PhoneStore.preferences(c).edit().putString("test-result", result).apply();
+    }
+
     static String preview(Context c, int prayer, PhoneTestPreview kind) {
         if (!PhoneTestPreview.Companion.isPrayer(prayer)) throw new IllegalArgumentException("Invalid test prayer");
         synchronized (PhoneStore.LOCK) {
@@ -104,19 +119,13 @@ final class PhoneAlertTest {
             try {
                 PhoneAlarms.channels(c);
                 if (!PhoneAlarms.channel(c, PhoneAlarms.PLAYBACK)) return "phone_permission_missing";
-                PhoneStore settings = PhoneStore.read(c);
-                String kindOfNotice = kind.getNoticeKind();
-                Calendar date = Calendar.getInstance(settings.zone());
-                String clip = kindOfNotice == null ? null : PhonePrayerRules.INSTANCE.announcementClip(
-                        kindOfNotice, 1, prayer, date.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY, true, true);
-                Intent play = PhonePlayback.intent(c, prayer, settings.voice(prayer), true, PREVIEW + UUID.randomUUID())
-                        .putExtra("preview-cap-seconds", kind.getMaxSeconds());
-                if (clip != null) play.putExtra("spoken-test", clip);
-                c.startForegroundService(play);
+                // A rejected foreground preview must be able to stop before foreground promotion.
+                c.startService(previewIntent(c, PhoneStore.read(c), prayer, kind));
+                previewResult(c, "");
                 return "";
             } catch (Exception failed) {
                 Log.e(TAG, "Test recording preview failed", failed);
-                return "phone_test_failed";
+                return "audio_failed";
             }
         }
     }

@@ -50,7 +50,11 @@ final class PhoneTestUi {
             if (!PhoneAlarms.exact(a)) parent.addView(a.views.text(a.t("phone_alerts_approximate"), 12, a.muted));
         } else {
             String result = PhoneStore.preferences(a).getString("test-result", "");
-            if (!result.isEmpty()) parent.addView(a.views.text(a.t(result), 13, a.muted));
+            if (!result.isEmpty()) {
+                TextView status = a.views.text(a.t(result), 13, a.muted);
+                status.setTag("phone.test.result");
+                parent.addView(status);
+            }
         }
     }
 

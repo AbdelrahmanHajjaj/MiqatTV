@@ -4,7 +4,9 @@ import android.app.*;
 import android.content.*;
 import android.os.SystemClock;
 import android.widget.ListView;
+import android.widget.TextView;
 import org.json.JSONObject;
+import tv.miqat.companion.core.PhoneTestPreview;
 import java.util.*;
 
 /** Actual thirty-second AlarmManager checks on an owned muted emulator; no TV or real schedule edits. */
@@ -123,6 +125,9 @@ final class PhoneTestCheck {
                     activity.phoneUi.open("audio");
                     activity.body.findViewWithTag("tests.open").performClick();
                     CompanionCheck.check(activity.ar == language.equals("ar"), "Test preview language not applied");
+                });
+                if (language.equals("en")) previewServiceAdmission(test, activity);
+                PhoneUiCheck.on(test, () -> {
                     activity.body.findViewWithTag("tests.prayer").performClick();
                     ListView prayers = activity.phoneUi.choiceDialog.getWindow().getDecorView().findViewWithTag("phone.choice.list");
                     CompanionCheck.check(prayers.getCount() == 5, "Test prayer included sunrise");
@@ -162,5 +167,56 @@ final class PhoneTestCheck {
                 PhoneUiCheck.on(test, activity::finish);
             }
         }
+    }
+
+    private static void previewServiceAdmission(Instrumentation test, MainActivity activity) throws Exception {
+        PhoneStore settings = PhoneStore.read(activity);
+        SharedPreferences prefs = PhoneStore.preferences(activity);
+        String originalAudioError = prefs.getString("audio-error", null);
+        String realId = "test-admission-adhan";
+        try {
+            Map<String, String> realAudio = new LinkedHashMap<>(Map.of(
+                    "reminders.enabled", "true", "prayer.location-ready", "true", "reminders.adhan", "true",
+                    "prayer.adhan-fajr", "true", "quiet.enabled", "false", "call.fajr.enabled", "true",
+                    "call.fajr.mode", "adhan", "call.fajr.weekdays", "127", "call.fajr.vibrate", "false"));
+            for (int day = 0; day < 7; day++) realAudio.put("call.fajr.day-" + day + "-sound", "inherit");
+            settings.changed(realAudio).save(activity);
+            Intent preview = PhoneAlertTest.previewIntent(activity, settings, 0, PhoneTestPreview.ADHAN_SHORT);
+            PhoneUiCheck.on(test, () -> {
+                activity.startForegroundService(PhonePlayback.intent(activity, 0, "almalki", false, realId));
+                activity.startService(preview);
+            });
+            PhoneRuntimeCheck.await(test, () -> resultShown(activity, "phone_stop_first"), 5000,
+                    "A test preview queued behind an Adhan was not rejected");
+            PhoneRuntimeCheck.await(test, () -> realId.equals(PhonePlayback.currentId()) && PhonePlayback.outputStarted(),
+                    5000, "A queued test preview interrupted a real Adhan");
+            PhoneUiCheck.on(test, () -> PhonePlayback.stop(activity));
+            PhoneRuntimeCheck.await(test, () -> !PhonePlayback.playing(), 5000, "Fixture Adhan did not stop");
+
+            prefs.edit().putString("audio-error", "fixture-live-audio-error").apply();
+            Intent invalidPreview = PhoneAlertTest.previewIntent(activity, settings, 0, PhoneTestPreview.ADHAN_SHORT)
+                    .putExtra("voice", "fixture-unknown-voice");
+            PhoneUiCheck.on(test, () -> activity.startService(invalidPreview));
+            PhoneRuntimeCheck.await(test, () -> resultShown(activity, "audio_failed"), 5000,
+                    "The test screen did not report the failed preview");
+            CompanionCheck.check("fixture-live-audio-error".equals(prefs.getString("audio-error", "")),
+                    "A failed test preview overwrote the real Adhan error");
+
+            PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("tests.adhan-short").performClick());
+            PhoneRuntimeCheck.await(test, PhonePlayback::outputStarted, 5000, "Test preview did not recover after failure");
+            CompanionCheck.check("fixture-live-audio-error".equals(prefs.getString("audio-error", "")),
+                    "A successful test preview cleared the real Adhan error");
+        } finally {
+            PhoneAlertTest.cancel(activity);
+            PhonePlayback.stop(activity);
+            PhoneRuntimeCheck.await(test, () -> !PhonePlayback.playing(), 5000, "Test preview fixture retained playback");
+            prefs.edit().putString("audio-error", originalAudioError).apply();
+            settings.save(activity);
+        }
+    }
+
+    private static boolean resultShown(MainActivity activity, String key) {
+        TextView result = activity.body.findViewWithTag("phone.test.result");
+        return result != null && result.getText().toString().equals(activity.t(key));
     }
 }
