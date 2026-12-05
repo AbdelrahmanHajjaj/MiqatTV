@@ -10,8 +10,6 @@
   ],
   "iosGaps": [
     {"id":"about.check-updates","state":"os-unsupported","reason":"The iPhone app is updated through its Apple distribution channel."},
-    {"id":"about.changelog","state":"unimplemented","reason":"The iPhone About page has no bundled changelog viewer."},
-    {"id":"about.credits","state":"unimplemented","reason":"The iPhone About page has no credits viewer."},
     {"id":"reminders.pause-media","state":"os-unsupported","reason":"iOS audio sessions can interrupt other audio, while playback commands belong to the app playing the media."}
   ],
   "androidGaps": [
