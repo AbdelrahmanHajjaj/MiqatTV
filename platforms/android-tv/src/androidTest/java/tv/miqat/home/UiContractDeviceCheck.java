@@ -534,6 +534,7 @@ final class UiContractDeviceCheck {
     private static void checkAppearanceHome(Instrumentation test, SettingsActivity activity, SharedPreferences prefs) {
         boolean hadScale = prefs.contains("ui_scale");
         int previousScale = prefs.getInt("ui_scale", 100);
+        Activity launcher = null;
         try {
             for (int scale : new int[] {80, 100, 150}) {
                 check(prefs.edit().putInt("ui_scale", scale).commit(), "Set Appearance Home test size");
@@ -557,9 +558,19 @@ final class UiContractDeviceCheck {
                 });
                 if (scale != 150) key(test, activity, KeyEvent.KEYCODE_BACK);
             }
-            key(test, activity, KeyEvent.KEYCODE_DPAD_CENTER);
-            onMain(test, () -> check(activity.isFinishing(), "Home shortcut launches the launcher and leaves Settings"));
+            Instrumentation.ActivityMonitor monitor = test.addMonitor(MainActivity.class.getName(), null, false);
+            try {
+                key(test, activity, KeyEvent.KEYCODE_DPAD_CENTER);
+                launcher = test.waitForMonitorWithTimeout(monitor, 5000);
+                check(launcher != null, "Home shortcut launches the launcher");
+                waitFocus(launcher);
+                onMain(test, () -> check(activity.isFinishing(), "Home shortcut leaves Settings"));
+            } finally {
+                test.removeMonitor(monitor);
+            }
         } finally {
+            if (launcher != null) test.runOnMainSync(launcher::finish);
+            test.waitForIdleSync();
             SharedPreferences.Editor restore = prefs.edit();
             if (hadScale) restore.putInt("ui_scale", previousScale); else restore.remove("ui_scale");
             check(restore.commit(), "Restore Appearance Home test size");
