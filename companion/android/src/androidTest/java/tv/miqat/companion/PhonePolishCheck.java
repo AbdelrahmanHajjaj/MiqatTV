@@ -27,10 +27,9 @@ final class PhonePolishCheck {
                             "Default style must be the first carousel option: " + id);
             } catch (Exception invalid) { throw new AssertionError(invalid); }
             a.phoneUi.open("appearance");
-            PhoneUiCheck.check(a.body.findViewWithTag("phone.display.reduce-motion") == null,
-                    "Phone settings retained an unused motion toggle");
-            PhoneUiCheck.check(!a.views.motionEnabled() || android.animation.ValueAnimator.areAnimatorsEnabled(),
-                    "Phone motion must respect Android accessibility settings");
+            Switch motion = a.body.findViewWithTag("phone.display.reduce-motion.edit");
+            PhoneUiCheck.check(motion != null && a.t("reduceMotion").contentEquals(motion.getText()),
+                    "Appearance must show the localized Reduce motion switch");
             boolean before = a.phoneUi.settings.value("appearance.home-background").equals("true");
             a.body.findViewWithTag("phone.appearance.home-background.edit").performClick();
             try {

@@ -4,6 +4,8 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class PrayerRulesTest {
     @Test fun civilDatesUseTheOffsetAtTheInstantAcrossDstAndMidnight() {
@@ -28,6 +30,37 @@ class PrayerRulesTest {
         assertEquals(0, PrayerRules.prayerDayShift(12.0, 10.0, 19.0, 18.0, 42.0, 2.0))
         assertEquals(0, PrayerRules.prayerDayShift(18.0, 10.0, null, 18.0, 42.0, 2.0))
         assertEquals(1, PrayerRules.prayerDayShift(42.0, 34.0, null, 18.0, 42.0, 2.0))
+    }
+
+    @Test fun cityDefaultTracksTheCityAndExplicitMethodsStayDistinct() {
+        for (saved in listOf(null, "", "unknown", "city-default")) {
+            assertEquals("city-default", PrayerRules.methodChoice(saved))
+            assertEquals("EGYPTIAN", PrayerRules.effectiveMethod(saved, "EGYPTIAN"))
+            assertEquals("UMM_AL_QURA", PrayerRules.effectiveMethod(saved, "UMM_AL_QURA"))
+        }
+        for (method in UiContract.choices("prayer.method").filter { it != "city-default" }) {
+            assertEquals(method, PrayerRules.methodChoice(method))
+            assertEquals(method, PrayerRules.effectiveMethod(method, "UMM_AL_QURA"))
+        }
+    }
+
+    @Test fun selectingAPhoneCityKeepsCityDefaultOrAppliesTheExistingCityPreset() {
+        assertEquals("city-default", PrayerRules.methodAfterCitySelection("city-default", "KARACHI"))
+        assertEquals("KARACHI", PrayerRules.methodAfterCitySelection("EGYPTIAN", "KARACHI"))
+    }
+
+    @Test fun pairedMethodKeepsCityDefaultForALocationOnlyEcho() {
+        val cityDefault = PrayerRules.CITY_DEFAULT_METHOD
+        assertFalse(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi", false))
+        assertFalse(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", null, null, false))
+        assertFalse(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", null, null, true))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi", true))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "KARACHI", "hanafi", false))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", "shafi", false))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", null, false))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, false, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi", false))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, false, "EGYPTIAN", "hanafi", "EGYPTIAN", null, false))
+        assertTrue(PrayerRules.hasPairedMethodOverride("EGYPTIAN", true, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi", false))
     }
 
     @Test fun prayerMinutesAlwaysRoundDown() {

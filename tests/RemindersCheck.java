@@ -32,6 +32,15 @@ public final class RemindersCheck {
             new Coordinates(30.0444, 31.2357), PrayerMethod.EGYPTIAN, Madhab.SHAFI, 0, new int[6]);
         check(Prefs.adhan(c) && Prefs.announce(c) && Prefs.remindVoice(c), "Native audio defaults remain enabled");
         check(!Prefs.bell(c, 1) && Prefs.remindMinutes(c) == 15, "Native bell/lead defaults");
+        check(Prefs.scheduledAlerts(c), "Existing installations keep their scheduled alerts");
+        saved.values.put("bell_0", true);
+        saved.values.put("bell_2", false);
+        for (boolean enabled : new boolean[] {false, true}) {
+            saved.values.put(Prefs.SCHEDULED_ALERTS, enabled);
+            check(Reminders.dueCall(c, day, day.times[0]) == (enabled ? 0 : -1), "Scheduled calls obey the master and saved bell");
+            check(Reminders.dueAnnounce(c, day, day.times[2]) == (enabled ? 2 : -1), "Silent-prayer announcements obey the master");
+            check(Reminders.dueReminder(c, day, new Date(day.nextTime.getTime() - 60_000)) == enabled, "Reminder cards and banners obey the master");
+        }
         for (int mask = 0; mask < 64; mask++) {
             for (int i = 0; i < 6; i++) saved.values.put("bell_" + i, (mask & 1 << i) != 0);
             for (boolean adhan : new boolean[] {false, true}) for (boolean announce : new boolean[] {false, true}) {

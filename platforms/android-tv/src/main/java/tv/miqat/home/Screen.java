@@ -132,7 +132,7 @@ abstract class Screen extends Activity {
 
     /**
      * Language and digits. "locale" is "system" (default: Arabic only when the TV's language is Arabic), "ar" or
-     * "en"; "digits" is empty (Eastern in Arabic, Western in English), "eastern" or "western". Set in Miqat
+     * "en"; "digits" is "auto" (Eastern in Arabic, Western in English), "eastern" or "western". Set in Miqat
      * Settings, or for testing: `adb shell am start -n tv.miqat.home/.MainActivity --es locale ar|en|system`.
      *
      * @return whether a setting changed since the screen was built: by the intent, or while it was away (Miqat
@@ -164,9 +164,7 @@ abstract class Screen extends Activity {
         boolean ar = "system".equals(locale)
             ? "ar".equals(c.getResources().getConfiguration().getLocales().get(0).getLanguage())
             : "ar".equals(locale);
-        String digits = p.getString("digits", "");
-        boolean eastern = digits.isEmpty() ? ar : "eastern".equals(digits);
-        Text t = new Text(ar, eastern);
+        Text t = new Text(ar, tv.miqat.core.DisplayText.INSTANCE.easternDigits(Prefs.digits(c), ar));
         Prefs.City city = Prefs.city(c);
         t.cityName = ar ? city.ar : city.en;
         return t;

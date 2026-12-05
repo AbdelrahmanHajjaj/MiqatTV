@@ -1,15 +1,5 @@
 [
   {
-    "id": "reminders.enabled",
-    "state": "unimplemented",
-    "reason": "Native reminder and adhan switches are independent; no master scheduled-alert switch."
-  },
-  {
-    "id": "radio.playback",
-    "state": "unimplemented",
-    "reason": "Native Radio settings use separate Play and Stop buttons. The existing toggle is available to paired phones."
-  },
-  {
     "id": "display.bar-timeout",
     "state": "unimplemented",
     "reason": "No configurable bar timeout row."
@@ -26,8 +16,8 @@
   },
   {
     "id": "device.startup",
-    "state": "unimplemented",
-    "reason": "Uses Android default Home and accessibility lifecycle; no LG-style once-per-boot switch."
+    "state": "os-unsupported",
+    "reason": "Android selects the Home launcher at startup and restricts independent background launches at boot."
   },
   {
     "id": "device.startup-show-input",
