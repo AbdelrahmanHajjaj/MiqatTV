@@ -6,6 +6,8 @@ const { chromium } = require('playwright');
 const base = path.join(__dirname, 'build/app');
 const voices = JSON.parse(fs.readFileSync(path.join(__dirname, '../../shared/data/voices.json')));
 const sacred = JSON.parse(fs.readFileSync(path.join(__dirname, '../../shared/data/sacred-text.json')));
+const appearance = require('../../shared/design/appearance.json');
+const tileDesign = require('../../shared/design/background-tile.json');
 const uiGaps = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui-gaps.json')));
 const uiChoiceGaps = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui-choice-gaps.json')));
 const appVersion = require('./build/app/appinfo.json').version;
@@ -211,6 +213,107 @@ const server = http.createServer((req, res) => {
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
     const smoke = process.argv.includes('--smoke');
+    async function chooseBackground(id, lang) {
+      const choice = page.locator('[data-ui="appearance.background"]');
+      const card = choice.locator('.carousel-card.current');
+      const values = JSON.parse(await choice.getAttribute('data-ui-values'));
+      const selected = await card.getAttribute('data-card');
+      const delta = values.indexOf(id) - values.indexOf(selected === 'plain' ? 'solid' : selected);
+      assert.ok(values.includes(id), 'background choice exists: ' + id);
+      const key = (delta > 0) === (lang === 'ar') ? 'ArrowLeft' : 'ArrowRight';
+      await choice.focus();
+      for (let i = 0; i < Math.abs(delta); i++) await page.keyboard.press(key);
+      assert.equal(await card.getAttribute('data-card'), id === 'solid' ? 'plain' : id);
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'appearance.background');
+      return choice;
+    }
+    if (process.argv.includes('--backgrounds')) {
+      const order = ['theme', ...appearance.proceduralBackgrounds, ...appearance.patterns, ...appearance.scenes];
+      const labels = require('../../shared/data/strings.json').backgroundNames;
+      const values = [appearance.defaultBackground, ...order.filter(id => id !== appearance.defaultBackground)];
+      const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs);
+      const preview = page.locator('.appearance-model svg');
+      const home = page.locator('.home');
+      const customize = async () => {
+        await page.locator('.home-quick [data-action=settings]').click();
+        await page.locator('.settings-nav [data-value=appearance]').click();
+        await page.locator('[data-action=appearance-customize]').click();
+      };
+      const artwork = locator => locator.evaluate(async el => {
+        const css = getComputedStyle(el).backgroundImage;
+        const uri = /^url\("(data:image\/svg\+xml,.*)"\)$/.exec(css)[1];
+        const image = new Image(); image.src = uri; await image.decode();
+        const svg = decodeURIComponent(uri.slice('data:image/svg+xml,'.length));
+        const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+        const canvas = document.createElement('canvas'); canvas.width = 480; canvas.height = 270;
+        const context = canvas.getContext('2d'); context.drawImage(image, 0, 0, 480, 270);
+        const pixels = context.getImageData(0, 0, 480, 270).data;
+        const hasDetail = pixels.some((channel, index) => index % 4 !== 3 && channel !== pixels[index % 4]);
+        return {svg, hasDetail, ridge: !!doc.querySelector('path[d^="M0 234"]'),
+          polygons: doc.querySelectorAll('polygon').length, dunes: doc.querySelectorAll('path[d*="V270 H0Z"]').length,
+          halo: !!doc.querySelector('ellipse[cx="380"]'), stars: doc.querySelectorAll('circle').length,
+          tile: doc.querySelector('pattern path')?.getAttribute('d'), glow: Number(doc.querySelector('#glow stop')?.getAttribute('stop-opacity'))};
+      });
+      for (const lang of ['ar', 'en']) for (const uiScale of [80, 100, 150]) {
+        await page.clock.setFixedTime(new Date(2026, 11, 4, 0));
+        await page.evaluate(({lang,uiScale}) => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs({lang,uiScale,theme:'ember',background:'plain'}),input:'HDMI_1'})), {lang,uiScale});
+        await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
+        await page.locator('[data-action=home]').click();
+        assert.equal(await home.evaluate(el => getComputedStyle(el).backgroundImage), 'none', 'a saved plain background stays solid even when its preset now has dunes');
+        await customize();
+        const artByMode = {};
+        for (const id of ['theme', ...appearance.proceduralBackgrounds.filter(id => id !== 'solid')]) {
+          const before = await saved();
+          const choice = await chooseBackground(id, lang);
+          assert.deepEqual(JSON.parse(await choice.getAttribute('data-ui-values')), values);
+          assert.equal(await choice.locator('.current > span').last().textContent(), '✓ ' + labels[lang][order.indexOf(id)]);
+          if (id === 'theme' || id === 'night_sky') await fits('[data-ui="appearance.background"]');
+          assert.equal(await preview.locator('pattern, image').count(), 0);
+          assert.equal(await preview.evaluate(el => getComputedStyle(el).backgroundSize), '100% 100%');
+          const art = await artwork(preview);
+          assert.ok(art.hasDetail, id + ' decodes and paints visible detail');
+          assert.equal((await artwork(choice.locator('.current .carousel-art'))).svg, art.svg);
+          assert.deepEqual(await saved(), before, 'previewing leaves all saved preferences intact');
+          artByMode[id] = art;
+          await page.locator('[data-action=appearance-apply]').click();
+          assert.equal((await saved()).background, id);
+          await page.locator('[data-action=settings-back]').click();
+          assert.equal((await artwork(home)).svg, art.svg, id + ' applies the same artwork on Home');
+          if (id === 'theme') {
+            assert.equal(await page.locator('#stage').getAttribute('data-pattern'), 'dunes');
+            await customize();
+            await page.locator('[data-ui="appearance.theme"]').focus();
+            await page.keyboard.press(lang === 'ar' ? 'ArrowLeft' : 'ArrowRight');
+            assert.equal(await page.locator('[data-ui="appearance.background"] .current').getAttribute('data-card'), 'dunes', 'editing the theme retains the resolved background in its draft');
+            await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+            assert.equal((await saved()).theme, 'ember');
+            assert.equal((await saved()).background, 'theme');
+            assert.equal((await artwork(home)).svg, art.svg, 'Back discards the draft');
+          }
+          if (id === 'daylight') {
+            await page.clock.setFixedTime(new Date(2026, 11, 4, 12));
+            await page.waitForFunction(mark => document.querySelector('.home').getAttribute('data-daylight-minute') !== mark,
+              String(Math.floor(+new Date(2026, 11, 4, 0) / 60000)));
+            assert.ok((await artwork(home)).glow > art.glow, 'Daylight becomes brighter at noon on the TV clock');
+            assert.equal((await saved()).background, 'daylight', 'clock updates do not write preferences');
+          }
+          if (id !== 'night_sky') await customize();
+        }
+        assert.equal(artByMode.lattice.tile, tileDesign.path);
+        assert.ok(artByMode.panorama.ridge && artByMode.daylight.ridge);
+        assert.equal(artByMode.mountains.polygons, 3);
+        assert.equal(artByMode.dunes.dunes, 3);
+        assert.equal(artByMode.theme.svg, artByMode.dunes.svg);
+        assert.equal(artByMode.halo.halo, true);
+        assert.equal(artByMode.night_sky.stars, 28);
+        await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
+        await page.locator('[data-action=home]').click();
+        assert.equal((await artwork(home)).svg, artByMode.night_sky.svg, 'saved generated artwork survives reload');
+      }
+      assert.deepEqual(errors, []);
+      console.log('PASS: all eight LG background choices, shared artwork, clock effects, remote preview/Apply/Back and persistence in Arabic and English at 80%, 100% and 150%.');
+      return;
+    }
     const scales = smoke ? [110] : [110,80,90,100,120,130,140,150];
     for (const lang of ['ar', 'en']) for (const uiScale of scales) {
       await page.evaluate(({lang,uiScale}) => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs({lang,uiScale}),input:'HDMI_1'})), {lang,uiScale});
@@ -1181,9 +1284,7 @@ const server = http.createServer((req, res) => {
     for (let i = 0; i < forestIndex; i++) await page.keyboard.press('ArrowRight');
     assert.match(await page.locator('.appearance-model svg').evaluate(el => getComputedStyle(el).backgroundImage), /backgrounds\/tea_hills.jpg/, 'scenic theme chooses its paired landscape in the draft');
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs.background), backgroundBeforePreset, 'preset browsing leaves the saved background alone');
-    await carousel('background').focus();
-    for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowLeft');
-    await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+    await chooseBackground('eight_point_stars', 'en');
     for (const layout of ['mihrab', 'compact', 'hidden']) {
       const svg = page.locator('.appearance-model svg');
       assert.equal(await svg.locator('pattern, image').count(), 0, 'old WebKit preview must not clip controls through an SVG image paint server');

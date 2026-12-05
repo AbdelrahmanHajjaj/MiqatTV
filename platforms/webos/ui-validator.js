@@ -147,21 +147,6 @@ var missingChoices = [
       "custom"
     ],
     "reason": "Imported custom themes are not implemented; the shared preset catalog remains available."
-  },
-  {
-    "id": "appearance.background",
-    "state": "unimplemented",
-    "values": [
-      "theme",
-      "lattice",
-      "panorama",
-      "daylight",
-      "mountains",
-      "dunes",
-      "halo",
-      "night_sky"
-    ],
-    "reason": "The renderer offers plain solid fill, shared pattern masks and static landscapes; Android procedural backgrounds are not ported."
   }
 ];
 

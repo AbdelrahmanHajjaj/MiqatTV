@@ -8,6 +8,13 @@ module.exports = function checkCompanionSettings(adapter, core) {
   assert.equal(baseline['reminders.volume'], '25');
   assert.equal(baseline['device.startup'], 'true');
   assert.equal(baseline['appearance.background'], 'miqat_signature');
+  for (const id of ['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky', 'solid']) {
+    const patch = adapter.patch(state, baseline, {'appearance.background': id});
+    assert.equal(patch.prefs.background, id === 'solid' ? 'plain' : id);
+    const updated = {...state, prefs: patch.prefs};
+    assert.equal(adapter.snapshot(updated).values['appearance.background'], id);
+    assert.equal(adapter.patch(updated, baseline, {'reminders.volume':'30'}).prefs.background, patch.prefs.background);
+  }
   assert.equal(baseline['prayer.zone'], 'system');
   assert.equal(baseline['appearance.mihrab-opacity'], '85');
   assert.equal(adapter.patch(state, baseline, {'appearance.mihrab-opacity':'70'}).prefs.mihrabOpacity,70);
