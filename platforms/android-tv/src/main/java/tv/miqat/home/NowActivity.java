@@ -125,7 +125,7 @@ public class NowActivity extends Screen {
         super.onWindowFocusChanged(hasFocus);
         // A third-party dream can stop/resume this activity while waking. Wait until the call is actually
         // visible before starting audio or its close countdown, rather than playing behind the dream.
-        if (hasFocus && !started) {
+        if (hasFocus && !started && !isFinishing()) {
             if (scheduledAlertsOff()) {
                 finish();
                 return;
@@ -254,6 +254,15 @@ public class NowActivity extends Screen {
         }
         if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) return true;
         return super.dispatchKeyEvent(e);
+    }
+
+    @Override
+    protected void onPause() {
+        if (isPreview()) {
+            stopAdhan();
+            finish();
+        }
+        super.onPause();
     }
 
     /** Leaving a visible call ends it; an initial dream wake transition is not a user dismissal. */

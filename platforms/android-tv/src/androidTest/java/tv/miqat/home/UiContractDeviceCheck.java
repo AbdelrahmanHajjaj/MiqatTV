@@ -347,6 +347,7 @@ final class UiContractDeviceCheck {
             checkLocalPreview(test, remote, preview);
             test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
             waitForeground(test, fixtureComponent, "Back returns to the interrupted fixture app");
+            checkScheduledCallInterruptsPreview(test, prefs, fixtureComponent);
         } finally {
             Activity openedHome = home;
             SettingsActivity openedSettings = settings;
@@ -361,6 +362,29 @@ final class UiContractDeviceCheck {
             UiScaleWindowDeviceCheck.put(test, "enabled_accessibility_services", services);
             UiScaleWindowDeviceCheck.put(test, "accessibility_enabled", enabled);
             test.removeMonitor(monitor);
+        }
+    }
+
+    private static void checkScheduledCallInterruptsPreview(Instrumentation test, SharedPreferences prefs, String fixtureComponent) {
+        check(!Prefs.adhan(test.getTargetContext()) && Prefs.adhanVolume(test.getTargetContext()) == 0, "Silent overlap fixture");
+        AdhanPreviewActivity preview = (AdhanPreviewActivity) test.startActivitySync(
+            AdhanPreviewActivity.intent(test.getTargetContext(), PrayerDay.ASR, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        NowActivity call = null;
+        try {
+            waitFocus(preview);
+            onMain(test, () -> check("playing".equals(preview.companionPlayback()), "Full TV preview owns an active muted player"));
+            check(prefs.edit().putBoolean(Prefs.SCHEDULED_ALERTS, true).commit(), "Enable the silent scheduled call");
+            call = (NowActivity) test.startActivitySync(new Intent(test.getTargetContext(), NowActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(NowActivity.SCHEDULED_CALL, true).putExtra("prayer", PrayerDay.MAGHRIB));
+            waitFocus(call);
+            onMain(test, () -> check(preview.isFinishing() && "idle".equals(preview.companionPlayback()),
+                "The scheduled call dismisses the preview and releases its player"));
+            key(test, call, KeyEvent.KEYCODE_BACK);
+            waitForeground(test, fixtureComponent, "Closing the scheduled call returns directly to the interrupted app");
+        } finally {
+            if (call != null) test.runOnMainSync(call::finish);
+            test.runOnMainSync(preview::finish);
+            check(prefs.edit().putBoolean(Prefs.SCHEDULED_ALERTS, false).commit(), "Restore the paused schedule");
         }
     }
 
