@@ -26,15 +26,21 @@ class JavaChecks(unittest.TestCase):
     def test_android_build_requires_rendered_settings_rows(self):
         cases = [
             ("tv", "platforms/android-tv/src/main/java/tv/miqat/home", "SettingsActivity.java",
-             "device.about|device.about|", ',\n                new Row("device.about")', '\n                }'),
+             "device.about|device.about|", ',\n                new Row("device.about")', '\n                }', ''),
+            ("tv", "platforms/android-tv/src/main/java/tv/miqat/home", "PrayerDayActivity.java",
+             "prayer.adhan-isha|prayer.adhan-isha|", 'boolean prayer = PrayerRules.INSTANCE.isPrayer(i)', ';',
+             'boolean prayer = PrayerRules.INSTANCE.isPrayer(i) && i != PrayerDay.ISHA;'),
+            ("tv", "platforms/android-tv/src/main/java/tv/miqat/home", "SettingsActivity.java",
+             "offsets.isha|offsets.isha|", 'for (int i = 0; i < t.prayerNames().length; i++) {', '{',
+             'for (int i = 0; i < t.prayerNames().length - 1; i++) {'),
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
-             "device.about|device.about|", 'a.views.navigationRow(support, "book"', '.setTag("phone.section.about");'),
+             "device.about|device.about|", 'a.views.navigationRow(support, "book"', '.setTag("phone.section.about");', ''),
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
-             "prayer.method|prayer.method|calculation", 'control(data.controls.get(rows.getString(i)))', ';'),
+             "prayer.method|prayer.method|calculation", 'control(data.controls.get(rows.getString(i)))', ';', ';'),
         ]
         with tempfile.TemporaryDirectory() as temp:
             subprocess.run([shutil.which("javac"), "-d", temp, str(ROOT / "tools/AndroidUiRenderers.java")], check=True)
-            for index, (shell, directory, filename, entry, first, last) in enumerate(cases):
+            for index, (shell, directory, filename, entry, first, last, replacement) in enumerate(cases):
                 with self.subTest(shell=shell, entry=entry):
                     source = Path(temp) / str(index)
                     shutil.copytree(ROOT / directory, source)
@@ -45,7 +51,7 @@ class JavaChecks(unittest.TestCase):
                     self.assertEqual(original.count(first), 1)
                     start = original.index(first)
                     end = original.index(last, start) + len(last)
-                    changed = original[:start] + (";" if entry.startswith("prayer.method|") else "") + original[end:]
+                    changed = original[:start] + replacement + original[end:]
                     if shell == "phone" and entry.startswith("device.about|"):
                         self.assertIn('if (a.section.equals("about")) return a.t(data.actionLabel(PhoneControls.id("device.about"', changed)
                     target.write_text(changed, encoding="utf-8")

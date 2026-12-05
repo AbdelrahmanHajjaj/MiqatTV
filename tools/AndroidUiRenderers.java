@@ -13,6 +13,7 @@ class AndroidUiRenderers {
     private final Map<String, String> sections = new HashMap<>();
     private final Set<String> rendered = new HashSet<>();
     private List<String> prayers = List.of();
+    private int tvPrayerRows;
 
     public static void main(String[] args) throws IOException {
         AndroidUiRenderers check = new AndroidUiRenderers();
@@ -43,6 +44,10 @@ class AndroidUiRenderers {
                         methods.computeIfAbsent(type.getSimpleName() + "." + method.getName(), unused -> new ArrayList<>()).add(method.getBody());
                     if (type.getSimpleName().contentEquals("PhoneStore") && member instanceof VariableTree field && field.getName().contentEquals("PRAYERS"))
                         prayers = strings(field.getInitializer());
+                    if (type.getSimpleName().contentEquals("PrayerDayActivity") && member instanceof VariableTree field
+                            && field.getName().contentEquals("ROWS") && field.getInitializer() instanceof LiteralTree literal
+                            && literal.getValue() instanceof Integer count)
+                        tvPrayerRows = count;
                 }
             }
         }
@@ -130,6 +135,14 @@ class AndroidUiRenderers {
         return array.getInitializers().stream().map(AndroidUiRenderers::string).toList();
     }
 
+    private static boolean completePrayerLoop(ForLoopTree loop, String bound) {
+        return loop.getInitializer().size() == 1 && loop.getInitializer().get(0) instanceof VariableTree index
+                && index.getName().contentEquals("i") && index.getInitializer() instanceof LiteralTree initial
+                && Integer.valueOf(0).equals(initial.getValue()) && loop.getCondition() != null
+                && loop.getCondition().toString().equals("i < " + bound)
+                && loop.getUpdate().size() == 1 && loop.getUpdate().get(0).getExpression().toString().equals("i++");
+    }
+
     private void tv() {
         var rows = method("SettingsActivity.rowsFor");
         var build = method("SettingsActivity.buildRows");
@@ -144,11 +157,17 @@ class AndroidUiRenderers {
                         rendered.add(string(voice.getArguments().get(0)));
         }
         if (build.has("offsetRows") && tiles) {
-            for (var call : method("SettingsActivity.offsetRows").calls("result.add")) {
+            for (var loop : method("SettingsActivity.offsetRows").indexed) {
+                if (!completePrayerLoop(loop, "t.prayerNames().length") || !(loop.getStatement() instanceof BlockTree block)
+                        || block.getStatements().size() != 2 || !(block.getStatements().get(0) instanceof VariableTree prayer)
+                        || !prayer.getName().contentEquals("prayer") || !prayer.getInitializer().toString().equals("i")
+                        || !(block.getStatements().get(1) instanceof ExpressionStatementTree statement)
+                        || !(statement.getExpression() instanceof MethodInvocationTree call)
+                        || !call.getMethodSelect().toString().equals("result.add")) continue;
                 if (call.getArguments().get(0) instanceof NewClassTree row && row.getIdentifier().toString().equals("Row")
                         && row.getArguments().get(0) instanceof BinaryTree id && string(id.getLeftOperand()).equals("offsets.")
-                        && id.getRightOperand() instanceof ArrayAccessTree access)
-                    strings(access.getExpression()).forEach(prayer -> rendered.add("offsets." + prayer));
+                        && id.getRightOperand() instanceof ArrayAccessTree access && access.getIndex().toString().equals("prayer"))
+                    strings(access.getExpression()).forEach(name -> rendered.add("offsets." + name));
             }
         }
         var menu = method("AllAppsActivity.openMenu");
@@ -161,7 +180,12 @@ class AndroidUiRenderers {
         if (method("PairingActivity.action").uses("parent.addView", "tile"))
             for (var call : method("PairingActivity.build").calls("action")) rendered.add(string(call.getArguments().get(1)));
         var bells = method("PrayerDayActivity.prayerRow");
-        if (method("PrayerDayActivity.build").has("prayerRow") && bells.has("UiContract.INSTANCE.prayerAdhanId")
+        boolean allRows = tvPrayerRows == 6 && method("PrayerDayActivity.build").indexed.stream()
+                .anyMatch(loop -> completePrayerLoop(loop, "ROWS") && loop.getStatement().toString().equals("row[i] = prayerRow(i);"));
+        boolean boundBells = bells.conditions.stream().anyMatch(branch -> branch.getCondition().toString().equals("(prayer)")
+                && nodes(branch.getThenStatement()).uses("UiContract.INSTANCE.prayerAdhanId", "i")
+                && nodes(branch.getThenStatement()).has("b.setTag"));
+        if (allRows && boundBells && "PrayerRules.INSTANCE.isPrayer(i)".equals(String.valueOf(bells.variables.get("prayer")))
                 && bells.has("b.setOnClickListener") && bells.uses("r.addView", "bell[i]"))
             for (String prayer : List.of("fajr", "dhuhr", "asr", "maghrib", "isha")) rendered.add("prayer.adhan-" + prayer);
     }

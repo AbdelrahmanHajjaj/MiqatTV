@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {generate,generatePhone,shortTone} from './generate.mjs';
 import {vectorIcon} from './icons.mjs';
 import {renderAndroidBindings} from '../tools/ui-enforcement-android.mjs';
+import {renderIOSSharedUi} from '../tools/ui-enforcement-ios.mjs';
 import {readIOSSwiftSources, validateIOSRenderedUi} from '../tools/validate-ios-rendered-ui.mjs';
 const data=generate();
 test('phone controls retain independent defaults, real canonical locations/voices and bilingual metadata',()=>{
@@ -223,6 +224,16 @@ test('iPhone renderer checks require reachable SwiftUI controls and complete gro
     about + '\n} }', /Missing iPhone SwiftUI renderers: .*device\.about/);
   rejects(settings.replace('presetRail(current: current, ground: ground)', 'EmptyView()'),
     /Missing iPhone SwiftUI renderers: .*appearance\.presets/);
+  rejects(settings.replace('SharedPhoneAppearanceRow.allCases, id:', 'SharedPhoneAppearanceRow.allCases.dropLast(), id:'),
+    /Missing iPhone SwiftUI renderers: .*appearance\.apply/);
+  rejects(settings.replace('SharedPhoneCustomizeRow.allCases, id:', 'SharedPhoneCustomizeRow.allCases.dropLast(), id:'),
+    /Missing iPhone SwiftUI renderers: .*appearance\.background/);
   rejects(settings.replace('ForEach(PhoneUi.offsets.indices, id:', 'ForEach(PhoneUi.offsets.indices.prefix(5), id:'),
     /Missing iPhone SwiftUI renderers: .*offsets\.isha/);
+  const withoutSunrise = {...phone, iosGaps: [...phone.iosGaps,
+    {id: 'offsets.sunrise', state: 'unimplemented', reason: 'Offset omitted in the fixture.'}]};
+  const offsets = renderIOSSharedUi(definitions, withoutSunrise).match(/static var offsets[^\n]+\n([^\n]+)/)?.[1];
+  assert.match(offsets, /\(0, bindOffsetsFajr\(\)\), \(2, bindOffsetsDhuhr\(\)\)/);
+  assert.match(offsets, /\(5, bindOffsetsIsha\(\)\)/);
+  assert.doesNotMatch(offsets, /bindOffsetsSunrise/);
 });

@@ -149,8 +149,13 @@ function statements(tokens) {
 }
 
 export function validateIOSRenderedUi(controls, phone, sources) {
-  const { definitions } = describeIOSSharedUi(controls, phone);
+  const { definitions, profile } = describeIOSSharedUi(controls, phone);
   const visible = new Map(definitions.filter(control => !control.gap).map(control => [control.method, control]));
+  const appearanceRows = new Map(profile.appearanceRows.map(row => [row.id, row.screen]));
+  const appearanceLoops = new Map([
+    ['SharedPhoneAppearanceRow . allCases', 'appearance'],
+    ['SharedPhoneCustomizeRow . allCases', 'customize'],
+  ]);
   const offsets = [...visible.values()].filter(control => control.kind === 'number' && control.id.startsWith('offsets.'));
   const missing = new Set([...visible.values()].map(control => control.id));
   const types = declarations(sources);
@@ -165,14 +170,15 @@ export function validateIOSRenderedUi(controls, phone, sources) {
     return alias ? { control: alias, tail: items.slice(1) } : {};
   }
 
-  function renderType(name) {
+  function renderType(name, appearanceScreen = '') {
     const type = types.get(name);
-    if (!type || visited.has(name)) return;
-    visited.add(name);
-    block(type.body, type, new Map(), '');
+    const key = name + ':' + appearanceScreen;
+    if (!type || visited.has(key)) return;
+    visited.add(key);
+    block(type.body, type, new Map(), '', appearanceScreen);
   }
 
-  function expression(items, type, locals, offsetIndex) {
+  function expression(items, type, locals, offsetIndex, appearanceScreen) {
     const name = items[0]?.value;
     if (!name || items.some((token, index) => token.value === '.' &&
         (items[index + 1]?.value === 'hidden' || values(items.slice(index + 1, index + 3)) === 'opacity (' &&
@@ -181,47 +187,50 @@ export function validateIOSRenderedUi(controls, phone, sources) {
     const method = tail?.[1]?.value;
     const renders = control && tail[0]?.value === '.' && tail[2]?.value === '(' && renderers[control.kind]?.has(method);
     let interactive = renders && (method !== 'identify' ||
-      expression(firstArgument(tail[2].children), type, locals, offsetIndex));
-    if (interactive) missing.delete(control.id);
+      expression(firstArgument(tail[2].children), type, locals, offsetIndex, appearanceScreen));
+    if (interactive && (!appearanceRows.has(control.id) || appearanceRows.get(control.id) === appearanceScreen))
+      missing.delete(control.id);
     const offsetRow = offsetIndex && values(items.slice(0, 4)) === 'PhoneUi . offsets [' &&
-        values(items[3].children) === offsetIndex && values(items.slice(4, 7)) === '. minute (';
+        values(items[3].children) === offsetIndex && values(items.slice(4, 9)) === '. control . minute (';
     if (offsetRow) {
       for (const offset of offsets) missing.delete(offset.id);
       interactive = true;
     }
-    if (items[1]?.value === '(' || items[1]?.value === '{') renderType(name);
+    if (items[1]?.value === '(' || items[1]?.value === '{') renderType(name, appearanceScreen);
     const helper = type.helpers.get(name);
     if (helper && items[1]?.value === '(') {
       const argument = binding(firstArgument(items[1].children), locals);
       const parameters = new Map();
       if (helper.parameter && argument.control) parameters.set(helper.parameter, { control: argument.control });
-      return block(helper.body, type, parameters, offsetIndex);
+      return block(helper.body, type, parameters, offsetIndex, appearanceScreen);
     }
     if (items.length === 1 && locals.get(name)?.expression) {
       const item = locals.get(name);
-      return expression(item.expression, type, item.locals, offsetIndex);
+      return expression(item.expression, type, item.locals, offsetIndex, appearanceScreen);
     }
     if (!renders && !containers.has(name) && !types.has(name) && name !== 'Button') return interactive;
     interactive = interactive || name === 'Button' || name === 'NavigationLink';
     const direct = containers.has(name) || renders && ['disclosure', 'link', 'picker'].includes(method);
     const renderDot = renders ? items.length - tail.length : -1;
     const loop = name === 'ForEach' ? items[1]?.children : null;
+    const iterable = loop ? values(firstArgument(loop)) : '';
     if (loop?.[0]?.value === '[' && !loop[0].children.length) return false;
     let pending = direct;
     for (let i = 1; i < items.length; i++) {
       const token = items[i];
       if (token.value === '.') pending = i === renderDot && direct || modifiers.has(items[i + 1]?.value);
       if (token.value === '{' && pending) {
-        const completeOffsets = loop && values(firstArgument(loop)) === 'PhoneUi . offsets . indices';
-        interactive = block(token.children, type, locals, completeOffsets ? token.children[0]?.value : offsetIndex) ||
-          interactive;
+        const completeOffsets = iterable === 'PhoneUi . offsets . indices';
+        const appearance = appearanceLoops.get(iterable) ?? appearanceScreen;
+        interactive = block(token.children, type, locals, completeOffsets ? token.children[0]?.value : offsetIndex,
+          appearance) || interactive;
         pending = false;
       }
     }
     return interactive;
   }
 
-  function block(tokens, type, inherited, offsetIndex) {
+  function block(tokens, type, inherited, offsetIndex, appearanceScreen) {
     const locals = new Map(inherited);
     const parameterEnd = tokens.findIndex(token => token.value === 'in');
     if (parameterEnd >= 0 && tokens.slice(0, parameterEnd).every(token => /^[\w$,]+$/.test(token.value)))
@@ -246,12 +255,12 @@ export function validateIOSRenderedUi(controls, phone, sources) {
           const clause = items.slice(start, i).filter(item => item.value !== 'else');
           const condition = clause[0]?.value === 'if' ? clause.slice(1) : [];
           const literal = values(condition.length === 1 && condition[0].value === '(' ? condition[0].children : condition);
-          if (!guaranteed && literal !== 'false') live = block(token.children, type, locals, offsetIndex) || live;
+          if (!guaranteed && literal !== 'false') live = block(token.children, type, locals, offsetIndex, appearanceScreen) || live;
           guaranteed ||= literal === 'true';
           start = i + 1;
         }
       } else {
-        live = expression(name === 'return' ? items.slice(1) : items, type, locals, offsetIndex) || live;
+        live = expression(name === 'return' ? items.slice(1) : items, type, locals, offsetIndex, appearanceScreen) || live;
         if (name === 'return') break;
       }
     }

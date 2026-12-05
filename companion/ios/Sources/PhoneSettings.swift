@@ -273,8 +273,9 @@ struct PrayerOffsets: View {
         let times = preferences.locationConfirmed ? schedule.day(at: .now, prefs: preferences) : nil
         Form {
             ForEach(PhoneUi.offsets.indices, id: \.self) { index in
-                PhoneUi.offsets[index].minute(preferences, label: preferences.prayerNames()[index],
-                                              value: $preferences.offsets[index], preview: times?[index])
+                let prayer = PhoneUi.offsets[index].prayer
+                PhoneUi.offsets[index].control.minute(preferences, label: preferences.prayerNames()[prayer],
+                                                      value: $preferences.offsets[prayer], preview: times?[prayer])
             }
         }
         .navigationTitle(PhoneUi.bindPrayerOffsets().title(preferences))

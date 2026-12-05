@@ -48,8 +48,8 @@ export function renderIOSSharedUi(controls, phone) {
       '        HiddenPhoneUiBinding(id: ' + swiftString(id) + ', state: ' + swiftString(gap.state) + ',\n' +
       '                             reason: ' + swiftString(gap.reason) + ')\n' +
       '    }'),
-    '    static var offsets: [PhoneNumberBinding] {',
-    '        [' + offsets.map(control => control.method + '()').join(', ') + ']',
+    '    static var offsets: [(prayer: Int, control: PhoneNumberBinding)] {',
+    '        [' + offsets.map(control => '(' + control.label.split(':')[1] + ', ' + control.method + '())').join(', ') + ']',
     '    }',
     '}',
     '',

@@ -397,8 +397,8 @@ extension SharedPhoneUiContract {
         HiddenPhoneUiBinding(id: "apps.uninstall", state: "unimplemented",
                              reason: "This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid.")
     }
-    static var offsets: [PhoneNumberBinding] {
-        [bindOffsetsFajr(), bindOffsetsSunrise(), bindOffsetsDhuhr(), bindOffsetsAsr(), bindOffsetsMaghrib(), bindOffsetsIsha()]
+    static var offsets: [(prayer: Int, control: PhoneNumberBinding)] {
+        [(0, bindOffsetsFajr()), (1, bindOffsetsSunrise()), (2, bindOffsetsDhuhr()), (3, bindOffsetsAsr()), (4, bindOffsetsMaghrib()), (5, bindOffsetsIsha())]
     }
 }
 
