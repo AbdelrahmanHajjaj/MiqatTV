@@ -440,6 +440,12 @@ final class FirstUseTests: XCTestCase {
         tap(credits)
         XCTAssertTrue(app.navigationBars[arabic ? "شكر وتقدير" : "Credits"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Batoul Apps")).firstMatch.waitForExistence(timeout: 10))
+        let fonts = app.staticTexts[arabic ? "الخطوط" : "Fonts"]
+        let amiri = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@",
+            arabic ? "Amiri من خالد حسني" : "Amiri by Khaled Hosny")).firstMatch
+        XCTAssertTrue(fonts.waitForExistence(timeout: 10))
+        XCTAssertTrue(amiri.waitForExistence(timeout: 10))
+        XCTAssertLessThan(fonts.frame.minY, amiri.frame.minY)
         XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "• ")).firstMatch.exists)
     }
 

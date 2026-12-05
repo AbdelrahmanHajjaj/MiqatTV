@@ -342,8 +342,9 @@ struct AboutMiqat: View {
             }
             let credits = preferences.text(PhoneData.actionLabels["about.credits"]!)
             NavigationLink(credits) {
-                AboutText(title: credits, sections: [("", preferences.text("aboutCreditsText")
-                    .split(separator: "\n").map { $0.hasPrefix("• ") ? String($0.dropFirst(2)) : String($0) })])
+                AboutText(title: credits, sections: PhoneData.credits.map { section in
+                    (section.title.value(preferences.arabic), section.items.map { $0.value(preferences.arabic) })
+                })
             }
         }
         .navigationTitle(preferences.text(PhoneData.actionLabels["device.about"]!))

@@ -17,7 +17,9 @@ for (const name of [
   copyFileSync(join(root, 'shared/data', name + '.json'), join(destination, name + '.json'));
 }
 copyFileSync(join(root, 'companion/strings.json'), join(destination, 'phone-strings.json'));
-copyFileSync(join(root, 'companion/android-shared/src/main/assets/changelog.json'), join(destination, 'changelog.json'));
+for (const name of ['changelog', 'credits']) {
+  copyFileSync(join(root, 'companion/android-shared/src/main/assets', name + '.json'), join(destination, name + '.json'));
+}
 copyFileSync(join(root, 'tools/setup-steps.txt'), join(destination, 'android-setup-steps.txt'));
 copyFileSync(join(root, 'tools/clean-catalog.tsv'), join(destination, 'android-clean-catalog.tsv'));
 const { themes, profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage } = generate();

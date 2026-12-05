@@ -50,6 +50,11 @@ enum PhoneData {
         let changes: [Localized<String>]
     }
     private struct Changelog: Decodable { let releases: [Release] }
+    struct CreditSection: Decodable {
+        let title: Localized<String>
+        let items: [Localized<String>]
+    }
+    private struct Credits: Decodable { let sections: [CreditSection] }
     private struct PhoneContract: Decodable {
         struct Control: Decodable {
             let id: String
@@ -77,6 +82,7 @@ enum PhoneData {
     static let adhanCall = sacredText.adhanCall
     static let feedback: [String: URL] = load("feedback")
     static let changelog = load("changelog", as: Changelog.self).releases
+    static let credits = load("credits", as: Credits.self).sections
     private static let contract: PhoneContract = load("phone-ui-contract")
     static let defaultCity = cities.first(where: { $0.id == contract.defaultCity })!
     static let defaultFajrVoice = contract.defaultFajrVoice
