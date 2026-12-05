@@ -269,12 +269,9 @@ final class PhoneUi {
             a.body.addView(a.views.text(a.t("phone_full_adhan_help"), 14, a.muted));
         if (a.section.equals("calculation")) locationUi.locationEditor();
         if (a.section.equals("appearance")) appearance.editor(a.body, false);
-        for (JSONObject c : data.controls.values())
-            if (c.getString("section").equals(a.section)
-                    && !c.getString("id").startsWith("appearance.")
-                    && !c.getString("id").equals("prayer.travel-refresh")
-                    && !c.getString("id").equals("prayer.zone")
-                    && !c.getString("id").equals("prayer.background-location")) control(c);
+        org.json.JSONArray rows = data.source.getJSONObject("contract").getJSONObject("settingsRows").optJSONArray(a.section);
+        if (rows != null)
+            for (int i = 0; i < rows.length(); i++) control(data.controls.get(rows.getString(i)));
         if (a.section.equals("calculation")) {
             locationUi.advancedRow();
             locationUi.confirmLocation();
