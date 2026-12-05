@@ -33,6 +33,10 @@ class DeliveryChecks(unittest.TestCase):
                     check_apk(apk, media)
             with self.assertRaises(ValueError):
                 check_apk(apk, root / "absent")
+            with zipfile.ZipFile(apk, "w", compression=zipfile.ZIP_DEFLATED) as output:
+                output.writestr("assets/adhan/test.mp3", b"reviewed recording")
+            with self.assertRaisesRegex(ValueError, "cannot be opened as a file descriptor"):
+                check_apk(apk, media)
 
     def test_tv_apk_requires_announcement_assets(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -61,8 +65,8 @@ class DeliveryChecks(unittest.TestCase):
             (media / "announce/now_fajr.mp3").write_bytes(now)
             apk = root / "phone.apk"
 
-            def verify(entries, before_path, now_path, extra_value=""):
-                with zipfile.ZipFile(apk, "w") as package:
+            def verify(entries, before_path, now_path, extra_value="", compression=zipfile.ZIP_STORED):
+                with zipfile.ZipFile(apk, "w", compression=compression) as package:
                     for name, content in entries.items():
                         package.writestr(name, content)
                 report = ("Package name=tv.miqat.companion id=7f\n"
@@ -90,6 +94,8 @@ class DeliveryChecks(unittest.TestCase):
                         verify(recordings, now_path, now_path)
                     with self.assertRaisesRegex(ValueError, "one default file"):
                         verify(recordings, before_path, now_path, f"      (ar) (file) {now_path}\n")
+                    with self.assertRaisesRegex(ValueError, "cannot be opened as a file descriptor"):
+                        verify(recordings, before_path, now_path, compression=zipfile.ZIP_DEFLATED)
 
     def test_latest_and_exact_staging_selection(self):
         def entry(tag, date, **extra):

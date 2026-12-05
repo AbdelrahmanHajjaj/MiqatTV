@@ -48,6 +48,8 @@ def check_apk(apk, media=ROOT / "shared/media", *, phone_build_tools=None):
         if len(names) != len(expected) or set(names) != set(expected):
             raise ValueError("APK recordings differ from the complete canonical set")
         for name, source in expected.items():
+            if package.getinfo(name).compress_type != zipfile.ZIP_STORED:
+                raise ValueError("APK recording cannot be opened as a file descriptor: " + name)
             if package.read(name) != source.read_bytes():
                 raise ValueError("APK recording bytes changed: " + name)
     return len(expected)
