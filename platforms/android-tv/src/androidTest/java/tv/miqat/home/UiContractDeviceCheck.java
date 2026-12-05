@@ -1,7 +1,6 @@
 package tv.miqat.home;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.Instrumentation;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -27,7 +26,6 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 import org.json.JSONArray;
-import tv.miqat.companion.about.ReleaseNotes;
 import tv.miqat.core.UiContract;
 import tv.miqat.core.UiControl;
 
@@ -314,46 +312,81 @@ final class UiContractDeviceCheck {
                     onMain(test, () -> { opened.loadSettings(null); opened.build(); });
                     test.waitForIdleSync();
                     onMain(test, () -> aboutFits(opened, scale));
+                    aboutPages(test, opened, scale);
                 }
             } finally {
                 SharedPreferences.Editor restore = prefs.edit();
                 if (hadScale) restore.putInt("ui_scale", savedScale); else restore.remove("ui_scale");
                 check(restore.commit(), "Restore About size");
             }
-            changelogScrolls(test, opened);
         } finally {
             if (about != null) onMain(test, about::finish);
             test.removeMonitor(monitor);
         }
+        aboutAfterUpdate(test, settings);
         waitFocus(settings);
     }
 
-    private static void changelogScrolls(Instrumentation test, AboutActivity about) {
-        AlertDialog[] notes = new AlertDialog[1];
-        onMain(test, () -> notes[0] = ReleaseNotes.show(new AlertDialog.Builder(about), false, "Changelog",
-                ReleaseNotes.changelog(about, false), "Back"));
+    private static void aboutAfterUpdate(Instrumentation test, SettingsActivity settings) {
+        Instrumentation.ActivityMonitor monitor = test.addMonitor(AboutActivity.class.getName(), null, false);
         try {
+            onMain(test, () -> settings.startActivity(new Intent(settings, AboutActivity.class).putExtra(AboutActivity.PAGE, AboutActivity.CHANGELOG)));
+            AboutActivity about = (AboutActivity) test.waitForMonitorWithTimeout(monitor, 5000);
+            check(about != null, "The changelog after an update opens About");
+            for (String when : new String[] {"opens", "rebuilds"}) {
+                test.waitForIdleSync();
+                onMain(test, () -> {
+                    View focused = about.getCurrentFocus();
+                    check(focused != null && "about.text".equals(focused.getTag()), "The changelog after an update " + when + " on its text");
+                    View screen = about.getWindow().getDecorView();
+                    RectF visible = inWindow(about.root, false);
+                    check(visible.intersect(0, 0, screen.getWidth(), screen.getHeight())
+                            && visible.contains(inWindow((View) focused.getParent().getParent(), false)), "The changelog after an update is fully visible");
+                });
+                onMain(test, about::build);
+            }
+            test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            test.waitForIdleSync();
+            onMain(test, () -> check(about.isFinishing() || about.isDestroyed(), "Back closes the changelog after an update and its About"));
+        } finally {
+            test.removeMonitor(monitor);
+        }
+    }
+
+    private static void aboutPages(Instrumentation test, AboutActivity about, int scale) {
+        for (String id : new String[] {"changelog", "credits"}) {
+            onMain(test, () -> about.root.findViewWithTag("about." + id).requestFocus());
+            test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
             test.waitForIdleSync();
             boolean[] more = new boolean[1];
             onMain(test, () -> {
-                View focused = notes[0].getCurrentFocus();
-                check(focused instanceof ScrollView && focused.canScrollVertically(1), "TV changelog opens on its scrollable text");
+                View focused = about.getCurrentFocus();
+                check(focused instanceof ScrollView && "about.text".equals(focused.getTag()), "TV " + id + " opens on its text at " + scale + "%");
+                check(((ViewGroup) focused.getParent()).getClipChildren(), "TV " + id + " text is clipped to its area");
+                View screen = about.getWindow().getDecorView();
+                RectF visible = inWindow(about.root, false);
+                check(visible.intersect(0, 0, screen.getWidth(), screen.getHeight()), "TV About is on screen at " + scale + "%");
+                RectF card = inWindow((View) focused.getParent().getParent(), false);
+                check(visible.contains(card), "TV " + id + " popup is fully visible at " + scale + "%");
+                RectF back = inWindow(about.root.findViewWithTag("about.text-back"), false);
+                check(back.top >= card.top && back.bottom <= card.bottom, "TV " + id + " Back is inside the popup at " + scale + "%");
+                more[0] = focused.canScrollVertically(1);
             });
-            for (int i = 0; i < 300; i++) {
-                onMain(test, () -> more[0] = notes[0].getCurrentFocus() instanceof ScrollView && notes[0].getCurrentFocus().canScrollVertically(1));
-                if (!more[0]) break;
+            test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
+            onMain(test, () -> check("about.text".equals(about.getCurrentFocus().getTag()), "Up keeps focus in the TV " + id + " popup"));
+            if (id.equals("changelog")) check(more[0], "The TV changelog is longer than the page at " + scale + "%");
+            for (int i = 0; i < 300 && more[0]; i++) {
                 test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
                 SystemClock.sleep(40);
+                onMain(test, () -> more[0] = about.getCurrentFocus() instanceof ScrollView && about.getCurrentFocus().canScrollVertically(1));
             }
-            onMain(test, () -> check(notes[0].getCurrentFocus() instanceof ScrollView && !notes[0].getCurrentFocus().canScrollVertically(1),
-                    "D-pad Down reaches the last changelog line"));
+            onMain(test, () -> check(about.getCurrentFocus() instanceof ScrollView && !about.getCurrentFocus().canScrollVertically(1),
+                    "D-pad Down reaches the end of the TV " + id + " at " + scale + "%"));
             test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
-            onMain(test, () -> check(notes[0].getCurrentFocus() == notes[0].getButton(AlertDialog.BUTTON_POSITIVE),
-                    "D-pad Down after the last line reaches Back"));
+            onMain(test, () -> check(about.getCurrentFocus() == about.root.findViewWithTag("about.text-back"), "Down after the last " + id + " line reaches Back"));
             test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
-            onMain(test, () -> check(!notes[0].isShowing(), "Back closes the TV changelog"));
-        } finally {
-            onMain(test, () -> { if (notes[0] != null && notes[0].isShowing()) notes[0].dismiss(); });
+            test.waitForIdleSync();
+            onMain(test, () -> check(about.getCurrentFocus() == about.root.findViewWithTag("about." + id), "Back returns to About " + id));
         }
     }
 
