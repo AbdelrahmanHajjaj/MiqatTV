@@ -233,13 +233,19 @@ const server = http.createServer((req, res) => {
       });
       await display();
       assert.equal(initial.lighting, -1);
-      const previewLight = page.locator('.appearance-preview svg > rect').first();
-      assert.equal(await previewLight.getAttribute('fill-opacity'), '0');
+      const preview = page.locator('.appearance-model svg');
+      const previewLight = preview.locator('rect[width="1920"][height="1080"]');
+      const image = locator => locator.evaluate(el => getComputedStyle(el).backgroundImage);
+      const initialPaint = await image(preview);
+      if (initial.background === 'theme') assert.equal(await previewLight.getAttribute('fill-opacity'), '0');
+      else assert.equal(await previewLight.count(), 0);
       await fits('[data-ui="appearance.lighting"], [data-ui="appearance.cycle"]');
       await row('lighting').focus(); await page.keyboard.press(end);
       assert.equal((await stored()).lighting, 36);
       assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'appearance.lighting');
-      assert.ok(Number(await previewLight.getAttribute('fill-opacity')) > 0);
+      if (initial.background === 'theme') assert.ok(Number(await previewLight.getAttribute('fill-opacity')) > 0);
+      else assert.notEqual(await image(preview), initialPaint, 'changing Ambient lighting repaints Halo in the preview');
+      const editedPaint = await image(preview);
       assert.deepEqual(JSON.parse(await row('cycle').getAttribute('data-ui-values')), ['0','15','30']);
       await row('cycle').focus(); await page.keyboard.press(end);
       assert.equal((await stored()).appearanceCycle, 15);
@@ -250,30 +256,35 @@ const server = http.createServer((req, res) => {
       if(capture) await page.screenshot({path:path.join(shots,'browser-appearance-lighting-' + lang + '-' + initial.uiScale + '.png')});
       await goHome();
       const ambient = page.locator('.home-ambient');
-      assert.ok(await ambient.evaluate(el => Number(getComputedStyle(el).opacity) > 0));
+      if (initial.background === 'theme') assert.ok(await ambient.evaluate(el => Number(getComputedStyle(el).opacity) > 0));
+      else {
+        assert.equal(await image(page.locator('.home')), editedPaint);
+        assert.equal(await ambient.count(), 0, 'Halo receives its light only from the artwork');
+      }
       await settings(); await display();
       const beforeDraft = await page.locator('.appearance-caption h2').textContent();
       await page.locator('[data-ui="appearance.presets"]').focus(); await page.keyboard.press(end);
       assert.notEqual(await page.locator('.appearance-caption h2').textContent(), beforeDraft);
       const modes = [...appearance.proceduralBackgrounds.map(id => id === 'solid' ? 'plain' : id), ...appearance.patterns, ...appearance.scenes];
-      async function nextRotation(previous, target) {
-        const choices = modes.filter(id => id !== previous);
-        const draw = (choices.indexOf(target) + 0.5) / choices.length;
+      async function nextRotation(draw) {
         await page.evaluate(draw => {
           Math.random = () => draw;
           window.appearanceTimeOffset += 16 * 60000;
         }, draw);
       }
-      await nextRotation(background, 'lattice');
+      const first = initial.background === 'theme' ? 'miqat_quiet' : 'lattice';
+      await nextRotation(initial.background === 'theme' ? 0.957 : 0);
       await page.waitForTimeout(1100);
       assert.equal(await sheet(), theme, 'a draft and its stylesheet stay unchanged when the deadline passes in Settings');
       assert.equal((await stored()).theme, initial.theme);
       await goHome();
       await page.waitForFunction(previous => document.querySelector('#theme-style').getAttribute('href') !== previous, theme);
-      assert.equal(await pattern(), 'lattice');
+      assert.equal(await pattern(), first, 'the random draw excludes the artwork displayed by the saved background');
       for (const target of appearance.proceduralBackgrounds.map(id => id === 'solid' ? 'plain' : id)) {
-        if (target !== 'lattice') {
-          await nextRotation(await pattern(), target);
+        const previous = await pattern();
+        if (target !== previous) {
+          const candidates = modes.filter(id => id !== previous);
+          await nextRotation((candidates.indexOf(target) + 0.5) / candidates.length);
           await page.waitForFunction(id => document.querySelector('#stage').getAttribute('data-pattern') === id, target);
         }
         const paint = await page.locator('.home').evaluate(el => getComputedStyle(el).backgroundImage);
@@ -339,7 +350,8 @@ const server = http.createServer((req, res) => {
       });
       for (const lang of ['ar', 'en']) for (const uiScale of [80, 100, 150]) {
         await page.clock.setFixedTime(new Date(2026, 11, 4, 0));
-        await page.evaluate(({lang,uiScale}) => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs({lang,uiScale,theme:'ember',background:'plain'}),input:'HDMI_1'})), {lang,uiScale});
+        const lighting = uiScale === 80 ? 0 : uiScale === 100 ? 100 : -1;
+        await page.evaluate(prefs => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs(prefs),input:'HDMI_1'})), {lang,uiScale,lighting,theme:'ember',background:'plain'});
         await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
         await page.locator('[data-action=home]').click();
         assert.equal(await home.evaluate(el => getComputedStyle(el).backgroundImage), 'none', 'a saved plain background stays solid even when its preset now has dunes');
@@ -383,7 +395,12 @@ const server = http.createServer((req, res) => {
             await page.clock.setFixedTime(new Date(2026, 11, 4, 12));
             await page.waitForFunction(mark => document.querySelector('.home').getAttribute('data-daylight-minute') !== mark,
               String(Math.floor(+new Date(2026, 11, 4, 0) / 60000)));
-            assert.ok((await artwork(home)).glow > art.glow, 'Daylight becomes brighter at noon on the TV clock');
+            const noon = await artwork(home);
+            if (lighting === -1) assert.ok(noon.glow > art.glow, 'Daylight becomes brighter at noon on the TV clock');
+            else {
+              assert.equal(art.glow, lighting / 100 * 0.15 * 0.45, 'the midnight scene uses the saved Ambient light');
+              assert.equal(noon.glow, lighting / 100 * 0.45, 'the minute refresh keeps the saved Ambient light');
+            }
             assert.equal((await saved()).background, 'daylight', 'clock updates do not write preferences');
           }
           if (id !== 'night_sky') await customize();
@@ -405,7 +422,7 @@ const server = http.createServer((req, res) => {
     }
     for (const lang of ['ar', 'en']) for (const uiScale of scales) {
       const prefs = {lang, uiScale};
-      if (appearanceControlsOnly) prefs.background = lang === 'ar' ? 'theme' : 'halo';
+      if (appearanceControlsOnly || uiScale === 100) prefs.background = lang === 'ar' ? 'theme' : 'halo';
       await page.evaluate(prefs => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs(prefs),input:'HDMI_1'})), prefs);
       await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
       await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
@@ -519,6 +536,7 @@ const server = http.createServer((req, res) => {
         const preview=el.getBoundingClientRect(), rows=document.querySelector('.settings-rows').getBoundingClientRect();
         return preview.left>=rows.left-1 && preview.right<=rows.right+1;
       }), 'appearance preview stays within the content column');
+      if (uiScale === 100) await checkAppearanceControls(lang);
     }
     await page.evaluate(original => original===null ? localStorage.removeItem('fixture') : localStorage.setItem('fixture', original), beforeSpacing);
     await page.reload(); await inputRestored();

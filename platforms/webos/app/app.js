@@ -362,7 +362,7 @@
     if (D.patterns.indexOf(mode) >= 0) { return 'url("patterns/' + theme + '-' + mode + '.svg")'; }
     var art = window.MiqatBackgroundArt, palette = D.palettes[theme];
     var svg = mode === 'lattice' ? art.latticeSvg(D.backgroundTile, palette) :
-      art.sceneSvg(mode, palette, D.presetLighting[theme], now.getHours() + now.getMinutes() / 60);
+      art.sceneSvg(mode, palette, A.lighting(prefs, theme), now.getHours() + now.getMinutes() / 60);
     return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
   }
   function backgroundAttributes(theme, mode, now, complete) {
@@ -379,7 +379,8 @@
     result.background = draft.background;
     return result;
   }
-  function ambientLighting(p, theme) {
+  function ambientLighting(p, theme, mode) {
+    if (mode !== 'lattice' && D.proceduralBackgrounds.indexOf(mode) >= 0) { return null; }
     var delta = A.lighting(p, theme) - D.presetLighting[theme];
     return {color: delta < 0 ? '#000000' : D.palettes[theme]['gold-400'], opacity: Math.abs(delta) / 350};
   }
@@ -598,10 +599,10 @@
     function rect(rx, ry, rw, rh, fill, stroke, prayerCell) {
       return '<rect x="' + rx + '" y="' + ry + '" width="' + rw + '" height="' + rh + '" rx="' + (prayerCell ? surface.prayerRadius : surface.radius === null ? 14 : surface.radius) + '" fill="' + (fill === c['lapis-800'] ? surface.fill : fill) + '"' + (stroke ? ' stroke="' + (surface.stroke ? surface.edge : stroke) + '" stroke-width="' + (surface.stroke || 3) + '"' : '') + '/>';
     }
-    var light = ambientLighting(p, p.theme);
-    var svg = '<rect width="1920" height="1080" fill="' + light.color + '" fill-opacity="' + light.opacity + '"/>';
+    var mode = backgroundMode(p.theme, p.background), light = ambientLighting(p, p.theme, mode);
+    var svg = light ? '<rect width="1920" height="1080" fill="' + light.color + '" fill-opacity="' + light.opacity + '"/>' : '';
     // Old WebKit clips later controls when the preview SVG uses an image or pattern paint server.
-    var background = backgroundAttributes(p.theme, backgroundMode(p.theme, p.background), new Date(), true);
+    var background = backgroundAttributes(p.theme, mode, new Date(), true);
     if (mihrab) {
       svg += '<path transform="translate(' + archX + ' 124) scale(' + archWidth / D.homeMihrab.width + ' 1)" d="' + D.mihrab.outer + '" fill="' + surface.archFill + '" fill-opacity="' + (p.mihrabOpacity / 100) + '" stroke="' + surface.archEdge + '" stroke-width="' + surface.archStroke + '"/>' +
         '<text x="' + (archX + archWidth / 2) + '" y="570" text-anchor="middle" font-size="76" fill="' + c['gold-400'] + '">' + escape(s('nextPrayer')) + '</text>';
@@ -671,9 +672,9 @@
         html = '<section class="bar ' + prefs.dockPosition + '" aria-label="' + escape(inputName() + ' · ' + city[prefs.lang]) + '"><div class="dock-prayers" data-prayers>' + prayers(now) + '</div>' + dockActions() + '</section>';
       } else if (view === 'home') {
         var backgroundStyle = D.proceduralBackgrounds.indexOf(background) >= 0 ? backgroundAttributes(look.theme, background, now, true) : '';
-        var light = ambientLighting(prefs, look.theme);
-        html = '<section class="page home"' + backgroundStyle + '><div class="home-ambient" aria-hidden="true" style="background-color:' + light.color +
-          ';opacity:' + light.opacity + '"></div>' +
+        var light = ambientLighting(prefs, look.theme, background);
+        html = '<section class="page home"' + backgroundStyle + '>' + (light ? '<div class="home-ambient" aria-hidden="true" style="background-color:' + light.color +
+          ';opacity:' + light.opacity + '"></div>' : '') +
           '<div class="arch"><svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
           '<path class="outer" style="fill:' + D.surfaces[look.theme].archFill + ';fill-opacity:' + prefs.mihrabOpacity / 100 + '" d="' + D.mihrab.outer + '"/>' +
           '<path class="inner" d="' + D.mihrab.inner + '"/></svg>' +
