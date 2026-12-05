@@ -10,6 +10,10 @@ module.exports = function checkCompanionSettings(adapter, core) {
   assert.equal(baseline['appearance.background'], 'miqat_signature');
   assert.equal(baseline['prayer.zone'], 'system');
   assert.equal(baseline['appearance.mihrab-opacity'], '85');
+  assert.equal(baseline['appearance.favourites'], 'two_rows');
+  const classic = adapter.patch(state, baseline, {'appearance.favourites':'classic'}).prefs;
+  assert.equal(classic.favouriteRows, 'classic');
+  assert.deepEqual(classic.favourites, state.prefs.favourites);
   assert.equal(adapter.patch(state, baseline, {'appearance.mihrab-opacity':'70'}).prefs.mihrabOpacity,70);
   const unchanged = JSON.stringify(state);
   for (const spec of editable) {

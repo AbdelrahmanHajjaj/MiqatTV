@@ -29,6 +29,19 @@ module.exports = function checkPreferences(core) {
   const city = core.prefs(baseline), method = core.prefs(baseline);
   city.city = 'london'; method.method = 'KARACHI';
   assert.deepEqual(Array.from(core.mergePrefs(method, baseline, city).conflicts), ['method'], 'city dependencies share a conflict group');
+  assert.equal(baseline.favouriteRows, 'two_rows');
+  assert.equal(baseline.favourites.length, 6, 'existing shortcuts remain the default for legacy preferences');
+  const added = core.prefs(baseline), reordered = core.prefs(baseline), classic = core.prefs(baseline);
+  added.favourites.push('com.webos.app.discovery');
+  reordered.favourites.reverse();
+  classic.favouriteRows = 'classic';
+  const differentEdits = core.mergePrefs(classic, baseline, added);
+  assert.equal(differentEdits.prefs.favouriteRows, 'classic');
+  assert.deepEqual(Array.from(differentEdits.prefs.favourites), Array.from(added.favourites));
+  assert.deepEqual(Array.from(core.mergePrefs(reordered, baseline, added).conflicts), ['favourites']);
+  for (const favourites of [null, [], [...baseline.favourites, baseline.favourites[0]], [...baseline.favourites, 'unknown']]) {
+    assert.throws(() => core.prefs({favourites}), /Invalid/);
+  }
   for (const bad of [null, [], {}, {...baseline, extra: true}]) {
     assert.throws(() => core.mergePrefs(current, bad, edit), /baseline/);
     assert.throws(() => core.mergePrefs(current, baseline, bad), /baseline/);

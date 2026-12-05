@@ -7,7 +7,7 @@ const validateUi = require('./ui-validator');
 function documentFixture() {
   const nodes = new Map();
   const scrollBox = {scrollTop: 0};
-  const button = {focus() {}};
+  const button = {focus() {}, setAttribute() {}};
   function node() {
     const attributes = new Map();
     return {
@@ -18,6 +18,8 @@ function documentFixture() {
       removeAttribute: key => attributes.delete(key),
       querySelector(selector) {
         if (selector === '.settings-rows' && this.innerHTML.includes('settings-rows')) return scrollBox;
+        const action = /^\[data-action=([a-z-]+)\]$/.exec(selector)?.[1];
+        if (action && this.innerHTML.includes('data-action="' + action + '"')) return button;
         return selector === 'button' && this.innerHTML.includes('<button') ? button : null;
       },
       querySelectorAll: () => [],
@@ -37,18 +39,17 @@ function documentFixture() {
   };
 }
 
-function renderedBindings(html) {
+function renderedButtons(html) {
   const read = (tag, key) => new RegExp('(?:^|\\s)' + key + '="([^"]*)"').exec(tag)?.[1]
     .replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&amp;', '&');
-  const bindings = [];
+  const buttons = [];
   for (const [, tag] of html.matchAll(/<button\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g)) {
     const id = read(tag, 'data-ui');
-    if (!id) continue;
     const values = read(tag, 'data-ui-values');
-    bindings.push({id, kind: read(tag, 'data-ui-kind'), action: read(tag, 'data-action'), value: read(tag, 'data-value'),
+    buttons.push({id, kind: read(tag, 'data-ui-kind'), action: read(tag, 'data-action'), value: read(tag, 'data-value'),
       values: values === undefined ? undefined : JSON.parse(values)});
   }
-  return bindings;
+  return buttons;
 }
 
 function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.js'), 'utf8'), language = 'ar') {
@@ -64,11 +65,12 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
   const screens = [];
   context.module = {exports: {}};
   vm.runInContext(source, context, {filename: path.join(appDir, 'app.js')});
-  context.module.exports(context, documentFixture(), (name, html, triggerId) => {
-    const bindings = renderedBindings(html);
+  context.module.exports(context, documentFixture(), (name, html, triggerId, triggerValue) => {
+    const buttons = renderedButtons(html), bindings = buttons.filter(button => button.id);
     screens.push({name, bindings});
     if (!triggerId) return;
-    const trigger = bindings.find(binding => binding.id === triggerId);
+    const trigger = triggerValue === undefined ? bindings.find(binding => binding.id === triggerId) :
+      buttons.find(button => button.action === triggerId && button.value === triggerValue);
     if (!trigger || !trigger.action) throw new Error('Missing LG UI navigation trigger: ' + triggerId);
     return trigger;
   }, language);

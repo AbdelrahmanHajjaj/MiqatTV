@@ -12,6 +12,7 @@ var fields = {
   'display.language': 'lang', 'display.digits': 'digits', 'display.clock': 'clock', 'display.size': 'uiScale',
   'display.quick-labels': 'quickLabels', 'display.bar-position': 'dockPosition', 'display.bar-timeout': 'dockAutoHide',
   'appearance.countdown': 'homeLayout', 'appearance.position': 'archSide', 'appearance.prayers': 'prayerMode',
+  'appearance.favourites': 'favouriteRows',
   'appearance.mihrab-opacity': 'mihrabOpacity', 'appearance.theme': 'theme', 'appearance.compact-position': 'homeBar'
 };
 var prayers = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];

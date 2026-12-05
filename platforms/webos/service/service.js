@@ -223,7 +223,7 @@ register('startupTick', function (message) {
 });
 register('report', function (message) {
   var p = message.payload;
-  if (['input', 'bar', 'home', 'settings', 'inputs', 'picker', 'prayer-day', 'online-prayer', 'pairing', 'radio', 'apps', 'clock', 'error', 'hidden'].indexOf(p.view) < 0 ||
+  if (['input', 'bar', 'home', 'settings', 'inputs', 'picker', 'prayer-day', 'online-prayer', 'pairing', 'radio', 'apps', 'favourites', 'clock', 'error', 'hidden'].indexOf(p.view) < 0 ||
       typeof p.instance !== 'string' || !/^[0-9-]{1,40}$/.test(p.instance) ||
       (p.input !== null && !core.input(p.input))) { throw new Error('Invalid app status'); }
   var state = read();

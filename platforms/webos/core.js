@@ -5,14 +5,16 @@
   'use strict';
   var rules = portable.tv.miqat.core.PrayerRules;
   var reminders = portable.tv.miqat.core.ReminderRules;
-  var appearanceKeys = ['preset', 'theme', 'background', 'mihrabOpacity', 'homeLayout', 'archSide', 'homeBar', 'prayerMode'];
+  var appearanceKeys = ['preset', 'theme', 'background', 'mihrabOpacity', 'homeLayout', 'archSide', 'homeBar', 'prayerMode', 'favouriteRows'];
+  var favouriteRules = portable.tv.miqat.core.FavouriteRules;
+  var appIds = data.apps.map(function (item) { return item.id; });
   var inputIds = ['DTV', 'ATV', 'HDMI_1', 'HDMI_2', 'HDMI_3', 'HDMI_4', 'AV_1', 'AV_2', 'COMP_1'];
   var defaults = {lang: 'ar', city: 'cairo', method: null, hanafi: false, utcOffset: null,
     automatic: false, adhan: true, remind: 15, remindVoice: false, announce: true, callClose: 0,
     voice: 'almalki', fajrVoice: 'chebae_fajr', volume: 60, bells: [true, false, true, true, true, true],
     offsets: [0, 0, 0, 0, 0, 0], hijriOffset: 0, digits: 'auto', clock: '12', uiScale: portable.tv.miqat.core.UiScale.DEFAULT_PERCENT,
     dockPosition: 'top', dockAutoHide: 20, preset: null, theme: 'mihrab', mihrabOpacity: portable.tv.miqat.core.UiContract.MIHRAB_OPACITY_DEFAULT, background: data.defaultBackground,
-    homeLayout: 'mihrab', archSide: 'auto', homeBar: 'top', prayerMode: 'all', quickLabels: false,
+    homeLayout: 'mihrab', archSide: 'auto', homeBar: 'top', prayerMode: 'all', favouriteRows: 'two_rows', favourites: appIds.slice(0, 6), quickLabels: false,
     station: 'cairo', radioResume: true, bootToInput: false, bootInput: 'DTV'};
   var methods = {EGYPTIAN: 'Egyptian', UMM_AL_QURA: 'UmmAlQura', MUSLIM_WORLD_LEAGUE: 'MuslimWorldLeague',
     KARACHI: 'Karachi', DUBAI: 'Dubai', KUWAIT: 'Kuwait', QATAR: 'Qatar', NORTH_AMERICA: 'NorthAmerica',
@@ -55,6 +57,8 @@
     invalid(result.preset !== null && data.themes.indexOf(result.preset) < 0);
     invalid(['mihrab', 'compact', 'hidden'].indexOf(result.homeLayout) < 0 || ['auto', 'left', 'right'].indexOf(result.archSide) < 0 ||
       ['top', 'bottom'].indexOf(result.homeBar) < 0 || ['all', 'current', 'next', 'both', 'none'].indexOf(result.prayerMode) < 0);
+    invalid(portable.tv.miqat.core.UiContract.choices('appearance.favourites').indexOf(result.favouriteRows) < 0 ||
+      !Array.isArray(result.favourites) || !favouriteRules.valid(result.favourites, appIds));
     return result;
   }
   function mergePrefs(current, expected, proposed) {
@@ -67,7 +71,7 @@
     current = prefs(current); expected = prefs(expected); proposed = prefs(proposed);
     var ids = [], groups = [], actual = [], baseline = [], changes = [], edits = [];
     keys.forEach(function (key) {
-      var indices = Array.isArray(current[key]) ? current[key].map(function (_, i) { return i; }) : [null];
+      var indices = Array.isArray(current[key]) && key !== 'favourites' ? current[key].map(function (_, i) { return i; }) : [null];
       indices.forEach(function (index) {
         var id = key + (index === null ? '' : '.' + index);
         var a = index === null ? current[key] : current[key][index];

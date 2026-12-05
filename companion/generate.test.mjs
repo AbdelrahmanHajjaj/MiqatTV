@@ -57,6 +57,11 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.equal(item('lg','adhan.quiet-input').route,'tv-step');
   assert.equal(data.commands.includes('adhan.quiet-input'),false);
   assert.equal(item('lg','appearance.theme').options.some(x=>x.value==='custom'),false);
+  assert.equal(item('lg','appearance.favourites').available,true);
+  assert.equal(item('android','favourites.add').available,true);
+  for (const control of data.profiles.lg.filter(control => control.section === 'favourites')) {
+    assert.equal(control.available,false,control.id + ' belongs to the TV app menu');
+  }
   for (const profile of ['android', 'lg']) {
     for (const id of ['appearance.presets', 'appearance.advanced', 'appearance.apply']) {
       assert.equal(item(profile, id).available, false);

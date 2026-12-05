@@ -211,11 +211,93 @@ const server = http.createServer((req, res) => {
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
     const smoke = process.argv.includes('--smoke');
-    const scales = smoke ? [110] : [110,80,90,100,120,130,140,150];
+    const favouritesOnly = process.argv.includes('--favourites');
+    const scales = favouritesOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
+    async function holdFavourite(tile) {
+      await tile.focus();
+      await page.keyboard.down('Enter');
+      try { await page.locator('.favourites-page').waitFor(); }
+      finally { await page.keyboard.up('Enter'); }
+    }
+    async function checkFavourites(lang) {
+      const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('fixture')));
+      const current = async () => (await stored()).prefs.favourites;
+      const focused = () => page.locator(':focus').getAttribute('data-action');
+      const tile = id => page.locator('.app-grid button[data-value=' + JSON.stringify(id) + ']');
+      const menu = action => page.locator('.favourites-options [data-ui="favourites.' + action + '"]');
+      const end = lang === 'ar' ? 'ArrowLeft' : 'ArrowRight', start = lang === 'ar' ? 'ArrowRight' : 'ArrowLeft';
+      const layout = page.locator('[data-ui="appearance.favourites"]');
+      const homeTiles = page.locator('.home-apps .app-tile');
+      const onHome = () => homeTiles.evaluateAll(items => items.map(item => item.dataset.value));
+      const visibleRows = () => homeTiles.evaluateAll(items => new Set(items.map(item => item.offsetTop)).size);
+      const initial = await current();
+      await page.locator('.settings-nav [data-value=appearance]').click();
+      assert.deepEqual(JSON.parse(await layout.getAttribute('data-ui-values')), ['two_rows', 'classic']);
+      await layout.focus(); await page.keyboard.press(end);
+      assert.equal((await stored()).prefs.favouriteRows, 'classic');
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'appearance.favourites');
+      await page.locator('[data-action=settings-back]').click();
+      assert.deepEqual(await onHome(), initial.slice(0, 4));
+      assert.equal(await visibleRows(), 1);
+      await homeTiles.first().focus(); await page.keyboard.press(end);
+      assert.equal(await page.locator(':focus').getAttribute('data-value'), initial[1], 'one logical end step in either language');
+      await page.locator('.home-links [data-action=apps]').click();
+      const candidate = await page.locator('.app-grid .app-tile:not(.favourite)').first().getAttribute('data-value');
+      await holdFavourite(tile(initial[1]));
+      assert.equal(await focused(), 'favourites.remove');
+      assert.equal(await menu('remove').textContent(), lang === 'ar' ? 'إزالة من المفضلة' : 'Remove from favourites');
+      assert.equal((await stored()).launchedApp, undefined, 'holding OK does not launch the app');
+      await fits('.favourites-options button');
+      await menu('remove').focus(); await page.keyboard.press('ArrowUp');
+      assert.equal(await focused(), 'favourites.remove', 'menu focus stops at the first action');
+      await page.keyboard.press('ArrowDown'); await page.keyboard.press(end);
+      assert.equal(await focused(), 'favourites.move-earlier', 'menu focus stays in its column');
+      await page.keyboard.press('Enter');
+      assert.deepEqual(await current(), [initial[1], initial[0], ...initial.slice(2)]);
+      assert.equal(await page.locator(':focus').getAttribute('data-value'), initial[1]);
+      await holdFavourite(tile(initial[1])); await menu('move-later').click();
+      assert.deepEqual(await current(), initial);
+      await holdFavourite(tile(candidate)); await menu('cancel').click();
+      assert.deepEqual(await current(), initial);
+      assert.equal(await page.locator(':focus').getAttribute('data-value'), candidate);
+      await holdFavourite(tile(candidate)); await menu('add').click();
+      assert.deepEqual(await current(), [...initial, candidate]);
+      await holdFavourite(tile(candidate)); await menu('remove').click();
+      assert.deepEqual(await current(), initial);
+      await holdFavourite(tile(candidate)); await menu('replace').click();
+      assert.equal(await focused(), 'favourites-slot');
+      await page.keyboard.press('ArrowDown'); await page.keyboard.press('Escape');
+      assert.equal(await focused(), 'favourites.replace');
+      assert.deepEqual(await current(), initial, 'Back cancels the replacement without saving');
+      await page.keyboard.press('Enter');
+      await fits('.favourites-options [data-action=favourites-slot], .favourites-options [data-ui="favourites.cancel"]');
+      await page.locator('[data-action=favourites-slot]').first().focus();
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await page.locator(':focus').getAttribute('data-value'), '1');
+      await page.keyboard.press('Enter');
+      const changed = [initial[0], candidate, ...initial.slice(2)];
+      assert.deepEqual(await current(), changed);
+      assert.equal(await page.locator(':focus').getAttribute('data-value'), candidate);
+      await page.keyboard.press('Escape');
+      await page.locator('.home-quick [data-action=settings]').click();
+      await page.locator('.settings-nav [data-value=appearance]').click();
+      await layout.focus(); await page.keyboard.press(start);
+      assert.equal((await stored()).prefs.favouriteRows, 'two_rows');
+      await page.locator('[data-action=settings-back]').click();
+      assert.deepEqual(await onHome(), changed);
+      assert.equal(await visibleRows(), 2);
+      await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
+      await page.locator('[data-action=home]').click();
+      assert.deepEqual(await onHome(), changed, 'saved order and both rows survive reload');
+      await page.locator('.home-links [data-action=apps]').click();
+      await tile(candidate).focus(); await page.keyboard.press('Enter');
+      assert.equal((await stored()).launchedApp, candidate, 'short OK still launches the selected app');
+    }
     for (const lang of ['ar', 'en']) for (const uiScale of scales) {
       await page.evaluate(({lang,uiScale}) => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs({lang,uiScale}),input:'HDMI_1'})), {lang,uiScale});
       await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
       await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
+      if (favouritesOnly) { await checkFavourites(lang); continue; }
       await page.locator('[data-action=section][data-value=prayer]').focus();
       await page.keyboard.press('ArrowDown');
       assert.equal(await page.locator('.settings-nav .selected').getAttribute('data-value'),'reminders','Down previews the focused sidebar section without OK');
@@ -313,6 +395,11 @@ const server = http.createServer((req, res) => {
     }
     await page.evaluate(original => original===null ? localStorage.removeItem('fixture') : localStorage.setItem('fixture', original), beforeSpacing);
     await page.reload(); await inputRestored();
+    if (favouritesOnly) {
+      assert.deepEqual(errors, []);
+      console.log('PASS: Arabic and English favourites at 80%, 100% and 150%, including Home rows, add, remove, move, replace, cancel and launch.');
+      return;
+    }
     console.log('PASS: Settings spacing, About version/QR/return focus and appearance bounds in both languages.');
     if(smoke) {
       assert.deepEqual(errors, []);
@@ -745,6 +832,21 @@ const server = http.createServer((req, res) => {
       seen.add(await quietInput.getAttribute('data-ui'));
       await page.keyboard.press('Escape');
       await inputRestored();
+      await page.locator('[data-action=section][data-value=device]').click();
+      await page.locator('[data-ui="device.apps"]').click();
+      for (const tile of [page.locator('.app-grid .favourite').nth(1), page.locator('.app-grid .app-tile:not(.favourite)').first()]) {
+        await holdFavourite(tile);
+        const bindings = await page.locator('.favourites-options button').evaluateAll(items =>
+          items.map(item => ({id: item.dataset.ui, kind: item.dataset.uiKind})));
+        assert.equal(new Set(bindings.map(binding => binding.id)).size, bindings.length);
+        for (const binding of bindings) {
+          assert.equal(binding.kind, 'action');
+          seen.add(binding.id);
+        }
+        await page.keyboard.press('Escape');
+      }
+      await page.keyboard.press('Escape');
+      await page.locator('.home-quick [data-action=settings]').click();
       await page.evaluate(({bound, gaps}) => window['tv.miqat:core'].tv.miqat.core.UiContract.validateCoverage(bound, gaps),
         {bound: [...seen], gaps: uiGaps.map(gap => gap.id)});
       await page.evaluate(({offered, gaps}) => {

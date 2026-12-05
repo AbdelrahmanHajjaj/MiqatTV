@@ -38,11 +38,6 @@ var hidden = [
     "reason": "The in-app prayer bar works; no Android-style global overlay or edge tab."
   },
   {
-    "id": "appearance.favourites",
-    "state": "unimplemented",
-    "reason": "Home uses fixed shortcuts; configurable favourite rows are not ported."
-  },
-  {
     "id": "appearance.lighting",
     "state": "unimplemented",
     "reason": "Ambient lighting is not ported."
@@ -86,36 +81,6 @@ var hidden = [
     "id": "device.repair",
     "state": "os-unsupported",
     "reason": "Android accessibility recovery has no equivalent webOS service permission."
-  },
-  {
-    "id": "favourites.add",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
-  },
-  {
-    "id": "favourites.remove",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
-  },
-  {
-    "id": "favourites.move-earlier",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
-  },
-  {
-    "id": "favourites.move-later",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
-  },
-  {
-    "id": "favourites.replace",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
-  },
-  {
-    "id": "favourites.cancel",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
   },
   {
     "id": "apps.uninstall",

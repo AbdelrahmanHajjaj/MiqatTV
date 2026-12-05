@@ -49,7 +49,6 @@ must account for every other ID; this report alone does not prove implementation
 | `radio.screen-off` | os-unsupported | No supported production panel-off integration on the tested old LG. |
 | `display.hide-system-apps` | os-unsupported | Uses an allowlisted shortcut snapshot; live installed/system-app classification is unavailable on the tested firmware. |
 | `display.bar-mode` | os-unsupported | The in-app prayer bar works; no Android-style global overlay or edge tab. |
-| `appearance.favourites` | unimplemented | Home uses fixed shortcuts; configurable favourite rows are not ported. |
 | `appearance.lighting` | unimplemented | Ambient lighting is not ported. |
 | `appearance.cycle` | unimplemented | Automatic appearance cycling is not ported. |
 | `appearance.focus-lighting` | unimplemented | App-derived focus lighting is not ported. |
@@ -59,12 +58,6 @@ must account for every other ID; this report alone does not prove implementation
 | `device.screensaver` | os-unsupported | No supported app-controlled system screensaver selection on the tested old LG. |
 | `device.remote` | os-unsupported | No supported global remote-key interception while this app is closed. |
 | `device.repair` | os-unsupported | Android accessibility recovery has no equivalent webOS service permission. |
-| `favourites.add` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.remove` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.move-earlier` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.move-later` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.replace` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.cancel` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
 | `apps.uninstall` | unimplemented | No native app-uninstall action is implemented in this shell. |
 
 ### Choice values

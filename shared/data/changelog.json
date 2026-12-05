@@ -8,7 +8,9 @@
     {"en": "Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.",
      "ar": "يعرض تلفاز أندرويد «سجل التغييرات» و«شكر وتقدير» في نافذة منبثقة بسمة ميقات يمرّرها جهاز التحكم وتتبع حجم الواجهة، ومنها سجل التغييرات بعد التحديث."},
     {"en": "iPhone About adds Changelog and Credits pages.",
-     "ar": "تضيف صفحة «عن ميقات» على الآيفون صفحتي «سجل التغييرات» و«شكر وتقدير»."}
+     "ar": "تضيف صفحة «عن ميقات» على الآيفون صفحتي «سجل التغييرات» و«شكر وتقدير»."},
+    {"en": "On LG webOS, hold OK in All apps to arrange your favourites. In Appearance, choose one or two rows of favourites on Home.",
+     "ar": "على تلفاز LG، اضغط مطولًا على OK في «كل التطبيقات» لترتيب المفضلة. ويمكنك اختيار صف واحد أو صفّين للمفضلة في الشاشة الرئيسية من إعدادات المظهر."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},
