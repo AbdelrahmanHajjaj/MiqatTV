@@ -123,7 +123,6 @@ must account for every other ID; this report alone does not prove implementation
 | `device.exit-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
 | `adhan.quiet-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
 | `device.remote` | unimplemented | Global TV remote key mappings belong to the television. The standalone phone does not intercept TV keys. |
-| `device.health` | unimplemented | The phone does not run the TV accessibility or LG service. Phone alert status and permissions have their own controls. |
 | `device.repair` | unimplemented | The phone does not run the TV accessibility or LG service. Phone alert status and permissions have their own controls. |
 | `device.startup` | unimplemented | Phone prayer scheduling has a separate OS lifecycle with no TV startup switch. |
 | `tests.prayer` | unimplemented | Phone tests use the configured phone alert. They offer no independent test-prayer picker. |

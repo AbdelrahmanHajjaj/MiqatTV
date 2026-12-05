@@ -61,7 +61,7 @@ protocol SharedPhoneUiContract {
     static func bindDeviceApps() -> HiddenPhoneUiBinding<PhoneActionBinding>
     static func bindDeviceScreensaver() -> HiddenPhoneUiBinding<PhoneActionBinding>
     static func bindDeviceRemote() -> HiddenPhoneUiBinding<PhoneActionBinding>
-    static func bindDeviceHealth() -> HiddenPhoneUiBinding<PhoneActionBinding>
+    static func bindDeviceHealth() -> PhoneActionBinding
     static func bindDeviceRepair() -> HiddenPhoneUiBinding<PhoneToggleBinding>
     static func bindDeviceAbout() -> PhoneActionBinding
     static func bindAboutCheckUpdates() -> HiddenPhoneUiBinding<PhoneActionBinding>
@@ -257,10 +257,6 @@ extension SharedPhoneUiContract {
         HiddenPhoneUiBinding(id: "device.remote", state: "unimplemented",
                              reason: "Global TV remote key mappings belong to the television. The standalone phone does not intercept TV keys.")
     }
-    static func bindDeviceHealth() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "device.health", state: "unimplemented",
-                             reason: "The phone does not run the TV accessibility or LG service. Phone alert status and permissions have their own controls.")
-    }
     static func bindDeviceRepair() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
         HiddenPhoneUiBinding(id: "device.repair", state: "unimplemented",
                              reason: "The phone does not run the TV accessibility or LG service. Phone alert status and permissions have their own controls.")
@@ -435,6 +431,7 @@ enum SharedPhoneUiDefinition {
         choices: ["miqat_signature", "plain", "dusk_peaks", "golden_coast", "moon_lake", "aurora_sky", "tea_hills", "monsoon", "miqat_quiet"])
     static let appearanceApply = PhoneUiDefinition(id: "appearance.apply", label: "applyAppearance")
     static let appearanceReduceMotion = PhoneUiDefinition(id: "appearance.reduce-motion", label: "reduceMotion")
+    static let deviceHealth = PhoneUiDefinition(id: "device.health", label: "serviceHealth")
     static let deviceAbout = PhoneUiDefinition(id: "device.about", label: "aboutMiqat")
     static let aboutChangelog = PhoneUiDefinition(id: "about.changelog", label: "aboutChangelog")
     static let aboutCredits = PhoneUiDefinition(id: "about.credits", label: "aboutCredits")

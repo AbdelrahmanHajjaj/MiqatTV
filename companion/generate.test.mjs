@@ -22,6 +22,14 @@ test('native icons reuse canonical geometry, preserve filled dots and reject act
   assert.match(vectorIcon(icons.more),/fillColor="#FFFFFFFF"/);
   assert.throws(()=>vectorIcon('<script/>'));
 });
+test('both phones place Device health in Support while paired-TV repair stays separate', () => {
+  for (const platform of ['android', 'ios']) {
+    const {contract} = generatePhone(platform);
+    assert.equal(contract.actions.find(({id}) => id === 'device.health')?.section, 'support');
+    assert.equal(contract.actions.some(({id}) => id === 'device.repair'), false);
+  }
+  assert.deepEqual(data.text.phone_device_health, {en: 'Device health', ar: 'حالة الجهاز'});
+});
 test('remote commands reference canonical action controls only',()=>{
   const canonical=JSON.parse(readFileSync(new URL('../shared/data/ui-contract.json',import.meta.url)));
   assert.equal(data.commands.length,7);assert.equal(new Set(data.commands).size,data.commands.length);
