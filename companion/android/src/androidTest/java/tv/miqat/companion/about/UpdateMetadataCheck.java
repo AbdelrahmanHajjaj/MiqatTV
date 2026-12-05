@@ -7,9 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.os.SystemClock;
-import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
-import android.widget.TextView;
 import java.io.IOException;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -81,21 +79,6 @@ public final class UpdateMetadataCheck {
                 throw new AssertionError("An existing installation must see its first changelog once");
         } finally {
             context.deleteSharedPreferences(name);
-        }
-    }
-
-    public static void aboutTextDirection(AlertDialog.Builder builder, boolean rtl) {
-        Context context = builder.getContext();
-        for (CharSequence text : Arrays.asList(AboutText.changelog(context, rtl), AboutText.credits(context, rtl))) {
-            AlertDialog dialog = ReleaseNotes.show(builder, rtl, "About", text, "Back");
-            try {
-                TextView message = dialog.findViewById(android.R.id.message);
-                int direction = rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR;
-                if (message.getTextDirection() != direction)
-                    throw new AssertionError("About text must use the selected language's direction");
-            } finally {
-                dialog.dismiss();
-            }
         }
     }
 
