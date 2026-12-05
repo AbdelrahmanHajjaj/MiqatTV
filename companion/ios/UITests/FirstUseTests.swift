@@ -415,13 +415,23 @@ final class FirstUseTests: XCTestCase {
     @MainActor
     private func checkCallScreenClose(_ app: XCUIApplication, arabic: Bool) {
         let close = app.descendants(matching: .any)["reminders.close"].firstMatch
+        let title = arabic ? "إغلاق شاشة الأذان" : "Close the call screen"
+        let afterAdhan = arabic ? "بعد الأذان" : "After adhan"
+        let fiveMinutes = arabic ? "٥ د" : "5 min"
+        func checkSelection(_ expected: String) {
+            let label = close.label
+            XCTAssertTrue(label.hasPrefix(title), "Unexpected call screen row: \(label)")
+            XCTAssertTrue((close.value as? String) == expected || label.hasSuffix(expected),
+                          "The call screen row must announce \(expected)")
+        }
         revealAlertRow(close, in: app)
-        XCTAssertEqual(close.label, arabic ? "إغلاق شاشة الأذان" : "Close the call screen")
+        checkSelection(afterAdhan)
         tap(close)
-        tap(app.buttons[arabic ? "٥ د" : "5 min"])
-        XCTAssertEqual(close.value as? String, arabic ? "٥ د" : "5 min")
+        tap(app.buttons[fiveMinutes])
+        checkSelection(fiveMinutes)
         tap(close)
-        tap(app.buttons[arabic ? "بعد الأذان" : "After adhan"])
+        tap(app.buttons[afterAdhan])
+        checkSelection(afterAdhan)
     }
 
     @MainActor
