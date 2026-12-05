@@ -1155,7 +1155,7 @@
       mediaTimer = setTimeout(function () {
         if (restoreSerial !== audioSerial || media) { return; }
         if (radioBeforeCall && prefs.radioResume) { radioBeforeCall = false; startRadio(keepView); }
-        else { radioBeforeCall = false; play(input); }
+        else { radioBeforeCall = false; if (input || !keepView) { play(input); } }
       }, 450);
     });
   }
@@ -1522,7 +1522,7 @@
     activate('favourites-menu', candidate.value);
     var replace = captureUiScreen('favourites/candidate', screen.innerHTML, 'favourites.replace');
     activate(replace.action, replace.value);
-    captureUiScreen('favourites/replacement', screen.innerHTML);
+    captureUiScreen('favourites/replacement', screen.innerHTML, 'favourites-slot', '0');
     activate('favourites.cancel');
     activate('favourites.cancel');
     startAlert({mode: 'adhan', prayer: 0, test: true, prayerTime: new Date()});
