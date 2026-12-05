@@ -121,7 +121,8 @@ final class TvSyncUi {
             String city = location.startsWith("detected:") ? location.substring(9) : location;
             if (phone.locationReady && !city.equals("custom") && !city.equals("detected"))
                 phoneValues.put("prayer.location", city);
-            for (String id : new String[] {"prayer.method", "prayer.asr", "reminders.voice",
+            phoneValues.put("prayer.method", phone.effectiveMethod.name());
+            for (String id : new String[] {"prayer.asr", "reminders.voice",
                     "reminders.volume", "appearance.theme",
                     "display.clock", "display.digits", "display.size"}) phoneValues.put(id, phone.value(id));
             phoneValues.put("appearance.background", phone.data.background(

@@ -531,7 +531,7 @@ struct TVDetails: View {
     private func syncPhone() {
         guard editable, action == nil, scenePhase == .active, !syncGroups.isEmpty else { return }
         var phone: [String: String] = [
-            "prayer.method": preferences.method, "prayer.asr": preferences.hanafi ? "hanafi" : "shafi",
+            "prayer.method": preferences.effectiveMethod, "prayer.asr": preferences.hanafi ? "hanafi" : "shafi",
             "prayer.hijri": String(preferences.hijriOffset), "reminders.adhan": String(preferences.alertsEnabled),
             "reminders.voice": preferences.adhan.selection.voice, "reminders.volume": String(preferences.adhan.selection.level),
             "reminders.fajr-voice": preferences.adhan.forPrayer(0, settings: preferences.prayerAlerts[0]).voice,

@@ -14,6 +14,7 @@ import java.util.Date;
 import java.util.List;
 
 import tv.miqat.core.PrayerRules;
+import tv.miqat.core.QiblaRules;
 import tv.miqat.core.UiContract;
 import tv.miqat.ui.AndroidUiBinding.Widget;
 
@@ -211,9 +212,7 @@ public class PrayerDayActivity extends Screen {
 
     /** The picker: a dimmed screen with the tip, the value and a preview dial. Keys are handled in dispatchKeyEvent. */
     private void openPicker() {
-        int f = facing();
-        int turn = UiContract.INSTANCE.maximum("prayer.facing") + 1;
-        pickerFacing = f < 0 ? UiContract.INSTANCE.minimum("prayer.facing") : Math.floorMod(f, turn);
+        pickerFacing = QiblaRules.INSTANCE.initialFacing(facing());
         pickerPressed = false;
         picker = new FrameLayout(this);
         picker.setBackgroundColor(Palette.SCRIM_MENU);
@@ -272,8 +271,8 @@ public class PrayerDayActivity extends Screen {
     }
 
     private void renderPicker() {
-        double relative = ((day.qibla - pickerFacing) % 360 + 360) % 360;
-        pickerDial.setNorth((360 - pickerFacing) % 360);
+        double relative = QiblaRules.INSTANCE.relativeBearing(day.qibla, pickerFacing);
+        pickerDial.setNorth(QiblaRules.INSTANCE.relativeBearing(0, pickerFacing));
         pickerDial.setBearing(relative);
         pickerValue.setText(t.bearingLabel(pickerFacing));
         pickerWhere.setText(t.qiblaRelative(relative));
@@ -348,8 +347,8 @@ public class PrayerDayActivity extends Screen {
             qiblaHint.setText(t.qiblaHint());
         } else {
             // The top of the dial is the TV, so the needle points the way to turn from the sofa.
-            double relative = ((day.qibla - facing) % 360 + 360) % 360;
-            dial.setNorth((360 - facing) % 360);
+            double relative = QiblaRules.INSTANCE.relativeBearing(day.qibla, facing);
+            dial.setNorth(QiblaRules.INSTANCE.relativeBearing(0, facing));
             dial.setBearing(relative);
             northLabel.setText(t.tvMarker());
             direction.setText(t.qiblaRelative(relative));
@@ -425,12 +424,12 @@ public class PrayerDayActivity extends Screen {
             return true;
         }
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
-            int v = pickerFacing;
-            if (k == KeyEvent.KEYCODE_DPAD_RIGHT) v += UiContract.INSTANCE.numberStep("prayer.facing");
-            else if (k == KeyEvent.KEYCODE_DPAD_LEFT) v -= UiContract.INSTANCE.numberStep("prayer.facing");
-            else if (k == KeyEvent.KEYCODE_DPAD_UP) v = (v / 45 + 1) * 45;
-            else if (k == KeyEvent.KEYCODE_DPAD_DOWN) v = ((v + 44) / 45 - 1) * 45;
-            pickerFacing = Math.floorMod(v, UiContract.INSTANCE.maximum("prayer.facing") + 1);
+            int direction = k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_DPAD_UP ? 1
+                    : k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_DOWN ? -1 : 0;
+            if (direction != 0) {
+                boolean snapToOctant = k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN;
+                pickerFacing = QiblaRules.INSTANCE.adjustFacing(pickerFacing, direction, snapToOctant);
+            }
             renderPicker();
         }
         return true;

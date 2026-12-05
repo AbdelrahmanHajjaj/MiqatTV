@@ -1,5 +1,6 @@
 package tv.miqat.home;
 
+import android.content.Context;
 import com.batoulapps.adhan.Coordinates;
 import com.batoulapps.adhan.Madhab;
 import com.batoulapps.adhan.data.DateComponents;
@@ -16,6 +17,7 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.Timer;
 import java.util.TimerTask;
+import java.util.TimeZone;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONObject;
 import tv.miqat.core.PrayerComparison;
@@ -30,13 +32,21 @@ class OnlinePrayer {
     final PrayerMethod method;
     final Madhab school;
     final LocalDate date;
+    final TimeZone displayZone;
     private final int[] offsets;
     private volatile HttpsURLConnection connection;
     private volatile boolean cancelled;
 
-    OnlinePrayer(Prefs.City city, PrayerMethod method, Madhab school, int[] offsets, LocalDate date) {
+    static OnlinePrayer current(Context context, Date now) {
+        TimeZone zone = Prefs.zone(context);
+        return new OnlinePrayer(Prefs.city(context), Prefs.method(context), Prefs.madhab(context), Prefs.prayerOffsets(context),
+            PrayerDay.civilDate(now, zone), zone);
+    }
+
+    OnlinePrayer(Prefs.City city, PrayerMethod method, Madhab school, int[] offsets, LocalDate date, TimeZone displayZone) {
         PrayerRules.INSTANCE.validateOffsets(offsets);
         this.city = city; this.method = method; this.school = school; this.date = date; this.offsets = offsets.clone();
+        this.displayZone = displayZone;
     }
 
     String day() { return date.format(DAY); }

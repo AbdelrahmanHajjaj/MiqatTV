@@ -33,8 +33,8 @@ assert.throws(() => validateUi(contract, mapBindings(binding => binding.id === '
 assert.throws(() => validateUi(contract, mapBindings(binding => binding.id === 'appearance.position' ?
   {...binding, values: binding.values.filter(value => value !== 'top')} : binding)),
   /Missing UI choice: appearance\.position=top/);
-assert.throws(() => validateUi(contract, [...screens, {name: 'undeclared', bindings: [{id: 'about.check-updates', kind: 'action'}]}]),
-  /Duplicate UI control: about\.check-updates/);
+assert.throws(() => validateUi(contract, [...screens, {name: 'undeclared', bindings: [{id: 'apps.uninstall', kind: 'action'}]}]),
+  /Duplicate UI control: apps\.uninstall/);
 function validateApp(source, language = 'ar') {
   assert.notEqual(source, appSource);
   const app = readUiBindings(appDir, source, language);
@@ -52,6 +52,10 @@ assert.throws(() => validateApp(appSource.replace("row('device.about', 'about',"
   /Missing UI control: about\./);
 assert.throws(() => validateApp(appSource.replace("if (action === 'offsets')", "if (action === 'unreachable-offsets')")),
   /Missing UI control: offsets\./);
+assert.throws(() => validateApp(appSource.replace("favouriteMenu.replacing = true; render('favourites-slot'); return;", 'return;')),
+  /Missing LG UI navigation trigger: favourites-slot/);
+assert.throws(() => validateApp(appSource.replace("show('room-bearing', 'room-confirm'); return;", 'return;')),
+  /Missing LG UI navigation trigger: room-confirm/);
 assert.throws(() => validateApp(appSource.replace('list.slice(start, start + 6).map(function (item)',
   "list.slice(start, start + 6).filter(function (item) { return item.value !== 'MUSLIM_WORLD_LEAGUE'; }).map(function (item)")),
   /Missing UI choice: prayer\.method=MUSLIM_WORLD_LEAGUE/);
@@ -79,6 +83,10 @@ for (const [property, source, width, height] of [
 }
 assert.deepEqual(fs.readFileSync(path.join(out, 'service/trust/usertrust-rsa.pem')),
   fs.readFileSync(path.join(__dirname, 'service/trust/usertrust-rsa.pem')), 'package the exact verified public HTTPS root');
+for (const file of ['trust/isrg-root-x1.pem', 'licenses/update-ca.txt']) {
+  assert.deepEqual(fs.readFileSync(path.join(out, 'service', file)),
+    fs.readFileSync(path.join(__dirname, 'service', file)), 'package the exact LG update trust file ' + file);
+}
 assert.deepEqual(fs.readFileSync(path.join(out,'service/companion-lan.json')),fs.readFileSync(path.join(__dirname,'../../companion/protocol/lan.json')));
 assert.deepEqual(fs.readFileSync(path.join(out,'service/licenses/node-forge.txt')),fs.readFileSync(path.join(__dirname,'node_modules/node-forge/LICENSE')));
 assert.deepEqual(fs.readFileSync(path.join(out,'app/qrcode.js')),fs.readFileSync(require.resolve('qrcode-generator')));

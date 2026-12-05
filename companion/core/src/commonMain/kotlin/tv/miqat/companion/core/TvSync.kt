@@ -37,14 +37,18 @@ object TvSync {
         val changes = linkedMapOf<String, String>()
         val writing = linkedSetOf<String>()
         val unavailable = linkedSetOf<String>()
+        fun supportedPhoneValue(id: String): String? {
+            val value = phone[id] ?: return null
+            val background = id == "appearance.background"
+            val options = if (background) choices[id].orEmpty() else choices[id]
+            val wireValue = if (background && value == "plain" && "solid" in options.orEmpty()) "solid" else value
+            return wireValue.takeIf { id in current && options?.contains(it) != false }
+        }
         for (category in categories.filter { it in selected }) {
             for (id in fields[category].orEmpty()) {
-                val background = id == "appearance.background"
-                val options = if (background) choices[id].orEmpty() else choices[id]
-                val resolved = phone[id]
-                val value = if (background && resolved == "plain" && "solid" in options.orEmpty()) "solid" else resolved
                 if (id in uploads) continue
-                if (value == null || id !in current || options?.contains(value) == false) {
+                val value = supportedPhoneValue(id)
+                if (value == null) {
                     unavailable += category
                 } else if (current[id] != value || id in customSlots) {
                     changes[id] = value
@@ -52,11 +56,18 @@ object TvSync {
                 }
             }
         }
-        // Setting a TV city normally applies its defaults. Keep the two calculation values
-        // explicitly when only the location is being synced, including on older TVs.
         if ("prayer.location" in changes) {
+            // Setting a TV city normally applies its defaults, including on older TVs.
             for (id in listOf("prayer.method", "prayer.asr")) {
                 current[id]?.let { value -> changes.getOrPut(id) { value } }
+            }
+            val matchingCalculation = "calculation" in selected && fields.getValue("calculation").all { id ->
+                id !in uploads && supportedPhoneValue(id)?.let { it == current[id] } == true
+            }
+            if (matchingCalculation) {
+                // A v1 Location-only sync echoes Method and Asr but omits Hijri.
+                changes["prayer.hijri"] = current.getValue("prayer.hijri")
+                writing += "calculation"
             }
         }
         return Result(changes, writing, unavailable)

@@ -58,15 +58,17 @@ const profiles = [
 for (const [, gaps, choices] of profiles) {
   validateUiGaps(gaps, controls);
   validateUiChoiceGaps(choices, controls, gaps);
-  for (const change of [g => { g.values = []; }, g => { g.values = ['unknown']; }, g => { g.values.push(g.values[0]); }]) {
-    const modified = structuredClone(choices); change(modified[0]);
-    assert.throws(() => validateUiChoiceGaps(modified, controls, gaps), /Invalid UI choice gap/);
-  }
   for (const change of [g => { g.id = 'unknown.control'; }, g => { g.reason = ''; }, g => { g.state = 'supported'; }]) {
     const modified = structuredClone(gaps); change(modified[0]);
     assert.throws(() => validateUiGaps(modified, controls), /Invalid UI gap/);
   }
   assert.throws(() => validateUiGaps([...gaps, gaps[0]], controls), /Invalid UI gap/);
+}
+const choiceGap = {id: 'display.digits', state: 'unimplemented', values: ['auto'], reason: 'Missing automatic mode.'};
+validateUiChoiceGaps([choiceGap], controls, []);
+for (const change of [g => { g.values = []; }, g => { g.values = ['unknown']; }, g => { g.values.push(g.values[0]); }]) {
+  const modified = structuredClone(choiceGap); change(modified);
+  assert.throws(() => validateUiChoiceGaps([modified], controls, []), /Invalid UI choice gap/);
 }
 profiles.push(['Phone', phone.shared.filter(binding => binding.state), phone.choiceGaps]);
 profiles.push(['Android phone', phone.androidGaps], ['iPhone', phone.iosGaps]);

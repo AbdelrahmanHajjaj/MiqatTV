@@ -5,6 +5,24 @@ module.exports = function checkPreferences(core) {
   assert.equal(retired.voice, 'almalki');
   assert.equal(retired.fajrVoice, 'chebae_fajr');
   assert.equal(retired.volume, 25, 'retired voice migration preserves other settings');
+  const automaticDisplay = core.prefs({lang:'system',clock:'system',utcOffset:0});
+  const afternoon = new Date('2026-11-10T16:30:00Z');
+  assert.equal(core.clock(afternoon, automaticDisplay), '4:30 م');
+  assert.equal(core.clock(afternoon, automaticDisplay, {language:'en',clock:'24'}), '16:30');
+  assert.equal(core.clock(afternoon, core.prefs({lang:'en',clock:'12',utcOffset:0}), {language:'ar',clock:'24'}), '4:30 PM');
+  const unrelated = core.prefs(automaticDisplay); unrelated.volume = 30;
+  assert.equal(core.mergePrefs(automaticDisplay, automaticDisplay, unrelated).prefs.lang, 'system');
+  assert.equal(core.mergePrefs(automaticDisplay, automaticDisplay, unrelated).prefs.clock, 'system');
+  assert.equal(retired.lighting, -1);
+  assert.equal(core.lighting(retired), 35);
+  assert.equal(retired.appearanceCycle, 0);
+  assert.equal(retired.focusLighting, false);
+  assert.equal(retired.reduceMotion, false);
+  assert.equal(core.lighting(core.prefs({lighting:0, theme:'aurora'})), 0);
+  for (const bad of [{lighting:-2}, {lighting:101}, {lighting:'0'}, {appearanceCycle:1},
+    {appearanceCycle:'15'}, {focusLighting:1}, {reduceMotion:null}]) {
+    assert.throws(() => core.prefs(bad), /Invalid/);
+  }
   for (const background of ['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky', 'plain', 'arches', 'miqat_signature']) {
     assert.equal(core.prefs({background}).background, background);
   }
@@ -33,6 +51,19 @@ module.exports = function checkPreferences(core) {
   const city = core.prefs(baseline), method = core.prefs(baseline);
   city.city = 'london'; method.method = 'KARACHI';
   assert.deepEqual(Array.from(core.mergePrefs(method, baseline, city).conflicts), ['method'], 'city dependencies share a conflict group');
+  assert.equal(baseline.favouriteRows, 'two_rows');
+  assert.equal(baseline.favourites.length, 6, 'existing shortcuts remain the default for legacy preferences');
+  const added = core.prefs(baseline), reordered = core.prefs(baseline), classic = core.prefs(baseline);
+  added.favourites.push('com.webos.app.discovery');
+  reordered.favourites.reverse();
+  classic.favouriteRows = 'classic';
+  const differentEdits = core.mergePrefs(classic, baseline, added);
+  assert.equal(differentEdits.prefs.favouriteRows, 'classic');
+  assert.deepEqual(Array.from(differentEdits.prefs.favourites), Array.from(added.favourites));
+  assert.deepEqual(Array.from(core.mergePrefs(reordered, baseline, added).conflicts), ['favourites']);
+  for (const favourites of [null, [], [...baseline.favourites, baseline.favourites[0]], [...baseline.favourites, 'unknown']]) {
+    assert.throws(() => core.prefs({favourites}), /Invalid/);
+  }
   for (const bad of [null, [], {}, {...baseline, extra: true}]) {
     assert.throws(() => core.mergePrefs(current, bad, edit), /baseline/);
     assert.throws(() => core.mergePrefs(current, baseline, bad), /baseline/);
