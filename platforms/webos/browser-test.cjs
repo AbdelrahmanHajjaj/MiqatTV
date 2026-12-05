@@ -35,6 +35,7 @@ const server = http.createServer((req, res) => {
       // Mock the TV boundary and decoder events; the physical LG validates actual picture/sound.
       window.mediaCalls = [];
       window.volumeCalls = [];
+      window.hiddenReports = [];
       window.onlineCalls = [];
       window.closeCount = 0; window.close = () => { window.closeCount++; };
       window.companionCalls=[]; window.companionState={supported:true,starting:false,failure:'',phones:[],open:false,pending:null,approved:false,ownsPairing:false,qr:null};
@@ -95,6 +96,7 @@ const server = http.createServer((req, res) => {
           if (method === 'setStartup') state.startup = {enabled: p.enabled};
           if (method === 'selectInput') state.input = p.id;
           if (method === 'media') state.media = p;
+          if (method === 'report' && document.hidden) window.hiddenReports.push(p.view);
           if (method === 'launchApp') state.launchedApp = p.id;
           localStorage.setItem('fixture', JSON.stringify(state));
           const reply = {returnValue: true, state, prefs: state.prefs, enabled: state.startup && state.startup.enabled,
@@ -139,6 +141,11 @@ const server = http.createServer((req, res) => {
             };
             if (window.deferVolume && p.action === 'prepare') { (window.volumeReplies ||= []).push(finish); }
             else setTimeout(finish, 5);
+            return;
+          }
+          if (method === 'savePrefs' && window.deferSave) {
+            delete window.deferSave;
+            window.finishSave = () => this.onservicecallback(JSON.stringify(reply));
             return;
           }
           if (method === 'takeAlert') { reply.alert = state.pendingAlert; if (state.expiredAlert) { reply.returnValue = false; } }
@@ -211,6 +218,56 @@ const server = http.createServer((req, res) => {
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
     const smoke = process.argv.includes('--smoke');
+    const dismissAlert = page.locator('#overlay [data-action=dismiss-alert]');
+    const screen = page.locator('#screen');
+    async function scheduledAlert(mode) {
+      await page.evaluate(mode => {
+        const state = JSON.parse(localStorage.getItem('fixture'));
+        state.pendingAlert = {id: 'editor-alert:' + mode + ':' + Date.now(), mode, prayer: 0};
+        localStorage.setItem('fixture', JSON.stringify(state));
+        document.dispatchEvent(new CustomEvent('webOSRelaunch', {detail: {alertId: state.pendingAlert.id}}));
+      }, mode);
+      await dismissAlert.waitFor();
+      assert.equal(await dismissAlert.evaluate(el => el === document.activeElement), true);
+      await page.evaluate(() => {
+        const state = JSON.parse(localStorage.getItem('fixture'));
+        delete state.pendingAlert;
+        localStorage.setItem('fixture', JSON.stringify(state));
+      });
+    }
+    async function hideDuringAlert() {
+      const hiddenReports = await page.evaluate(() => {
+        window.hiddenReports.length = 0;
+        Object.defineProperty(document, 'hidden', {configurable: true, value: true});
+        document.dispatchEvent(new Event('visibilitychange'));
+        delete document.hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+        return window.hiddenReports;
+      });
+      assert.deepEqual(hiddenReports, ['hidden'], 'the suspended editor does not report foreground while hidden');
+      await dismissAlert.waitFor({state: 'detached'});
+    }
+    async function dismissDuringSave(dismissWith) {
+      await page.evaluate(() => { window.deferSave = true; });
+      await originalPress('Enter');
+      await page.waitForFunction(() => typeof window.finishSave === 'function');
+      await scheduledAlert('banner');
+      assert.equal(await screen.getAttribute('aria-busy'), 'true');
+      if (dismissWith === 'pointer') await originalClick.call(dismissAlert);
+      else await originalPress(dismissWith);
+      await dismissAlert.waitFor({state: 'detached', timeout: 2000});
+      assert.equal(await screen.getAttribute('aria-busy'), 'true', 'alert dismissal leaves the save pending');
+      const editor = page.locator('#screen .page');
+      const focus = await editor.locator(':focus').getAttribute('data-action');
+      await originalPress('Escape');
+      assert.equal(await editor.locator(':focus').getAttribute('data-action'), focus, 'Back still waits for the editor save');
+      await page.evaluate(() => {
+        const finish = window.finishSave;
+        delete window.finishSave;
+        finish();
+      });
+      await page.waitForFunction(() => document.querySelector('#screen').getAttribute('aria-busy') === 'false');
+    }
     const favouritesOnly = process.argv.includes('--favourites');
     const scales = favouritesOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
     async function holdFavourite(tile) {
@@ -219,7 +276,7 @@ const server = http.createServer((req, res) => {
       try { await page.locator('.favourites-page').waitFor(); }
       finally { await page.keyboard.up('Enter'); }
     }
-    async function checkFavourites(lang) {
+    async function checkFavourites(lang, uiScale) {
       const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('fixture')));
       const current = async () => (await stored()).prefs.favourites;
       const focused = () => page.locator(':focus').getAttribute('data-action');
@@ -274,7 +331,12 @@ const server = http.createServer((req, res) => {
       await page.locator('[data-action=favourites-slot]').first().focus();
       await page.keyboard.press('ArrowDown');
       assert.equal(await page.locator(':focus').getAttribute('data-value'), '1');
-      await page.keyboard.press('Enter');
+      await scheduledAlert('card');
+      await hideDuringAlert();
+      assert.equal(await focused(), 'favourites-slot');
+      assert.equal(await page.locator(':focus').getAttribute('data-value'), '1');
+      assert.deepEqual(await current(), initial, 'backgrounding keeps the replacement unsaved');
+      await dismissDuringSave(uiScale === 100 ? 'pointer' : lang === 'ar' ? 'Escape' : 'Enter');
       const changed = [initial[0], candidate, ...initial.slice(2)];
       assert.deepEqual(await current(), changed);
       assert.equal(await page.locator(':focus').getAttribute('data-value'), candidate);
@@ -297,7 +359,7 @@ const server = http.createServer((req, res) => {
       await page.evaluate(({lang,uiScale}) => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs({lang,uiScale}),input:'HDMI_1'})), {lang,uiScale});
       await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
       await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
-      if (favouritesOnly) { await checkFavourites(lang); continue; }
+      if (favouritesOnly) { await checkFavourites(lang, uiScale); continue; }
       await page.locator('[data-action=section][data-value=prayer]').focus();
       await page.keyboard.press('ArrowDown');
       assert.equal(await page.locator('.settings-nav .selected').getAttribute('data-value'),'reminders','Down previews the focused sidebar section without OK');

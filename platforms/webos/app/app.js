@@ -168,7 +168,11 @@
     try { bridge.call('luna://tv.miqat.webos.service/' + method, JSON.stringify(data)); }
     catch (error) { console.warn('Service call failed', error && error.message); finish({returnValue: false, errorText: error && error.message}); }
   }
-  function report(name) { companionUiState(); request('report', {view: name || view, instance: instance, input: input ? input.id : null, error: lastError}); }
+  function report(name) {
+    if (!name && (document.hidden || document.webkitHidden)) { return; }
+    companionUiState();
+    request('report', {view: name || view, instance: instance, input: input ? input.id : null, error: lastError});
+  }
   function tvEditing() { return !!(busy || appearanceDraft || view === 'picker' || view === 'favourites' || media || overlay.firstChild || settingsConflict); }
   function companionUiState() {
     if (!companionSession || !companionBridge || companion.supported !== true) { return; }
@@ -1288,6 +1292,18 @@
     });
   }
   function activate(action, value) {
+    if (overlay.firstChild) {
+      if (action === 'dismiss-alert') { if (media && media.kind !== 'radio') { stopAudio('stopped', true); } else { finishOverlay(); } return; }
+      if (action === 'quiet-input' && video.firstChild) {
+        if (!video.muted) {
+          video.muted = true;
+          if (video.muted) { overlay.querySelector('.call-input-sound').textContent = s('adhanHideInput'); return; }
+        }
+        hideAdhanInput();
+        return;
+      }
+      return;
+    }
     if (busy) { return; }
     armDock();
     if (view === 'apps' && action === 'favourites-menu' && A.app(value)) {
@@ -1337,15 +1353,6 @@
       var layout = A.prefs(prefs);
       ['homeLayout', 'archSide', 'homeBar', 'prayerMode', 'favouriteRows'].forEach(function (key) { layout[key] = A.defaults[key]; });
       savePrefs(layout, 'reset-layout'); return;
-    }
-    if (action === 'dismiss-alert') { if (media && media.kind !== 'radio') { stopAudio('stopped', true); } else { finishOverlay(); } return; }
-    if (action === 'quiet-input' && video.firstChild) {
-      if (!video.muted) {
-        video.muted = true;
-        if (video.muted) { overlay.querySelector('.call-input-sound').textContent = s('adhanHideInput'); return; }
-      }
-      hideAdhanInput();
-      return;
     }
     if (action === 'preview-voice') {
       if (!A.voice(value)) { return; }
@@ -1503,7 +1510,7 @@
     return;
   }
   document.getElementById('stage').addEventListener('click', function (event) {
-    if (busy) { return; }
+    if (overlay.firstChild ? !overlay.contains(event.target) : busy) { return; }
     var stepTarget = event.target;
     while (stepTarget && stepTarget !== document.getElementById('stage')) {
       var card = stepTarget.getAttribute && stepTarget.getAttribute('data-card');
@@ -1618,7 +1625,7 @@
     var key = event.keyCode;
     if ([13, 27, 37, 38, 39, 40, 461, 413].indexOf(key) < 0) { return; }
     event.preventDefault();
-    if (busy) { return; }
+    if (busy && !overlay.firstChild) { return; }
     if (key !== 13 && pressedApp) { cancelAppHold(); }
     armDock();
     if (key === 413) { if (media) { radioBeforeCall = false; stopAudio('stopped', true); } return; }
@@ -1696,12 +1703,13 @@
       stopCompanion();
       if (view === 'pairing') { render(); }
       cancelOnline();
-      var savedDestination = returnContext && returnContext.focus;
-      if (!savedDestination) { returnContext = null; }
+      var restoreEditor = returnContext && !returnContext.external &&
+        (returnContext.focus || returnContext.view === 'favourites');
+      if (!restoreEditor) { returnContext = null; }
       radioBeforeCall = false;
       if (media) { stopAudio('stopped', false); }
       dismissOverlay();
-      if (savedDestination) { restoreContext(); }
+      if (restoreEditor) { restoreContext(); }
       releaseVideo(); report('hidden');
     } else {
       if (input && !media && (inputStarted || view === 'input' || view === 'bar')) { play(input); }
