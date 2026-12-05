@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- About on Android phone and Android TV has a Credits page listing the libraries, fonts, artwork, recordings and voice Miqat uses.
 - Android TV radio bars adjust to each station's volume as soon as you switch, instead of carrying over the last station's range.
 - Android TV spoken prayer reminders stay silent when Android refuses them the audio, for example during a call.
 - Android TV radio no longer plays when Android refuses it the audio, for example during a call.

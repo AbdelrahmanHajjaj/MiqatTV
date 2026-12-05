@@ -44,6 +44,7 @@ must account for every other ID; this report alone does not prove implementation
 | --- | --- | --- |
 | `about.check-updates` | unimplemented | LG updates are checked and installed through Miqat Phone TV setup. |
 | `about.changelog` | unimplemented | The local changelog is bundled with the Android updater. |
+| `about.credits` | unimplemented | The LG About page has no credits viewer. |
 | `prayer.facing` | unimplemented | Qibla shows true north; manual screen-facing calibration is not ported. |
 | `reminders.pause-media` | os-unsupported | Retail webOS provides no supported playback command for another app or an HDMI source. |
 | `radio.playback` | unimplemented | Uses separate Play/Stop actions instead of a station-row toggle. |
@@ -173,4 +174,5 @@ must account for every other ID; this report alone does not prove implementation
 | --- | --- | --- |
 | `about.check-updates` | os-unsupported | The iPhone app is updated through its Apple distribution channel. |
 | `about.changelog` | unimplemented | The iPhone About page has no bundled changelog viewer. |
+| `about.credits` | unimplemented | The iPhone About page has no credits viewer. |
 | `reminders.pause-media` | os-unsupported | iOS audio sessions can interrupt other audio, while playback commands belong to the app playing the media. |

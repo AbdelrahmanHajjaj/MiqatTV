@@ -10,6 +10,11 @@
     "reason": "The local changelog is bundled with the Android updater."
   },
   {
+    "id": "about.credits",
+    "state": "unimplemented",
+    "reason": "The LG About page has no credits viewer."
+  },
+  {
     "id": "prayer.facing",
     "state": "unimplemented",
     "reason": "Qibla shows true north; manual screen-facing calibration is not ported."

@@ -69,6 +69,7 @@ internal object UiCatalog {
         UiControl("device.about", "device", "action", "aboutMiqat", "action", "", "button", "", emptyArray()),
         UiControl("about.check-updates", "device", "action", "aboutCheckUpdates", "action", "", "button", "", emptyArray()),
         UiControl("about.changelog", "device", "action", "aboutChangelog", "action", "", "button", "", emptyArray()),
+        UiControl("about.credits", "device", "action", "aboutCredits", "action", "", "button", "", emptyArray()),
         UiControl("device.startup", "device", "toggle", "startupLauncher", "immediate", "", "toggle", "", emptyArray()),
         UiControl("device.startup-show-input", "device", "toggle", "startupShowInput", "immediate", "", "toggle", "", emptyArray()),
         UiControl("device.startup-input", "device", "choice", "startupInput", "immediate", "", "list", "", arrayOf("DTV", "ATV", "HDMI_1", "HDMI_2", "HDMI_3", "HDMI_4", "AV_1", "AV_2", "COMP_1")),
