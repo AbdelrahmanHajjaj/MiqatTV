@@ -227,6 +227,7 @@ const server = http.createServer((req, res) => {
         localStorage.setItem('fixture', JSON.stringify(state));
         document.dispatchEvent(new CustomEvent('webOSRelaunch', {detail: {alertId: state.pendingAlert.id}}));
       }, mode);
+      await page.locator('#overlay.' + mode + '-overlay').waitFor();
       await dismissAlert.waitFor();
       assert.equal(await dismissAlert.evaluate(el => el === document.activeElement), true);
       await page.evaluate(() => {
@@ -234,6 +235,24 @@ const server = http.createServer((req, res) => {
         delete state.pendingAlert;
         localStorage.setItem('fixture', JSON.stringify(state));
       });
+    }
+    async function finishAdhanAfterBanner() {
+      await page.evaluate(() => { window.mediaCalls.length = 0; });
+      await scheduledAlert('adhan');
+      await page.waitForFunction(() => window.mediaCalls.some(call => call.tag === 'AUDIO' && call.op === 'play'));
+      const audio = await page.locator('audio').elementHandle();
+      const volume = await page.evaluate(() => window.volumeCalls.findLast(call => call.action === 'prepare').id);
+      await scheduledAlert('banner');
+      await dismissAlert.waitFor({state:'detached'});
+      assert.equal(await audio.evaluate(el => el.isConnected && el.hasAttribute('src')), true, 'Banner timing out keeps the same Adhan playing');
+      const releases = id => page.evaluate(id => window.volumeCalls.filter(call => call.action === 'release' && call.id === id).length, id);
+      assert.equal(await releases(volume), 0, 'Banner timing out leaves the Adhan volume owned');
+      await audio.dispatchEvent('ended');
+      await page.waitForFunction(id => window.volumeCalls.some(call => call.action === 'release' && call.id === id), volume);
+      await page.waitForTimeout(600);
+      assert.equal(await page.locator('audio').count(), 0);
+      assert.equal(await releases(volume), 1, 'Adhan cleanup releases its volume once');
+      await audio.dispose();
     }
     async function hideDuringAlert() {
       const hiddenReports = await page.evaluate(() => {
@@ -375,6 +394,12 @@ const server = http.createServer((req, res) => {
         assert.equal(await page.locator(':focus').getAttribute('data-value'), '1');
         assert.deepEqual(await current(), initial);
         assert.equal(await page.locator('#input-video source').count(), 0);
+        await finishAdhanAfterBanner();
+        assert.equal(await page.locator('#screen > .favourites-page').count(), 1, 'Adhan ending after the banner timeout keeps the replacement editor open');
+        assert.equal(await focused(), 'favourites-slot');
+        assert.equal(await page.locator(':focus').getAttribute('data-value'), '1');
+        assert.deepEqual(await current(), initial);
+        assert.equal(await page.locator('#input-video source').count(), 0);
       }
     }
     for (const lang of ['ar', 'en']) for (const uiScale of scales) {
@@ -482,7 +507,7 @@ const server = http.createServer((req, res) => {
     await page.reload(); await inputRestored();
     if (favouritesOnly) {
       assert.deepEqual(errors, []);
-      console.log('PASS: Arabic and English favourites at 80%, 100% and 150%, including alert return without a current input.');
+      console.log('PASS: Arabic and English favourites at 80%, 100% and 150%, including overlapping alerts and late Adhan end without a current input.');
       return;
     }
     console.log('PASS: Settings spacing, About version/QR/return focus and appearance bounds in both languages.');
