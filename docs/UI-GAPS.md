@@ -149,7 +149,6 @@ must account for every other ID; this report alone does not prove implementation
 | `appearance.cycle` | unimplemented | Phone appearance supports saved selections and has no automatic appearance cycle. |
 | `appearance.focus-lighting` | unimplemented | The phone prayer page does not host TV app tiles with directional focus lighting. |
 | `appearance.reset` | unimplemented | Phone settings have no appearance-only reset action. |
-| `appearance.home` | unimplemented | The phone prayer page is available through its navigation, with no separate Home shortcut in Appearance. |
 
 ### Choice values
 

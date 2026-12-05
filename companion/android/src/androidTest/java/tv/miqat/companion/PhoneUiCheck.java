@@ -314,6 +314,11 @@ final class PhoneUiCheck {
             String id=control.optString("id");
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing appearance control "+id);
         }
+        android.widget.Button home = a.body.findViewWithTag("phone.appearance.home");
+        check(home != null && a.t("home").contentEquals(home.getText()), "Localized Appearance Home action");
+        home.performClick();
+        check(a.page.equals("prayers") && a.section.isEmpty(), "Appearance Home opens the phone Prayer tab");
+        a.phoneUi.open("appearance");
         for(String prayer:new String[]{"fajr","dhuhr","asr","maghrib","isha"}) {
             a.phoneUi.open(prayer);String prefix="phone.call."+prayer+".";
             check(a.body.findViewWithTag(prefix+"enabled.edit") instanceof Switch,"Missing prayer enable switch "+prayer);

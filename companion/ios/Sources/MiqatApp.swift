@@ -16,6 +16,7 @@ struct MiqatApp: App {
     @StateObject private var radio = QuranRadio()
     @StateObject private var tvs = PairedTVs()
     @State private var tab = "prayer"
+    @State private var prayerNavigation = 0
     @State private var setup = false
     @State private var showAdhan = false
     @State private var playingAdhan: String?
@@ -31,6 +32,7 @@ struct MiqatApp: App {
                 NavigationStack {
                     PrayerHome(preferences: settings, schedule: schedule, resumeSetup: { setup = true })
                 }
+                .id(prayerNavigation)
                 .tabItem { Label(store.preferences.text("phone_home"), systemImage: "sun.horizon") }
                 .tag("prayer")
                 NavigationStack { YourTVs(preferences: store.preferences) }
@@ -41,6 +43,9 @@ struct MiqatApp: App {
                                   startSetup: {
                                       tab = "prayer"
                                       setup = true
+                                  }, openHome: {
+                                      prayerNavigation += 1
+                                      tab = "prayer"
                                   })
                 }
                 .tabItem { Label(store.preferences.text("settings"), systemImage: "gearshape") }
@@ -482,10 +487,10 @@ struct PhoneSetup: View {
     var body: some View {
         Group {
             if preferences.setupLocationContinued == true {
-                PhoneAppearanceEditor(preferences: $preferences, schedule: schedule) {
+                PhoneAppearanceEditor(preferences: $preferences, schedule: schedule, finish: {
                     preferences.setupFinished = true
                     if preferences.setupFinished { dismiss() }
-                }
+                })
             } else if preferences.setupStarted {
                 LocationSettings(preferences: $preferences, schedule: schedule, setup: true)
                     .safeAreaInset(edge: .bottom) {
