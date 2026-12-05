@@ -1060,6 +1060,10 @@
     "ar": "التوقيت",
     "en": "Time zone"
   },
+  "systemTimeZone": {
+    "ar": "توقيت التلفاز",
+    "en": "TV time zone"
+  },
   "scheduledAlerts": {
     "ar": "التنبيهات المجدولة",
     "en": "Scheduled alerts"
@@ -1075,6 +1079,10 @@
   "dockAutoHide": {
     "ar": "إخفاء الشريط تلقائيًا",
     "en": "Hide prayer bar after"
+  },
+  "dockAutoHideChoices": {
+    "ar": ["يدويًا", "10 ث", "20 ث", "30 ث"],
+    "en": ["Manual", "10 sec", "20 sec", "30 sec"]
   },
   "clockScreen": {
     "ar": "شاشة الساعة",

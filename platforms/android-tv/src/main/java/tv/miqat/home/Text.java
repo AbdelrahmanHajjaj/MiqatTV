@@ -4,6 +4,8 @@ package tv.miqat.home;
 import com.batoulapps.adhan.CalculationParameters;
 import com.batoulapps.adhan.Madhab;
 
+import tv.miqat.core.QiblaRules;
+
 /** Native formatter; plain bilingual entries come from shared/data/strings.json. */
 final class Text {
     final boolean ar;
@@ -274,7 +276,7 @@ final class Text {
     String octant(double bearing) {
         String[] names = ar ? new String[] {"شمال", "شمال شرق", "شرق", "جنوب شرق", "جنوب", "جنوب غرب", "غرب", "شمال غرب"}
                             : new String[] {"North", "North-east", "East", "South-east", "South", "South-west", "West", "North-west"};
-        return names[sector(bearing)];
+        return names[QiblaRules.INSTANCE.bearingOctant(bearing)];
     }
 
     /**
@@ -285,7 +287,7 @@ final class Text {
         String[] where = ar
             ? new String[] {"أمامك", "أمامك إلى اليمين", "على يمينك", "خلفك إلى اليمين", "خلفك", "خلفك إلى اليسار", "على يسارك", "أمامك إلى اليسار"}
             : new String[] {"ahead of you", "ahead, to your right", "to your right", "behind, to your right", "behind you", "behind, to your left", "to your left", "ahead, to your left"};
-        return (ar ? "القبلة " : "Qibla is ") + where[sector(clockwise)];
+        return (ar ? "القبلة " : "Qibla is ") + where[QiblaRules.INSTANCE.bearingOctant(clockwise)];
     }
 
     /** "North-west · 320°". */
@@ -297,10 +299,6 @@ final class Text {
     String roomTitle() { return ar ? "اتجاه الغرفة" : "Room direction"; }
     String roomTip() { return ar ? "قف مواجهًا للتلفاز، وافتح تطبيق البوصلة في هاتفك وأمسكه مستويًا أمامك، ثم اضبط الرقم هنا على ما تقرؤه. يكفي ذلك مرة واحدة ما دام التلفاز في مكانه." : "Stand facing the TV, open the compass app on your phone and hold it flat in front of you, then set the number here to what it reads. Once is enough while the TV stays where it is."; }
     String roomKeys() { return ar ? "◀ ▶  ٥°     ▲ ▼  ٤٥°     OK  حفظ     رجوع  إلغاء" : "◀ ▶  5°     ▲ ▼  45°     OK  Save     Back  Cancel"; }
-
-    private static int sector(double degrees) {
-        return (int) Math.round(((degrees % 360) + 360) % 360 / 45) % 8;
-    }
 
     /** Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha. */
     String[] prayerNames() { return ar ? new String[] {"الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء"} : new String[] {"Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"}; }
@@ -383,10 +381,12 @@ final class Text {
     String[] backgroundNames() { return ar ? new String[] {"حسب السمة", "شبكة هندسية", "سادة", "بانوراما", "ضوء النهار", "جبال", "كثبان", "هالة", "سماء الليل", "أقواس كاملة", "نجوم ثمانية", "نسيج هندسي", "زخرفة نباتية", "بلاط معيّن", "وريدات", "فسيفساء سداسية", "خطوط منسابة", "قمم الغسق", "الساحل الذهبي", "بحيرة القمر", "الشفق القطبي", "تلال الشاي", "أمطار موسمية", "بصمة ميقات", "هدوء ميقات"} : new String[] {"Theme", "Geometric lattice", "Solid", "Panorama", "Daylight", "Mountains", "Dunes", "Halo", "Night sky", "Whole arches", "Eight-point stars", "Woven lattice", "Botanical scroll", "Diamond tiles", "Floral rosettes", "Hexagon mosaic", "Flowing lines", "Dusk peaks", "Golden coast", "Moon lake", "Aurora sky", "Tea hills", "Monsoon", "Miqat signature", "Miqat quiet"}; }
     String[] buttonActions() { return ar ? new String[] {"الأصلي", "الرئيسية", "التطبيقات", "المداخل", "الإعدادات", "شريط الصلاة"} : new String[] {"Original", "Home", "All apps", "Inputs", "Settings", "Prayer bar"}; }
     String timeZone() { return ar ? "التوقيت" : "Time zone"; }
+    String systemTimeZone() { return ar ? "توقيت التلفاز" : "TV time zone"; }
     String scheduledAlerts() { return ar ? "التنبيهات المجدولة" : "Scheduled alerts"; }
     String appVolume() { return ar ? "مستوى صوت الأذان" : "Adhan volume"; }
     String perPrayerAdhan() { return ar ? "أذان كل صلاة" : "Per-prayer adhan switches"; }
     String dockAutoHide() { return ar ? "إخفاء الشريط تلقائيًا" : "Hide prayer bar after"; }
+    String[] dockAutoHideChoices() { return ar ? new String[] {"يدويًا", "10 ث", "20 ث", "30 ث"} : new String[] {"Manual", "10 sec", "20 sec", "30 sec"}; }
     String clockScreen() { return ar ? "شاشة الساعة" : "Clock screen"; }
     String tvApps() { return ar ? "تطبيقات التلفاز" : "TV apps"; }
     String startupLauncher() { return ar ? "فتح المشغل عند تشغيل التلفاز" : "Open launcher after TV starts"; }

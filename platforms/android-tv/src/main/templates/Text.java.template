@@ -3,6 +3,8 @@ package tv.miqat.home;
 import com.batoulapps.adhan.CalculationParameters;
 import com.batoulapps.adhan.Madhab;
 
+import tv.miqat.core.QiblaRules;
+
 /** Native formatter; plain bilingual entries come from shared/data/strings.json. */
 final class Text {
     final boolean ar;
@@ -273,7 +275,7 @@ final class Text {
     String octant(double bearing) {
         String[] names = ar ? {{TEXT:ar:octants}}
                             : {{TEXT:en:octants}};
-        return names[sector(bearing)];
+        return names[QiblaRules.INSTANCE.bearingOctant(bearing)];
     }
 
     /**
@@ -284,7 +286,7 @@ final class Text {
         String[] where = ar
             ? {{TEXT:ar:relativeDirections}}
             : {{TEXT:en:relativeDirections}};
-        return (ar ? {{TEXT:ar:qiblaPrefix}} : {{TEXT:en:qiblaPrefix}}) + where[sector(clockwise)];
+        return (ar ? {{TEXT:ar:qiblaPrefix}} : {{TEXT:en:qiblaPrefix}}) + where[QiblaRules.INSTANCE.bearingOctant(clockwise)];
     }
 
     /** "North-west · 320°". */
@@ -296,10 +298,6 @@ final class Text {
     String roomTitle() { {{STRINGS:roomTitle}} }
     String roomTip() { {{STRINGS:roomTip}} }
     String roomKeys() { {{STRINGS:roomKeys}} }
-
-    private static int sector(double degrees) {
-        return (int) Math.round(((degrees % 360) + 360) % 360 / 45) % 8;
-    }
 
     /** Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha. */
     String[] prayerNames() { {{STRINGS:prayerNames}} }
@@ -382,10 +380,12 @@ final class Text {
     String[] backgroundNames() { {{STRINGS:backgroundNames}} }
     String[] buttonActions() { {{STRINGS:buttonActions}} }
     String timeZone() { {{STRINGS:timeZone}} }
+    String systemTimeZone() { {{STRINGS:systemTimeZone}} }
     String scheduledAlerts() { {{STRINGS:scheduledAlerts}} }
     String appVolume() { {{STRINGS:appVolume}} }
     String perPrayerAdhan() { {{STRINGS:perPrayerAdhan}} }
     String dockAutoHide() { {{STRINGS:dockAutoHide}} }
+    String[] dockAutoHideChoices() { {{STRINGS:dockAutoHideChoices}} }
     String clockScreen() { {{STRINGS:clockScreen}} }
     String tvApps() { {{STRINGS:tvApps}} }
     String startupLauncher() { {{STRINGS:startupLauncher}} }

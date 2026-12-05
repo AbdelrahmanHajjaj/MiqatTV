@@ -7,6 +7,13 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 
 class UiContractTest {
+    @Test fun dockTimeoutAcceptsOnlyTheCatalogDurations() {
+        for (seconds in listOf(0, 10, 20, 30))
+            assertEquals(seconds, UiContract.dockTimeoutSeconds(seconds.toString()))
+        for (invalid in listOf("", "1", "-10", "010", "40", "manual"))
+            assertEquals(0, UiContract.dockTimeoutSeconds(invalid))
+    }
+
     @Test fun appearanceKeepsCustomizationInsideTheDisclosureAndApplyLast() {
         assertContentEquals(
             arrayOf("appearance.presets", "appearance.advanced", "appearance.apply"),

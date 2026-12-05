@@ -66,6 +66,18 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.ok(sharedBackgrounds.options.some(option => option.value === sharedBackgrounds.default));
   assert.ok(sharedBackgrounds.options.every(option => !['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky'].includes(option.value)));
   const item=(profile,id)=>data.profiles[profile].find(x=>x.id===id);
+  assert.equal(item('lg','radio.playback').available,false);
+  assert.equal(item('lg','radio.play').available,true);
+  assert.equal(item('lg','radio.stop').available,true);
+  const androidZone = item('android','prayer.zone');
+  assert.ok(androidZone.available);
+  assert.equal(androidZone.default,'system');
+  assert.deepEqual(androidZone.options,item('lg','prayer.zone').options);
+  assert.deepEqual(androidZone.options.map(o=>o.value),['system',...Array.from({length:105},(_,i)=>String(-720+i*15))]);
+  const alerts=generate(['android'],{wireOnly:true}).profiles.android.find(c=>c.id==='reminders.enabled');
+  assert.equal(alerts.kind,'toggle');
+  assert.equal(alerts.available,true);
+  assert.equal(alerts.default,'true');
   assert.deepEqual(item('android','display.digits').options.map(x=>x.value),['western','eastern']);
   assert.deepEqual(generate(['android'],{wireOnly:true}).profiles.android.find(c=>c.id==='display.digits').options,
     item('android','display.digits').options);
@@ -73,6 +85,12 @@ test('profiles preserve real differences without treating missing shortcuts as m
   for (const profile of [data,generate(['android'],{wireOnly:true})]) {
     assert.deepEqual(profile.profiles.android.find(c=>c.id==='prayer.method').options.map(o=>o.value),methods);
   }
+  const timeout = item('android','display.bar-timeout');
+  assert.equal(timeout.available,true);
+  assert.equal(timeout.default,'0');
+  assert.deepEqual(timeout.options.map(option=>option.value),['0','10','20','30']);
+  assert.equal(timeout.options[0].en,'Manual');
+  assert.equal(item('lg','display.bar-timeout').default,'20');
   assert.equal(item('android','reminders.volume').available,true);
   assert.equal(item('android','reminders.volume').default,'100');
   assert.equal(item('lg','reminders.volume').available,true);
@@ -82,6 +100,15 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.equal(item('lg','adhan.quiet-input').route,'tv-step');
   assert.equal(data.commands.includes('adhan.quiet-input'),false);
   assert.equal(item('lg','appearance.theme').options.some(x=>x.value==='custom'),false);
+  assert.equal(item('lg','appearance.favourites').available,true);
+  assert.equal(item('android','favourites.add').available,true);
+  for (const control of data.profiles.lg.filter(control => control.section === 'favourites')) {
+    assert.equal(control.available,false,control.id + ' belongs to the TV app menu');
+  }
+  assert.deepEqual(item('lg','display.language').options.map(x=>x.value), ['ar','en']);
+  assert.deepEqual(item('lg','display.clock').options.map(x=>x.value), ['12','24']);
+  assert.equal(item('android','display.language').options[0].value, 'system');
+  assert.equal(item('android','display.clock').options[0].value, 'system');
   for (const profile of ['android', 'lg']) {
     for (const id of ['appearance.presets', 'appearance.advanced', 'appearance.apply']) {
       assert.equal(item(profile, id).available, false);
@@ -103,7 +130,7 @@ test('companion copy is bilingual and compact/mihrab positions remain independen
   }
   const manifest=readFileSync(new URL('android/src/main/AndroidManifest.xml',import.meta.url),'utf8');
   assert.match(manifest,/<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/);
-  assert.deepEqual([...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)].map(x=>x[1]),['INTERNET','REQUEST_INSTALL_PACKAGES','CAMERA','ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION','ACCESS_BACKGROUND_LOCATION','POST_NOTIFICATIONS','SCHEDULE_EXACT_ALARM','USE_EXACT_ALARM','RECEIVE_BOOT_COMPLETED','FOREGROUND_SERVICE','FOREGROUND_SERVICE_MEDIA_PLAYBACK','WAKE_LOCK','MODIFY_AUDIO_SETTINGS','USE_FULL_SCREEN_INTENT','VIBRATE'].map(x=>'android.permission.'+x));
+  assert.deepEqual([...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)].map(x=>x[1]),['INTERNET','REQUEST_INSTALL_PACKAGES','UPDATE_PACKAGES_WITHOUT_USER_ACTION','CAMERA','ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION','ACCESS_BACKGROUND_LOCATION','POST_NOTIFICATIONS','SCHEDULE_EXACT_ALARM','USE_EXACT_ALARM','RECEIVE_BOOT_COMPLETED','FOREGROUND_SERVICE','FOREGROUND_SERVICE_MEDIA_PLAYBACK','WAKE_LOCK','MODIFY_AUDIO_SETTINGS','USE_FULL_SCREEN_INTENT','VIBRATE'].map(x=>'android.permission.'+x));
 });
 
 test('iPhone discovers the same declared Android TV setup services as Android', () => {

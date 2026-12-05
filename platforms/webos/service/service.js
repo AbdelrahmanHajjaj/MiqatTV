@@ -236,11 +236,19 @@ register('startupTick', function (message) {
     finally { complete(true); }
   });
 });
+var systemFormats = null;
 register('report', function (message) {
   var p = message.payload;
-  if (['input', 'bar', 'home', 'settings', 'inputs', 'picker', 'prayer-day', 'online-prayer', 'pairing', 'radio', 'apps', 'clock', 'error', 'hidden'].indexOf(p.view) < 0 ||
+  if (['input', 'bar', 'home', 'settings', 'about', 'about-text', 'inputs', 'picker', 'prayer-day', 'room-bearing', 'online-prayer', 'pairing', 'radio', 'apps', 'favourites', 'clock', 'error', 'hidden'].indexOf(p.view) < 0 ||
       typeof p.instance !== 'string' || !/^[0-9-]{1,40}$/.test(p.instance) ||
       (p.input !== null && !core.input(p.input))) { throw new Error('Invalid app status'); }
+  if (p.systemFormats !== undefined) {
+    var formats = p.systemFormats;
+    if (!formats || ['ar', 'en'].indexOf(formats.language) < 0 || ['12', '24'].indexOf(formats.clock) < 0) {
+      throw new Error('Invalid system display formats');
+    }
+    systemFormats = {language: formats.language, clock: formats.clock};
+  }
   var state = read();
   state.ui = {at: new Date().toISOString(), view: p.view, instance: p.instance, input: p.input,
     error: typeof p.error === 'string' ? p.error.slice(0, 180) : null};
@@ -375,7 +383,7 @@ register('launchApp', function (message) {
 var companionAdapter = null;
 function companionSnapshot() {
   if (!companionAdapter) { companionAdapter = require('./companion-settings'); }
-  return companionAdapter.snapshot(read());
+  return companionAdapter.snapshot(read(), systemFormats);
 }
 var companion = require('./companion-session')(service, {
   directory: dir,
@@ -391,10 +399,11 @@ var companion = require('./companion-session')(service, {
         media: media ? {kind: media.kind, state: media.event === 'progress' ? 'playing' : media.event} : {kind: '', state: 'idle'}});
     }});
   },
-  info: function () { return {protocol: 1, profile: 'lg', name: 'LG TV', version: require('./package.json').version, systemLanguage: ''}; },
+  info: function () { return {protocol: 1, profile: 'lg', name: 'LG TV', version: require('./package.json').version,
+    systemLanguage: systemFormats ? systemFormats.language : ''}; },
   apply: function (expected, changes, callback) {
     var state = read(); companionSnapshot();
-    var planned = companionAdapter.patch(state, expected, changes);
+    var planned = companionAdapter.patch(state, expected, changes, systemFormats);
     function finish(status, conflicts) {
       var result;
       try { result = companionSnapshot(); result.status = status; result.conflicts = conflicts || []; }

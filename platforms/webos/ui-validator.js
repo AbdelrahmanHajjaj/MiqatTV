@@ -3,19 +3,9 @@
 
 var hidden = [
   {
-    "id": "prayer.facing",
-    "state": "unimplemented",
-    "reason": "Qibla shows true north; manual screen-facing calibration is not ported."
-  },
-  {
     "id": "reminders.pause-media",
     "state": "os-unsupported",
     "reason": "Retail webOS provides no supported playback command for another app or an HDMI source."
-  },
-  {
-    "id": "radio.playback",
-    "state": "unimplemented",
-    "reason": "Uses separate Play/Stop actions instead of a station-row toggle."
   },
   {
     "id": "radio.screen-off",
@@ -31,11 +21,6 @@ var hidden = [
     "id": "display.bar-mode",
     "state": "os-unsupported",
     "reason": "The in-app prayer bar works; no Android-style global overlay or edge tab."
-  },
-  {
-    "id": "appearance.favourites",
-    "state": "unimplemented",
-    "reason": "Home uses fixed shortcuts; configurable favourite rows are not ported."
   },
   {
     "id": "device.home",
@@ -58,58 +43,12 @@ var hidden = [
     "reason": "Android accessibility recovery has no equivalent webOS service permission."
   },
   {
-    "id": "favourites.add",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
-  },
-  {
-    "id": "favourites.remove",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
-  },
-  {
-    "id": "favourites.move-earlier",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
-  },
-  {
-    "id": "favourites.move-later",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
-  },
-  {
-    "id": "favourites.replace",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
-  },
-  {
-    "id": "favourites.cancel",
-    "state": "unimplemented",
-    "reason": "App shortcuts use a fixed catalog; favourite editing is not implemented."
-  },
-  {
     "id": "apps.uninstall",
     "state": "os-unsupported",
     "reason": "LG reserves app removal for its native app manager. The public Application Manager API supports launch and status."
   }
 ];
 var missingChoices = [
-  {
-    "id": "display.language",
-    "state": "unimplemented",
-    "values": [
-      "system"
-    ],
-    "reason": "The language control switches Arabic/English; TV-locale following is not implemented."
-  },
-  {
-    "id": "display.clock",
-    "state": "unimplemented",
-    "values": [
-      "system"
-    ],
-    "reason": "The clock editor offers 12/24-hour formats without TV-format following."
-  },
   {
     "id": "appearance.theme",
     "state": "unimplemented",

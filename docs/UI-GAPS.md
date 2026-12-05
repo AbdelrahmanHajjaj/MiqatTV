@@ -9,11 +9,7 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `prayer.zone` | unimplemented | Uses the TV time zone; no app-local override editor. |
-| `reminders.enabled` | unimplemented | Native reminder and adhan switches are independent; no master scheduled-alert switch. |
-| `display.bar-timeout` | unimplemented | No configurable bar timeout row. |
 | `display.open-clock` | unimplemented | Clock exists as a native screensaver; no standalone Settings action. |
-| `appearance.home` | unimplemented | Back returns Home; no separate appearance Home row. |
 | `device.startup` | os-unsupported | Android selects the Home launcher at startup and restricts independent background launches at boot. |
 | `device.startup-show-input` | os-unsupported | Android TV uses the system Home lifecycle and does not embed inputs at startup. |
 | `device.startup-input` | os-unsupported | Android TV does not have an embedded startup input. |
@@ -34,31 +30,20 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `prayer.facing` | unimplemented | Qibla shows true north; manual screen-facing calibration is not ported. |
 | `reminders.pause-media` | os-unsupported | Retail webOS provides no supported playback command for another app or an HDMI source. |
-| `radio.playback` | unimplemented | Uses separate Play/Stop actions instead of a station-row toggle. |
 | `radio.screen-off` | os-unsupported | No supported production panel-off integration on the tested old LG. |
 | `display.hide-system-apps` | os-unsupported | Uses an allowlisted shortcut snapshot; live installed/system-app classification is unavailable on the tested firmware. |
 | `display.bar-mode` | os-unsupported | The in-app prayer bar works; no Android-style global overlay or edge tab. |
-| `appearance.favourites` | unimplemented | Home uses fixed shortcuts; configurable favourite rows are not ported. |
 | `device.home` | os-unsupported | webOS does not expose supported system Home replacement for this app. |
 | `device.screensaver` | os-unsupported | No supported app-controlled system screensaver selection on the tested old LG. |
 | `device.remote` | os-unsupported | No supported global remote-key interception while this app is closed. |
 | `device.repair` | os-unsupported | Android accessibility recovery has no equivalent webOS service permission. |
-| `favourites.add` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.remove` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.move-earlier` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.move-later` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.replace` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `favourites.cancel` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
 | `apps.uninstall` | os-unsupported | LG reserves app removal for its native app manager. The public Application Manager API supports launch and status. |
 
 ### Choice values
 
 | Control | Missing values | State | Reason |
 | --- | --- | --- | --- |
-| `display.language` | `system` | unimplemented | The language control switches Arabic/English; TV-locale following is not implemented. |
-| `display.clock` | `system` | unimplemented | The clock editor offers 12/24-hour formats without TV-format following. |
 | `appearance.theme` | `custom` | unimplemented | Imported custom themes are not implemented; the shared preset catalog remains available. |
 
 ## Phone

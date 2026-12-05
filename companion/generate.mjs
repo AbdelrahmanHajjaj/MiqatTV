@@ -154,9 +154,12 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     if (platform === 'android') unsupported.delete('tests.prayer');
     // Older version-1 clients reject unknown IDs even when a control is unavailable.
     const entries = all.filter(c => !wireOnly || c.id !== 'reminders.pause-media').map(c=>{
-      const onDevice = c.id === 'reminders.pause-media';
+      const onDevice = c.id === 'reminders.pause-media' || platform === 'lg' && c.section === 'favourites' && c.kind === 'action';
+      const localPlayback = platform === 'lg' && c.id === 'radio.playback';
       const missing = choiceGaps.find(x=>x.id===c.id)?.values || [];
       let options = c.options.filter(x=>!missing.includes(x.value));
+      // Older LG pairing clients validate the complete list of options against their bundled profile.
+      if (platform === 'lg' && ['display.language', 'display.clock'].includes(c.id)) options = options.filter(x => x.value !== 'system');
       // Android v1 clients require a concrete calculation method for the nearby prayer comparison.
       if (platform === 'android' && c.id === 'prayer.method') options = options.filter(x => x.value !== 'city-default');
       // Paired v1 Android phones reject the entire settings response if it offers a new digit option.
@@ -168,14 +171,20 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
       // The phone exposes the two independently persisted positions as separate editors.
       if(c.id==='appearance.position')options=options.filter(x=>!['top','bottom'].includes(x.value));
       let def = defaults[c.id];
+      if (platform === 'android' && c.id === 'reminders.enabled') def = 'true';
       if (platform === 'lg' && c.id === 'appearance.background') def = read('shared/design/appearance.json').defaultBackground;
       if (platform === 'lg' && c.id === 'display.language') def = 'ar';
       if (platform === 'android' && c.id === 'reminders.volume') def = String(c.bounds[1]);
+      if (platform === 'android' && c.id === 'display.bar-timeout') {
+        options = options.map((option, i) => ({...option, ...indexed('dockAutoHideChoices', i)}));
+        def = '0';
+      }
       const save = c.id === 'appearance.theme' || c.id === 'appearance.background' ? 'immediate' : c.save;
       return {...c, save, options, default:def ?? (c.kind==='toggle' ? String(trueIds.includes(c.id)) : c.kind==='number' ? '0' : options[0]?.value || ''),
-        available:!unsupported.has(c.id) && !localAppearance(c.id) && !onDevice,
+        available:!unsupported.has(c.id) && !localAppearance(c.id) && !onDevice && !localPlayback,
         reason:localAppearance(c.id) ? 'This action belongs to the Appearance preview on the TV.' :
-          gaps.find(x=>x.id===c.id)?.reason || (onDevice ? 'Change this setting on the TV.' : '')};
+          gaps.find(x=>x.id===c.id)?.reason || (localPlayback ? 'Use the Play and Stop actions for this TV.' :
+            onDevice ? 'Change this setting on the TV.' : '')};
     });
     entries.push(...extras.filter(x=>x.profiles?.includes(platform)||!x.profiles&&platform==='android').map(x=>({...x,available:true})));
     if (platform === 'android') entries.push(...buttons.map(x=>({...x,available:true})));
