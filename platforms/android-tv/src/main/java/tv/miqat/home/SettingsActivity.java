@@ -555,8 +555,8 @@ public class SettingsActivity extends Screen {
                     boolean on() { return Prefs.announce(c); }
                     void set(boolean on) { Prefs.setAnnounce(c, on); }
                 },
-                voiceRow(false),
-                voiceRow(true),
+                voiceRow("reminders.voice", false),
+                voiceRow("reminders.fajr-voice", true),
                 new Row("reminders.volume") {
                     String label() { return t.appVolume(); }
                     int amount() { return Prefs.adhanVolume(c); }
@@ -863,8 +863,8 @@ public class SettingsActivity extends Screen {
     }
 
     /** The adhan recording for every prayer but Fajr, or for Fajr: a list that plays each voice as focus reaches it. */
-    private Row voiceRow(boolean fajr) {
-        return new Row(fajr ? "reminders.fajr-voice" : "reminders.voice") {
+    private Row voiceRow(String id, boolean fajr) {
+        return new Row(id) {
             String[] keys() { return Arrays.stream(Adhans.VOICES).map(voice -> voice[0]).toArray(String[]::new); }
             String label() { return fajr ? t.fajrVoiceRow() : t.voiceRow(); }
             String help() { return fajr ? t.fajrVoiceHelp() : t.voiceHelp(); }

@@ -125,7 +125,7 @@ final class FirstUseTests: XCTestCase {
         let latitude = app.textFields["Latitude"]
         let longitude = app.textFields["Longitude"]
         let apply = app.buttons["Apply"]
-        let zonePicker = app.descendants(matching: .any)["miqat.location.timezone"].firstMatch
+        let zonePicker = app.buttons["miqat.location.timezone"]
         let savedZone = app.descendants(matching: .any)["miqat.location.saved-timezone"].firstMatch
 
         tap(custom)
@@ -153,8 +153,8 @@ final class FirstUseTests: XCTestCase {
         tap(zonePicker)
         search("Africa/Cairo", in: app)
         tap(app.buttons["Africa/Cairo"])
-        let cairoSelected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Africa/Cairo"),
-                                                     object: zonePicker)
+        let cairoSelected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@ OR label CONTAINS %@",
+            "Africa/Cairo", "Africa/Cairo"), object: zonePicker)
         XCTAssertEqual(XCTWaiter.wait(for: [cairoSelected], timeout: 10), .completed)
         XCTAssertEqual(latitude.value as? String, "30.0501")
         XCTAssertEqual(longitude.value as? String, "31.2401")
@@ -476,6 +476,12 @@ final class FirstUseTests: XCTestCase {
         tap(credits)
         XCTAssertTrue(app.navigationBars[arabic ? "شكر وتقدير" : "Credits"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Batoul Apps")).firstMatch.waitForExistence(timeout: 10))
+        let fonts = app.staticTexts[arabic ? "الخطوط" : "Fonts"]
+        let amiri = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@",
+            arabic ? "Amiri من خالد حسني" : "Amiri by Khaled Hosny")).firstMatch
+        XCTAssertTrue(fonts.waitForExistence(timeout: 10))
+        XCTAssertTrue(amiri.waitForExistence(timeout: 10))
+        XCTAssertLessThan(fonts.frame.minY, amiri.frame.minY)
         XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "• ")).firstMatch.exists)
     }
 

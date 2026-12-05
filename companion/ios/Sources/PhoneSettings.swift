@@ -273,9 +273,10 @@ struct PrayerOffsets: View {
     var body: some View {
         let times = preferences.locationConfirmed ? schedule.day(at: .now, prefs: preferences) : nil
         Form {
-            ForEach(preferences.prayerNames().indices, id: \.self) { index in
-                PhoneUi.offsets[index].minute(preferences, label: preferences.prayerNames()[index],
-                                              value: $preferences.offsets[index], preview: times?[index])
+            ForEach(PhoneUi.offsets.indices, id: \.self) { index in
+                let prayer = PhoneUi.offsets[index].prayer
+                PhoneUi.offsets[index].control.minute(preferences, label: preferences.prayerNames()[prayer],
+                                                      value: $preferences.offsets[prayer], preview: times?[prayer])
             }
             .id(editorRevision)
             PhoneUi.bindOffsetsReset().button(preferences) {
@@ -353,8 +354,9 @@ struct AboutMiqat: View {
             }
             let credits = PhoneUi.bindAboutCredits()
             credits.link(preferences) {
-                AboutText(title: credits.title(preferences), sections: [("", preferences.text("aboutCreditsText")
-                    .split(separator: "\n").map { $0.hasPrefix("• ") ? String($0.dropFirst(2)) : String($0) })])
+                AboutText(title: credits.title(preferences), sections: PhoneData.credits.map { section in
+                    (section.title.value(preferences.arabic), section.items.map { $0.value(preferences.arabic) })
+                })
             }
         }
         .navigationTitle(PhoneUi.bindDeviceAbout().title(preferences))
