@@ -459,7 +459,7 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     private func checkBackgroundChoices(in app: XCUIApplication, arabic: Bool) {
-        let customize = app.buttons["appearance.advanced"]
+        let customize = app.descendants(matching: .any)["appearance.customize"].firstMatch
         reveal(customize, in: app)
         tap(customize)
         let theme = app.buttons["appearance.background.theme"]
