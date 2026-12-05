@@ -39,7 +39,8 @@ final class PhoneStore {
                 modes[i] =
                         Arrays.asList("off", "notification", "adhan", "vibration", "silent")
                                 .indexOf(value(key + "mode"));
-                before[i] = number(key + "before");
+                before[i] = PhonePrayerRules.INSTANCE.beforeMinutes(number(key + "before"),
+                        value(key + "before-explicit").equals("true"), number("reminders.before"));
                 after[i] = number(key + "after");
                 offsets[i] = number(key + "offset");
             }
@@ -96,6 +97,12 @@ final class PhoneStore {
                 throw new IOException("Invalid older phone fields");
             Map<String, String> merged = new LinkedHashMap<>(data.defaults);
             merged.putAll(values);
+            if (version < 14)
+                for (String prayer : PRAYERS) {
+                    String key = "call." + prayer + ".before";
+                    if (!prayer.equals("sunrise"))
+                        merged.put(key + "-explicit", Boolean.toString(!merged.get(key).equals("0")));
+                }
             values = merged;
         }
         for (Map.Entry<String, String> entry : values.entrySet())
@@ -108,6 +115,9 @@ final class PhoneStore {
     PhoneStore changed(Map<String, String> changes) throws Exception {
         Map<String, String> next = new LinkedHashMap<>(values);
         next.putAll(changes);
+        for (String id : changes.keySet())
+            if (id.startsWith("call.") && id.endsWith(".before") && !changes.containsKey(id + "-explicit"))
+                next.put(id + "-explicit", "true");
         return new PhoneStore(data, next);
     }
 
@@ -206,7 +216,7 @@ final class PhoneStore {
         int weekday = date.get(Calendar.DAY_OF_WEEK) - 1;
         date.setTimeInMillis((long) event.getTime());
         int minute = date.get(Calendar.HOUR_OF_DAY) * 60 + date.get(Calendar.MINUTE);
-        return tv.miqat.core.ReminderRules.INSTANCE.alertMode(
+        int mode = tv.miqat.core.ReminderRules.INSTANCE.alertMode(
                 effectiveMode(event.getPrayer(), weekday),
                 weekday,
                 number("call." + PRAYERS[event.getPrayer()] + ".weekdays"),
@@ -215,6 +225,17 @@ final class PhoneStore {
                 number("quiet.start"),
                 number("quiet.end"),
                 quietMode());
+        return event.getKind().equals("call") ? callMode(event.getPrayer(), mode) : mode;
+    }
+
+    int callMode(int prayer, int mode) {
+        return PhonePrayerRules.INSTANCE.callMode(mode, value("reminders.adhan").equals("true"),
+                value("prayer.adhan-" + PRAYERS[prayer]).equals("true"), audioVolume(prayer) > 0);
+    }
+
+    String announcementClip(String kind, int mode, int prayer, int weekday) {
+        return PhonePrayerRules.INSTANCE.announcementClip(kind, mode, prayer, weekday == Calendar.FRIDAY - 1,
+                value("reminders.spoken").equals("true"), value("reminders.announce").equals("true"));
     }
 
     boolean eventVibrate(tv.miqat.core.ReminderEvent event) {

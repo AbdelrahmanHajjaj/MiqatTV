@@ -155,16 +155,27 @@ final class PhoneCustomCheck {
             PhoneUiCheck.check(
                     sunday.changed(edits).eventMode(next) == 3, "Quiet vibration mode not applied");
             PhoneUiCheck.check(
-                    PhoneAlarms.requiredChannels(sunday.changed(edits))
+                    PhoneAlarms.requiredChannels(c, sunday.changed(edits))
                             .equals(Collections.singleton(PhoneAlarms.VIBRATION)),
                     "All-day quiet hours required unused sound channels");
             edits.clear();
             edits.put("call.fajr.mode", "vibration");
             edits.put("call.fajr.before", "5");
             PhoneUiCheck.check(
-                    PhoneAlarms.requiredChannels(sunday.changed(edits))
+                    PhoneAlarms.requiredChannels(c, sunday.changed(edits))
                             .equals(Collections.singleton(PhoneAlarms.VIBRATION)),
                     "Vibration reminders required an audible channel");
+            Map<String, String> versionThirteen = new LinkedHashMap<>(migrated.values);
+            versionThirteen.keySet().retainAll(migrated.data.idsAt(13));
+            versionThirteen.put("call.fajr.before", "7");
+            versionThirteen.put("call.dhuhr.before", "0");
+            PhoneStore.preferences(c).edit().putString("settings", new JSONObject()
+                    .put("version", 13).put("values", new JSONObject(versionThirteen)).toString()).commit();
+            PhoneStore alertUpgrade = PhoneStore.read(c).changed(Map.of("reminders.before", "15"));
+            PhoneUiCheck.check(alertUpgrade.before[0] == 7 && alertUpgrade.before[1] == 0 && alertUpgrade.before[2] == 15
+                    && alertUpgrade.changed(Map.of("call.dhuhr.before", "0")).before[2] == 0,
+                    "Upgrade or default reminder edits replaced a saved per-prayer lead");
+            checkSpokenChannels(c, alertUpgrade);
             Map<String, String> versionThree = new LinkedHashMap<>(migrated.values);
             versionThree.keySet().retainAll(migrated.data.idsAt(3));
             versionThree.put("reminders.duration", "60");
@@ -183,7 +194,7 @@ final class PhoneCustomCheck {
             PhoneUiCheck.check(fourth.eventMode(legacyVibration) == 3 && fourth.eventVibrate(legacyVibration),
                     "Legacy vibration-only mode lost haptic output after upgrade");
             fourth.save(c);
-            PhoneUiCheck.check(new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == 13,
+            PhoneUiCheck.check(new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == 14,
                     "Updated settings did not persist the new schema");
             Map<String, String> versionFour = new LinkedHashMap<>(fourth.values);
             versionFour.keySet().retainAll(fourth.data.idsAt(4));
@@ -401,5 +412,27 @@ final class PhoneCustomCheck {
             Files.deleteIfExists(audio.toPath());
             Files.delete(directory.toPath());
         }
+    }
+
+    private static void checkSpokenChannels(Context c, PhoneStore settings) throws Exception {
+        Map<String, String> changes = new LinkedHashMap<>(Map.of(
+                "call.dhuhr.enabled", "true", "call.dhuhr.weekdays", "32", "call.dhuhr.mode", "adhan",
+                "call.dhuhr.vibrate", "false", "call.dhuhr.day-5-sound", "inherit", "reminders.volume", "70",
+                "call.dhuhr.default-audio", "true", "quiet.enabled", "false", "reminders.spoken", "true",
+                "reminders.announce", "true"));
+        changes.put("prayer.adhan-dhuhr", "false");
+        for (String prayer : new String[] {"fajr", "asr", "maghrib", "isha"})
+            changes.put("call." + prayer + ".enabled", "false");
+        PhoneAlarms.channels(c);
+        var channels = PhoneAlarms.requiredChannels(c, settings.changed(changes));
+        var manager = c.getSystemService(android.app.NotificationManager.class);
+        for (String clip : new String[] {"before_jumuah", "now_jumuah"}) {
+            String id = "phone-spoken-" + clip;
+            PhoneUiCheck.check(channels.contains(id), "Friday fixture did not select the bundled spoken notice");
+            try (var source = c.getContentResolver().openAssetFileDescriptor(manager.getNotificationChannel(id).getSound(), "r")) {
+                PhoneUiCheck.check(source != null && source.getLength() > 0, "Spoken channel references missing media");
+            }
+        }
+        PhoneUiCheck.check(!channels.contains("phone-spoken-now_dhuhr"), "Friday added a second Dhuhr announcement");
     }
 }

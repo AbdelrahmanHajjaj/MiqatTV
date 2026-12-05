@@ -139,14 +139,19 @@ final class PhoneAlarms {
     }
 
 
-    private static void requiredMode(Set<String> channels, PhoneStore settings, int prayer, int mode, boolean vibrate) {
+    private static void requiredMode(Context c, Set<String> channels, PhoneStore settings,
+            int prayer, int weekday, int mode, boolean vibrate) {
         if (mode == 0) return;
-        channels.add(mode == 2 ? playbackChannelFor(settings) : PhonePrayerRules.INSTANCE.noticeChannel(mode, vibrate, false));
-        if (settings.before[prayer] > 0 || settings.after[prayer] > 0)
+        int callMode = settings.callMode(prayer, mode);
+        channels.add(callMode == 2 ? playbackChannelFor(settings)
+                : noticeChannel(c, settings, "call", callMode, prayer, weekday, vibrate));
+        if (settings.before[prayer] > 0)
+            channels.add(noticeChannel(c, settings, "before", mode, prayer, weekday, vibrate));
+        if (settings.after[prayer] > 0)
             channels.add(PhonePrayerRules.INSTANCE.noticeChannel(mode, vibrate, true));
     }
 
-    static Set<String> requiredChannels(PhoneStore settings) {
+    static Set<String> requiredChannels(Context c, PhoneStore settings) {
         Set<String> required = new HashSet<>();
         boolean quiet = settings.value("quiet.enabled").equals("true"),
                 allDay = quiet && settings.number("quiet.start") == settings.number("quiet.end");
@@ -154,8 +159,9 @@ final class PhoneAlarms {
             if (i != 1 && settings.prayerEnabled(i))
                 for (int weekday = 0; weekday < 7; weekday++) {
                     if ((settings.number("call." + PhoneStore.PRAYERS[i] + ".weekdays") & (1 << weekday)) == 0) continue;
-                    if (!allDay) requiredMode(required, settings, i, settings.effectiveMode(i, weekday), settings.vibrateOnDay(i, weekday));
-                    if (quiet) requiredMode(required, settings, i, settings.quietMode(), settings.quietMode() == 3);
+                    if (!allDay) requiredMode(c, required, settings, i, weekday,
+                            settings.effectiveMode(i, weekday), settings.vibrateOnDay(i, weekday));
+                    if (quiet) requiredMode(c, required, settings, i, weekday, settings.quietMode(), settings.quietMode() == 3);
                 }
         return required;
     }
@@ -168,7 +174,7 @@ final class PhoneAlarms {
         if (!settings.enabled || !settings.anyAlerts()) return "phone_alerts_off";
         if (!settings.locationReady) return "phone_location_needed";
         if (!notifications(c)) return "phone_permission_missing";
-        for (String id : requiredChannels(settings))
+        for (String id : requiredChannels(c, settings))
             if (!channel(c, id)) return "phone_permission_missing";
         String error = PhoneStore.preferences(c).getString("alarm-error", "");
         return error.isEmpty() ? exact(c) ? "phone_alerts_ready" : "phone_alerts_approximate" : error;
@@ -314,6 +320,12 @@ final class PhoneAlarms {
                     value.getDouble("time"), value.getDouble("prayerTime"));
             if (fasting && (!PhoneFasting.stillTimely(event, now) || !PhoneFasting.matches(settings, event)))
                 return null;
+            if (!fasting) {
+                int minutes = kind.equals("before") ? -settings.before[prayer]
+                        : kind.equals("after") ? settings.after[prayer] : 0;
+                if (!kind.equals("call") && (minutes == 0
+                        || event.getTime() != event.getPrayerTime() + minutes * 60_000L)) return null;
+            }
             List<String> claims = new ArrayList<>(Arrays.asList(handled(c)));
             if (claims.contains(id)) return null;
             claims.add(id);
@@ -352,7 +364,10 @@ final class PhoneAlarms {
             if (!settings.enabled || !settings.locationReady) return;
             int mode = settings.eventMode(event);
             if (mode == 0) return;
-            String channel = PhonePrayerRules.INSTANCE.noticeChannel(mode, settings.eventVibrate(event), !event.getKind().equals("call"));
+            Calendar date = new GregorianCalendar(settings.zone());
+            date.setTimeInMillis((long) event.getPrayerTime());
+            String channel = noticeChannel(c, settings, event.getKind(), mode, event.getPrayer(),
+                    date.get(Calendar.DAY_OF_WEEK) - 1, settings.eventVibrate(event));
             if (!channel(c, channel)) return;
             String name = settings.prayerName(event.getPrayer(), event.getPrayerTime(), arabic(c));
             String key =
@@ -383,6 +398,44 @@ final class PhoneAlarms {
                     .putString("alarm-error", "phone_permission_missing")
                     .apply();
         }
+    }
+
+    private static String noticeChannel(Context c, PhoneStore settings, String kind, int mode,
+            int prayer, int weekday, boolean vibrate) {
+        String base = PhonePrayerRules.INSTANCE.noticeChannel(mode, vibrate, !kind.equals("call"));
+        String clip = settings.announcementClip(kind, mode, prayer, weekday);
+        if (clip == null) return base;
+        NotificationManager manager = c.getSystemService(NotificationManager.class);
+        NotificationChannel existing = manager.getNotificationChannel(base);
+        if (existing == null || existing.getImportance() == NotificationManager.IMPORTANCE_NONE
+                || existing.getSound() == null) return base;
+        String id = "phone-spoken-" + clip + (vibrate ? "-vibrate" : "");
+        boolean ar = arabic(c);
+        String prayerName = clip.endsWith("_jumuah") ? settings.data.text("jumuah", ar) : settings.data.prayerName(prayer, ar);
+        String name = settings.data.text(kind.equals("before") ? "remindVoiceRow" : "announceRow", ar)
+                + " · " + prayerName + (vibrate ? " · " + text(c, "phone_vibrate") : "");
+        NotificationChannel spoken = new NotificationChannel(id, name, existing.getImportance());
+        int recording = switch (clip) {
+            case "before_fajr" -> R.raw.before_fajr;
+            case "before_dhuhr" -> R.raw.before_dhuhr;
+            case "before_jumuah" -> R.raw.before_jumuah;
+            case "before_asr" -> R.raw.before_asr;
+            case "before_maghrib" -> R.raw.before_maghrib;
+            case "before_isha" -> R.raw.before_isha;
+            case "now_fajr" -> R.raw.now_fajr;
+            case "now_dhuhr" -> R.raw.now_dhuhr;
+            case "now_jumuah" -> R.raw.now_jumuah;
+            case "now_asr" -> R.raw.now_asr;
+            case "now_maghrib" -> R.raw.now_maghrib;
+            case "now_isha" -> R.raw.now_isha;
+            default -> throw new IllegalArgumentException("Unknown spoken notice: " + clip);
+        };
+        spoken.setSound(new android.net.Uri.Builder().scheme("android.resource").authority(c.getPackageName())
+                .appendPath("raw").appendPath(c.getResources().getResourceEntryName(recording)).build(), existing.getAudioAttributes());
+        spoken.enableVibration(vibrate);
+        if (vibrate) spoken.setVibrationPattern(new long[] {0, 120, 100, 120});
+        manager.createNotificationChannel(spoken);
+        return id;
     }
 
     private static void notifyFasting(Context c, PhoneStore settings, ReminderEvent event) {

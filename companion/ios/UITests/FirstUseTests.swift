@@ -85,6 +85,7 @@ final class FirstUseTests: XCTestCase {
         let alerts = app.switches["تنبيهات الصلاة"]
         XCTAssertTrue(alerts.waitForExistence(timeout: 10))
         XCTAssertEqual(alerts.value as? String, "0")
+        checkAlertPresentation(app, arabic: true)
 
         tap(prayer)
         tap(confirmLocation)
@@ -407,6 +408,49 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(page.waitForExistence(timeout: 10))
         tap(page.buttons.firstMatch)
         XCTAssertTrue(app.navigationBars["Prayer alerts"].waitForExistence(timeout: 10))
+        if !allow { checkAlertPresentation(app, arabic: false) }
+    }
+
+    @MainActor
+    private func checkAlertPresentation(_ app: XCUIApplication, arabic: Bool) {
+        let before = app.descendants(matching: .any)["reminders.before"].firstMatch
+        reveal(before, in: app)
+        tap(before)
+        let fifteen = app.buttons[arabic ? "١٥ د" : "15 min"]
+        tap(fifteen)
+        let spoken = app.switches["reminders.spoken"]
+        let masterAdhan = app.switches["reminders.adhan"]
+        let announce = app.switches["reminders.announce"]
+        reveal(spoken, in: app)
+        XCTAssertEqual(spoken.label, arabic ? "تذكير صوتي" : "Spoken reminder")
+        XCTAssertEqual(spoken.value as? String, "0")
+        XCTAssertEqual(masterAdhan.value as? String, "1")
+        changeAlertSwitch(spoken, on: true, arabic: arabic)
+        changeAlertSwitch(masterAdhan, on: false, arabic: arabic)
+        reveal(announce, in: app)
+        changeAlertSwitch(announce, on: true, arabic: arabic)
+        let perPrayer = app.buttons["reminders.per-prayer"]
+        XCTAssertTrue(perPrayer.isHittable)
+        tap(perPrayer)
+        for prayer in ["fajr", "dhuhr", "asr", "maghrib", "isha"] {
+            XCTAssertEqual(app.switches["prayer.adhan-\(prayer)"].value as? String, "1")
+        }
+        XCTAssertFalse(app.switches["prayer.adhan-sunrise"].exists)
+        changeAlertSwitch(app.switches["prayer.adhan-fajr"], on: false, arabic: arabic)
+        XCTAssertEqual(app.switches["prayer.adhan-dhuhr"].value as? String, "1")
+        tap(app.navigationBars.buttons.firstMatch)
+        XCTAssertEqual(masterAdhan.value as? String, "0")
+        let scheduled = app.switches["reminders.enabled"]
+        if !scheduled.isHittable { app.swipeDown() }
+        XCTAssertEqual(scheduled.value as? String, "0")
+    }
+
+    @MainActor
+    private func changeAlertSwitch(_ control: XCUIElement, on: Bool, arabic: Bool) {
+        control.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+        let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", on ? "1" : "0"),
+                                                object: control)
+        XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 5), .completed)
     }
 
     @MainActor

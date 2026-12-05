@@ -34,6 +34,23 @@ class DeliveryChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_apk(apk, root / "absent")
 
+    def test_phone_apk_accepts_exact_raw_announcements_without_duplicate_assets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            media = root / "media"
+            (media / "announce").mkdir(parents=True)
+            recording = b"reviewed spoken notice"
+            (media / "announce/before_fajr.mp3").write_bytes(recording)
+            apk = root / "phone.apk"
+            for path in ("res/raw/before_fajr.mp3", "res/3T.mp3"):
+                with zipfile.ZipFile(apk, "w") as package:
+                    package.writestr(path, recording)
+                self.assertEqual(check_apk(apk, media), 1)
+                with zipfile.ZipFile(apk, "a") as package:
+                    package.writestr("assets/announce/before_fajr.mp3", recording)
+                with self.assertRaises(ValueError):
+                    check_apk(apk, media)
+
     def test_latest_and_exact_staging_selection(self):
         def entry(tag, date, **extra):
             return dict({"tag_name": tag, "published_at": date, "id": 1,
