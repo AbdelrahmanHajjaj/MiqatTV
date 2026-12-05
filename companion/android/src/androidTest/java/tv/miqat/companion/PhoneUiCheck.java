@@ -64,6 +64,7 @@ final class PhoneUiCheck {
                     tv.miqat.companion.about.UpdateMetadataCheck.automaticOffer(a, a.views.dialog(), a.ar);
                     check(!a.body.findViewWithTag("phone.about.email").isEnabled(), "Email feedback must be disabled");
                 });
+                PhoneDialogCheck.aboutPages(test, a, capture);
                 if (test instanceof CompanionCheck && ((CompanionCheck) test).mapNetwork)
                     PhoneDialogCheck.updatePopup(test, a, capture);
                 on(test, () -> {

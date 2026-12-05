@@ -8,6 +8,7 @@
 - Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.
 - Check online in phone location settings compares the six calculated prayer times with AlAdhan.
 - iPhone About adds Changelog and Credits pages.
+- Credits in About are grouped into sections such as Fonts and Libraries, each a list, on every Miqat app; changelog releases are headed in bold on Android.
 
 ## v0.7.21
 

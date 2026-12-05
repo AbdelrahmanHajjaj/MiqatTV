@@ -331,13 +331,14 @@ struct AdvancedLocation: View {
             TextField(preferences.text("phone_latitude"), text: $latitude).keyboardType(.numbersAndPunctuation)
             TextField(preferences.text("phone_longitude"), text: $longitude).keyboardType(.numbersAndPunctuation)
             let zoneChoice = PhoneUi.bindPrayerZone()
+            let zoneName = zone.isEmpty ? preferences.text("phone_system") : zone
             zoneChoice.identify(Button {
                 choosingZone = true
             } label: {
-                LabeledContent(zoneChoice.title(preferences),
-                               value: zone.isEmpty ? preferences.text("phone_system") : zone)
+                LabeledContent(zoneChoice.title(preferences), value: zoneName)
             }
-            .accessibilityValue(zone.isEmpty ? preferences.text("phone_system") : zone))
+            .accessibilityLabel(zoneChoice.title(preferences))
+            .accessibilityValue(zoneName))
         }
         .navigationDestination(isPresented: $choosingZone) {
             PrayerTimeZonePicker(preferences: preferences, zone: zone) { selected in
