@@ -24,7 +24,10 @@ function value(p, state, id) {
   if (id === 'prayer.method') { return p.method || core.city(p.city).method; }
   if (id === 'prayer.asr') { return p.hanafi ? 'hanafi' : 'shafi'; }
   if (id === 'prayer.zone') { return p.utcOffset === null ? 'system' : String(p.utcOffset); }
-  if (id === 'appearance.background') { return p.background === 'plain' ? 'solid' : p.background; }
+  if (id === 'appearance.background') {
+    var background = p.background === 'plain' ? 'solid' : p.background;
+    return specs[id].options.some(function (option) { return option.value === background; }) ? background : specs[id].default;
+  }
   if (id === 'device.startup') { return String(!!(state.startup && state.startup.enabled)); }
   if (id.indexOf('offsets.') === 0) { return String(p.offsets[prayers.indexOf(id.slice(8))]); }
   if (id.indexOf('prayer.adhan-') === 0) { return String(p.bells[prayers.indexOf(id.slice(13))]); }

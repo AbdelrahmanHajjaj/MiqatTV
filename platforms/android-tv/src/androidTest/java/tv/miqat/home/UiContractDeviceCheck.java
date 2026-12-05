@@ -6,9 +6,12 @@ import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.text.Spanned;
+import android.text.style.StyleSpan;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -151,6 +154,7 @@ final class UiContractDeviceCheck {
                         });
                         key(test, active[0], KeyEvent.KEYCODE_BACK);
                     }
+                    if (section == 2) checkRadioPlayback(test, active[0], prefs);
                     if (section < 6) key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 }
                 checkAbout(test, active[0]);
@@ -352,6 +356,47 @@ final class UiContractDeviceCheck {
         });
     }
 
+    private static void checkRadioPlayback(Instrumentation test, SettingsActivity settings, SharedPreferences prefs) throws Exception {
+        boolean hadScale = prefs.contains("ui_scale");
+        int savedScale = Prefs.uiScale(settings);
+        java.lang.reflect.Field wanted = Radio.class.getDeclaredField("wanted");
+        wanted.setAccessible(true);
+        check(!wanted.getBoolean(null), "Radio fixture starts with no listening session");
+        try {
+            for (int scale : new int[] {80, 100, 150}) {
+                Prefs.setUiScale(settings, scale);
+                onMain(test, () -> {
+                    settings.loadSettings(null);
+                    settings.build();
+                    ((FocusTile[]) field(settings, "nav"))[2].requestFocus();
+                });
+                key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+                key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+                onMain(test, () -> {
+                    SettingsActivity.Row radio = appearanceRow(settings, 1);
+                    check(radio.contract.getId().equals("radio.playback") && radio.tile.isFocused()
+                        && !radio.on() && settings.t.sectionRadio().contentEquals(radio.label.getText()),
+                        "Localized Radio switch starts off and is reachable at " + scale + "%");
+                    RectF viewport = inWindow((ScrollView) field(settings, "rowScroll"), false);
+                    check(viewport.intersect(inWindow(settings.findViewById(android.R.id.content), false)), "Radio viewport is visible");
+                    viewport.inset(-1f, -1f);
+                    check(viewport.contains(inWindow(radio.tile, true)), "Radio switch fits at " + scale + "%");
+                });
+                wanted.setBoolean(null, true);
+                key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+                check(!Radio.on(), "Switching off clears the current request without persisting a setting");
+                onMain(test, () -> check(appearanceRow(settings, 1).tile.isFocused(), "Radio switch keeps focus"));
+                key(test, settings, KeyEvent.KEYCODE_BACK);
+            }
+        } finally {
+            wanted.setBoolean(null, false);
+            SharedPreferences.Editor restore = prefs.edit();
+            if (hadScale) restore.putInt("ui_scale", savedScale); else restore.remove("ui_scale");
+            check(restore.commit(), "Restore Radio test size");
+            onMain(test, () -> { settings.loadSettings(null); settings.build(); });
+        }
+    }
+
     private static void checkAbout(Instrumentation test, SettingsActivity settings) throws Exception {
         Instrumentation.ActivityMonitor monitor = test.addMonitor(AboutActivity.class.getName(), null, false);
         AboutActivity about = null;
@@ -433,11 +478,37 @@ final class UiContractDeviceCheck {
         for (String id : new String[] {"changelog", "credits"}) {
             onMain(test, () -> about.root.findViewWithTag("about." + id).requestFocus());
             test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
-            test.waitForIdleSync();
+            boolean[] laidOut = new boolean[1];
+            long deadline = SystemClock.uptimeMillis() + 5000;
+            do {
+                onMain(test, () -> {
+                    View focus = about.getCurrentFocus();
+                    laidOut[0] = focus instanceof ScrollView scroll && scroll.getChildAt(0) instanceof TextView body
+                            && body.isLaidOut() && body.getLayout() != null;
+                });
+                if (!laidOut[0]) SystemClock.sleep(25);
+            } while (!laidOut[0] && SystemClock.uptimeMillis() < deadline);
+            check(laidOut[0], "TV " + id + " text lays out before measuring its direction at " + scale + "%");
             boolean[] more = new boolean[1];
             onMain(test, () -> {
                 View focused = about.getCurrentFocus();
                 check(focused instanceof ScrollView && "about.text".equals(focused.getTag()), "TV " + id + " opens on its text at " + scale + "%");
+                TextView body = (TextView) ((ScrollView) focused).getChildAt(0);
+                int direction = about.rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR;
+                check(body.getTextDirection() == direction, "TV " + id + " uses the selected language's text direction at " + scale
+                        + "%: " + body.getTextDirection() + " instead of " + direction);
+                Spanned text = (Spanned) body.getText();
+                String contents = text.toString();
+                boolean credits = id.equals("credits");
+                String heading = credits ? about.rtl ? "الخطوط" : "Fonts" : contents.split("\n", 2)[0];
+                String firstItem = credits ? about.rtl ? "Amiri من خالد حسني" : "Amiri by Khaled Hosny" : "";
+                int start = contents.indexOf(heading + "\n• " + firstItem);
+                check(start >= 0 && (credits || heading.startsWith(about.rtl ? "ميقات " : "Miqat ")),
+                        "TV must show the localized " + id + " heading followed by its items");
+                int end = start + heading.length();
+                check(java.util.Arrays.stream(text.getSpans(start, end, StyleSpan.class))
+                        .anyMatch(span -> span.getStyle() == Typeface.BOLD && text.getSpanStart(span) == start
+                                && text.getSpanEnd(span) == end), "TV must show a bold " + id + " heading");
                 check(((ViewGroup) focused.getParent()).getClipChildren(), "TV " + id + " text is clipped to its area");
                 View screen = about.getWindow().getDecorView();
                 RectF visible = inWindow(about.root, false);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { validateCatalog, validateMethods, validateStations, validateVoices, validateThemes } from './catalogs.mjs';
+import { validateCatalog, validateCredits, validateMethods, validateStations, validateVoices, validateThemes } from './catalogs.mjs';
 import { renderText, validateStrings, renderLiterals, validateFormatText, validateSacredText } from './strings.mjs';
 import { validateIcons, validatePrayerIcons, validateAppearance } from './design.mjs';
 import './ui-contract.test.mjs';
@@ -64,6 +64,11 @@ assert.throws(() => validateCatalog(cities, [...regions, []]), /Empty region/);
 
 const stations = JSON.parse(readFileSync(new URL('../shared/data/stations.json', import.meta.url)));
 validateStations(stations);
+const credits = JSON.parse(readFileSync(new URL('../shared/data/credits.json', import.meta.url), 'utf8'));
+validateCredits(credits);
+assert.throws(() => validateCredits({sections: []}), /Credits need/);
+assert.throws(() => validateCredits({sections: [{...credits.sections[0], items: [{en: 'Only English'}]}]}), /Credits need/);
+assert.throws(() => validateCredits({sections: [{...credits.sections[0], title: {ar: 'x', en: 'a\nb'}}]}), /Credits need/);
 for (const change of [
   station => { station.id = '../radio'; },
   station => { station.ar = ''; },
