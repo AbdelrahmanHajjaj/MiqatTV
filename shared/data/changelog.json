@@ -5,6 +5,8 @@
      "ar": "يعرض «سجل التغييرات» في صفحة «عن ميقات» على هاتف ميقات وتلفاز أندرويد كل الإصدارات بلغتك، ويمكن التمرير فيه بجهاز التحكم في التلفاز."},
     {"en": "LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.",
      "ar": "تضيف صفحة «عن ميقات» على تلفاز LG صفحتي «سجل التغييرات» و«شكر وتقدير»، ويمكن التمرير فيهما بزرّي الأعلى والأسفل في جهاز التحكم."},
+    {"en": "Check for a newer stable version from About on LG. Install updates through Miqat Phone.",
+     "ar": "تحقّق من توفر إصدار مستقر أحدث من «عن ميقات» على تلفاز LG، وثبّت التحديثات من تطبيق ميقات للهاتف."},
     {"en": "Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.",
      "ar": "يعرض تلفاز أندرويد «سجل التغييرات» و«شكر وتقدير» في نافذة منبثقة بسمة ميقات يمرّرها جهاز التحكم وتتبع حجم الواجهة، ومنها سجل التغييرات بعد التحديث."},
     {"en": "iPhone About adds Changelog and Credits pages.",

@@ -6,6 +6,7 @@ const { chromium } = require('playwright');
 const base = path.join(__dirname, 'build/app');
 const voices = JSON.parse(fs.readFileSync(path.join(__dirname, '../../shared/data/voices.json')));
 const sacred = JSON.parse(fs.readFileSync(path.join(__dirname, '../../shared/data/sacred-text.json')));
+const strings = require('../../shared/data/strings.json');
 const uiGaps = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui-gaps.json')));
 const uiChoiceGaps = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui-choice-gaps.json')));
 const appVersion = require('./build/app/appinfo.json').version;
@@ -36,6 +37,7 @@ const server = http.createServer((req, res) => {
       window.mediaCalls = [];
       window.volumeCalls = [];
       window.onlineCalls = [];
+      window.updateCalls = []; window.updateReplies = [];
       window.closeCount = 0; window.close = () => { window.closeCount++; };
       window.companionCalls=[]; window.companionState={supported:true,starting:false,failure:'',phones:[],open:false,pending:null,approved:false,ownsPairing:false,qr:null};
       window.publishCompanion=(extra={})=>window.companionBridge?.onservicecallback(JSON.stringify({returnValue:true,subscribed:true,session:'owned-frontend',companion:window.companionState,...extra}));
@@ -59,6 +61,11 @@ const server = http.createServer((req, res) => {
         this.cancel=()=>{window.companionCalls.push({action:'bridge-cancel'});if(window.companionBridge===this)window.companionBridge=null;};
         this.call = (uri, raw) => {
           const p = JSON.parse(raw), method = uri.split('/').pop();
+          if (method === 'checkUpdates') {
+            window.updateCalls.push(p);
+            window.updateReplies.push(reply => this.onservicecallback(JSON.stringify(reply)));
+            return;
+          }
           if(method.startsWith('companion')) {
             window.companionCalls.push({method,...p});const fixture=window.companionState;
             const respond=(ok=true)=>setTimeout(()=>this.onservicecallback(JSON.stringify({returnValue:ok})),5);
@@ -211,7 +218,53 @@ const server = http.createServer((req, res) => {
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
     const smoke = process.argv.includes('--smoke');
-    const scales = smoke ? [110] : [110,80,90,100,120,130,140,150];
+    const aboutUpdatesOnly = process.argv.includes('--about-updates');
+    const scales = aboutUpdatesOnly ? [80,100,150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
+    async function checkAboutUpdates(lang) {
+      const opener = page.locator('[data-ui="about.check-updates"]');
+      const status = page.locator('.about-update-status');
+      const back = page.locator('[data-action=about-text-back]');
+      const count = () => page.evaluate(() => window.updateCalls.length);
+      const reply = result => page.evaluate(result => window.updateReplies.shift()(result), result);
+      const text = key => strings[key][lang];
+      assert.equal(await opener.textContent(), text('aboutCheckUpdates'));
+      assert.equal(await count(), 0, 'entering About and its text pages made no update request');
+      await page.keyboard.press(lang === 'ar' ? 'ArrowLeft' : 'ArrowRight');
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'about.check-updates');
+      assert.equal(await count(), 0, 'focus made no update request');
+      await fits('[data-ui="about.check-updates"]');
+      const settings = await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs);
+      for (const [result, label, route] of [
+        [{returnValue: true, available: false, version: appVersion}, 'aboutNoUpdate', false],
+        [{returnValue: true, available: true, version: '1.20.3'}, 'aboutNewUpdate', true],
+        [{returnValue: false}, 'aboutUpdateFailed', true],
+      ]) {
+        await page.keyboard.press('Enter');
+        assert.equal(await status.textContent(), text('aboutCheckingUpdates'));
+        assert.equal(await back.evaluate(el => el === document.activeElement), true);
+        await reply(result);
+        assert.equal(await status.locator('p').first().textContent(), text(label) + (result.available ? ' · ' + result.version : ''));
+        assert.equal(await status.getAttribute('role'), 'status');
+        if (result.available) assert.equal(await status.locator('strong').getAttribute('dir'), 'ltr');
+        if (route) assert.match(await status.locator('p').nth(1).textContent(), lang === 'ar' ? /على هاتف ميقات/ : /On Miqat Phone/);
+        else assert.equal(await status.locator('p').count(), 1);
+        assert.ok(await status.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return box.top >= 0 && box.bottom <= 1080 && box.left >= 0 && box.right <= 1920 && el.scrollHeight <= el.clientHeight;
+        }), 'localized update result fits at the chosen interface size');
+        await page.keyboard.press('Escape');
+        assert.equal(await opener.evaluate(el => el === document.activeElement), true);
+      }
+      await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
+      await page.keyboard.press('Enter');
+      assert.equal(await count(), 4, 're-entering an outstanding check reused the same request');
+      await page.keyboard.press('Escape');
+      await reply({returnValue: true, available: true, version: '1.20.3'});
+      assert.equal(await status.count(), 0, 'a late result kept About open');
+      assert.equal(await opener.evaluate(el => el === document.activeElement), true);
+      assert.deepEqual(await page.evaluate(() => window.updateCalls), [{},{},{},{}], 'metadata request sent no settings or address');
+      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs), settings);
+    }
     for (const lang of ['ar', 'en']) for (const uiScale of scales) {
       await page.evaluate(({lang,uiScale}) => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs({lang,uiScale}),input:'HDMI_1'})), {lang,uiScale});
       await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
@@ -293,6 +346,7 @@ const server = http.createServer((req, res) => {
         await page.keyboard.press('Escape');
         assert.equal(await page.locator(':focus').getAttribute('data-action'), action, 'Back returns to the opener');
       }
+      await checkAboutUpdates(lang);
       await page.keyboard.press('Escape');
       assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'device.about');
       assert.equal(await page.locator('.settings-rows').evaluate(el => el.scrollTop), beforeAbout);
@@ -314,7 +368,8 @@ const server = http.createServer((req, res) => {
     await page.evaluate(original => original===null ? localStorage.removeItem('fixture') : localStorage.setItem('fixture', original), beforeSpacing);
     await page.reload(); await inputRestored();
     console.log('PASS: Settings spacing, About version/QR/return focus and appearance bounds in both languages.');
-    if(smoke) {
+    if (aboutUpdatesOnly) console.log('PASS: explicit LG About update results and return focus in Arabic and English at 80%, 100% and 150%.');
+    if(smoke || aboutUpdatesOnly) {
       assert.deepEqual(errors, []);
       return;
     }

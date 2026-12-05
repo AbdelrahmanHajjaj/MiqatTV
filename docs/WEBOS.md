@@ -58,6 +58,9 @@ The app is `tv.miqat.webos` and its service is `tv.miqat.webos.service`.
 
 - **Settings → TV & startup → About Miqat** shows the version and a QR code for
   the GitHub feedback form. GitHub sign-in is required. Email feedback is disabled.
+- **Check for updates** in About checks for a newer Production version over
+  HTTPS. To install an update, open **TV** in Miqat Phone, select the paired TV,
+  and choose **Check for updates**.
 - OK on an input opens the prayer bar. Home has Prayer, radio, Settings, app
   shortcuts and All apps. Back restores focus.
 - Settings follow the [UI contract](UI-CONTRACT.md). Numbers change in their row

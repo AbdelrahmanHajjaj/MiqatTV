@@ -33,8 +33,8 @@ assert.throws(() => validateUi(contract, mapBindings(binding => binding.id === '
 assert.throws(() => validateUi(contract, mapBindings(binding => binding.id === 'appearance.position' ?
   {...binding, values: binding.values.filter(value => value !== 'top')} : binding)),
   /Missing UI choice: appearance\.position=top/);
-assert.throws(() => validateUi(contract, [...screens, {name: 'undeclared', bindings: [{id: 'about.check-updates', kind: 'action'}]}]),
-  /Duplicate UI control: about\.check-updates/);
+assert.throws(() => validateUi(contract, [...screens, {name: 'undeclared', bindings: [{id: 'network.settings', kind: 'action'}]}]),
+  /Duplicate UI control: network\.settings/);
 function validateApp(source, language = 'ar') {
   assert.notEqual(source, appSource);
   const app = readUiBindings(appDir, source, language);
