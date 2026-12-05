@@ -477,15 +477,15 @@ final class FirstUseTests: XCTestCase {
     private func checkAppearanceRotation(in app: XCUIApplication, arabic: Bool) {
         let light = app.descendants(matching: .any)["appearance.lighting"].firstMatch
         XCTAssertTrue(light.waitForExistence(timeout: 10))
-        let cycle = app.descendants(matching: .any)["appearance.cycle"].firstMatch
+        let cycle = app.segmentedControls["appearance.cycle"]
         reveal(cycle, in: app)
         XCTAssertEqual(cycle.label, arabic ? "تغيير المظهر عشوائيًا" : "Random appearance")
-        tap(cycle)
-        let minutes = arabic ? "كل ١٥ دقيقة" : "Every 15 minutes"
-        tap(app.buttons[minutes])
-        XCTAssertEqual(cycle.value as? String, minutes)
-        tap(cycle)
-        tap(app.buttons[arabic ? "إيقاف" : "Off"])
+        let minutes = cycle.buttons[arabic ? "كل ١٥ دقيقة" : "Every 15 minutes"]
+        tap(minutes)
+        XCTAssertTrue(minutes.isSelected)
+        let off = cycle.buttons[arabic ? "إيقاف" : "Off"]
+        tap(off)
+        XCTAssertTrue(off.isSelected)
     }
 
     @MainActor

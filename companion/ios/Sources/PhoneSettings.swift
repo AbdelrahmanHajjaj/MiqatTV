@@ -189,12 +189,17 @@ struct PhoneAppearanceEditor: View {
                     }
                     let cycle = PhoneUi.bindAppearanceCycle()
                     let labels = PhoneData.list("appearanceCycleChoices", arabic: preferences.arabic)
-                    cycle.picker(preferences, selection: $preferences.appearanceCycle) {
-                        ForEach(cycle.choices.indices, id: \.self) { index in
-                            if let minutes = Int(cycle.choices[index]) {
-                                Text(preferences.displayDigits(labels[index])).tag(minutes)
+                    VStack(alignment: .leading) {
+                        Text(cycle.title(preferences)).accessibilityHidden(true)
+                        cycle.picker(preferences, selection: $preferences.appearanceCycle) {
+                            ForEach(cycle.choices.indices, id: \.self) { index in
+                                if let minutes = Int(cycle.choices[index]) {
+                                    Text(preferences.displayDigits(labels[index])).tag(minutes)
+                                }
                             }
                         }
+                        .pickerStyle(.segmented)
+                        .accessibilityLabel(cycle.title(preferences))
                     }
                 }
                 DisplaySettings(preferences: $preferences)
