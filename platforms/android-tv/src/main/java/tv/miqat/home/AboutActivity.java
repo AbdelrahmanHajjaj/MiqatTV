@@ -13,7 +13,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import tv.miqat.companion.about.AboutMiqat;
 import tv.miqat.companion.about.AboutUpdates;
-import tv.miqat.companion.about.ReleaseNotes;
+import tv.miqat.companion.about.AboutText;
 import tv.miqat.companion.qr.QrImage;
 import tv.miqat.core.UiContract;
 
@@ -155,7 +155,7 @@ public final class AboutActivity extends Screen {
         scroll.setFocusable(true);
         scroll.setVerticalScrollBarEnabled(true);
         TextView body = text(ui400, 30, Palette.PLASTER_100);
-        body.setText(credits ? t.aboutCreditsText() : ReleaseNotes.changelog(this, rtl));
+        body.setText(credits ? AboutText.credits(this, rtl) : AboutText.changelog(this, rtl));
         body.setLineSpacing(0, 1.3f);
         scroll.addView(body, new FrameLayout.LayoutParams(-1, -2));
         // Android clips a scroll view's content only when the scroll view's parent clips children; the card does not.

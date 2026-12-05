@@ -17,6 +17,7 @@ import org.json.*;
 
 import tv.miqat.companion.about.AboutMiqat;
 import tv.miqat.companion.about.AboutUpdates;
+import tv.miqat.companion.about.AboutText;
 import tv.miqat.companion.about.ReleaseNotes;
 import tv.miqat.companion.core.CompanionContract;
 import tv.miqat.companion.core.SettingSpec;
@@ -298,11 +299,11 @@ final class PhoneUi {
         }
         String changelog = a.t(data.actionLabel("about.changelog"));
         a.views.button(a.body, changelog, () -> updateDialog = ReleaseNotes.show(
-                a.views.dialog(), a.ar, changelog, ReleaseNotes.changelog(a, a.ar), a.t("back")))
+                a.views.dialog(), a.ar, changelog, AboutText.changelog(a, a.ar), a.t("back")))
                 .setTag("phone.about.changelog");
         String credits = a.t(data.actionLabel("about.credits"));
         a.views.button(a.body, credits, () -> updateDialog = ReleaseNotes.show(
-                a.views.dialog(), a.ar, credits, a.t("aboutCreditsText"), a.t("back")))
+                a.views.dialog(), a.ar, credits, AboutText.credits(a, a.ar), a.t("back")))
                 .setTag("phone.about.credits");
         a.views.button(a.body, a.t(data.actionLabel("about.github")),
                 () -> openAboutLink(AboutMiqat.FEEDBACK_URL)).setTag("phone.about.github");
