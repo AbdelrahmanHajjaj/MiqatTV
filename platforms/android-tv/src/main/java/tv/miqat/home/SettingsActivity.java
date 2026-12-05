@@ -356,7 +356,8 @@ public class SettingsActivity extends Screen {
     private void fitRows() {
         if (rowScroll == null || root.getHeight() == 0) return;
         float factor = Ui.factor(this);
-        float bottom = root.getHeight() * (1 + 1 / factor) / 2 - Ui.px(Tokens.SPACE_2) / factor;
+        float visibleBottom = Math.min(root.getHeight(), root.getHeight() * (1 + 1 / factor) / 2);
+        float bottom = visibleBottom - Ui.px(Tokens.SPACE_2) / factor;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rowScroll.getLayoutParams();
         int height = Math.max(1, (int) Math.floor(bottom - lp.topMargin));
         if (lp.height != height) { lp.height = height; rowScroll.setLayoutParams(lp); }
@@ -718,6 +719,13 @@ public class SettingsActivity extends Screen {
                     String[] segs() { return t.dockPositions(); }
                     int selected() { return "top".equals(prefs().getString("dock_position", "bottom")) ? 0 : 1; }
                     void select(int i) { prefs().edit().putString("dock_position", i == 0 ? "top" : "bottom").apply(); }
+                },
+                new Row("display.bar-timeout") {
+                    String[] keys() { return UiContract.INSTANCE.choices(contract.getId()); }
+                    String label() { return t.dockAutoHide(); }
+                    String[] segs() { return digits(t.dockAutoHideChoices()); }
+                    int selected() { return Arrays.asList(keys()).indexOf(String.valueOf(Prefs.dockTimeout(c))); }
+                    void select(int i) { prefs().edit().putString(Prefs.DOCK_TIMEOUT, keys()[i]).apply(); }
                 },
                 new Row("display.open-bar") {
                     String label() { return t.openDock(); }

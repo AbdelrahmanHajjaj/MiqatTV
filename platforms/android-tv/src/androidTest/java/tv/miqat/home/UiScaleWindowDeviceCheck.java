@@ -1,5 +1,8 @@
 package tv.miqat.home;
 
+import static tv.miqat.home.DeviceTestSettings.put;
+import static tv.miqat.home.DeviceTestSettings.shell;
+
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
@@ -10,7 +13,6 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.os.Bundle;
-import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
@@ -20,7 +22,6 @@ import android.widget.FrameLayout;
 import android.widget.ListView;
 import android.widget.PopupWindow;
 import android.widget.TextView;
-import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
 import java.util.Date;
 import java.util.Map;
@@ -33,19 +34,18 @@ final class UiScaleWindowDeviceCheck {
     static void run(Instrumentation test) {
         SharedPreferences prefs = Prefs.of(test.getTargetContext());
         Map<String, ?> original = prefs.getAll();
-        String services = shell(test, "settings get secure enabled_accessibility_services");
-        String enabled = shell(test, "settings get secure accessibility_enabled");
+        DeviceTestSettings serviceSettings = new DeviceTestSettings(test);
         String dreams = shell(test, "settings get secure screensaver_components");
         String dreamEnabled = shell(test, "settings get secure screensaver_enabled");
         Bundle result = new Bundle(); int code = Activity.RESULT_CANCELED;
         Activity[] active = new Activity[1]; PopupWindow[] popup = new PopupWindow[1];
         PrayerDock[] passive = new PrayerDock[1];
-        boolean wanted = (Boolean) staticField(Radio.class, "wanted");
+        boolean wanted = (Boolean) UiContractDeviceCheck.field(Radio.class, "wanted");
         try {
             check(android.os.Build.VERSION.SDK_INT >= 29, "Window inspection requires API 29+");
             test.setInTouchMode(false);
-            prefs.edit().putBoolean("adhan", false).putBoolean("announce", false).putBoolean("remind_voice", false)
-                .putInt("remind", 0).putBoolean("remote_enabled", false).putInt("appearance_cycle", 0)
+            DeviceTestSettings.quietService(prefs);
+            prefs.edit().putInt("appearance_cycle", 0)
                 .putString("dock_mode", "hidden").putBoolean("quick_labels", false).commit();
             for (String language : new String[] {"ar", "en"}) for (int size : new int[] {150, 80, 90, 100, 110, 120, 130, 140}) {
                 prefs.edit().putString("locale", language).putInt("ui_scale", size).commit();
@@ -77,13 +77,7 @@ final class UiScaleWindowDeviceCheck {
                     check(capture != null && capture.isShowing(), "Actual key-capture dialog is open"); capture.dismiss();
                 }); finish(test, remote); active[0] = home;
 
-                if (watch() == null) {
-                    String own = "tv.miqat.home/tv.miqat.home.RemoteKeys";
-                    put(test, "enabled_accessibility_services", "null".equals(services) || services.isEmpty() ? own : services + ":" + own);
-                    put(test, "accessibility_enabled", "1");
-                    until(test, () -> watch() != null, "Accessibility service connects");
-                }
-                Object service = staticField(RemoteKeys.class, "running");
+                RemoteKeys service = serviceSettings.connectPrayerService();
                 PrayerDock dock = (PrayerDock) UiContractDeviceCheck.field(service, "dock");
                 for (String position : new String[] {"top", "bottom"}) for (boolean labels : new boolean[] {false, true}) {
                     prefs.edit().putString("dock_position", position).putBoolean("quick_labels", labels).commit();
@@ -108,7 +102,7 @@ final class UiScaleWindowDeviceCheck {
                 onMain(test, dock::hide);
                 prefs.edit().putString("dock_mode", "tab").commit();
                 onMain(test, () -> {
-                    passive[0] = new PrayerDock((RemoteKeys) service);
+                    passive[0] = new PrayerDock(service);
                     android.view.accessibility.AccessibilityEvent event = android.view.accessibility.AccessibilityEvent.obtain(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
                     event.setPackageName("tv.miqat.fixture"); event.setClassName("FixtureActivity");
                     passive[0].onWindow(event); event.recycle();
@@ -158,7 +152,7 @@ final class UiScaleWindowDeviceCheck {
                     }
                 }); SystemClock.sleep(1200); test.waitForIdleSync(); shot(test, language, size, "dream");
                 stopDream(test); until(test, () -> !MiqatDream.running, "Dream stops");
-                put(test, "enabled_accessibility_services", services); put(test, "accessibility_enabled", enabled);
+                serviceSettings.restoreAccessibility();
                 until(test, () -> watch() == null, "Owned accessibility service disconnects");
                 finish(test, home); active[0] = null;
                 Bundle progress = new Bundle(); progress.putString("stream", "PASS: native windows " + language + " " + size + "% popup/dialogs/bar/banner/dream/screen-off.\n"); test.sendStatus(0, progress);
@@ -175,7 +169,7 @@ final class UiScaleWindowDeviceCheck {
                     Context owner = owner(root.getContext(), Activity.class); if (owner != null) ((Activity) owner).finish();
                 }
             });
-            put(test, "enabled_accessibility_services", services); put(test, "accessibility_enabled", enabled);
+            serviceSettings.restoreAccessibility();
             put(test, "screensaver_components", dreams); put(test, "screensaver_enabled", dreamEnabled);
             UiScaleDeviceCheck.restore(prefs, original);
             if (!prefs.getAll().equals(original)) { code = Activity.RESULT_CANCELED; result.putString("stream", "Preference restoration failed"); }
@@ -183,15 +177,11 @@ final class UiScaleWindowDeviceCheck {
         test.finish(code, result);
     }
 
-    static PrayerWatch watch() {
-        Object service = staticField(RemoteKeys.class, "running");
+    private static PrayerWatch watch() {
+        Object service = UiContractDeviceCheck.field(RemoteKeys.class, "running");
         return service == null ? null : (PrayerWatch) UiContractDeviceCheck.field(service, "watch");
     }
 
-    private static Object staticField(Class<?> type, String name) {
-        try { java.lang.reflect.Field field = type.getDeclaredField(name); field.setAccessible(true); return field.get(null); }
-        catch (ReflectiveOperationException error) { throw new AssertionError(error); }
-    }
     private static void wanted(boolean value) {
         try { java.lang.reflect.Field field = Radio.class.getDeclaredField("wanted"); field.setAccessible(true); field.setBoolean(null, value); }
         catch (ReflectiveOperationException error) { throw new AssertionError(error); }
@@ -284,18 +274,6 @@ final class UiScaleWindowDeviceCheck {
         check(image != null, "Window screenshot is available");
         try (FileOutputStream output = new FileOutputStream(test.getTargetContext().getCacheDir() + "/size-native-" + language + "-" + size + "-" + name + ".png")) { image.compress(Bitmap.CompressFormat.PNG, 100, output); }
         finally { image.recycle(); }
-    }
-    static String shell(Instrumentation test, String command) {
-        try (ParcelFileDescriptor.AutoCloseInputStream input = new ParcelFileDescriptor.AutoCloseInputStream(test.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).executeShellCommand(command));
-             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            byte[] bytes = new byte[1024]; int count;
-            while ((count = input.read(bytes)) != -1) output.write(bytes, 0, count);
-            return output.toString("UTF-8").trim();
-        } catch (Exception error) { throw new AssertionError(error); }
-    }
-    static void put(Instrumentation test, String key, String value) {
-        check(value.matches("[A-Za-z0-9_./:]*"), "Only component/settings tokens are passed to the shell command API");
-        shell(test, "settings " + ("null".equals(value) ? "delete secure " + key : "put secure " + key + " " + value));
     }
     private static void check(boolean condition, String message) { if (!condition) throw new AssertionError(message); }
 }

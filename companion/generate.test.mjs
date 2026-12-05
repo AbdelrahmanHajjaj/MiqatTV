@@ -85,6 +85,12 @@ test('profiles preserve real differences without treating missing shortcuts as m
   for (const profile of [data,generate(['android'],{wireOnly:true})]) {
     assert.deepEqual(profile.profiles.android.find(c=>c.id==='prayer.method').options.map(o=>o.value),methods);
   }
+  const timeout = item('android','display.bar-timeout');
+  assert.equal(timeout.available,true);
+  assert.equal(timeout.default,'0');
+  assert.deepEqual(timeout.options.map(option=>option.value),['0','10','20','30']);
+  assert.equal(timeout.options[0].en,'Manual');
+  assert.equal(item('lg','display.bar-timeout').default,'20');
   assert.equal(item('android','reminders.volume').available,true);
   assert.equal(item('android','reminders.volume').default,'100');
   assert.equal(item('lg','reminders.volume').available,true);
@@ -94,6 +100,11 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.equal(item('lg','adhan.quiet-input').route,'tv-step');
   assert.equal(data.commands.includes('adhan.quiet-input'),false);
   assert.equal(item('lg','appearance.theme').options.some(x=>x.value==='custom'),false);
+  assert.equal(item('lg','appearance.favourites').available,true);
+  assert.equal(item('android','favourites.add').available,true);
+  for (const control of data.profiles.lg.filter(control => control.section === 'favourites')) {
+    assert.equal(control.available,false,control.id + ' belongs to the TV app menu');
+  }
   assert.deepEqual(item('lg','display.language').options.map(x=>x.value), ['ar','en']);
   assert.deepEqual(item('lg','display.clock').options.map(x=>x.value), ['12','24']);
   assert.equal(item('android','display.language').options[0].value, 'system');
