@@ -501,13 +501,24 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(apply.isEnabled, "Clock Back keeps the unapplied theme")
 
         let stepper = app.steppers["display.size"]
-        reveal(stepper, in: app)
+        revealClockSize(stepper, in: app)
         for _ in 0..<4 { tap(stepper.buttons.element(boundBy: 1)) }
         XCTAssertGreaterThan(clockFaceHeight(in: app, arabic: arabic), originalHeight,
                              "Clock face grows with Interface size")
-        app.swipeDown()
-        reveal(stepper, in: app)
+        revealClockSize(stepper, in: app, towardTop: true)
         for _ in 0..<4 { tap(stepper.buttons.element(boundBy: 0)) }
+    }
+
+    @MainActor
+    private func revealClockSize(_ stepper: XCUIElement, in app: XCUIApplication, towardTop: Bool = false,
+                                 file: StaticString = #filePath, line: UInt = #line) {
+        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+        let start = towardTop ? upper : lower
+        let end = towardTop ? lower : upper
+        reveal(stepper, in: app, scroll: {
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+        }, file: file, line: line)
     }
 
     @MainActor
@@ -552,11 +563,11 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication,
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, scroll: (() -> Void)? = nil,
                         file: StaticString = #filePath, line: UInt = #line) {
         for _ in 0..<6 {
             if element.isHittable { return }
-            app.swipeUp()
+            if let scroll { scroll() } else { app.swipeUp() }
         }
         XCTAssertTrue(element.isHittable, file: file, line: line)
     }
