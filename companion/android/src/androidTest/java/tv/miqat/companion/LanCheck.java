@@ -618,9 +618,9 @@ final class LanCheck {
                                                         + android.graphics.Color.blue(c) * 114)
                                                 / 1000);
                     }
-                    com.google.zxing.MultiFormatReader decoder = ScanActivity.qrReader();
+                    com.google.zxing.MultiFormatReader decoder = tv.miqat.companion.qr.QrScan.reader();
                     for (int turn = 0; turn < 4; turn++) {
-                        if (!qr.equals(ScanActivity.decode(decoder, frame, size, size)))
+                        if (!qr.equals(tv.miqat.companion.qr.QrScan.decode(decoder, frame, size, size)))
                             throw new AssertionError(
                                     "Styled QR "
                                             + theme
@@ -649,15 +649,15 @@ final class LanCheck {
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
                 frame[y * size + x] = (byte) (matrix.get(x, y) ? 16 : 235);
-        com.google.zxing.MultiFormatReader decoder = ScanActivity.qrReader();
+        com.google.zxing.MultiFormatReader decoder = tv.miqat.companion.qr.QrScan.reader();
         for (int turn = 0; turn < 4; turn++) {
-            check(qr.equals(ScanActivity.decode(decoder, frame, size, size)));
+            check(qr.equals(tv.miqat.companion.qr.QrScan.decode(decoder, frame, size, size)));
             byte[] rotated = frame.clone();
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
                     rotated[x * size + size - 1 - y] = frame[y * size + x];
             frame = rotated;
         }
-        check(ScanActivity.decode(decoder, new byte[2], size, size) == null);
+        check(tv.miqat.companion.qr.QrScan.decode(decoder, new byte[2], size, size) == null);
     }
 }
