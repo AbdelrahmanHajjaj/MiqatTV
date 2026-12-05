@@ -9,6 +9,7 @@ import com.batoulapps.adhan.Coordinates;
 import com.batoulapps.adhan.Madhab;
 
 import tv.miqat.core.PrayerRules;
+import tv.miqat.core.UiContract;
 import tv.miqat.core.UiScale;
 
 /**
@@ -17,6 +18,12 @@ import tv.miqat.core.UiScale;
  * Screen#facing()}.
  */
 final class Prefs {
+    static final String DOCK_TIMEOUT = "dock_timeout";
+
+    static int dockTimeout(Context c) {
+        return UiContract.INSTANCE.dockTimeoutSeconds(of(c).getString(DOCK_TIMEOUT, "0"));
+    }
+
     private Prefs() {}
 
     static SharedPreferences of(Context c) {
@@ -368,6 +375,8 @@ final class Prefs {
                 + p.getString("dock_mode", "hidden")
                 + "|"
                 + p.getString("dock_position", "bottom")
+                + "|"
+                + p.getString(DOCK_TIMEOUT, "0")
                 + "|"
                 + quickLabels(c)
                 + "|"

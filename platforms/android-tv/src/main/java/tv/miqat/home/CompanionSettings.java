@@ -36,7 +36,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         }
         map(strings,"prayer.location","city","prayer.method","method","prayer.asr","madhab","reminders.voice","voice","reminders.fajr-voice","voice_fajr",
             "radio.station","station","display.language","locale","display.digits","digits","display.clock","clock","display.bar-mode","dock_mode",
-            "display.bar-position","dock_position","appearance.favourites","home_layout","appearance.theme","theme","appearance.background","background",
+            "display.bar-position","dock_position","display.bar-timeout",Prefs.DOCK_TIMEOUT,"appearance.favourites","home_layout","appearance.theme","theme","appearance.background","background",
             "appearance.custom-theme","theme_json","device.redirects","redirects");
         map(numbers,"prayer.hijri","hijri_offset","prayer.facing","facing","reminders.before","remind","reminders.close","call_close","reminders.volume",Prefs.ADHAN_VOLUME,
             "radio.screen-off","radio_dark","display.size","ui_scale","appearance.mihrab-opacity","mihrab_opacity","appearance.lighting","lighting","appearance.cycle","appearance_cycle");
@@ -173,6 +173,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         if(id.equals("display.digits"))return p.getString("digits",Screen.loadText(app).eastern?"eastern":"western");
         if(id.equals("display.clock"))return Prefs.clock(app);
         if(id.equals("display.bar-position"))return p.getString("dock_position","bottom");
+        if(id.equals("display.bar-timeout"))return String.valueOf(Prefs.dockTimeout(app));
         if(id.equals("display.size"))return String.valueOf(Prefs.uiScale(app));
         if(id.equals("reminders.spoken"))return String.valueOf(Prefs.remindVoice(app));
         if(id.equals("reminders.close"))return String.valueOf(Prefs.callCloseMinutes(app));

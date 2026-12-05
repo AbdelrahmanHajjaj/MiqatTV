@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService;
 import android.content.*;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.view.*;
 import android.view.accessibility.AccessibilityEvent;
@@ -14,6 +16,8 @@ import java.util.Date;
 final class PrayerDock {
     private final AccessibilityService service;
     private final WindowManager wm;
+    private final Handler timer = new Handler(Looper.getMainLooper());
+    private final Runnable timeout = this::collapse;
     private View window;
     private String foreground = "", screen = "", page = "";
     private boolean returnToDock;
@@ -28,6 +32,7 @@ final class PrayerDock {
             else open(page, returnToDock);
         }
         else if ("dock_mode".equals(key) || "dock_position".equals(key)) collapse();
+        else if (Prefs.DOCK_TIMEOUT.equals(key)) resetTimeout();
         else if ("quick_labels".equals(key) && "dock".equals(page)) open("dock", true);
     };
     private final BroadcastReceiver power = new BroadcastReceiver() {
@@ -75,6 +80,7 @@ final class PrayerDock {
     void hide() { remove(); page = ""; }
 
     private void remove() {
+        timer.removeCallbacks(timeout);
         if (window != null) try { wm.removeView(window); } catch (RuntimeException failure) { android.util.Log.w("MiqatDock", "Prayer bar window could not be removed", failure); }
         window = null; next = null; java.util.Arrays.fill(times, null); java.util.Arrays.fill(names, null);
         java.util.Arrays.fill(tags, null); java.util.Arrays.fill(cells, null);
@@ -82,6 +88,13 @@ final class PrayerDock {
     }
 
     private void collapse() { hide(); update(new Date(), asleep()); }
+
+    private void resetTimeout() {
+        timer.removeCallbacks(timeout);
+        if (window == null || !"dock".equals(page)) return;
+        int seconds = Prefs.dockTimeout(service);
+        if (seconds > 0) timer.postDelayed(timeout, seconds * 1000L);
+    }
 
     private void back() {
         if (!"dock".equals(page) && returnToDock) open("dock", true); else collapse();
@@ -92,6 +105,7 @@ final class PrayerDock {
         Ui.init(service);
         FrameLayout root = new FrameLayout(service) {
             @Override public boolean dispatchKeyEvent(KeyEvent e) {
+                if (window == this && e.getAction() == KeyEvent.ACTION_DOWN) resetTimeout();
                 if (e.getKeyCode() == KeyEvent.KEYCODE_BACK || e.getKeyCode() == KeyEvent.KEYCODE_ESCAPE) {
                     if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) back();
                     return true;
@@ -109,6 +123,7 @@ final class PrayerDock {
         attach(root, width, Math.min(root.getMeasuredHeight(), Ui.ipx(Tokens.LAYOUT_QUICK_MENU_MAX_HEIGHT)), true, fromDock);
         QuickMenus.focusFirst(content);
         update(new Date(), asleep());
+        resetTimeout();
     }
 
     private View content() {

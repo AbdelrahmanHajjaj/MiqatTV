@@ -15,11 +15,6 @@
     "reason": "Native Radio settings use separate Play and Stop buttons. The existing toggle is available to paired phones."
   },
   {
-    "id": "display.bar-timeout",
-    "state": "unimplemented",
-    "reason": "No configurable bar timeout row."
-  },
-  {
     "id": "display.open-clock",
     "state": "unimplemented",
     "reason": "Clock exists as a native screensaver; no standalone Settings action."

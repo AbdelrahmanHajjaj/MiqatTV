@@ -153,6 +153,12 @@ final class CompanionDeviceCheck {
             phase(test,"Settings/lifecycle/revocation");
             JSONObject snapshot=client.call("GET","/v1/settings",null,credential).body,base=snapshot.getJSONObject("values");
             check(base.getString("display.size").equals("100"),"Actual settings read");
+            check(base.getString("display.bar-timeout").equals(String.valueOf(Prefs.dockTimeout(app))),"Native prayer bar timeout is offered");
+            check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("display.bar-timeout","20")),credential).body.getString("status").equals("saved")
+                && Prefs.dockTimeout(app)==20,"Companion saves the native prayer bar timeout");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            check(base.getString("display.bar-timeout").equals("20") && client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("display.bar-timeout","15")),credential).status==400
+                && Prefs.dockTimeout(app)==20,"Only catalog prayer bar timeouts are accepted");
             check(base.getString("appearance.mihrab-opacity").equals("85"),"New opacity default is offered");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("appearance.mihrab-opacity","70")),credential).body.getString("status").equals("saved")&&Prefs.of(app).getInt("mihrab_opacity",0)==70,"Opacity persists through actual companion adapter");
             base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
