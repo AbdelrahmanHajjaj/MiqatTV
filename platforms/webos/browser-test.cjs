@@ -252,7 +252,7 @@ const server = http.createServer((req, res) => {
         localStorage.setItem('fixture', JSON.stringify(state));
       });
     }
-    async function finishAdhanAfterBanner() {
+    async function finishAdhanAfterBanner(leave) {
       await page.evaluate(() => { window.mediaCalls.length = 0; });
       await scheduledAlert('adhan');
       await page.waitForFunction(() => window.mediaCalls.some(call => call.tag === 'AUDIO' && call.op === 'play'));
@@ -263,7 +263,8 @@ const server = http.createServer((req, res) => {
       assert.equal(await audio.evaluate(el => el.isConnected && el.hasAttribute('src')), true, 'Banner timing out keeps the same Adhan playing');
       const releases = id => page.evaluate(id => window.volumeCalls.filter(call => call.action === 'release' && call.id === id).length, id);
       assert.equal(await releases(volume), 0, 'Banner timing out leaves the Adhan volume owned');
-      await audio.dispatchEvent('ended');
+      if (leave) await leave();
+      else await audio.dispatchEvent('ended');
       await page.waitForFunction(id => window.volumeCalls.some(call => call.action === 'release' && call.id === id), volume);
       await page.waitForTimeout(600);
       assert.equal(await page.locator('audio').count(), 0);
@@ -430,6 +431,15 @@ const server = http.createServer((req, res) => {
           await assertAngle(5);
           assert.equal(await stored(), -1);
           assert.equal(await page.locator('#input-video source').count(), 0);
+          if (lang === 'en') {
+            await finishAdhanAfterBanner(async () => {
+              await page.keyboard.press('Escape');
+              await page.locator('#screen [data-action=settings-back]').click();
+              await page.keyboard.press('Escape');
+            });
+            assert.equal(await page.locator('#screen [data-action=refresh]').count(), 1,
+              'Back from Home opens the input picker even after a banner restored the editor');
+          }
         }
       }
     }
