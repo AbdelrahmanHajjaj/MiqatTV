@@ -48,6 +48,8 @@ assert.throws(() => validateApp(appSource.replace('html = aboutMarkup();', 'html
   /Duplicate LG UI control: about\.changelog on about/);
 assert.throws(() => validateApp(appSource.replace('html = aboutMarkup();', "html = prefs.lang === 'en' ? '' : aboutMarkup();"), 'en'),
   /Missing UI control: about\./);
+assert.throws(() => validateApp(appSource.replace("row('device.about', 'about',", "row('device.about', 'unreachable-about',")),
+  /Missing UI control: about\./);
 const appinfo = readJson('build/app/appinfo.json');
 assert.equal(appinfo.version, process.env.MIQAT_RELEASE_VERSION || version);
 assert.equal(readJson('build/service/package.json').version, appinfo.version);

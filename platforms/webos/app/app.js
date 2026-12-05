@@ -1369,10 +1369,14 @@
   var screen = document.getElementById('screen'), video = document.getElementById('input-video');
   var overlay = document.getElementById('overlay');
   if (captureUiScreen) {
+    var openBoundPage = function (id) {
+      var trigger = captureUiScreen('settings/' + section, screen.innerHTML, id);
+      activate(trigger.action, trigger.value);
+    };
     prefs.lang = fixtureLanguage;
     inputs = A.inputIds.map(A.input);
     prefs.bootToInput = true;
-    show('settings');
+    activate('settings');
     appearanceAdvanced = true;
     sections.concat('offsets').forEach(function (id) {
       section = id;
@@ -1389,19 +1393,21 @@
     });
     section = 'device';
     render();
-    activate('about');
+    openBoundPage('device.about');
     captureUiScreen('about', screen.innerHTML);
     show('settings');
     companion = {supported: true, phones: [
       {id: 'fixture-phone', name: 'Fixture phone'}, {id: 'other-phone', name: 'Another phone'}
     ]};
-    activate('companion');
+    openBoundPage('device.companion');
     captureUiScreen('pairing', screen.innerHTML);
     companion.open = companion.ownsPairing = true;
     companion.pending = {name: 'Fixture phone', code: '123456'};
     render();
     captureUiScreen('pairing/request', screen.innerHTML);
-    activate('prayer-day');
+    section = 'prayer';
+    show('settings');
+    openBoundPage('prayer.today');
     captureUiScreen('prayer-day', screen.innerHTML);
     startAlert({mode: 'adhan', prayer: 0, test: true, prayerTime: new Date()});
     captureUiScreen('adhan', overlay.innerHTML);

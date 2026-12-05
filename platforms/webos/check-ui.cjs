@@ -45,7 +45,7 @@ function renderedBindings(html) {
     const id = read(tag, 'data-ui');
     if (!id) continue;
     const values = read(tag, 'data-ui-values');
-    bindings.push({id, kind: read(tag, 'data-ui-kind'), value: read(tag, 'data-value'),
+    bindings.push({id, kind: read(tag, 'data-ui-kind'), action: read(tag, 'data-action'), value: read(tag, 'data-value'),
       values: values === undefined ? undefined : JSON.parse(values)});
   }
   return bindings;
@@ -64,8 +64,14 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
   const screens = [];
   context.module = {exports: {}};
   vm.runInContext(source, context, {filename: path.join(appDir, 'app.js')});
-  context.module.exports(context, documentFixture(),
-    (name, html) => screens.push({name, bindings: renderedBindings(html)}), language);
+  context.module.exports(context, documentFixture(), (name, html, triggerId) => {
+    const bindings = renderedBindings(html);
+    screens.push({name, bindings});
+    if (!triggerId) return;
+    const trigger = bindings.find(binding => binding.id === triggerId);
+    if (!trigger || !trigger.action) throw new Error('Missing LG UI navigation trigger: ' + triggerId);
+    return trigger;
+  }, language);
   return {contract: context['tv.miqat:core'].tv.miqat.core.UiContract, screens};
 }
 
