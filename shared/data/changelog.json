@@ -40,7 +40,9 @@
     {"en": "Language and Clock on LG can follow the TV's settings. The clock uses 12-hour time when the TV and browser provide no hour format.",
      "ar": "يمكن للغة والساعة على تلفاز LG اتباع إعدادات التلفاز. وتعرض الساعة الوقت بنظام ١٢ ساعة إذا لم يوفّر التلفاز أو المتصفح صيغةً للوقت."},
     {"en": "On Android TV, turn off Scheduled alerts to pause reminders, spoken announcements and the Adhan. Turn it back on to resume with your saved settings.",
-     "ar": "على تلفاز أندرويد، أوقف «التنبيهات المجدولة» لإيقاف التذكيرات والإعلانات الصوتية والأذان مؤقتًا، ثم أعد تشغيلها لاستئناف التنبيهات بإعداداتك المحفوظة."}
+     "ar": "على تلفاز أندرويد، أوقف «التنبيهات المجدولة» لإيقاف التذكيرات والإعلانات الصوتية والأذان مؤقتًا، ثم أعد تشغيلها لاستئناف التنبيهات بإعداداتك المحفوظة."},
+    {"en": "On Android TV, open Home directly from Home & appearance.",
+     "ar": "على تلفاز أندرويد، افتح الشاشة الرئيسية مباشرةً من قسم «الرئيسية والمظهر»."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},

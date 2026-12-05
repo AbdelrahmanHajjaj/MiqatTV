@@ -12,7 +12,6 @@ must account for every other ID; this report alone does not prove implementation
 | `prayer.zone` | unimplemented | Uses the TV time zone; no app-local override editor. |
 | `display.bar-timeout` | unimplemented | No configurable bar timeout row. |
 | `display.open-clock` | unimplemented | Clock exists as a native screensaver; no standalone Settings action. |
-| `appearance.home` | unimplemented | Back returns Home; no separate appearance Home row. |
 | `device.startup` | os-unsupported | Android selects the Home launcher at startup and restricts independent background launches at boot. |
 | `device.startup-show-input` | os-unsupported | Android TV uses the system Home lifecycle and does not embed inputs at startup. |
 | `device.startup-input` | os-unsupported | Android TV does not have an embedded startup input. |
