@@ -31,6 +31,7 @@
 - On LG webOS, hold OK in All apps to arrange your favourites. In Appearance, choose one or two rows of favourites on Home.
 - On Android TV, the prayer bar can close after 10, 20 or 30 seconds without a remote key press. Manual closing remains the default.
 - On Android TV, choose a prayer to preview its reminder banner, card, spoken reminders or Adhan. You can also schedule a test for 30 seconds later and cancel it. Stop on a paired phone ends only the Adhan preview started from the phone. A scheduled Adhan closes any active Adhan preview.
+- Open a full-screen clock with the next prayer from Display & controls on Android TV.
 - Android and iPhone prayer alerts add a default reminder time, optional spoken notices, and Adhan switches for all prayers or each prayer.
 - On Android and iPhone, choose a prayer to preview the short or full Adhan, spoken reminders, and announcements, or schedule a background test.
 
