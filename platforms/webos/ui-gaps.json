@@ -7,7 +7,7 @@
   {
     "id": "about.changelog",
     "state": "unimplemented",
-    "reason": "The local changelog is bundled with the Android updater."
+    "reason": "The LG About page has no changelog viewer yet."
   },
   {
     "id": "about.credits",

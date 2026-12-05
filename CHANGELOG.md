@@ -3,7 +3,7 @@
 
 ## Unreleased
 
-Nothing yet.
+- Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
 
 ## v0.7.21
 
