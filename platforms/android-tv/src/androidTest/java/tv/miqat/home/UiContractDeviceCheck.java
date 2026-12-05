@@ -311,6 +311,7 @@ final class UiContractDeviceCheck {
         Prefs.setHijriOffset(activity, 1);
         Prefs.setRemindMinutes(activity, 10);
         Prefs.setAdhan(activity, false);
+        check(prefs.edit().putBoolean(Prefs.SCHEDULED_ALERTS, false).commit(), "Disable scheduled alerts for the reset check");
         atInterfaceScales(prefs, scale -> {
             for (int i = 0; i < offsets.length; i++) Prefs.setPrayerOffset(activity, i, offsets[i]);
             onMain(test, () -> { activity.loadSettings(null); activity.build(); });
@@ -318,8 +319,9 @@ final class UiContractDeviceCheck {
             checkResetOffsets(test, activity, offsets, scale);
             key(test, activity, KeyEvent.KEYCODE_BACK);
             onMain(test, () -> {
-                SettingsActivity.Row offset = (SettingsActivity.Row) ((List<?>) field(activity, "rows")).get(0);
-                check(offset.contract.getId().equals("prayer.offsets") && offset.tile.isFocused(),
+                View focus = activity.getCurrentFocus();
+                check(focus != null && focus.getTag() instanceof SettingsActivity.Row offset
+                        && offset.contract.getId().equals("prayer.offsets") && offset.tile.isFocused(),
                     "Back from offsets restores focus in Reminders & adhan at " + scale + "%");
             });
             key(test, activity, KeyEvent.KEYCODE_DPAD_CENTER);
@@ -365,7 +367,8 @@ final class UiContractDeviceCheck {
                     "Reset adjustments did not refresh the preview for prayer " + i);
             }
             check(((SettingsActivity.Row) rows.get(offsets.length)).tile.isFocused(), "Reset adjustments lost focus");
-            check(Prefs.hijriOffset(activity) == 1 && Prefs.remindMinutes(activity) == 10 && !Prefs.adhan(activity),
+            check(Prefs.hijriOffset(activity) == 1 && Prefs.remindMinutes(activity) == 10
+                    && !Prefs.adhan(activity) && !Prefs.scheduledAlerts(activity),
                 "Reset adjustments changed Hijri or alert settings");
         });
     }
