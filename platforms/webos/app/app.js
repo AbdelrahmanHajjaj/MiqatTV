@@ -20,7 +20,7 @@
   var tv = typeof window.PalmServiceBridge !== 'undefined';
   var prefs = A.prefs(), startup = false, loaded = false, busy = false;
   var systemFormats = {language: displayText.language('system', ''), clock: displayText.clock('system', '', ''), fallback: true};
-  var systemFormatRequest = 0, pendingSystemFormats = null;
+  var systemFormatBridge = null, systemFormatTimer = null, pendingSystemFormats = null;
   var splashStarted = Date.now(), splashPending = true;
   var pointerDown = false, sidebarKey = 0;
   var settingsConflict = false;
@@ -115,12 +115,9 @@
       try { callback(preview(method, data)); } catch (error) { console.warn('Preview request failed', error && error.message); callback({returnValue: false, errorText: error && error.message}); }
       return;
     }
-    requestLuna('luna://tv.miqat.webos.service/' + method, data, callback, method === 'audioVolume' ? 30000 : 16000);
-  }
-  function requestLuna(uri, data, callback, deadline) {
     var bridge = new PalmServiceBridge(), done = false;
     bridges.push(bridge);
-    var timeout = setTimeout(function () { finish({returnValue: false, errorText: 'Service response timed out'}); }, deadline);
+    var timeout = setTimeout(function () { finish({returnValue: false, errorText: 'Service response timed out'}); }, method === 'audioVolume' ? 30000 : 16000);
     function finish(reply) {
       if (done) { return; } done = true; clearTimeout(timeout);
       var index = bridges.indexOf(bridge); if (index >= 0) { bridges.splice(index, 1); }
@@ -131,7 +128,7 @@
       try { reply = JSON.parse(raw); } catch (error) { console.warn('Service response unreadable'); reply = {returnValue: false, errorText: 'Invalid service response'}; }
       finish(reply || {returnValue: false});
     };
-    try { bridge.call(uri, JSON.stringify(data)); }
+    try { bridge.call('luna://tv.miqat.webos.service/' + method, JSON.stringify(data)); }
     catch (error) { console.warn('Service call failed', error && error.message); finish({returnValue: false, errorText: error && error.message}); }
   }
   function localeTag(value) {
@@ -148,11 +145,18 @@
         options.hourCycle === 'h11' || options.hourCycle === 'h12' ? '12' : '';
     } catch (error) { console.warn('TV clock locale unavailable', error && error.message); return ''; }
   }
+  function stopSystemFormats() {
+    var bridge = systemFormatBridge;
+    systemFormatBridge = null;
+    clearTimeout(systemFormatTimer);
+    pendingSystemFormats = null;
+    if (bridge) {
+      try { bridge.cancel(); } catch (error) { console.warn('TV settings cancellation failed', error && error.message); }
+    }
+  }
   function refreshSystemFormats() {
-    if (!loaded || document.hidden || document.webkitHidden) { return; }
-    var serial = ++systemFormatRequest;
+    if (!loaded || systemFormatBridge || document.hidden || document.webkitHidden) { return; }
     function apply(reply) {
-      if (serial !== systemFormatRequest || document.hidden || document.webkitHidden) { return; }
       var info = reply.returnValue && reply.settings && reply.settings.localeInfo || {};
       var locales = info.locales || {};
       var tvLocale = localeTag(locales.UI) || localeTag(locales.TV);
@@ -165,8 +169,22 @@
         result.fallback === systemFormats.fallback ? null : result;
       repaintForSystemFormats();
     }
-    if (tv) { requestLuna('luna://com.webos.settingsservice/getSystemSettings', {keys: ['localeInfo']}, apply, 6000); }
-    else { apply({}); }
+    if (!tv) { apply({}); return; }
+    var bridge = new PalmServiceBridge();
+    systemFormatBridge = bridge;
+    systemFormatTimer = setTimeout(function () {
+      if (systemFormatBridge === bridge && !document.hidden && !document.webkitHidden) { apply({}); }
+    }, 6000);
+    bridge.onservicecallback = function (raw) {
+      if (systemFormatBridge !== bridge || document.hidden || document.webkitHidden) { return; }
+      clearTimeout(systemFormatTimer);
+      var reply;
+      try { reply = JSON.parse(raw); } catch (error) { console.warn('TV settings response unreadable', error && error.message); }
+      if (!reply || !reply.returnValue || reply.subscribed === false) { stopSystemFormats(); }
+      apply(reply || {});
+    };
+    try { bridge.call('luna://com.webos.settingsservice/getSystemSettings', JSON.stringify({keys: ['localeInfo'], subscribe: true})); }
+    catch (error) { console.warn('TV settings subscription failed', error && error.message); stopSystemFormats(); apply({}); }
   }
   function applyPendingSystemFormats() {
     if (!pendingSystemFormats || busy || overlay.firstChild || document.hidden || document.webkitHidden) { return false; }
@@ -1814,7 +1832,7 @@
   });
   function visibility() {
     if (document.hidden || document.webkitHidden) {
-      systemFormatRequest++; pendingSystemFormats = null;
+      stopSystemFormats();
       stopCompanion();
       if (view === 'pairing') { render(); }
       cancelOnline();
@@ -1830,6 +1848,8 @@
   document.addEventListener('visibilitychange', visibility);
   document.addEventListener('webkitvisibilitychange', visibility);
   document.addEventListener('webOSLocaleChange', refreshSystemFormats);
+  window.addEventListener('pagehide', stopSystemFormats);
+  window.addEventListener('beforeunload', stopSystemFormats);
   window.addEventListener('pagehide', stopCompanion);
   window.addEventListener('beforeunload', stopCompanion);
   function launched(event) {

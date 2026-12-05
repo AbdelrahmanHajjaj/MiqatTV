@@ -40,6 +40,15 @@ const server = http.createServer((req, res) => {
       window.volumeCalls = [];
       window.onlineCalls = [];
       window.systemFormatReports = [];
+      window.systemFormatBridge = null;
+      window.publishSystemFormats = () => {
+        const bridge = window.systemFormatBridge;
+        const fixture = JSON.parse(sessionStorage.getItem('system-format-fixture') || 'null');
+        const reply = fixture ? {returnValue:true, settings:{localeInfo:fixture}} : {returnValue:false};
+        const finish = () => bridge.onservicecallback(JSON.stringify(reply));
+        if (window.deferSystemFormat) (window.systemFormatReplies ||= []).push(finish);
+        else setTimeout(finish, 5);
+      };
       window.updateCalls = []; window.updateReplies = [];
       window.closeCount = 0; window.close = () => { window.closeCount++; };
       window.companionCalls=[]; window.companionState={supported:true,starting:false,failure:'',phones:[],open:false,pending:null,approved:false,ownsPairing:false,qr:null};
@@ -61,16 +70,16 @@ const server = http.createServer((req, res) => {
         setTimeout(() => this.dispatchEvent(new Event('playing')), 0); return Promise.resolve();
       };
       window.PalmServiceBridge = function () {
-        this.cancel=()=>{window.companionCalls.push({action:'bridge-cancel'});if(window.companionBridge===this)window.companionBridge=null;};
+        this.cancel=()=>{
+          if(window.systemFormatBridge===this) {window.systemFormatBridge=null;return;}
+          window.companionCalls.push({action:'bridge-cancel'});if(window.companionBridge===this)window.companionBridge=null;
+        };
         this.call = (uri, raw) => {
           const p = JSON.parse(raw), method = uri.split('/').pop();
           if (uri === 'luna://com.webos.settingsservice/getSystemSettings') {
-            if (!Array.isArray(p.keys) || p.keys.join(',') !== 'localeInfo') throw Error('Unexpected locale request');
-            const fixture = JSON.parse(sessionStorage.getItem('system-format-fixture') || 'null');
-            const reply = fixture ? {returnValue:true, settings:{localeInfo:fixture}} : {returnValue:false};
-            const finish = () => this.onservicecallback(JSON.stringify(reply));
-            if (window.deferSystemFormat) (window.systemFormatReplies ||= []).push(finish);
-            else setTimeout(finish, 5);
+            if (!Array.isArray(p.keys) || p.keys.join(',') !== 'localeInfo' || p.subscribe !== true || window.systemFormatBridge) throw Error('Unexpected locale subscription');
+            window.systemFormatBridge = this;
+            window.publishSystemFormats();
             return;
           }
           if (method === 'report' && p.systemFormats) window.systemFormatReports.push({...p.systemFormats, view:p.view});
@@ -241,7 +250,8 @@ const server = http.createServer((req, res) => {
           if (legacy) window.Intl = undefined;
           sessionStorage.setItem('system-format-fixture', JSON.stringify({locales:{UI:ui,FMT:formatLocale}, clock}));
           window.systemFormatReports = [];
-          document.dispatchEvent(new Event('webOSLocaleChange'));
+          if (window.systemFormatBridge) window.publishSystemFormats();
+          else document.dispatchEvent(new Event('webOSLocaleChange'));
         }, {ui:locale(language),clock,formatLocale,legacy});
         await page.waitForFunction(({language,clock}) =>
           window.systemFormatReports.some(report => report.language === language && report.clock === clock), {language,clock:expected});
@@ -255,7 +265,7 @@ const server = http.createServer((req, res) => {
           window.deferSystemFormat = true;
           window.systemFormatReports = [];
           sessionStorage.setItem('system-format-fixture', JSON.stringify({locales:{UI:ui,FMT:ui},clock}));
-          document.dispatchEvent(new Event('webOSLocaleChange'));
+          window.publishSystemFormats();
         }, {ui:locale(language),clock});
         await page.waitForFunction(() => window.systemFormatReplies?.length === 1);
       };
@@ -289,13 +299,29 @@ const server = http.createServer((req, res) => {
       await page.locator('[data-action=home]').click();
       assert.equal(await page.locator('html').getAttribute('lang'), other);
       await assertClock(false);
+      await page.evaluate(() => {
+        const info = JSON.parse(sessionStorage.getItem('system-format-fixture'));
+        info.clock = '12';
+        sessionStorage.setItem('system-format-fixture', JSON.stringify(info));
+        window.systemFormatReports = [];
+        window.publishSystemFormats();
+      });
+      await page.waitForFunction(() => window.systemFormatReports.some(report => report.view === 'home' && report.clock === '12'));
+      await assertClock(true);
+      const report = await page.evaluate(() => window.systemFormatReports.at(-1));
+      const snapshot = require('./build/service/companion-settings').snapshot({prefs:await stored()}, report);
+      assert.equal(snapshot.values['display.clock'], '12');
+      assert.equal(snapshot.values['display.language'], other);
+      assert.equal((await stored()).clock, 'system');
       await queueLocale(lang, '12');
       await page.evaluate(() => {
+        window.oldSystemFormatCallback = window.systemFormatBridge.onservicecallback;
         Object.defineProperty(document, 'hidden', {configurable:true,value:true});
         document.dispatchEvent(new Event('visibilitychange'));
         window.systemFormatReplies.shift()();
       });
-      assert.deepEqual(await page.evaluate(() => window.systemFormatReports), [{language:other,clock:'24',view:'hidden'}],
+      assert.equal(await page.evaluate(() => window.systemFormatBridge === null), true, 'hiding cancels the OS subscription');
+      assert.deepEqual(await page.evaluate(() => window.systemFormatReports), [{language:other,clock:'12',view:'hidden'}],
         'a pending locale reply preserves the last hidden service report');
       await page.evaluate(() => {
         window.deferSystemFormat = false;
@@ -304,6 +330,9 @@ const server = http.createServer((req, res) => {
       });
       await page.waitForFunction(language => window.systemFormatReports.some(report => report.view === 'home' &&
         report.language === language && report.clock === '12'), lang);
+      await page.evaluate(() => {
+        window.oldSystemFormatCallback(JSON.stringify({returnValue:true,settings:{localeInfo:{clock:'24'}}}));
+      });
       assert.equal(await page.locator('html').getAttribute('lang'), lang);
       assert.equal(await page.locator('html').getAttribute('dir'), lang === 'ar' ? 'rtl' : 'ltr');
       await assertClock(true);
@@ -352,7 +381,12 @@ const server = http.createServer((req, res) => {
       assert.equal((await stored()).clock, '24');
       await page.locator('[data-action=settings-back]').click();
       await assertClock(false);
-      await page.evaluate(() => sessionStorage.removeItem('system-format-fixture'));
+      assert.equal(await page.evaluate(() => {
+        if (!window.systemFormatBridge) throw Error('Missing resumed settings subscription');
+        window.dispatchEvent(new Event('pagehide'));
+        sessionStorage.removeItem('system-format-fixture');
+        return window.systemFormatBridge === null;
+      }), true, 'page teardown cancels the OS subscription');
     }
     const appearanceControlsOnly = process.argv.includes('--appearance-controls');
     const focusMotionOnly = process.argv.includes('--focus-motion');
