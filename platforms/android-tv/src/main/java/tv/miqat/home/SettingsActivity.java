@@ -27,11 +27,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.IntConsumer;
 
-import tv.miqat.core.UiContract;
-import tv.miqat.ui.AndroidUiBinding;
-import tv.miqat.core.UiControl;
 import tv.miqat.core.AppearanceCarousel;
 import tv.miqat.core.AppearanceDraft;
+import tv.miqat.core.PrayerRules;
+import tv.miqat.core.UiContract;
+import tv.miqat.core.UiControl;
+import tv.miqat.ui.AndroidUiBinding;
 
 /**
  * Miqat Settings (design/Settings.dc.html): sections down the start side, the section's rows beside them, and
@@ -51,6 +52,7 @@ public class SettingsActivity extends Screen {
     private boolean largeUi;
     private float sideStart, contentStart, contentWidth, headerTop, rowsTop, canvasHeight;
     private static final float NAV_TOP = 152, NAV_H = 76, NAV_GAP = 10;
+    private final Radio.Listener onRadio = state -> updateRadioPlayback();
 
     /** One row: what it shows and what OK (and ◀▶ to adjust) do. */
     abstract class Row {
@@ -457,18 +459,18 @@ public class SettingsActivity extends Screen {
                     }
                 },
                 new Row("prayer.method") {
-                    String[] keys() { return Arrays.stream(Prefs.METHODS).map(method -> method.name()).toArray(String[]::new); }
+                    String[] keys() { return UiContract.INSTANCE.choices(contract.getId()); }
                     String label() { return t.method(); }
                     String help() { return t.methodAngles(Prefs.method(c)); }
-                    String value() { return t.methodName(Prefs.method(c)); }
+                    String methodLabel(String key) {
+                        return PrayerRules.CITY_DEFAULT_METHOD.equals(key) ? t.cityDefaultMethod() : t.methodName(PrayerMethod.valueOf(key));
+                    }
+                    String value() { return methodLabel(Prefs.methodChoice(c)); }
                     void open() {
-                        String[] names = new String[Prefs.METHODS.length];
-                        int sel = 0;
-                        for (int i = 0; i < names.length; i++) {
-                            names[i] = t.methodName(Prefs.METHODS[i]);
-                            if (Prefs.METHODS[i] == Prefs.method(c)) sel = i;
-                        }
-                        openChooser(t.method(), names, sel, i -> { Prefs.setMethod(c, Prefs.METHODS[i]); showSaved(); }, null, contract.getId(), keys());
+                        String[] methods = keys();
+                        String[] names = Arrays.stream(methods).map(this::methodLabel).toArray(String[]::new);
+                        int sel = Arrays.asList(methods).indexOf(Prefs.methodChoice(c));
+                        openChooser(t.method(), names, sel, i -> { Prefs.setMethod(c, methods[i]); showSaved(); }, null, contract.getId(), methods);
                     }
                 },
                 new Row("prayer.asr") {
@@ -603,6 +605,11 @@ public class SettingsActivity extends Screen {
                         // The station list opens once this chooser has closed (closeChooser runs after the pick).
                         openChooser(t.stationRow(), t.stationGroups(), sel, i -> root.post(() -> openStations(i == 1, this::open)));
                     }
+                },
+                new Row("radio.playback") {
+                    String label() { return t.sectionRadio(); }
+                    boolean on() { return Radio.on(); }
+                    void set(boolean active) { if (active) Radio.start(c); else Radio.stop(); }
                 },
                 new Row("radio.play") {
                     String label() { return t.radioPlay(); }
@@ -907,6 +914,8 @@ public class SettingsActivity extends Screen {
     @Override
     protected void onResume() {
         super.onResume();
+        Radio.listen(onRadio);
+        updateRadioPlayback();
         // Re-read immediate settings after another screen or a paired phone changes them.
         if (section == APPEARANCE && !appearanceDirty) {
             showSection();
@@ -916,8 +925,16 @@ public class SettingsActivity extends Screen {
 
     @Override
     protected void onPause() {
+        Radio.unlisten(onRadio);
         stopPreview();
         super.onPause();
+    }
+
+    private void updateRadioPlayback() {
+        if (section != RADIO) return;
+        for (Row row : rows) {
+            if (row.contract.getId().equals("radio.playback")) render(row, row.tile.isFocused());
+        }
     }
 
     private String[] digits(String[] s) {
@@ -1235,7 +1252,7 @@ public class SettingsActivity extends Screen {
 
     private void toggle(Row row) {
         row.set(!row.on());
-        showSaved();
+        if (!row.contract.getId().equals("radio.playback")) showSaved();
         refresh();
     }
 

@@ -25,6 +25,14 @@ test('native icons reuse canonical geometry, preserve filled dots and reject act
   assert.match(vectorIcon(icons.more),/fillColor="#FFFFFFFF"/);
   assert.throws(()=>vectorIcon('<script/>'));
 });
+test('both phones place Device health in Support while paired-TV repair stays separate', () => {
+  for (const platform of ['android', 'ios']) {
+    const {contract} = generatePhone(platform);
+    assert.equal(contract.actions.find(({id}) => id === 'device.health')?.section, 'support');
+    assert.equal(contract.actions.some(({id}) => id === 'device.repair'), false);
+  }
+  assert.deepEqual(data.text.phone_device_health, {en: 'Device health', ar: 'حالة الجهاز'});
+});
 test('remote commands reference canonical action controls only',()=>{
   const canonical=JSON.parse(readFileSync(new URL('../shared/data/ui-contract.json',import.meta.url)));
   assert.equal(data.commands.length,7);assert.equal(new Set(data.commands).size,data.commands.length);
@@ -50,7 +58,14 @@ test('every canonical control has bilingual phone metadata and an explicit actio
 test('profiles preserve real differences without treating missing shortcuts as missing functionality',()=>{
   assert.deepEqual(Object.keys(generate(['lg']).profiles),['lg']);
   assert.deepEqual(generate(['lg']).profiles.lg,data.profiles.lg);
+  const sharedBackgrounds = generate(['lg'], {wireOnly:true}).profiles.lg.find(control => control.id === 'appearance.background');
+  assert.ok(sharedBackgrounds.options.some(option => option.value === sharedBackgrounds.default));
+  assert.ok(sharedBackgrounds.options.every(option => !['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky'].includes(option.value)));
   const item=(profile,id)=>data.profiles[profile].find(x=>x.id===id);
+  const methods=JSON.parse(readFileSync(new URL('../shared/data/methods.json',import.meta.url))).map(method=>method.id);
+  for (const profile of [data,generate(['android'],{wireOnly:true})]) {
+    assert.deepEqual(profile.profiles.android.find(c=>c.id==='prayer.method').options.map(o=>o.value),methods);
+  }
   assert.equal(item('android','reminders.volume').available,true);
   assert.equal(item('android','reminders.volume').default,'100');
   assert.equal(item('lg','reminders.volume').available,true);
@@ -60,6 +75,10 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.equal(item('lg','adhan.quiet-input').route,'tv-step');
   assert.equal(data.commands.includes('adhan.quiet-input'),false);
   assert.equal(item('lg','appearance.theme').options.some(x=>x.value==='custom'),false);
+  assert.deepEqual(item('lg','display.language').options.map(x=>x.value), ['ar','en']);
+  assert.deepEqual(item('lg','display.clock').options.map(x=>x.value), ['12','24']);
+  assert.equal(item('android','display.language').options[0].value, 'system');
+  assert.equal(item('android','display.clock').options[0].value, 'system');
   for (const profile of ['android', 'lg']) {
     for (const id of ['appearance.presets', 'appearance.advanced', 'appearance.apply']) {
       assert.equal(item(profile, id).available, false);
@@ -150,10 +169,9 @@ test('phone event dates and prayer verse preserve their canonical sources',()=>{
   assert.equal(phone.hijriEvents.find(e=>e.month===9&&e.day===27),undefined);
 });
 
-test('phone test actions are canonical and obsolete motion has no ordinary settings section',()=>{
+test('phone test actions are canonical',()=>{
  const {contract}=generatePhone();
  assert.deepEqual(contract.actions.filter(a=>a.id.startsWith('tests.')).map(a=>a.id),['tests.phone-adhan','tests.phone-notification','tests.cancel']);
- assert.equal(contract.controls.find(c=>c.id==='display.reduce-motion').section,'legacy-display');
  });
 
 test('phone radio uses the canonical station catalog and playback actions',()=>{
@@ -169,7 +187,13 @@ test('phone variants keep real platform differences and the six existing offset 
  const android=generatePhone().contract, ios=generatePhone('ios').contract;
  const has=(contract,id)=>contract.actions.some(action=>action.id===id);
  assert.ok(has(android,'about.check-updates') && !has(ios,'about.check-updates'));
- assert.ok(!has(android,'appearance.reduce-motion') && has(ios,'appearance.reduce-motion'));
+ for (const profile of [android, ios]) {
+   const motion = profile.controls.find(control => control.id === 'display.reduce-motion');
+   assert.equal(motion.semanticId, 'appearance.reduce-motion');
+   assert.equal(motion.section, 'appearance');
+   assert.equal(motion.default, 'false');
+   assert.equal(motion.component, 'toggle');
+ }
  const offsets=android.controls.filter(c=>c.range==='prayer-offset');
  assert.deepEqual(offsets.map(c=>c.id),['call.fajr.offset','prayer.sunrise-offset','call.dhuhr.offset','call.asr.offset','call.maghrib.offset','call.isha.offset']);
  assert.deepEqual(offsets.map(c=>c.semanticId),['offsets.fajr','offsets.sunrise','offsets.dhuhr','offsets.asr','offsets.maghrib','offsets.isha']);

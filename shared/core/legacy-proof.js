@@ -148,5 +148,9 @@ function verifyIslamicTVCore(core) {
   check(settingChanges.conflicts(settingIds, settingGroups, ['100', 'new', 'solid'], ['100', 'old', 'lattice'], ['display.size']).length === 0, 'unrelated settings edits are preserved');
   check(settingChanges.conflicts(settingIds, settingGroups, ['100', 'new', 'solid'], ['100', 'old', 'lattice'], ['appearance.background']).join(',') === 'appearance.theme,appearance.background', 'appearance group conflicts');
   check(settingChanges.conflicts(settingIds, settingGroups, ['100', 'new', 'solid'], [null, 'new', 'solid'], ['appearance.background']).length === 0, 'unrelated baseline is optional');
+  var release = core.tv.miqat.core.WebOsRelease;
+  check(release.stableVersion('v0.7.20', 'tv.miqat.webos_0.7.20_all.ipk') === '0.7.20', 'stable LG update metadata');
+  check(release.stableVersion('v0.7.20', 'tv.miqat.webos_0.7.9_all.ipk') === null, 'LG asset version agrees with the stable tag');
+  check(release.compareVersions('0.7.20', '0.7.9') > 0 && release.compareVersions('0.7.20', '0.7.20.0') === 0, 'numeric LG version ordering');
   return {checks: checks};
 }

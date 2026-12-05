@@ -221,6 +221,7 @@ final class Text {
     }
     String place(String city, String country) { return city + (ar ? "، " : ", ") + country; }
     String method() { return ar ? "طريقة الحساب" : "Calculation method"; }
+    String cityDefaultMethod() { return ar ? "حسب المدينة" : "City default"; }
     String asrSchool() { return ar ? "مذهب العصر" : "Asr school"; }
     String asrSchoolHelp() { return ar ? "يغيّر وقت العصر فقط" : "Only changes the Asr time"; }
     String[] asrSchools() { return ar ? new String[] {"الجمهور", "الحنفي"} : new String[] {"Standard", "Hanafi"}; }

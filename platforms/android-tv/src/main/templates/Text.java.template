@@ -220,6 +220,7 @@ final class Text {
     }
     String place(String city, String country) { return city + (ar ? {{TEXT:ar:placeSeparator}} : {{TEXT:en:placeSeparator}}) + country; }
     String method() { {{STRINGS:method}} }
+    String cityDefaultMethod() { {{STRINGS:cityDefaultMethod}} }
     String asrSchool() { {{STRINGS:asrSchool}} }
     String asrSchoolHelp() { {{STRINGS:asrSchoolHelp}} }
     String[] asrSchools() { {{STRINGS:asrSchools}} }
