@@ -150,6 +150,7 @@ final class UiContractDeviceCheck {
                         });
                         key(test, active[0], KeyEvent.KEYCODE_BACK);
                     }
+                    if (section == 3) checkClockScreen(test, active[0], prefs);
                     if (section < 6) key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 }
                 checkAbout(test, active[0]);
@@ -274,6 +275,53 @@ final class UiContractDeviceCheck {
             }
         }
         test.finish(code, result);
+    }
+
+    private static void checkClockScreen(Instrumentation test, SettingsActivity settings, SharedPreferences prefs) {
+        boolean hadScale = prefs.contains("ui_scale");
+        int savedScale = Prefs.uiScale(settings);
+        try {
+            for (int scale : new int[] {80, 100, 150}) {
+                Prefs.setUiScale(settings, scale);
+                onMain(test, () -> {
+                    settings.loadSettings(null);
+                    settings.build();
+                    ((FocusTile[]) field(settings, "nav"))[3].requestFocus();
+                });
+                key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+                int last = ((List<?>) field(settings, "rows")).size() - 1;
+                for (int index = 0; index < last; index++) key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+                onMain(test, () -> {
+                    SettingsActivity.Row clock = appearanceRow(settings, last);
+                    check(clock.contract.getId().equals("display.open-clock") && clock.tile.isFocused()
+                        && settings.t.clockScreen().contentEquals(clock.label.getText()), "Clock screen is reachable at " + scale + "%");
+                });
+                Instrumentation.ActivityMonitor monitor = test.addMonitor(ClockActivity.class.getName(), null, false);
+                ClockActivity clock;
+                try {
+                    key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+                    clock = (ClockActivity) test.waitForMonitorWithTimeout(monitor, 5000);
+                } finally { test.removeMonitor(monitor); }
+                check(clock != null, "Display & controls opens the clock screen");
+                waitFocus(clock);
+                onMain(test, () -> {
+                    View face = clock.root.findViewWithTag("clock.face");
+                    TextView time = face.findViewWithTag("clock.time");
+                    RectF viewport = inWindow(clock.findViewById(android.R.id.content), false);
+                    check(time.length() > 0 && face.getLayoutDirection() == settings.root.getLayoutDirection()
+                        && viewport.contains(inWindow(face, false)), "Clock contents fit and follow layout direction at " + scale + "%");
+                });
+                test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+                waitFocus(settings);
+                onMain(test, () -> check(appearanceRow(settings, last).tile.isFocused(), "Back restores focus to Clock screen"));
+                key(test, settings, KeyEvent.KEYCODE_BACK);
+            }
+        } finally {
+            SharedPreferences.Editor restore = prefs.edit();
+            if (hadScale) restore.putInt("ui_scale", savedScale); else restore.remove("ui_scale");
+            check(restore.commit(), "Restore clock screen fixture size");
+            onMain(test, () -> { settings.loadSettings(null); settings.build(); });
+        }
     }
 
     private static void checkAbout(Instrumentation test, SettingsActivity settings) throws Exception {

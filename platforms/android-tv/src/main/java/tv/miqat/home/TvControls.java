@@ -42,6 +42,7 @@ final class TvControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindDisplayBarMode(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindDisplayBarPosition(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindDisplayOpenBar(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindDisplayOpenClock(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindAppearanceCountdown(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindAppearancePosition(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindAppearancePrayers(Choice control) { return control.segments(); }
