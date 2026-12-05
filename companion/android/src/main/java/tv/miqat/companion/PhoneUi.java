@@ -32,6 +32,7 @@ final class PhoneUi {
     final MainActivity a;
     PhoneData data;
     PhoneStore settings;
+    PhoneStore displayedAppearance;
     final PhoneLocationUi locationUi;
     AlertDialog choiceDialog;
     final PhoneHome home;
@@ -95,6 +96,8 @@ final class PhoneUi {
         try {
             data = PhoneData.get(a);
             settings = PhoneStore.read(a);
+            displayedAppearance = a.page.equals("prayers")
+                    ? home.displayedAppearance(settings, System.currentTimeMillis()) : settings;
             a.setVolumeControlStream(PhonePlayback.attributes(settings).getVolumeControlStream());
             JSONObject c =
                     a.catalog
@@ -105,7 +108,7 @@ final class PhoneUi {
                                                     && (a.onboarding == null
                                                             || !a.onboarding.style())
                                             ? "mihrab"
-                                            : settings.value("appearance.theme"))
+                                            : displayedAppearance.value("appearance.theme"))
                             .getJSONObject("colors");
             a.ground = Color.parseColor(c.getString("lapis-900"));
             a.surface = Color.parseColor(c.getString("lapis-800"));

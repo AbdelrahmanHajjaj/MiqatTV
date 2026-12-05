@@ -157,6 +157,7 @@ struct PhoneAppearanceEditor: View {
                     .background {
                         PhoneBackdrop(ground: PhoneAppearance.color("lapis-900", preferences: preview),
                                       scene: preview.background, shade: 0.74, portrait: false)
+                            .overlay(PhoneAppearance.ambient(preview))
                     }
                     .clipShape(.rect(cornerRadius: 16))
             }
@@ -179,7 +180,25 @@ struct PhoneAppearanceEditor: View {
                     }
                 }
             }
-            Section(preferences.text("homeLayout")) { DisplaySettings(preferences: $preferences) }
+            Section(preferences.text("homeLayout")) {
+                if finish == nil {
+                    let light = PhoneUi.bindAppearanceLighting()
+                    light.stepper(value: $preferences.lighting) {
+                        LabeledContent(light.definition.title(preferences),
+                                       value: preferences.displayDigits("\(preferences.lighting)%"))
+                    }
+                    let cycle = PhoneUi.bindAppearanceCycle()
+                    let labels = PhoneData.list("appearanceCycleChoices", arabic: preferences.arabic)
+                    cycle.picker(preferences, selection: $preferences.appearanceCycle) {
+                        ForEach(cycle.choices.indices, id: \.self) { index in
+                            if let minutes = Int(cycle.choices[index]) {
+                                Text(preferences.displayDigits(labels[index])).tag(minutes)
+                            }
+                        }
+                    }
+                }
+                DisplaySettings(preferences: $preferences)
+            }
             if let finish { Button(preferences.text("setup_finish"), action: finish) }
         }
         .scrollContentBackground(.hidden)

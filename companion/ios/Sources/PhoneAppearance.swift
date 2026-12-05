@@ -1,5 +1,6 @@
 import SwiftUI
 import ImageIO
+import MiqatKit
 import UIKit
 
 struct PhoneAppearance: Decodable {
@@ -26,6 +27,12 @@ struct PhoneAppearance: Decodable {
         return Color(red: Double((value >> 16) & 255) / 255,
                      green: Double((value >> 8) & 255) / 255,
                      blue: Double(value & 255) / 255)
+    }
+
+    static func ambient(_ preferences: PhonePreferences) -> Color {
+        let level = AppearanceLighting.shared.ambient(saved: Int32(preferences.lighting),
+                                                       preset: Int32(PhonePreferences.defaultLighting))
+        return (level > 0 ? color("gold-400", preferences: preferences) : .black).opacity(abs(level))
     }
 
     static func themeNames(_ preferences: PhonePreferences) -> [String] {
