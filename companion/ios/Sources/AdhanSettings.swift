@@ -206,9 +206,21 @@ struct AdhanVoicePicker: View {
 }
 
 struct AdhanPlayback: View {
+    @EnvironmentObject private var audio: PhoneAdhan
+    let preferences: PhonePreferences
+
+    var body: some View {
+        if let claimID = audio.playingAdhan {
+            AdhanPlaybackScreen(preferences: preferences, claimID: claimID).id(claimID)
+        }
+    }
+}
+
+private struct AdhanPlaybackScreen: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var audio: PhoneAdhan
     let preferences: PhonePreferences
+    let claimID: String
     @State private var confirm = false
     @State private var deadline: Int64 = 0
     @State private var callTitle: String?
@@ -274,7 +286,6 @@ struct AdhanPlayback: View {
     }
 
     private func stopAndClose() {
-        audio.stop()
-        dismiss()
+        if audio.stop(ownedBy: claimID) { dismiss() }
     }
 }

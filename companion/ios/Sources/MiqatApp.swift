@@ -18,7 +18,6 @@ struct MiqatApp: App {
     @State private var tab = "prayer"
     @State private var setup = false
     @State private var showAdhan = false
-    @State private var playingAdhan: String?
     private let schedule = PrayerSchedule.shared
 
     private var settings: Binding<PhonePreferences> {
@@ -62,7 +61,7 @@ struct MiqatApp: App {
                 if scenePhase == .active { delegate.presentPendingAdhan() }
             }
             .fullScreenCover(isPresented: $showAdhan) {
-                AdhanPlayback(preferences: store.preferences).id(playingAdhan)
+                AdhanPlayback(preferences: store.preferences)
             }
             .onChange(of: adhan.prayer) { _, prayer in
                 if prayer == nil {
@@ -133,7 +132,7 @@ struct MiqatApp: App {
 
     private func presentAdhan(_ request: AdhanNotification, tapped: Bool) -> Bool {
         if tapped { tab = "prayer" }
-        if playingAdhan == request.claimID && adhan.prayer != nil {
+        if adhan.playingAdhan == request.claimID && adhan.prayer != nil {
             if tapped && !setup { showAdhan = true }
             return true
         }
@@ -151,8 +150,7 @@ struct MiqatApp: App {
         for voice in candidates {
             guard let url = library.url(voice),
                   adhan.play(url: url, name: library.name(voice, preferences: prefs), selection: selection,
-                             prayer: index, mediaTitle: title, artwork: artwork) else { continue }
-            playingAdhan = request.claimID
+                             prayer: index, claimID: request.claimID, mediaTitle: title, artwork: artwork) else { continue }
             if tapped && !setup { showAdhan = true }
             return true
         }
