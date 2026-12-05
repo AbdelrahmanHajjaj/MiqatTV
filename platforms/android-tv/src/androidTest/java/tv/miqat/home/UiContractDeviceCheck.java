@@ -5,6 +5,7 @@ import android.app.Instrumentation;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.RectF;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -327,30 +328,42 @@ final class UiContractDeviceCheck {
         List<View> parts = new ArrayList<>();
         aboutParts(about.root, parts);
         check(parts.size() >= 10, "About lays out its text, QR and actions at " + scale);
-        List<android.graphics.Rect> shown = new ArrayList<>();
+        RectF window = inWindow(about.findViewById(android.R.id.content), false);
+        List<RectF> shown = new ArrayList<>();
         for (View part : parts) {
-            android.graphics.Rect visible = new android.graphics.Rect();
-            float sx = 1, sy = 1;
-            for (View view = part; view != null; view = view.getParent() instanceof View ? (View) view.getParent() : null) {
-                sx *= view.getScaleX(); sy *= view.getScaleY();
-            }
-            check(part.getGlobalVisibleRect(visible) && visible.width() >= part.getWidth() * sx - 2
-                    && visible.height() >= part.getHeight() * sy - 2, "About is fully visible at " + scale + ": " + part);
+            RectF reached = inWindow(part, true);
+            check(reached.left >= window.left - 1 && reached.top >= window.top - 1 && reached.right <= window.right + 1
+                    && reached.bottom <= window.bottom + 1, "About is fully visible at " + scale + ": " + part + " " + reached);
+            RectF body = inWindow(part, false);
             if (part instanceof FocusTile) {
-                int reach = Math.round(Ui.ipx(FocusTile.REACH) * sx);
-                visible.inset(reach, reach);
+                float reach = Ui.px(FocusTile.REACH) * body.width() / part.getWidth();
+                body.inset(reach, reach);
             }
-            for (android.graphics.Rect other : shown)
-                check(!android.graphics.Rect.intersects(visible, other), "About parts do not overlap at " + scale + ": " + part);
-            shown.add(visible);
+            for (RectF other : shown)
+                check(!RectF.intersects(body, other), "About parts do not overlap at " + scale + ": " + part);
+            shown.add(body);
         }
         if (scale != 100) return;
-        String[] tags = {"about.version", "about.email", "about.github", "about.changelog"};
-        float[] tops = {214, 655, 328, 795 - FocusTile.REACH};
+        RectF page = inWindow(about.root, false);
+        String[] tags = {"about.version", "about.email", "about.github"};
+        float[] tops = {214, 655, 328};
         for (int i = 0; i < tags.length; i++) {
-            int[] at = new int[2];
-            about.root.findViewWithTag(tags[i]).getLocationOnScreen(at);
-            check(Math.abs(at[1] - Ui.ipx(tops[i])) <= 1, "About keeps its design position at 100%: " + tags[i] + " at " + at[1]);
+            float top = inWindow(about.root.findViewWithTag(tags[i]), false).top - page.top;
+            check(Math.abs(top - Ui.ipx(tops[i])) <= 1, "About keeps its design position at 100%: " + tags[i] + " at " + top);
+        }
+        float actions = page.bottom - inWindow(about.root.findViewWithTag("about.changelog"), false).top;
+        check(Math.abs(actions - Ui.ipx(1080 - 795 + FocusTile.REACH)) <= 1, "About keeps its actions above the bottom edge at 100%: " + actions);
+    }
+
+    private static RectF inWindow(View part, boolean focused) {
+        float grow = focused && part instanceof FocusTile ? (((FocusTile) part).focusedScale() - 1) / 2 : 0;
+        RectF box = new RectF(-part.getWidth() * grow, -part.getHeight() * grow, part.getWidth() * (1 + grow), part.getHeight() * (1 + grow));
+        for (View view = part; ; view = (View) view.getParent()) {
+            if (view != part) view.getMatrix().mapRect(box);
+            box.offset(view.getLeft(), view.getTop());
+            if (!(view.getParent() instanceof View)) return box;
+            View parent = (View) view.getParent();
+            box.offset(-parent.getScrollX(), -parent.getScrollY());
         }
     }
 
