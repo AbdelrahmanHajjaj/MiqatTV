@@ -36,6 +36,7 @@ const server = http.createServer((req, res) => {
       window.mediaCalls = [];
       window.volumeCalls = [];
       window.onlineCalls = [];
+      window.systemFormatReports = [];
       window.closeCount = 0; window.close = () => { window.closeCount++; };
       window.companionCalls=[]; window.companionState={supported:true,starting:false,failure:'',phones:[],open:false,pending:null,approved:false,ownsPairing:false,qr:null};
       window.publishCompanion=(extra={})=>window.companionBridge?.onservicecallback(JSON.stringify({returnValue:true,subscribed:true,session:'owned-frontend',companion:window.companionState,...extra}));
@@ -59,6 +60,14 @@ const server = http.createServer((req, res) => {
         this.cancel=()=>{window.companionCalls.push({action:'bridge-cancel'});if(window.companionBridge===this)window.companionBridge=null;};
         this.call = (uri, raw) => {
           const p = JSON.parse(raw), method = uri.split('/').pop();
+          if (uri === 'luna://com.webos.settingsservice/getSystemSettings') {
+            if (!Array.isArray(p.keys) || p.keys.join(',') !== 'localeInfo') throw Error('Unexpected locale request');
+            const fixture = JSON.parse(sessionStorage.getItem('system-format-fixture') || 'null');
+            const reply = fixture ? {returnValue:true, settings:{localeInfo:fixture}} : {returnValue:false};
+            setTimeout(() => this.onservicecallback(JSON.stringify(reply)), 5);
+            return;
+          }
+          if (method === 'report' && p.systemFormats) window.systemFormatReports.push(p.systemFormats);
           if(method.startsWith('companion')) {
             window.companionCalls.push({method,...p});const fixture=window.companionState;
             const respond=(ok=true)=>setTimeout(()=>this.onservicecallback(JSON.stringify({returnValue:ok})),5);
@@ -211,11 +220,71 @@ const server = http.createServer((req, res) => {
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
     const smoke = process.argv.includes('--smoke');
-    const scales = smoke ? [110] : [110,80,90,100,120,130,140,150];
+    const formatsOnly = process.argv.includes('--system-formats');
+    const scales = formatsOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
+    async function checkSystemFormats(lang) {
+      const other = lang === 'ar' ? 'en' : 'ar';
+      const locale = language => language === 'ar' ? 'ar_EG' : 'en-GB';
+      const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs);
+      const tvSettings = async (language, clock, formatLocale, expected, legacy = false) => {
+        await page.evaluate(({ui, clock, formatLocale, legacy}) => {
+          if (legacy) window.Intl = undefined;
+          sessionStorage.setItem('system-format-fixture', JSON.stringify({locales:{UI:ui,FMT:formatLocale}, clock}));
+          window.systemFormatReports = [];
+          document.dispatchEvent(new Event('webOSLocaleChange'));
+        }, {ui:locale(language),clock,formatLocale,legacy});
+        await page.waitForFunction(({language,clock}) =>
+          window.systemFormatReports.some(report => report.language === language && report.clock === clock), {language,clock:expected});
+      };
+      const display = () => page.locator('.settings-nav [data-value=display]').click();
+      const homeClock = page.locator('.home-clock [data-clock]');
+      const markers = / (AM|PM|ص|م)$/;
+      const assertClock = async hour12 => assert.equal(markers.test((await homeClock.textContent()).trim()), hour12);
+      await tvSettings(other, '24', 'en-US', '24');
+      assert.equal(await page.locator('html').getAttribute('lang'), lang, 'explicit language takes priority over the native locale');
+      await display();
+      assert.deepEqual(JSON.parse(await page.locator('[data-ui="display.language"]').getAttribute('data-ui-values')), ['system','ar','en']);
+      assert.deepEqual(JSON.parse(await page.locator('[data-ui="display.clock"]').getAttribute('data-ui-values')), ['system','12','24']);
+      await selectInlineChoice('language', 'system');
+      assert.equal(await page.locator('html').getAttribute('lang'), other);
+      assert.equal(await page.locator('html').getAttribute('dir'), other === 'ar' ? 'rtl' : 'ltr');
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'display.language');
+      await selectInlineChoice('clock', 'system');
+      await fits('[data-ui="display.language"] .segments, [data-ui="display.clock"] .segments');
+      await page.locator('[data-ui="display.quick-labels"]').click();
+      assert.equal((await stored()).lang, 'system');
+      assert.equal((await stored()).clock, 'system');
+      await page.locator('[data-action=settings-back]').click();
+      await assertClock(false);
+      await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
+      await page.locator('[data-action=home]').click();
+      assert.equal(await page.locator('html').getAttribute('lang'), other);
+      await assertClock(false);
+      await tvSettings(lang, 'locale', 'en-US', '12');
+      assert.equal(await page.locator('html').getAttribute('lang'), lang);
+      await assertClock(true);
+      await tvSettings(other, '24', 'en-GB', '24', true);
+      await assertClock(false);
+      await tvSettings(other, 'locale', 'en-GB', '12', true);
+      await assertClock(true);
+      await page.locator('.home-quick [data-action=settings]').click();
+      await display();
+      assert.match(await page.locator('[data-ui="display.clock"] .segment.selected').textContent(),
+        other === 'ar' ? /افتراضيًا/ : /fallback/);
+      await fits('[data-ui="display.clock"] .segments');
+      await selectInlineChoice('language', lang);
+      await selectInlineChoice('clock', '24');
+      assert.equal((await stored()).lang, lang);
+      assert.equal((await stored()).clock, '24');
+      await page.locator('[data-action=settings-back]').click();
+      await assertClock(false);
+      await page.evaluate(() => sessionStorage.removeItem('system-format-fixture'));
+    }
     for (const lang of ['ar', 'en']) for (const uiScale of scales) {
       await page.evaluate(({lang,uiScale}) => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs({lang,uiScale}),input:'HDMI_1'})), {lang,uiScale});
       await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
       await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
+      if (formatsOnly) { await checkSystemFormats(lang); continue; }
       await page.locator('[data-action=section][data-value=prayer]').focus();
       await page.keyboard.press('ArrowDown');
       assert.equal(await page.locator('.settings-nav .selected').getAttribute('data-value'),'reminders','Down previews the focused sidebar section without OK');
@@ -313,6 +382,11 @@ const server = http.createServer((req, res) => {
     }
     await page.evaluate(original => original===null ? localStorage.removeItem('fixture') : localStorage.setItem('fixture', original), beforeSpacing);
     await page.reload(); await inputRestored();
+    if (formatsOnly) {
+      assert.deepEqual(errors, []);
+      console.log('PASS: LG system language and clock in both languages at 80%, 100% and 150%, explicit overrides, locale and legacy fallback.');
+      return;
+    }
     console.log('PASS: Settings spacing, About version/QR/return focus and appearance bounds in both languages.');
     if(smoke) {
       assert.deepEqual(errors, []);
@@ -872,14 +946,16 @@ const server = http.createServer((req, res) => {
     assert.ok(bottomSetting.y >= 172 && bottomSetting.y + bottomSetting.height <= 972, 'focused row scrolls fully into view');
     if(capture)await page.screenshot({path: path.join(shots, 'reminders-ar.png')});
     await page.locator('[data-action=section][data-value=display]').click();
-    async function selectInlineChoice(action, index) {
+    async function selectInlineChoice(action, value) {
       const row = page.locator('[data-action=' + action + ']');
+      const index = JSON.parse(await row.getAttribute('data-ui-values')).indexOf(value);
+      assert.ok(index >= 0, action + ' offers ' + value);
       await row.focus(); await page.keyboard.press('Enter');
       await row.locator('[data-choice-index="' + index + '"]').click();
       await page.keyboard.press('Enter');
       await page.locator('[data-action=' + action + ']:not(.editing)').waitFor();
     }
-    await selectInlineChoice('language', 1);
+    await selectInlineChoice('language', 'en');
     await page.waitForFunction(() => document.documentElement.dir === 'ltr');
     assert.equal(await page.locator('html').getAttribute('dir'), 'ltr');
     await settingsValuesFit();
@@ -892,7 +968,7 @@ const server = http.createServer((req, res) => {
     await page.locator('[data-action=choose][data-value=giza]').click();
     await page.waitForSelector('[data-action=city]');
     assert.match(await page.locator('[data-action=city]').innerText(), /Giza/);
-    await selectInlineChoice('hanafi', 1);
+    await selectInlineChoice('hanafi', 'hanafi');
     assert.match(await page.locator('[data-action=hanafi] .segment.selected').innerText(), /Hanafi/);
     await page.locator('[data-action=section][data-value=device]').click();
     await page.locator('[data-action=startup]').click();
@@ -1236,7 +1312,7 @@ const server = http.createServer((req, res) => {
     assert.equal(saved.automatic, false, 'test buttons do not enable real alarms');
     await tests();
     await page.locator('[data-action=section][data-value=display]').click();
-    await selectInlineChoice('language', 0);
+    await selectInlineChoice('language', 'ar');
     await page.waitForFunction(() => document.documentElement.dir === 'rtl');
     await page.locator('[data-action=section][data-value=tests]').click();
     await page.locator('[data-action=test-adhan]').click();
@@ -1617,7 +1693,7 @@ const server = http.createServer((req, res) => {
       for (const position of ['top','bottom']) {
         if (!(await page.locator('[data-action=settings]').count())) { await page.keyboard.press('Enter'); }
         await page.locator('[data-action=settings]').click(); await page.locator('[data-action=section][data-value=display]').click();
-        await selectInlineChoice('dockPosition', position === 'top' ? 0 : 1);
+        await selectInlineChoice('dockPosition', position);
         await page.locator('[data-action=bar]').click(); await fits('.bar,.bar button,.bar .prayer');
         const bar = await page.locator('.bar').boundingBox();
         assert.ok(Math.abs(bar.x) < 0.2 && Math.abs(bar.width - 1920) < 0.2, 'prayer bar fits full width');

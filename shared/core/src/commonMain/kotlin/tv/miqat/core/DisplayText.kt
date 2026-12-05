@@ -7,6 +7,22 @@ import kotlin.js.JsExport
 /** UI digit conversion shared by native screens, previews and widgets. */
 @JsExport
 object DisplayText {
+    fun language(choice: String, locale: String): String = when (choice) {
+        "ar", "en" -> choice
+        "system" -> if (locale.isEmpty() || locale.substringBefore('-').substringBefore('_').equals("ar", ignoreCase = true)) "ar" else "en"
+        else -> throw IllegalArgumentException("Unknown language choice")
+    }
+
+    fun clock(choice: String, systemClock: String, localeClock: String): String = when (choice) {
+        "12", "24" -> choice
+        "system" -> when {
+            systemClock == "12" || systemClock == "24" -> systemClock
+            localeClock == "24" -> "24"
+            else -> "12"
+        }
+        else -> throw IllegalArgumentException("Unknown clock choice")
+    }
+
     fun digits(value: String, eastern: Boolean): String = buildString(value.length) {
         for (character in value) {
             val digit = when (character) {

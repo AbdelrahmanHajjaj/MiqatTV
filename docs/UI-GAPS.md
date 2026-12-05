@@ -71,8 +71,6 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | Missing values | State | Reason |
 | --- | --- | --- | --- |
-| `display.language` | `system` | unimplemented | The language control switches Arabic/English; TV-locale following is not implemented. |
-| `display.clock` | `system` | unimplemented | The clock editor offers 12/24-hour formats without TV-format following. |
 | `appearance.theme` | `custom` | unimplemented | Imported custom themes are not implemented; the shared preset catalog remains available. |
 | `appearance.background` | `theme`, `lattice`, `panorama`, `daylight`, `mountains`, `dunes`, `halo`, `night_sky` | unimplemented | The renderer offers plain solid fill, shared pattern masks and static landscapes; Android procedural backgrounds are not ported. |
 

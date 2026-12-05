@@ -358,6 +358,17 @@ assert.equal(lanResult.status,'uncertain');assert.equal(lanResult.values['remind
 const startupPrefs=JSON.stringify(invoke('status').state.prefs);
 companionIo.apply(companionIo.snapshot().values,{'device.startup':'false'},(error,result)=>{assert.ifError(error);lanResult=result;});assert.equal(lanResult.status,'saved');assert.equal(lanResult.values['device.startup'],'false');
 assert.equal(JSON.stringify(invoke('status').state.prefs),startupPrefs,'startup uses existing OS workflow and preserves all preferences');
+assert.equal(invoke('savePrefs', prefsRequest({lang:'system',clock:'system'})).returnValue, true);
+const systemReport = {view:'home', instance:'123-2', input:null, systemFormats:{language:'en',clock:'24'}};
+assert.equal(invoke('report', systemReport).returnValue, true);
+assert.equal(companionIo.info().systemLanguage, 'en');
+assert.equal(companionIo.snapshot().values['display.language'], 'en');
+assert.equal(companionIo.snapshot().values['display.clock'], '24');
+assert.equal(invoke('status').state.prefs.lang, 'system');
+assert.equal(invoke('status').state.prefs.clock, 'system');
+assert.equal(invoke('status').state.ui.systemFormats, undefined, 'reported OS formats are session metadata');
+assert.equal(invoke('report', {...systemReport, systemFormats:{language:'unknown',clock:'24'}}).returnValue, false);
+assert.equal(companionIo.snapshot().values['display.language'], 'en');
 console.log('PASS: legacy calculations, preferences, atomic state, startup, exact prayer scheduling, asynchronous overlap/failure recovery, expired/duplicate/cancelled alerts and media diagnostics.');
 
 assert.equal(A.prefs().mihrabOpacity,85);

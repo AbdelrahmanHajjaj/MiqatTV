@@ -57,6 +57,10 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.equal(item('lg','adhan.quiet-input').route,'tv-step');
   assert.equal(data.commands.includes('adhan.quiet-input'),false);
   assert.equal(item('lg','appearance.theme').options.some(x=>x.value==='custom'),false);
+  assert.deepEqual(item('lg','display.language').options.map(x=>x.value), ['ar','en']);
+  assert.deepEqual(item('lg','display.clock').options.map(x=>x.value), ['12','24']);
+  assert.equal(item('android','display.language').options[0].value, 'system');
+  assert.equal(item('android','display.clock').options[0].value, 'system');
   for (const profile of ['android', 'lg']) {
     for (const id of ['appearance.presets', 'appearance.advanced', 'appearance.apply']) {
       assert.equal(item(profile, id).available, false);
