@@ -84,17 +84,7 @@ final class PrayerUiDeviceCheck {
             int section = (Integer) field(parent, "section");
             for (int i = 0; i < section; i++) UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_DPAD_UP);
             UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_DPAD_CENTER);
-            int directions = ((java.util.List<?>) field(parent, "rows")).size();
-            for (int i = 0; i < directions; i++) {
-                View focus = parent.getCurrentFocus();
-                if (focus != null && focus.getTag() instanceof SettingsActivity.Row row
-                        && row.contract.getId().equals("prayer.facing")) break;
-                UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_DPAD_DOWN);
-            }
-            UiContractDeviceCheck.onMain(test, () -> {
-                check(parent.getCurrentFocus() != null, "Room setting has focus; touch=" + parent.root.isInTouchMode());
-                check(((SettingsActivity.Row) parent.getCurrentFocus().getTag()).contract.getId().equals("prayer.facing"), "Room setting focused");
-            });
+            focusPrayerRow(test, parent, "prayer.facing");
             Instrumentation.ActivityMonitor monitor = test.addMonitor(PrayerDayActivity.class.getName(), null, false);
             try {
                 UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_DPAD_CENTER);
@@ -131,11 +121,7 @@ final class PrayerUiDeviceCheck {
         int section = (Integer) field(parent, "section");
         for (int i = 0; i < section; i++) UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_DPAD_UP);
         UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_DPAD_CENTER);
-        for (int i = 0; i < 5; i++) UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_DPAD_DOWN);
-        UiContractDeviceCheck.onMain(test, () -> {
-            SettingsActivity.Row row = (SettingsActivity.Row) parent.getCurrentFocus().getTag();
-            check(row.contract.getId().equals("prayer.today"), "Today setting focused");
-        });
+        focusPrayerRow(test, parent, "prayer.today");
         Instrumentation.ActivityMonitor monitor = test.addMonitor(PrayerDayActivity.class.getName(), null, false);
         try {
             UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_DPAD_CENTER);
@@ -143,6 +129,17 @@ final class PrayerUiDeviceCheck {
             check(opened != null, "Today opens the prayer day");
             return opened;
         } finally { test.removeMonitor(monitor); }
+    }
+
+    private static void focusPrayerRow(Instrumentation test, SettingsActivity parent, String id) {
+        int rowCount = ((java.util.List<?>) field(parent, "rows")).size();
+        for (int i = 0; i < rowCount; i++) {
+            View focus = parent.getCurrentFocus();
+            if (focus != null && focus.getTag() instanceof SettingsActivity.Row row
+                    && row.contract.getId().equals(id)) return;
+            UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_DPAD_DOWN);
+        }
+        throw new IllegalStateException("Prayer setting did not receive D-pad focus: " + id);
     }
 
     private static void facing(Instrumentation test, PrayerDayActivity day, int expected) {
