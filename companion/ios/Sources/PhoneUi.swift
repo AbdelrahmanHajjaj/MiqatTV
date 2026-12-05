@@ -75,8 +75,9 @@ struct PhoneChoiceBinding {
         identify(Picker(title(preferences), selection: selection) { options() })
     }
 
-    func identify<Content: View>(_ content: Content) -> some View {
-        content.accessibilityIdentifier(identifier ?? definition.id)
+    func identify<Content: View>(_ content: Content, option: String? = nil) -> some View {
+        let base = identifier ?? definition.id
+        return content.accessibilityIdentifier(option.map { "\(base).\($0)" } ?? base)
     }
 }
 
@@ -165,6 +166,4 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindOffsetsMaghrib() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.offsetsMaghrib) }
     static func bindOffsetsIsha() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.offsetsIsha) }
 
-    static let offsets = [bindOffsetsFajr(), bindOffsetsSunrise(), bindOffsetsDhuhr(),
-                          bindOffsetsAsr(), bindOffsetsMaghrib(), bindOffsetsIsha()]
 }

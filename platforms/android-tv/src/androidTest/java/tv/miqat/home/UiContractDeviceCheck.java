@@ -6,9 +6,12 @@ import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.text.Spanned;
+import android.text.style.StyleSpan;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -357,11 +360,37 @@ final class UiContractDeviceCheck {
         for (String id : new String[] {"changelog", "credits"}) {
             onMain(test, () -> about.root.findViewWithTag("about." + id).requestFocus());
             test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
-            test.waitForIdleSync();
+            boolean[] laidOut = new boolean[1];
+            long deadline = SystemClock.uptimeMillis() + 5000;
+            do {
+                onMain(test, () -> {
+                    View focus = about.getCurrentFocus();
+                    laidOut[0] = focus instanceof ScrollView scroll && scroll.getChildAt(0) instanceof TextView body
+                            && body.isLaidOut() && body.getLayout() != null;
+                });
+                if (!laidOut[0]) SystemClock.sleep(25);
+            } while (!laidOut[0] && SystemClock.uptimeMillis() < deadline);
+            check(laidOut[0], "TV " + id + " text lays out before measuring its direction at " + scale + "%");
             boolean[] more = new boolean[1];
             onMain(test, () -> {
                 View focused = about.getCurrentFocus();
                 check(focused instanceof ScrollView && "about.text".equals(focused.getTag()), "TV " + id + " opens on its text at " + scale + "%");
+                TextView body = (TextView) ((ScrollView) focused).getChildAt(0);
+                int direction = about.rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR;
+                check(body.getTextDirection() == direction, "TV " + id + " uses the selected language's text direction at " + scale
+                        + "%: " + body.getTextDirection() + " instead of " + direction);
+                Spanned text = (Spanned) body.getText();
+                String contents = text.toString();
+                boolean credits = id.equals("credits");
+                String heading = credits ? about.rtl ? "الخطوط" : "Fonts" : contents.split("\n", 2)[0];
+                String firstItem = credits ? about.rtl ? "Amiri من خالد حسني" : "Amiri by Khaled Hosny" : "";
+                int start = contents.indexOf(heading + "\n• " + firstItem);
+                check(start >= 0 && (credits || heading.startsWith(about.rtl ? "ميقات " : "Miqat ")),
+                        "TV must show the localized " + id + " heading followed by its items");
+                int end = start + heading.length();
+                check(java.util.Arrays.stream(text.getSpans(start, end, StyleSpan.class))
+                        .anyMatch(span -> span.getStyle() == Typeface.BOLD && text.getSpanStart(span) == start
+                                && text.getSpanEnd(span) == end), "TV must show a bold " + id + " heading");
                 check(((ViewGroup) focused.getParent()).getClipChildren(), "TV " + id + " text is clipped to its area");
                 View screen = about.getWindow().getDecorView();
                 RectF visible = inWindow(about.root, false);
