@@ -143,7 +143,10 @@ final class UiContractDeviceCheck {
                 for (int section = 0; section < 7; section++) {
                     collect(test, active[0], bound, sections[section], offered);
                     trace.append(language).append(':').append(section).append(' ').append(bound).append('\n');
-                    if (section == 0) checkCityMethod(test, active[0], prefs);
+                    if (section == 0) {
+                        checkCityMethod(test, active[0], prefs);
+                        checkPrayerZone(test, active[0], prefs);
+                    }
                     if (section == 1) {
                         // Open the six-stepper editor from Reminders & adhan.
                         key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
@@ -719,7 +722,7 @@ final class UiContractDeviceCheck {
                 && !prefs.contains("method") && Prefs.method(settings) == PrayerMethod.UMM_AL_QURA, "Setup city changes preserve City default");
             java.util.Date now = new java.util.Date();
             PrayerDay expected = new PrayerDay(now, Prefs.where(settings), PrayerMethod.UMM_AL_QURA, Prefs.madhab(settings),
-                Prefs.hijriOffset(settings), Prefs.prayerOffsets(settings));
+                Prefs.hijriOffset(settings), Prefs.prayerOffsets(settings), Prefs.zoneOverride(settings));
             check(java.util.Arrays.equals(new PrayerDay(settings, now).times, expected.times), "All six prayers use the new city's method");
             key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
             checkMethodOption(test, settings, "city-default", settings.t.cityDefaultMethod());
@@ -800,6 +803,79 @@ final class UiContractDeviceCheck {
             check(restore.commit(), "Restore Radio test size");
             onMain(test, () -> { settings.loadSettings(null); settings.build(); });
         }
+    }
+
+    private static void checkPrayerZone(Instrumentation test, SettingsActivity settings, SharedPreferences prefs) {
+        int previousScale = Prefs.uiScale(settings);
+        String previousZone = prefs.getString(Prefs.PRAYER_ZONE, null);
+        java.util.TimeZone system = java.util.TimeZone.getDefault();
+        java.util.Date instant = java.util.Date.from(java.time.Instant.parse("2026-11-13T06:00:00Z"));
+        for (int scale : new int[] {80, 100, 150}) {
+            onMain(test, () -> {
+                prefs.edit().remove(Prefs.PRAYER_ZONE).apply();
+                Prefs.setUiScale(settings, scale);
+                settings.loadSettings(null);
+                settings.build();
+            });
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            List<?> rows = (List<?>) field(settings, "rows");
+            for (Object item : rows) {
+                if (((SettingsActivity.Row) item).contract.getId().equals("prayer.zone")) break;
+                key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+            }
+            SettingsActivity.Row row = (SettingsActivity.Row) settings.getCurrentFocus().getTag();
+            check(row.contract.getId().equals("prayer.zone") && row.value().equals(settings.t.systemTimeZone()) && Prefs.zone(settings).equals(system),
+                "Default uses the TV's zone");
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            zoneOption(test, settings, "system", settings.t.systemTimeZone());
+            test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+            test.waitForIdleSync();
+            zoneOption(test, settings, "-720", settings.t.d("UTC−12:00"));
+            key(test, settings, KeyEvent.KEYCODE_BACK);
+            check(!prefs.contains(Prefs.PRAYER_ZONE) && row.tile.isFocused(), "Back cancels and restores focus");
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+            test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+            test.waitForIdleSync();
+            check(row.tile.isFocused() && prefs.getString(Prefs.PRAYER_ZONE, "").equals("-720")
+                && java.util.TimeZone.getDefault().equals(system), "Time zone saves immediately and the TV clock stays unchanged");
+            PrayerDay day = new PrayerDay(settings, instant);
+            check(!day.friday && Screen.clock(settings.t, instant, true, 1f, day.zone).toString().equals(settings.t.d("18:00"))
+                && settings.time(instant, 1f).toString().equals(Screen.clock(settings.t, instant, settings.h24, 1f, day.zone).toString())
+                && settings.gregorian(instant).contains(settings.t.ar ? "الخميس" : "Thursday")
+                && OnlinePrayer.current(settings, instant).date.equals(java.time.LocalDate.of(2026, 11, 12)),
+                "Prayer clock, weekday and online request agree on Thursday evening");
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            zoneOption(test, settings, "-720", settings.t.d("UTC−12:00"));
+            test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
+            test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+            test.waitForIdleSync();
+            check(row.tile.isFocused() && Prefs.zone(settings).equals(system), "Re-selecting TV time zone follows the system");
+            key(test, settings, KeyEvent.KEYCODE_BACK);
+            Bundle progress = new Bundle();
+            progress.putString("stream", "PASS: prayer time zone " + (settings.t.ar ? "ar " : "en ") + scale + "%\n");
+            test.sendStatus(0, progress);
+        }
+        onMain(test, () -> {
+            prefs.edit().putString(Prefs.PRAYER_ZONE, previousZone).apply();
+            Prefs.setUiScale(settings, previousScale);
+            settings.loadSettings(null);
+            settings.build();
+        });
+        test.waitForIdleSync();
+    }
+
+    private static void zoneOption(Instrumentation test, SettingsActivity settings, String key, String label) {
+        onMain(test, () -> {
+            View option = settings.getCurrentFocus();
+            check(option != null && option.getTag() instanceof String[]
+                && java.util.Arrays.equals((String[]) option.getTag(), new String[] {"prayer.zone", key})
+                && label.equals(firstText(option)), "Focused time zone " + label);
+            RectF bounds = inWindow(option, false);
+            android.graphics.Rect visible = new android.graphics.Rect();
+            check(option.getGlobalVisibleRect(visible) && visible.width() >= bounds.width() - 2 && visible.height() >= bounds.height() - 2,
+                "Time-zone choice fits in the viewport");
+        });
     }
 
     private static void checkAbout(Instrumentation test, SettingsActivity settings) throws Exception {
@@ -973,7 +1049,7 @@ final class UiContractDeviceCheck {
         check(Math.abs(actions - Ui.ipx(1080 - 795 + FocusTile.REACH)) <= 1, "About keeps its actions above the bottom edge at 100%: " + actions);
     }
 
-    private static RectF inWindow(View part, boolean focused) {
+    static RectF inWindow(View part, boolean focused) {
         float grow = focused && part instanceof FocusTile ? (((FocusTile) part).focusedScale() - 1) / 2 : 0;
         RectF box = new RectF(-part.getWidth() * grow, -part.getHeight() * grow, part.getWidth() * (1 + grow), part.getHeight() * (1 + grow));
         for (View view = part; ; view = (View) view.getParent()) {

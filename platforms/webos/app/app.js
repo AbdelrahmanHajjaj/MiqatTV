@@ -429,7 +429,7 @@
       return button(action, label + '<span class="value segments">' + segments + '</span>', '', 'choice-row', '', control, values);
     }
     if (control.kind === 'toggle') {
-      var checked = action === 'startup' ? startup : !!prefs[action];
+      var checked = action === 'startup' ? startup : action === 'radioPlayback' ? radioPlaying() : !!prefs[action];
       return button(action, label + '<span class="value switch' + (checked ? ' on' : '') + '" aria-hidden="true"><span></span></span>', '', '', controlLabel(control), control, null, checked);
     }
     return button(action, label + '<span class="value">' + escape(value) + '<span class="chevron" aria-hidden="true">›</span></span>', '', '', '', control, values);
@@ -598,6 +598,7 @@
         row('reminders.per-prayer', 'prayer-day', '') + row('tests.open', 'tests', '');
     } else if (section === 'radio') {
       result = row('radio.station', 'station', A.station(prefs.station)[language()], 'choice') +
+        row('radio.playback', 'radioPlayback', '', 'toggle') +
         row('radio.play', 'radio-play', '') + row('radio.stop', 'radio-stop', '') +
         row('radio.resume', 'radioResume', onOff(prefs.radioResume), 'toggle');
     } else if (section === 'display') {
@@ -858,7 +859,7 @@
         var station = A.station(prefs.station);
         html = '<section class="page">' + header(t('إذاعة القرآن', 'Quran radio')) + '<div class="media-page"><h1>' + escape(station[language()]) +
           '</h1><p>' + escape(station[language() === 'ar' ? 'whereAr' : 'whereEn'] || '') + '</p><p data-radio-status>' +
-          (media && media.kind === 'radio' ? t('جارٍ التشغيل', 'Playing') : t('متوقفة', 'Stopped')) + '</p><div class="actions">' +
+          playbackStatus(radioPlaying()) + '</p><div class="actions">' +
           button('radio-play', t('تشغيل', 'Play')) + button('radio-stop', t('إيقاف', 'Stop')) + button('radio-settings', t('اختيار المحطة', 'Choose station')) +
           button('input', t('العودة للمشاهدة', 'Back to input')) + '</div></div></section>';
       } else if (view === 'apps') {
@@ -1362,9 +1363,10 @@
     if (old.audio.parentNode) { old.audio.parentNode.removeChild(old.audio); }
     dismissOverlay();
     var restoreSerial = audioSerial, external = returnContext && returnContext.external;
-    var viewRestored = !returnContext && old.viewRestored;
-    var keepView = returnContext ? returnContext.view !== 'input' : viewRestored && view !== 'input';
-    if (restore && !external && !viewRestored && !(document.hidden || document.webkitHidden)) { restoreContext(); }
+    var keepCurrentView = !returnContext && (old.viewRestored || old.keepViewOnEnd && (reason === 'ended' || reason === 'error'));
+    var keepView = returnContext ? returnContext.view !== 'input' : keepCurrentView && view !== 'input';
+    if (restore && !external && !keepCurrentView && !(document.hidden || document.webkitHidden)) { restoreContext(); }
+    refreshRadioPlayback();
     releaseAudioVolume(old, function () {
       if (restoreSerial !== audioSerial || media || !restore || document.hidden || document.webkitHidden) { return; }
       if (external && restoreContext() === false) { return; }
@@ -1375,7 +1377,7 @@
       }, 450);
     });
   }
-  function startAudio(kind, url, seconds) {
+  function startAudio(kind, url, seconds, keepViewOnEnd) {
     if (media) { stopAudio('stopped', false); }
     var adhanInput = kind === 'adhan' && input && /^HDMI_[1-4]$/.test(input.id) ? input : null;
     // Legacy TVs ignore element mute and may change master volume during preparation.
@@ -1383,14 +1385,15 @@
     var audio = document.createElement('audio'), serial = ++audioSerial, decoderReadyAt = Date.now() + 450;
     audio.setAttribute('preload', 'none'); audio.volume = prefs.volume / 100;
     var id = instance + '-' + (++volumeSerial);
-    var item = {kind: kind, audio: audio, serial: serial, started: false, volumeId: id, viewRestored: false};
+    var item = {kind: kind, audio: audio, serial: serial, started: false, volumeId: id, keepViewOnEnd: keepViewOnEnd, viewRestored: false};
     media = item;
+    refreshRadioPlayback();
     companionUiState();
     document.getElementById('stage').appendChild(audio);
     function active() { return media && media.serial === serial; }
     function failed(detail) {
       if (!active()) { return; }
-      var staysOnPage = item.viewRestored && !returnContext && view !== 'input';
+      var staysOnPage = !returnContext && view !== 'input' && (item.viewRestored || item.keepViewOnEnd);
       stopAudio('error', true, detail);
       notify(staysOnPage ? t('تعذر تشغيل الصوت.', 'Audio could not play.')
         : t('تعذر تشغيل الصوت. تمت العودة للمدخل.', 'Audio could not play. Returning to input.'), detail);
@@ -1433,7 +1436,7 @@
     audio.addEventListener('playing', function () {
       if (!active()) { return; } media.started = true; clearTimeout(audioTimer); mediaReport('playing');
       var status = overlay.querySelector('[data-audio-status]') || screen.querySelector('[data-radio-status]');
-      if (status) { status.textContent = t('جارٍ التشغيل', 'Playing'); }
+      if (status) { status.textContent = playbackStatus(true); }
     });
     audio.addEventListener('error', function () { failed('Media error ' + (audio.error ? audio.error.code : 'unknown')); });
     audio.addEventListener('ended', function () {
@@ -1455,7 +1458,17 @@
     startPlayback();
   }
   function startRadio(keepView) {
-    radioBeforeCall = false; dismissOverlay(); startAudio('radio', A.station(prefs.station).url, 0); if (!keepView) { show('radio'); }
+    radioBeforeCall = false; dismissOverlay(); startAudio('radio', A.station(prefs.station).url, 0, keepView); if (!keepView) { show('radio'); }
+  }
+  function radioPlaying() { return !!media && media.kind === 'radio'; }
+  function playbackStatus(playing) { return playing ? t('جارٍ التشغيل', 'Playing') : t('متوقفة', 'Stopped'); }
+  function refreshRadioPlayback() {
+    var playing = radioPlaying(), status = screen.querySelector('[data-radio-status]');
+    if (status) { status.textContent = playbackStatus(playing); }
+    var control = screen.querySelector('[data-action=radioPlayback]');
+    if (!control) { return; }
+    control.setAttribute('aria-checked', String(playing));
+    control.querySelector('.switch').className = 'value switch' + (playing ? ' on' : '');
   }
   function adhanMarkup(alert, label) {
     return '<div class="alert-content"><svg class="call-frame" width="720" height="1080" viewBox="0 0 600 900" aria-hidden="true"><path class="outer" d="' + D.mihrab.outer + '"/>' +
@@ -1648,6 +1661,12 @@
     }
     if (action === 'refresh') { discover(false); }
     if (action === 'clock-view') { show('clock'); }
+    if (action === 'radioPlayback') {
+      if (radioPlaying()) {
+        radioBeforeCall = false; returnContext = rememberContext(); stopAudio('stopped', true);
+      } else { startRadio(true); }
+      return;
+    }
     if (action === 'radio-play') { startRadio(); }
     if (action === 'radio-stop') { radioBeforeCall = false; stopAudio('stopped', true); }
     if (action === 'radio-settings') { section = 'radio'; show('settings'); openPicker('station'); }

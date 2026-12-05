@@ -19,7 +19,7 @@ public final class PrayerDayCheck {
         check(PrayerMethod.values().length == 19, "All supported presets are exposed");
         Coordinates here = new Coordinates(52.2913, -1.5364);
         for (String date : new String[] {"2026-03-29", "2026-06-21", "2026-10-25", "2026-12-21"}) {
-            Date now = Date.from(LocalDate.parse(date).atStartOfDay(ZoneId.systemDefault()).toInstant());
+            Date now = Date.from(LocalDate.parse(date).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant());
             for (PrayerMethod method : PrayerMethod.values()) {
                 PrayerDay result = new PrayerDay(now, here, method, Madhab.SHAFI, 0, new int[6]);
                 for (Date time : result.times) check(time != null && Math.abs(time.getTime() - now.getTime()) < 36 * 3_600_000L,
@@ -52,8 +52,8 @@ public final class PrayerDayCheck {
         check(PrayerMethod.TURKEY.getParameters().methodAdjustments.sunrise == -7, "Method corrections are independent per calculation");
         int[] offsets = {3, -1, 2, 4, -2, 5};
         for (String date : new String[] {"2026-03-29", "2026-06-21", "2026-10-25", "2026-12-21"}) {
-            Date midnight = Date.from(LocalDate.parse(date).atStartOfDay(ZoneId.systemDefault()).toInstant());
-            PrayerDay plain = day(midnight, new int[6]), shifted = day(midnight, offsets);
+            Date noon = Date.from(LocalDate.parse(date).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant());
+            PrayerDay plain = day(noon, new int[6]), shifted = day(noon, offsets);
             for (int i = 0; i < 6; i++) {
                 check(shifted.times[i].getTime() - plain.times[i].getTime() == offsets[i] * 60_000L,
                     date + " offset for prayer " + i);
@@ -96,15 +96,15 @@ public final class PrayerDayCheck {
         check(morning.suhoorEnd.equals(morning.times[0]), "Before dawn Suhoor ends at today's Fajr");
         check(atFajr.suhoorEnd.equals(afterIsha.nextTime), "At Fajr Suhoor rolls to tomorrow without changing today's row");
         for (String zone : new String[] {"Europe/London", "Africa/Cairo"}) {
-            TimeZone.setDefault(TimeZone.getTimeZone(zone));
+            TimeZone displayZone = TimeZone.getTimeZone(zone);
             Coordinates location = zone.equals("Europe/London") ? here : new Coordinates(30.0444, 31.2357);
             for (String date : new String[] {"2026-03-28", "2026-03-29", "2026-04-23", "2026-04-24", "2026-10-24", "2026-10-25", "2026-10-29", "2026-10-30", "2026-12-31"}) {
                 LocalDate civilDay = LocalDate.parse(date);
-                Date noon = Date.from(civilDay.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant());
-                PrayerDay today = new PrayerDay(noon, location, PrayerMethod.EGYPTIAN, Madhab.SHAFI, 0, offsets);
-                PrayerDay after = new PrayerDay(new Date(today.times[5].getTime() + 1), location, PrayerMethod.EGYPTIAN, Madhab.SHAFI, 0, offsets);
-                Date nextNoon = Date.from(civilDay.plusDays(1).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant());
-                PrayerDay tomorrow = new PrayerDay(nextNoon, location, PrayerMethod.EGYPTIAN, Madhab.SHAFI, 0, offsets);
+                Date noon = Date.from(civilDay.atTime(12, 0).atZone(displayZone.toZoneId()).toInstant());
+                PrayerDay today = new PrayerDay(noon, location, PrayerMethod.EGYPTIAN, Madhab.SHAFI, 0, offsets, displayZone);
+                PrayerDay after = new PrayerDay(new Date(today.times[5].getTime() + 1), location, PrayerMethod.EGYPTIAN, Madhab.SHAFI, 0, offsets, displayZone);
+                Date nextNoon = Date.from(civilDay.plusDays(1).atTime(12, 0).atZone(displayZone.toZoneId()).toInstant());
+                PrayerDay tomorrow = new PrayerDay(nextNoon, location, PrayerMethod.EGYPTIAN, Madhab.SHAFI, 0, offsets, displayZone);
                 check(after.nextIndex == PrayerDay.FAJR && after.nextTime.equals(tomorrow.times[0]), zone + date + " calendar-day rollover");
                 check(after.suhoorEnd.equals(tomorrow.times[0]), "Suhoor rolls with the calendar, including DST");
             }
