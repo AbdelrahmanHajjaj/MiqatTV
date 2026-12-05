@@ -13,6 +13,13 @@ module.exports = function checkCompanionSettings(adapter, core) {
   assert.equal(adapter.patch(state, baseline, {'appearance.mihrab-opacity':'70'}).prefs.mihrabOpacity,70);
   assert.equal(baseline['appearance.lighting'], '35');
   assert.equal(baseline['appearance.cycle'], '0');
+  for (const id of ['appearance.focus-lighting', 'appearance.reduce-motion']) {
+    assert.equal(snapshot.controls.find(control => control.id === id).kind, 'toggle');
+    assert.equal(baseline[id], 'false');
+  }
+  const effects = adapter.patch(state, baseline, {'appearance.focus-lighting':'true','appearance.reduce-motion':'true'}).prefs;
+  assert.equal(effects.focusLighting, true);
+  assert.equal(effects.reduceMotion, true);
   const ambient = adapter.patch(state, baseline, {'appearance.lighting':'0','appearance.cycle':'30'});
   assert.equal(ambient.prefs.lighting, 0);
   assert.equal(ambient.prefs.appearanceCycle, 30);

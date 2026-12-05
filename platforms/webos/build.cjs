@@ -90,6 +90,7 @@ data.prayerIcons = json('shared/design/prayer-icons.json');
 const appIds = new Set();
 for (const app of data.apps) {
   if (!/^[a-z0-9][a-z0-9._-]{0,127}$/.test(app.id) || appIds.has(app.id) || !app.ar || !app.en || !data.icons[app.icon]) throw new Error('Invalid TV app shortcut');
+  if (app.tint !== undefined && (typeof app.tint !== 'string' || !/^#[0-9a-f]{6}$/i.test(app.tint))) throw new Error('Invalid TV app tint: ' + app.id);
   appIds.add(app.id);
 }
 const tokens = json('shared/design/mihrab/tokens.json');

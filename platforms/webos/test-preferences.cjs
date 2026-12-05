@@ -8,9 +8,11 @@ module.exports = function checkPreferences(core) {
   assert.equal(retired.lighting, -1);
   assert.equal(core.lighting(retired), 35);
   assert.equal(retired.appearanceCycle, 0);
+  assert.equal(retired.focusLighting, false);
+  assert.equal(retired.reduceMotion, false);
   assert.equal(core.lighting(core.prefs({lighting:0, theme:'aurora'})), 0);
   for (const bad of [{lighting:-2}, {lighting:101}, {lighting:'0'}, {appearanceCycle:1},
-    {appearanceCycle:'15'}]) {
+    {appearanceCycle:'15'}, {focusLighting:1}, {reduceMotion:null}]) {
     assert.throws(() => core.prefs(bad), /Invalid/);
   }
   const baseline = core.prefs({clock:'24'}), current = core.prefs(baseline), edit = core.prefs(baseline);

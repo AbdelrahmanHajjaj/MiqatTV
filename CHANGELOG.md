@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- LG adds App focus lighting on Home and a Reduce motion switch for the lighting transition.
 - LG Appearance adds ambient lighting and can rotate the Home theme and background every 15 or 30 minutes.
 - Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
 - LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.

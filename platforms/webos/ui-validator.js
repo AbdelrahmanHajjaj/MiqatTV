@@ -43,16 +43,6 @@ var hidden = [
     "reason": "Home uses fixed shortcuts; configurable favourite rows are not ported."
   },
   {
-    "id": "appearance.focus-lighting",
-    "state": "unimplemented",
-    "reason": "App-derived focus lighting is not ported."
-  },
-  {
-    "id": "appearance.reduce-motion",
-    "state": "unimplemented",
-    "reason": "The renderer is already static with no CSS animation/transition; no user toggle is implemented."
-  },
-  {
     "id": "network.settings",
     "state": "unimplemented",
     "reason": "Device settings opens LG network settings too; no separate Network section shortcut."

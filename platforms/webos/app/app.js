@@ -11,6 +11,8 @@
   var AppearanceDraft = window['tv.miqat:core'].tv.miqat.core.AppearanceDraft;
   var appearanceCarousel = window['tv.miqat:core'].tv.miqat.core.AppearanceCarousel;
   var appearanceRotation = window['tv.miqat:core'].tv.miqat.core.AppearanceRotation;
+  var appearanceLighting = window['tv.miqat:core'].tv.miqat.core.AppearanceLighting;
+  var appFocusLighting = window['tv.miqat:core'].tv.miqat.core.AppFocusLighting;
   var appearanceDraft = null, appearanceAdvanced = false;
   var homeRotation = null;
   var prayerRules = window['tv.miqat:core'].tv.miqat.core.PrayerRules;
@@ -365,6 +367,20 @@
     var delta = A.lighting(p, theme) - D.presetLighting[theme];
     return {color: delta < 0 ? '#000000' : D.palettes[theme]['gold-400'], opacity: Math.abs(delta) / 350};
   }
+  function updateFocusLighting(target) {
+    if (view !== 'home' || !prefs.focusLighting) { return; }
+    var light = screen.querySelector('.home-focus-light');
+    if (!light) { return; }
+    var app = target && target.tagName === 'BUTTON' && target.getAttribute('data-action') === 'native-app' &&
+      !document.hidden && !document.webkitHidden && !overlay.firstChild && A.app(target.getAttribute('data-value'));
+    if (!app) { light.style.visibility = 'hidden'; return; }
+    var theme = homeAppearance().theme, tint = app.tint || D.palettes[theme]['gold-400'];
+    var strength = appearanceLighting.focusStrength(prefs.lighting, D.presetLighting[theme], D.presetLighting.mihrab);
+    var rgb = parseInt(tint.slice(1), 16);
+    light.style.backgroundColor = 'rgba(' + (rgb >>> 16) + ',' + (rgb >>> 8 & 255) + ',' + (rgb & 255) + ',' +
+      appFocusLighting.alpha(strength) / 255 + ')';
+    light.style.visibility = 'visible';
+  }
   function rotatingHome() {
     return view === 'home' && loaded && !busy && !document.hidden && !document.webkitHidden &&
       !appearanceDraft && !media && !overlay.firstChild && prefs.appearanceCycle !== 0;
@@ -499,6 +515,8 @@
         row('appearance.mihrab-opacity', 'mihrabOpacity', '', 'number') +
         row('appearance.lighting', 'lighting', '', 'number') +
         row('appearance.cycle', 'appearanceCycle', '', 'choice') +
+        row('appearance.focus-lighting', 'focusLighting', '', 'toggle') +
+        row('appearance.reduce-motion', 'reduceMotion', '', 'toggle') +
         row('appearance.reset', 'reset-layout', '') +
         row('appearance.home', 'home', '');
     } else if (section === 'device') {
@@ -646,6 +664,7 @@
     var stage = document.getElementById('stage'), sheet = look.theme === 'mihrab' ? 'style.css' : 'theme-' + look.theme + '.css';
     if (document.getElementById('theme-style').getAttribute('href') !== sheet) { document.getElementById('theme-style').setAttribute('href', sheet); }
     stage.setAttribute('data-layout', prefs.homeLayout); stage.setAttribute('data-side', prefs.archSide);
+    stage.setAttribute('data-reduce-motion', String(prefs.reduceMotion));
     stage.setAttribute('data-pattern', look.background); stage.setAttribute('data-prayers', prefs.prayerMode);
     stage.setAttribute('data-home-bar', prefs.homeBar); stage.setAttribute('data-quick-labels', String(prefs.quickLabels));
     var pairingKey = view === 'pairing' && companion.open && companion.qr ? window.PairingQr.encode(companion.qr) + ':' + prefs.theme + ':' + prefs.lang + ':' + prefs.uiScale : '';
@@ -658,6 +677,7 @@
         var light = ambientLighting(prefs, look.theme);
         html = '<section class="page home"><div class="home-ambient" aria-hidden="true" style="background-color:' + light.color +
           ';opacity:' + light.opacity + '"></div>' +
+          (prefs.focusLighting ? '<div class="home-focus-light" aria-hidden="true"></div>' : '') +
           '<div class="arch"><svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
           '<path class="outer" style="fill:' + D.surfaces[look.theme].archFill + ';fill-opacity:' + prefs.mihrabOpacity / 100 + '" d="' + D.mihrab.outer + '"/>' +
           '<path class="inner" d="' + D.mihrab.inner + '"/></svg>' +
@@ -1350,7 +1370,9 @@
     if (action === 'offsets') { section = 'offsets'; render(); return; }
     if (action === 'reset-offsets') { next.offsets = [0, 0, 0, 0, 0, 0]; savePrefs(next, action); return; }
     if (action === 'bell') { if (!prayerRules.isPrayer(Number(value))) { return; } next.bells[Number(value)] = !next.bells[Number(value)]; savePrefs(next, '[data-action=bell][data-value="' + value + '"]', 'prayer-day'); return; }
-    if (['automatic', 'adhan', 'remindVoice', 'announce', 'radioResume', 'quickLabels', 'bootToInput'].indexOf(action) >= 0) { next[action] = !next[action]; savePrefs(next, action); return; }
+    if (['automatic', 'adhan', 'remindVoice', 'announce', 'radioResume', 'quickLabels', 'bootToInput', 'focusLighting', 'reduceMotion'].indexOf(action) >= 0) {
+      next[action] = !next[action]; savePrefs(next, action); return;
+    }
     if (action === 'language') { next.lang = prefs.lang === 'ar' ? 'en' : 'ar'; savePrefs(next, action); }
     if (action === 'hanafi') { next.hanafi = !next.hanafi; savePrefs(next, action); }
     if (action === 'city') { openPicker('country'); }
@@ -1507,7 +1529,14 @@
   });
   document.addEventListener('mousedown', function () { pointerDown = true; }, true);
   document.addEventListener('mouseup', function () { pointerDown = false; }, true);
-  window.addEventListener('blur', function () { pointerDown = false; sidebarKey = 0; });
+  window.addEventListener('blur', function () { pointerDown = false; sidebarKey = 0; updateFocusLighting(null); });
+  window.addEventListener('focus', function () { updateFocusLighting(document.activeElement); });
+  document.addEventListener('focus', function (event) { updateFocusLighting(event.target); }, true);
+  screen.addEventListener('scroll', function (event) {
+    if (view !== 'home' || !prefs.focusLighting || event.target !== screen.firstElementChild) { return; }
+    var light = event.target.querySelector('.home-focus-light');
+    if (light) { light.style.top = event.target.scrollTop + 'px'; }
+  }, true);
   document.addEventListener('keyup', function (event) {
     if (event.keyCode === sidebarKey) { sidebarKey = 0; }
   });
@@ -1650,6 +1679,7 @@
       if (view === 'online-prayer') { render('online-back'); }
       updateClock(); report(); startCompanion();
     }
+    updateFocusLighting(document.activeElement);
   }
   document.addEventListener('visibilitychange', visibility);
   document.addEventListener('webkitvisibilitychange', visibility);

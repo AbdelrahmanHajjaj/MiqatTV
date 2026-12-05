@@ -16,6 +16,17 @@ body, button { font: {{font.size.body}} Alexandria, sans-serif; color: {{color.p
 #screen[data-page=true] { background: {{color.lapis-900}}; }
 .page { position: absolute; width: 100%; height: 100%; padding: 56px 96px; background: {{color.lapis-900}}; }
 .home-ambient { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
+.home-focus-light {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; visibility: hidden;
+  -webkit-mask-image: -webkit-radial-gradient(75% 50%, 65% 115%, #000, transparent);
+  mask-image: radial-gradient(ellipse 65% 115% at 75% 50%, #000, transparent);
+  -webkit-transition: background-color 280ms ease-in-out; transition: background-color 280ms ease-in-out;
+}
+[dir=rtl] .home-focus-light {
+  -webkit-mask-image: -webkit-radial-gradient(25% 50%, 65% 115%, #000, transparent);
+  mask-image: radial-gradient(ellipse 65% 115% at 25% 50%, #000, transparent);
+}
+[data-reduce-motion=true] .home-focus-light { -webkit-transition: none; transition: none; }
 .online-check table { width: 100%; border-collapse: collapse; margin: 18px 0; }
 .online-check .brand { margin: 0 24px; }
 .online-check th, .online-check td { padding: 14px 16px; border-bottom: 1px solid {{color.lapis-700}}; text-align: center; }
