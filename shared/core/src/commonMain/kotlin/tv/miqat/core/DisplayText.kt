@@ -7,6 +7,8 @@ import kotlin.js.JsExport
 /** UI digit conversion shared by native screens, previews and widgets. */
 @JsExport
 object DisplayText {
+    fun easternDigits(mode: String, arabic: Boolean): Boolean = mode == "eastern" || mode == "auto" && arabic
+
     fun digits(value: String, eastern: Boolean): String = buildString(value.length) {
         for (character in value) {
             val digit = when (character) {

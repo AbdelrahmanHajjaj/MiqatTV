@@ -482,6 +482,10 @@
     "ar": "الأرقام",
     "en": "Digits"
   },
+  "automatic": {
+    "ar": "تلقائي",
+    "en": "Automatic"
+  },
   "clockRow": {
     "ar": "الساعة",
     "en": "Clock"

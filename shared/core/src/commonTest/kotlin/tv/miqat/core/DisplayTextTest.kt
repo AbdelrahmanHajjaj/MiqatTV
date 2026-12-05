@@ -3,6 +3,14 @@ package tv.miqat.core
 import kotlin.test.*
 
 class DisplayTextTest {
+    @Test fun automaticDigitsFollowLanguageAndExplicitDigitsStayFixed() {
+        for (arabic in listOf(false, true)) {
+            assertEquals(arabic, DisplayText.easternDigits("auto", arabic))
+            assertTrue(DisplayText.easternDigits("eastern", arabic))
+            assertFalse(DisplayText.easternDigits("western", arabic))
+        }
+    }
+
     @Test fun mixedArabicAndWesternClocksKeepTheirTextAndSeparators() {
         val mixed = "الفجر 05:٣۰ · ۱۲ AM"
         assertEquals("الفجر ٠٥:٣٠ · ١٢ AM", DisplayText.digits(mixed, true))
