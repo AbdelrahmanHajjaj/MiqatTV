@@ -336,10 +336,17 @@ final class UiContractDeviceCheck {
                 View focused = about.getCurrentFocus();
                 check(focused instanceof ScrollView && "about.text".equals(focused.getTag()), "TV " + id + " opens on its text at " + scale + "%");
                 check(((ViewGroup) focused.getParent()).getClipChildren(), "TV " + id + " text is clipped to its area");
+                View screen = about.getWindow().getDecorView();
+                RectF visible = inWindow(about.root, false);
+                check(visible.intersect(0, 0, screen.getWidth(), screen.getHeight()), "TV About is on screen at " + scale + "%");
+                RectF card = inWindow((View) focused.getParent().getParent(), false);
+                check(visible.contains(card), "TV " + id + " popup is fully visible at " + scale + "%");
                 RectF back = inWindow(about.root.findViewWithTag("about.text-back"), false);
-                check(back.top >= 0 && back.bottom <= about.getWindow().getDecorView().getHeight(), "TV " + id + " Back is on screen at " + scale + "%");
+                check(back.top >= card.top && back.bottom <= card.bottom, "TV " + id + " Back is inside the popup at " + scale + "%");
                 more[0] = focused.canScrollVertically(1);
             });
+            test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
+            onMain(test, () -> check("about.text".equals(about.getCurrentFocus().getTag()), "Up keeps focus in the TV " + id + " popup"));
             if (id.equals("changelog")) check(more[0], "The TV changelog is longer than the page at " + scale + "%");
             for (int i = 0; i < 300 && more[0]; i++) {
                 test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);

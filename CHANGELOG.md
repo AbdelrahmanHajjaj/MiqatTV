@@ -5,7 +5,7 @@
 
 - Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
 - LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.
-- Android TV shows Changelog and Credits as full themed pages that follow Interface size, including the changelog after an update.
+- Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.
 - iPhone About adds Changelog and Credits pages.
 
 ## v0.7.21
