@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "On Android TV, choose a prayer to preview its reminder banner, card, spoken reminders or Adhan. You can also schedule a test for 30 seconds later and cancel it.",
+     "ar": "على تلفاز أندرويد، اختر صلاة لمعاينة لافتة التذكير أو بطاقته أو سماع التذكير الصوتي أو الأذان. ويمكنك جدولة اختبار بعد ٣٠ ثانية وإلغاؤه."},
     {"en": "Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.",
      "ar": "يعرض «سجل التغييرات» في صفحة «عن ميقات» على هاتف ميقات وتلفاز أندرويد كل الإصدارات بلغتك، ويمكن التمرير فيه بجهاز التحكم في التلفاز."},
     {"en": "LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.",

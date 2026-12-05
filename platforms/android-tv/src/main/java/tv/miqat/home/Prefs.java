@@ -282,6 +282,11 @@ final class Prefs {
 
     // ---------------------------------------------------------------- display
 
+    static int testPrayer(Context c) {
+        int prayer = of(c).getInt("test_prayer", PrayerDay.FAJR);
+        return PrayerRules.INSTANCE.isPrayer(prayer) ? prayer : PrayerDay.FAJR;
+    }
+
     /** New installations use 12-hour time; explicit system and 24-hour choices remain supported. */
     static String clock(Context c) {
         return of(c).getString("clock", "12");

@@ -147,6 +147,12 @@
             tools:targetApi="27"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode|locale|layoutDirection" />
 
+        <activity
+            android:name=".AdhanPreviewActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Miqat.Call"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode|locale|layoutDirection" />
+
         <!-- Listening to the radio with the screen off. -->
         <activity
             android:name=".ScreenOffActivity"

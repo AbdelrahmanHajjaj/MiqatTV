@@ -143,8 +143,10 @@ final class CompanionDeviceCheck {
             android.app.Activity chooser=host.activity();test.runOnMainSync(chooser::finish);until(()->host.activity() instanceof PairingActivity);
             check(client.call("POST","/v1/command",Json.object("id","tests.cancel").put("value",""),credential).body.getString("status").equals("accepted"),"Preview Stop is safe while idle");
             phase(test,"Preview command");
+            check(prefs.edit().putInt("test_prayer", PrayerDay.ASR).putInt(Prefs.ADHAN_VOLUME, 0).commit(),"Silent paired Asr preview fixture");
             check(client.call("POST","/v1/command",Json.object("id","tests.adhan-short").put("value",""),credential).body.getString("status").equals("accepted"),"Companion preview accepted");
-            until(()->host.activity() instanceof NowActivity&&((NowActivity)host.activity()).companionPreview());
+            until(()->host.activity() instanceof AdhanPreviewActivity);
+            check(host.activity().getIntent().getIntExtra("prayer",-1)==PrayerDay.ASR,"Paired preview follows the TV test prayer");
             check(client.call("POST","/v1/command",Json.object("id","device.home").put("value",""),credential).body.getString("status").equals("busy"),"Active adhan owns navigation");
             check(client.call("POST","/v1/command",Json.object("id","tests.cancel").put("value",""),credential).body.getString("status").equals("accepted"),"Explicit preview Stop accepted");
             until(()->host.activity() instanceof PairingActivity);

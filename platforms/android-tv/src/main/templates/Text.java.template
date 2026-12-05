@@ -400,6 +400,11 @@ final class Text {
     String testAnnouncement() { {{STRINGS:testAnnouncement}} }
     String testBackground() { {{STRINGS:testBackground}} }
     String cancelTest() { {{STRINGS:cancelTest}} }
+    String testScheduled() { {{STRINGS:testScheduled}} }
+    String testCancelled() { {{STRINGS:testCancelled}} }
+    String testServiceUnavailable() { {{STRINGS:testServiceUnavailable}} }
+    String testAudioUnavailable() { {{STRINGS:testAudioUnavailable}} }
+    String testBannerUnavailable() { {{STRINGS:testBannerUnavailable}} }
     String resetOffsets() { {{STRINGS:resetOffsets}} }
     String checkOnline() { {{STRINGS:checkOnline}} }
     String onlineHelp() { {{STRINGS:onlineHelp}} }

@@ -69,6 +69,33 @@ abstract class Screen extends Activity {
     /** Builds the whole screen into a fresh {@link #root}; called again when the language changes. */
     abstract void build();
 
+    LinearLayout reminderCard(int prayer, Date at, Date now, boolean friday) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(Ui.ipx(36), Ui.ipx(32), Ui.ipx(36), Ui.ipx(32));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(Palette.LAPIS_900);
+        bg.setCornerRadius(Ui.px(24));
+        bg.setStroke(Ui.ipx(2), Palette.GOLD_400);
+        card.setBackground(bg);
+        card.setClipChildren(false);
+        card.setClipToPadding(false);
+
+        String[] names = t.prayerNamesFor(friday);
+        TextView label = caps(text(ui400, 20, Palette.GOLD_400));
+        label.setText(t.apLabel());
+        TextView title = text(displayBold, 52, Palette.PLASTER_100);
+        PrayerIcon.set(title, prayer, t.apTitle(names[prayer], Reminders.minutesLeft(at, now), duration(secondsUntil(at, now), false)));
+        TextView sub = text(ui400, 24, Palette.MIST_400);
+        sub.setText(t.apSub(time(at, 1f)));
+        card.addView(label);
+        card.addView(title);
+        card.addView(sub);
+        lineHeight(title, 1.15f);
+        ((LinearLayout.LayoutParams) sub.getLayoutParams()).topMargin += Ui.ipx(6);
+        return card;
+    }
+
     /** Once a second while the screen is in front. */
     abstract void onTick();
 

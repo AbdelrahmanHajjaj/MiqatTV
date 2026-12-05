@@ -1090,12 +1090,12 @@
     "en": "Test prayer"
   },
   "testBanner": {
-    "ar": "اختبار لافتة فوق المدخل",
-    "en": "Test banner over input"
+    "ar": "اختبار لافتة التذكير",
+    "en": "Test reminder banner"
   },
   "testCard": {
-    "ar": "اختبار بطاقة فوق المدخل",
-    "en": "Test card over input"
+    "ar": "اختبار بطاقة التذكير",
+    "en": "Test reminder card"
   },
   "testAdhanShort": {
     "ar": "اختبار الأذان لمدة ١٢ ثانية",
@@ -1120,6 +1120,26 @@
   "cancelTest": {
     "ar": "إلغاء الاختبار المؤجل",
     "en": "Cancel scheduled test"
+  },
+  "testScheduled": {
+    "ar": "الأذان التجريبي بعد ٣٠ ثانية",
+    "en": "Test adhan in 30 seconds"
+  },
+  "testCancelled": {
+    "ar": "أُلغي الاختبار",
+    "en": "Test cancelled"
+  },
+  "testServiceUnavailable": {
+    "ar": "خدمة أزرار الريموت غير متاحة",
+    "en": "Remote buttons service unavailable"
+  },
+  "testAudioUnavailable": {
+    "ar": "تعذّر تشغيل الصوت",
+    "en": "Audio unavailable"
+  },
+  "testBannerUnavailable": {
+    "ar": "لافتة التذكير غير متاحة الآن",
+    "en": "Reminder banner unavailable now"
   },
   "resetOffsets": {
     "ar": "إعادة الدقائق إلى الصفر",

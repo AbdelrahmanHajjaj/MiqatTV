@@ -11,6 +11,9 @@ class ReminderEvent(val id: String, val kind: String, val prayer: Int, val time:
 @JsExport
 /** Bell bits follow prayer indexes; Sunrise never alerts. Call windows exclude their endpoint. */
 object ReminderRules {
+    const val TEST_ADHAN_MS = 12_000
+    const val TEST_BACKGROUND_DELAY_MS = 30_000
+
     private const val MAX_SAFE_EPOCH = 9007199254740991.0
 
     /** Modes: off=0, notification=1, adhan=2, vibration=3, silent=4. Weekday is Sunday=0. */

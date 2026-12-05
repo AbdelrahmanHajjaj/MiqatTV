@@ -50,6 +50,17 @@ public class RemoteKeys extends AccessibilityService {
     private static RemoteKeys running;
 
     static boolean isRunning() { return running != null; }
+    static boolean previewBanner(int prayer) {
+        return running != null && running.watch != null && running.watch.previewBanner(prayer);
+    }
+    static boolean schedulePrayerTest(int prayer) {
+        if (running == null || running.watch == null) return false;
+        running.watch.scheduleTest(prayer);
+        return true;
+    }
+    static void cancelPrayerTest() {
+        if (running != null && running.watch != null) running.watch.cancelTest();
+    }
     static void testPrayer(String kind, long delayMs) { if (running != null && running.watch != null) running.watch.test(kind, delayMs); }
     private PrayerDock dock;
 

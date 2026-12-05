@@ -43,7 +43,7 @@ public class NowActivity extends Screen {
     private int restoreVolume = -1;
     private boolean restoreMute;
     private boolean started;
-    boolean companionPreview(){return getIntent().getBooleanExtra("companionPreview",false);}
+    boolean isPreview(){return this instanceof AdhanPreviewActivity;}
     String companionPlayback(){try{return player==null?"idle":player.isPlaying()?"playing":"loading";}catch(RuntimeException stopped){Log.w("MiqatNow","Player state is unavailable",stopped);return "idle";}}
 
     private final Runnable autoClose = this::finish;
@@ -51,7 +51,7 @@ public class NowActivity extends Screen {
     @Override
     @SuppressWarnings("deprecation")
     void build() {
-        if (Build.VERSION.SDK_INT < 27) {
+        if (!isPreview() && Build.VERSION.SDK_INT < 27) {
             // API 27+ reads turnScreenOn from the manifest before starting this activity.
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         }
@@ -70,7 +70,7 @@ public class NowActivity extends Screen {
         verse.setText(SacredText.ADHAN_CALL);
         verse.setTextDirection(View.TEXT_DIRECTION_RTL);
         TextView label = caps(text(ui400, 22, Palette.MIST_400));
-        label.setText(companionPreview()?t.testAdhanShort():t.nowLabel());
+        label.setText(isPreview() ? (getIntent().getBooleanExtra("full", false) ? t.testAdhanFull() : t.testAdhanShort()) : t.nowLabel());
         String[] names = t.prayerNamesFor(prayer == PrayerDay.DHUHR && new PrayerDay(this, time).friday);
         TextView name = text(displayBold, rtl ? 100 : 112, Palette.PLASTER_100);
         PrayerIcon.set(name, prayer, names[prayer]);
@@ -93,7 +93,7 @@ public class NowActivity extends Screen {
             else startAdhan(false);
             // "When the adhan ends": stopped by hand it ends now, so the silent close takes over; played again,
             // its end closes the screen.
-            if (Prefs.callCloseMinutes(this) == 0) scheduleClose();
+            if (!isPreview() && Prefs.callCloseMinutes(this) == 0) scheduleClose();
         });
         dismissButton = pill(0, 2);
         ((TextView) dismissButton.getChildAt(0)).setText(t.dismiss());
@@ -123,7 +123,7 @@ public class NowActivity extends Screen {
         // visible before starting audio or its close countdown, rather than playing behind the dream.
         if (hasFocus && !started) {
             started = true;
-            boolean preview = companionPreview();
+            boolean preview = isPreview();
             if (preview || Prefs.adhan(this)) startAdhan(!preview && getIntent().getBooleanExtra(SCHEDULED_CALL, false));
             scheduleClose();
         }
@@ -135,7 +135,11 @@ public class NowActivity extends Screen {
      */
     private void scheduleClose() {
         tick.removeCallbacks(autoClose);
-        if(companionPreview()){tick.postDelayed(autoClose,12000);return;}
+        if (isPreview()) {
+            if (!getIntent().getBooleanExtra("full", false)) tick.postDelayed(autoClose, tv.miqat.core.ReminderRules.TEST_ADHAN_MS);
+            else if (player == null) tick.postDelayed(autoClose, Tokens.MOTION_CALL_SILENT_DISMISS_MS);
+            return;
+        }
         int minutes = Prefs.callCloseMinutes(this);
         if (minutes > 0) tick.postDelayed(autoClose, minutes * 60_000L);
         else if (player == null) tick.postDelayed(autoClose, Tokens.MOTION_CALL_SILENT_DISMISS_MS);
@@ -171,7 +175,7 @@ public class NowActivity extends Screen {
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
                 .build();
             boolean focusGranted = am.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
-            unmuteForAdhan(am);
+            if (!isPreview()) unmuteForAdhan(am);
             if (pauseMedia && focusGranted) MediaPause.request(am);
         });
         if (player == null) {
@@ -182,7 +186,7 @@ public class NowActivity extends Screen {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         player.setOnCompletionListener(mp -> {
             stopAdhan();
-            if (companionPreview() || Prefs.callCloseMinutes(this) == 0) finish();
+            if (isPreview() || Prefs.callCloseMinutes(this) == 0) finish();
         });
         updatePlayLabel();
     }
