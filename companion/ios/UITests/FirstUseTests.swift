@@ -16,8 +16,7 @@ final class FirstUseTests: XCTestCase {
         let continueSetup = app.buttons["Continue"]
         XCTAssertTrue(continueSetup.isEnabled)
 
-        let alerts = app.switches["Prayer alerts"]
-        reveal(alerts, in: app)
+        let alerts = scheduledAlerts(in: app)
         XCTAssertEqual(alerts.value as? String, "1")
         alerts.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         let alertsOff = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: alerts)
@@ -82,8 +81,7 @@ final class FirstUseTests: XCTestCase {
 
         tap(settings)
         tap(app.buttons["تنبيهات الصلاة"])
-        let alerts = app.switches["تنبيهات الصلاة"]
-        XCTAssertTrue(alerts.waitForExistence(timeout: 10))
+        let alerts = scheduledAlerts(in: app, arabic: true)
         XCTAssertEqual(alerts.value as? String, "0")
 
         tap(prayer)
@@ -121,7 +119,7 @@ final class FirstUseTests: XCTestCase {
         let latitude = app.textFields["Latitude"]
         let longitude = app.textFields["Longitude"]
         let apply = app.buttons["Apply"]
-        let zonePicker = app.descendants(matching: .any)["miqat.location.timezone"].firstMatch
+        let zonePicker = app.buttons["miqat.location.timezone"]
         let savedZone = app.descendants(matching: .any)["miqat.location.saved-timezone"].firstMatch
 
         tap(custom)
@@ -149,8 +147,8 @@ final class FirstUseTests: XCTestCase {
         tap(zonePicker)
         search("Africa/Cairo", in: app)
         tap(app.buttons["Africa/Cairo"])
-        let cairoSelected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Africa/Cairo"),
-                                                     object: zonePicker)
+        let cairoSelected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@ OR label CONTAINS %@",
+            "Africa/Cairo", "Africa/Cairo"), object: zonePicker)
         XCTAssertEqual(XCTWaiter.wait(for: [cairoSelected], timeout: 10), .completed)
         XCTAssertEqual(latitude.value as? String, "30.0501")
         XCTAssertEqual(longitude.value as? String, "31.2401")
@@ -197,8 +195,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(savedZone.waitForExistence(timeout: 10))
         XCTAssertEqual(savedZone.value as? String, "Africa/Cairo")
         tap(app.buttons["miqat.location.confirm"])
-        let alerts = app.switches["Prayer alerts"]
-        reveal(alerts, in: app)
+        let alerts = scheduledAlerts(in: app)
         alerts.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         let alertsOff = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: alerts)
         XCTAssertEqual(XCTWaiter.wait(for: [alertsOff], timeout: 5), .completed)
@@ -440,6 +437,12 @@ final class FirstUseTests: XCTestCase {
         tap(credits)
         XCTAssertTrue(app.navigationBars[arabic ? "شكر وتقدير" : "Credits"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Batoul Apps")).firstMatch.waitForExistence(timeout: 10))
+        let fonts = app.staticTexts[arabic ? "الخطوط" : "Fonts"]
+        let amiri = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@",
+            arabic ? "Amiri من خالد حسني" : "Amiri by Khaled Hosny")).firstMatch
+        XCTAssertTrue(fonts.waitForExistence(timeout: 10))
+        XCTAssertTrue(amiri.waitForExistence(timeout: 10))
+        XCTAssertLessThan(fonts.frame.minY, amiri.frame.minY)
         XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "• ")).firstMatch.exists)
     }
 
@@ -464,6 +467,14 @@ final class FirstUseTests: XCTestCase {
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), file: file, line: line)
         element.tap()
+    }
+
+    @MainActor
+    private func scheduledAlerts(in app: XCUIApplication, arabic: Bool = false) -> XCUIElement {
+        let alerts = app.switches["reminders.enabled"]
+        reveal(alerts, in: app)
+        XCTAssertEqual(alerts.label, arabic ? "التنبيهات المجدولة" : "Scheduled alerts")
+        return alerts
     }
 
     @MainActor
