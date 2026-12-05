@@ -9,7 +9,6 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `prayer.zone` | unimplemented | Uses the TV time zone; no app-local override editor. |
 | `display.bar-timeout` | unimplemented | No configurable bar timeout row. |
 | `display.open-clock` | unimplemented | Clock exists as a native screensaver; no standalone Settings action. |
 | `device.startup` | os-unsupported | Android selects the Home launcher at startup and restricts independent background launches at boot. |
