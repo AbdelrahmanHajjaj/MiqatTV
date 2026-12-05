@@ -1,4 +1,5 @@
 {
+  "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [],
   "releases": [
     {"version": "0.7.21", "changes": []},

@@ -22,8 +22,13 @@ function validateChanges(changes, where) {
 }
 
 export function validateChangelog(changelog) {
-  if (!changelog || typeof changelog !== 'object' || Object.keys(changelog).sort().join() !== 'releases,unreleased') {
-    throw new Error('Changelog needs unreleased and releases');
+  if (!changelog || typeof changelog !== 'object' || Object.keys(changelog).sort().join() !== 'releases,title,unreleased') {
+    throw new Error('Changelog needs title, unreleased and releases');
+  }
+  const title = changelog.title;
+  if (!title || Object.keys(title).sort().join() !== 'ar,en' ||
+      ['ar', 'en'].some(language => typeof title[language] !== 'string' || title[language].split('{version}').length !== 2)) {
+    throw new Error('Changelog title needs {version} once in ar and en');
   }
   validateChanges(changelog.unreleased, 'Unreleased');
   if (!Array.isArray(changelog.releases) || !changelog.releases.length) throw new Error('Changelog needs releases');
@@ -51,10 +56,12 @@ export function renderChangelog(changelog) {
   ].join('\n');
 }
 
-export function releaseNotes(changelog) {
+export function appChangelog(changelog) {
   validateChangelog(changelog);
-  const latest = changelog.releases.find(release => release.changes.length).changes;
-  return Object.fromEntries(['ar', 'en'].map(language => [language, latest.map(change => '• ' + change[language]).join('\n')]));
+  const title = version => Object.fromEntries(['ar', 'en'].map(language =>
+    [language, changelog.title[language].replace('{version}', '⁦' + version + '⁩')]));
+  return JSON.stringify({releases: changelog.releases.filter(release => release.changes.length)
+    .map(release => ({title: title(release.version), changes: release.changes}))}, null, 1) + '\n';
 }
 
 export function requireRelease(changelog, version) {
