@@ -12,6 +12,8 @@ var fields = {
   'display.language': 'lang', 'display.digits': 'digits', 'display.clock': 'clock', 'display.size': 'uiScale',
   'display.quick-labels': 'quickLabels', 'display.bar-position': 'dockPosition', 'display.bar-timeout': 'dockAutoHide',
   'appearance.countdown': 'homeLayout', 'appearance.position': 'archSide', 'appearance.prayers': 'prayerMode',
+  'appearance.lighting': 'lighting', 'appearance.cycle': 'appearanceCycle',
+  'appearance.focus-lighting': 'focusLighting', 'appearance.reduce-motion': 'reduceMotion',
   'appearance.mihrab-opacity': 'mihrabOpacity', 'appearance.theme': 'theme', 'appearance.compact-position': 'homeBar'
 };
 var prayers = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -19,21 +21,27 @@ var specs = Object.create(null);
 controls.forEach(function (control) {
   if (control.available && control.kind !== 'action' && control.section !== 'tests') { specs[control.id] = control; }
 });
-function value(p, state, id) {
+function value(p, state, id, system) {
+  if (id === 'display.language') { return portable.DisplayText.language(p.lang, system ? system.language : ''); }
+  if (id === 'display.clock') { return portable.DisplayText.clock(p.clock, system ? system.clock : '', ''); }
+  if (id === 'appearance.lighting') { return String(core.lighting(p)); }
   if (fields[id]) { return String(p[fields[id]]); }
   if (id === 'prayer.method') { return p.method || core.city(p.city).method; }
   if (id === 'prayer.asr') { return p.hanafi ? 'hanafi' : 'shafi'; }
   if (id === 'prayer.zone') { return p.utcOffset === null ? 'system' : String(p.utcOffset); }
-  if (id === 'appearance.background') { return p.background === 'plain' ? 'solid' : p.background; }
+  if (id === 'appearance.background') {
+    var background = p.background === 'plain' ? 'solid' : p.background;
+    return specs[id].options.some(function (option) { return option.value === background; }) ? background : specs[id].default;
+  }
   if (id === 'device.startup') { return String(!!(state.startup && state.startup.enabled)); }
   if (id.indexOf('offsets.') === 0) { return String(p.offsets[prayers.indexOf(id.slice(8))]); }
   if (id.indexOf('prayer.adhan-') === 0) { return String(p.bells[prayers.indexOf(id.slice(13))]); }
   throw new Error('Unbound LG setting: ' + id);
 }
-function snapshot(state) {
+function snapshot(state, system) {
   var p = core.prefs(state.prefs), values = {};
-  Object.keys(specs).forEach(function (id) { values[id] = value(p, state, id); });
-  return {profile: 'lg', systemLanguage: '', controls: controls, values: values};
+  Object.keys(specs).forEach(function (id) { values[id] = value(p, state, id, system); });
+  return {profile: 'lg', systemLanguage: system ? system.language : '', controls: controls, values: values};
 }
 function record(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) { throw new Error('Invalid settings patch'); }
@@ -52,7 +60,7 @@ function validate(id, text) {
     if (!spec.options.some(function (option) { return option.value === text; })) { throw new Error('Invalid choice'); }
   } else { throw new Error('Unknown editor'); }
 }
-function patch(state, expected, changes) {
+function patch(state, expected, changes, system) {
   record(expected); record(changes);
   var edits = Object.keys(changes), next = core.prefs(state.prefs), request = Object.create(null);
   if (!edits.length) { throw new Error('Empty settings patch'); }
@@ -64,7 +72,7 @@ function patch(state, expected, changes) {
   }
   edits = Object.keys(request);
   if (edits.indexOf('device.startup') >= 0 && edits.length !== 1) { throw new Error('Save startup separately'); }
-  var current = snapshot(state), ids = Object.keys(specs);
+  var current = snapshot(state, system), ids = Object.keys(specs);
   var conflicts = portable.SettingChanges.conflicts(ids, ids.map(function (id) { return specs[id].section === 'appearance' ? 'appearance' : ''; }),
     ids.map(function (id) { return current.values[id]; }), ids.map(function (id) { return expected[id] === undefined ? null : expected[id]; }), edits);
   if (conflicts.length) { return {prefs: next, conflicts: conflicts}; }

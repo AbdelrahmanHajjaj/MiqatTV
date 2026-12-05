@@ -12,6 +12,15 @@ class ReminderRulesTest {
     private val times = DoubleArray(6) { it * 3600000.0 }
 
     @Test
+    fun disabledScheduledAlertsSuppressEveryDueEvent() {
+        for (enabled in listOf(false, true)) {
+            assertEquals(if (enabled) 2 else -1, ReminderRules.dueCall(times, times[2], true, 63, 120000.0, enabled))
+            assertEquals(if (enabled) 2 else -1, ReminderRules.dueAnnounce(times, times[2], true, true, 0, 120000.0, enabled))
+            assertEquals(enabled, ReminderRules.dueReminder(times[2], times[2] - 60000, 15, enabled))
+        }
+    }
+
+    @Test
     fun preservesCallsAnnouncementsBellsAndExclusiveWindow() {
         for (mask in 0..63) for (adhan in listOf(false, true)) for (announce in listOf(false, true)) {
             for (i in times.indices) for (delta in doubleArrayOf(-1.0, 0.0, 119999.0, 120000.0)) {

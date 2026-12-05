@@ -17,6 +17,7 @@ final class TvControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindPrayerToday(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindPrayerOnline(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindPrayerOffsets(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindRemindersEnabled(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindRemindersBefore(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindRemindersSpoken(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindRemindersAdhan(Toggle control) { return control.switchRow(); }
@@ -29,6 +30,7 @@ final class TvControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindRemindersPerPrayer(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindTestsOpen(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindRadioStation(Choice control) { return control.list(); }
+    @Override public AndroidUiBinding bindRadioPlayback(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindRadioPlay(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindRadioStop(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindRadioResume(Toggle control) { return control.switchRow(); }
