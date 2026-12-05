@@ -435,8 +435,12 @@ final class FirstUseTests: XCTestCase {
         tap(before)
         let fifteen = arabic ? "١٥ د" : "15 min"
         tap(app.buttons[fifteen])
-        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", fifteen), object: before)
-        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
+        let row = arabic ? "التنبيه قبل الصلاة" : "Remind me before prayer"
+        let selection = NSPredicate(format: "value == %@ OR (label BEGINSWITH %@ AND label ENDSWITH %@)",
+                                    fifteen, row, fifteen)
+        let selected = XCTNSPredicateExpectation(predicate: selection, object: before)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed,
+                       "Expected \(fifteen) on \(row), found label '\(before.label)' and value '\(String(describing: before.value))'")
         let spoken = app.switches["reminders.spoken"]
         let masterAdhan = app.switches["reminders.adhan"]
         let announce = app.switches["reminders.announce"]

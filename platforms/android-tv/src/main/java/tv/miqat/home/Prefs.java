@@ -322,6 +322,11 @@ final class Prefs {
 
     // ---------------------------------------------------------------- display
 
+    static int testPrayer(Context c) {
+        int prayer = of(c).getInt("test_prayer", PrayerDay.FAJR);
+        return PrayerRules.INSTANCE.isPrayer(prayer) ? prayer : PrayerDay.FAJR;
+    }
+
     static String digits(Context c) {
         String value = of(c).getString("digits", "auto");
         if (value.isEmpty() || "auto".equals(value)) return "auto";
