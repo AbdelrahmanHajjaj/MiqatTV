@@ -116,6 +116,7 @@ final class PhoneUiCheck {
                     a.phoneUi.open("permissions");check(a.body.findViewWithTag("phone.power-settings")!=null,"Background delivery repair help missing");
                     a.tab("phone-settings");
                 });
+                reducedMotion(test, a);
                 String priorQuiet=PhoneStore.read(context).value("quiet.start");
                 on(test,()->{a.phoneUi.open("legacy-quiet");a.body.findViewWithTag("phone.quiet.start.edit").performClick();check(a.phoneUi.choiceDialog instanceof android.app.TimePickerDialog,"Quiet hours need a clock editor");((android.app.TimePickerDialog)a.phoneUi.choiceDialog).updateTime(21,30);a.phoneUi.choiceDialog.getButton(-2).performClick();});
                 LiveUiCheck.untilUi(test,()->a.phoneUi.choiceDialog==null);check(PhoneStore.read(context).value("quiet.start").equals(priorQuiet),"Clock Cancel saved a draft");
@@ -278,6 +279,36 @@ final class PhoneUiCheck {
         }
         throw new AssertionError("Timezone choice missing: " + zone);
     }
+    private static void reducedMotion(Instrumentation test, MainActivity a) throws Exception {
+        String key = "display.reduce-motion";
+        String tag = "phone." + key + ".edit";
+        PhoneStore saved = PhoneStore.read(a);
+        try {
+            saved.changed(Collections.singletonMap(key, "true")).save(a);
+            on(test, () -> {
+                a.phoneUi.open("appearance");
+                Switch motion = a.body.findViewWithTag(tag);
+                check(motion != null && motion.isChecked() && !a.views.motionEnabled(),
+                        "Appearance must honor the existing saved motion preference");
+                motion.performClick();
+            });
+            check(PhoneStore.read(a).value(key).equals("false"), "Turning Reduce motion off must save immediately");
+            on(test, () -> {
+                a.back();
+                a.phoneUi.open("appearance");
+                Switch motion = a.body.findViewWithTag(tag);
+                check(!motion.isChecked() && a.views.motionEnabled() == android.animation.ValueAnimator.areAnimatorsEnabled(),
+                        "Turning Reduce motion off must follow Android's animation setting");
+                motion.performClick();
+                check(!a.views.motionEnabled(), "Turning Reduce motion on must stop app motion");
+            });
+            check(PhoneStore.read(a).value(key).equals("true"), "Turning Reduce motion on must save immediately");
+        } finally {
+            saved.save(a);
+            on(test, () -> a.tab("phone-settings"));
+        }
+    }
+
     private static void boundControls(MainActivity a) {
         a.phoneUi.open("calculation");
         for(String tag:new String[]{"phone.country","phone.city","phone.location.detect","phone.location.advanced"})

@@ -164,7 +164,7 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `appearance.reduce-motion` | unimplemented | Android phone follows system motion and honours retained legacy settings. The standalone settings page offers no app motion switch. |
+
 
 ## iPhone
 
