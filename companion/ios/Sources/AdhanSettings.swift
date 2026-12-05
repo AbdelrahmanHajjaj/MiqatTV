@@ -240,7 +240,9 @@ private struct AdhanPlaybackScreen: View {
             if audio.name == nil {
                 Text(preferences.text("phone_adhan_finished")).foregroundStyle(.secondary)
             } else {
-                Button(preferences.text(audio.paused ? "phone_resume" : "phone_pause")) { audio.togglePause() }
+                Button(preferences.text(audio.paused ? "phone_resume" : "phone_pause")) {
+                    if audio.playingAdhan == claimID { audio.togglePause() }
+                }
                     .buttonStyle(.bordered)
             }
             Button(preferences.text("back")) { confirm = true }
