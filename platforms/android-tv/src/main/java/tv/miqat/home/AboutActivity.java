@@ -198,11 +198,27 @@ public final class AboutActivity extends Screen {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        if (page != null && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
-            if (event.getAction() == KeyEvent.ACTION_UP) closePage();
-            return true;
+        if (page != null) {
+            int key = event.getKeyCode();
+            if (key == KeyEvent.KEYCODE_BACK) {
+                if (event.getAction() == KeyEvent.ACTION_UP) closePage();
+                return true;
+            }
+            if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) movePageFocus(key == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1);
+                return true;
+            }
         }
         return super.dispatchKeyEvent(event);
+    }
+
+    private void movePageFocus(int direction) {
+        ScrollView scroll = popup.findViewWithTag("about.text");
+        View back = popup.findViewWithTag("about.text-back");
+        if (scroll.isFocused()) {
+            if (scroll.canScrollVertically(direction)) scroll.scrollBy(0, direction * Math.max(1, scroll.getHeight() / 4));
+            else if (direction > 0) back.requestFocus();
+        } else if (direction < 0) scroll.requestFocus();
     }
 
     private LinearLayout column() {
