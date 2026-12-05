@@ -54,7 +54,6 @@ final class Text {
     String aboutVerifyingUpdate() { {{STRINGS:aboutVerifyingUpdate}} }
     String aboutChangelog() { {{STRINGS:aboutChangelog}} }
     String aboutCredits() { {{STRINGS:aboutCredits}} }
-    String aboutCreditsText() { {{STRINGS:aboutCreditsText}} }
     String aboutInstallUpdateFailed() { {{STRINGS:aboutInstallUpdateFailed}} }
     /** The saved city in this language; set by {@link Screen#loadText}. */
     String cityName = "";
