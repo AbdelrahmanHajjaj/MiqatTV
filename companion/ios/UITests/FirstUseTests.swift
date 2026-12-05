@@ -466,6 +466,7 @@ final class FirstUseTests: XCTestCase {
         reveal(theme, in: app)
         XCTAssertTrue(theme.label.contains(arabic ? "حسب السمة" : "Theme"))
         let rail = app.scrollViews["appearance.background"]
+        XCTAssertTrue(rail.exists)
         let daylight = app.buttons["appearance.background.daylight"]
         for _ in 0..<5 where !daylight.isHittable {
             if arabic { rail.swipeRight() } else { rail.swipeLeft() }
