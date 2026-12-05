@@ -415,7 +415,7 @@ final class FirstUseTests: XCTestCase {
     @MainActor
     private func checkCallScreenClose(_ app: XCUIApplication, arabic: Bool) {
         let close = app.descendants(matching: .any)["reminders.close"].firstMatch
-        reveal(close, in: app)
+        revealAlertRow(close, in: app)
         XCTAssertEqual(close.label, arabic ? "إغلاق شاشة الأذان" : "Close the call screen")
         tap(close)
         tap(app.buttons[arabic ? "٥ د" : "5 min"])
@@ -427,23 +427,24 @@ final class FirstUseTests: XCTestCase {
     @MainActor
     private func checkAlertPresentation(_ app: XCUIApplication, arabic: Bool) {
         let before = app.descendants(matching: .any)["reminders.before"].firstMatch
-        reveal(before, in: app)
+        revealAlertRow(before, in: app)
         tap(before)
         let fifteen = app.buttons[arabic ? "١٥ د" : "15 min"]
         tap(fifteen)
         let spoken = app.switches["reminders.spoken"]
         let masterAdhan = app.switches["reminders.adhan"]
         let announce = app.switches["reminders.announce"]
-        reveal(spoken, in: app)
+        revealAlertRow(spoken, in: app)
         XCTAssertEqual(spoken.label, arabic ? "تذكير صوتي" : "Spoken reminder")
         XCTAssertEqual(spoken.value as? String, "0")
-        XCTAssertEqual(masterAdhan.value as? String, "1")
         changeAlertSwitch(spoken, on: true, arabic: arabic)
+        revealAlertRow(masterAdhan, in: app)
+        XCTAssertEqual(masterAdhan.value as? String, "1")
         changeAlertSwitch(masterAdhan, on: false, arabic: arabic)
-        reveal(announce, in: app)
+        revealAlertRow(announce, in: app)
         changeAlertSwitch(announce, on: true, arabic: arabic)
         let perPrayer = app.buttons["reminders.per-prayer"]
-        XCTAssertTrue(perPrayer.isHittable)
+        revealAlertRow(perPrayer, in: app, towardTop: true)
         tap(perPrayer)
         for prayer in ["fajr", "dhuhr", "asr", "maghrib", "isha"] {
             XCTAssertEqual(app.switches["prayer.adhan-\(prayer)"].value as? String, "1")
@@ -452,10 +453,23 @@ final class FirstUseTests: XCTestCase {
         changeAlertSwitch(app.switches["prayer.adhan-fajr"], on: false, arabic: arabic)
         XCTAssertEqual(app.switches["prayer.adhan-dhuhr"].value as? String, "1")
         tap(app.navigationBars.buttons.firstMatch)
+        revealAlertRow(masterAdhan, in: app, towardTop: true)
         XCTAssertEqual(masterAdhan.value as? String, "0")
         let scheduled = app.switches["reminders.enabled"]
-        if !scheduled.isHittable { app.swipeDown() }
+        revealAlertRow(scheduled, in: app, towardTop: true)
         XCTAssertEqual(scheduled.value as? String, "0")
+    }
+
+    @MainActor
+    private func revealAlertRow(_ element: XCUIElement, in app: XCUIApplication, towardTop: Bool = false,
+                                file: StaticString = #filePath, line: UInt = #line) {
+        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+        let start = towardTop ? upper : lower
+        let end = towardTop ? lower : upper
+        reveal(element, in: app, scroll: {
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+        }, file: file, line: line)
     }
 
     @MainActor
@@ -538,11 +552,11 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication,
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, scroll: (() -> Void)? = nil,
                         file: StaticString = #filePath, line: UInt = #line) {
         for _ in 0..<6 {
             if element.isHittable { return }
-            app.swipeUp()
+            if let scroll { scroll() } else { app.swipeUp() }
         }
         XCTAssertTrue(element.isHittable, file: file, line: line)
     }
