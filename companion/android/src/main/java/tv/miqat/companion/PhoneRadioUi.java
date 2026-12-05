@@ -64,7 +64,7 @@ final class PhoneRadioUi {
         play = a.views.iconButton(controls, "play", label(PhoneControls.id("radio.play", Widget.BUTTON)), this::toggle);
         stop = a.views.iconButton(controls, "stop", label("radio.stop"), PhoneRadio::stop);
         stop.setTag(PhoneControls.id("radio.stop", Widget.BUTTON));
-        String resumeId = PhoneControls.id(PhoneRadio.RESUME_PREFERENCE, Widget.SWITCH);
+        String resumeId = PhoneControls.id("radio.resume", Widget.SWITCH);
         a.views.toggle(body, a.t("phone_radio_resume_after_adhan"), PhoneRadio.resumeAfterAdhan(a),
                 enabled -> PhoneRadio.setResumeAfterAdhan(a, enabled)).setTag(resumeId);
         popup = a.views.dialog().setView(body).create();

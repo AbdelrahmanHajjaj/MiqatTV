@@ -23,6 +23,50 @@ def adhan_sources():
             str(ROOT / 'platforms/android-tv/src/main/java/com/batoulapps/adhan/data/CalendarUtil.java')]
 
 class JavaChecks(unittest.TestCase):
+    def test_android_build_requires_rendered_settings_rows(self):
+        cases = [
+            ("tv", "platforms/android-tv/src/main/java/tv/miqat/home", "SettingsActivity.java",
+             "device.about|device.about|", ',\n                new Row("device.about")', '\n                }', ''),
+            ("tv", "platforms/android-tv/src/main/java/tv/miqat/home", "PrayerDayActivity.java",
+             "prayer.adhan-isha|prayer.adhan-isha|", 'boolean prayer = PrayerRules.INSTANCE.isPrayer(i)', ';',
+             'boolean prayer = PrayerRules.INSTANCE.isPrayer(i) && i != PrayerDay.ISHA;'),
+            ("tv", "platforms/android-tv/src/main/java/tv/miqat/home", "SettingsActivity.java",
+             "offsets.isha|offsets.isha|", 'for (int i = 0; i < t.prayerNames().length; i++) {', '{',
+             'for (int i = 0; i < t.prayerNames().length - 1; i++) {'),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
+             "device.about|device.about|", 'a.views.navigationRow(support, "book"', '.setTag("phone.section.about");', ''),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
+             "prayer.method|prayer.method|calculation", 'control(data.controls.get(rows.getString(i)))', ';', ';'),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
+             "offsets.isha|call.isha.offset|offsets", 'for (int i = 0; i < PhoneStore.PRAYERS.length; i++) {', '{',
+             'for (int i = 0; i < PhoneStore.PRAYERS.length - 1; i++) {'),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneRadioUi.java",
+             "radio.playback|radio.playback|", 'playback = a.views.toggle(', ';', 'playback = new Switch(a);'),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneRadioUi.java",
+             "radio.resume|radio.resume|", 'a.views.toggle(body, a.t("phone_radio_resume_after_adhan"),',
+             '.setTag(resumeId);', ''),
+        ]
+        with tempfile.TemporaryDirectory() as temp:
+            subprocess.run([shutil.which("javac"), "-d", temp, str(ROOT / "tools/AndroidUiRenderers.java")], check=True)
+            for index, (shell, directory, filename, entry, first, last, replacement) in enumerate(cases):
+                with self.subTest(shell=shell, entry=entry):
+                    source = Path(temp) / str(index)
+                    shutil.copytree(ROOT / directory, source)
+                    command = [shutil.which("java"), "-cp", temp, "AndroidUiRenderers", shell, str(source), entry]
+                    subprocess.run(command, check=True, capture_output=True)
+                    target = source / filename
+                    original = target.read_text(encoding="utf-8")
+                    self.assertEqual(original.count(first), 1)
+                    start = original.index(first)
+                    end = original.index(last, start) + len(last)
+                    changed = original[:start] + replacement + original[end:]
+                    if shell == "phone" and entry.startswith("device.about|"):
+                        self.assertIn('if (a.section.equals("about")) return a.t(data.actionLabel(PhoneControls.id("device.about"', changed)
+                    target.write_text(changed, encoding="utf-8")
+                    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("Missing Android " + shell + " renderer: " + entry.split("|")[0], result.stderr)
+
     def test_phone_schedule_uses_explicit_zone_and_shared_adhan_rules(self):
         runtime = core_runtime()
         with tempfile.TemporaryDirectory() as output:
