@@ -15,7 +15,7 @@ must account for every other ID; this report alone does not prove implementation
 | `display.bar-timeout` | unimplemented | No configurable bar timeout row. |
 | `display.open-clock` | unimplemented | Clock exists as a native screensaver; no standalone Settings action. |
 | `appearance.home` | unimplemented | Back returns Home; no separate appearance Home row. |
-| `device.startup` | unimplemented | Uses Android default Home and accessibility lifecycle; no LG-style once-per-boot switch. |
+| `device.startup` | os-unsupported | Android selects the Home launcher at startup and restricts independent background launches at boot. |
 | `device.startup-show-input` | os-unsupported | Android TV uses the system Home lifecycle and does not embed inputs at startup. |
 | `device.startup-input` | os-unsupported | Android TV does not have an embedded startup input. |
 | `device.exit-input` | os-unsupported | The Android shell is system HOME, not an app over an embedded LG input. |
@@ -65,7 +65,7 @@ must account for every other ID; this report alone does not prove implementation
 | `favourites.move-later` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
 | `favourites.replace` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
 | `favourites.cancel` | unimplemented | App shortcuts use a fixed catalog; favourite editing is not implemented. |
-| `apps.uninstall` | unimplemented | No native app-uninstall action is implemented in this shell. |
+| `apps.uninstall` | os-unsupported | LG reserves app removal for its native app manager. The public Application Manager API supports launch and status. |
 
 ### Choice values
 
