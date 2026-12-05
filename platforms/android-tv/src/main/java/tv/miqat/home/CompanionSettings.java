@@ -35,9 +35,9 @@ final class CompanionSettings implements PairingRoutes.Settings {
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;
             while((n=in.read(b))!=-1)bytes.write(b,0,n);catalog=new JSONObject(new String(bytes.toByteArray(),StandardCharsets.UTF_8));
         }
-        map(strings,"prayer.location","city","prayer.method","method","prayer.asr","madhab","reminders.voice","voice","reminders.fajr-voice","voice_fajr",
+        map(strings,"prayer.location","city","prayer.method","method","prayer.asr","madhab","prayer.zone",Prefs.PRAYER_ZONE,"reminders.voice","voice","reminders.fajr-voice","voice_fajr",
             "radio.station","station","display.language","locale","display.digits","digits","display.clock","clock","display.bar-mode","dock_mode",
-            "display.bar-position","dock_position","appearance.favourites","home_layout","appearance.theme","theme","appearance.background","background",
+            "display.bar-position","dock_position","display.bar-timeout",Prefs.DOCK_TIMEOUT,"appearance.favourites","home_layout","appearance.theme","theme","appearance.background","background",
             "appearance.custom-theme","theme_json","device.redirects","redirects");
         map(numbers,"prayer.hijri","hijri_offset","prayer.facing","facing","reminders.before","remind","reminders.close","call_close","reminders.volume",Prefs.ADHAN_VOLUME,
             "radio.screen-off","radio_dark","display.size","ui_scale","appearance.mihrab-opacity","mihrab_opacity","appearance.lighting","lighting","appearance.cycle","appearance_cycle");
@@ -170,10 +170,12 @@ final class CompanionSettings implements PairingRoutes.Settings {
         SharedPreferences p=Prefs.of(app);
         if(id.equals("prayer.location"))return Prefs.city(app).id;
         if(id.equals("prayer.method"))return Prefs.method(app).name();
+        if(id.equals("prayer.zone"))return Prefs.zoneChoice(app);
         if(id.equals("prayer.asr"))return Prefs.madhab(app)==com.batoulapps.adhan.Madhab.HANAFI?"hanafi":"shafi";
         if(id.equals("display.digits"))return Screen.loadText(app).eastern?"eastern":"western";
         if(id.equals("display.clock"))return Prefs.clock(app);
         if(id.equals("display.bar-position"))return p.getString("dock_position","bottom");
+        if(id.equals("display.bar-timeout"))return String.valueOf(Prefs.dockTimeout(app));
         if(id.equals("display.size"))return String.valueOf(Prefs.uiScale(app));
         if(id.equals("reminders.spoken"))return String.valueOf(Prefs.remindVoice(app));
         if(id.equals("reminders.close"))return String.valueOf(Prefs.callCloseMinutes(app));

@@ -347,7 +347,8 @@ public class SettingsActivity extends Screen {
     private void fitRows() {
         if (rowScroll == null || root.getHeight() == 0) return;
         float factor = Ui.factor(this);
-        float bottom = root.getHeight() * (1 + 1 / factor) / 2 - Ui.px(Tokens.SPACE_2) / factor;
+        float visibleBottom = Math.min(root.getHeight(), root.getHeight() * (1 + 1 / factor) / 2);
+        float bottom = visibleBottom - Ui.px(Tokens.SPACE_2) / factor;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rowScroll.getLayoutParams();
         int height = Math.max(1, (int) Math.floor(bottom - lp.topMargin));
         if (lp.height != height) { lp.height = height; rowScroll.setLayoutParams(lp); }
@@ -483,6 +484,22 @@ public class SettingsActivity extends Screen {
                     String[] segs() { return t.asrSchools(); }
                     int selected() { return Prefs.madhab(c) == Madhab.HANAFI ? 1 : 0; }
                     void select(int i) { Prefs.setMadhab(c, i == 1 ? Madhab.HANAFI : Madhab.SHAFI); }
+                },
+                new Row("prayer.zone") {
+                    String[] keys() { return UiContract.INSTANCE.choices(contract.getId()); }
+                    String label() { return t.timeZone(); }
+                    String zoneLabel(String key) {
+                        if ("system".equals(key)) return t.systemTimeZone();
+                        int minutes = Integer.parseInt(key);
+                        return t.d(String.format(Locale.ROOT, "UTC%s%02d:%02d", minutes < 0 ? "−" : "+", Math.abs(minutes) / 60, Math.abs(minutes) % 60));
+                    }
+                    String value() { return zoneLabel(Prefs.zoneChoice(c)); }
+                    void open() {
+                        String[] zones = keys();
+                        String[] names = Arrays.stream(zones).map(this::zoneLabel).toArray(String[]::new);
+                        int selected = Arrays.asList(zones).indexOf(Prefs.zoneChoice(c));
+                        openChooser(label(), names, selected, i -> { prefs().edit().putString(Prefs.PRAYER_ZONE, zones[i]).apply(); showSaved(); }, null, contract.getId(), zones);
+                    }
                 },
                 new Row("prayer.hijri") {
                     String label() { return t.hijriAdjust(); }
@@ -701,6 +718,13 @@ public class SettingsActivity extends Screen {
                     String[] segs() { return t.dockPositions(); }
                     int selected() { return "top".equals(prefs().getString("dock_position", "bottom")) ? 0 : 1; }
                     void select(int i) { prefs().edit().putString("dock_position", i == 0 ? "top" : "bottom").apply(); }
+                },
+                new Row("display.bar-timeout") {
+                    String[] keys() { return UiContract.INSTANCE.choices(contract.getId()); }
+                    String label() { return t.dockAutoHide(); }
+                    String[] segs() { return digits(t.dockAutoHideChoices()); }
+                    int selected() { return Arrays.asList(keys()).indexOf(String.valueOf(Prefs.dockTimeout(c))); }
+                    void select(int i) { prefs().edit().putString(Prefs.DOCK_TIMEOUT, keys()[i]).apply(); }
                 },
                 new Row("display.open-bar") {
                     String label() { return t.openDock(); }

@@ -8,7 +8,12 @@ import android.util.Log;
 import com.batoulapps.adhan.Coordinates;
 import com.batoulapps.adhan.Madhab;
 
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.TimeZone;
+
 import tv.miqat.core.PrayerRules;
+import tv.miqat.core.UiContract;
 import tv.miqat.core.UiScale;
 
 /**
@@ -17,10 +22,34 @@ import tv.miqat.core.UiScale;
  * Screen#facing()}.
  */
 final class Prefs {
+    static final String DOCK_TIMEOUT = "dock_timeout";
+
+    static int dockTimeout(Context c) {
+        return UiContract.INSTANCE.dockTimeoutSeconds(of(c).getString(DOCK_TIMEOUT, "0"));
+    }
+
     private Prefs() {}
 
     static SharedPreferences of(Context c) {
         return c.getSharedPreferences("miqat", Context.MODE_PRIVATE);
+    }
+
+    static final String PRAYER_ZONE = "prayer_zone";
+
+    static String zoneChoice(Context c) {
+        return PrayerRules.INSTANCE.zoneChoice(of(c).getString(PRAYER_ZONE, "system"));
+    }
+
+    static TimeZone zone(Context c) {
+        TimeZone override = zoneOverride(c);
+        return override == null ? TimeZone.getDefault() : override;
+    }
+
+    static TimeZone zoneOverride(Context c) {
+        String choice = zoneChoice(c);
+        if ("system".equals(choice)) return null;
+        ZoneOffset offset = ZoneOffset.ofTotalSeconds(Integer.parseInt(choice) * 60);
+        return TimeZone.getTimeZone(ZoneId.ofOffset("GMT", offset));
     }
 
     // ---------------------------------------------------------------- location
@@ -366,6 +395,10 @@ final class Prefs {
                 + "|"
                 + cityIndex(c)
                 + "|"
+                + p.getString(PRAYER_ZONE, "system")
+                + "|"
+                + zone(c).getID()
+                + "|"
                 + methodChoice(c)
                 + "|"
                 + madhab(c)
@@ -387,6 +420,8 @@ final class Prefs {
                 + p.getString("dock_mode", "hidden")
                 + "|"
                 + p.getString("dock_position", "bottom")
+                + "|"
+                + p.getString(DOCK_TIMEOUT, "0")
                 + "|"
                 + quickLabels(c)
                 + "|"

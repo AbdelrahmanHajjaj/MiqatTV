@@ -12,6 +12,7 @@ final class TvControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindPrayerLocation(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindPrayerMethod(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindPrayerAsr(Choice control) { return control.segments(); }
+    @Override public AndroidUiBinding bindPrayerZone(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindPrayerHijri(NumberControl control) { return control.stepper(); }
     @Override public AndroidUiBinding bindPrayerFacing(NumberControl control) { return control.compass(); }
     @Override public AndroidUiBinding bindPrayerToday(Action control) { return control.button(); }
@@ -43,6 +44,7 @@ final class TvControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindDisplayQuickLabels(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindDisplayBarMode(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindDisplayBarPosition(Choice control) { return control.segments(); }
+    @Override public AndroidUiBinding bindDisplayBarTimeout(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindDisplayOpenBar(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindAppearanceCountdown(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindAppearancePosition(Choice control) { return control.segments(); }

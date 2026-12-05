@@ -265,6 +265,65 @@ const server = http.createServer((req, res) => {
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
     const smoke = process.argv.includes('--smoke');
+    const radioPlaybackOnly = process.argv.includes('--radio-playback');
+    async function checkRadioPlayback(lang, size, hasInput = true) {
+      const inputSource = hasInput ? await page.locator('#input-video source').getAttribute('src') : null;
+      await page.locator('[data-action=section][data-value=radio]').click();
+      const playback = page.getByRole('switch', {name:lang === 'ar' ? 'الإذاعة' : 'Radio', exact:true});
+      await page.locator('[data-ui="radio.station"]').focus(); await page.keyboard.press('ArrowDown');
+      async function expectPlayback(checked) {
+        assert.equal(await page.locator('.settings-nav [data-value=radio].selected').count(), 1, 'Radio Settings stays open');
+        assert.equal(await playback.getAttribute('aria-checked'), String(checked));
+        assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'radio.playback');
+      }
+      await expectPlayback(false);
+      await fits('[data-ui="radio.playback"]');
+      const radioStatus = page.locator('[data-radio-status]');
+      for (const [surface, outcome] of [
+        ['settings', 'stop'], ['settings', 'error'], ['settings', 'ended'],
+        ['radio', 'error'], ['radio', 'ended']
+      ]) {
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => {
+          const media = JSON.parse(localStorage.getItem('fixture')).media;
+          return media?.kind === 'radio' && media.event === 'playing';
+        });
+        const audio = page.locator('audio[src]');
+        await expectPlayback(true);
+        if (surface === 'radio') {
+          await page.locator('[data-action=settings-back]').click();
+          await page.locator('.home-quick [data-action=radio]').click();
+          assert.equal(await radioStatus.textContent(), lang === 'ar' ? 'جارٍ التشغيل' : 'Playing');
+        }
+        if (outcome === 'stop') {
+          if (capture && hasInput && [80,100,150].includes(size)) await page.screenshot({path:path.join(shots,'browser-radio-playback-' + lang + '-' + size + '.png')});
+          await page.keyboard.press('Enter');
+        } else {
+          await audio.evaluate((el, event) => {
+            if (event === 'error') Object.defineProperty(el, 'error', {value:{code:4}});
+            el.dispatchEvent(new Event(event));
+          }, outcome);
+        }
+        if (hasInput) {
+          await inputRestored();
+          assert.equal(await page.locator('#input-video source').getAttribute('src'), inputSource);
+        } else {
+          await page.waitForTimeout(650);
+          assert.equal(await audio.count(), 0);
+          assert.equal(await page.locator('#input-video source').count(), 0);
+        }
+        if (surface === 'radio') {
+          assert.equal(await radioStatus.isVisible(), true, 'Radio stays open after ' + outcome);
+          assert.equal(await radioStatus.textContent(), lang === 'ar' ? 'متوقفة' : 'Stopped',
+            'Radio shows Stopped after ' + outcome);
+          await page.keyboard.press('Escape');
+          await page.locator('.home-quick [data-action=settings]').click();
+          await page.locator('[data-action=section][data-value=radio]').click();
+          await playback.focus();
+        }
+        await expectPlayback(false);
+      }
+    }
     const formatsOnly = process.argv.includes('--system-formats');
     async function checkSystemFormats(lang, uiScale) {
       const other = lang === 'ar' ? 'en' : 'ar';
@@ -869,6 +928,133 @@ const server = http.createServer((req, res) => {
       });
       await page.waitForFunction(() => document.querySelector('#screen').getAttribute('aria-busy') === 'false');
     }
+    const favouritesOnly = process.argv.includes('--favourites');
+    async function holdFavourite(tile) {
+      await tile.focus();
+      await page.keyboard.down('Enter');
+      try { await page.locator('.favourites-page').waitFor(); }
+      finally { await page.keyboard.up('Enter'); }
+    }
+    async function checkFavourites(lang, uiScale) {
+      const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('fixture')));
+      const current = async () => (await stored()).prefs.favourites;
+      const focused = () => page.locator(':focus').getAttribute('data-action');
+      const tile = id => page.locator('.app-grid button[data-value=' + JSON.stringify(id) + ']');
+      const menu = action => page.locator('.favourites-options [data-ui="favourites.' + action + '"]');
+      const end = lang === 'ar' ? 'ArrowLeft' : 'ArrowRight', start = lang === 'ar' ? 'ArrowRight' : 'ArrowLeft';
+      const layout = page.locator('[data-ui="appearance.favourites"]');
+      const homeTiles = page.locator('.home-apps .app-tile');
+      const onHome = () => homeTiles.evaluateAll(items => items.map(item => item.dataset.value));
+      const visibleRows = () => homeTiles.evaluateAll(items => new Set(items.map(item => item.offsetTop)).size);
+      const initial = await current();
+      await page.locator('.settings-nav [data-value=appearance]').click();
+      assert.deepEqual(JSON.parse(await layout.getAttribute('data-ui-values')), ['two_rows', 'classic']);
+      await layout.focus(); await page.keyboard.press(end);
+      assert.equal((await stored()).prefs.favouriteRows, 'classic');
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'appearance.favourites');
+      await page.locator('[data-action=settings-back]').click();
+      assert.deepEqual(await onHome(), initial.slice(0, 4));
+      assert.equal(await visibleRows(), 1);
+      await homeTiles.first().focus(); await page.keyboard.press(end);
+      assert.equal(await page.locator(':focus').getAttribute('data-value'), initial[1], 'one logical end step in either language');
+      await page.locator('.home-links [data-action=apps]').click();
+      const candidate = await page.locator('.app-grid .app-tile:not(.favourite)').first().getAttribute('data-value');
+      await holdFavourite(tile(initial[1]));
+      assert.equal(await focused(), 'favourites.remove');
+      assert.equal(await menu('remove').textContent(), lang === 'ar' ? 'إزالة من المفضلة' : 'Remove from favourites');
+      assert.equal((await stored()).launchedApp, undefined, 'holding OK does not launch the app');
+      await fits('.favourites-options button');
+      if (capture && [80,100,150].includes(uiScale)) {
+        await page.screenshot({path:path.join(shots,'browser-favourites-' + lang + '-' + uiScale + '.png')});
+      }
+      await menu('remove').focus(); await page.keyboard.press('ArrowUp');
+      assert.equal(await focused(), 'favourites.remove', 'menu focus stops at the first action');
+      await page.keyboard.press('ArrowDown'); await page.keyboard.press(end);
+      assert.equal(await focused(), 'favourites.move-earlier', 'menu focus stays in its column');
+      await page.keyboard.press('Enter');
+      assert.deepEqual(await current(), [initial[1], initial[0], ...initial.slice(2)]);
+      assert.equal(await page.locator(':focus').getAttribute('data-value'), initial[1]);
+      await holdFavourite(tile(initial[1])); await menu('move-later').click();
+      assert.deepEqual(await current(), initial);
+      await holdFavourite(tile(candidate)); await menu('cancel').click();
+      assert.deepEqual(await current(), initial);
+      assert.equal(await page.locator(':focus').getAttribute('data-value'), candidate);
+      await holdFavourite(tile(candidate)); await menu('add').click();
+      assert.deepEqual(await current(), [...initial, candidate]);
+      await holdFavourite(tile(candidate)); await menu('remove').click();
+      assert.deepEqual(await current(), initial);
+      await holdFavourite(tile(candidate)); await menu('replace').click();
+      assert.equal(await focused(), 'favourites-slot');
+      await page.keyboard.press('ArrowDown'); await page.keyboard.press('Escape');
+      assert.equal(await focused(), 'favourites.replace');
+      assert.deepEqual(await current(), initial, 'Back cancels the replacement without saving');
+      await page.keyboard.press('Enter');
+      await fits('.favourites-options [data-action=favourites-slot], .favourites-options [data-ui="favourites.cancel"]');
+      await page.locator('[data-action=favourites-slot]').first().focus();
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await page.locator(':focus').getAttribute('data-value'), '1');
+      await scheduledAlert('card');
+      await hideDuringAlert();
+      assert.equal(await focused(), 'favourites-slot');
+      assert.equal(await page.locator(':focus').getAttribute('data-value'), '1');
+      assert.deepEqual(await current(), initial, 'backgrounding keeps the replacement unsaved');
+      await dismissDuringSave(uiScale === 100 ? 'pointer' : lang === 'ar' ? 'Escape' : 'Enter');
+      const changed = [initial[0], candidate, ...initial.slice(2)];
+      assert.deepEqual(await current(), changed);
+      assert.equal(await page.locator(':focus').getAttribute('data-value'), candidate);
+      await page.keyboard.press('Escape');
+      await page.locator('.home-quick [data-action=settings]').click();
+      await page.locator('.settings-nav [data-value=appearance]').click();
+      await layout.focus(); await page.keyboard.press(start);
+      assert.equal((await stored()).prefs.favouriteRows, 'two_rows');
+      await page.locator('[data-action=settings-back]').click();
+      assert.deepEqual(await onHome(), changed);
+      assert.equal(await visibleRows(), 2);
+      await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
+      await page.locator('[data-action=home]').click();
+      assert.deepEqual(await onHome(), changed, 'saved order and both rows survive reload');
+      await page.locator('.home-links [data-action=apps]').click();
+      await tile(candidate).focus(); await page.keyboard.press('Enter');
+      assert.equal((await stored()).launchedApp, candidate, 'short OK still launches the selected app');
+      if (uiScale === 100) {
+        await page.evaluate(({lang, uiScale}) => localStorage.setItem('fixture',
+          JSON.stringify({prefs: window.Miqat.prefs({lang, uiScale}), input: null})), {lang, uiScale});
+        await page.reload();
+        await page.locator('.home-links [data-action=apps]').click();
+        await holdFavourite(tile(candidate));
+        await menu('replace').focus();
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('ArrowDown');
+        assert.equal(await page.locator(':focus').getAttribute('data-value'), '1');
+        await scheduledAlert('adhan');
+        await page.waitForFunction(() => window.mediaCalls.some(call => call.tag === 'AUDIO' && call.op === 'play'));
+        const volume = await page.evaluate(() => window.volumeCalls.findLast(call => call.action === 'prepare').id);
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(id => window.volumeCalls.some(call => call.action === 'release' && call.id === id), volume);
+        await page.waitForTimeout(600);
+        assert.equal(await page.locator('#screen > .favourites-page').count(), 1, 'audio cleanup leaves the replacement editor open without a current input');
+        assert.equal(await focused(), 'favourites-slot');
+        assert.equal(await page.locator(':focus').getAttribute('data-value'), '1');
+        assert.deepEqual(await current(), initial);
+        assert.equal(await page.locator('#input-video source').count(), 0);
+        await finishAdhanAfterBanner();
+        assert.equal(await page.locator('#screen > .favourites-page').count(), 1, 'Adhan ending after the banner timeout keeps the replacement editor open');
+        assert.equal(await focused(), 'favourites-slot');
+        assert.equal(await page.locator(':focus').getAttribute('data-value'), '1');
+        assert.deepEqual(await current(), initial);
+        assert.equal(await page.locator('#input-video source').count(), 0);
+        if (lang === 'en') {
+          await finishAdhanAfterBanner(async () => {
+            await page.keyboard.press('Escape');
+            await page.keyboard.press('Escape');
+            await page.locator('#screen [data-action=apps-back]').click();
+            await page.keyboard.press('Escape');
+          });
+          assert.equal(await page.locator('#screen [data-action=refresh]').count(), 1,
+            'Back from Home opens the input picker even after a banner restored the editor');
+        }
+      }
+    }
     const bearingOnly = process.argv.includes('--room-bearing');
     const bearingScales = [80, 100, 110, 150];
     async function checkRoomBearing(lang, uiScale) {
@@ -1065,13 +1251,16 @@ const server = http.createServer((req, res) => {
         assert.equal(await opener.evaluate(el => el === document.activeElement), true);
       }
     }
-    const scales = bearingOnly ? bearingScales : formatsOnly || appearanceControlsOnly || aboutUpdatesOnly || focusMotionOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
+    const scales = bearingOnly ? bearingScales : favouritesOnly || radioPlaybackOnly || formatsOnly || appearanceControlsOnly || aboutUpdatesOnly || focusMotionOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
     for (const lang of ['ar', 'en']) for (const uiScale of scales) {
       const prefs = {lang, uiScale};
       if (appearanceControlsOnly || uiScale === 100) prefs.background = lang === 'ar' ? 'theme' : 'halo';
       await page.evaluate(prefs => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs(prefs),input:'HDMI_1'})), prefs);
       await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
       await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
+      if (favouritesOnly) { await checkFavourites(lang, uiScale); continue; }
+      if (smoke || radioPlaybackOnly) await checkRadioPlayback(lang, uiScale);
+      if (radioPlaybackOnly) continue;
       if (bearingOnly) {
         await checkRoomBearing(lang, uiScale);
         if (uiScale === 100) await checkPairedRoomConflict(lang);
@@ -1199,8 +1388,28 @@ const server = http.createServer((req, res) => {
       }
       if (!aboutUpdatesOnly && bearingScales.includes(uiScale)) await checkRoomBearing(lang, uiScale);
     }
+    for (const lang of radioPlaybackOnly ? ['ar', 'en'] : []) {
+      await page.evaluate(lang => {
+        sessionStorage.removeItem('exercise-input');
+        localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs({lang,uiScale:100}),input:null}));
+      }, lang);
+      await page.reload();
+      await page.locator('.home-quick [data-action=settings]').click();
+      await checkRadioPlayback(lang, 100, false);
+    }
+    if (radioPlaybackOnly) await page.evaluate(() => sessionStorage.setItem('exercise-input', 'true'));
     await page.evaluate(original => original===null ? localStorage.removeItem('fixture') : localStorage.setItem('fixture', original), beforeSpacing);
     await page.reload(); await inputRestored();
+    if (favouritesOnly) {
+      assert.deepEqual(errors, []);
+      console.log('PASS: Arabic and English favourites at 80%, 100% and 150%, including overlapping alerts and late Adhan end without a current input.');
+      return;
+    }
+    if (radioPlaybackOnly) {
+      assert.deepEqual(errors, []);
+      console.log('PASS: Arabic and English LG Radio playback preserves Settings focus, updates Radio status on error and end, and restores input at 80%, 100% and 150%.');
+      return;
+    }
     if (bearingOnly) {
       assert.deepEqual(errors, []);
       console.log('PASS: Arabic and English room direction at 80%, 100%, 110% and 150%, including overlapping alerts and late Adhan end without a current input.');
@@ -1654,6 +1863,21 @@ const server = http.createServer((req, res) => {
       seen.add(await quietInput.getAttribute('data-ui'));
       await page.keyboard.press('Escape');
       await inputRestored();
+      await page.locator('[data-action=section][data-value=device]').click();
+      await page.locator('[data-ui="device.apps"]').click();
+      for (const tile of [page.locator('.app-grid .favourite').nth(1), page.locator('.app-grid .app-tile:not(.favourite)').first()]) {
+        await holdFavourite(tile);
+        const bindings = await page.locator('.favourites-options button').evaluateAll(items =>
+          items.map(item => ({id: item.dataset.ui, kind: item.dataset.uiKind})));
+        assert.equal(new Set(bindings.map(binding => binding.id)).size, bindings.length);
+        for (const binding of bindings) {
+          assert.equal(binding.kind, 'action');
+          seen.add(binding.id);
+        }
+        await page.keyboard.press('Escape');
+      }
+      await page.keyboard.press('Escape');
+      await page.locator('.home-quick [data-action=settings]').click();
       await page.evaluate(({bound, gaps}) => window['tv.miqat:core'].tv.miqat.core.UiContract.validateCoverage(bound, gaps),
         {bound: [...seen], gaps: uiGaps.map(gap => gap.id)});
       await page.evaluate(({offered, gaps}) => {
@@ -2523,6 +2747,9 @@ const server = http.createServer((req, res) => {
       await page.locator('.home-quick [data-action=inputs]').click();
       await page.locator('[data-action=refresh]:focus').waitFor(); await fits('.picker button'); await page.keyboard.press('Escape');
       await page.locator('.home-quick [data-action=radio]').click(); await fits('.page button'); await page.keyboard.press('Escape');
+      await page.locator('[data-action=settings]').click();
+      await checkRadioPlayback(lang, size);
+      await page.locator('[data-action=settings-back]').click();
       for (const position of ['top','bottom']) {
         if (!(await page.locator('[data-action=settings]').count())) { await page.keyboard.press('Enter'); }
         await page.locator('[data-action=settings]').click(); await page.locator('[data-action=section][data-value=display]').click();

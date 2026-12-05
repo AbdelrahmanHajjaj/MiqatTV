@@ -1,15 +1,5 @@
 [
   {
-    "id": "prayer.zone",
-    "state": "unimplemented",
-    "reason": "Uses the TV time zone; no app-local override editor."
-  },
-  {
-    "id": "display.bar-timeout",
-    "state": "unimplemented",
-    "reason": "No configurable bar timeout row."
-  },
-  {
     "id": "display.open-clock",
     "state": "unimplemented",
     "reason": "Clock exists as a native screensaver; no standalone Settings action."

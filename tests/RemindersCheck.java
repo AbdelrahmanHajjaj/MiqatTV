@@ -13,6 +13,21 @@ public final class RemindersCheck {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
         PrefsCheck.Memory saved = new PrefsCheck.Memory();
         Context c = PrefsCheck.context(saved);
+        systemMidnightIsha(c, saved);
+        Date[] civil = PrayerDay.civilTimes(new com.batoulapps.adhan.data.DateComponents(2026, 11, 12), Prefs.where(c),
+            Prefs.method(c), Prefs.madhab(c), new int[6]);
+        for (String zone : new String[] {"840", "-720", "345"}) {
+            saved.values.put(Prefs.PRAYER_ZONE, zone);
+            for (int prayer : new int[] {PrayerDay.FAJR, PrayerDay.MAGHRIB, PrayerDay.ISHA}) {
+                Date before = new Date(civil[prayer].getTime() - 60000);
+                PrayerDay upcoming = new PrayerDay(c, before);
+                check(upcoming.nextIndex == prayer && upcoming.nextTime.equals(civil[prayer]) && Reminders.dueReminder(c, upcoming, before),
+                    "The reminder survives a selected-zone date rollover at " + zone);
+                check(Reminders.dueCall(c, new PrayerDay(c, civil[prayer]), civil[prayer]) == prayer,
+                    "The scheduled prayer survives a selected-zone date rollover at " + zone);
+            }
+        }
+        saved.values.remove(Prefs.PRAYER_ZONE);
         PrayerDay day = new PrayerDay(Date.from(Instant.parse("2026-11-10T00:00:00Z")),
             new Coordinates(30.0444, 31.2357), PrayerMethod.EGYPTIAN, Madhab.SHAFI, 0, new int[6]);
         check(Prefs.adhan(c) && Prefs.announce(c) && Prefs.remindVoice(c), "Native audio defaults remain enabled");
@@ -50,6 +65,38 @@ public final class RemindersCheck {
         }
         for (long[] sample : new long[][] {{-1,0}, {0,0}, {1,1}, {60000,1}, {60001,2}, {120000,2}}) {
             check(Reminders.minutesLeft(day, new Date(day.nextTime.getTime() - sample[0])) == sample[1], "Ceiling minutes");
+        }
+    }
+
+    private static void systemMidnightIsha(Context c, PrefsCheck.Memory saved) {
+        TimeZone original = TimeZone.getDefault();
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/London"));
+        saved.values.put("city", "london");
+        saved.values.put("method", "EGYPTIAN");
+        try {
+            Date isha = Date.from(Instant.parse("2026-05-19T23:00:00Z"));
+            Date before = new Date(isha.getTime() - 60_000);
+            PrayerDay upcoming = new PrayerDay(c, before);
+            check(upcoming.nextIndex == PrayerDay.ISHA && upcoming.nextTime.equals(isha) && Reminders.dueReminder(c, upcoming, before),
+                "System-zone Isha is the next prayer before local midnight");
+            Date late = new Date(isha.getTime() + 15_000);
+            PrayerDay savedSettings = new PrayerDay(c, late);
+            PrayerDay oldConstructor = new PrayerDay(late, Prefs.where(c), Prefs.method(c), Prefs.madhab(c), 0, new int[6]);
+            check(savedSettings.times[PrayerDay.ISHA].equals(isha) && savedSettings.nowIndex == PrayerDay.ISHA
+                && savedSettings.nextIndex == PrayerDay.FAJR && Reminders.dueCall(c, savedSettings, late) == PrayerDay.ISHA,
+                "System-zone Isha remains due after local midnight");
+            check(oldConstructor.zone.equals(savedSettings.zone) && oldConstructor.nextTime.equals(savedSettings.nextTime)
+                && Reminders.dueCall(c, oldConstructor, late) == PrayerDay.ISHA,
+                "Explicit city and method use the same system-zone rollover");
+            saved.values.put("adhan", false);
+            check(Reminders.dueAnnounce(c, savedSettings, late) == PrayerDay.ISHA, "System-zone Isha announcement survives midnight");
+            Date expired = new Date(isha.getTime() + Reminders.CALL_WINDOW_MS);
+            check(Reminders.dueAnnounce(c, new PrayerDay(c, expired), expired) == -1, "Midnight does not extend the delivery window");
+        } finally {
+            saved.values.remove("adhan");
+            saved.values.remove("method");
+            saved.values.remove("city");
+            TimeZone.setDefault(original);
         }
     }
 }
