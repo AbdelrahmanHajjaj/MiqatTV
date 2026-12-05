@@ -150,6 +150,8 @@
         <activity
             android:name=".AdhanPreviewActivity"
             android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="tv.miqat.home.adhanpreview"
             android:theme="@style/Theme.Miqat.Call"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode|locale|layoutDirection" />
 

@@ -1441,7 +1441,7 @@ public class SettingsActivity extends Screen {
         Date at = today.times[prayer];
         LinearLayout card = reminderCard(prayer, at, Reminders.previewStart(this, at), today.friday);
         card.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        testCard = new android.app.AlertDialog.Builder(Ui.dialogContext(this)).setView(card).setPositiveButton(t.apOk(), null).create();
+        testCard = new android.app.AlertDialog.Builder(Ui.dialogContext(this)).setView(Ui.sizedPanel(card)).setPositiveButton(t.apOk(), null).create();
         testCard.setOnDismissListener(dialog -> testCard = null);
         testCard.show();
     }
