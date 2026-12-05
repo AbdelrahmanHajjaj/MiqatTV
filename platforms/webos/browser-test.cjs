@@ -98,7 +98,7 @@ const server = http.createServer((req, res) => {
           if (method === 'launchApp') state.launchedApp = p.id;
           localStorage.setItem('fixture', JSON.stringify(state));
           const reply = {returnValue: true, state, prefs: state.prefs, enabled: state.startup && state.startup.enabled,
-            current: window.Miqat.input(state.input || 'HDMI_1'),
+            current: state.input === null ? null : window.Miqat.input(state.input || 'HDMI_1'),
             inputs: (state.inputInventory || (sessionStorage.getItem('full-input-inventory')
               ? ['HDMI_1', 'HDMI_2', 'HDMI_3', 'HDMI_4', 'DTV', 'ATV', 'AV_1', 'AV_2', 'COMP_1']
               : [...new Set(['HDMI_1', 'HDMI_2', 'HDMI_3', 'DTV', state.input || 'HDMI_1'])])).map(window.Miqat.input)};
@@ -213,8 +213,8 @@ const server = http.createServer((req, res) => {
     const smoke = process.argv.includes('--smoke');
     const radioPlaybackOnly = process.argv.includes('--radio-playback');
     const scales = radioPlaybackOnly ? [80,100,150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
-    async function checkRadioPlayback(lang, size) {
-      const inputSource = await page.locator('#input-video source').getAttribute('src');
+    async function checkRadioPlayback(lang, size, hasInput = true) {
+      const inputSource = hasInput ? await page.locator('#input-video source').getAttribute('src') : null;
       await page.locator('[data-action=section][data-value=radio]').click();
       const playback = page.getByRole('switch', {name:lang === 'ar' ? 'الإذاعة' : 'Radio', exact:true});
       await page.locator('[data-ui="radio.station"]').focus(); await page.keyboard.press('ArrowDown');
@@ -234,7 +234,7 @@ const server = http.createServer((req, res) => {
         const audio = page.locator('audio[src]');
         await expectPlayback(true);
         if (outcome === 'stop') {
-          if (capture && [80,100,150].includes(size)) await page.screenshot({path:path.join(shots,'browser-radio-playback-' + lang + '-' + size + '.png')});
+          if (capture && hasInput && [80,100,150].includes(size)) await page.screenshot({path:path.join(shots,'browser-radio-playback-' + lang + '-' + size + '.png')});
           await page.keyboard.press('Enter');
         } else {
           await audio.evaluate((el, event) => {
@@ -242,8 +242,14 @@ const server = http.createServer((req, res) => {
             el.dispatchEvent(new Event(event));
           }, outcome);
         }
-        await inputRestored();
-        assert.equal(await page.locator('#input-video source').getAttribute('src'), inputSource);
+        if (hasInput) {
+          await inputRestored();
+          assert.equal(await page.locator('#input-video source').getAttribute('src'), inputSource);
+        } else {
+          await page.waitForTimeout(650);
+          assert.equal(await audio.count(), 0);
+          assert.equal(await page.locator('#input-video source').count(), 0);
+        }
         await expectPlayback(false);
       }
     }
@@ -349,6 +355,16 @@ const server = http.createServer((req, res) => {
         return preview.left>=rows.left-1 && preview.right<=rows.right+1;
       }), 'appearance preview stays within the content column');
     }
+    for (const lang of radioPlaybackOnly ? ['ar', 'en'] : []) {
+      await page.evaluate(lang => {
+        sessionStorage.removeItem('exercise-input');
+        localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs({lang,uiScale:100}),input:null}));
+      }, lang);
+      await page.reload();
+      await page.locator('.home-quick [data-action=settings]').click();
+      await checkRadioPlayback(lang, 100, false);
+    }
+    if (radioPlaybackOnly) await page.evaluate(() => sessionStorage.setItem('exercise-input', 'true'));
     await page.evaluate(original => original===null ? localStorage.removeItem('fixture') : localStorage.setItem('fixture', original), beforeSpacing);
     await page.reload(); await inputRestored();
     if (radioPlaybackOnly) {

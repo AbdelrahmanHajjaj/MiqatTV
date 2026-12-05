@@ -1084,7 +1084,7 @@
       mediaTimer = setTimeout(function () {
         if (restoreSerial !== audioSerial || media) { return; }
         if (radioBeforeCall && prefs.radioResume) { radioBeforeCall = false; startRadio(keepView); }
-        else { radioBeforeCall = false; if (input || !keepCurrentView) { play(input); } }
+        else { radioBeforeCall = false; if (input || !(keepView || keepCurrentView)) { play(input); } }
       }, 450);
     });
   }
