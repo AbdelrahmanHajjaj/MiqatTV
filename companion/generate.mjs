@@ -175,6 +175,10 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
       if (platform === 'lg' && c.id === 'appearance.background') def = read('shared/design/appearance.json').defaultBackground;
       if (platform === 'lg' && c.id === 'display.language') def = 'ar';
       if (platform === 'android' && c.id === 'reminders.volume') def = String(c.bounds[1]);
+      if (platform === 'android' && c.id === 'display.bar-timeout') {
+        options = options.map((option, i) => ({...option, ...indexed('dockAutoHideChoices', i)}));
+        def = '0';
+      }
       const save = c.id === 'appearance.theme' || c.id === 'appearance.background' ? 'immediate' : c.save;
       return {...c, save, options, default:def ?? (c.kind==='toggle' ? String(trueIds.includes(c.id)) : c.kind==='number' ? '0' : options[0]?.value || ''),
         available:!unsupported.has(c.id) && !localAppearance(c.id) && !onDevice && !localPlayback,

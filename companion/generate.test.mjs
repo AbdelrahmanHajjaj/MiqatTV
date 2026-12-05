@@ -85,6 +85,12 @@ test('profiles preserve real differences without treating missing shortcuts as m
   for (const profile of [data,generate(['android'],{wireOnly:true})]) {
     assert.deepEqual(profile.profiles.android.find(c=>c.id==='prayer.method').options.map(o=>o.value),methods);
   }
+  const timeout = item('android','display.bar-timeout');
+  assert.equal(timeout.available,true);
+  assert.equal(timeout.default,'0');
+  assert.deepEqual(timeout.options.map(option=>option.value),['0','10','20','30']);
+  assert.equal(timeout.options[0].en,'Manual');
+  assert.equal(item('lg','display.bar-timeout').default,'20');
   assert.equal(item('android','reminders.volume').available,true);
   assert.equal(item('android','reminders.volume').default,'100');
   assert.equal(item('lg','reminders.volume').available,true);
