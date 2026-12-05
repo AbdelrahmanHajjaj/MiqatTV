@@ -119,7 +119,6 @@ must account for every other ID; this report alone does not prove implementation
 | `device.exit-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
 | `adhan.quiet-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
 | `device.remote` | os-unsupported | The actions configure the television remote key mappings. |
-| `device.health` | unimplemented | The phone does not run the TV accessibility or LG service. Phone alert status and permissions have their own controls. |
 | `device.repair` | os-unsupported | The recovery switch operates the TV launcher accessibility service. |
 | `device.startup` | os-unsupported | The switch controls launcher startup after the television boots. |
 | `tests.prayer` | unimplemented | Phone tests use the configured phone alert. They offer no independent test-prayer picker. |
