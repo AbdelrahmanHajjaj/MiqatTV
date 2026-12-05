@@ -82,10 +82,10 @@ struct PhoneChoiceBinding {
 
 struct PhoneToggleBinding {
     let definition: PhoneUiDefinition
-    let value: WritableKeyPath<PhonePreferences, Bool>
+    var label: String? = nil
 
-    func toggle(_ preferences: Binding<PhonePreferences>, value isOn: Binding<Bool>? = nil) -> some View {
-        Toggle(definition.title(preferences.wrappedValue), isOn: isOn ?? preferences[dynamicMember: value])
+    func toggle(_ preferences: PhonePreferences, value isOn: Binding<Bool>) -> some View {
+        Toggle(preferences.text(label ?? definition.label), isOn: isOn)
             .accessibilityIdentifier(definition.id)
     }
 }
@@ -124,7 +124,7 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindPrayerHijri() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.prayerHijri) }
     static func bindPrayerToday() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.prayerToday) }
     static func bindRemindersEnabled() -> PhoneToggleBinding {
-        PhoneToggleBinding(definition: SharedPhoneUiDefinition.remindersEnabled, value: \.alertsEnabled)
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.remindersEnabled)
     }
 
     static func bindPrayerOffsets() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.prayerOffsets) }
@@ -135,8 +135,12 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindRemindersFajrVoice() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.remindersFajrVoice) }
     static func bindRemindersVolume() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.remindersVolume) }
     static func bindRadioStation() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.radioStation) }
+    static func bindRadioPlayback() -> PhoneToggleBinding { PhoneToggleBinding(definition: SharedPhoneUiDefinition.radioPlayback) }
     static func bindRadioPlay() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.radioPlay) }
     static func bindRadioStop() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.radioStop) }
+    static func bindRadioResume() -> PhoneToggleBinding {
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.radioResume, label: "phone_radio_resume_after_adhan")
+    }
     static func bindDisplayLanguage() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.displayLanguage) }
     static func bindDisplayDigits() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.displayDigits) }
     static func bindDisplayClock() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.displayClock) }
@@ -150,7 +154,7 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindAppearanceBackground() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearanceBackground) }
     static func bindAppearanceApply() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.appearanceApply) }
     static func bindAppearanceReduceMotion() -> PhoneToggleBinding {
-        PhoneToggleBinding(definition: SharedPhoneUiDefinition.appearanceReduceMotion, value: \.reduceMotion)
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.appearanceReduceMotion)
     }
 
     static func bindDeviceAbout() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.deviceAbout) }

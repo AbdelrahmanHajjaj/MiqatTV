@@ -3,6 +3,7 @@ import Combine
 import Foundation
 import MediaPlayer
 import MiqatKit
+import OSLog
 
 @MainActor
 final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
@@ -14,23 +15,28 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private var cutoff: TimeInterval = 0
     private var artwork: MPMediaItemArtwork?
     private var stopTask: Task<Void, Never>?
-    var onPlayback: (() -> Void)?
+    private var interruptedRadio = false
+    private static let logger = Logger(subsystem: "tv.miqat.ios", category: "adhan")
+    var onPlayback: ((Bool) -> Void)?
+    var onPlaybackEnded: (() -> Void)?
 
     func play(url: URL, name: String, selection: AdhanSelection, prayer: Int? = nil,
               mediaTitle: String? = nil, artwork: MPMediaItemArtwork? = nil) -> Bool {
         guard selection.level > 0, self.prayer == nil || prayer != nil else { return false }
-        stop()
+        stop(notifyRadio: false)
         do {
             let next = try AVAudioPlayer(contentsOf: url)
-            guard next.duration >= 0.001, next.duration <= 600 else { return false }
-            onPlayback?()
+            guard next.duration >= 0.001, next.duration <= 600 else { finishRadioInterruption(); return false }
+            interruptedRadio = true
+            onPlayback?(prayer != nil)
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback)
             try session.setActive(true)
             next.delegate = self
-            next.volume = Float(selection.level) / 100
+            next.volume = QuranRadio.fixtureEnabled ? 0 : Float(selection.level) / 100
             cutoff = Double(PhonePrayerRules.shared.cutoffMillis(recordingMillis: Int32(next.duration * 1000),
                 percent: Int32(selection.length), legacySeconds: 0)) / 1000
+            if QuranRadio.fixtureEnabled { cutoff = min(cutoff, 8) }
             player = next
             guard next.play() else { stop(); return false }
             self.name = name
@@ -51,7 +57,11 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
             }
             armCutoff()
             return true
-        } catch { stop(); return false }
+        } catch {
+            Self.logger.error("Adhan playback failed: \(error.localizedDescription, privacy: .private)")
+            stop()
+            return false
+        }
     }
 
     var progress: Double {
@@ -83,7 +93,13 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func stop(previewOnly: Bool = false) {
-        guard let player, !previewOnly || prayer == nil else { return }
+        guard !previewOnly || prayer == nil else { return }
+        stop(notifyRadio: true)
+    }
+
+    private func stop(notifyRadio: Bool) {
+        defer { if notifyRadio { finishRadioInterruption() } }
+        guard let player else { return }
         stopTask?.cancel()
         stopTask = nil
         player.stop()
@@ -94,7 +110,14 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
         name = nil
         prayer = nil
         paused = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        do { try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        catch { Self.logger.error("Adhan audio session deactivation failed: \(error.localizedDescription, privacy: .private)") }
+    }
+
+    private func finishRadioInterruption() {
+        guard interruptedRadio else { return }
+        interruptedRadio = false
+        onPlaybackEnded?()
     }
 
     private func publishPlayback() {

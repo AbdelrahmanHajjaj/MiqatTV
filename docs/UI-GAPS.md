@@ -95,8 +95,6 @@ must account for every other ID; this report alone does not prove implementation
 | `prayer.adhan-maghrib` | unimplemented | The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch. |
 | `prayer.adhan-isha` | unimplemented | The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch. |
 | `reminders.close` | unimplemented | The phone Adhan screen closes with playback or on user action. It has no TV return-to-input timer. |
-| `radio.playback` | unimplemented | Phone radio has separate Play, Pause and Stop session actions. |
-| `radio.resume` | unimplemented | Phone radio waits for Play after Adhan. |
 | `radio.screen-off` | os-unsupported | Phone radio can continue after the user locks the handset. Miqat cannot switch off its panel. |
 | `display.hide-system-apps` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |
 | `display.quick-labels` | unimplemented | This control applies to installed apps or favourite tiles in a TV launcher. The standalone phone app has no launcher grid. |

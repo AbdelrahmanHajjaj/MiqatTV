@@ -8,7 +8,9 @@
     {"en": "Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.",
      "ar": "يعرض تلفاز أندرويد «سجل التغييرات» و«شكر وتقدير» في نافذة منبثقة بسمة ميقات يمرّرها جهاز التحكم وتتبع حجم الواجهة، ومنها سجل التغييرات بعد التحديث."},
     {"en": "iPhone About adds Changelog and Credits pages.",
-     "ar": "تضيف صفحة «عن ميقات» على الآيفون صفحتي «سجل التغييرات» و«شكر وتقدير»."}
+     "ar": "تضيف صفحة «عن ميقات» على الآيفون صفحتي «سجل التغييرات» و«شكر وتقدير»."},
+    {"en": "On Android and iPhone, the Quran Radio switch starts or stops the selected station. Turn on Resume after Adhan to continue listening after Miqat’s Adhan.",
+     "ar": "في أندرويد وآيفون، يشغّل مفتاح «إذاعة القرآن» المحطة المختارة أو يوقفها. فعّل «الاستئناف بعد الأذان» لمتابعة الاستماع بعد أذان ميقات."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},

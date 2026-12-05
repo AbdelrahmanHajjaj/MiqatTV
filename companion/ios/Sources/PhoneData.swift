@@ -126,6 +126,7 @@ struct PhonePreferences: Codable, Equatable {
     var fastingAlerts = FastingAlerts()
     var adhan = AdhanPreferences()
     var radioStation = "cairo"
+    private var savedRadioResume: Bool?
     var automaticLocation = false
     var travelRefresh = false
 
@@ -138,6 +139,10 @@ struct PhonePreferences: Codable, Equatable {
     var city: City { PhoneData.cities.first { $0.id == cityID } ?? PhoneData.defaultCity }
     var coordinates: Coordinates { custom ?? Coordinates(latitude: city.lat, longitude: city.lng) }
     var zone: TimeZone { TimeZone(identifier: zoneID) ?? .autoupdatingCurrent }
+    var radioResume: Bool {
+        get { savedRadioResume ?? PhoneRadioResume.companion.defaultEnabled }
+        set { savedRadioResume = newValue }
+    }
     var arabic: Bool {
         language == "ar" || (language == "system" && Locale.preferredLanguages.first?.hasPrefix("ar") == true)
     }

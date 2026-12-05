@@ -9,7 +9,7 @@ struct AlertSettings: View {
     var body: some View {
         Form {
             Section {
-                PhoneUi.bindRemindersEnabled().toggle($preferences)
+                PhoneUi.bindRemindersEnabled().toggle(preferences, value: $preferences.alertsEnabled)
                 if notifications.permissionMissing {
                     AlertPermissionRepair(preferences: preferences)
                 }

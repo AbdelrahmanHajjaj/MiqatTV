@@ -16,8 +16,7 @@ final class FirstUseTests: XCTestCase {
         let continueSetup = app.buttons["Continue"]
         XCTAssertTrue(continueSetup.isEnabled)
 
-        let alerts = app.switches["Prayer alerts"]
-        reveal(alerts, in: app)
+        let alerts = scheduledAlerts(in: app)
         XCTAssertEqual(alerts.value as? String, "1")
         alerts.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         let alertsOff = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: alerts)
@@ -53,7 +52,7 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     func testDeferLocationInArabic() {
-        let app = launch(language: "ar", region: "EG")
+        let app = launch(language: "ar", region: "EG", radioFixture: true)
         XCTAssertTrue(app.staticTexts["مرحبًا بك في ميقات"].waitForExistence(timeout: 10))
         tap(app.buttons["ابدأ الآن"])
         let deferLocation = app.buttons["الإعداد لاحقاً"]
@@ -82,8 +81,7 @@ final class FirstUseTests: XCTestCase {
 
         tap(settings)
         tap(app.buttons["تنبيهات الصلاة"])
-        let alerts = app.switches["تنبيهات الصلاة"]
-        XCTAssertTrue(alerts.waitForExistence(timeout: 10))
+        let alerts = scheduledAlerts(in: app, arabic: true)
         XCTAssertEqual(alerts.value as? String, "0")
 
         tap(prayer)
@@ -111,6 +109,9 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(latitude.waitForExistence(timeout: 10))
         XCTAssertEqual(latitude.value as? String, "30.0501")
         XCTAssertEqual(longitude.value as? String, "31.2401")
+
+        tap(prayer)
+        checkRadioControls(app, arabic: true)
     }
 
     @MainActor
@@ -197,8 +198,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(savedZone.waitForExistence(timeout: 10))
         XCTAssertEqual(savedZone.value as? String, "Africa/Cairo")
         tap(app.buttons["miqat.location.confirm"])
-        let alerts = app.switches["Prayer alerts"]
-        reveal(alerts, in: app)
+        let alerts = scheduledAlerts(in: app)
         alerts.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         let alertsOff = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: alerts)
         XCTAssertEqual(XCTWaiter.wait(for: [alertsOff], timeout: 5), .completed)
@@ -376,7 +376,7 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     private func checkNotificationChoice(allow: Bool) {
-        let app = launch()
+        let app = launch(radioFixture: allow)
         tap(app.buttons["Get started"])
         tap(app.buttons["miqat.location.confirm"])
         tap(app.buttons["Continue"])
@@ -407,6 +407,101 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(page.waitForExistence(timeout: 10))
         tap(page.buttons.firstMatch)
         XCTAssertTrue(app.navigationBars["Prayer alerts"].waitForExistence(timeout: 10))
+        if allow {
+            tap(app.tabBars.buttons["Prayer"])
+            checkRadioControls(app, arabic: false)
+            checkRadioAfterAdhan(app)
+        }
+    }
+
+    @MainActor
+    private func checkRadioControls(_ app: XCUIApplication, arabic: Bool) {
+        let open = app.buttons["phone.radio.open"]
+        let playback = app.switches["radio.playback"]
+        let resume = app.switches["radio.resume"]
+        let stop = app.buttons["radio.stop"]
+        let status = app.staticTexts["radio.status"]
+        tap(open)
+        XCTAssertTrue(playback.waitForExistence(timeout: 10))
+        XCTAssertEqual(playback.value as? String, "0")
+        XCTAssertEqual(resume.value as? String, "0")
+        XCTAssertEqual(resume.label, arabic ? "الاستئناف بعد الأذان" : "Resume after Adhan")
+        XCTAssertFalse(status.exists)
+        setRadioSwitch(playback, enabled: true, arabic: arabic)
+        waitForRadioStatus(status, arabic ? "على الهواء" : "On air")
+        tap(app.buttons["radio.pause"])
+        XCTAssertEqual(playback.value as? String, "0")
+        XCTAssertTrue(stop.exists)
+        tap(app.buttons["radio.play"])
+        waitForRadioStatus(status, arabic ? "على الهواء" : "On air")
+        setRadioSwitch(playback, enabled: false, arabic: arabic)
+        XCTAssertFalse(status.exists)
+        XCTAssertFalse(stop.exists)
+        setRadioSwitch(resume, enabled: true, arabic: arabic)
+        tap(app.buttons["radio.play"])
+        waitForRadioStatus(status, arabic ? "على الهواء" : "On air")
+        app.terminate()
+        app.launch()
+        tap(open)
+        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        XCTAssertEqual(resume.value as? String, "1")
+        XCTAssertEqual(playback.value as? String, "0")
+        XCTAssertFalse(status.exists)
+        setRadioSwitch(resume, enabled: false, arabic: arabic)
+    }
+
+    @MainActor
+    private func checkRadioAfterAdhan(_ app: XCUIApplication) {
+        let playback = app.switches["radio.playback"]
+        let resume = app.switches["radio.resume"]
+        let play = app.buttons["radio.play"]
+        let status = app.staticTexts["radio.status"]
+        for enabled in [false, true] {
+            if enabled { setRadioSwitch(resume, enabled: true, arabic: false) }
+            tap(play)
+            waitForRadioStatus(status, "On air")
+            startTestAdhanWithRadioOpen(app)
+            waitForRadioStatus(status, "Paused for Adhan")
+            waitForRadioStatus(status, enabled ? "On air" : "Paused")
+            XCTAssertEqual(playback.value as? String, enabled ? "1" : "0")
+        }
+        tap(app.buttons["radio.stop"])
+        XCTAssertFalse(status.exists)
+
+        tap(play)
+        waitForRadioStatus(status, "On air")
+        startTestAdhanWithRadioOpen(app)
+        waitForRadioStatus(status, "Paused for Adhan")
+        setRadioSwitch(playback, enabled: false, arabic: false)
+        let adhanFinished = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: play)
+        XCTAssertEqual(XCTWaiter.wait(for: [adhanFinished], timeout: 15), .completed)
+        XCTAssertFalse(status.exists)
+    }
+
+    @MainActor
+    private func startTestAdhanWithRadioOpen(_ app: XCUIApplication) {
+        tap(app.navigationBars.buttons["Done"])
+        tap(app.tabBars.buttons["Settings"])
+        if !app.navigationBars["Prayer alerts"].exists { tap(app.buttons["Prayer alerts"]) }
+        let testAdhan = app.buttons["Test Adhan"]
+        reveal(testAdhan, in: app)
+        tap(testAdhan)
+        tap(app.tabBars.buttons["Prayer"])
+        tap(app.buttons["phone.radio.open"])
+    }
+
+    @MainActor
+    private func waitForRadioStatus(_ status: XCUIElement, _ label: String) {
+        let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: status)
+        XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 15), .completed)
+    }
+
+    @MainActor
+    private func setRadioSwitch(_ control: XCUIElement, enabled: Bool, arabic: Bool) {
+        control.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+        let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", enabled ? "1" : "0"),
+                                                 object: control)
+        XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 5), .completed)
     }
 
     @MainActor
@@ -444,10 +539,11 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(language: String = "en", region: String = "US") -> XCUIApplication {
+    private func launch(language: String = "en", region: String = "US", radioFixture: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "\(language)_\(region)"]
+        if radioFixture { app.launchArguments.append("--miqat-radio-fixture") }
         app.launch()
         return app
     }
@@ -464,6 +560,14 @@ final class FirstUseTests: XCTestCase {
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), file: file, line: line)
         element.tap()
+    }
+
+    @MainActor
+    private func scheduledAlerts(in app: XCUIApplication, arabic: Bool = false) -> XCUIElement {
+        let alerts = app.switches["reminders.enabled"]
+        reveal(alerts, in: app)
+        XCTAssertEqual(alerts.label, arabic ? "التنبيهات المجدولة" : "Scheduled alerts")
+        return alerts
     }
 
     @MainActor
