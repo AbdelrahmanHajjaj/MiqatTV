@@ -66,6 +66,10 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.ok(sharedBackgrounds.options.some(option => option.value === sharedBackgrounds.default));
   assert.ok(sharedBackgrounds.options.every(option => !['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky'].includes(option.value)));
   const item=(profile,id)=>data.profiles[profile].find(x=>x.id===id);
+  const alerts=generate(['android'],{wireOnly:true}).profiles.android.find(c=>c.id==='reminders.enabled');
+  assert.equal(alerts.kind,'toggle');
+  assert.equal(alerts.available,true);
+  assert.equal(alerts.default,'true');
   assert.deepEqual(item('android','display.digits').options.map(x=>x.value),['western','eastern']);
   assert.deepEqual(generate(['android'],{wireOnly:true}).profiles.android.find(c=>c.id==='display.digits').options,
     item('android','display.digits').options);
