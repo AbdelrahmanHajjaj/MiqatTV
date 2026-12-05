@@ -110,7 +110,7 @@ test('new branding settings reach both profiles with canonical scenes and immedi
 
 test('phone alert metadata keeps independent enable, weekday overrides and relative audio bounds',()=>{
  const {contract,cities}=generatePhone();
- assert.equal(contract.version,13);
+ assert.equal(contract.version,14);
  const weekStart = contract.controls.find(control => control.id === 'prayer.week-start');
  assert.deepEqual(weekStart.choices, ['6', '7', '1', '2']);
  assert.equal(weekStart.default, '7');
@@ -160,6 +160,18 @@ test('phone radio uses the canonical station catalog and playback actions',()=>{
  const actions=contract.actions.filter(a=>a.section==='radio');
  assert.deepEqual(actions.map(a=>a.id).sort(),['radio.pause','radio.play','radio.station','radio.stop']);
  assert.deepEqual(actions.find(a=>a.id==='radio.station').choices,source.map(s=>s.id));
+});
+
+test('phone Home layout keeps the shared choices and legacy defaults',()=>{
+ for (const platform of ['android','ios']) {
+   const {contract}=generatePhone(platform);
+   const get=id=>contract.controls.find(control=>control.id===id);
+   assert.deepEqual(get('appearance.countdown').choices,['mihrab','compact','hidden']);
+   assert.deepEqual(get('appearance.position').choices,['auto','left','right','top','bottom']);
+   assert.deepEqual(get('appearance.prayers').choices,['all','current','next','both','none']);
+   assert.equal(get('appearance.mihrab-opacity').default,'85');
+   assert.ok(contract.actions.some(action=>action.id==='appearance.reset'));
+ }
 });
 
 test('phone variants keep real platform differences and the six existing offset keys',()=>{

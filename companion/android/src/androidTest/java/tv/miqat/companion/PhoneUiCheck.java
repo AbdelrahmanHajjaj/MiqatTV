@@ -314,6 +314,27 @@ final class PhoneUiCheck {
             String id=control.optString("id");
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing appearance control "+id);
         }
+        a.body.findViewWithTag("phone.appearance.countdown.choices.hidden").performClick();
+        a.body.findViewWithTag("phone.appearance.prayers.choices.none").performClick();
+        a.tab("prayers");
+        check(a.body.findViewWithTag("phone.home.countdown")==null && a.body.findViewWithTag("phone.prayers")==null,
+                "Hidden countdown and prayer rows are absent from Phone Home");
+        a.phoneUi.open("appearance");
+        a.body.findViewWithTag("phone.appearance.countdown.choices.compact").performClick();
+        a.body.findViewWithTag("phone.appearance.position.choices.bottom").performClick();
+        a.body.findViewWithTag("phone.appearance.prayers.choices.all").performClick();
+        a.tab("prayers");
+        check(a.body.indexOfChild(a.body.findViewWithTag("phone.home.countdown"))
+                        > a.body.indexOfChild(a.body.findViewWithTag("phone.prayers")),
+                "Compact countdown goes below the prayer rows");
+        a.phoneUi.open("appearance");
+        a.body.findViewWithTag("phone.appearance.mihrab-opacity.plus").performClick();
+        check(a.phoneUi.settings.number("appearance.mihrab-opacity") == 90, "Mihrab opacity follows the shared step");
+        a.body.findViewWithTag("phone.appearance.reset").performClick();
+        check(a.phoneUi.settings.value("appearance.countdown").equals("mihrab")
+                        && a.phoneUi.settings.value("appearance.position").equals("auto")
+                        && a.phoneUi.settings.number("appearance.mihrab-opacity") == 85,
+                "Layout reset restores the phone defaults");
         for(String prayer:new String[]{"fajr","dhuhr","asr","maghrib","isha"}) {
             a.phoneUi.open(prayer);String prefix="phone.call."+prayer+".";
             check(a.body.findViewWithTag(prefix+"enabled.edit") instanceof Switch,"Missing prayer enable switch "+prayer);

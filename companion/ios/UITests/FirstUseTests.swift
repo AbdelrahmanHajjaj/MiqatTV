@@ -80,6 +80,9 @@ final class FirstUseTests: XCTestCase {
         XCTAssertGreaterThan(pair.frame.midX, setupTV.frame.midX)
 
         tap(settings)
+        tap(app.buttons["المظهر والعرض"])
+        checkHomeLayout(in: app, arabic: true)
+        tap(app.navigationBars["المظهر والعرض"].buttons.firstMatch)
         tap(app.buttons["تنبيهات الصلاة"])
         let alerts = scheduledAlerts(in: app, arabic: true)
         XCTAssertEqual(alerts.value as? String, "0")
@@ -262,6 +265,7 @@ final class FirstUseTests: XCTestCase {
         reveal(applyTheme, in: app)
         tap(applyTheme)
         XCTAssertFalse(applyTheme.isEnabled, "Apply saves the preview")
+        checkHomeLayout(in: app, arabic: false)
         tap(appearance.buttons.firstMatch)
         tap(fasting)
         reveal(fastingDays, in: app)
@@ -467,6 +471,23 @@ final class FirstUseTests: XCTestCase {
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), file: file, line: line)
         element.tap()
+    }
+
+    @MainActor
+    private func checkHomeLayout(in app: XCUIApplication, arabic: Bool) {
+        let countdown = app.descendants(matching: .any)["appearance.countdown"].firstMatch
+        reveal(countdown, in: app)
+        XCTAssertEqual(countdown.label, arabic ? "العد التنازلي للصلاة" : "Prayer countdown")
+        tap(countdown)
+        tap(app.buttons[arabic ? "مخفي" : "Hidden"])
+        XCTAssertEqual(countdown.value as? String, arabic ? "مخفي" : "Hidden")
+        tap(app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"])
+        XCTAssertFalse(app.descendants(matching: .any)["phone.home.countdown"].firstMatch.exists)
+        tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
+        let reset = app.buttons["appearance.reset"]
+        reveal(reset, in: app)
+        tap(reset)
+        XCTAssertEqual(countdown.value as? String, arabic ? "محراب" : "Mihrab")
     }
 
     @MainActor

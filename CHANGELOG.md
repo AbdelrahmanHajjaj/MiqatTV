@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- Android phone and iPhone let you choose the Prayer Home countdown, its position, which prayer times appear, and the mihrab opacity. Reset layout restores the default layout.
 - Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
 - LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.
 - Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.

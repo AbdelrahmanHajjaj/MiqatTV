@@ -140,15 +140,10 @@ must account for every other ID; this report alone does not prove implementation
 | `pairing.approve` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |
 | `pairing.reject` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |
 | `pairing.revoke` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |
-| `appearance.countdown` | unimplemented | The standalone phone prayer page has no TV countdown layout picker. |
-| `appearance.position` | unimplemented | The phone prayer page uses a responsive portrait layout and has no TV edge-position editor. |
-| `appearance.prayers` | unimplemented | Phone prayer presentation has its own grid and timetable, with no TV prayer-list mode editor. |
 | `appearance.favourites` | unimplemented | Miqat Phone does not host the TV launcher app grid or its favourite slots. |
-| `appearance.mihrab-opacity` | unimplemented | The phone prayer page has no independent mihrab opacity editor. |
 | `appearance.lighting` | unimplemented | The phone appearance renderer has no adjustable ambient lighting. |
 | `appearance.cycle` | unimplemented | Phone appearance supports saved selections and has no automatic appearance cycle. |
 | `appearance.focus-lighting` | unimplemented | The phone prayer page does not host TV app tiles with directional focus lighting. |
-| `appearance.reset` | unimplemented | Phone settings have no appearance-only reset action. |
 | `appearance.home` | unimplemented | The phone prayer page is available through its navigation, with no separate Home shortcut in Appearance. |
 
 ### Choice values

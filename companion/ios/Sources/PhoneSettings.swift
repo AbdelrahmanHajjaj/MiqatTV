@@ -179,7 +179,10 @@ struct PhoneAppearanceEditor: View {
                     }
                 }
             }
-            Section(preferences.text("homeLayout")) { DisplaySettings(preferences: $preferences) }
+            Section(preferences.text("homeLayout")) {
+                if finish == nil { HomeLayoutSettings(preferences: $preferences) }
+                DisplaySettings(preferences: $preferences)
+            }
             if let finish { Button(preferences.text("setup_finish"), action: finish) }
         }
         .scrollContentBackground(.hidden)
@@ -262,6 +265,32 @@ struct PhoneAppearanceEditor: View {
             .scrollIndicators(.hidden)
             .onAppear { reader.scrollTo(anchor, anchor: .center) }
         }.accessibilityElement(children: .contain))
+    }
+}
+
+private struct HomeLayoutSettings: View {
+    @Binding var preferences: PhonePreferences
+
+    var body: some View {
+        layoutChoice(PhoneUi.bindAppearanceCountdown(), $preferences.homeCountdown, labels("homeCountdowns"))
+        layoutChoice(PhoneUi.bindAppearancePosition(), $preferences.homePosition, labels("homeSides") + labels("homeBars"))
+        layoutChoice(PhoneUi.bindAppearancePrayers(), $preferences.homePrayers, labels("homePrayerModes"))
+        let opacity = PhoneUi.bindAppearanceMihrabOpacity()
+        opacity.stepper(value: $preferences.mihrabOpacity) {
+            LabeledContent(opacity.definition.title(preferences),
+                           value: preferences.displayDigits("\(preferences.mihrabOpacity)%"))
+        }
+        PhoneUi.bindAppearanceReset().button(preferences) { preferences.resetHomeLayout() }
+    }
+
+    private func labels(_ id: String) -> [String] { PhoneData.list(id, arabic: preferences.arabic) }
+
+    private func layoutChoice(_ control: PhoneChoiceBinding, _ value: Binding<String>, _ names: [String]) -> some View {
+        control.picker(preferences, selection: value) {
+            ForEach(control.choices.indices, id: \.self) { index in
+                Text(names[index]).tag(control.choices[index])
+            }
+        }
     }
 }
 
