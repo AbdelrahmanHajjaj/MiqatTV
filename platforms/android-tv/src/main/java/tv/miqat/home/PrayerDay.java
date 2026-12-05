@@ -13,8 +13,10 @@ import com.batoulapps.adhan.data.DateComponents;
 import tv.miqat.core.PrayerRules;
 import tv.miqat.core.PrayerSelection;
 
-import java.util.Calendar;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.util.Date;
+import java.util.TimeZone;
 
 /** One moment's view of the prayer day: the six times, which prayer is current and which is next. */
 final class PrayerDay {
@@ -33,21 +35,36 @@ final class PrayerDay {
     final boolean ramadan;
     final int hijriDay, hijriMonth, hijriYear;
     final double qibla;
+    final TimeZone zone;
 
     /** With the saved location, method, Asr school and Hijri adjustment (Miqat Settings). */
     PrayerDay(Context c, Date now) {
-        this(now, Prefs.where(c), Prefs.method(c), Prefs.madhab(c), Prefs.hijriOffset(c), Prefs.prayerOffsets(c));
+        this(now, Prefs.where(c), Prefs.method(c), Prefs.madhab(c), Prefs.hijriOffset(c), Prefs.prayerOffsets(c), Prefs.zoneOverride(c));
     }
 
     PrayerDay(Date now, Coordinates where, PrayerMethod method, Madhab madhab, int hijriOffset, int[] offsets) {
-        CalculationParameters params = parameters(method, madhab, offsets);
-        // Reuse these parameters for tomorrow too, so Fajr alerts and Suhoor share the displayed offset.
-        System.arraycopy(times(new PrayerTimes(where, DateComponents.from(now), params)), 0, times, 0, 6);
+        this(now, where, method, madhab, hijriOffset, offsets, null);
+    }
 
-        Calendar c = Calendar.getInstance();
-        c.setTime(now);
-        c.add(Calendar.DAY_OF_MONTH, 1);
-        Date tomorrowFajr = minute(new PrayerTimes(where, DateComponents.from(c.getTime()), params).fajr);
+    PrayerDay(Date now, Coordinates where, PrayerMethod method, Madhab madhab, int hijriOffset, int[] offsets, TimeZone override) {
+        zone = override == null ? TimeZone.getDefault() : override;
+        CalculationParameters params = parameters(method, madhab, offsets);
+        LocalDate civil = civilDate(now, zone);
+        PrayerTimes today = calculate(civil, where, params);
+        PrayerTimes tomorrow = calculate(civil.plusDays(1), where, params);
+        PrayerTimes previous = now.before(minute(today.fajr)) ? calculate(civil.minusDays(1), where, params) : null;
+        Double previousIsha = previous == null || previous.isha == null ? null : (double) minute(previous.isha).getTime();
+        int shift = PrayerRules.INSTANCE.prayerDayShift(now.getTime(), civil.atStartOfDay(zone.toZoneId()).toInstant().toEpochMilli(),
+            previousIsha, minute(today.fajr).getTime(), minute(tomorrow.fajr).getTime(), Reminders.CALL_WINDOW_MS);
+        if (shift > 0) {
+            today = tomorrow;
+            tomorrow = calculate(civil.plusDays(2), where, params);
+        } else if (shift < 0) {
+            tomorrow = today;
+            today = previous;
+        }
+        System.arraycopy(times(today), 0, times, 0, 6);
+        Date tomorrowFajr = minute(tomorrow.fajr);
         double[] epochs = new double[6];
         for (int i = 0; i < epochs.length; i++) epochs[i] = times[i].getTime();
         PrayerSelection selected = PrayerRules.INSTANCE.select(epochs, tomorrowFajr.getTime(), now.getTime());
@@ -58,11 +75,8 @@ final class PrayerDay {
         nextTime = times[nextIndex];
         suhoorEnd = times[FAJR].after(now) ? times[FAJR] : tomorrowFajr;
 
-        c.setTime(now);
-        friday = c.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY;
-
-        IslamicCalendar h = new IslamicCalendar();
-        h.setCalculationType(IslamicCalendar.CalculationType.ISLAMIC_UMALQURA);
+        friday = civil.getDayOfWeek() == DayOfWeek.FRIDAY;
+        IslamicCalendar h = hijriCalendar(zone);
         h.setTime(now);
         if (hijriOffset != 0) h.add(IslamicCalendar.DAY_OF_MONTH, hijriOffset);
         hijriDay = h.get(IslamicCalendar.DAY_OF_MONTH);
@@ -71,6 +85,20 @@ final class PrayerDay {
         ramadan = hijriMonth == IslamicCalendar.RAMADAN;
 
         qibla = new Qibla(where).direction;
+    }
+
+    static LocalDate civilDate(Date now, TimeZone zone) {
+        return LocalDate.ofEpochDay(PrayerRules.INSTANCE.civilEpochDay(now.getTime(), zone.getOffset(now.getTime()) / 1000));
+    }
+
+    static IslamicCalendar hijriCalendar(TimeZone zone) {
+        IslamicCalendar calendar = new IslamicCalendar(android.icu.util.TimeZone.getTimeZone(zone.getID()));
+        calendar.setCalculationType(IslamicCalendar.CalculationType.ISLAMIC_UMALQURA);
+        return calendar;
+    }
+
+    private static PrayerTimes calculate(LocalDate date, Coordinates where, CalculationParameters params) {
+        return new PrayerTimes(where, new DateComponents(date.getYear(), date.getMonthValue(), date.getDayOfMonth()), params);
     }
 
     static Date[] civilTimes(DateComponents date, Coordinates where, PrayerMethod method, Madhab madhab, int[] offsets) {

@@ -55,6 +55,8 @@ dates, storage, scheduling, playback and UI stay in this shell.
 - **Pause other media for Adhan** is off by default. When on, a scheduled Adhan
   asks the current media player to pause. The player must accept Android's
   Pause command. It is set on the TV only.
+- **Prayer times → Time zone** follows the TV clock by default, including daylight
+  saving time. Choose a fixed UTC offset to use it for prayer times, dates and reminders.
 - **Prayer times → Check online** compares today's times with AlAdhan for the
   selected city, method and school. It shows both sets and the minute
   differences. Calculated times include saved offsets; AlAdhan's do not. The

@@ -9,7 +9,6 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `prayer.zone` | unimplemented | Uses the TV time zone; no app-local override editor. |
 | `display.open-clock` | unimplemented | Clock exists as a native screensaver; no standalone Settings action. |
 | `device.startup` | os-unsupported | Android selects the Home launcher at startup and restricts independent background launches at boot. |
 | `device.startup-show-input` | os-unsupported | Android TV uses the system Home lifecycle and does not embed inputs at startup. |
@@ -32,7 +31,6 @@ must account for every other ID; this report alone does not prove implementation
 | Control | State | Reason |
 | --- | --- | --- |
 | `reminders.pause-media` | os-unsupported | Retail webOS provides no supported playback command for another app or an HDMI source. |
-| `radio.playback` | unimplemented | Uses separate Play/Stop actions instead of a station-row toggle. |
 | `radio.screen-off` | os-unsupported | No supported production panel-off integration on the tested old LG. |
 | `display.hide-system-apps` | os-unsupported | Uses an allowlisted shortcut snapshot; live installed/system-app classification is unavailable on the tested firmware. |
 | `display.bar-mode` | os-unsupported | The in-app prayer bar works; no Android-style global overlay or edge tab. |

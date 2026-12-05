@@ -25,6 +25,9 @@
 - On Android TV, turn off Scheduled alerts to pause reminders, spoken announcements and the Adhan. Turn it back on to resume with your saved settings.
 - On Android TV, open Home directly from Home & appearance.
 - Set the room direction on LG webOS to see where the Qibla is when you face the TV.
+- LG Radio settings add a switch to start or stop the selected station. If the stream ends or fails, the switch turns off and Settings stays open.
+- Android TV can use the TV’s time zone or a fixed UTC offset for prayer times, dates and reminders.
+- On Android TV, the online prayer-time comparison fits larger Interface sizes and scrolls with the remote.
 - On Android TV, the prayer bar can close after 10, 20 or 30 seconds without a remote key press. Manual closing remains the default.
 
 ## v0.7.21

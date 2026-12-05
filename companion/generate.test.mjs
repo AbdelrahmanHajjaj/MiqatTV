@@ -66,6 +66,14 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.ok(sharedBackgrounds.options.some(option => option.value === sharedBackgrounds.default));
   assert.ok(sharedBackgrounds.options.every(option => !['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky'].includes(option.value)));
   const item=(profile,id)=>data.profiles[profile].find(x=>x.id===id);
+  assert.equal(item('lg','radio.playback').available,false);
+  assert.equal(item('lg','radio.play').available,true);
+  assert.equal(item('lg','radio.stop').available,true);
+  const androidZone = item('android','prayer.zone');
+  assert.ok(androidZone.available);
+  assert.equal(androidZone.default,'system');
+  assert.deepEqual(androidZone.options,item('lg','prayer.zone').options);
+  assert.deepEqual(androidZone.options.map(o=>o.value),['system',...Array.from({length:105},(_,i)=>String(-720+i*15))]);
   const alerts=generate(['android'],{wireOnly:true}).profiles.android.find(c=>c.id==='reminders.enabled');
   assert.equal(alerts.kind,'toggle');
   assert.equal(alerts.available,true);
