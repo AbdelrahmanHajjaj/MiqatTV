@@ -248,6 +248,7 @@ final class Text {
     String languageHelp() { {{STRINGS:languageHelp}} }
     String[] languages() { return ar ? {{TEXT:ar:languages}} : {{TEXT:en:languages}}; }
     String digits() { {{STRINGS:digits}} }
+    String automatic() { {{STRINGS:automatic}} }
     String clockRow() { {{STRINGS:clockRow}} }
     String clockHelp() { {{STRINGS:clockHelp}} }
     String[] clocks() { {{STRINGS:clocks}} }

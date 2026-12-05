@@ -249,6 +249,7 @@ final class Text {
     String languageHelp() { return ar ? "«التلفاز» يتبع لغة التلفاز" : "“TV” follows the TV's language"; }
     String[] languages() { return ar ? new String[] {"التلفاز", "العربية", "English"} : new String[] {"TV", "العربية", "English"}; }
     String digits() { return ar ? "الأرقام" : "Digits"; }
+    String automatic() { return ar ? "تلقائي" : "Automatic"; }
     String clockRow() { return ar ? "الساعة" : "Clock"; }
     String clockHelp() { return ar ? "«التلفاز» يتبع إعداد الوقت في التلفاز" : "“TV” follows the TV's time setting"; }
     String[] clocks() { return ar ? new String[] {"التلفاز", "12 س", "24 س"} : new String[] {"TV", "12 h", "24 h"}; }

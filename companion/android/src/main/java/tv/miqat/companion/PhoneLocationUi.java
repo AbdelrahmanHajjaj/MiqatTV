@@ -11,6 +11,7 @@ import android.widget.*;
 import org.json.JSONObject;
 
 import java.util.*;
+import tv.miqat.core.PrayerRules;
 import tv.miqat.ui.AndroidUiBinding.Widget;
 
 /** Location editing and foreground fix session; never changes a TV's calibration. */
@@ -205,7 +206,8 @@ final class PhoneLocationUi {
                             }
                             changes.put("prayer.latitude", city.getString("lat"));
                             changes.put("prayer.longitude", city.getString("lng"));
-                            changes.put("prayer.method", city.getString("method"));
+                            changes.put("prayer.method", PrayerRules.INSTANCE.methodAfterCitySelection(
+                                    ui.settings.value("prayer.method"), city.getString("method")));
                             changes.put(
                                     "prayer.asr", city.optBoolean("hanafi") ? "hanafi" : "shafi");
                             changes.put("prayer.location-ready", "false");
@@ -433,7 +435,8 @@ final class PhoneLocationUi {
             changes.put("prayer.zone", "system");
             changes.put("prayer.location-ready", Boolean.toString(homeRequest));
             if (!ui.settings.locationReady && city != null) {
-                changes.put("prayer.method", city.getString("method"));
+                changes.put("prayer.method", PrayerRules.INSTANCE.methodAfterCitySelection(
+                        ui.settings.value("prayer.method"), city.getString("method")));
                 changes.put("prayer.asr", city.optBoolean("hanafi") ? "hanafi" : "shafi");
             }
             latitude = "";

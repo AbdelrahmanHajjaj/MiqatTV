@@ -287,6 +287,12 @@ final class Prefs {
 
     // ---------------------------------------------------------------- display
 
+    static String digits(Context c) {
+        String value = of(c).getString("digits", "auto");
+        if (value.isEmpty() || "auto".equals(value)) return "auto";
+        return "eastern".equals(value) ? "eastern" : "western";
+    }
+
     /** New installations use 12-hour time; explicit system and 24-hour choices remain supported. */
     static String clock(Context c) {
         return of(c).getString("clock", "12");

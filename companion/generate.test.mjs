@@ -14,6 +14,10 @@ test('phone controls retain independent defaults, real canonical locations/voice
   assert.equal(phone.contract.controls.find(c=>c.id==='display.clock').default,'12');
   assert.ok(phone.cities.some(c=>c.id===phone.contract.defaultCity&&Number.isFinite(c.lat)&&Number.isFinite(c.lng)));
   assert.deepEqual(phone.voices,JSON.parse(readFileSync(new URL('../shared/data/voices.json',import.meta.url))));
+  const method=phone.contract.controls.find(c=>c.id==='prayer.method');
+  assert.equal(method.default,'EGYPTIAN');
+  assert.deepEqual(method.choices,['city-default',...JSON.parse(readFileSync(new URL('../shared/data/methods.json',import.meta.url))).map(m=>m.id)]);
+  assert.deepEqual(data.text.cityDefaultMethod,{ar:'حسب المدينة',en:'City default'});
   assert.ok(phone.contract.perPrayer.some(c=>c.suffix==='before'));
   assert.ok(phone.contract.perPrayer.some(c=>c.suffix==='after'));
   assert.ok(phone.backgrounds.includes(phone.contract.controls.find(c=>c.id==='appearance.background').default));
@@ -65,6 +69,9 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.equal(item('lg','radio.playback').available,false);
   assert.equal(item('lg','radio.play').available,true);
   assert.equal(item('lg','radio.stop').available,true);
+  assert.deepEqual(item('android','display.digits').options.map(x=>x.value),['western','eastern']);
+  assert.deepEqual(generate(['android'],{wireOnly:true}).profiles.android.find(c=>c.id==='display.digits').options,
+    item('android','display.digits').options);
   const methods=JSON.parse(readFileSync(new URL('../shared/data/methods.json',import.meta.url))).map(method=>method.id);
   for (const profile of [data,generate(['android'],{wireOnly:true})]) {
     assert.deepEqual(profile.profiles.android.find(c=>c.id==='prayer.method').options.map(o=>o.value),methods);
