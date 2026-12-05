@@ -79,7 +79,13 @@ def checkCompanionMedia = tasks.register('checkCompanionMedia', Exec) {
     onlyIf { file('../../shared/media/adhan').isDirectory() }
     commandLine 'node', file('../../tools/prepare-adhans.mjs'), '--check'
 }
-tasks.named('preBuild') { dependsOn(generateCompanion, checkCompanionMedia) }
+def checkSharedUiRows = tasks.register('checkSharedUiRows', Exec) {
+    inputs.files file('../../tools/AndroidUiRenderers.java'), file('../../companion/generate.mjs'), file('../../tools/ui-contract.mjs')
+    inputs.dir file('../../shared/data')
+    inputs.files fileTree('src/main/java/tv/miqat/companion') { include '*.java' }
+    commandLine 'node', file('../../companion/generate.mjs'), '--check-android-rows', 'phone'
+}
+tasks.named('preBuild') { dependsOn(checkSharedUiRows, generateCompanion, checkCompanionMedia) }
 tasks.withType(JavaCompile).configureEach {
     options.compilerArgs += ['-Xlint:all,-classfile', '-Werror']
 }

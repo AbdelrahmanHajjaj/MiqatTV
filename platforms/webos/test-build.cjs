@@ -50,6 +50,11 @@ assert.throws(() => validateApp(appSource.replace('html = aboutMarkup();', "html
   /Missing UI control: about\./);
 assert.throws(() => validateApp(appSource.replace("row('device.about', 'about',", "row('device.about', 'unreachable-about',")),
   /Missing UI control: about\./);
+assert.throws(() => validateApp(appSource.replace("if (action === 'offsets')", "if (action === 'unreachable-offsets')")),
+  /Missing UI control: offsets\./);
+assert.throws(() => validateApp(appSource.replace('list.slice(start, start + 6).map(function (item)',
+  "list.slice(start, start + 6).filter(function (item) { return item.value !== 'MUSLIM_WORLD_LEAGUE'; }).map(function (item)")),
+  /Missing UI choice: prayer\.method=MUSLIM_WORLD_LEAGUE/);
 const appinfo = readJson('build/app/appinfo.json');
 assert.equal(appinfo.version, process.env.MIQAT_RELEASE_VERSION || version);
 assert.equal(readJson('build/service/package.json').version, appinfo.version);
