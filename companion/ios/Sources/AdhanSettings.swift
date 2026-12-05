@@ -212,16 +212,15 @@ struct AdhanPlayback: View {
     @State private var confirm = false
 
     var body: some View {
-        let ground = PhoneAppearance.color("lapis-900", preferences: preferences)
         let ink = PhoneAppearance.color("plaster-100", preferences: preferences)
         let accent = PhoneAppearance.color("gold-400", preferences: preferences)
         VStack(spacing: 18) {
             Text(PhoneData.adhanCall).font(.largeTitle)
             if let title = audio.mediaTitle { Text(title).font(.title).multilineTextAlignment(.center) }
-            if let name = audio.name { Text(name).foregroundStyle(.secondary) }
+            if let name = audio.name { Text(name).foregroundStyle(PhoneAppearance.secondaryArtworkText(preferences)) }
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in ProgressView(value: audio.progress) }
             Button(preferences.text(audio.paused ? "phone_resume" : "phone_pause")) { audio.togglePause() }
-                .buttonStyle(.bordered)
+                .phoneArtworkButton(preferences)
             Button(preferences.text("back")) { confirm = true }
             Button(role: .destructive, action: stopAndClose) {
                 Label(preferences.text("phone_swipe_stop"), systemImage: "chevron.up")
@@ -239,8 +238,8 @@ struct AdhanPlayback: View {
         .foregroundStyle(ink)
         .tint(accent)
         .background {
-            PhoneBackdrop(ground: ground, scene: preferences.showArtwork ? preferences.background : "plain",
-                          shade: 0.82).ignoresSafeArea()
+            PhoneBackdrop(preferences: preferences, scene: preferences.showArtwork ? preferences.background : "plain",
+                          shade: 0.82, whiteChrome: true).ignoresSafeArea()
         }
         .interactiveDismissDisabled()
         .onChange(of: audio.name) { _, name in if name == nil { dismiss() } }

@@ -3,7 +3,7 @@
 
 ## Unreleased
 
-- Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings.
+- Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable.
 - Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
 - LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.
 - Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.

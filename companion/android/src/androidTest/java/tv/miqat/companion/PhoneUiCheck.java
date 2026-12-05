@@ -3,11 +3,15 @@ package tv.miqat.companion;
 import android.app.Instrumentation;
 import android.content.*;
 import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.view.View;
 import android.widget.*;
 import java.io.*;
 import java.util.*;
 import org.json.JSONObject;
+import tv.miqat.core.ThemeContrast;
 
 /** Real bound phone views and persistence; no network or TV is needed. */
 final class PhoneUiCheck {
@@ -393,12 +397,47 @@ final class PhoneUiCheck {
         check(a.phoneUi.choiceDialog == null || !a.phoneUi.choiceDialog.isShowing(), "Saved palette could not be reselected");
         a.body.findViewWithTag("phone.appearance.apply").performClick();
         check(a.accent == android.graphics.Color.parseColor("#8EDBD2"), "Switching preset lost the Custom palette");
+        checkCustomPrayerContrast(a);
+        a.phoneUi.open("appearance");
         check(a.phoneUi.save(Map.of("appearance.theme", saved.value("appearance.theme"),
                 "appearance.preset", saved.value("appearance.preset"),
                 "appearance.background", saved.value("appearance.background"),
                 "display.size", saved.value("display.size"),
                 PhoneTheme.STORAGE, saved.value(PhoneTheme.STORAGE)), false), "Could not restore the theme fixture");
         check(a.phoneUi.back(), "Could not close Appearance after restoring its fixture");
+    }
+
+    private static void checkCustomPrayerContrast(MainActivity a) {
+        String palette = """
+                {"version":1,"surface":"classic","colors":{
+                  "lapis-950":"#767676","lapis-900":"#767676","lapis-800":"#767676","lapis-700":"#767676",
+                  "plaster-100":"#FFFFFF","mist-400":"#000000","gold-400":"#FFFFFF"
+                }}
+                """;
+        check(a.phoneUi.save(Map.of(PhoneTheme.STORAGE, palette, "appearance.background", "golden_coast"), false),
+                "Could not save the near-threshold Custom palette");
+        View preview = a.body.findViewWithTag("phone.appearance.preview");
+        GradientDrawable shade = (GradientDrawable) preview.getBackground();
+        for (int color : shade.getColors())
+            check(color == a.ground, "Near-threshold preview text needs the opaque Custom artwork shade");
+        a.tab("prayers");
+        try {
+            PhoneSchedule.Day day = a.phoneUi.settings.day(System.currentTimeMillis(), 0);
+            a.body.removeAllViews();
+            a.phoneUi.home.render((long) day.times[0] - 60000);
+        } catch (Exception unavailable) {
+            throw new AssertionError("Could not render the selected Fajr row", unavailable);
+        }
+        View row = a.body.findViewWithTag("phone.prayer.fajr");
+        check(row.isSelected(), "Fajr is the next prayer in the contrast fixture");
+        GradientDrawable fill = (GradientDrawable) ((RippleDrawable) row.getBackground()).getDrawable(0);
+        int background = fill.getColor().getDefaultColor();
+        TextView name = row.findViewWithTag("phone.prayer.fajr.name");
+        TextView time = row.findViewWithTag("phone.prayer.fajr.time");
+        check(Color.alpha(background) == 255
+                && ThemeContrast.INSTANCE.ratio(background, name.getCurrentTextColor()) >= 4.5
+                && ThemeContrast.INSTANCE.ratio(background, time.getCurrentTextColor()) >= 4.5,
+                "The selected prayer name and time need a readable opaque background");
     }
 
     private static void dayOverrides(MainActivity a) {

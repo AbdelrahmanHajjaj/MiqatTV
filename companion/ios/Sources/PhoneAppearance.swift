@@ -53,11 +53,35 @@ struct PhoneAppearance: Decodable {
     }
 
     static func color(_ hex: String?) -> Color? {
-        guard let hex, hex.hasPrefix("#"), hex.count == 7,
-              let value = UInt32(hex.dropFirst(), radix: 16) else { return nil }
+        guard let value = rgb(hex) else { return nil }
         return Color(red: Double((value >> 16) & 255) / 255,
                      green: Double((value >> 8) & 255) / 255,
                      blue: Double(value & 255) / 255)
+    }
+
+    private static func rgb(_ hex: String?) -> Int32? {
+        guard let hex, hex.hasPrefix("#"), hex.count == 7 else { return nil }
+        return Int32(hex.dropFirst(), radix: 16)
+    }
+
+    static func artworkShade(_ minimum: Double, preferences: PhonePreferences, whiteChrome: Bool) -> Double {
+        guard preferences.theme == "custom" else { return minimum }
+        let colors = Self.colors(preferences)
+        guard let ground = rgb(colors["lapis-900"]), let ink = rgb(colors["plaster-100"]),
+              let muted = rgb(colors["mist-400"]), let accent = rgb(colors["gold-400"]) else { return 1 }
+        let palette = ThemePalette.shared
+        var opacity = palette.artworkOpacity(ground: ground, ink: ink, muted: muted, accent: accent,
+                                             minimum: Int32(minimum * 255))
+        if whiteChrome {
+            opacity = palette.artworkOpacity(ground: ground, ink: 0xFFFFFF, muted: muted, accent: accent,
+                                            minimum: opacity)
+        }
+        return max(minimum, Double(opacity) / 255)
+    }
+
+    static func secondaryArtworkText(_ preferences: PhonePreferences) -> AnyShapeStyle {
+        preferences.theme == "custom" ? AnyShapeStyle(color("mist-400", preferences: preferences))
+            : AnyShapeStyle(HierarchicalShapeStyle.secondary)
     }
 
     static func themeNames(_ preferences: PhonePreferences) -> [String] {
@@ -77,6 +101,17 @@ struct PhoneAppearance: Decodable {
         guard let index = catalog.backgrounds.firstIndex(of: id), index > 0,
               names.count >= catalog.backgrounds.count - 1 else { return id }
         return names[names.count - (catalog.backgrounds.count - index)]
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func phoneArtworkButton(_ preferences: PhonePreferences) -> some View {
+        if preferences.theme == "custom" {
+            buttonStyle(.borderless)
+        } else {
+            buttonStyle(.bordered)
+        }
     }
 }
 
@@ -111,15 +146,45 @@ struct PhoneBackdrop: View {
     let ground: Color
     let scene: String
     let shade: Double
-    var portrait = true
-    var maxPixelSize = 1600
+    let portrait: Bool
+    let maxPixelSize: Int
+    private let custom: Bool
     private static let images = NSCache<NSString, UIImage>()
 
+    init(ground: Color, scene: String, shade: Double, portrait: Bool = true, maxPixelSize: Int = 1600,
+         custom: Bool = false) {
+        self.ground = ground
+        self.scene = scene
+        self.shade = shade
+        self.portrait = portrait
+        self.maxPixelSize = maxPixelSize
+        self.custom = custom
+    }
+
+    init(preferences: PhonePreferences, scene: String, shade: Double, portrait: Bool = true, whiteChrome: Bool = false) {
+        self.init(ground: PhoneAppearance.color("lapis-900", preferences: preferences), scene: scene,
+                  shade: scene == "plain" ? shade
+                      : PhoneAppearance.artworkShade(shade, preferences: preferences, whiteChrome: whiteChrome),
+                  portrait: portrait, custom: preferences.theme == "custom")
+    }
+
     var body: some View {
+        Group {
+            if custom && shade < 1 && scene != "plain" {
+                backdrop.drawingGroup(opaque: true, colorMode: .nonLinear)
+            } else {
+                backdrop
+            }
+        }
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+
+    private var backdrop: some View {
         GeometryReader { frame in
             ZStack {
                 ground
-                if let image = artwork() {
+                if shade < 1, let image = artwork() {
                     Image(uiImage: image).resizable().scaledToFill()
                         .frame(width: frame.size.width, height: frame.size.height)
                         .clipped()
@@ -127,8 +192,6 @@ struct PhoneBackdrop: View {
                 }
             }
         }
-        .accessibilityHidden(true)
-        .allowsHitTesting(false)
     }
 
     private func artwork() -> UIImage? {

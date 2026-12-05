@@ -33,7 +33,10 @@ object ThemePalette {
         } else {
             grounds
         }
-        return grounds.all { ThemeContrast.ratio(it, 0xFFFFFF) >= 4.5 } &&
-            panels.all { panel -> text.all { ThemeContrast.ratio(panel, it) >= 4.5 } }
+        return grounds.all { ThemeContrast.ratio(it, 0xFFFFFF) >= ThemeContrast.MINIMUM_TEXT_RATIO } &&
+            panels.all { panel -> text.all { ThemeContrast.ratio(panel, it) >= ThemeContrast.MINIMUM_TEXT_RATIO } }
     }
+
+    fun artworkOpacity(ground: Int, ink: Int, muted: Int, accent: Int, minimum: Int): Int =
+        ThemeContrast.artworkOpacity(ground, intArrayOf(ink, muted, accent), minimum)
 }

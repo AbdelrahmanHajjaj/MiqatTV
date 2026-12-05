@@ -233,6 +233,7 @@ struct PrayerHome: View {
     private var ground: Color { PhoneAppearance.color("lapis-900", preferences: preferences) }
     private var ink: Color { PhoneAppearance.color("plaster-100", preferences: preferences) }
     private var accent: Color { PhoneAppearance.color("gold-400", preferences: preferences) }
+    private var secondaryText: AnyShapeStyle { PhoneAppearance.secondaryArtworkText(preferences) }
     private var scene: String { preferences.showArtwork ? preferences.background : "plain" }
 
     var body: some View {
@@ -247,7 +248,7 @@ struct PrayerHome: View {
                         Button(action: resumeSetup) {
                             Label(preferences.text("setup_resume"), systemImage: "gearshape")
                         }
-                        .buttonStyle(.bordered)
+                        .phoneArtworkButton(preferences)
                     }
                     VStack(alignment: .leading, spacing: 16) {
                         Text(preferences.text("phone_greeting")).font(.title2.weight(.semibold))
@@ -259,7 +260,7 @@ struct PrayerHome: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(24)
                     .background {
-                        PhoneBackdrop(ground: ground, scene: scene, shade: 0.74, portrait: false)
+                        PhoneBackdrop(preferences: preferences, scene: scene, shade: 0.74, portrait: false)
                     }
                     .clipShape(.rect(cornerRadius: 24))
                     VStack(alignment: .leading, spacing: 10) {
@@ -306,15 +307,15 @@ struct PrayerHome: View {
                                         next: tomorrow ? nil : next.map { Int($0.next) },
                                         edit: preview ? nil : { editingPrayer = $0 })
                     } else {
-                        Text(preferences.text("phone_unavailable")).foregroundStyle(.secondary)
+                        Text(preferences.text("phone_unavailable")).foregroundStyle(secondaryText)
                     }
                     if !preview && preferences.locationConfirmed {
                         if notifications.permissionMissing && (preferences.alertsEnabled || preferences.fastingAlerts.enabled) {
                             AlertPermissionRepair(preferences: preferences)
                         } else if notifications.scheduleFailed {
-                            Text(preferences.text("phone_alert_schedule_failed")).foregroundStyle(.secondary)
+                            Text(preferences.text("phone_alert_schedule_failed")).foregroundStyle(secondaryText)
                         } else if !preferences.alertsEnabled {
-                            Text(preferences.text("phone_alerts_off")).foregroundStyle(.secondary)
+                            Text(preferences.text("phone_alerts_off")).foregroundStyle(secondaryText)
                         }
                     }
                     if !preview && audio.prayer != nil { adhanControls }
@@ -338,7 +339,9 @@ struct PrayerHome: View {
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
             }
-            .background { PhoneBackdrop(ground: ground, scene: scene, shade: 0.82).ignoresSafeArea() }
+            .background {
+                PhoneBackdrop(preferences: preferences, scene: scene, shade: 0.82, whiteChrome: true).ignoresSafeArea()
+            }
         }
         .navigationTitle(preferences.text(preview ? "appearancePreview" : "phone_home"))
         .navigationDestination(item: $editingPrayer) { index in
@@ -419,7 +422,7 @@ struct PrayerHome: View {
             }
             if location.failed {
                 Text(preferences.text(location.permissionBlocked ? "phone_location_denied" : "phone_location_timeout"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(secondaryText)
             }
         }
     }

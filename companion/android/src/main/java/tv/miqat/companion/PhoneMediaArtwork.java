@@ -9,18 +9,23 @@ import org.json.JSONObject;
 /** Selected phone scene and canonical arch for the Adhan screen and media sessions. */
 final class PhoneMediaArtwork extends LayerDrawable {
     PhoneMediaArtwork(Context context, PhoneStore settings) throws Exception {
-        this(context, settings, false);
+        this(context, settings, false, false);
     }
 
-    private PhoneMediaArtwork(Context context, PhoneStore settings, boolean systemShade) throws Exception {
-        super(layers(context, settings, systemShade));
+    private PhoneMediaArtwork(Context context, PhoneStore settings, boolean systemShade, boolean screen) throws Exception {
+        super(layers(context, settings, systemShade, screen));
     }
 
     static Bitmap radioCover(Context context, PhoneStore settings) throws Exception {
-        return new PhoneMediaArtwork(context, settings, true).cover();
+        return new PhoneMediaArtwork(context, settings, true, false).cover();
     }
 
-    private static Drawable[] layers(Context context, PhoneStore settings, boolean systemShade) throws Exception {
+    static PhoneMediaArtwork adhanScreen(Context context, PhoneStore settings) throws Exception {
+        return new PhoneMediaArtwork(context, settings, false, true);
+    }
+
+    private static Drawable[] layers(Context context, PhoneStore settings, boolean systemShade, boolean screen)
+            throws Exception {
         JSONObject colors = settings.colors();
         int ground = Color.parseColor(colors.getString("lapis-900"));
         int accent = Color.parseColor(colors.getString("gold-400"));
@@ -35,14 +40,17 @@ final class PhoneMediaArtwork extends LayerDrawable {
         // Android's media card applies its own contrast scrim over this bitmap.
         int topShade = systemShade ? 0x22000000 : 0x55000000;
         int bottomShade = systemShade ? 0x55000000 : 0xbb000000;
-        return new Drawable[] {
-            new ColorDrawable(ground),
-            scene,
-            new GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[] {(ground & 0xffffff) | topShade, (ground & 0xffffff) | bottomShade}),
-            new Arch(ground, accent)
-        };
+        int top = (ground & 0xffffff) | topShade;
+        int bottom = (ground & 0xffffff) | bottomShade;
+        boolean customScreen = screen && settings.customTheme();
+        if (customScreen) {
+            top = PhoneTheme.artworkShade(colors, ground, topShade >>> 24);
+            bottom = (Math.max(top >>> 24, bottomShade >>> 24) << 24) | (ground & 0xffffff);
+        }
+        Drawable base = new ColorDrawable(ground);
+        Drawable arch = new Arch(ground, accent);
+        Drawable shade = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {top, bottom});
+        return customScreen ? new Drawable[] {base, scene, arch, shade} : new Drawable[] {base, scene, shade, arch};
     }
 
     Bitmap cover() {

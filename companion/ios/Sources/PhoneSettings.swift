@@ -168,8 +168,7 @@ struct PhoneAppearanceEditor: View {
                     .frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
                     .padding(.horizontal, 16)
                     .background {
-                        PhoneBackdrop(ground: PhoneAppearance.color("lapis-900", preferences: preview),
-                                      scene: preview.background, shade: 0.74, portrait: false)
+                        PhoneBackdrop(preferences: preview, scene: preview.background, shade: 0.74, portrait: false)
                     }
                     .clipShape(.rect(cornerRadius: 16))
             }
@@ -200,7 +199,10 @@ struct PhoneAppearanceEditor: View {
             if let finish { Button(preferences.text("setup_finish"), action: finish) }
         }
         .scrollContentBackground(.hidden)
-        .background { PhoneBackdrop(ground: ground, scene: preferences.background, shade: 0.76).ignoresSafeArea() }
+        .background {
+            PhoneBackdrop(preferences: preferences, scene: preferences.background, shade: 0.76, whiteChrome: true)
+                .ignoresSafeArea()
+        }
         .navigationTitle(preferences.text(finish == nil ? "phone_appearance" : "setup_appearance"))
         .toolbarBackground(ground, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)

@@ -1,5 +1,6 @@
 package tv.miqat.companion;
 
+import android.graphics.Color;
 import android.util.JsonReader;
 import android.util.JsonToken;
 
@@ -25,6 +26,12 @@ import tv.miqat.core.UiContract;
 final class PhoneTheme {
     static final String STORAGE = "appearance.custom-palette";
     static final ThemePalette RULES = ThemePalette.INSTANCE;
+
+    static int artworkShade(JSONObject colors, int ground, int minimum) throws JSONException {
+        int opacity = RULES.artworkOpacity(ground, Color.parseColor(colors.getString("plaster-100")),
+                Color.parseColor(colors.getString("mist-400")), Color.parseColor(colors.getString("gold-400")), minimum);
+        return (ground & 0xffffff) | (opacity << 24);
+    }
 
     static String read(InputStream input) throws IOException {
         if (input == null) throw new IOException("Theme file unavailable");

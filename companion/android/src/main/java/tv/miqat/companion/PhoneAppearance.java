@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.*;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
@@ -50,12 +51,17 @@ final class PhoneAppearance {
         }
         LinearLayout content = a.views.column();
         content.setPadding(a.views.dp(20), a.views.dp(20), a.views.dp(20), a.views.dp(20));
-        content.setBackground(
-                new GradientDrawable(
-                        GradientDrawable.Orientation.TOP_BOTTOM,
-                        new int[] {
-                            (ground & 0xffffff) | 0x99000000, (ground & 0xffffff) | 0xe5000000
-                        }));
+        boolean custom = settings.customTheme();
+        if (!custom || !id.equals("plain")) {
+            int top = (ground & 0xffffff) | 0x99000000;
+            int bottom = (ground & 0xffffff) | 0xe5000000;
+            if (custom) {
+                top = PhoneTheme.artworkShade(palette, ground, 0x99);
+                bottom = (Math.max(top >>> 24, 0xe5) << 24) | (ground & 0xffffff);
+            }
+            content.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[] {top, bottom}));
+        }
         frame.addView(content, new FrameLayout.LayoutParams(-1, -2));
         Drawable shape = a.views.background(surface, 28);
         frame.setBackground(
@@ -67,6 +73,14 @@ final class PhoneAppearance {
     }
 
     void background(LinearLayout shell, PhoneStore settings) {
+        background(shell, settings, false);
+    }
+
+    void homeBackground(LinearLayout shell, PhoneStore settings) {
+        background(shell, settings, true);
+    }
+
+    private void background(LinearLayout shell, PhoneStore settings, boolean home) {
         try {
             String id = settings.value("appearance.background");
             if (id.equals("plain")) {
@@ -77,25 +91,17 @@ final class PhoneAppearance {
                 artwork = PhoneBackdrop.read(a, id);
                 artworkId = id;
             }
-            shell.setBackground(
-                    new LayerDrawable(
-                            new Drawable[] {
-                                new PhoneBackdrop(artwork),
-                                new android.graphics.drawable.ColorDrawable(
-                                        (a.ground & 0xffffff) | 0x66000000)
-                            }));
+            boolean custom = settings.customTheme();
+            int shade = custom
+                    ? PhoneTheme.artworkShade(settings.colors(), a.ground, home ? 0xd2 : 0x66)
+                    : (a.ground & 0xffffff) | 0x66000000;
+            Drawable scene = new LayerDrawable(new Drawable[] {new PhoneBackdrop(artwork), new ColorDrawable(shade)});
+            if (home && !custom)
+                scene = new LayerDrawable(new Drawable[] {scene, new ColorDrawable((a.ground & 0xffffff) | 0xb3000000)});
+            shell.setBackground(scene);
         } catch (Exception unavailable) {
             android.util.Log.w("MiqatStyle", "Background unavailable", unavailable);
         }
-    }
-
-    void homeBackground(LinearLayout shell, PhoneStore settings) {
-        background(shell, settings);
-        if (!settings.value("appearance.background").equals("plain"))
-            shell.setBackground(new LayerDrawable(new Drawable[] {
-                    shell.getBackground(),
-                    new android.graphics.drawable.ColorDrawable((a.ground & 0xffffff) | 0xb3000000)
-            }));
     }
 
     void preview(LinearLayout parent, PhoneStore settings) throws Exception {

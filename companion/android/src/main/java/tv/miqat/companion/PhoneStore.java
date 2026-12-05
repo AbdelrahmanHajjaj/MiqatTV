@@ -152,6 +152,10 @@ final class PhoneStore {
         return activeColors;
     }
 
+    boolean customTheme() {
+        return value("appearance.theme").equals("custom");
+    }
+
     JSONObject colors(String theme) throws JSONException {
         return theme.equals("custom") && customColors != null ? customColors : data.colors(theme.equals("custom") ? "mihrab" : theme);
     }
