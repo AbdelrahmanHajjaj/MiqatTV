@@ -4,6 +4,8 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class PrayerRulesTest {
     @Test fun cityDefaultTracksTheCityAndExplicitMethodsStayDistinct() {
@@ -21,6 +23,20 @@ class PrayerRulesTest {
     @Test fun selectingAPhoneCityKeepsCityDefaultOrAppliesTheExistingCityPreset() {
         assertEquals("city-default", PrayerRules.methodAfterCitySelection("city-default", "KARACHI"))
         assertEquals("KARACHI", PrayerRules.methodAfterCitySelection("EGYPTIAN", "KARACHI"))
+    }
+
+    @Test fun pairedMethodKeepsCityDefaultForALocationOnlyEcho() {
+        val cityDefault = PrayerRules.CITY_DEFAULT_METHOD
+        assertFalse(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi", false))
+        assertFalse(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", null, null, false))
+        assertFalse(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", null, null, true))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi", true))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "KARACHI", "hanafi", false))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", "shafi", false))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, true, "EGYPTIAN", "hanafi", "EGYPTIAN", null, false))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, false, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi", false))
+        assertTrue(PrayerRules.hasPairedMethodOverride(cityDefault, false, "EGYPTIAN", "hanafi", "EGYPTIAN", null, false))
+        assertTrue(PrayerRules.hasPairedMethodOverride("EGYPTIAN", true, "EGYPTIAN", "hanafi", "EGYPTIAN", "hanafi", false))
     }
 
     @Test fun prayerMinutesAlwaysRoundDown() {
