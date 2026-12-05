@@ -105,7 +105,7 @@ final class CompanionDeviceCheck {
                 check(prefs.edit().putString("locale",language).commit(),"Language prerequisite");
                 Set<String> bound=bindings(test);check(bound.size()==5,"All pairing actions have real bindings");
             }
-            check(prefs.edit().putString("theme","mihrab").putInt("home_side",0).putInt("ui_scale",100).putBoolean("quick_labels",false).putInt("prayer_offset_2",3).commit(),"Settings prerequisites");
+            check(prefs.edit().putString("theme","mihrab").putInt("home_side",0).putInt("ui_scale",100).putString("digits","auto").putBoolean("quick_labels",false).putInt("prayer_offset_2",3).commit(),"Settings prerequisites");
             phase(test,"Actual settings host");
             activity=launch(test);app=(CompanionApplication)activity.getApplication();CompanionApplication host=app;
             check(app.pairing.clients().isEmpty(),"No existing emulator trust may be replaced");app.open();until(()->!host.token.isEmpty());
@@ -143,7 +143,12 @@ final class CompanionDeviceCheck {
             android.app.Activity chooser=host.activity();test.runOnMainSync(chooser::finish);until(()->host.activity() instanceof PairingActivity);
             check(client.call("POST","/v1/command",Json.object("id","tests.cancel").put("value",""),credential).body.getString("status").equals("accepted"),"Preview Stop is safe while idle");
             phase(test,"Preview command");
-            check(prefs.edit().putInt("test_prayer", PrayerDay.ASR).putInt(Prefs.ADHAN_VOLUME, 0).commit(),"Silent paired Asr preview fixture");
+            check(prefs.edit().remove(Prefs.SCHEDULED_ALERTS).putInt("test_prayer", PrayerDay.ASR).putInt(Prefs.ADHAN_VOLUME, 0).commit(), "Silent paired Asr preview with existing settings");
+            JSONObject prior = client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            check("true".equals(prior.getString("reminders.enabled")), "The v1 master reflects the default on existing TVs");
+            JSONObject paused = client.call("POST","/v1/settings",new JSONObject().put("expected",prior)
+                .put("changes",Json.object("reminders.enabled","false")),credential).body;
+            check("saved".equals(paused.getString("status")) && !Prefs.scheduledAlerts(app), "A paired phone pauses scheduled alerts");
             check(client.call("POST","/v1/command",Json.object("id","tests.adhan-short").put("value",""),credential).body.getString("status").equals("accepted"),"Companion preview accepted");
             until(()->host.activity() instanceof AdhanPreviewActivity);
             check(host.activity().getIntent().getIntExtra("prayer",-1)==PrayerDay.ASR,"Paired preview follows the TV test prayer");
@@ -153,11 +158,24 @@ final class CompanionDeviceCheck {
 
 
             phase(test,"Settings/lifecycle/revocation");
+            check(prefs.edit().putString("city","cairo").remove("method").commit(),"Native City default fixture");
             JSONObject snapshot=client.call("GET","/v1/settings",null,credential).body,base=snapshot.getJSONObject("values");
+            check("false".equals(base.getString("reminders.enabled")), "Explicit preview preserves the paused schedule");
+            check(base.getString("display.digits").equals(Screen.loadText(app).ar?"eastern":"western"),"Automatic projects the current script for v1 phones");
+            check(base.getString("prayer.method").equals("EGYPTIAN"),"Paired comparison sees the concrete city method");
+            check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("prayer.method","city-default")),credential).status==400,"Android v1 accepts concrete methods only");
             check(base.getString("display.size").equals("100"),"Actual settings read");
             check(base.getString("appearance.mihrab-opacity").equals("85"),"New opacity default is offered");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("appearance.mihrab-opacity","70")),credential).body.getString("status").equals("saved")&&Prefs.of(app).getInt("mihrab_opacity",0)==70,"Opacity persists through actual companion adapter");
             base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            check("auto".equals(prefs.getString("digits","")),"An unrelated paired edit preserves automatic digits");
+            for(String mode:new String[]{"eastern","western"}) {
+                JSONObject reply=client.call("POST","/v1/settings",new JSONObject().put("expected",base)
+                    .put("changes",Json.object("display.digits",mode)),credential).body;
+                check("saved".equals(reply.getString("status"))&&mode.equals(prefs.getString("digits","")),"Paired phones still save "+mode);
+                base=reply.getJSONObject("values");
+                check(mode.equals(base.getString("display.digits")),"Explicit digits round-trip through v1");
+            }
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("appearance.mihrab-opacity","86")),credential).status==400,"Off-step opacity rejected");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("reminders.volume","71")),credential).status==400,"Off-step Adhan volume rejected");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("reminders.volume","70")),credential).body.getString("status").equals("saved")
@@ -170,10 +188,65 @@ final class CompanionDeviceCheck {
             base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
             check(prefs.edit().putBoolean("quick_labels",true).commit(),"Concurrent unrelated TV edit");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("display.size","120")),credential).body.getString("status").equals("saved"),"Independent patch saves");
-            check(Prefs.quickLabels(app)&&Prefs.prayerOffset(app,2)==3,"Unrelated TV settings preserved");
+            check(Prefs.quickLabels(app)&&Prefs.prayerOffset(app,2)==3&&!prefs.contains("method"),"Unrelated TV settings and City default preserved");
             base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("prayer.location","makkah")),credential).body.getString("status").equals("saved"),"City apply");
             check(Prefs.city(app).id.equals("makkah")&&Prefs.method(app)==PrayerMethod.UMM_AL_QURA&&Prefs.prayerOffset(app,2)==3,"TV owns dependent defaults");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            check(!prefs.contains("method")&&base.getString("prayer.method").equals("UMM_AL_QURA"),"Paired city change preserves City default and projects the new recommendation");
+            check(prefs.edit().putString("city","cairo").putString("madhab","hanafi").commit(),"City default with a selected Asr school");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            JSONObject locationSync=Json.object("prayer.location","makkah").put("prayer.method",base.getString("prayer.method"))
+                .put("prayer.asr",base.getString("prayer.asr"));
+            JSONObject synced=client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",locationSync),credential).body;
+            base=synced.getJSONObject("values");
+            check(synced.getString("status").equals("saved")&&base.getString("prayer.location").equals("makkah")
+                &&base.getString("prayer.method").equals("UMM_AL_QURA")&&!prefs.contains("method")
+                &&base.getString("prayer.asr").equals("hanafi"),"Location-only sync follows the city recommendation and keeps the TV Asr school");
+            check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("prayer.method","UMM_AL_QURA")),credential).body.getString("status").equals("saved")
+                &&"UMM_AL_QURA".equals(prefs.getString("method",null)),"Explicit paired write overrides City default even when the projected value matches");
+            check(prefs.edit().putString("city","cairo").putString("method","EGYPTIAN").commit(),"Fixed TV method fixture");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",locationSync),credential).body.getString("status").equals("saved")
+                &&Prefs.city(app).id.equals("makkah")&&"EGYPTIAN".equals(prefs.getString("method",null)),"Location-only sync keeps a fixed TV method");
+            check(prefs.edit().putString("city","cairo").remove("method").putString("madhab","shafi").commit(),"City default calculation sync fixture");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",locationSync),credential).body.getString("status").equals("saved")
+                &&"EGYPTIAN".equals(prefs.getString("method",null))&&Prefs.madhab(app)==com.batoulapps.adhan.Madhab.HANAFI,
+                "Paired city and Asr change applies the supplied calculation settings");
+            check(prefs.edit().putString("city","cairo").remove("method").putInt("hijri_offset",0).commit(),"City default with a Hijri adjustment sync fixture");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            JSONObject calculationSync=Json.object("prayer.location","makkah").put("prayer.method",base.getString("prayer.method"))
+                .put("prayer.asr",base.getString("prayer.asr")).put("prayer.hijri","1");
+            synced=client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",calculationSync),credential).body;
+            base=synced.getJSONObject("values");
+            check(synced.getString("status").equals("saved")&&base.getString("prayer.location").equals("makkah")
+                &&base.getString("prayer.method").equals("EGYPTIAN")&&"EGYPTIAN".equals(prefs.getString("method",null))
+                &&base.getString("prayer.asr").equals("hanafi")&&base.getString("prayer.hijri").equals("1"),
+                "Paired city and Hijri change applies the supplied calculation settings");
+            check(prefs.edit().putString("city","cairo").remove("method").putInt("hijri_offset",0).commit(),"City default with unchanged Hijri fixture");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            JSONObject matchingCalculation=Json.object("prayer.location","makkah").put("prayer.method",base.getString("prayer.method"))
+                .put("prayer.asr",base.getString("prayer.asr")).put("prayer.hijri",base.getString("prayer.hijri"));
+            JSONObject matchingEdit=new JSONObject().put("expected",base).put("changes",matchingCalculation);
+            check(prefs.edit().putInt("hijri_offset",1).commit(),"Concurrent Hijri edit");
+            JSONObject conflict=client.call("POST","/v1/settings",matchingEdit,credential).body;
+            check(conflict.getString("status").equals("conflict")&&conflict.getJSONArray("conflicts").getString(0).equals("prayer.hijri")
+                &&Prefs.city(app).id.equals("cairo")&&!prefs.contains("method")&&Prefs.hijriOffset(app)==1,"A stale Hijri baseline cannot fix the method or change the city");
+            check(prefs.edit().putInt("hijri_offset",0).commit(),"Restore the matching Hijri value");
+            synced=client.call("POST","/v1/settings",matchingEdit,credential).body;
+            base=synced.getJSONObject("values");
+            check(synced.getString("status").equals("saved")&&base.getString("prayer.location").equals("makkah")
+                &&"EGYPTIAN".equals(prefs.getString("method",null))&&base.getString("prayer.hijri").equals("0"),
+                "Unchanged Hijri distinguishes explicit calculation sync from a Location-only echo");
+            check(prefs.edit().putString("city","cairo").remove("method").commit(),"City default with explicit sync method fixture");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            JSONObject overrides=Json.object("prayer.location","makkah").put("prayer.method","KARACHI").put("prayer.asr","hanafi");
+            check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",overrides),credential).body.getString("status").equals("saved")
+                &&Prefs.method(app)==PrayerMethod.KARACHI,"Paired city and method patch honors explicit overrides");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("prayer.location","makkah")),credential).body.getString("status").equals("saved")
+                &&"UMM_AL_QURA".equals(prefs.getString("method",null))&&prefs.getString("madhab","").equals("shafi"),"Existing v1 same-city writes reapply both city defaults");
             check(!CustomAdhan.active(app,false),"Recording test requires a disposable TV profile");
             java.io.File audio=java.io.File.createTempFile("sync-audio-", ".mp3",app.getCacheDir());
             try {
@@ -213,7 +286,10 @@ final class CompanionDeviceCheck {
             base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");prefs.edit().putInt("home_side",1).commit();
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("appearance.background","solid")),credential).body.getString("status").equals("conflict"),"Appearance group conflict");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("display.size","111")),credential).status==400&&Prefs.uiScale(app)==120,"Invalid numeric boundary cannot change storage");
-            PairingActivity closing=activity;test.runOnMainSync(closing::finish);activity=null;until(()->!host.foreground&&!host.listening());
+            test.getTargetContext().startActivity(new Intent(test.getContext(), UiContractAppFixture.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY));
+            until(()->!host.foreground&&!host.listening());
+            PairingActivity closing=activity;test.runOnMainSync(closing::finish);activity=null;
             try{client.call("GET","/v1/info",null,credential);throw new AssertionError("Listener survived app backgrounding");}catch(java.io.IOException expected){}
             activity=launch(test);until(host::listening);
             check(client.call("GET","/v1/info",null,credential).status==200,"Approved phone reconnects after foreground return");
@@ -238,7 +314,8 @@ final class CompanionDeviceCheck {
         try {
             check(android.os.Build.HARDWARE.contains("ranchu") || android.os.Build.FINGERPRINT.contains("generic"),"Emulator host only");
             check(!qr.exists()&&!stop.exists(),"No stale host fixture may be replaced");
-            check(prefs.edit().putString("locale","en").putInt("ui_scale",100).putInt("home_side",0).putString("theme","mihrab").commit(),"Host prerequisites");
+            check(prefs.edit().putString("locale","en").putInt("ui_scale",100).putInt("home_side",0).putString("theme","mihrab")
+                .putString("city","cairo").remove("method").putString("madhab","hanafi").putInt("hijri_offset",0).commit(),"Host prerequisites");
             activity=launch(test);app=(CompanionApplication)activity.getApplication();CompanionApplication ready=app;
             check(app.pairing.clients().isEmpty(),"Host requires fresh emulator trust");app.open();until(()->!ready.token.isEmpty());
             JSONObject payload=new JSONObject().put("type","miqat-tv-pair").put("version",app.config.qrVersion).put("url",app.endpoint()).put("pin",app.identity.pin)

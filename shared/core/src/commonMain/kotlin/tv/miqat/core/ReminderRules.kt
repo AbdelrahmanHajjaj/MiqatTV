@@ -27,11 +27,13 @@ object ReminderRules {
         return (if (quiet && inside) quietMode else mode).toInt()
     }
 
-    fun dueCall(times: DoubleArray, now: Double, adhan: Boolean, bellMask: Int, windowMs: Double): Int =
-        if (adhan) duePrayer(times, now, bellMask, windowMs) else -1
+    @kotlin.jvm.JvmOverloads
+    fun dueCall(times: DoubleArray, now: Double, adhan: Boolean, bellMask: Int, windowMs: Double, enabled: Boolean = true): Int =
+        if (enabled && adhan) duePrayer(times, now, bellMask, windowMs) else -1
 
-    fun dueAnnounce(times: DoubleArray, now: Double, adhan: Boolean, announce: Boolean, bellMask: Int, windowMs: Double): Int =
-        if (announce) duePrayer(times, now, if (adhan) bellMask.inv() else 63, windowMs) else -1
+    @kotlin.jvm.JvmOverloads
+    fun dueAnnounce(times: DoubleArray, now: Double, adhan: Boolean, announce: Boolean, bellMask: Int, windowMs: Double, enabled: Boolean = true): Int =
+        if (enabled && announce) duePrayer(times, now, if (adhan) bellMask.inv() else 63, windowMs) else -1
 
     private fun duePrayer(times: DoubleArray, now: Double, eligibleMask: Int, windowMs: Double): Int {
         PrayerRules.validateTimes(times)
@@ -43,8 +45,9 @@ object ReminderRules {
         return -1
     }
 
-    fun dueReminder(nextTime: Double, now: Double, minutes: Int): Boolean {
-        if (minutes <= 0) return false
+    @kotlin.jvm.JvmOverloads
+    fun dueReminder(nextTime: Double, now: Double, minutes: Int, enabled: Boolean = true): Boolean {
+        if (!enabled || minutes <= 0) return false
         val left = secondsUntil(nextTime, now)
         return left > 0 && left <= minutes * 60.0
     }

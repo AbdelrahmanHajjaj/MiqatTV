@@ -51,6 +51,10 @@ public class NowActivity extends Screen {
     @Override
     @SuppressWarnings("deprecation")
     void build() {
+        if (scheduledAlertsOff()) {
+            finish();
+            return;
+        }
         if (!isPreview() && Build.VERSION.SDK_INT < 27) {
             // API 27+ reads turnScreenOn from the manifest before starting this activity.
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
@@ -122,11 +126,19 @@ public class NowActivity extends Screen {
         // A third-party dream can stop/resume this activity while waking. Wait until the call is actually
         // visible before starting audio or its close countdown, rather than playing behind the dream.
         if (hasFocus && !started) {
+            if (scheduledAlertsOff()) {
+                finish();
+                return;
+            }
             started = true;
             boolean preview = isPreview();
             if (preview || Prefs.adhan(this)) startAdhan(!preview && getIntent().getBooleanExtra(SCHEDULED_CALL, false));
             scheduleClose();
         }
+    }
+
+    private boolean scheduledAlertsOff() {
+        return getIntent().getBooleanExtra(SCHEDULED_CALL, false) && !Prefs.scheduledAlerts(this);
     }
 
     /**
