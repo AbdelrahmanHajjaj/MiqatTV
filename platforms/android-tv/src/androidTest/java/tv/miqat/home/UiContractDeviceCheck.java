@@ -24,7 +24,9 @@ import android.widget.TextView;
 import com.batoulapps.adhan.Madhab;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -169,8 +171,11 @@ final class UiContractDeviceCheck {
                         key(test, active[0], KeyEvent.KEYCODE_BACK);
                     }
                     if (section == 2) checkRadioPlayback(test, active[0], prefs);
-                    if (section == 3) checkDigits(test, active[0], prefs, language);
-                    if (section == 3) checkDockTimeout(test, active[0], prefs);
+                    if (section == 3) {
+                        checkClockScreen(test, active[0], prefs);
+                        checkDigits(test, active[0], prefs, language);
+                        checkDockTimeout(test, active[0], prefs);
+                    }
                     if (section < 6) key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 }
                 checkAbout(test, active[0]);
@@ -1047,6 +1052,82 @@ final class UiContractDeviceCheck {
             if (hadScale) restore.putInt("ui_scale", savedScale); else restore.remove("ui_scale");
             check(restore.commit(), "Restore Radio test size");
             onMain(test, () -> { settings.loadSettings(null); settings.build(); });
+        }
+    }
+
+    private static void checkClockScreen(Instrumentation test, SettingsActivity settings, SharedPreferences prefs) {
+        boolean hadScale = prefs.contains("ui_scale");
+        int savedScale = Prefs.uiScale(settings);
+        try {
+            for (int scale : new int[] {80, 100, 150}) {
+                Prefs.setUiScale(settings, scale);
+                onMain(test, () -> {
+                    settings.loadSettings(null);
+                    settings.build();
+                    ((FocusTile[]) field(settings, "nav"))[3].requestFocus();
+                });
+                key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+                int last = ((List<?>) field(settings, "rows")).size() - 1;
+                for (int index = 0; index < last; index++) key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+                onMain(test, () -> {
+                    SettingsActivity.Row clock = appearanceRow(settings, last);
+                    check(clock.contract.getId().equals("display.open-clock") && clock.tile.isFocused()
+                        && settings.t.clockScreen().contentEquals(clock.label.getText()), "Clock screen is reachable at " + scale + "%");
+                });
+                Instrumentation.ActivityMonitor monitor = test.addMonitor(ClockActivity.class.getName(), null, false);
+                ClockActivity clock;
+                try {
+                    key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+                    clock = (ClockActivity) test.waitForMonitorWithTimeout(monitor, 5000);
+                } finally { test.removeMonitor(monitor); }
+                check(clock != null, "Display & controls opens the clock screen");
+                waitFocus(clock);
+                onMain(test, () -> {
+                    MiqatClockFace face = clock.root.findViewWithTag("clock.face");
+                    TextView time = face.findViewWithTag("clock.time");
+                    RectF viewport = inWindow(clock.findViewById(android.R.id.content), false);
+                    check(time.length() > 0 && face.getLayoutDirection() == settings.root.getLayoutDirection()
+                        && viewport.contains(inWindow(face, false)), "Clock contents fit and follow layout direction at " + scale + "%");
+                    if (scale == 100) checkClockZones(clock, face, prefs);
+                });
+                test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+                waitFocus(settings);
+                onMain(test, () -> check(appearanceRow(settings, last).tile.isFocused(), "Back restores focus to Clock screen"));
+                key(test, settings, KeyEvent.KEYCODE_BACK);
+            }
+        } finally {
+            SharedPreferences.Editor restore = prefs.edit();
+            if (hadScale) restore.putInt("ui_scale", savedScale); else restore.remove("ui_scale");
+            check(restore.commit(), "Restore clock screen fixture size");
+            onMain(test, () -> { settings.loadSettings(null); settings.build(); });
+        }
+    }
+
+    private static void checkClockZones(ClockActivity clock, MiqatClockFace face, SharedPreferences prefs) {
+        String savedZone = prefs.getString(Prefs.PRAYER_ZONE, null);
+        String savedClock = prefs.getString("clock", null);
+        Date instant = Date.from(Instant.parse("2026-11-13T06:00:00Z"));
+        TextView time = face.findViewWithTag("clock.time");
+        TextView date = face.findViewWithTag("clock.date");
+        TextView next = face.findViewWithTag("clock.next");
+        try {
+            for (String offset : List.of("-720", "840")) {
+                prefs.edit().putString(Prefs.PRAYER_ZONE, offset).putString("clock", "24").apply();
+                face.reset();
+                face.update(instant);
+                PrayerDay day = face.prayerDay();
+                boolean thursday = "-720".equals(offset);
+                String weekday = thursday ? (clock.t.ar ? "الخميس" : "Thursday") : (clock.t.ar ? "الجمعة" : "Friday");
+                String nextPrayer = clock.t.prayerNamesFor(day.friday)[day.nextIndex] + " "
+                    + Screen.clock(clock.t, day.nextTime, true, 1f, Prefs.zone(clock));
+                check(clock.t.d(thursday ? "18:00" : "20:00").contentEquals(time.getText())
+                    && date.getText().toString().startsWith(weekday) && nextPrayer.contentEquals(next.getContentDescription()),
+                    "Clock time, weekday and next prayer follow the selected zone " + offset);
+            }
+        } finally {
+            prefs.edit().putString(Prefs.PRAYER_ZONE, savedZone).putString("clock", savedClock).apply();
+            face.reset();
+            clock.onTick();
         }
     }
 

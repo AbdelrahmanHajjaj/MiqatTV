@@ -730,6 +730,10 @@ public class SettingsActivity extends Screen {
                 new Row("display.open-bar") {
                     String label() { return t.openDock(); }
                     void open() { if (!RemoteKeys.toggleDock()) SystemScreens.open(c, Settings.ACTION_ACCESSIBILITY_SETTINGS); }
+                },
+                new Row("display.open-clock") {
+                    String label() { return t.clockScreen(); }
+                    void open() { startSafely(new Intent(c, ClockActivity.class)); }
                 });
             case APPEARANCE: {
                 List<Row> appearance = new ArrayList<>();

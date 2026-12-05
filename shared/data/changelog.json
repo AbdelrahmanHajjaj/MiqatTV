@@ -57,6 +57,8 @@
      "ar": "على تلفاز أندرويد، يمكن إغلاق شريط الصلاة بعد ١٠ أو ٢٠ أو ٣٠ ثانية من آخر ضغطة على جهاز التحكم. ويظل الإغلاق اليدوي هو الخيار الافتراضي."},
     {"en": "On Android TV, choose a prayer to preview its reminder banner, card, spoken reminders or Adhan. You can also schedule a test for 30 seconds later and cancel it. Stop on a paired phone ends only the Adhan preview started from the phone. A scheduled Adhan closes any active Adhan preview.",
      "ar": "على تلفاز أندرويد، اختر صلاة لمعاينة لافتة التذكير أو بطاقته أو سماع التذكير الصوتي أو الأذان. ويمكنك جدولة اختبار بعد ٣٠ ثانية وإلغاؤه. يوقف زر الإيقاف في الهاتف المقترن معاينة الأذان التي بدأت من الهاتف فقط. وعند بدء الأذان المجدول، تُغلق معاينة الأذان الجارية."},
+    {"en": "Open a full-screen clock with the next prayer from Display & controls on Android TV.",
+     "ar": "افتح شاشة الساعة بملء الشاشة مع موعد الصلاة القادمة من قسم «العرض والتحكم» على تلفاز أندرويد."},
     {"en": "On Android TV and phones, Reset adjustments clears all six prayer time offsets and keeps your Hijri adjustment and alert settings.",
      "ar": "يعيد خيار «إعادة الدقائق إلى الصفر» على تلفاز أندرويد والهواتف تعديلات مواقيت الصلاة الستة إلى الصفر، ويحفظ تعديل التاريخ الهجري وإعدادات التنبيهات."}
   ],
