@@ -1,5 +1,6 @@
 package tv.miqat.home;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Handler;
@@ -22,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 
 /** Semantic LAN IDs bind to the same preference keys and side effects as the native editors. */
 final class CompanionSettings implements PairingRoutes.Settings {
+    private static final String COMPANION_PREVIEW = "companionPreview";
     private final CompanionApplication app;
     private final JSONObject catalog;
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -37,7 +39,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         }
         map(strings,"prayer.location","city","prayer.method","method","prayer.asr","madhab","prayer.zone",Prefs.PRAYER_ZONE,"reminders.voice","voice","reminders.fajr-voice","voice_fajr",
             "radio.station","station","display.language","locale","display.digits","digits","display.clock","clock","display.bar-mode","dock_mode",
-            "display.bar-position","dock_position","appearance.favourites","home_layout","appearance.theme","theme","appearance.background","background",
+            "display.bar-position","dock_position","display.bar-timeout",Prefs.DOCK_TIMEOUT,"appearance.favourites","home_layout","appearance.theme","theme","appearance.background","background",
             "appearance.custom-theme","theme_json","device.redirects","redirects");
         map(numbers,"prayer.hijri","hijri_offset","prayer.facing","facing","reminders.before","remind","reminders.close","call_close","reminders.volume",Prefs.ADHAN_VOLUME,
             "radio.screen-off","radio_dark","display.size","ui_scale","appearance.mihrab-opacity","mihrab_opacity","appearance.lighting","lighting","appearance.cycle","appearance_cycle");
@@ -88,12 +90,15 @@ final class CompanionSettings implements PairingRoutes.Settings {
             } finally { java.nio.file.Files.deleteIfExists(staging.toPath()); }
         } finally {recording.unlock();}
     }
+    private static boolean isCompanionPreview(Activity activity) {
+        return activity instanceof AdhanPreviewActivity && activity.getIntent().getBooleanExtra(COMPANION_PREVIEW, false);
+    }
     @Override public JSONObject remote()throws Exception{return onMain(()->{
         if(!app.foreground)throw new IllegalStateException("Launcher inactive");
         JSONArray commands=new JSONArray(),inputs=new JSONArray();
         for(String id:app.config.commands)if(!id.equals("device.exit-input"))commands.put(id);
         for(InputSources.Source source:InputSources.list(app))inputs.put(new JSONObject().put("value",source.intent.toUri(0)).put("label",source.label));
-        android.app.Activity activity=app.activity();boolean preview=activity instanceof NowActivity&&((NowActivity)activity).companionPreview();
+        Activity activity=app.activity();boolean preview=isCompanionPreview(activity);
         String radio=Radio.state()==Radio.PLAYING?"playing":Radio.state()==Radio.CONNECTING||Radio.state()==Radio.RETRYING?"loading":Radio.state()==Radio.PAUSED?"paused":"idle";
         return new JSONObject().put("commands",commands).put("inputs",inputs).put("input","")
             .put("view",activity==null?"":activity.getClass().getSimpleName()).put("media",new JSONObject().put("kind",preview?"adhan":Radio.on()?"radio":"")
@@ -104,7 +109,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         if(!app.config.commands.contains(id)||value.length()>2048||!id.equals("device.inputs")&&!value.isEmpty())throw new IllegalArgumentException("Unsupported command");
         boolean stopping=id.equals("radio.stop")||id.equals("tests.cancel");
         if(!stopping&&app.busy())return Json.object("status","busy");
-        android.app.Activity activity=app.activity();
+        Activity activity=app.activity();
         switch(id){
             case "device.home":app.startActivity(new android.content.Intent(app,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK|android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP));break;
             case "device.inputs":
@@ -116,8 +121,12 @@ final class CompanionSettings implements PairingRoutes.Settings {
                 }break;
             case "radio.play":if(!Radio.on())Radio.start(app);break;
             case "radio.stop":Radio.stop();break;
-            case "tests.adhan-short":app.startActivity(new android.content.Intent(app,NowActivity.class).putExtra("companionPreview",true).putExtra("prayer",PrayerDay.DHUHR).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));break;
-            case "tests.cancel":if(activity instanceof NowActivity&&((NowActivity)activity).companionPreview())activity.finish();break;
+            case "tests.adhan-short":
+                activity.startActivity(AdhanPreviewActivity.intent(activity, Prefs.testPrayer(app), false).putExtra(COMPANION_PREVIEW, true));
+                break;
+            case "tests.cancel":
+                if(isCompanionPreview(activity))activity.finish();
+                break;
             default:return Json.object("status","unavailable");
         }
         return Json.object("status","accepted");
@@ -175,6 +184,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         if(id.equals("display.digits"))return Screen.loadText(app).eastern?"eastern":"western";
         if(id.equals("display.clock"))return Prefs.clock(app);
         if(id.equals("display.bar-position"))return p.getString("dock_position","bottom");
+        if(id.equals("display.bar-timeout"))return String.valueOf(Prefs.dockTimeout(app));
         if(id.equals("display.size"))return String.valueOf(Prefs.uiScale(app));
         if(id.equals("reminders.spoken"))return String.valueOf(Prefs.remindVoice(app));
         if(id.equals("reminders.close"))return String.valueOf(Prefs.callCloseMinutes(app));

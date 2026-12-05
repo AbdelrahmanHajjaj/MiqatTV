@@ -53,6 +53,12 @@
      "ar": "تتلاءم مقارنة مواقيت الصلاة عبر الإنترنت على تلفاز أندرويد مع أحجام الواجهة الأكبر، ويمكن تمريرها بجهاز التحكم."},
     {"en": "On LG webOS, hold OK in All apps to arrange your favourites. In Appearance, choose one or two rows of favourites on Home.",
      "ar": "على تلفاز LG، اضغط مطولًا على OK في «كل التطبيقات» لترتيب المفضلة. ويمكنك اختيار صف واحد أو صفّين للمفضلة في الشاشة الرئيسية من إعدادات المظهر."},
+    {"en": "On Android TV, the prayer bar can close after 10, 20 or 30 seconds without a remote key press. Manual closing remains the default.",
+     "ar": "على تلفاز أندرويد، يمكن إغلاق شريط الصلاة بعد ١٠ أو ٢٠ أو ٣٠ ثانية من آخر ضغطة على جهاز التحكم. ويظل الإغلاق اليدوي هو الخيار الافتراضي."},
+    {"en": "On Android TV, choose a prayer to preview its reminder banner, card, spoken reminders or Adhan. You can also schedule a test for 30 seconds later and cancel it. Stop on a paired phone ends only the Adhan preview started from the phone. A scheduled Adhan closes any active Adhan preview.",
+     "ar": "على تلفاز أندرويد، اختر صلاة لمعاينة لافتة التذكير أو بطاقته أو سماع التذكير الصوتي أو الأذان. ويمكنك جدولة اختبار بعد ٣٠ ثانية وإلغاؤه. يوقف زر الإيقاف في الهاتف المقترن معاينة الأذان التي بدأت من الهاتف فقط. وعند بدء الأذان المجدول، تُغلق معاينة الأذان الجارية."},
+    {"en": "Open a full-screen clock with the next prayer from Display & controls on Android TV.",
+     "ar": "افتح شاشة الساعة بملء الشاشة مع موعد الصلاة القادمة من قسم «العرض والتحكم» على تلفاز أندرويد."},
     {"en": "Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable.",
      "ar": "أنشئ سمة مخصصة أو استوردها على هاتف أندرويد أو آيفون، ثم عاينها وطبّقها في إعدادات المظهر. يتكيّف تظليل الخلفية ليبقى النص واضحًا."}
   ],

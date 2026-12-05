@@ -143,14 +143,17 @@ final class CompanionDeviceCheck {
             android.app.Activity chooser=host.activity();test.runOnMainSync(chooser::finish);until(()->host.activity() instanceof PairingActivity);
             check(client.call("POST","/v1/command",Json.object("id","tests.cancel").put("value",""),credential).body.getString("status").equals("accepted"),"Preview Stop is safe while idle");
             phase(test,"Preview command");
-            check(prefs.edit().remove(Prefs.SCHEDULED_ALERTS).putInt(Prefs.ADHAN_VOLUME, 0).commit(), "Silent preview with existing settings");
+            check(prefs.edit().remove(Prefs.SCHEDULED_ALERTS).putInt("test_prayer", PrayerDay.ASR).putInt(Prefs.ADHAN_VOLUME, 0).commit(), "Silent paired Asr preview with existing settings");
             JSONObject prior = client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
             check("true".equals(prior.getString("reminders.enabled")), "The v1 master reflects the default on existing TVs");
             JSONObject paused = client.call("POST","/v1/settings",new JSONObject().put("expected",prior)
                 .put("changes",Json.object("reminders.enabled","false")),credential).body;
             check("saved".equals(paused.getString("status")) && !Prefs.scheduledAlerts(app), "A paired phone pauses scheduled alerts");
             check(client.call("POST","/v1/command",Json.object("id","tests.adhan-short").put("value",""),credential).body.getString("status").equals("accepted"),"Companion preview accepted");
-            until(()->host.activity() instanceof NowActivity&&((NowActivity)host.activity()).companionPreview());
+            until(()->host.activity() instanceof AdhanPreviewActivity);
+            check(host.activity().getIntent().getIntExtra("prayer",-1)==PrayerDay.ASR,"Paired preview follows the TV test prayer");
+            check("adhan".equals(client.call("GET","/v1/remote",null,credential).body.getJSONObject("media").getString("kind")),
+                "The paired preview appears as remote Adhan media");
             check(client.call("POST","/v1/command",Json.object("id","device.home").put("value",""),credential).body.getString("status").equals("busy"),"Active adhan owns navigation");
             check(client.call("POST","/v1/command",Json.object("id","tests.cancel").put("value",""),credential).body.getString("status").equals("accepted"),"Explicit preview Stop accepted");
             until(()->host.activity() instanceof PairingActivity);
@@ -164,6 +167,12 @@ final class CompanionDeviceCheck {
             check(base.getString("prayer.method").equals("EGYPTIAN"),"Paired comparison sees the concrete city method");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("prayer.method","city-default")),credential).status==400,"Android v1 accepts concrete methods only");
             check(base.getString("display.size").equals("100"),"Actual settings read");
+            check(base.getString("display.bar-timeout").equals(String.valueOf(Prefs.dockTimeout(app))),"Native prayer bar timeout is offered");
+            check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("display.bar-timeout","20")),credential).body.getString("status").equals("saved")
+                && Prefs.dockTimeout(app)==20,"Companion saves the native prayer bar timeout");
+            base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");
+            check(base.getString("display.bar-timeout").equals("20") && client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("display.bar-timeout","15")),credential).status==400
+                && Prefs.dockTimeout(app)==20,"Only catalog prayer bar timeouts are accepted");
             check(base.getString("prayer.zone").equals(Prefs.zoneChoice(app)),"Paired time zone matches the native choice");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("prayer.zone","345")),credential).body.getString("status").equals("saved")
                 &&Prefs.zone(app).getRawOffset()==345*60000,"Paired quarter-hour offset reaches the native prayer clock");

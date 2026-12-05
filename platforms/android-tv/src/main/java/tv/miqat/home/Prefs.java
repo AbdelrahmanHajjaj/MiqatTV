@@ -13,6 +13,7 @@ import java.time.ZoneOffset;
 import java.util.TimeZone;
 
 import tv.miqat.core.PrayerRules;
+import tv.miqat.core.UiContract;
 import tv.miqat.core.UiScale;
 
 /**
@@ -21,6 +22,12 @@ import tv.miqat.core.UiScale;
  * Screen#facing()}.
  */
 final class Prefs {
+    static final String DOCK_TIMEOUT = "dock_timeout";
+
+    static int dockTimeout(Context c) {
+        return UiContract.INSTANCE.dockTimeoutSeconds(of(c).getString(DOCK_TIMEOUT, "0"));
+    }
+
     private Prefs() {}
 
     static SharedPreferences of(Context c) {
@@ -315,6 +322,11 @@ final class Prefs {
 
     // ---------------------------------------------------------------- display
 
+    static int testPrayer(Context c) {
+        int prayer = of(c).getInt("test_prayer", PrayerDay.FAJR);
+        return PrayerRules.INSTANCE.isPrayer(prayer) ? prayer : PrayerDay.FAJR;
+    }
+
     static String digits(Context c) {
         String value = of(c).getString("digits", "auto");
         if (value.isEmpty() || "auto".equals(value)) return "auto";
@@ -413,6 +425,8 @@ final class Prefs {
                 + p.getString("dock_mode", "hidden")
                 + "|"
                 + p.getString("dock_position", "bottom")
+                + "|"
+                + p.getString(DOCK_TIMEOUT, "0")
                 + "|"
                 + quickLabels(c)
                 + "|"

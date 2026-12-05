@@ -386,6 +386,7 @@ final class Text {
     String appVolume() { return ar ? "مستوى صوت الأذان" : "Adhan volume"; }
     String perPrayerAdhan() { return ar ? "أذان كل صلاة" : "Per-prayer adhan switches"; }
     String dockAutoHide() { return ar ? "إخفاء الشريط تلقائيًا" : "Hide prayer bar after"; }
+    String[] dockAutoHideChoices() { return ar ? new String[] {"يدويًا", "10 ث", "20 ث", "30 ث"} : new String[] {"Manual", "10 sec", "20 sec", "30 sec"}; }
     String clockScreen() { return ar ? "شاشة الساعة" : "Clock screen"; }
     String tvApps() { return ar ? "تطبيقات التلفاز" : "TV apps"; }
     String startupLauncher() { return ar ? "فتح المشغل عند تشغيل التلفاز" : "Open launcher after TV starts"; }
@@ -393,14 +394,19 @@ final class Text {
     String startupInput() { return ar ? "مدخل بدء التشغيل" : "Startup input"; }
     String exitToInput() { return ar ? "الخروج للمدخل الأصلي" : "Exit to native input"; }
     String testPrayer() { return ar ? "الصلاة المستخدمة للاختبار" : "Test prayer"; }
-    String testBanner() { return ar ? "اختبار لافتة فوق المدخل" : "Test banner over input"; }
-    String testCard() { return ar ? "اختبار بطاقة فوق المدخل" : "Test card over input"; }
+    String testBanner() { return ar ? "اختبار لافتة التذكير" : "Test reminder banner"; }
+    String testCard() { return ar ? "اختبار بطاقة التذكير" : "Test reminder card"; }
     String testAdhanShort() { return ar ? "اختبار الأذان لمدة ١٢ ثانية" : "Test adhan for 12 seconds"; }
     String testAdhanFull() { return ar ? "تشغيل الأذان كاملًا" : "Play full adhan"; }
     String testSpoken() { return ar ? "اختبار التذكير الصوتي" : "Test spoken reminder"; }
     String testAnnouncement() { return ar ? "اختبار إعلان وقت الصلاة" : "Test prayer-time announcement"; }
     String testBackground() { return ar ? "اختبار خدمة الخلفية بعد ٣٠ ثانية" : "Test background service in 30 seconds"; }
     String cancelTest() { return ar ? "إلغاء الاختبار المؤجل" : "Cancel scheduled test"; }
+    String testScheduled() { return ar ? "الأذان التجريبي بعد ٣٠ ثانية" : "Test adhan in 30 seconds"; }
+    String testCancelled() { return ar ? "أُلغي الاختبار" : "Test cancelled"; }
+    String testServiceUnavailable() { return ar ? "خدمة أزرار الريموت غير متاحة" : "Remote buttons service unavailable"; }
+    String testAudioUnavailable() { return ar ? "تعذّر تشغيل الصوت" : "Audio unavailable"; }
+    String testBannerUnavailable() { return ar ? "لافتة التذكير غير متاحة الآن" : "Reminder banner unavailable now"; }
     String resetOffsets() { return ar ? "إعادة الدقائق إلى الصفر" : "Reset adjustments"; }
     String checkOnline() { return ar ? "مقارنة المواقيت عبر الإنترنت" : "Check online"; }
     String onlineHelp() { return ar ? "مقارنة مع AlAdhan دون تغيير المواقيت أو التنبيهات المحسوبة." : "Compare with AlAdhan without changing calculated times or reminders."; }

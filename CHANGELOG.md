@@ -29,6 +29,9 @@
 - Android TV can use the TV’s time zone or a fixed UTC offset for prayer times, dates and reminders.
 - On Android TV, the online prayer-time comparison fits larger Interface sizes and scrolls with the remote.
 - On LG webOS, hold OK in All apps to arrange your favourites. In Appearance, choose one or two rows of favourites on Home.
+- On Android TV, the prayer bar can close after 10, 20 or 30 seconds without a remote key press. Manual closing remains the default.
+- On Android TV, choose a prayer to preview its reminder banner, card, spoken reminders or Adhan. You can also schedule a test for 30 seconds later and cancel it. Stop on a paired phone ends only the Adhan preview started from the phone. A scheduled Adhan closes any active Adhan preview.
+- Open a full-screen clock with the next prayer from Display & controls on Android TV.
 - Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable.
 
 ## v0.7.21
