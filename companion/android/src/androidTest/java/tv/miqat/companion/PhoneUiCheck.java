@@ -4,7 +4,9 @@ import android.app.Instrumentation;
 import android.content.*;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.View;
 import android.widget.*;
@@ -420,6 +422,10 @@ final class PhoneUiCheck {
         GradientDrawable shade = (GradientDrawable) preview.getBackground();
         for (int color : shade.getColors())
             check(color == a.ground, "Near-threshold preview text needs the opaque Custom artwork shade");
+        a.onboarding.open();
+        LayerDrawable setup = (LayerDrawable) ((View) a.scroll.getParent()).getBackground();
+        check(((ColorDrawable) setup.getDrawable(1)).getColor() == a.ground,
+                "Set up again needs the same readable Custom artwork shade");
         a.tab("prayers");
         try {
             PhoneSchedule.Day day = a.phoneUi.settings.day(System.currentTimeMillis(), 0);
