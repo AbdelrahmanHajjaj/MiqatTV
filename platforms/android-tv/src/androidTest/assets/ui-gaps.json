@@ -10,11 +10,6 @@
     "reason": "No configurable bar timeout row."
   },
   {
-    "id": "appearance.home",
-    "state": "unimplemented",
-    "reason": "Back returns Home; no separate appearance Home row."
-  },
-  {
     "id": "device.startup",
     "state": "os-unsupported",
     "reason": "Android selects the Home launcher at startup and restricts independent background launches at boot."

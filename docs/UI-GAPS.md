@@ -11,7 +11,6 @@ must account for every other ID; this report alone does not prove implementation
 | --- | --- | --- |
 | `prayer.zone` | unimplemented | Uses the TV time zone; no app-local override editor. |
 | `display.bar-timeout` | unimplemented | No configurable bar timeout row. |
-| `appearance.home` | unimplemented | Back returns Home; no separate appearance Home row. |
 | `device.startup` | os-unsupported | Android selects the Home launcher at startup and restricts independent background launches at boot. |
 | `device.startup-show-input` | os-unsupported | Android TV uses the system Home lifecycle and does not embed inputs at startup. |
 | `device.startup-input` | os-unsupported | Android TV does not have an embedded startup input. |
@@ -23,7 +22,6 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `prayer.facing` | unimplemented | Qibla shows true north; manual screen-facing calibration is not ported. |
 | `reminders.pause-media` | os-unsupported | Retail webOS provides no supported playback command for another app or an HDMI source. |
 | `radio.playback` | unimplemented | Uses separate Play/Stop actions instead of a station-row toggle. |
 | `radio.screen-off` | os-unsupported | No supported production panel-off integration on the tested old LG. |

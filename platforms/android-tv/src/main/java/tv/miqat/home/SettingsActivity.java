@@ -820,6 +820,12 @@ public class SettingsActivity extends Screen {
                         refresh();
                         showSaved();
                     }
+                },
+                new Row("appearance.home") {
+                    String label() { return t.home(); }
+                    void open() {
+                        if (InputSources.launch(c, new Intent(c, MainActivity.class))) finish();
+                    }
                 }));
                 return appearance;
             }
@@ -1477,13 +1483,9 @@ public class SettingsActivity extends Screen {
         showStatus(started ? (before ? t.testSpoken() : t.testAnnouncement()) : t.testAudioUnavailable());
     }
 
-    void dismissTestCard() {
-        if (testCard != null) testCard.dismiss();
-    }
-
     @Override
     protected void onDestroy() {
-        dismissTestCard();
+        if (testCard != null) testCard.dismiss();
         super.onDestroy();
     }
 

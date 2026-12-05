@@ -87,6 +87,11 @@ function verifyIslamicTVCore(core) {
   check(ui.minimum('offsets.fajr') === -rules.MAX_OFFSET_MINUTES && ui.maximum('offsets.isha') === rules.MAX_OFFSET_MINUTES, 'UI prayer-offset bounds');
   check(ui.minimum('prayer.hijri') === -rules.MAX_HIJRI_OFFSET_DAYS && ui.maximum('prayer.hijri') === rules.MAX_HIJRI_OFFSET_DAYS, 'UI Hijri bounds');
   check(ui.minimum('reminders.volume') === 0 && ui.maximum('appearance.lighting') === 100, 'UI percent bounds');
+  var qibla = core.tv.miqat.core.QiblaRules;
+  check(qibla.initialFacing(-1) === 0 && qibla.initialFacing(73) === 73, 'room draft starts at the saved angle');
+  check(qibla.adjustFacing(73, 1, false) === 78 && qibla.adjustFacing(0, -1, false) === 355, 'room draft turn and wrap');
+  check(qibla.adjustFacing(73, 1, true) === 90 && qibla.adjustFacing(0, -1, true) === 315, 'room draft octant snap');
+  check(qibla.relativeBearing(50.5, 73) === 337.5 && qibla.bearingOctant(337.5) === 0, 'relative room bearing and octant');
   check(ui.choices('appearance.countdown')[2] === 'hidden' && ui.choices('appearance.favourites')[0] === 'two_rows', 'semantic UI choices');
   check(ui.choiceEditor('display.language') === 'segments' && ui.choiceEditor('prayer.method') === 'list' && ui.choiceEditor('appearance.theme') === 'carousel', 'shared choice editor kinds');
   ui.validateChoiceCoverage('display.language', ['ar', 'en'], ['system']);

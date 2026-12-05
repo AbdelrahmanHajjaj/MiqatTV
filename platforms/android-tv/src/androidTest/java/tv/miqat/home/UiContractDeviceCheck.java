@@ -270,7 +270,7 @@ final class UiContractDeviceCheck {
                     UiContract.INSTANCE.validateChoiceCoverage(entry.getKey(), entry.getValue().toArray(new String[0]),
                         choiceGaps.getOrDefault(entry.getKey(), new String[0]));
                 }
-                test.runOnMainSync(() -> active[0].finish());
+                checkAppearanceHome(test, active[0], prefs);
                 test.waitForIdleSync(); active[0] = null;
             }
             checkDelayedPrayerTest(test, prefs);
@@ -297,7 +297,7 @@ final class UiContractDeviceCheck {
         test.finish(code, result);
     }
 
-    private static void checkDelayedPrayerTest(Instrumentation test, SharedPreferences prefs) {
+    private static void checkDelayedPrayerTest(Instrumentation test, SharedPreferences prefs) throws Exception {
         String services = UiScaleWindowDeviceCheck.shell(test, "settings get secure enabled_accessibility_services");
         String enabled = UiScaleWindowDeviceCheck.shell(test, "settings get secure accessibility_enabled");
         String fixturePackage = test.getContext().getPackageName();
@@ -334,15 +334,24 @@ final class UiContractDeviceCheck {
             key(test, settings, KeyEvent.KEYCODE_DPAD_UP);
             long start = SystemClock.elapsedRealtime();
             key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            CompanionSettings remote = new CompanionSettings((CompanionApplication) settings.getApplication());
+            check("accepted".equals(remote.command("tests.adhan-short", "").getString("status")), "Start a paired preview during the TV's delay");
+            Activity paired = test.waitForMonitorWithTimeout(monitor, 5000);
+            check(paired != null, "The paired preview opens before the delayed TV test");
+            waitFocus(paired);
+            check("accepted".equals(remote.command("tests.cancel", "").getString("status")), "Phone Stop accepts the paired preview");
+            waitFocus(settings);
+            monitor = test.addMonitor(AdhanPreviewActivity.class.getName(), null, false);
             test.getTargetContext().startActivity(new Intent(test.getContext(), UiContractAppFixture.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             waitForeground(test, fixtureComponent, "The fixture interrupts Settings before delivery");
             Activity preview = test.waitForMonitorWithTimeout(monitor, 36_000);
             check(preview != null && SystemClock.elapsedRealtime() - start >= 29_000
                     && preview.getIntent().getIntExtra("prayer", -1) == PrayerDay.ASR && !preview.getIntent().getBooleanExtra("full", false),
                     "Service delivers the silent selected-prayer preview after 30 seconds");
-            waitFocus(preview);
+            checkLocalPreview(test, remote, preview);
             test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
             waitForeground(test, fixtureComponent, "Back returns to the interrupted fixture app");
+            checkScheduledCallInterruptsPreview(test, prefs, fixtureComponent);
         } finally {
             Activity openedHome = home;
             SettingsActivity openedSettings = settings;
@@ -358,6 +367,36 @@ final class UiContractDeviceCheck {
             UiScaleWindowDeviceCheck.put(test, "accessibility_enabled", enabled);
             test.removeMonitor(monitor);
         }
+    }
+
+    private static void checkScheduledCallInterruptsPreview(Instrumentation test, SharedPreferences prefs, String fixtureComponent) {
+        check(!Prefs.adhan(test.getTargetContext()) && Prefs.adhanVolume(test.getTargetContext()) == 0, "Silent overlap fixture");
+        AdhanPreviewActivity preview = (AdhanPreviewActivity) test.startActivitySync(
+            AdhanPreviewActivity.intent(test.getTargetContext(), PrayerDay.ASR, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        NowActivity call = null;
+        try {
+            waitFocus(preview);
+            onMain(test, () -> check("playing".equals(preview.companionPlayback()), "Full TV preview owns an active muted player"));
+            check(prefs.edit().putBoolean(Prefs.SCHEDULED_ALERTS, true).commit(), "Enable the silent scheduled call");
+            call = (NowActivity) test.startActivitySync(new Intent(test.getTargetContext(), NowActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(NowActivity.SCHEDULED_CALL, true).putExtra("prayer", PrayerDay.MAGHRIB));
+            waitFocus(call);
+            onMain(test, () -> check(preview.isFinishing() && "idle".equals(preview.companionPlayback()),
+                "The scheduled call dismisses the preview and releases its player"));
+            key(test, call, KeyEvent.KEYCODE_BACK);
+            waitForeground(test, fixtureComponent, "Closing the scheduled call returns directly to the interrupted app");
+        } finally {
+            if (call != null) test.runOnMainSync(call::finish);
+            test.runOnMainSync(preview::finish);
+            check(prefs.edit().putBoolean(Prefs.SCHEDULED_ALERTS, false).commit(), "Restore the paused schedule");
+        }
+    }
+
+    private static void checkLocalPreview(Instrumentation test, CompanionSettings remote, Activity preview) throws Exception {
+        waitFocus(preview);
+        check(!"adhan".equals(remote.remote().getJSONObject("media").getString("kind")), "A TV-local preview is outside paired media controls");
+        check("accepted".equals(remote.command("tests.cancel", "").getString("status")), "Phone Stop while a TV preview is active");
+        onMain(test, () -> check(!preview.isFinishing() && preview.hasWindowFocus(), "Phone Stop leaves the TV preview open"));
     }
 
     private static void focusTestRow(Instrumentation test, SettingsActivity settings, String id) {
@@ -388,6 +427,7 @@ final class UiContractDeviceCheck {
 
     private static void checkPrayerTests(Instrumentation test, SettingsActivity settings, SharedPreferences prefs,
                                          Set<String> bound, Map<String, Set<String>> offered) throws Exception {
+        CompanionSettings remote = new CompanionSettings((CompanionApplication) settings.getApplication());
         int savedScale = Prefs.uiScale(settings), savedVolume = Prefs.adhanVolume(settings);
         check(prefs.edit().putInt(Prefs.ADHAN_VOLUME, 0).putInt("test_prayer", PrayerDay.FAJR).commit(), "Silent prayer test fixture");
         int parent = ((List<?>) field(settings, "rows")).size() - 1;
@@ -433,6 +473,7 @@ final class UiContractDeviceCheck {
                                 && preview.getIntent().getIntExtra("prayer", -1) == PrayerDay.DHUHR
                                 && preview.getIntent().getBooleanExtra("full", false) == row.contract.getId().equals("tests.adhan-full"),
                                 "Silent Adhan preview opens with the chosen prayer and duration in the Settings task");
+                            checkLocalPreview(test, remote, preview);
                             key(test, preview, KeyEvent.KEYCODE_BACK);
                             waitFocus(settings);
                             onMain(test, () -> check(row.tile.isFocused(), "Back from Adhan preview restores the originating row"));
@@ -491,6 +532,52 @@ final class UiContractDeviceCheck {
             }
         }
         return null;
+    }
+
+    private static void checkAppearanceHome(Instrumentation test, SettingsActivity activity, SharedPreferences prefs) {
+        boolean hadScale = prefs.contains("ui_scale");
+        int previousScale = prefs.getInt("ui_scale", 100);
+        Activity launcher = null;
+        try {
+            for (int scale : new int[] {80, 100, 150}) {
+                check(prefs.edit().putInt("ui_scale", scale).commit(), "Set Appearance Home test size");
+                onMain(test, () -> {
+                    activity.loadSettings(null);
+                    activity.build();
+                    ((FocusTile[]) field(activity, "nav"))[4].requestFocus();
+                });
+                key(test, activity, KeyEvent.KEYCODE_DPAD_CENTER);
+                int[] rows = new int[1];
+                onMain(test, () -> rows[0] = ((List<?>) field(activity, "rows")).size());
+                for (int index = 1; index < rows[0]; index++) key(test, activity, KeyEvent.KEYCODE_DPAD_DOWN);
+                onMain(test, () -> {
+                    SettingsActivity.Row home = appearanceRow(activity, rows[0] - 1);
+                    check(home.contract.getId().equals("appearance.home") && home.tile.isFocused()
+                            && activity.t.home().contentEquals(home.label.getText()), "Home is reachable at " + scale + "%");
+                    RectF viewport = inWindow((ScrollView) field(activity, "rowScroll"), false);
+                    check(viewport.intersect(inWindow(activity.findViewById(android.R.id.content), false)), "Appearance viewport is visible");
+                    viewport.inset(-1f, -1f);
+                    check(viewport.contains(inWindow(home.tile, true)), "Home is fully visible at " + scale + "%");
+                });
+                if (scale != 150) key(test, activity, KeyEvent.KEYCODE_BACK);
+            }
+            Instrumentation.ActivityMonitor monitor = test.addMonitor(MainActivity.class.getName(), null, false);
+            try {
+                key(test, activity, KeyEvent.KEYCODE_DPAD_CENTER);
+                launcher = test.waitForMonitorWithTimeout(monitor, 5000);
+                check(launcher != null, "Home shortcut launches the launcher");
+                waitFocus(launcher);
+                onMain(test, () -> check(activity.isFinishing(), "Home shortcut leaves Settings"));
+            } finally {
+                test.removeMonitor(monitor);
+            }
+        } finally {
+            if (launcher != null) test.runOnMainSync(launcher::finish);
+            test.waitForIdleSync();
+            SharedPreferences.Editor restore = prefs.edit();
+            if (hadScale) restore.putInt("ui_scale", previousScale); else restore.remove("ui_scale");
+            check(restore.commit(), "Restore Appearance Home test size");
+        }
     }
 
     private static void checkScheduledAlerts(Instrumentation test, SettingsActivity settings, SharedPreferences prefs) {

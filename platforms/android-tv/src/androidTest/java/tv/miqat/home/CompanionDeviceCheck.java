@@ -152,6 +152,8 @@ final class CompanionDeviceCheck {
             check(client.call("POST","/v1/command",Json.object("id","tests.adhan-short").put("value",""),credential).body.getString("status").equals("accepted"),"Companion preview accepted");
             until(()->host.activity() instanceof AdhanPreviewActivity);
             check(host.activity().getIntent().getIntExtra("prayer",-1)==PrayerDay.ASR,"Paired preview follows the TV test prayer");
+            check("adhan".equals(client.call("GET","/v1/remote",null,credential).body.getJSONObject("media").getString("kind")),
+                "The paired preview appears as remote Adhan media");
             check(client.call("POST","/v1/command",Json.object("id","device.home").put("value",""),credential).body.getString("status").equals("busy"),"Active adhan owns navigation");
             check(client.call("POST","/v1/command",Json.object("id","tests.cancel").put("value",""),credential).body.getString("status").equals("accepted"),"Explicit preview Stop accepted");
             until(()->host.activity() instanceof PairingActivity);

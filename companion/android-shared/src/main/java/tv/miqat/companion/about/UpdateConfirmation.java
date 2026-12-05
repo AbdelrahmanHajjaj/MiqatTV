@@ -9,7 +9,7 @@ import android.os.Bundle;
 import android.util.Log;
 import android.widget.Toast;
 
-/** Opens Android's installer confirmation when the user commits an update. */
+/** Opens Android's installer confirmation when an update needs one. */
 public final class UpdateConfirmation extends Activity {
     static final String FAILURE_TEXT = "tv.miqat.update.failure_text";
 
