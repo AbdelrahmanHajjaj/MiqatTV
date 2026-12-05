@@ -43,7 +43,7 @@ final class UiContractDeviceCheck {
         StringBuilder trace = new StringBuilder();
         try {
             Prefs.City city = Prefs.city(test.getTargetContext());
-            PrayerMethod customMethod = city.method == Prefs.METHODS[0] ? Prefs.METHODS[1] : Prefs.METHODS[0];
+            PrayerMethod customMethod = city.method == PrayerMethod.EGYPTIAN ? PrayerMethod.UMM_AL_QURA : PrayerMethod.EGYPTIAN;
             prefs.edit().putString("city", city.id).putString("method", customMethod.name())
                 .putString("madhab", city.madhab == Madhab.HANAFI ? "shafi" : "hanafi").commit();
             Map<String, ?> customPrayer = prefs.getAll();
@@ -84,7 +84,9 @@ final class UiContractDeviceCheck {
                 }
             }
             for (String language : new String[] {"ar", "en"}) {
-                check(prefs.edit().putString("locale", language).putString("theme", "mihrab")
+                SharedPreferences.Editor fixture = prefs.edit();
+                if (language.equals("ar")) fixture.remove("digits"); else fixture.putString("digits", "");
+                check(fixture.putString("locale", language).putString("theme", "mihrab")
                     .remove("theme_json").remove(Prefs.ADHAN_VOLUME).commit(), "Set test prerequisites");
                 active[0] = (SettingsActivity) test.startActivitySync(new Intent(test.getTargetContext(), SettingsActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -140,6 +142,7 @@ final class UiContractDeviceCheck {
                 for (int section = 0; section < 7; section++) {
                     collect(test, active[0], bound, sections[section], offered);
                     trace.append(language).append(':').append(section).append(' ').append(bound).append('\n');
+                    if (section == 0) checkCityMethod(test, active[0], prefs);
                     if (section == 1) {
                         // Open the six-stepper editor from Reminders & adhan.
                         key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
@@ -153,6 +156,8 @@ final class UiContractDeviceCheck {
                         });
                         key(test, active[0], KeyEvent.KEYCODE_BACK);
                     }
+                    if (section == 2) checkRadioPlayback(test, active[0], prefs);
+                    if (section == 3) checkDigits(test, active[0], prefs, language);
                     if (section < 6) key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 }
                 checkAbout(test, active[0]);
@@ -279,6 +284,192 @@ final class UiContractDeviceCheck {
         test.finish(code, result);
     }
 
+    private static void checkDigits(Instrumentation test, SettingsActivity settings, SharedPreferences prefs, String language) {
+        boolean arabic = language.equals("ar");
+        int next = arabic ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT;
+        int previous = arabic ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT;
+        int originalScale = Prefs.uiScale(settings);
+        key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+        key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+        onMain(test, () -> check(displayRow(settings, "display.digits").selected() == 0 && settings.t.d("12").equals(arabic ? "١٢" : "12"),
+            "Unset and legacy empty digits follow the selected language"));
+        for (int scale : new int[] {80, 100, 150}) {
+            onMain(test, () -> { Prefs.setUiScale(settings, scale); settings.loadSettings(null); settings.build(); });
+            test.waitForIdleSync();
+            onMain(test, () -> {
+                SettingsActivity.Row row = displayRow(settings, "display.digits");
+                check(row.tile.isFocused(), "Digits keeps focus at " + scale);
+                ViewGroup segments = (ViewGroup) row.control.getChildAt(0);
+                String[] labels = {arabic ? "تلقائي" : "Automatic", "0123", "٠١٢٣"};
+                RectF viewport = inWindow((View) field(settings, "rowScroll"), false);
+                check(viewport.intersect(inWindow(settings.findViewById(android.R.id.content), false)), "Visible settings list");
+                check(segments.getChildCount() == labels.length, "Three digit choices at " + scale);
+                for (int i = 0; i < labels.length; i++) {
+                    TextView segment = (TextView) segments.getChildAt(i);
+                    check(segment.getText().toString().equals(labels[i]) && viewport.contains(inWindow(segment, false))
+                        && segment.getLayout() != null && segment.getLayout().getEllipsisCount(0) == 0,
+                        "Visible digit choice " + labels[i] + " at " + scale);
+                }
+            });
+            key(test, settings, next);
+            checkDigitMode(test, settings, prefs, "western", scale == 100);
+            key(test, settings, next);
+            checkDigitMode(test, settings, prefs, "eastern", scale == 100);
+            key(test, settings, previous);
+            key(test, settings, previous);
+            checkDigitMode(test, settings, prefs, "auto", scale == 100);
+        }
+        key(test, settings, KeyEvent.KEYCODE_BACK);
+        key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+        key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+        checkDigitMode(test, settings, prefs, "auto", false);
+        onMain(test, () -> { Prefs.setUiScale(settings, originalScale); settings.loadSettings(null); settings.build(); });
+        key(test, settings, KeyEvent.KEYCODE_BACK);
+    }
+
+    private static SettingsActivity.Row displayRow(SettingsActivity settings, String id) {
+        for (Object item : (List<?>) field(settings, "rows")) {
+            SettingsActivity.Row row = (SettingsActivity.Row) item;
+            if (id.equals(row.contract.getId())) return row;
+        }
+        throw new AssertionError("Missing Display row " + id);
+    }
+
+    private static void checkDigitMode(Instrumentation test, SettingsActivity settings, SharedPreferences prefs,
+                                       String mode, boolean changeLanguage) {
+        onMain(test, () -> {
+            boolean originalArabic = settings.t.ar;
+            for (int i = 0; i < (changeLanguage ? 3 : 1); i++) {
+                boolean arabic = i == 1 ? !originalArabic : originalArabic;
+                if (i > 0) displayRow(settings, "display.language").select(arabic ? 1 : 2);
+                SettingsActivity.Row digits = displayRow(settings, "display.digits");
+                check(mode.equals(prefs.getString("digits", "")) && mode.equals(digits.keys()[digits.selected()]),
+                    "The saved digit choice remains selected: " + mode);
+                boolean eastern = mode.equals("eastern") || mode.equals("auto") && arabic;
+                String expected = tv.miqat.core.DisplayText.INSTANCE.digits(Prefs.uiScale(settings) + "%", eastern);
+                TextView size = (TextView) displayRow(settings, "display.size").control.getChildAt(1);
+                check(settings.t.ar == arabic && expected.contentEquals(size.getText()),
+                    "Rendered interface size for " + mode + " in " + (arabic ? "ar" : "en"));
+            }
+        });
+    }
+
+    private static void checkCityMethod(Instrumentation test, SettingsActivity settings, SharedPreferences prefs) {
+        int previousScale = Prefs.uiScale(settings);
+        String previousCity = prefs.getString("city", null), previousMethod = prefs.getString("method", null), previousSchool = prefs.getString("madhab", null);
+        for (int scale : new int[] {80, 100, 150}) {
+            onMain(test, () -> {
+                prefs.edit().putString("city", "cairo").putString("method", "EGYPTIAN").apply();
+                Prefs.setUiScale(settings, scale);
+                settings.loadSettings(null);
+                settings.build();
+            });
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+            SettingsActivity.Row method = (SettingsActivity.Row) settings.getCurrentFocus().getTag();
+            check(method.contract.getId().equals("prayer.method"), "Remote focuses the calculation method");
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            checkMethodOption(test, settings, "EGYPTIAN", settings.t.methodName(PrayerMethod.EGYPTIAN));
+            methodPickerKey(test, KeyEvent.KEYCODE_DPAD_UP);
+            checkMethodOption(test, settings, "city-default", settings.t.cityDefaultMethod());
+            methodPickerKey(test, KeyEvent.KEYCODE_BACK);
+            check(method.tile.isFocused() && "EGYPTIAN".equals(prefs.getString("method", null)), "Back preserves a legacy explicit method");
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            methodPickerKey(test, KeyEvent.KEYCODE_DPAD_UP);
+            methodPickerKey(test, KeyEvent.KEYCODE_DPAD_CENTER);
+            check(method.tile.isFocused() && method.value().equals(settings.t.cityDefaultMethod()) && !prefs.contains("method"),
+                "City default saves immediately and returns focus");
+            ContentValues location = new ContentValues();
+            location.put("name", "city");
+            location.put("value", "makkah");
+            Uri setup = Uri.parse("content://tv.miqat.home.setup/settings");
+            check(setup.equals(settings.getContentResolver().insert(setup, location)) && Prefs.city(settings).id.equals("makkah")
+                && !prefs.contains("method") && Prefs.method(settings) == PrayerMethod.UMM_AL_QURA, "Setup city changes preserve City default");
+            java.util.Date now = new java.util.Date();
+            PrayerDay expected = new PrayerDay(now, Prefs.where(settings), PrayerMethod.UMM_AL_QURA, Prefs.madhab(settings),
+                Prefs.hijriOffset(settings), Prefs.prayerOffsets(settings));
+            check(java.util.Arrays.equals(new PrayerDay(settings, now).times, expected.times), "All six prayers use the new city's method");
+            key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            checkMethodOption(test, settings, "city-default", settings.t.cityDefaultMethod());
+            methodPickerKey(test, KeyEvent.KEYCODE_DPAD_DOWN);
+            methodPickerKey(test, KeyEvent.KEYCODE_DPAD_DOWN);
+            checkMethodOption(test, settings, "UMM_AL_QURA", settings.t.methodName(PrayerMethod.UMM_AL_QURA));
+            methodPickerKey(test, KeyEvent.KEYCODE_DPAD_CENTER);
+            check(method.tile.isFocused() && "UMM_AL_QURA".equals(prefs.getString("method", null)),
+                "Choosing the recommended method by name stores an explicit selection");
+            key(test, settings, KeyEvent.KEYCODE_BACK);
+            Bundle progress = new Bundle();
+            progress.putString("stream", "PASS: city-default method " + (settings.t.ar ? "ar " : "en ") + scale + "%\n");
+            test.sendStatus(0, progress);
+        }
+        onMain(test, () -> {
+            prefs.edit().putString("city", previousCity).putString("method", previousMethod).putString("madhab", previousSchool).apply();
+            Prefs.setUiScale(settings, previousScale);
+            settings.loadSettings(null);
+            settings.build();
+        });
+        test.waitForIdleSync();
+    }
+
+    private static void methodPickerKey(Instrumentation test, int key) {
+        test.sendKeyDownUpSync(key);
+        test.waitForIdleSync();
+    }
+
+    private static void checkMethodOption(Instrumentation test, SettingsActivity settings, String id, String label) {
+        onMain(test, () -> {
+            View focused = settings.getCurrentFocus();
+            check(focused != null && focused.getTag() instanceof String[]
+                && java.util.Arrays.equals((String[]) focused.getTag(), new String[] {"prayer.method", id})
+                && label.equals(firstText(focused)), "Focused calculation method: " + label);
+            RectF bounds = inWindow(focused, false);
+            android.graphics.Rect visible = new android.graphics.Rect();
+            check(focused.getGlobalVisibleRect(visible) && visible.width() >= bounds.width() - 2
+                && visible.height() >= bounds.height() - 2, "Focused calculation method is fully visible: " + label);
+        });
+    }
+
+    private static void checkRadioPlayback(Instrumentation test, SettingsActivity settings, SharedPreferences prefs) throws Exception {
+        boolean hadScale = prefs.contains("ui_scale");
+        int savedScale = Prefs.uiScale(settings);
+        java.lang.reflect.Field wanted = Radio.class.getDeclaredField("wanted");
+        wanted.setAccessible(true);
+        check(!wanted.getBoolean(null), "Radio fixture starts with no listening session");
+        try {
+            for (int scale : new int[] {80, 100, 150}) {
+                Prefs.setUiScale(settings, scale);
+                onMain(test, () -> {
+                    settings.loadSettings(null);
+                    settings.build();
+                    ((FocusTile[]) field(settings, "nav"))[2].requestFocus();
+                });
+                key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+                key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+                onMain(test, () -> {
+                    SettingsActivity.Row radio = appearanceRow(settings, 1);
+                    check(radio.contract.getId().equals("radio.playback") && radio.tile.isFocused()
+                        && !radio.on() && settings.t.sectionRadio().contentEquals(radio.label.getText()),
+                        "Localized Radio switch starts off and is reachable at " + scale + "%");
+                    RectF viewport = inWindow((ScrollView) field(settings, "rowScroll"), false);
+                    check(viewport.intersect(inWindow(settings.findViewById(android.R.id.content), false)), "Radio viewport is visible");
+                    viewport.inset(-1f, -1f);
+                    check(viewport.contains(inWindow(radio.tile, true)), "Radio switch fits at " + scale + "%");
+                });
+                wanted.setBoolean(null, true);
+                key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+                check(!Radio.on(), "Switching off clears the current request without persisting a setting");
+                onMain(test, () -> check(appearanceRow(settings, 1).tile.isFocused(), "Radio switch keeps focus"));
+                key(test, settings, KeyEvent.KEYCODE_BACK);
+            }
+        } finally {
+            wanted.setBoolean(null, false);
+            SharedPreferences.Editor restore = prefs.edit();
+            if (hadScale) restore.putInt("ui_scale", savedScale); else restore.remove("ui_scale");
+            check(restore.commit(), "Restore Radio test size");
+            onMain(test, () -> { settings.loadSettings(null); settings.build(); });
+        }
+    }
+
     private static void checkAbout(Instrumentation test, SettingsActivity settings) throws Exception {
         Instrumentation.ActivityMonitor monitor = test.addMonitor(AboutActivity.class.getName(), null, false);
         AboutActivity about = null;
@@ -360,14 +551,25 @@ final class UiContractDeviceCheck {
         for (String id : new String[] {"changelog", "credits"}) {
             onMain(test, () -> about.root.findViewWithTag("about." + id).requestFocus());
             test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
-            test.waitForIdleSync();
+            boolean[] laidOut = new boolean[1];
+            long deadline = SystemClock.uptimeMillis() + 5000;
+            do {
+                onMain(test, () -> {
+                    View focus = about.getCurrentFocus();
+                    laidOut[0] = focus instanceof ScrollView scroll && scroll.getChildAt(0) instanceof TextView body
+                            && body.isLaidOut() && body.getLayout() != null;
+                });
+                if (!laidOut[0]) SystemClock.sleep(25);
+            } while (!laidOut[0] && SystemClock.uptimeMillis() < deadline);
+            check(laidOut[0], "TV " + id + " text lays out before measuring its direction at " + scale + "%");
             boolean[] more = new boolean[1];
             onMain(test, () -> {
                 View focused = about.getCurrentFocus();
                 check(focused instanceof ScrollView && "about.text".equals(focused.getTag()), "TV " + id + " opens on its text at " + scale + "%");
                 TextView body = (TextView) ((ScrollView) focused).getChildAt(0);
                 int direction = about.rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR;
-                check(body.getTextDirection() == direction, "TV " + id + " uses the selected language's text direction");
+                check(body.getTextDirection() == direction, "TV " + id + " uses the selected language's text direction at " + scale
+                        + "%: " + body.getTextDirection() + " instead of " + direction);
                 Spanned text = (Spanned) body.getText();
                 String contents = text.toString();
                 boolean credits = id.equals("credits");

@@ -1,20 +1,66 @@
 const assert = require('node:assert/strict');
 
 module.exports = function checkCompanionSettings(adapter, core) {
-  const state = {prefs:core.prefs({volume:25,clock:'24'}), input:'HDMI_3', startup:{enabled:true, launches:3}, audioVolume:{id:'fixture'}};
+  const state = {prefs:core.prefs({volume:25,clock:'24',facing:90}), input:'HDMI_3', startup:{enabled:true, launches:3}, audioVolume:{id:'fixture'}};
   const snapshot = adapter.snapshot(state), baseline = snapshot.values;
   const editable = snapshot.controls.filter(c => c.available && c.kind !== 'action' && c.section !== 'tests');
   assert.equal(Object.keys(baseline).length, editable.length, 'every offered setting reads actual state');
   assert.equal(baseline['reminders.volume'], '25');
   assert.equal(baseline['device.startup'], 'true');
   assert.equal(baseline['appearance.background'], 'miqat_signature');
+  const background = adapter.snapshot(state).controls.find(control => control.id === 'appearance.background');
+  for (const id of ['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky']) {
+    assert.ok(!background.options.some(option => option.value === id));
+    assert.throws(() => adapter.patch(state, baseline, {'appearance.background':id}), /Invalid choice/);
+    const updated = {...state, prefs: core.prefs({...state.prefs, background:id})};
+    const projected = adapter.snapshot(updated).values;
+    assert.equal(projected['appearance.background'], 'miqat_signature');
+    assert.equal(adapter.patch(updated, projected, {'reminders.volume':'30'}).prefs.background, id);
+    assert.equal(adapter.patch(updated, projected, {'appearance.background':'solid'}).prefs.background, 'plain');
+  }
   assert.equal(baseline['prayer.zone'], 'system');
+  assert.equal(baseline['prayer.facing'], '90');
+  const unset = {...state, prefs:core.prefs({volume:25})};
+  const unsetBaseline = adapter.snapshot(unset).values;
+  assert.equal(unsetBaseline['prayer.facing'], '-1');
+  assert.equal(adapter.patch(unset, unsetBaseline, {'reminders.volume':'30'}).prefs.facing, -1);
+  assert.equal(adapter.patch(unset, unsetBaseline, {'prayer.facing':'0'}).prefs.facing, 0);
+  assert.equal(adapter.patch(state, baseline, {'prayer.facing':'359'}).prefs.facing, 359);
   assert.equal(baseline['appearance.mihrab-opacity'], '85');
   assert.equal(baseline['appearance.favourites'], 'two_rows');
   const classic = adapter.patch(state, baseline, {'appearance.favourites':'classic'}).prefs;
   assert.equal(classic.favouriteRows, 'classic');
   assert.deepEqual(classic.favourites, state.prefs.favourites);
   assert.equal(adapter.patch(state, baseline, {'appearance.mihrab-opacity':'70'}).prefs.mihrabOpacity,70);
+  const tv = {language:'en',clock:'24'};
+  const followsTv = {...state, prefs:core.prefs({lang:'system',clock:'system'})};
+  const followSnapshot = adapter.snapshot(followsTv, tv);
+  assert.equal(followSnapshot.systemLanguage, 'en');
+  assert.equal(followSnapshot.values['display.language'], 'en');
+  assert.equal(followSnapshot.values['display.clock'], '24');
+  for (const id of ['display.language', 'display.clock']) {
+    assert.ok(!followSnapshot.controls.find(control => control.id === id).options.some(option => option.value === 'system'));
+  }
+  const otherEdit = adapter.patch(followsTv, followSnapshot.values, {'reminders.volume':'45'}, tv);
+  assert.equal(otherEdit.prefs.lang, 'system');
+  assert.equal(otherEdit.prefs.clock, 'system');
+  const explicit = adapter.patch(followsTv, followSnapshot.values, {'display.clock':'12'}, tv);
+  assert.equal(explicit.prefs.clock, '12');
+  assert.equal(explicit.prefs.lang, 'system');
+  assert.deepEqual(Array.from(adapter.patch(followsTv, followSnapshot.values, {'display.clock':'12'}, {language:'en',clock:'12'}).conflicts), ['display.clock']);
+  assert.equal(baseline['appearance.lighting'], '35');
+  assert.equal(baseline['appearance.cycle'], '0');
+  for (const id of ['appearance.focus-lighting', 'appearance.reduce-motion']) {
+    assert.equal(snapshot.controls.find(control => control.id === id).kind, 'toggle');
+    assert.equal(baseline[id], 'false');
+  }
+  const effects = adapter.patch(state, baseline, {'appearance.focus-lighting':'true','appearance.reduce-motion':'true'}).prefs;
+  assert.equal(effects.focusLighting, true);
+  assert.equal(effects.reduceMotion, true);
+  const ambient = adapter.patch(state, baseline, {'appearance.lighting':'0','appearance.cycle':'30'});
+  assert.equal(ambient.prefs.lighting, 0);
+  assert.equal(ambient.prefs.appearanceCycle, 30);
+  assert.equal(adapter.patch(state, baseline, {'reminders.volume':'20'}).prefs.lighting, -1);
   const unchanged = JSON.stringify(state);
   for (const spec of editable) {
     const result = adapter.patch(state, baseline, {[spec.id]:baseline[spec.id]});
@@ -36,7 +82,7 @@ module.exports = function checkCompanionSettings(adapter, core) {
   assert.equal(startup.startup,false); assert.deepEqual(startup.prefs,core.prefs(state.prefs),'startup is a separately orchestrated OS operation');
   for (const bad of [{'appearance.mihrab-opacity':'49'},{'appearance.mihrab-opacity':'86'},{},{'display.size':'85'},{'reminders.volume':'101'},{'offsets.fajr':'1.5'},{'prayer.zone':'15.0'},
     {'prayer.location':'unknown'},{'reminders.voice':'../outside'}, {'device.startup':'false','display.clock':'12'},
-    {'prayer.facing':'10'},{'radio.playback':'true'},{'device.startup':false},JSON.parse('{"__proto__":"value"}')]) {
+    {'prayer.facing':'-1'},{'prayer.facing':'360'},{'prayer.facing':'1.5'},{'radio.playback':'true'},{'device.startup':false},JSON.parse('{"__proto__":"value"}')]) {
     assert.throws(()=>adapter.patch(state,baseline,bad));
   }
   assert.throws(()=>adapter.patch(state,{}, {'display.size':'110'}), /baseline/i);
