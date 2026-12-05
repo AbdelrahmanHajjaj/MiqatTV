@@ -13,17 +13,21 @@ final class Appearance {
     private static final int[] BASE = {Tokens.LAPIS_950, Tokens.LAPIS_900, Tokens.LAPIS_800, Tokens.LAPIS_700,
         Tokens.GOLD_400, Tokens.GOLD_200, Tokens.PLASTER_100, Tokens.MIST_400};
     private static String loaded = "";
+    private static final int DEFAULT_LIGHTING = 35;
     private static boolean reduceMotion;
     static long motion(long duration) { return reduceMotion ? 0 : duration; }
     static final class Style {
         final int[] colors = BASE.clone();
         String mode = ThemeCatalog.DEFAULT_BACKGROUND;
-        int lighting = 35;
+        int lighting = DEFAULT_LIGHTING;
         ThemeSurface surface = new ThemeSurface("classic", colors);
     }
     private static Style current = new Style();
     static ThemeSurface surface() { return current.surface; }
-    static int lighting(Context c) { load(c); return current.lighting; }
+    static int focusLighting(Context c) {
+        load(c);
+        return current.lighting == 0 && Prefs.of(c).getInt("lighting", -1) < 0 ? DEFAULT_LIGHTING : current.lighting;
+    }
     static android.graphics.drawable.GradientDrawable panel(int color, float radius) {
         ThemeSurface s = surface();
         android.graphics.drawable.GradientDrawable result = new android.graphics.drawable.GradientDrawable();
@@ -89,7 +93,7 @@ final class Appearance {
             if (!(changes.get(name) instanceof String)) throw new IllegalArgumentException("Colour must be text");
             colors.put(name, ThemeSpec.color(changes.getString(name)));
         }
-        ThemeSpec.validate(colors, object.optString("background", ThemeCatalog.DEFAULT_BACKGROUND), object.optInt("lighting", 35), object.optString("surface", "classic"));
+        ThemeSpec.validate(colors, object.optString("background", ThemeCatalog.DEFAULT_BACKGROUND), object.optInt("lighting", DEFAULT_LIGHTING), object.optString("surface", "classic"));
         return object;
     }
 
@@ -123,7 +127,7 @@ final class Appearance {
             JSONObject changes = object.optJSONObject("colors");
             for (int i = 0; changes != null && i < BASE.length; i++)
                 if (changes.has(ThemeSpec.COLORS[i])) style.colors[i] = ThemeSpec.color(changes.getString(ThemeSpec.COLORS[i]));
-            style.mode = object.optString("background", ThemeCatalog.DEFAULT_BACKGROUND); style.lighting = object.optInt("lighting", 35);
+            style.mode = object.optString("background", ThemeCatalog.DEFAULT_BACKGROUND); style.lighting = object.optInt("lighting", DEFAULT_LIGHTING);
             style.surface = new ThemeSurface(object.optString("surface", "classic"), style.colors);
         } catch (Exception ignored) { /* Invalid saved data falls back to the original Mihrab. */ }
         if (Arrays.asList(ThemeSpec.BACKGROUNDS).contains(background)) style.mode = background;

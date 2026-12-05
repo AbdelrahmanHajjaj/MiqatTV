@@ -368,13 +368,23 @@ final class UiContractDeviceCheck {
         onMain(test, () -> {
             FocusGlow glow = new FocusGlow(test.getTargetContext());
             glow.show(pkg);
-            check(android.graphics.Color.alpha((int) field(glow, "target")) == 0,
+            check(android.graphics.Color.alpha((int) field(glow, "target")) == 35 * 70 / 100,
+                "Focus lighting uses the default lighting on a flat theme when none is chosen");
+            check(prefs.edit().putString("theme", "neon").commit(), "Set lit theme");
+            glow.show(null);
+            glow.show(pkg);
+            check(android.graphics.Color.alpha((int) field(glow, "target")) == 14 * 70 / 100,
                 "Focus lighting follows the theme's lighting when none is chosen");
             check(prefs.edit().putInt("lighting", 60).commit(), "Set chosen lighting");
             glow.show(null);
             glow.show(pkg);
             check(android.graphics.Color.alpha((int) field(glow, "target")) == 60 * 70 / 100,
                 "Focus lighting follows the chosen lighting");
+            check(prefs.edit().putString("theme", "carbon").putInt("lighting", 0).commit(), "Set chosen dark lighting");
+            glow.show(null);
+            glow.show(pkg);
+            check(android.graphics.Color.alpha((int) field(glow, "target")) == 0,
+                "Focus lighting stays off when lighting is set to 0");
             glow.stop();
         });
     }
