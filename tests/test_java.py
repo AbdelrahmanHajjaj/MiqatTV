@@ -40,6 +40,8 @@ class JavaChecks(unittest.TestCase):
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
              "offsets.isha|call.isha.offset|offsets", 'for (int i = 0; i < PhoneStore.PRAYERS.length; i++) {', '{',
              'for (int i = 0; i < PhoneStore.PRAYERS.length - 1; i++) {'),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneAppearance.java",
+             "appearance.prayers|appearance.prayers|", ', "appearance.prayers"', '"appearance.prayers"', ''),
         ]
         with tempfile.TemporaryDirectory() as temp:
             subprocess.run([shutil.which("javac"), "-d", temp, str(ROOT / "tools/AndroidUiRenderers.java")], check=True)
