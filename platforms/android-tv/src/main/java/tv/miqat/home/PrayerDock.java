@@ -177,10 +177,10 @@ final class PrayerDock {
         PrayerDay day = new PrayerDay(service, now);
         Text t = Screen.loadText(service);
         String[] names = t.prayerNamesFor(day.friday);
-        if (next != null) PrayerIcon.set(next, day.nextIndex, names[day.nextIndex] + t.sep() + Screen.clock(t, day.nextTime, Prefs.clock24(service), 1f));
+        if (next != null) PrayerIcon.set(next, day.nextIndex, names[day.nextIndex] + t.sep() + Screen.clock(t, day.nextTime, Prefs.clock24(service), 1f, day.zone));
         for (int i = 0; i < times.length; i++) if (times[i] != null) {
             PrayerIcon.set(this.names[i], i, names[i]);
-            times[i].setText(Screen.clock(t, day.times[i], Prefs.clock24(service), 1f));
+            times[i].setText(Screen.clock(t, day.times[i], Prefs.clock24(service), 1f, day.zone));
             boolean current = i == day.nowIndex, upcoming = i == day.nextIndex;
             boolean past = !upcoming && !day.times[i].after(now);
             int color = current ? Palette.LAPIS_900 : upcoming ? Palette.GOLD_400 : past ? Palette.MIST_400 : Palette.PLASTER_100;

@@ -1,10 +1,5 @@
 [
   {
-    "id": "prayer.zone",
-    "state": "unimplemented",
-    "reason": "Uses the TV time zone; no app-local override editor."
-  },
-  {
     "id": "display.bar-timeout",
     "state": "unimplemented",
     "reason": "No configurable bar timeout row."

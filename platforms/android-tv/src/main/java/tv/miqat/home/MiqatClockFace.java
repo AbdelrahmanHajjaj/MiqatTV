@@ -12,7 +12,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
@@ -69,6 +68,8 @@ final class MiqatClockFace extends FrameLayout {
         col.addView(radioRow, wrap(22));
         Screen.lineHeight(clock, 1f);
         clock.setTag("clock.time");
+        date.setTag("clock.date");
+        next.setTag("clock.next");
         FrameLayout.LayoutParams contentSize = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
         contentSize.leftMargin = Ui.ipx(20);
         contentSize.rightMargin = Ui.ipx(20);
@@ -88,12 +89,12 @@ final class MiqatClockFace extends FrameLayout {
             lastMinute = minute;
             day = new PrayerDay(getContext(), arrived ? new Date(now.getTime() + 1000) : now);
             boolean h24 = Prefs.clock24(getContext());
-            clock.setText(Screen.clock(t, now, h24, 0.35f));
+            clock.setText(Screen.clock(t, now, h24, 0.35f, day.zone));
             Locale locale = t.ar ? Locale.forLanguageTag("ar-EG-u-nu-latn") : Locale.UK;
-            String weekday = new SimpleDateFormat("EEEE", locale).format(now);
+            String weekday = Screen.format(now, "EEEE", locale, day.zone);
             date.setText(t.d(weekday + t.sep() + day.hijriDay + " " + t.hijriMonths()[day.hijriMonth]));
             String[] names = t.prayerNamesFor(day.friday);
-            PrayerIcon.set(next, day.nextIndex, names[day.nextIndex] + " " + Screen.clock(t, day.nextTime, h24, 1f));
+            PrayerIcon.set(next, day.nextIndex, names[day.nextIndex] + " " + Screen.clock(t, day.nextTime, h24, 1f, day.zone));
         }
         long seconds = Screen.secondsUntil(day.nextTime, now);
         left.setText(t.inMinutes((seconds + 59) / 60, Screen.duration(seconds, false)));
