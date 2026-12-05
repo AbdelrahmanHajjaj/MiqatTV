@@ -25,11 +25,6 @@
     "reason": "Clock exists as a native screensaver; no standalone Settings action."
   },
   {
-    "id": "appearance.home",
-    "state": "unimplemented",
-    "reason": "Back returns Home; no separate appearance Home row."
-  },
-  {
     "id": "device.startup",
     "state": "unimplemented",
     "reason": "Uses Android default Home and accessibility lifecycle; no LG-style once-per-boot switch."

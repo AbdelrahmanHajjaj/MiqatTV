@@ -1,7 +1,6 @@
 package tv.miqat.home;
 
 import android.app.Instrumentation;
-import android.content.Intent;
 import android.content.SharedPreferences;
 import android.view.KeyEvent;
 import android.view.View;
@@ -22,9 +21,7 @@ final class PrayerUiDeviceCheck {
         Map<String, ?> before = prefs.getAll();
         Set<String> bound = new LinkedHashSet<>();
         check(prefs.edit().putBoolean("bell_1", true).commit(), "Seed ignored legacy sunrise flag");
-        PrayerDayActivity day = (PrayerDayActivity) test.startActivitySync(new Intent(test.getTargetContext(), PrayerDayActivity.class)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        test.waitForIdleSync();
+        PrayerDayActivity day = openToday(test, parent);
         PrayerDayActivity[] editor = new PrayerDayActivity[1];
         try {
             waitFocus(day);
@@ -120,6 +117,26 @@ final class PrayerUiDeviceCheck {
             if (before.containsKey("facing")) restore.putInt("facing", (Integer) before.get("facing")); else restore.remove("facing");
             check(restore.commit() && prefs.getAll().equals(before), "Restore every prayer/facing preference exactly");
         }
+    }
+
+    private static PrayerDayActivity openToday(Instrumentation test, SettingsActivity parent) {
+        waitFocus(parent);
+        if (!(Boolean) field(parent, "onNav")) UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_BACK);
+        int section = (Integer) field(parent, "section");
+        for (int i = 0; i < section; i++) UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_DPAD_UP);
+        UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_DPAD_CENTER);
+        for (int i = 0; i < 5; i++) UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_DPAD_DOWN);
+        UiContractDeviceCheck.onMain(test, () -> {
+            SettingsActivity.Row row = (SettingsActivity.Row) parent.getCurrentFocus().getTag();
+            check(row.contract.getId().equals("prayer.today"), "Today setting focused");
+        });
+        Instrumentation.ActivityMonitor monitor = test.addMonitor(PrayerDayActivity.class.getName(), null, false);
+        try {
+            UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_DPAD_CENTER);
+            PrayerDayActivity opened = (PrayerDayActivity) test.waitForMonitorWithTimeout(monitor, 5000);
+            check(opened != null, "Today opens the prayer day");
+            return opened;
+        } finally { test.removeMonitor(monitor); }
     }
 
     private static void facing(Instrumentation test, PrayerDayActivity day, int expected) {
