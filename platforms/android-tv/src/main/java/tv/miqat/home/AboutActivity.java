@@ -5,6 +5,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -13,7 +14,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import tv.miqat.companion.about.AboutMiqat;
 import tv.miqat.companion.about.AboutUpdates;
-import tv.miqat.companion.about.ReleaseNotes;
+import tv.miqat.companion.about.AboutText;
 import tv.miqat.companion.qr.QrImage;
 import tv.miqat.ui.AndroidUiBinding.Widget;
 
@@ -152,7 +153,8 @@ public final class AboutActivity extends Screen {
         scroll.setFocusable(true);
         scroll.setVerticalScrollBarEnabled(true);
         TextView body = text(ui400, 30, Palette.PLASTER_100);
-        body.setText(credits ? t.aboutCreditsText() : ReleaseNotes.changelog(this, rtl));
+        body.setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
+        body.setText(credits ? AboutText.credits(this, rtl) : AboutText.changelog(this, rtl));
         body.setLineSpacing(0, 1.3f);
         scroll.addView(body, new FrameLayout.LayoutParams(-1, -2));
         // Android clips a scroll view's content only when the scroll view's parent clips children; the card does not.
@@ -193,11 +195,27 @@ public final class AboutActivity extends Screen {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        if (page != null && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
-            if (event.getAction() == KeyEvent.ACTION_UP) closePage();
-            return true;
+        if (page != null) {
+            int key = event.getKeyCode();
+            if (key == KeyEvent.KEYCODE_BACK) {
+                if (event.getAction() == KeyEvent.ACTION_UP) closePage();
+                return true;
+            }
+            if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) movePageFocus(key == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1);
+                return true;
+            }
         }
         return super.dispatchKeyEvent(event);
+    }
+
+    private void movePageFocus(int direction) {
+        ScrollView scroll = popup.findViewWithTag("about.text");
+        View back = popup.findViewWithTag("about.text-back");
+        if (scroll.isFocused()) {
+            if (scroll.canScrollVertically(direction)) scroll.scrollBy(0, direction * Math.max(1, scroll.getHeight() / 4));
+            else if (direction > 0) back.requestFocus();
+        } else if (direction < 0) scroll.requestFocus();
     }
 
     private LinearLayout column() {

@@ -20,6 +20,11 @@ function documentFixture() {
         if (selector === '.settings-rows' && this.innerHTML.includes('settings-rows')) return scrollBox;
         const action = /^\[data-action=([a-z-]+)\]$/.exec(selector)?.[1];
         if (action && this.innerHTML.includes('data-action="' + action + '"')) return button;
+        const row = /^\.settings-rows \[data-action="([^"]+)"\]\[data-ui\]$/.exec(selector);
+        if (row) {
+          const binding = renderedBindings(this.innerHTML).find(item => item.action === row[1]);
+          return binding ? {getAttribute: key => key === 'data-ui' ? binding.id : binding.kind} : null;
+        }
         return selector === 'button' && this.innerHTML.includes('<button') ? button : null;
       },
       querySelectorAll: () => [],
@@ -42,14 +47,15 @@ function documentFixture() {
 function renderedButtons(html) {
   const read = (tag, key) => new RegExp('(?:^|\\s)' + key + '="([^"]*)"').exec(tag)?.[1]
     .replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&amp;', '&');
-  const buttons = [];
-  for (const [, tag] of html.matchAll(/<button\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g)) {
-    const id = read(tag, 'data-ui');
+  return [...html.matchAll(/<button\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g)].map(([, tag]) => {
     const values = read(tag, 'data-ui-values');
-    buttons.push({id, kind: read(tag, 'data-ui-kind'), action: read(tag, 'data-action'), value: read(tag, 'data-value'),
-      values: values === undefined ? undefined : JSON.parse(values)});
-  }
-  return buttons;
+    return {id: read(tag, 'data-ui'), kind: read(tag, 'data-ui-kind'), action: read(tag, 'data-action'),
+      value: read(tag, 'data-value'), values: values === undefined ? undefined : JSON.parse(values)};
+  });
+}
+
+function renderedBindings(html) {
+  return renderedButtons(html).filter(button => button.id);
 }
 
 function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.js'), 'utf8'), language = 'ar') {
@@ -65,8 +71,17 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
   const screens = [];
   context.module = {exports: {}};
   vm.runInContext(source, context, {filename: path.join(appDir, 'app.js')});
+  const pickerChoices = new Map();
   context.module.exports(context, documentFixture(), (name, html, triggerId, triggerValue) => {
-    const buttons = renderedButtons(html), bindings = buttons.filter(button => button.id);
+    if (name === 'picker-choices') {
+      pickerChoices.set(triggerId, html);
+      return;
+    }
+    const buttons = renderedButtons(html);
+    if (name === 'picker') {
+      return {values: buttons.filter(item => item.action === 'choose'), next: buttons.some(item => item.action === 'next')};
+    }
+    const bindings = buttons.filter(button => button.id);
     screens.push({name, bindings});
     if (!triggerId) return;
     const trigger = triggerValue === undefined ? bindings.find(binding => binding.id === triggerId) :
@@ -74,6 +89,8 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
     if (!trigger || !trigger.action) throw new Error('Missing LG UI navigation trigger: ' + triggerId);
     return trigger;
   }, language);
+  for (const screen of screens) for (const binding of screen.bindings)
+    if (pickerChoices.has(binding.id)) binding.values = pickerChoices.get(binding.id);
   return {contract: context['tv.miqat:core'].tv.miqat.core.UiContract, screens};
 }
 
