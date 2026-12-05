@@ -213,7 +213,7 @@ struct RadioSettings: View {
             }
             Section {
                 ForEach(stations.filter(matches)) { option in
-                    Button {
+                    stationPicker.identify(Button {
                         let playing = radio.wantsPlay
                         preferences.radioStation = option.id
                         if playing && audio.prayer == nil { radio.play(station: option, preferences: preferences) }
@@ -227,7 +227,7 @@ struct RadioSettings: View {
                             Spacer()
                             if option.id == station.id { Image(systemName: "checkmark") }
                         }
-                    }.accessibilityIdentifier("\(stationPicker.definition.id).\(option.id)")
+                    }, option: option.id)
                 }
             } header: {
                 Text(stationPicker.title(preferences))

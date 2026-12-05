@@ -810,10 +810,12 @@
   }
   function aboutTextMarkup() {
     function list(lines) { return '<ul>' + lines.map(function (line) { return '<li>' + escape(line) + '</li>'; }).join('') + '</ul>'; }
-    var body = aboutText === 'credits' ? list(D.credits[prefs.lang]) : D.changelog.map(function (release) {
-      return '<h2>' + escape(release.title[prefs.lang].replace(/[\u2066\u2069]/g, '')) + '</h2>' +
-        list(release.changes.map(function (change) { return change[prefs.lang]; }));
-    }).join('');
+    function sections(entries, key) {
+      return entries.map(function (section) {
+        return '<h2>' + escape(section.title[prefs.lang].replace(/[\u2066\u2069]/g, '')) + '</h2>' + list(section[key].map(function (line) { return line[prefs.lang]; }));
+      }).join('');
+    }
+    var body = aboutText === 'credits' ? sections(D.credits, 'items') : sections(D.changelog, 'changes');
     return '<section class="page about-text-page">' + header(s(aboutText === 'credits' ? 'aboutCredits' : 'aboutChangelog'), 'about-text-back') +
       '<div class="about-text">' + body + '</div></section>';
   }
@@ -1378,7 +1380,7 @@
     prefs.bootToInput = true;
     activate('settings');
     appearanceAdvanced = true;
-    sections.concat('offsets').forEach(function (id) {
+    sections.forEach(function (id) {
       section = id;
       if (id === 'appearance') {
         choices('homeLayout').forEach(function (item) {
@@ -1391,6 +1393,24 @@
         captureUiScreen('settings/' + id, screen.innerHTML);
       }
     });
+    section = 'prayer';
+    render();
+    openBoundPage('prayer.method');
+    var methodChoices = [], methodPage;
+    if (view === 'picker') {
+      for (var step = 0; step <= choices().length; step++) {
+        methodPage = captureUiScreen('picker', screen.innerHTML);
+        methodChoices = methodChoices.concat(methodPage.values);
+        if (!methodPage.next) { break; }
+        activate('next');
+      }
+      activate('settings');
+    }
+    captureUiScreen('picker-choices', choiceValues('prayer.method', methodChoices), 'prayer.method');
+    section = offsetsControl.section;
+    render();
+    openBoundPage('prayer.offsets');
+    captureUiScreen('settings/offsets', screen.innerHTML);
     section = 'device';
     render();
     openBoundPage('device.about');
