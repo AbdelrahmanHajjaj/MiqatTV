@@ -8,16 +8,17 @@ final class FirstUseTests: XCTestCase {
         tap(app.buttons["Get started"])
         XCTAssertTrue(app.staticTexts["Location access is off. Allow it in app settings or choose your city."]
             .waitForExistence(timeout: 10))
+        cityDefault(in: app, label: "City default", select: true)
         tap(app.descendants(matching: .any)["miqat.location.city"].firstMatch)
 
         search("London", in: app)
         tap(app.buttons["London"])
+        cityDefault(in: app, label: "City default", select: false)
         tap(app.buttons["miqat.location.confirm"])
         let continueSetup = app.buttons["Continue"]
         XCTAssertTrue(continueSetup.isEnabled)
 
-        let alerts = app.switches["Prayer alerts"]
-        reveal(alerts, in: app)
+        let alerts = scheduledAlerts(in: app)
         XCTAssertEqual(alerts.value as? String, "1")
         alerts.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         let alertsOff = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: alerts)
@@ -27,6 +28,7 @@ final class FirstUseTests: XCTestCase {
         app.terminate()
         app.launch()
         tap(app.buttons["Finish setting up Miqat"])
+        cityDefault(in: app, label: "City default", select: false)
         reveal(alerts, in: app)
         XCTAssertEqual(alerts.value as? String, "0")
         tap(continueSetup)
@@ -82,8 +84,7 @@ final class FirstUseTests: XCTestCase {
 
         tap(settings)
         tap(app.buttons["تنبيهات الصلاة"])
-        let alerts = app.switches["تنبيهات الصلاة"]
-        XCTAssertTrue(alerts.waitForExistence(timeout: 10))
+        let alerts = scheduledAlerts(in: app, arabic: true)
         XCTAssertEqual(alerts.value as? String, "0")
 
         tap(prayer)
@@ -91,6 +92,7 @@ final class FirstUseTests: XCTestCase {
         let confirm = app.buttons["miqat.location.confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
 
+        cityDefault(in: app, label: "حسب المدينة", select: true)
         let custom = app.buttons["إحداثيات مخصّصة"]
         let latitude = app.textFields["خط العرض"]
         let longitude = app.textFields["خط الطول"]
@@ -106,6 +108,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertEqual(longitude.value as? String, "٣١٫٢٤٠١")
         XCTAssertTrue(apply.isEnabled)
         tap(apply)
+        cityDefault(in: app, label: "حسب المدينة", select: false)
         tap(confirm)
         tap(custom)
         XCTAssertTrue(latitude.waitForExistence(timeout: 10))
@@ -197,8 +200,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(savedZone.waitForExistence(timeout: 10))
         XCTAssertEqual(savedZone.value as? String, "Africa/Cairo")
         tap(app.buttons["miqat.location.confirm"])
-        let alerts = app.switches["Prayer alerts"]
-        reveal(alerts, in: app)
+        let alerts = scheduledAlerts(in: app)
         alerts.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         let alertsOff = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: alerts)
         XCTAssertEqual(XCTWaiter.wait(for: [alertsOff], timeout: 5), .completed)
@@ -357,6 +359,19 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
+    private func cityDefault(in app: XCUIApplication, label: String, select: Bool) {
+        let picker = app.descendants(matching: .any)["prayer.method"].firstMatch
+        reveal(picker, in: app)
+        if select {
+            tap(picker)
+            tap(app.buttons[label])
+        }
+        XCTAssertEqual(picker.value as? String, label)
+        let city = app.descendants(matching: .any)["miqat.location.city"].firstMatch
+        for _ in 0..<6 where !city.isHittable { app.swipeDown() }
+    }
+
+    @MainActor
     private func search(_ text: String, in app: XCUIApplication) {
         let field = app.searchFields.firstMatch
         if !field.isHittable { app.swipeDown() }
@@ -464,6 +479,14 @@ final class FirstUseTests: XCTestCase {
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), file: file, line: line)
         element.tap()
+    }
+
+    @MainActor
+    private func scheduledAlerts(in app: XCUIApplication, arabic: Bool = false) -> XCUIElement {
+        let alerts = app.switches["reminders.enabled"]
+        reveal(alerts, in: app)
+        XCTAssertEqual(alerts.label, arabic ? "التنبيهات المجدولة" : "Scheduled alerts")
+        return alerts
     }
 
     @MainActor

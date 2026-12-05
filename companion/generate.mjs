@@ -68,7 +68,7 @@ export function generatePhone(platform = 'android') {
 function phoneText(strings, controls) {
   const sharedLabels = new Set(controls.filter(control => control.shared).map(control => control.label));
   const text = {...read('companion/strings.json'), ...Object.fromEntries(Object.entries(strings).filter(([key]) =>
-    sharedLabels.has(key) || key.startsWith('about') || ['jumuah', 'appearancePresets', 'homeLayout'].includes(key)))};
+    sharedLabels.has(key) || key.startsWith('about') || ['jumuah', 'appearancePresets', 'homeLayout', 'cityDefaultMethod'].includes(key)))};
   for (const label of sharedLabels) {
     const [key, index] = label.split(':');
     if (index !== undefined) text[label] = {ar: strings[key].ar[index], en: strings[key].en[index]};
@@ -98,7 +98,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     let item;
     if (c.choices === 'cities') { item = cities.find(x => x.id === value); return pair(item.ar + ' · ' + item.countryAr, item.en + ' · ' + item.countryEn); }
     if (['methods','voices','stations'].includes(c.choices)) {
-      if (value === 'city-default') return pair('حسب المدينة','City default');
+      if (value === 'city-default') return label('cityDefaultMethod');
       item = ({methods,voices,stations})[c.choices].find(x => x.id === value);
       return pair(item.ar + (item.whereAr ? ' · ' + item.whereAr : ''), item.en + (item.whereEn ? ' · ' + item.whereEn : ''));
     }

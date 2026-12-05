@@ -209,8 +209,12 @@ struct LocationSettings: View {
             Section {
                 let method = PhoneUi.bindPrayerMethod()
                 method.picker(preferences, selection: $preferences.method) {
-                    ForEach(PhoneData.methods.filter { method.choices.contains($0.id) }) { option in
-                        Text(preferences.arabic ? option.ar : option.en).tag(option.id)
+                    ForEach(method.choices, id: \.self) { id in
+                        if id == "city-default" {
+                            Text(preferences.text("cityDefaultMethod")).tag(id)
+                        } else if let option = PhoneData.methods.first(where: { $0.id == id }) {
+                            Text(preferences.arabic ? option.ar : option.en).tag(id)
+                        }
                     }
                 }
                 let school = PhoneUi.bindPrayerAsr()

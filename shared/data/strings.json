@@ -387,6 +387,10 @@
     "ar": "طريقة الحساب",
     "en": "Calculation method"
   },
+  "cityDefaultMethod": {
+    "ar": "حسب المدينة",
+    "en": "City default"
+  },
   "asrSchool": {
     "ar": "مذهب العصر",
     "en": "Asr school"
