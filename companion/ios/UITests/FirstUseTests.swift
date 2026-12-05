@@ -85,6 +85,12 @@ final class FirstUseTests: XCTestCase {
         let alerts = app.switches["تنبيهات الصلاة"]
         XCTAssertTrue(alerts.waitForExistence(timeout: 10))
         XCTAssertEqual(alerts.value as? String, "0")
+        let offsets = app.buttons["تعديل مواقيت الصلاة بالدقائق"]
+        reveal(offsets, in: app)
+        tap(offsets)
+        checkResetOffsets(in: app, arabic: true)
+        tap(app.navigationBars["تعديل مواقيت الصلاة بالدقائق"].buttons.firstMatch)
+        XCTAssertEqual(alerts.value as? String, "0")
 
         tap(prayer)
         tap(confirmLocation)
@@ -412,31 +418,34 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func checkResetOffsets(in app: XCUIApplication) {
-        let fajr = app.textFields.matching(NSPredicate(format: "identifier == %@ OR label == %@", "offsets.fajr", "Fajr")).firstMatch
-        let sunrise = app.textFields.matching(NSPredicate(format: "identifier == %@ OR label == %@", "offsets.sunrise", "Sunrise")).firstMatch
+    private func checkResetOffsets(in app: XCUIApplication, arabic: Bool = false) {
+        let fajr = app.textFields.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+            "offsets.fajr", arabic ? "الفجر" : "Fajr")).firstMatch
+        let sunrise = app.textFields.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+            "offsets.sunrise", arabic ? "الشروق" : "Sunrise")).firstMatch
+        let zero = arabic ? "٠" : "0"
         replace(fajr, with: "3\n")
         replace(sunrise, with: "-2\n")
-        XCTAssertEqual(fajr.value as? String, "3")
-        XCTAssertEqual(sunrise.value as? String, "-2")
+        XCTAssertEqual(fajr.value as? String, arabic ? "٣" : "3")
+        XCTAssertEqual(sunrise.value as? String, arabic ? "-٢" : "-2")
 
         let reset = app.buttons["offsets.reset"]
         reveal(reset, in: app)
-        XCTAssertEqual(reset.label, "Reset adjustments")
+        XCTAssertEqual(reset.label, arabic ? "إعادة الدقائق إلى الصفر" : "Reset adjustments")
         tap(reset)
         app.swipeDown()
-        XCTAssertEqual(fajr.value as? String, "0")
-        XCTAssertEqual(sunrise.value as? String, "0")
+        XCTAssertEqual(fajr.value as? String, zero)
+        XCTAssertEqual(sunrise.value as? String, zero)
 
         app.terminate()
         app.launch()
-        tap(app.tabBars.buttons["Settings"])
-        tap(app.buttons["Prayer alerts"])
-        let offsets = app.buttons["Prayer time offsets"]
+        tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
+        tap(app.buttons[arabic ? "تنبيهات الصلاة" : "Prayer alerts"])
+        let offsets = app.buttons[arabic ? "تعديل مواقيت الصلاة بالدقائق" : "Prayer time offsets"]
         reveal(offsets, in: app)
         tap(offsets)
-        XCTAssertEqual(fajr.value as? String, "0")
-        XCTAssertEqual(sunrise.value as? String, "0")
+        XCTAssertEqual(fajr.value as? String, zero)
+        XCTAssertEqual(sunrise.value as? String, zero)
     }
 
     @MainActor
