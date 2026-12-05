@@ -19,7 +19,12 @@ public final class AboutActivity extends Screen {
     @Override void build() {
         newRoot();
         float scale = Math.max(1, Ui.factor(this)), reach = FocusTile.REACH, inline = Tokens.SPACE_SAFE_INLINE / scale;
-        LinearLayout page = new LinearLayout(this);
+        LinearLayout page = new LinearLayout(this) {
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                super.onMeasure(MeasureSpec.makeMeasureSpec(Math.round(MeasureSpec.getSize(widthSpec) / scale), MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(Math.round(MeasureSpec.getSize(heightSpec) / scale), MeasureSpec.EXACTLY));
+            }
+        };
         page.setOrientation(LinearLayout.VERTICAL);
         page.setClipToPadding(false);
         page.setClipChildren(false);
@@ -95,7 +100,7 @@ public final class AboutActivity extends Screen {
         LinearLayout.LayoutParams backSize = new LinearLayout.LayoutParams(Ui.ipx(280 + 2 * reach), Ui.ipx(64 + 2 * reach));
         backSize.topMargin = Ui.ipx(71 / scale - 2 * reach);
         page.addView(back, backSize);
-        place(page, 960 - 960 / scale, 540 - 540 / scale, 1920 / scale, 1080 / scale);
+        root.addView(page, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
         setContentView(root);
         back.requestFocus();
     }
