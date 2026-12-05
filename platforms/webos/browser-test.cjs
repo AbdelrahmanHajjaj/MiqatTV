@@ -301,6 +301,7 @@ const server = http.createServer((req, res) => {
           assert.ok(await text.evaluate(el => el.scrollTop + el.clientHeight < el.scrollHeight - 1), 'Up scrolls back');
         } else {
           assert.match(await text.innerText(), /Batoul Apps/, 'credits name the prayer-time library');
+          assert.ok(await text.locator('h2').count() >= 5, 'credits are grouped into sections');
           assert.ok(await text.locator('li').evaluateAll(items => items.length >= 5 && items.every(el => !/^•|\n/.test(el.textContent))), 'credits keep one line per item');
         }
         if (capture && uiScale === 150) await page.screenshot({path:path.join(shots,action+'-'+lang+'.png')});
