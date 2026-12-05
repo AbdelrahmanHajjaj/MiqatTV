@@ -66,35 +66,43 @@ final class PhoneStore {
             String stored = preferences(context).getString("settings", null);
             if (stored == null) return new PhoneStore(data, data.defaults);
             if (stored.length() > 65536) throw new IOException("Phone settings too large");
-            JSONObject record = new JSONObject(stored);
-            Object schema = record.get("version");
-            if (!(schema instanceof Integer))
-                throw new IOException("Invalid phone settings version type");
-            int version = (Integer) schema;
-            if (version < 1 || version > data.version)
-                throw new IOException("Unsupported phone settings version");
-            JSONObject fields = record.getJSONObject("values");
-            Map<String, String> values = new LinkedHashMap<>();
-            Iterator<String> keys = fields.keys();
-            while (keys.hasNext()) {
-                String key = keys.next();
-                Object value = fields.get(key);
-                if (!(value instanceof String)) throw new IOException("Invalid phone setting type");
-                values.put(key, (String) value);
+            try {
+                return parse(data, stored);
+            } catch (org.json.JSONException | NumberFormatException invalid) {
+                throw new IOException("Phone settings invalid: " + invalid.getClass().getSimpleName());
             }
-            if (version < data.version) {
-                if (!values.keySet().equals(data.idsAt(version)))
-                    throw new IOException("Invalid older phone fields");
-                Map<String, String> merged = new LinkedHashMap<>(data.defaults);
-                merged.putAll(values);
-                values = merged;
-            }
-            for (Map.Entry<String, String> entry : values.entrySet())
-                if (entry.getKey().endsWith(".voice") && entry.getValue().equals("alafasy"))
-                    entry.setValue(
-                            entry.getKey().equals("call.fajr.voice") ? "chebae_fajr" : "almalki");
-            return new PhoneStore(data, values);
         }
+    }
+
+    private static PhoneStore parse(PhoneData data, String stored) throws Exception {
+        JSONObject record = new JSONObject(stored);
+        Object schema = record.get("version");
+        if (!(schema instanceof Integer))
+            throw new IOException("Invalid phone settings version type");
+        int version = (Integer) schema;
+        if (version < 1 || version > data.version)
+            throw new IOException("Unsupported phone settings version");
+        JSONObject fields = record.getJSONObject("values");
+        Map<String, String> values = new LinkedHashMap<>();
+        Iterator<String> keys = fields.keys();
+        while (keys.hasNext()) {
+            String key = keys.next();
+            Object value = fields.get(key);
+            if (!(value instanceof String)) throw new IOException("Invalid phone setting type");
+            values.put(key, (String) value);
+        }
+        if (version < data.version) {
+            if (!values.keySet().equals(data.idsAt(version)))
+                throw new IOException("Invalid older phone fields");
+            Map<String, String> merged = new LinkedHashMap<>(data.defaults);
+            merged.putAll(values);
+            values = merged;
+        }
+        for (Map.Entry<String, String> entry : values.entrySet())
+            if (entry.getKey().endsWith(".voice") && entry.getValue().equals("alafasy"))
+                entry.setValue(
+                        entry.getKey().equals("call.fajr.voice") ? "chebae_fajr" : "almalki");
+        return new PhoneStore(data, values);
     }
 
     PhoneStore changed(Map<String, String> changes) throws Exception {
