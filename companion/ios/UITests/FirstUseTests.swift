@@ -486,6 +486,8 @@ final class FirstUseTests: XCTestCase {
         let testAdhan = app.buttons["Test Adhan"]
         reveal(testAdhan, in: app)
         tap(testAdhan)
+        let countdown = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Test in ")).firstMatch
+        XCTAssertTrue(countdown.waitForExistence(timeout: 5), "Test Adhan did not start a countdown")
         tap(app.tabBars.buttons["Prayer"])
         tap(app.buttons["phone.radio.open"])
     }
@@ -493,7 +495,8 @@ final class FirstUseTests: XCTestCase {
     @MainActor
     private func waitForRadioStatus(_ status: XCUIElement, _ label: String) {
         let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: status)
-        XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 15), .completed)
+        let result = XCTWaiter.wait(for: [expected], timeout: 15)
+        XCTAssertEqual(result, .completed, "Expected radio status '\(label)', found '\(status.exists ? status.label : "missing")'")
     }
 
     @MainActor

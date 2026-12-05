@@ -9,6 +9,7 @@
 - iPhone About adds Changelog and Credits pages.
 - Credits in About are grouped into sections such as Fonts and Libraries, each a list, on every Miqat app; changelog releases are headed in bold on Android.
 - On Android and iPhone, the Quran Radio switch starts or stops the selected station. Turn on Resume after Adhan to continue listening after Miqat’s Adhan.
+- On iPhone, you can start another Test Adhan when the previous countdown ends.
 
 ## v0.7.21
 

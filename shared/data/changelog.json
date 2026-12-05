@@ -12,7 +12,9 @@
     {"en": "Credits in About are grouped into sections such as Fonts and Libraries, each a list, on every Miqat app; changelog releases are headed in bold on Android.",
      "ar": "تظهر «شكر وتقدير» في صفحة «عن ميقات» مقسّمة إلى أقسام مثل الخطوط والمكتبات، لكل قسم قائمة، في كل تطبيقات ميقات، وتظهر عناوين الإصدارات في «سجل التغييرات» بخط عريض على أندرويد."},
     {"en": "On Android and iPhone, the Quran Radio switch starts or stops the selected station. Turn on Resume after Adhan to continue listening after Miqat’s Adhan.",
-     "ar": "في أندرويد وآيفون، يشغّل مفتاح «إذاعة القرآن» المحطة المختارة أو يوقفها. فعّل «الاستئناف بعد الأذان» لمتابعة الاستماع بعد أذان ميقات."}
+     "ar": "في أندرويد وآيفون، يشغّل مفتاح «إذاعة القرآن» المحطة المختارة أو يوقفها. فعّل «الاستئناف بعد الأذان» لمتابعة الاستماع بعد أذان ميقات."},
+    {"en": "On iPhone, you can start another Test Adhan when the previous countdown ends.",
+     "ar": "على الآيفون، يمكنك بدء اختبار أذان آخر عند انتهاء العدّ التنازلي السابق."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},
