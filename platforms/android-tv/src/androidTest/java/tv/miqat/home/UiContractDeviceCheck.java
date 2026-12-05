@@ -11,10 +11,12 @@ import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 import com.batoulapps.adhan.Madhab;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -299,11 +301,58 @@ final class UiContractDeviceCheck {
                 check(opened.root.findViewWithTag("about.credits").isFocusable(), "TV About offers credits");
                 check(!opened.root.findViewWithTag("about.email").isEnabled(), "Email feedback must be disabled");
             });
+            SharedPreferences prefs = Prefs.of(opened);
+            boolean hadScale = prefs.contains("ui_scale");
+            int savedScale = Prefs.uiScale(opened);
+            try {
+                for (int scale : new int[] {80, 100, 150}) {
+                    check(prefs.edit().putInt("ui_scale", scale).commit(), "About size fixture");
+                    onMain(test, () -> { opened.loadSettings(null); opened.build(); });
+                    test.waitForIdleSync();
+                    onMain(test, () -> aboutFits(opened, scale));
+                }
+            } finally {
+                SharedPreferences.Editor restore = prefs.edit();
+                if (hadScale) restore.putInt("ui_scale", savedScale); else restore.remove("ui_scale");
+                check(restore.commit(), "Restore About size");
+            }
         } finally {
             if (about != null) onMain(test, about::finish);
             test.removeMonitor(monitor);
         }
         waitFocus(settings);
+    }
+
+    private static void aboutFits(AboutActivity about, int scale) {
+        List<View> parts = new ArrayList<>();
+        aboutParts(about.root, parts);
+        check(parts.size() >= 10, "About lays out its text, QR and actions at " + scale);
+        List<android.graphics.Rect> shown = new ArrayList<>();
+        for (View part : parts) {
+            android.graphics.Rect visible = new android.graphics.Rect();
+            float sx = 1, sy = 1;
+            for (View view = part; view != null; view = view.getParent() instanceof View ? (View) view.getParent() : null) {
+                sx *= view.getScaleX(); sy *= view.getScaleY();
+            }
+            check(part.getGlobalVisibleRect(visible) && visible.width() >= part.getWidth() * sx - 2
+                    && visible.height() >= part.getHeight() * sy - 2, "About is fully visible at " + scale + ": " + part);
+            if (part instanceof FocusTile) {
+                int reach = Math.round(Ui.ipx(FocusTile.REACH) * sx);
+                visible.inset(reach, reach);
+            }
+            for (android.graphics.Rect other : shown)
+                check(!android.graphics.Rect.intersects(visible, other), "About parts do not overlap at " + scale + ": " + part);
+            shown.add(visible);
+        }
+    }
+
+    private static void aboutParts(View view, List<View> parts) {
+        if (view instanceof FocusTile || view instanceof ImageView || view instanceof TextView) {
+            if (view.getVisibility() == View.VISIBLE && view.getWidth() > 0) parts.add(view);
+        } else if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) aboutParts(group.getChildAt(i), parts);
+        }
     }
 
     static void key(Instrumentation test, Activity settings, int key) {

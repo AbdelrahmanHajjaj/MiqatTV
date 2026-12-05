@@ -6,6 +6,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import tv.miqat.companion.about.AboutMiqat;
 import tv.miqat.companion.about.AboutUpdates;
@@ -14,55 +15,108 @@ import tv.miqat.companion.qr.QrImage;
 import tv.miqat.core.UiContract;
 
 public final class AboutActivity extends Screen {
+    private static final float ACTION_GAP = 26;
+
     @Override void build() {
         newRoot();
-        float start = Tokens.SPACE_SAFE_INLINE;
-        float scale = Math.max(1, Ui.factor(this));
-        label(t.aboutMiqat(), 60, Palette.PLASTER_100, start, 64, 1450 / scale, 105);
-        label(t.aboutVersion() + " \u2066" + AboutMiqat.version(this) + "\u2069",
-                36, Palette.PLASTER_100, start, 214, 1020 / scale, 70).setTag("about.version");
-        label(t.aboutDeveloper(), 32, Palette.PLASTER_100, start, 312, 1020 / scale, 90);
-        label(t.aboutSadaqah(), 28, Palette.PLASTER_100, start, 415, 1020 / scale, 180);
-        TextView email = label(t.aboutEmail(), 28, Palette.MIST_400, start, 655, 1020 / scale, 108);
+        float scale = Math.max(1, Ui.factor(this)), reach = FocusTile.REACH, inline = Tokens.SPACE_SAFE_INLINE / scale;
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setClipToPadding(false);
+        page.setClipChildren(false);
+        page.setPaddingRelative(Ui.ipx(inline - reach), Ui.ipx(64 / scale / scale), Ui.ipx(inline - reach), Ui.ipx(74 / scale - reach));
+
+        LinearLayout details = new LinearLayout(this);
+        LinearLayout text = column();
+        line(text, t.aboutMiqat(), 60, Palette.PLASTER_100, 0);
+        line(text, t.aboutVersion() + " \u2066" + AboutMiqat.version(this) + "\u2069", 36, Palette.PLASTER_100, 45 / scale / scale)
+                .setTag("about.version");
+        line(text, t.aboutDeveloper(), 32, Palette.PLASTER_100, 28 / scale / scale);
+        line(text, t.aboutSadaqah(), 28, Palette.PLASTER_100, 28 / scale / scale);
+        text.addView(new View(this), new LinearLayout.LayoutParams(0, 0, 1));
+        TextView email = line(text, t.aboutEmail(), 28, Palette.MIST_400, 28 / scale / scale);
         email.setTag("about.email");
         email.setEnabled(false);
+        details.addView(text, new LinearLayout.LayoutParams(0, -1, 1));
 
-        TextView feedback = text(ui500, 28, Palette.PLASTER_100);
-        feedback.setText(t.aboutGithub());
+        LinearLayout feedbackColumn = column();
+        TextView feedback = line(feedbackColumn, t.aboutGithub(), 28, Palette.PLASTER_100, 150 / scale);
         feedback.setGravity(Gravity.CENTER);
-        placeEnd(feedback, start, 214, 450 / scale, 90);
-        ImageView qr = new ImageView(this);
+        ImageView qr = new ImageView(this) {
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                super.onMeasure(widthSpec, heightSpec);
+                int side = Math.min(getMeasuredWidth(), getMeasuredHeight());
+                setMeasuredDimension(side, side);
+            }
+        };
         qr.setTag("about.github");
         qr.setContentDescription(t.aboutGithub());
         try {
             drawQr(qr, AboutMiqat.FEEDBACK_URL);
-            placeEnd(qr, start, 328, 450 / scale, 450 / scale);
+            LinearLayout.LayoutParams square = new LinearLayout.LayoutParams(-1, 0, 1);
+            square.gravity = Gravity.CENTER_HORIZONTAL;
+            square.topMargin = Ui.ipx(24 / scale);
+            feedbackColumn.addView(qr, square);
         } catch (Exception failure) {
             Log.w("MiqatAbout", "Feedback QR is unavailable", failure);
             feedback.setText(AboutMiqat.FEEDBACK_URL);
         }
+        LinearLayout.LayoutParams side = new LinearLayout.LayoutParams(Ui.ipx(450 / scale), -1);
+        side.setMarginStart(Ui.ipx(60 / scale));
+        details.addView(feedbackColumn, side);
+        LinearLayout.LayoutParams detailsSize = new LinearLayout.LayoutParams(-1, 0, 1);
+        detailsSize.setMarginStart(Ui.ipx(reach));
+        detailsSize.setMarginEnd(Ui.ipx(reach));
+        page.addView(details, detailsSize);
 
         boolean sideloaded = AboutUpdates.available(this);
+        LinearLayout actions = new LinearLayout(this);
+        actions.setClipChildren(false);
+        float visible = (sideloaded ? 670 + ACTION_GAP : 0) + 490 + ACTION_GAP + 400;
         if (sideloaded) {
             UiContract.INSTANCE.bind("about.check-updates", "action");
-            FocusTile check = action(t.aboutCheckUpdates(), this::checkForUpdates);
-            check.setTag("about.check-updates");
-            placeTile(check, start, 795, 670 / scale, 76);
+            addAction(actions, action(t.aboutCheckUpdates(), this::checkForUpdates), "about.check-updates", 670);
         }
         UiContract.INSTANCE.bind("about.changelog", "action");
-        FocusTile notes = action(t.aboutChangelog(), () -> ReleaseNotes.show(new AlertDialog.Builder(this), rtl,
-                t.aboutChangelog(), t.aboutReleaseNotes(), t.back()));
-        notes.setTag("about.changelog");
-        placeTile(notes, start + (sideloaded ? 696 / scale : 0), 795, 490 / scale, 76);
+        addAction(actions, action(t.aboutChangelog(), () -> ReleaseNotes.show(new AlertDialog.Builder(this), rtl,
+                t.aboutChangelog(), t.aboutReleaseNotes(), t.back())), "about.changelog", 490);
         UiContract.INSTANCE.bind("about.credits", "action");
-        FocusTile credits = action(t.aboutCredits(), () -> ReleaseNotes.show(new AlertDialog.Builder(this), rtl,
-                t.aboutCredits(), t.aboutCreditsText(), t.back()));
-        credits.setTag("about.credits");
-        placeTile(credits, start + (sideloaded ? 1212 / scale : 516 / scale), 795, 400 / scale, 76);
+        addAction(actions, action(t.aboutCredits(), () -> ReleaseNotes.show(new AlertDialog.Builder(this), rtl,
+                t.aboutCredits(), t.aboutCreditsText(), t.back())), "about.credits", 400);
+        LinearLayout.LayoutParams row = new LinearLayout.LayoutParams(
+                Ui.ipx(Math.min(visible, 1920 / scale - 2 * inline) + 2 * reach), Ui.ipx(76 + 2 * reach));
+        row.topMargin = Ui.ipx(17 / scale - reach);
+        page.addView(actions, row);
+
         FocusTile back = action(t.back(), this::finish);
-        placeTile(back, start, 942, 280, 64);
+        LinearLayout.LayoutParams backSize = new LinearLayout.LayoutParams(Ui.ipx(280 + 2 * reach), Ui.ipx(64 + 2 * reach));
+        backSize.topMargin = Ui.ipx(71 / scale - 2 * reach);
+        page.addView(back, backSize);
+        place(page, 960 - 960 / scale, 540 - 540 / scale, 1920 / scale, 1080 / scale);
         setContentView(root);
         back.requestFocus();
+    }
+
+    private LinearLayout column() {
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        return column;
+    }
+
+    private TextView line(LinearLayout column, String value, int size, int color, float top) {
+        TextView line = text(ui500, size, color);
+        line.setText(value);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Ui.ipx(top);
+        column.addView(line, lp);
+        return line;
+    }
+
+    private void addAction(LinearLayout row, FocusTile tile, String tag, float width) {
+        tile.setTag(tag);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, width + 2 * FocusTile.REACH);
+        if (row.getChildCount() > 0) lp.setMarginStart(Ui.ipx(ACTION_GAP - 2 * FocusTile.REACH));
+        row.addView(tile, lp);
     }
 
     private FocusTile action(String title, Runnable run) {
@@ -85,13 +139,6 @@ public final class AboutActivity extends Screen {
     private void drawQr(ImageView image, String url) throws Exception {
         image.setImageBitmap(QrImage.create(this, url, 800, new int[] {
                 Palette.LAPIS_900, Palette.LAPIS_700, Palette.GOLD_400, Palette.PLASTER_100, Tokens.PLASTER_100}));
-    }
-
-    private TextView label(String value, int size, int color, float x, int y, float width, int height) {
-        TextView label = text(ui500, size, color);
-        label.setText(value);
-        place(label, x, y, width, height);
-        return label;
     }
 
     @Override void onTick() {}

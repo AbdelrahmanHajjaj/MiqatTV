@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Android TV About fits the screen at every display size; at the largest sizes its text, QR code and buttons no longer overlap or get cut off.
 - About on Android phone and Android TV has a Credits page listing the libraries, fonts, artwork, recordings and voice Miqat uses.
 - Android TV radio bars adjust to each station's volume as soon as you switch, instead of carrying over the last station's range.
 - Android TV spoken prayer reminders stay silent when Android refuses them the audio, for example during a call.
