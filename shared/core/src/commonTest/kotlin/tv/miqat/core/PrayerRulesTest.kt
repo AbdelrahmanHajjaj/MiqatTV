@@ -6,6 +6,28 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class PrayerRulesTest {
+    @Test fun civilDatesUseTheOffsetAtTheInstantAcrossDstAndMidnight() {
+        assertEquals(20519, PrayerRules.civilEpochDay(1772945999000.0, -5 * 3600))
+        assertEquals(20520, PrayerRules.civilEpochDay(1772946000000.0, -5 * 3600))
+        assertEquals(20521, PrayerRules.civilEpochDay(1773028800000.0, -4 * 3600))
+        assertEquals(20520, PrayerRules.civilEpochDay(1773028800000.0, -5 * 3600))
+        assertEquals(20758, PrayerRules.civilEpochDay(1793505600000.0, -4 * 3600))
+        assertEquals(20759, PrayerRules.civilEpochDay(1793595600000.0, -5 * 3600))
+        assertEquals(-1, PrayerRules.civilEpochDay(-1.0, 0))
+        assertFailsWith<IllegalArgumentException> { PrayerRules.civilEpochDay(Double.NaN, 0) }
+        for (choice in UiContract.choices("prayer.zone")) assertEquals(choice, PrayerRules.zoneChoice(choice))
+        for (invalid in listOf("", "17", "-735", "855", "GMT+1", "+60")) assertEquals("system", PrayerRules.zoneChoice(invalid))
+    }
+
+    @Test fun prayersCrossingCivilMidnightKeepTheirSolarDay() {
+        assertEquals(-1, PrayerRules.prayerDayShift(12.0, 10.0, 13.0, 18.0, 42.0, 2.0))
+        assertEquals(-1, PrayerRules.prayerDayShift(13.0, 10.0, 13.0, 18.0, 42.0, 2.0))
+        assertEquals(-1, PrayerRules.prayerDayShift(10.0, 10.0, 9.0, 18.0, 42.0, 2.0))
+        assertEquals(0, PrayerRules.prayerDayShift(11.0, 10.0, 9.0, 18.0, 42.0, 2.0))
+        assertEquals(0, PrayerRules.prayerDayShift(18.0, 10.0, null, 18.0, 42.0, 2.0))
+        assertEquals(1, PrayerRules.prayerDayShift(42.0, 34.0, null, 18.0, 42.0, 2.0))
+    }
+
     @Test fun prayerMinutesAlwaysRoundDown() {
         for ((time, expected) in listOf(30000.0 to 0.0, 59999.0 to 0.0, 60000.0 to 60000.0,
             -1.0 to -60000.0, -30000.0 to -60000.0, -60000.0 to -60000.0)) {

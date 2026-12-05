@@ -1053,6 +1053,10 @@
     "ar": "التوقيت",
     "en": "Time zone"
   },
+  "systemTimeZone": {
+    "ar": "توقيت التلفاز",
+    "en": "TV time zone"
+  },
   "scheduledAlerts": {
     "ar": "التنبيهات المجدولة",
     "en": "Scheduled alerts"

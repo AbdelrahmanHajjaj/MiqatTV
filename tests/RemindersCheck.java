@@ -13,6 +13,20 @@ public final class RemindersCheck {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
         PrefsCheck.Memory saved = new PrefsCheck.Memory();
         Context c = PrefsCheck.context(saved);
+        Date[] civil = PrayerDay.civilTimes(new com.batoulapps.adhan.data.DateComponents(2026, 11, 12), Prefs.where(c),
+            Prefs.method(c), Prefs.madhab(c), new int[6]);
+        for (String zone : new String[] {"840", "-720", "345"}) {
+            saved.values.put(Prefs.PRAYER_ZONE, zone);
+            for (int prayer : new int[] {PrayerDay.FAJR, PrayerDay.MAGHRIB, PrayerDay.ISHA}) {
+                Date before = new Date(civil[prayer].getTime() - 60000);
+                PrayerDay upcoming = new PrayerDay(c, before);
+                check(upcoming.nextIndex == prayer && upcoming.nextTime.equals(civil[prayer]) && Reminders.dueReminder(c, upcoming, before),
+                    "The reminder survives a selected-zone date rollover at " + zone);
+                check(Reminders.dueCall(c, new PrayerDay(c, civil[prayer]), civil[prayer]) == prayer,
+                    "The scheduled prayer survives a selected-zone date rollover at " + zone);
+            }
+        }
+        saved.values.remove(Prefs.PRAYER_ZONE);
         PrayerDay day = new PrayerDay(Date.from(Instant.parse("2026-11-10T00:00:00Z")),
             new Coordinates(30.0444, 31.2357), PrayerMethod.EGYPTIAN, Madhab.SHAFI, 0, new int[6]);
         check(Prefs.adhan(c) && Prefs.announce(c) && Prefs.remindVoice(c), "Native audio defaults remain enabled");

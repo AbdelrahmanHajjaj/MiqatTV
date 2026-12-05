@@ -174,7 +174,7 @@ final class PrayerWatch {
         TextView title = text(display, 44, Palette.PLASTER_100,
             t.apTitle(names[day.nextIndex], minutes, Screen.duration(Screen.secondsUntil(day.nextTime, now), false)));
         PrayerIcon.set(title, day.nextIndex, title.getText());
-        TextView sub = text(ui, 22, Palette.MIST_400, t.apSub(Screen.clock(t, day.nextTime, h24, 1f)));
+        TextView sub = text(ui, 22, Palette.MIST_400, t.apSub(Screen.clock(t, day.nextTime, h24, 1f, day.zone)));
         words.addView(label);
         words.addView(title);
         words.addView(sub);

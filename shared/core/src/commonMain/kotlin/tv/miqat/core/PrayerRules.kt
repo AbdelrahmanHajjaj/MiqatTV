@@ -13,6 +13,20 @@ object PrayerRules {
     const val MAX_OFFSET_MINUTES = 30
     const val MAX_HIJRI_OFFSET_DAYS = 2
 
+    fun zoneChoice(saved: String): String =
+        if (saved in UiContract.control("prayer.zone").options) saved else "system"
+
+    fun civilEpochDay(epochMilliseconds: Double, offsetSeconds: Int): Int {
+        require(epochMilliseconds in -8640000000000000.0..8640000000000000.0 && offsetSeconds in -64800..64800) { "Invalid civil time" }
+        return floor((epochMilliseconds / 1000.0 + offsetSeconds) / 86400.0).toInt()
+    }
+
+    fun prayerDayShift(now: Double, civilMidnight: Double, previousIsha: Double?, todayFajr: Double, tomorrowFajr: Double, deliveryWindow: Double): Int = when {
+        now >= tomorrowFajr -> 1
+        now < todayFajr && previousIsha != null && (previousIsha >= civilMidnight || now - previousIsha < deliveryWindow) -> -1
+        else -> 0
+    }
+
     fun floorToMinute(epochMilliseconds: Double): Double {
         require(epochMilliseconds.isFinite()) { "Invalid prayer time" }
         return floor(epochMilliseconds / 60000.0) * 60000.0

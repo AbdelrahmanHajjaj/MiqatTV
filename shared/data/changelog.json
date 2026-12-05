@@ -1,6 +1,10 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "Android TV can use the TV’s time zone or a fixed UTC offset for prayer times, dates and reminders.",
+     "ar": "يمكن لميقات على تلفاز أندرويد استخدام توقيت التلفاز أو فرق ثابت عن التوقيت العالمي لمواقيت الصلاة والتواريخ والتذكيرات."},
+    {"en": "On Android TV, the online prayer-time comparison fits larger Interface sizes and scrolls with the remote.",
+     "ar": "تتلاءم مقارنة مواقيت الصلاة عبر الإنترنت على تلفاز أندرويد مع أحجام الواجهة الأكبر، ويمكن تمريرها بجهاز التحكم."},
     {"en": "Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.",
      "ar": "يعرض «سجل التغييرات» في صفحة «عن ميقات» على هاتف ميقات وتلفاز أندرويد كل الإصدارات بلغتك، ويمكن التمرير فيه بجهاز التحكم في التلفاز."},
     {"en": "LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.",

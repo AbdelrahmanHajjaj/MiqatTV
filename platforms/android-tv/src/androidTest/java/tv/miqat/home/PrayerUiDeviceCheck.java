@@ -87,7 +87,13 @@ final class PrayerUiDeviceCheck {
             int section = (Integer) field(parent, "section");
             for (int i = 0; i < section; i++) UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_DPAD_UP);
             UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_DPAD_CENTER);
-            for (int i = 0; i < 4; i++) UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_DPAD_DOWN);
+            int directions = ((java.util.List<?>) field(parent, "rows")).size();
+            for (int i = 0; i < directions; i++) {
+                View focus = parent.getCurrentFocus();
+                if (focus != null && focus.getTag() instanceof SettingsActivity.Row row
+                        && row.contract.getId().equals("prayer.facing")) break;
+                UiContractDeviceCheck.key(test, parent, KeyEvent.KEYCODE_DPAD_DOWN);
+            }
             UiContractDeviceCheck.onMain(test, () -> {
                 check(parent.getCurrentFocus() != null, "Room setting has focus; touch=" + parent.root.isInTouchMode());
                 check(((SettingsActivity.Row) parent.getCurrentFocus().getTag()).contract.getId().equals("prayer.facing"), "Room setting focused");

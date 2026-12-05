@@ -1,10 +1,5 @@
 [
   {
-    "id": "prayer.zone",
-    "state": "unimplemented",
-    "reason": "Uses the TV time zone; no app-local override editor."
-  },
-  {
     "id": "reminders.enabled",
     "state": "unimplemented",
     "reason": "Native reminder and adhan switches are independent; no master scheduled-alert switch."

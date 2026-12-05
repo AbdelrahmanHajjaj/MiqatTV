@@ -5,12 +5,15 @@ import android.app.Instrumentation;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.RectF;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.text.Layout;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import com.batoulapps.adhan.Madhab;
 import java.io.ByteArrayInputStream;
@@ -20,8 +23,12 @@ import java.io.InputStream;
 import java.net.URL;
 import java.security.cert.Certificate;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TimeZone;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -35,27 +42,25 @@ final class OnlinePrayerDeviceCheck {
     private static final LocalDate DATE = LocalDate.of(2026, 11, 12);
     private static final String[] NAMES = {"Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"};
     private static final Prefs.City CAIRO = Prefs.CITIES[0];
+    private static final TimeZone CAIRO_ZONE = TimeZone.getTimeZone("Africa/Cairo");
 
     static void run(Instrumentation test, boolean network) {
         Bundle result = new Bundle(); int code = Activity.RESULT_CANCELED;
-        TimeZone previous = TimeZone.getDefault();
         try {
-            TimeZone.setDefault(TimeZone.getTimeZone("Africa/Cairo"));
             if (network) {
                 OnlinePrayer.Result live = request().load();
                 result.putString("stream", "Actual Android verified HTTPS: " + live.source.day() + " " + live.timezone
                     + " differences=" + Arrays.toString(live.differences) + ".\n");
             } else {
                 rules(); transport(); ui(test);
-                result.putString("stream", "Native online comparison passed: strict JSON/ISO/identity, 19 authorities, raw civil Fajr/offsets, bounded HTTPS/cancellation/deadline, bilingual real views/focus/lifecycle. HTTPS negative cases are mocked.\n");
+                result.putString("stream", "Native online comparison passed: strict JSON/ISO/identity, 19 authorities, raw civil Fajr/offsets, bounded HTTPS/cancellation/deadline, bilingual real views/focus/lifecycle at 80%, 100% and 150%. HTTPS negative cases are mocked.\n");
             }
             code = Activity.RESULT_OK;
         } catch (Throwable error) { result.putString("stream", android.util.Log.getStackTraceString(error)); }
-        finally { TimeZone.setDefault(previous); }
         test.finish(code, result);
     }
 
-    static OnlinePrayer request() { return new OnlinePrayer(CAIRO, PrayerMethod.EGYPTIAN, Madhab.SHAFI, new int[6], DATE); }
+    static OnlinePrayer request() { return new OnlinePrayer(CAIRO, PrayerMethod.EGYPTIAN, Madhab.SHAFI, new int[6], DATE, CAIRO_ZONE); }
 
     static JSONObject fixture() throws Exception {
         JSONObject times = new JSONObject();
@@ -74,7 +79,7 @@ final class OnlinePrayerDeviceCheck {
         check(Arrays.equals(result.differences, new int[] {0, 1, -1, 1, 0, 0}), "Native Cairo signed minute comparison");
         check(result.calculated[0] == 1794451680000.0, "Comparison uses today's civil Fajr after Isha");
         int[] offsets = {5, 0, -3, 0, 0, 0};
-        OnlinePrayer shifted = new OnlinePrayer(CAIRO, PrayerMethod.EGYPTIAN, Madhab.SHAFI, offsets, DATE); offsets[0] = 30;
+        OnlinePrayer shifted = new OnlinePrayer(CAIRO, PrayerMethod.EGYPTIAN, Madhab.SHAFI, offsets, DATE, CAIRO_ZONE); offsets[0] = 30;
         check(Arrays.equals(shifted.parse(fixture().toString()).differences, new int[] {-5, 1, 2, 1, 0, 0}), "Retain offsets and snapshot isolation");
         for (Change change : new Change[] {
             b -> b.put("code", "200"), b -> b.getJSONObject("data").getJSONObject("date").getJSONObject("gregorian").put("date", "13-11-2026"),
@@ -98,7 +103,7 @@ final class OnlinePrayerDeviceCheck {
             meta.put("method", new JSONObject().put("id", id).put("params", new JSONObject().put("shafaq", "general")));
             meta.put("school", "HANAFI").put("latitudeAdjustmentMethod", id == 15 ? "NONE" : "MIDDLE_OF_THE_NIGHT");
             body.getJSONObject("data").getJSONObject("timings").put("Isha", "2026-11-13T00:15:00+02:00");
-            OnlinePrayer check = new OnlinePrayer(CAIRO, method, Madhab.HANAFI, new int[6], DATE);
+            OnlinePrayer check = new OnlinePrayer(CAIRO, method, Madhab.HANAFI, new int[6], DATE, CAIRO_ZONE);
             check(check.parse(body.toString()).reference.length == 6, "Method " + method + " and next-day Isha");
             check(check.url().toString().contains("&method=" + id + "&school=1&"), "Request method/school " + method);
         }
@@ -139,7 +144,7 @@ final class OnlinePrayerDeviceCheck {
     }
 
     private static OnlinePrayer fake(Fake connection) {
-        return new OnlinePrayer(CAIRO, PrayerMethod.EGYPTIAN, Madhab.SHAFI, new int[6], DATE) {
+        return new OnlinePrayer(CAIRO, PrayerMethod.EGYPTIAN, Madhab.SHAFI, new int[6], DATE, CAIRO_ZONE) {
             @Override HttpsURLConnection open() { connection.opened = true; return connection; }
         };
     }
@@ -150,8 +155,8 @@ final class OnlinePrayerDeviceCheck {
         OnlinePrayerActivity[] active = new OnlinePrayerActivity[1];
         SettingsActivity[] parent = new SettingsActivity[1];
         try {
-            for (String language : new String[] {"ar", "en"}) {
-                check(prefs.edit().putString("locale", language).putString("clock", "24").commit(), "Set UI language/clock");
+            for (String language : new String[] {"ar", "en"}) for (int size : new int[] {80, 100, 150}) {
+                check(prefs.edit().putString("locale", language).putString("clock", "24").putInt("ui_scale", size).commit(), "Set UI language, clock and size");
                 parent[0] = (SettingsActivity) test.startActivitySync(new Intent(test.getTargetContext(), SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 test.waitForIdleSync(); UiContractDeviceCheck.waitFocus(parent[0]);
                 if (parent[0].getCurrentFocus() == null || !(parent[0].getCurrentFocus().getTag() instanceof SettingsActivity.Row)) UiContractDeviceCheck.key(test, parent[0], KeyEvent.KEYCODE_DPAD_CENTER);
@@ -179,23 +184,20 @@ final class OnlinePrayerDeviceCheck {
                     set(view, "request", source); deliver(view, source, value);
                 });
                 test.waitForIdleSync();
-                UiContractDeviceCheck.key(test, view, KeyEvent.KEYCODE_DPAD_DOWN);
-                check(view.getCurrentFocus() == UiContractDeviceCheck.field(view, "retry"), "Down reaches retry");
-                UiContractDeviceCheck.key(test, view, KeyEvent.KEYCODE_DPAD_UP);
-                check(view.getCurrentFocus() == UiContractDeviceCheck.field(view, "back"), "Up returns to Back");
-                UiContractDeviceCheck.onMain(test, () -> bounds(view.root));
-                Bitmap image = test.getUiAutomation().takeScreenshot();
-                try (FileOutputStream output = new FileOutputStream(test.getTargetContext().getCacheDir() + "/online-" + language + ".png")) { image.compress(Bitmap.CompressFormat.PNG, 100, output); }
-                image.recycle();
+                layout(test, view, language, size);
                 OnlinePrayer paused = request();
                 UiContractDeviceCheck.onMain(test, () -> {
                     OnlinePrayer pending = request(); set(view, "request", pending); deliver(view, source, null);
                     check(UiContractDeviceCheck.field(view, "result") == value, "Stale callback preserves current request/report");
                     deliver(view, pending, null);
                     check(((TextView) UiContractDeviceCheck.field(view, "status")).getText().toString().equals(view.t.onlineUnavailable()), "Retryable localized failure");
-                    for (int key : new int[] {KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER}) {
-                        view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key)); view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
-                    }
+                });
+                test.waitForIdleSync();
+                UiContractDeviceCheck.key(test, view, KeyEvent.KEYCODE_DPAD_DOWN);
+                check(view.getCurrentFocus() == UiContractDeviceCheck.field(view, "retry"), "Down reaches Retry after localized failure");
+                UiContractDeviceCheck.onMain(test, () -> {
+                    view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER));
+                    view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER));
                     OnlinePrayer retried = (OnlinePrayer) UiContractDeviceCheck.field(view, "request");
                     check(retried != null, "Remote retry starts a fresh manual request");
                     set(view, "request", paused); retried.cancel();
@@ -209,7 +211,6 @@ final class OnlinePrayerDeviceCheck {
                     deliver(view, paused, value);
                     check(UiContractDeviceCheck.field(view, "result") == null && UiContractDeviceCheck.field(view, "request") == null, "Paused request cannot restore a view");
                 });
-                test.getUiAutomation().waitForIdle(250, 3000);
                 try (InputStream input = new android.os.ParcelFileDescriptor.AutoCloseInputStream(
                     test.getUiAutomation().executeShellCommand("input keyevent KEYCODE_BACK"))) {
                     while (input.read() != -1) { /* Drain the bounded shell command before checking return focus. */ }
@@ -231,7 +232,112 @@ final class OnlinePrayerDeviceCheck {
             for (String key : new String[] {"locale", "clock"}) {
                 if (saved.containsKey(key)) restore.putString(key, (String) saved.get(key)); else restore.remove(key);
             }
+            if (saved.containsKey("ui_scale")) restore.putInt("ui_scale", (int) saved.get("ui_scale")); else restore.remove("ui_scale");
             check(restore.commit() && prefs.getAll().equals(saved), "UI check preserves all preferences");
+        }
+    }
+
+    private static void layout(Instrumentation test, OnlinePrayerActivity view, String language, int size) throws IOException {
+        String label = language + " at " + size + "%";
+        View back = (View) UiContractDeviceCheck.field(view, "back");
+        View retry = (View) UiContractDeviceCheck.field(view, "retry");
+        ScrollView report = (ScrollView) UiContractDeviceCheck.field(view, "report");
+        View title = ((ViewGroup) back.getParent()).getChildAt(1);
+        List<TextView> cells = new ArrayList<>();
+        Set<TextView> visible = new HashSet<>();
+        UiContractDeviceCheck.onMain(test, () -> {
+            check(view.root.getScaleX() == size / 100f, "Comparison uses Interface size " + label);
+            check(report.getScrollY() == 0 && report.getHeight() > 0, "Report starts at top " + label);
+            ViewGroup table = (ViewGroup) UiContractDeviceCheck.field(view, "table");
+            ViewGroup first = (ViewGroup) table.getChildAt(1);
+            boolean rightToLeft = first.getChildAt(0).getLeft() > first.getChildAt(3).getLeft();
+            check(rightToLeft == "ar".equals(language), "Prayer names start the comparison in reading order " + label);
+            RectF window = UiContractDeviceCheck.inWindow(view.findViewById(android.R.id.content), false);
+            List<RectF> parts = new ArrayList<>();
+            for (View part : new View[] {back, title, report, retry}) {
+                RectF bounds = UiContractDeviceCheck.inWindow(part, true);
+                check(window.contains(bounds), "Comparison part fits the window " + label + ": " + bounds);
+                for (RectF other : parts) check(!RectF.intersects(bounds, other), "Comparison parts do not overlap " + label);
+                parts.add(bounds);
+            }
+            List<TextView> fixed = new ArrayList<>();
+            texts((ViewGroup) back.getParent(), fixed);
+            texts(retry, fixed);
+            for (TextView text : fixed) {
+                textFits(text, label);
+                check(window.contains(UiContractDeviceCheck.inWindow(text, false)), "Fixed text stays on screen " + label + ": " + text.getText());
+            }
+            texts(report, cells);
+            check(cells.size() == 29, "Metadata, headings, six comparisons and advisory are present " + label);
+            RectF viewport = UiContractDeviceCheck.inWindow(report, false);
+            for (TextView text : cells) {
+                textFits(text, label);
+                RectF bounds = UiContractDeviceCheck.inWindow(text, false);
+                check(bounds.left >= viewport.left && bounds.right <= viewport.right, "Report text fits the viewport width " + label + ": " + text.getText());
+            }
+            seen(report, cells, visible);
+            check(visible.contains(cells.get(0)), "Metadata is fully visible at the top " + label);
+        });
+        String file = "online-" + language + "-" + size;
+        capture(test, file);
+        boolean needsScroll = report.canScrollVertically(1);
+        if (size == 150) check(needsScroll, "Largest size scrolls the report " + label);
+        for (int step = 0; step < 20 && report.canScrollVertically(1); step++) {
+            UiContractDeviceCheck.key(test, view, KeyEvent.KEYCODE_DPAD_DOWN);
+            check(view.getCurrentFocus() == back, "Back remains reachable while scrolling down " + label);
+            UiContractDeviceCheck.onMain(test, () -> seen(report, cells, visible));
+        }
+        check(!report.canScrollVertically(1) && visible.size() == cells.size(), "Down makes every report line fully visible " + label);
+        UiContractDeviceCheck.onMain(test, () -> {
+            Set<TextView> bottom = new HashSet<>();
+            seen(report, cells, bottom);
+            check(bottom.containsAll(cells.subList(cells.size() - 5, cells.size())), "Last prayer and advisory are fully visible at the bottom " + label);
+        });
+        if (needsScroll) capture(test, file + "-bottom");
+        UiContractDeviceCheck.key(test, view, KeyEvent.KEYCODE_DPAD_DOWN);
+        check(view.getCurrentFocus() == retry, "Down reaches Retry " + label);
+        UiContractDeviceCheck.key(test, view, KeyEvent.KEYCODE_DPAD_UP);
+        check(view.getCurrentFocus() == back, "Up returns to Back " + label);
+        for (int step = 0; step < 20 && report.canScrollVertically(-1); step++) {
+            UiContractDeviceCheck.key(test, view, KeyEvent.KEYCODE_DPAD_UP);
+        }
+        check(report.getScrollY() == 0, "Up restores the beginning of the report " + label);
+    }
+
+    private static void texts(View view, List<TextView> result) {
+        if (view.getVisibility() != View.VISIBLE) return;
+        if (view instanceof TextView && ((TextView) view).length() > 0) result.add((TextView) view);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) texts(group.getChildAt(i), result);
+        }
+    }
+
+    private static void textFits(TextView text, String label) {
+        Layout layout = text.getLayout();
+        String message = label + ": " + text.getText();
+        check(layout != null && layout.getHeight() + text.getPaddingTop() + text.getPaddingBottom() <= text.getHeight(), "Text height fits " + message);
+        for (int i = 0; i < layout.getLineCount(); i++) {
+            check(layout.getLineMax(i) <= layout.getWidth() + 1, "Text width fits " + message);
+        }
+    }
+
+    private static void seen(ScrollView report, List<TextView> cells, Set<TextView> visible) {
+        RectF viewport = UiContractDeviceCheck.inWindow(report, false);
+        for (TextView text : cells) {
+            if (viewport.contains(UiContractDeviceCheck.inWindow(text, false))) visible.add(text);
+        }
+    }
+
+    private static void capture(Instrumentation test, String file) throws IOException {
+        SystemClock.sleep(200);
+        test.waitForIdleSync();
+        Bitmap image = test.getUiAutomation().takeScreenshot();
+        check(image != null, "Comparison screenshot is available " + file);
+        try (FileOutputStream output = new FileOutputStream(test.getTargetContext().getCacheDir() + "/" + file + ".png")) {
+            check(image.compress(Bitmap.CompressFormat.PNG, 100, output), "Capture comparison " + file);
+        } finally {
+            image.recycle();
         }
     }
 
@@ -252,18 +358,6 @@ final class OnlinePrayerDeviceCheck {
     private static String cell(OnlinePrayerActivity view, int prayer, int column) {
         LinearLayout table = (LinearLayout) UiContractDeviceCheck.field(view, "table");
         return ((TextView) ((LinearLayout) table.getChildAt(prayer + 1)).getChildAt(column)).getText().toString();
-    }
-
-    private static void bounds(View view) {
-        if (view.getVisibility() != View.VISIBLE) return;
-        if (view instanceof TextView && ((TextView) view).length() > 0) {
-            TextView text = (TextView) view;
-            check(text.getLayout() != null && text.getLayout().getHeight() + text.getPaddingTop() + text.getPaddingBottom() <= text.getHeight(), "Text height fits: " + text.getText());
-            int[] at = new int[2]; view.getLocationOnScreen(at);
-            check(at[0] >= 0 && at[1] >= 0 && at[0] + view.getWidth() <= view.getRootView().getWidth()
-                && at[1] + view.getHeight() <= view.getRootView().getHeight(), "Text stays on screen: " + text.getText());
-        }
-        if (view instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) bounds(((ViewGroup) view).getChildAt(i));
     }
 
     static void set(Object target, String name, Object value) {

@@ -9,7 +9,6 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `prayer.zone` | unimplemented | Uses the TV time zone; no app-local override editor. |
 | `reminders.enabled` | unimplemented | Native reminder and adhan switches are independent; no master scheduled-alert switch. |
 | `radio.playback` | unimplemented | Native Radio settings use separate Play and Stop buttons. The existing toggle is available to paired phones. |
 | `display.bar-timeout` | unimplemented | No configurable bar timeout row. |
