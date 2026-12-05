@@ -25,6 +25,7 @@
 - On Android TV, turn off Scheduled alerts to pause reminders, spoken announcements and the Adhan. Turn it back on to resume with your saved settings.
 - On Android TV, open Home directly from Home & appearance.
 - Set the room direction on LG webOS to see where the Qibla is when you face the TV.
+- LG Radio settings add a switch to start or stop the selected station. If the stream ends or fails, the switch turns off and Settings stays open.
 - On Android TV, choose a prayer to preview its reminder banner, card, spoken reminders or Adhan. You can also schedule a test for 30 seconds later and cancel it. Stop on a paired phone ends only the Adhan preview started from the phone. A scheduled Adhan closes any active Adhan preview.
 - Open a full-screen clock with the next prayer from Display & controls on Android TV.
 

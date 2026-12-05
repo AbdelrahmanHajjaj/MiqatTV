@@ -8,11 +8,6 @@ var hidden = [
     "reason": "Retail webOS provides no supported playback command for another app or an HDMI source."
   },
   {
-    "id": "radio.playback",
-    "state": "unimplemented",
-    "reason": "Uses separate Play/Stop actions instead of a station-row toggle."
-  },
-  {
     "id": "radio.screen-off",
     "state": "os-unsupported",
     "reason": "No supported production panel-off integration on the tested old LG."

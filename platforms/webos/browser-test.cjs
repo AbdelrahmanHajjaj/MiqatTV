@@ -265,6 +265,65 @@ const server = http.createServer((req, res) => {
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
     const smoke = process.argv.includes('--smoke');
+    const radioPlaybackOnly = process.argv.includes('--radio-playback');
+    async function checkRadioPlayback(lang, size, hasInput = true) {
+      const inputSource = hasInput ? await page.locator('#input-video source').getAttribute('src') : null;
+      await page.locator('[data-action=section][data-value=radio]').click();
+      const playback = page.getByRole('switch', {name:lang === 'ar' ? 'الإذاعة' : 'Radio', exact:true});
+      await page.locator('[data-ui="radio.station"]').focus(); await page.keyboard.press('ArrowDown');
+      async function expectPlayback(checked) {
+        assert.equal(await page.locator('.settings-nav [data-value=radio].selected').count(), 1, 'Radio Settings stays open');
+        assert.equal(await playback.getAttribute('aria-checked'), String(checked));
+        assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'radio.playback');
+      }
+      await expectPlayback(false);
+      await fits('[data-ui="radio.playback"]');
+      const radioStatus = page.locator('[data-radio-status]');
+      for (const [surface, outcome] of [
+        ['settings', 'stop'], ['settings', 'error'], ['settings', 'ended'],
+        ['radio', 'error'], ['radio', 'ended']
+      ]) {
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => {
+          const media = JSON.parse(localStorage.getItem('fixture')).media;
+          return media?.kind === 'radio' && media.event === 'playing';
+        });
+        const audio = page.locator('audio[src]');
+        await expectPlayback(true);
+        if (surface === 'radio') {
+          await page.locator('[data-action=settings-back]').click();
+          await page.locator('.home-quick [data-action=radio]').click();
+          assert.equal(await radioStatus.textContent(), lang === 'ar' ? 'جارٍ التشغيل' : 'Playing');
+        }
+        if (outcome === 'stop') {
+          if (capture && hasInput && [80,100,150].includes(size)) await page.screenshot({path:path.join(shots,'browser-radio-playback-' + lang + '-' + size + '.png')});
+          await page.keyboard.press('Enter');
+        } else {
+          await audio.evaluate((el, event) => {
+            if (event === 'error') Object.defineProperty(el, 'error', {value:{code:4}});
+            el.dispatchEvent(new Event(event));
+          }, outcome);
+        }
+        if (hasInput) {
+          await inputRestored();
+          assert.equal(await page.locator('#input-video source').getAttribute('src'), inputSource);
+        } else {
+          await page.waitForTimeout(650);
+          assert.equal(await audio.count(), 0);
+          assert.equal(await page.locator('#input-video source').count(), 0);
+        }
+        if (surface === 'radio') {
+          assert.equal(await radioStatus.isVisible(), true, 'Radio stays open after ' + outcome);
+          assert.equal(await radioStatus.textContent(), lang === 'ar' ? 'متوقفة' : 'Stopped',
+            'Radio shows Stopped after ' + outcome);
+          await page.keyboard.press('Escape');
+          await page.locator('.home-quick [data-action=settings]').click();
+          await page.locator('[data-action=section][data-value=radio]').click();
+          await playback.focus();
+        }
+        await expectPlayback(false);
+      }
+    }
     const formatsOnly = process.argv.includes('--system-formats');
     async function checkSystemFormats(lang, uiScale) {
       const other = lang === 'ar' ? 'en' : 'ar';
@@ -1065,13 +1124,15 @@ const server = http.createServer((req, res) => {
         assert.equal(await opener.evaluate(el => el === document.activeElement), true);
       }
     }
-    const scales = bearingOnly ? bearingScales : formatsOnly || appearanceControlsOnly || aboutUpdatesOnly || focusMotionOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
+    const scales = bearingOnly ? bearingScales : radioPlaybackOnly || formatsOnly || appearanceControlsOnly || aboutUpdatesOnly || focusMotionOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
     for (const lang of ['ar', 'en']) for (const uiScale of scales) {
       const prefs = {lang, uiScale};
       if (appearanceControlsOnly || uiScale === 100) prefs.background = lang === 'ar' ? 'theme' : 'halo';
       await page.evaluate(prefs => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs(prefs),input:'HDMI_1'})), prefs);
       await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
       await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
+      if (smoke || radioPlaybackOnly) await checkRadioPlayback(lang, uiScale);
+      if (radioPlaybackOnly) continue;
       if (bearingOnly) {
         await checkRoomBearing(lang, uiScale);
         if (uiScale === 100) await checkPairedRoomConflict(lang);
@@ -1199,8 +1260,23 @@ const server = http.createServer((req, res) => {
       }
       if (!aboutUpdatesOnly && bearingScales.includes(uiScale)) await checkRoomBearing(lang, uiScale);
     }
+    for (const lang of radioPlaybackOnly ? ['ar', 'en'] : []) {
+      await page.evaluate(lang => {
+        sessionStorage.removeItem('exercise-input');
+        localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs({lang,uiScale:100}),input:null}));
+      }, lang);
+      await page.reload();
+      await page.locator('.home-quick [data-action=settings]').click();
+      await checkRadioPlayback(lang, 100, false);
+    }
+    if (radioPlaybackOnly) await page.evaluate(() => sessionStorage.setItem('exercise-input', 'true'));
     await page.evaluate(original => original===null ? localStorage.removeItem('fixture') : localStorage.setItem('fixture', original), beforeSpacing);
     await page.reload(); await inputRestored();
+    if (radioPlaybackOnly) {
+      assert.deepEqual(errors, []);
+      console.log('PASS: Arabic and English LG Radio playback preserves Settings focus, updates Radio status on error and end, and restores input at 80%, 100% and 150%.');
+      return;
+    }
     if (bearingOnly) {
       assert.deepEqual(errors, []);
       console.log('PASS: Arabic and English room direction at 80%, 100%, 110% and 150%, including overlapping alerts and late Adhan end without a current input.');
@@ -2523,6 +2599,9 @@ const server = http.createServer((req, res) => {
       await page.locator('.home-quick [data-action=inputs]').click();
       await page.locator('[data-action=refresh]:focus').waitFor(); await fits('.picker button'); await page.keyboard.press('Escape');
       await page.locator('.home-quick [data-action=radio]').click(); await fits('.page button'); await page.keyboard.press('Escape');
+      await page.locator('[data-action=settings]').click();
+      await checkRadioPlayback(lang, size);
+      await page.locator('[data-action=settings-back]').click();
       for (const position of ['top','bottom']) {
         if (!(await page.locator('[data-action=settings]').count())) { await page.keyboard.press('Enter'); }
         await page.locator('[data-action=settings]').click(); await page.locator('[data-action=section][data-value=display]').click();
