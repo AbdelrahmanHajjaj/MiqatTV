@@ -21,7 +21,7 @@ assert.equal(renderChangelog(valid), [
   '## Unreleased\n\nNothing yet.\n', '## v1.2.10\n\nNo user-visible changes.\n', '## v1.2.9\n\n- Radio resumes.\n',
   'Earlier changes are in [the archive](docs/CHANGELOG-ARCHIVE.md).\n'].join('\n'));
 assert.deepEqual(JSON.parse(appChangelog(valid)),
-  {releases: [{title: {ar: 'ميقات ⁦1.2.9⁩', en: 'Miqat ⁦1.2.9⁩'}, changes: [change]}]});
+  {releases: [{title: {ar: 'ميقات \u20661.2.9\u2069', en: 'Miqat \u20661.2.9\u2069'}, changes: [change]}]});
 requireRelease(valid, '1.2.10');
 assert.throws(() => requireRelease(valid, '1.2.11'), /Add v1\.2\.11/);
 assert.throws(() => requireRelease({...valid, unreleased: [change]}, '1.2.10'), /Move Unreleased/);

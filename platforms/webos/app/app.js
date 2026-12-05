@@ -806,7 +806,7 @@
   function aboutTextMarkup() {
     function list(lines) { return '<ul>' + lines.map(function (line) { return '<li>' + escape(line) + '</li>'; }).join('') + '</ul>'; }
     var body = aboutText === 'credits' ? list(D.credits[prefs.lang]) : D.changelog.map(function (release) {
-      return '<h2>' + escape(release.title[prefs.lang].replace(/[⁦⁩]/g, '')) + '</h2>' +
+      return '<h2>' + escape(release.title[prefs.lang].replace(/[\u2066\u2069]/g, '')) + '</h2>' +
         list(release.changes.map(function (change) { return change[prefs.lang]; }));
     }).join('');
     return '<section class="page about-text-page">' + header(s(aboutText === 'credits' ? 'aboutCredits' : 'aboutChangelog'), 'about-text-back') +

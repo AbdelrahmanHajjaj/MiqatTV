@@ -269,7 +269,9 @@ const server = http.createServer((req, res) => {
       for (const [action, heading] of [['about-changelog', lang === 'ar' ? 'سجل التغييرات' : 'Changelog'], ['about-credits', lang === 'ar' ? 'شكر وتقدير' : 'Credits']]) {
         const opener = page.locator(`[data-action=${action}]`);
         assert.ok(await opener.evaluate(el => { const box = el.getBoundingClientRect(), frame = el.closest('.about-page').getBoundingClientRect(); return box.bottom <= frame.bottom && box.top >= frame.top; }), `${lang} ${uiScale}% About shows ${action}`);
-        await opener.focus();
+        const step = action === 'about-changelog' ? 'ArrowDown' : lang === 'ar' ? 'ArrowLeft' : 'ArrowRight';
+        for (let i = 0; i < 6 && await page.locator(':focus').getAttribute('data-action') !== action; i++) await page.keyboard.press(step);
+        assert.equal(await page.locator(':focus').getAttribute('data-action'), action, `${lang} ${uiScale}% the remote reaches ${action}`);
         await page.keyboard.press('Enter');
         assert.equal(await page.locator('.subtitle').textContent(), heading);
         assert.equal(await page.locator(':focus').getAttribute('data-action'), 'about-text-back');
