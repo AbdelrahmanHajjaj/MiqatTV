@@ -320,8 +320,7 @@ final class PhoneUi {
 
     void showReleaseNotesAfterUpdate() {
         if (updateDialog != null && updateDialog.isShowing()) return;
-        updateDialog = ReleaseNotes.showAfterUpdate(a.views.dialog(), a.ar, a.t(data.actionLabel("about.changelog")),
-                ReleaseNotes.changelog(a, a.ar), a.t("back"));
+        updateDialog = ReleaseNotes.showAfterUpdate(a.views.dialog(), a.ar, a.t(data.actionLabel("about.changelog")), a.t("back"));
     }
 
     private boolean automaticUpdatesEnabled() {

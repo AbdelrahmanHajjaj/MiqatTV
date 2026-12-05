@@ -5,6 +5,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.view.View;
+import android.view.ViewParent;
+import android.widget.ScrollView;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -17,11 +19,10 @@ import org.json.JSONObject;
 public final class ReleaseNotes {
     private ReleaseNotes() {}
 
-    public static AlertDialog showAfterUpdate(AlertDialog.Builder builder, boolean rtl, String title,
-                                             String notes, String close) {
+    public static AlertDialog showAfterUpdate(AlertDialog.Builder builder, boolean ar, String title, String close) {
         Context context = builder.getContext();
         SharedPreferences prefs = context.getSharedPreferences("miqat-release-notes", Context.MODE_PRIVATE);
-        return claim(prefs, AboutMiqat.packageInfo(context)) ? show(builder, rtl, title, notes, close) : null;
+        return claim(prefs, AboutMiqat.packageInfo(context)) ? show(builder, ar, title, changelog(context, ar), close) : null;
     }
 
     static synchronized boolean claim(SharedPreferences prefs, PackageInfo installed) {
@@ -57,6 +58,14 @@ public final class ReleaseNotes {
         AlertDialog dialog = builder.setTitle(title).setMessage(notes)
                 .setPositiveButton(close, null).show();
         dialog.getWindow().getDecorView().setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        for (ViewParent parent = dialog.findViewById(android.R.id.message).getParent(); parent instanceof View; parent = parent.getParent()) {
+            if (parent instanceof ScrollView) {
+                ScrollView scroll = (ScrollView) parent;
+                scroll.setFocusable(true);
+                scroll.requestFocus();
+                break;
+            }
+        }
         return dialog;
     }
 }
