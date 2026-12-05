@@ -233,6 +233,29 @@ final class PhoneAdhanCheck {
                     () -> !PhonePlayback.playing() && shown[0].isDestroyed(),
                     5000,
                     "Accessible Stop did not release adhan");
+            PhoneStore.read(c).changed(Map.of("reminders.close", "1")).save(c);
+            java.lang.reflect.Field deadline = PhoneAdhanScreen.class.getDeclaredField("closeAt");
+            deadline.setAccessible(true);
+            for (String lang : new String[] {"en", "ar"}) {
+                language.edit().putString("language", lang).commit();
+                long openedAt = SystemClock.elapsedRealtime();
+                shown[0] = start(test, c, "screen-timer-" + lang);
+                long closesAt = deadline.getLong(shown[0]);
+                check(closesAt >= openedAt + 60_000L && closesAt <= SystemClock.elapsedRealtime() + 60_000L,
+                        "One-minute deadline starts when the visible screen opens");
+                PhonePlayback.stop(c);
+                await(test, () -> {
+                    android.widget.TextView state = shown[0].content.findViewWithTag("adhan.playback-status");
+                    return !PhonePlayback.playing() && state.getText().toString()
+                            .equals(PhoneAlarms.text(shown[0], "phone_adhan_finished"));
+                }, 5000, "Fixed screen remains visible after playback");
+                PhoneUiCheck.on(test, () -> {
+                    check(shown[0].hasWindowFocus() && !shown[0].isFinishing(), "Fixed screen keeps focus without audio");
+                    try { deadline.setLong(shown[0], SystemClock.elapsedRealtime()); }
+                    catch (IllegalAccessException error) { throw new AssertionError("Cannot advance the call screen deadline", error); }
+                });
+                await(test, shown[0]::isDestroyed, 5000, "Fixed screen closes when its deadline expires");
+            }
         } finally {
             if (shown[0] != null) PhoneUiCheck.on(test, shown[0]::finish);
             PhonePlayback.stop(c);

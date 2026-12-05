@@ -18,7 +18,7 @@ protocol SharedPhoneUiContract {
     static func bindRemindersVoice() -> PhoneChoiceBinding
     static func bindRemindersFajrVoice() -> PhoneChoiceBinding
     static func bindRemindersVolume() -> PhoneNumberBinding
-    static func bindRemindersClose() -> HiddenPhoneUiBinding<PhoneChoiceBinding>
+    static func bindRemindersClose() -> PhoneChoiceBinding
     static func bindRemindersPerPrayer() -> PhoneActionBinding
     static func bindTestsOpen() -> HiddenPhoneUiBinding<PhoneActionBinding>
     static func bindRadioStation() -> PhoneChoiceBinding
@@ -120,10 +120,6 @@ extension SharedPhoneUiContract {
     static func bindRemindersPauseMedia() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
         HiddenPhoneUiBinding(id: "reminders.pause-media", state: "os-unsupported",
                              reason: "iOS audio sessions can interrupt other audio, while playback commands belong to the app playing the media.")
-    }
-    static func bindRemindersClose() -> HiddenPhoneUiBinding<PhoneChoiceBinding> {
-        HiddenPhoneUiBinding(id: "reminders.close", state: "unimplemented",
-                             reason: "The phone Adhan screen closes with playback or on user action. It has no TV return-to-input timer.")
     }
     static func bindTestsOpen() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "tests.open", state: "unimplemented",
@@ -380,6 +376,8 @@ enum SharedPhoneUiDefinition {
     static let remindersFajrVoice = PhoneUiDefinition(id: "reminders.fajr-voice", label: "fajrVoiceRow",
         choices: ["almalki", "alarkani", "chebae_fajr", "alhamathani", "alzahrani", "deghreri", "alqatami", "khatba", "menshawy", "refaat", "abdulbasit", "nuyne", "makkah"])
     static let remindersVolume = PhoneUiDefinition(id: "reminders.volume", label: "appVolume")
+    static let remindersClose = PhoneUiDefinition(id: "reminders.close", label: "callCloseRow",
+        choices: ["0", "1", "5", "10"])
     static let remindersPerPrayer = PhoneUiDefinition(id: "reminders.per-prayer", label: "perPrayerAdhan")
     static let radioStation = PhoneUiDefinition(id: "radio.station", label: "stationRow",
         choices: ["cairo", "nablus", "shabab", "qatar", "qatar2", "jordan", "mishary_alafasi", "abdulbasit_abdulsamad", "mohammed_siddiq_alminshawi", "mahmoud_khalil_alhussary", "maher", "saad_alghamdi", "abdulrahman_alsudaes", "yasser_aldosari", "nasser_alqatami", "mohammad_rashad_alshareef"])

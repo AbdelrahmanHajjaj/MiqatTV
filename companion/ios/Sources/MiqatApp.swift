@@ -61,10 +61,13 @@ struct MiqatApp: App {
                 adhan.onPlayback = { radio.pause(forAdhan: true) }
                 if scenePhase == .active { delegate.presentPendingAdhan() }
             }
-            .fullScreenCover(isPresented: $showAdhan) { AdhanPlayback(preferences: store.preferences) }
+            .fullScreenCover(isPresented: $showAdhan) {
+                AdhanPlayback(preferences: store.preferences, timedCall: true).id(playingAdhan)
+            }
             .onChange(of: adhan.prayer) { _, prayer in
-                if prayer == nil { showAdhan = false }
-                else if store.preferences.adhan.showScreen && !setup { showAdhan = true }
+                if prayer == nil {
+                    if store.preferences.callClose == 0 { showAdhan = false }
+                } else if store.preferences.adhan.showScreen && !setup { showAdhan = true }
             }
             .onChange(of: store.preferences, initial: true) { _, prefs in
                 refreshAlerts()

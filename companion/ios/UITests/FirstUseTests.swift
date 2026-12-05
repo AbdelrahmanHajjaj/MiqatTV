@@ -84,6 +84,7 @@ final class FirstUseTests: XCTestCase {
         let alerts = scheduledAlerts(in: app, arabic: true)
         XCTAssertEqual(alerts.value as? String, "0")
         checkAlertPresentation(app, arabic: true)
+        checkCallScreenClose(app, arabic: true)
 
         tap(prayer)
         tap(confirmLocation)
@@ -405,7 +406,22 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(page.waitForExistence(timeout: 10))
         tap(page.buttons.firstMatch)
         XCTAssertTrue(app.navigationBars["Prayer alerts"].waitForExistence(timeout: 10))
-        if !allow { checkAlertPresentation(app, arabic: false) }
+        if !allow {
+            checkAlertPresentation(app, arabic: false)
+            checkCallScreenClose(app, arabic: false)
+        }
+    }
+
+    @MainActor
+    private func checkCallScreenClose(_ app: XCUIApplication, arabic: Bool) {
+        let close = app.descendants(matching: .any)["reminders.close"].firstMatch
+        reveal(close, in: app)
+        XCTAssertEqual(close.label, arabic ? "إغلاق شاشة الأذان" : "Close the call screen")
+        tap(close)
+        tap(app.buttons[arabic ? "٥ د" : "5 min"])
+        XCTAssertEqual(close.value as? String, arabic ? "٥ د" : "5 min")
+        tap(close)
+        tap(app.buttons[arabic ? "بعد الأذان" : "After adhan"])
     }
 
     @MainActor

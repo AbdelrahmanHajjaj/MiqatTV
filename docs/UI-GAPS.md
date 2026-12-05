@@ -84,7 +84,6 @@ must account for every other ID; this report alone does not prove implementation
 | `device.companion` | unimplemented | This action hosts the TV pairing screen. The phone manages paired TVs in its TV tab. |
 | `prayer.facing` | unimplemented | The phone compass tracks the handset heading and needs no fixed TV room-bearing setup. |
 | `prayer.online` | unimplemented | Standalone phone prayer times are calculated locally. The TV reference comparison has no phone screen. |
-| `reminders.close` | unimplemented | The phone Adhan screen closes with playback or on user action. It has no TV return-to-input timer. |
 | `radio.playback` | unimplemented | Phone radio has separate Play, Pause and Stop session actions. |
 | `radio.resume` | unimplemented | Phone radio waits for Play after Adhan. |
 | `radio.screen-off` | os-unsupported | Phone radio can continue after the user locks the handset. Miqat cannot switch off its panel. |
