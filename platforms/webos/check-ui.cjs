@@ -7,7 +7,7 @@ const validateUi = require('./ui-validator');
 function documentFixture() {
   const nodes = new Map();
   const scrollBox = {scrollTop: 0};
-  const button = {focus() {}};
+  const button = {focus() {}, setAttribute() {}};
   function node() {
     const attributes = new Map();
     return {
@@ -18,6 +18,8 @@ function documentFixture() {
       removeAttribute: key => attributes.delete(key),
       querySelector(selector) {
         if (selector === '.settings-rows' && this.innerHTML.includes('settings-rows')) return scrollBox;
+        const action = /^\[data-action=([a-z-]+)\]$/.exec(selector)?.[1];
+        if (action && this.innerHTML.includes('data-action="' + action + '"')) return button;
         const row = /^\.settings-rows \[data-action="([^"]+)"\]\[data-ui\]$/.exec(selector);
         if (row) {
           const binding = renderedBindings(this.innerHTML).find(item => item.action === row[1]);
@@ -71,15 +73,14 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
   vm.runInContext(source, context, {filename: path.join(appDir, 'app.js')});
   const pickerChoices = new Map();
   context.module.exports(context, documentFixture(), (name, html, triggerId, triggerValue) => {
-    if (name === 'picker') {
-      const buttons = renderedButtons(html);
-      return {values: buttons.filter(item => item.action === 'choose'), next: buttons.some(item => item.action === 'next')};
-    }
     if (name === 'picker-choices') {
       pickerChoices.set(triggerId, html);
       return;
     }
     const buttons = renderedButtons(html);
+    if (name === 'picker') {
+      return {values: buttons.filter(item => item.action === 'choose'), next: buttons.some(item => item.action === 'next')};
+    }
     const bindings = buttons.filter(button => button.id);
     screens.push({name, bindings});
     if (!triggerId) return;

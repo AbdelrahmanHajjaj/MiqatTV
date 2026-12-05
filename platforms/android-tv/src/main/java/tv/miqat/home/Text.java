@@ -381,6 +381,7 @@ final class Text {
     String[] backgroundNames() { return ar ? new String[] {"حسب السمة", "شبكة هندسية", "سادة", "بانوراما", "ضوء النهار", "جبال", "كثبان", "هالة", "سماء الليل", "أقواس كاملة", "نجوم ثمانية", "نسيج هندسي", "زخرفة نباتية", "بلاط معيّن", "وريدات", "فسيفساء سداسية", "خطوط منسابة", "قمم الغسق", "الساحل الذهبي", "بحيرة القمر", "الشفق القطبي", "تلال الشاي", "أمطار موسمية", "بصمة ميقات", "هدوء ميقات"} : new String[] {"Theme", "Geometric lattice", "Solid", "Panorama", "Daylight", "Mountains", "Dunes", "Halo", "Night sky", "Whole arches", "Eight-point stars", "Woven lattice", "Botanical scroll", "Diamond tiles", "Floral rosettes", "Hexagon mosaic", "Flowing lines", "Dusk peaks", "Golden coast", "Moon lake", "Aurora sky", "Tea hills", "Monsoon", "Miqat signature", "Miqat quiet"}; }
     String[] buttonActions() { return ar ? new String[] {"الأصلي", "الرئيسية", "التطبيقات", "المداخل", "الإعدادات", "شريط الصلاة"} : new String[] {"Original", "Home", "All apps", "Inputs", "Settings", "Prayer bar"}; }
     String timeZone() { return ar ? "التوقيت" : "Time zone"; }
+    String systemTimeZone() { return ar ? "توقيت التلفاز" : "TV time zone"; }
     String scheduledAlerts() { return ar ? "التنبيهات المجدولة" : "Scheduled alerts"; }
     String appVolume() { return ar ? "مستوى صوت الأذان" : "Adhan volume"; }
     String perPrayerAdhan() { return ar ? "أذان كل صلاة" : "Per-prayer adhan switches"; }

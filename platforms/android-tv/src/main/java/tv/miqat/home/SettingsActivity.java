@@ -484,6 +484,22 @@ public class SettingsActivity extends Screen {
                     int selected() { return Prefs.madhab(c) == Madhab.HANAFI ? 1 : 0; }
                     void select(int i) { Prefs.setMadhab(c, i == 1 ? Madhab.HANAFI : Madhab.SHAFI); }
                 },
+                new Row("prayer.zone") {
+                    String[] keys() { return UiContract.INSTANCE.choices(contract.getId()); }
+                    String label() { return t.timeZone(); }
+                    String zoneLabel(String key) {
+                        if ("system".equals(key)) return t.systemTimeZone();
+                        int minutes = Integer.parseInt(key);
+                        return t.d(String.format(Locale.ROOT, "UTC%s%02d:%02d", minutes < 0 ? "−" : "+", Math.abs(minutes) / 60, Math.abs(minutes) % 60));
+                    }
+                    String value() { return zoneLabel(Prefs.zoneChoice(c)); }
+                    void open() {
+                        String[] zones = keys();
+                        String[] names = Arrays.stream(zones).map(this::zoneLabel).toArray(String[]::new);
+                        int selected = Arrays.asList(zones).indexOf(Prefs.zoneChoice(c));
+                        openChooser(label(), names, selected, i -> { prefs().edit().putString(Prefs.PRAYER_ZONE, zones[i]).apply(); showSaved(); }, null, contract.getId(), zones);
+                    }
+                },
                 new Row("prayer.hijri") {
                     String label() { return t.hijriAdjust(); }
                     String help() { return t.hijriToday(hijri(day)); }

@@ -155,7 +155,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     if (platform === 'android') unsupported.delete('tests.prayer');
     // Older version-1 clients reject unknown IDs even when a control is unavailable.
     const entries = all.filter(c => !wireOnly || c.id !== 'reminders.pause-media').map(c=>{
-      const onDevice = c.id === 'reminders.pause-media';
+      const onDevice = c.id === 'reminders.pause-media' || platform === 'lg' && c.section === 'favourites' && c.kind === 'action';
       const localPlayback = platform === 'lg' && c.id === 'radio.playback';
       const missing = choiceGaps.find(x=>x.id===c.id)?.values || [];
       let options = c.options.filter(x=>!missing.includes(x.value));

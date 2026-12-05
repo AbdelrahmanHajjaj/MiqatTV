@@ -27,6 +27,10 @@ module.exports = function checkCompanionSettings(adapter, core) {
   assert.equal(adapter.patch(unset, unsetBaseline, {'prayer.facing':'0'}).prefs.facing, 0);
   assert.equal(adapter.patch(state, baseline, {'prayer.facing':'359'}).prefs.facing, 359);
   assert.equal(baseline['appearance.mihrab-opacity'], '85');
+  assert.equal(baseline['appearance.favourites'], 'two_rows');
+  const classic = adapter.patch(state, baseline, {'appearance.favourites':'classic'}).prefs;
+  assert.equal(classic.favouriteRows, 'classic');
+  assert.deepEqual(classic.favourites, state.prefs.favourites);
   assert.equal(adapter.patch(state, baseline, {'appearance.mihrab-opacity':'70'}).prefs.mihrabOpacity,70);
   const tv = {language:'en',clock:'24'};
   const followsTv = {...state, prefs:core.prefs({lang:'system',clock:'system'})};

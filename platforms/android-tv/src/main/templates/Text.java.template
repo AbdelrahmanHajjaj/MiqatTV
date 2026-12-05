@@ -380,6 +380,7 @@ final class Text {
     String[] backgroundNames() { {{STRINGS:backgroundNames}} }
     String[] buttonActions() { {{STRINGS:buttonActions}} }
     String timeZone() { {{STRINGS:timeZone}} }
+    String systemTimeZone() { {{STRINGS:systemTimeZone}} }
     String scheduledAlerts() { {{STRINGS:scheduledAlerts}} }
     String appVolume() { {{STRINGS:appVolume}} }
     String perPrayerAdhan() { {{STRINGS:perPrayerAdhan}} }
