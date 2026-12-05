@@ -150,6 +150,7 @@ final class UiContractDeviceCheck {
                         });
                         key(test, active[0], KeyEvent.KEYCODE_BACK);
                     }
+                    if (section == 2) checkRadioPlayback(test, active[0], prefs);
                     if (section < 6) key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 }
                 checkAbout(test, active[0]);
@@ -274,6 +275,47 @@ final class UiContractDeviceCheck {
             }
         }
         test.finish(code, result);
+    }
+
+    private static void checkRadioPlayback(Instrumentation test, SettingsActivity settings, SharedPreferences prefs) throws Exception {
+        boolean hadScale = prefs.contains("ui_scale");
+        int savedScale = Prefs.uiScale(settings);
+        java.lang.reflect.Field wanted = Radio.class.getDeclaredField("wanted");
+        wanted.setAccessible(true);
+        check(!wanted.getBoolean(null), "Radio fixture starts with no listening session");
+        try {
+            for (int scale : new int[] {80, 100, 150}) {
+                Prefs.setUiScale(settings, scale);
+                onMain(test, () -> {
+                    settings.loadSettings(null);
+                    settings.build();
+                    ((FocusTile[]) field(settings, "nav"))[2].requestFocus();
+                });
+                key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+                key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+                onMain(test, () -> {
+                    SettingsActivity.Row radio = appearanceRow(settings, 1);
+                    check(radio.contract.getId().equals("radio.playback") && radio.tile.isFocused()
+                        && !radio.on() && settings.t.sectionRadio().contentEquals(radio.label.getText()),
+                        "Localized Radio switch starts off and is reachable at " + scale + "%");
+                    RectF viewport = inWindow((ScrollView) field(settings, "rowScroll"), false);
+                    check(viewport.intersect(inWindow(settings.findViewById(android.R.id.content), false)), "Radio viewport is visible");
+                    viewport.inset(-1f, -1f);
+                    check(viewport.contains(inWindow(radio.tile, true)), "Radio switch fits at " + scale + "%");
+                });
+                wanted.setBoolean(null, true);
+                key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+                check(!Radio.on(), "Switching off clears the current request without persisting a setting");
+                onMain(test, () -> check(appearanceRow(settings, 1).tile.isFocused(), "Radio switch keeps focus"));
+                key(test, settings, KeyEvent.KEYCODE_BACK);
+            }
+        } finally {
+            wanted.setBoolean(null, false);
+            SharedPreferences.Editor restore = prefs.edit();
+            if (hadScale) restore.putInt("ui_scale", savedScale); else restore.remove("ui_scale");
+            check(restore.commit(), "Restore Radio test size");
+            onMain(test, () -> { settings.loadSettings(null); settings.build(); });
+        }
     }
 
     private static void checkAbout(Instrumentation test, SettingsActivity settings) throws Exception {
