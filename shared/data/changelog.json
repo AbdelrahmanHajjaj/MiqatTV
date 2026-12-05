@@ -50,7 +50,9 @@
     {"en": "Android TV can use the TV’s time zone or a fixed UTC offset for prayer times, dates and reminders.",
      "ar": "يمكن لميقات على تلفاز أندرويد استخدام توقيت التلفاز أو فرق ثابت عن التوقيت العالمي لمواقيت الصلاة والتواريخ والتذكيرات."},
     {"en": "On Android TV, the online prayer-time comparison fits larger Interface sizes and scrolls with the remote.",
-     "ar": "تتلاءم مقارنة مواقيت الصلاة عبر الإنترنت على تلفاز أندرويد مع أحجام الواجهة الأكبر، ويمكن تمريرها بجهاز التحكم."}
+     "ar": "تتلاءم مقارنة مواقيت الصلاة عبر الإنترنت على تلفاز أندرويد مع أحجام الواجهة الأكبر، ويمكن تمريرها بجهاز التحكم."},
+    {"en": "On LG webOS, hold OK in All apps to arrange your favourites. In Appearance, choose one or two rows of favourites on Home.",
+     "ar": "على تلفاز LG، اضغط مطولًا على OK في «كل التطبيقات» لترتيب المفضلة. ويمكنك اختيار صف واحد أو صفّين للمفضلة في الشاشة الرئيسية من إعدادات المظهر."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},
