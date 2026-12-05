@@ -275,9 +275,15 @@ const server = http.createServer((req, res) => {
           assert.equal((await artwork(choice.locator('.current .carousel-art'))).svg, art.svg);
           assert.deepEqual(await saved(), before, 'previewing leaves all saved preferences intact');
           artByMode[id] = art;
-          await page.locator('[data-action=appearance-apply]').click();
+          if (capture && id === 'night_sky')
+            await page.screenshot({path:path.join(shots, 'browser-background-' + lang + '-' + uiScale + '.png')});
+          await page.keyboard.press('ArrowDown');
+          assert.equal(await page.locator(':focus').getAttribute('data-action'), 'appearance-apply',
+            'Down reaches Apply from the Background chooser');
+          await page.keyboard.press('Enter');
           assert.equal((await saved()).background, id);
-          await page.locator('[data-action=settings-back]').click();
+          await page.keyboard.press('Escape');
+          if (!(await home.isVisible())) await page.keyboard.press('Escape');
           assert.equal((await artwork(home)).svg, art.svg, id + ' applies the same artwork on Home');
           if (id === 'theme') {
             assert.equal(await page.locator('#stage').getAttribute('data-pattern'), 'dunes');
