@@ -135,6 +135,7 @@ struct MiqatApp: App {
             return true
         }
         let prefs = store.preferences
+        if request.isTest && adhan.prayer != nil && !adhan.isTest { return false }
         guard notifications.claimAdhan(request, preferences: prefs, schedule: schedule) else { return false }
         let index = request.prayer
         let settings = prefs.prayerAlerts[index]
@@ -148,7 +149,7 @@ struct MiqatApp: App {
         for voice in candidates {
             guard let url = library.url(voice),
                   adhan.play(url: url, name: library.name(voice, preferences: prefs), selection: selection,
-                             prayer: index, mediaTitle: title, artwork: artwork) else { continue }
+                             prayer: index, mediaTitle: title, artwork: artwork, test: request.isTest) else { continue }
             playingAdhan = request.claimID
             if tapped && !setup { showAdhan = true }
             return true

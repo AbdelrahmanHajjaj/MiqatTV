@@ -73,6 +73,7 @@ final class PrayerNotifications: ObservableObject {
     private let center = UNUserNotificationCenter.current()
     private var pending: (id: UUID, work: Task<Bool, Never>)?
     private var testCancelled = false
+    private var testPrayer: Int?
     private static let schedulePrefix = "miqat.schedule."
 
     var permissionMissing: Bool { permission == .denied || alertSoundsBlocked }
@@ -105,6 +106,7 @@ final class PrayerNotifications: ObservableObject {
 
     func cancelTest() {
         testCancelled = true
+        testPrayer = nil
         testDate = nil
         testFailed = false
         removeTestNotifications()
@@ -115,15 +117,18 @@ final class PrayerNotifications: ObservableObject {
         center.removeDeliveredNotifications(withIdentifiers: [AdhanNotification.testID])
     }
 
-    func startTest(preferences: PhonePreferences, adhan: Bool) {
-        guard !schedulingTest, testDate.map({ $0 <= .now }) != false else { return }
+    func startTest(preferences: PhonePreferences, adhan: Bool,
+                   prayer: Int = Int(PhoneTestPreview.companion.defaultPrayer)) {
+        guard PhoneTestPreview.companion.isPrayer(index: Int32(clamping: prayer)),
+              !schedulingTest, testDate.map({ $0 <= .now }) != false else { return }
         cancelTest()
         testCancelled = false
+        testPrayer = adhan ? prayer : nil
         schedulingTest = true
-        Task { await scheduleTest(preferences: preferences, adhan: adhan) }
+        Task { await scheduleTest(preferences: preferences, adhan: adhan, prayer: prayer) }
     }
 
-    private func scheduleTest(preferences: PhonePreferences, adhan: Bool) async {
+    private func scheduleTest(preferences: PhonePreferences, adhan: Bool, prayer: Int) async {
         defer { schedulingTest = false }
         guard !testCancelled else { return }
         let allowed = await authorize()
@@ -136,7 +141,7 @@ final class PrayerNotifications: ObservableObject {
         content.title = preferences.text(adhan ? "phone_test_adhan" : "phone_test_notification")
         content.sound = PrayerNotificationRequest.shortSound
         if adhan && audible {
-            content.userInfo["adhanPrayer"] = 2
+            content.userInfo["adhanPrayer"] = prayer
             content.userInfo["adhanTime"] = when.timeIntervalSince1970 * 1000
         }
         do {
@@ -154,7 +159,8 @@ final class PrayerNotifications: ObservableObject {
         let rules = PhonePrayerRules.shared
         guard rules.due(time: request.time, now: now.timeIntervalSince1970 * 1000) else { return false }
         if request.isTest {
-            guard request.prayer == 2, !testCancelled, !schedulingTest,
+            guard PhoneTestPreview.companion.isPrayer(index: Int32(request.prayer)), !testCancelled, !schedulingTest,
+                  testPrayer.map({ $0 == request.prayer }) != false,
                   testDate.map({ $0.timeIntervalSince1970 * 1000 == request.time }) != false else { return false }
         } else {
             guard preferences.locationConfirmed, preferences.alertsEnabled, preferences.valid else { return false }

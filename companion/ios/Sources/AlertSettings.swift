@@ -64,25 +64,12 @@ struct AlertSettings: View {
                 }
             }
             Section {
-                if notifications.schedulingTest {
-                    ProgressView()
-                    PhoneUi.bindTestsCancel().button(preferences, action: notifications.cancelTest)
-                } else if let date = notifications.testDate {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        let seconds = Int(ceil(date.timeIntervalSince(context.date)))
-                        if seconds > 0 {
-                            Text(preferences.text("phone_test_pending").replacingOccurrences(of: "%s",
-                                with: preferences.displayDigits(String(seconds))))
-                            PhoneUi.bindTestsCancel().button(preferences, action: notifications.cancelTest)
-                        } else {
-                            Text(preferences.text("phone_test_sent"))
-                            testButtons
-                        }
-                    }
-                } else {
+                PhoneUi.bindTestsOpen().link(preferences, systemImage: "bell") {
+                    PhoneTestSettings(preferences: preferences, notifications: notifications)
+                }
+                PhoneTestControls(preferences: preferences, notifications: notifications) {
                     testButtons
                 }
-                if notifications.testFailed { Text(preferences.text("phone_test_failed")).foregroundStyle(.secondary) }
             }
         }
         .navigationTitle(preferences.text("phone_audio"))

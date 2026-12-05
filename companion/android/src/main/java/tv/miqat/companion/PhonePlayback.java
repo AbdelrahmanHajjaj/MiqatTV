@@ -154,6 +154,7 @@ public final class PhonePlayback extends Service {
         }
         String id = intent.getStringExtra("id");
         if (active == this && Objects.equals(id, eventId)) return START_NOT_STICKY;
+        if (PhoneAlertTest.previewing() && PhoneAlertTest.isPreview(id)) return START_NOT_STICKY;
         String testToken = intent.getStringExtra("test-token");
         if (testToken != null) {
             if (!testToken.equals(id) || scheduled() || !PhoneAlertTest.starting(this, id)) {
@@ -200,6 +201,10 @@ public final class PhonePlayback extends Service {
             prayerIndex = prayer;
             prayerTime = intent.getDoubleExtra("prayerTime", System.currentTimeMillis());
             String voice = intent.getStringExtra("voice");
+            String speech = intent.getStringExtra("spoken-test");
+            if (speech != null && (!preview || !PhoneAlertTest.previewing()))
+                throw new IllegalArgumentException("Unexpected spoken recording");
+            int recording = speech == null ? 0 : PhoneAlarms.spokenRecording(speech);
             boolean approved = false;
             for (int i = 0; i < settings.data.voices.length(); i++)
                 approved |= settings.data.voices.getJSONObject(i).getString("id").equals(voice);
@@ -211,8 +216,9 @@ public final class PhonePlayback extends Service {
             if (preview || testing)
                 defaultVoice =
                         intent.getBooleanExtra("default-voice", defaultAudio || defaultVoice);
-            recordingName = settings.data.voiceName(voice, PhoneAlarms.arabic(this));
-            if ("custom".equals(voice)) {
+            recordingName = speech == null ? settings.data.voiceName(voice, PhoneAlarms.arabic(this))
+                    : PhoneAlarms.text(this, speech.startsWith("before_") ? "testSpoken" : "testAnnouncement");
+            if (speech == null && "custom".equals(voice)) {
                 if (customHash.isEmpty())
                     customHash = settings.value("audio.custom." + (defaultVoice ? "default" : PhoneStore.PRAYERS[prayer]));
                 try {
@@ -229,7 +235,7 @@ public final class PhonePlayback extends Service {
             if (preview || testing || !settings.value("reminders.pause-media").equals("true"))
                 startSession(settings);
             startForeground(NOTIFICATION, notification(settings));
-            preparePlayer(prayer, voice, token);
+            preparePlayer(prayer, voice, recording, token);
         } catch (Exception error) {
             Log.e(TAG, "Playback start failed", error);
             failed();
@@ -439,7 +445,7 @@ public final class PhonePlayback extends Service {
                 .build();
     }
 
-    private void preparePlayer(int prayer, String voice, int token) throws Exception {
+    private void preparePlayer(int prayer, String voice, int recording, int token) throws Exception {
         AudioAttributes attributes = outputAttributes;
         volume = new PhoneVolume(this,attributes);
         audio = getSystemService(AudioManager.class);
@@ -456,7 +462,11 @@ public final class PhonePlayback extends Service {
         player = new MediaPlayer();
         player.setAudioAttributes(attributes);
         player.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK);
-        if ("custom".equals(voice))
+        if (recording != 0) {
+            try (AssetFileDescriptor file = getResources().openRawResourceFd(recording)) {
+                player.setDataSource(file.getFileDescriptor(), file.getStartOffset(), file.getLength());
+            }
+        } else if ("custom".equals(voice))
             player.setDataSource(PhoneAudio.file(this, customHash).getPath());
         else
             try (AssetFileDescriptor file = getAssets().openFd("adhan/" + voice + ".mp3")) {

@@ -80,7 +80,6 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `tests.open` | unimplemented | The phone renders its real scheduled alert tests directly in Settings. It has no separate TV preview menu. |
 | `device.companion` | unimplemented | This action hosts the TV pairing screen. The phone manages paired TVs in its TV tab. |
 | `prayer.facing` | unimplemented | The phone compass tracks the handset heading and needs no fixed TV room-bearing setup. |
 | `prayer.online` | unimplemented | Standalone phone prayer times are calculated locally. The TV reference comparison has no phone screen. |
@@ -116,14 +115,8 @@ must account for every other ID; this report alone does not prove implementation
 | `device.health` | unimplemented | The phone does not run the TV accessibility or LG service. Phone alert status and permissions have their own controls. |
 | `device.repair` | unimplemented | The phone does not run the TV accessibility or LG service. Phone alert status and permissions have their own controls. |
 | `device.startup` | unimplemented | Phone prayer scheduling has a separate OS lifecycle with no TV startup switch. |
-| `tests.prayer` | unimplemented | Phone tests use the configured phone alert. They offer no independent test-prayer picker. |
 | `tests.banner` | unimplemented | The phone test exercises native notification delivery. It does not render the TV banner or card. |
 | `tests.card` | unimplemented | The phone test exercises native notification delivery. It does not render the TV banner or card. |
-| `tests.adhan-short` | unimplemented | Phone tests exercise the saved Adhan configuration. They have no fixed short or forced full TV preview. |
-| `tests.adhan-full` | unimplemented | Phone tests exercise the saved Adhan configuration. They have no fixed short or forced full TV preview. |
-| `tests.spoken` | unimplemented | Phone test actions cover the scheduled Adhan and short-tone notification only. |
-| `tests.announcement` | unimplemented | Phone test actions cover the scheduled Adhan and short-tone notification only. |
-| `tests.background` | unimplemented | The phone test schedules real OS delivery. It has no separate TV background-launch switch. |
 | `offsets.reset` | unimplemented | Phone adjustment steppers have no adjustment-only reset action. |
 | `pairing.open` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |
 | `pairing.cancel` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |

@@ -52,7 +52,7 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     func testDeferLocationInArabic() {
-        let app = launch(language: "ar", region: "EG")
+        let app = launch(language: "ar", region: "EG", testAudioFixture: true)
         XCTAssertTrue(app.staticTexts["مرحبًا بك في ميقات"].waitForExistence(timeout: 10))
         tap(app.buttons["ابدأ الآن"])
         let deferLocation = app.buttons["الإعداد لاحقاً"]
@@ -84,6 +84,7 @@ final class FirstUseTests: XCTestCase {
         let alerts = scheduledAlerts(in: app, arabic: true)
         XCTAssertEqual(alerts.value as? String, "0")
         checkAlertPresentation(app, arabic: true)
+        checkTestPreviews(app, arabic: true, notificationsAllowed: false)
 
         tap(prayer)
         tap(confirmLocation)
@@ -374,7 +375,7 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     private func checkNotificationChoice(allow: Bool) {
-        let app = launch()
+        let app = launch(testAudioFixture: true)
         tap(app.buttons["Get started"])
         tap(app.buttons["miqat.location.confirm"])
         tap(app.buttons["Continue"])
@@ -406,6 +407,52 @@ final class FirstUseTests: XCTestCase {
         tap(page.buttons.firstMatch)
         XCTAssertTrue(app.navigationBars["Prayer alerts"].waitForExistence(timeout: 10))
         if !allow { checkAlertPresentation(app, arabic: false) }
+        checkTestPreviews(app, arabic: false, notificationsAllowed: allow)
+    }
+
+    @MainActor
+    private func checkTestPreviews(_ app: XCUIApplication, arabic: Bool, notificationsAllowed: Bool) {
+        let entry = app.buttons["tests.open"]
+        reveal(entry, in: app)
+        tap(entry)
+        let chooser = app.descendants(matching: .any)["tests.prayer"].firstMatch
+        tap(chooser)
+        XCTAssertFalse(app.buttons[arabic ? "الشروق" : "Sunrise"].exists)
+        tap(app.buttons[arabic ? "الفجر" : "Fajr"])
+        let cancel = app.buttons["tests.cancel"]
+        if notificationsAllowed {
+            reveal(app.buttons["tests.background"], in: app)
+            tap(app.buttons["tests.background"])
+            XCTAssertTrue(app.staticTexts["phone.test.countdown"].waitForExistence(timeout: 8))
+            tap(cancel)
+            XCTAssertFalse(app.staticTexts["phone.test.countdown"].exists)
+        } else {
+            let status = app.staticTexts["phone.test.playing"]
+            let short = app.buttons["tests.adhan-short"]
+            let started = Date.now
+            tap(short)
+            XCTAssertTrue(status.waitForExistence(timeout: 8))
+            let ended = NSPredicate(format: "exists == false")
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: ended, object: status)],
+                                          timeout: 17), .completed)
+            XCTAssertGreaterThan(Date.now.timeIntervalSince(started), 10)
+            let full = app.buttons["tests.adhan-full"]
+            tap(full)
+            XCTAssertTrue(status.waitForExistence(timeout: 8))
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: ended, object: status)],
+                                          timeout: 12.5), .timedOut)
+            tap(cancel)
+            XCTAssertFalse(status.exists)
+            for id in ["tests.spoken", "tests.announcement"] {
+                let clip = app.buttons[id]
+                reveal(clip, in: app)
+                tap(clip)
+                XCTAssertTrue(status.waitForExistence(timeout: 3))
+                XCTAssertTrue(clip.waitForExistence(timeout: 9))
+                XCTAssertFalse(app.staticTexts["phone.test.preview-failed"].exists)
+            }
+        }
+        tap(app.navigationBars.buttons.firstMatch)
     }
 
     @MainActor
@@ -491,10 +538,11 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(language: String = "en", region: String = "US") -> XCUIApplication {
+    private func launch(language: String = "en", region: String = "US", testAudioFixture: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "\(language)_\(region)"]
+        if testAudioFixture { app.launchArguments.append("--miqat-local-test-fixture") }
         app.launch()
         return app
     }

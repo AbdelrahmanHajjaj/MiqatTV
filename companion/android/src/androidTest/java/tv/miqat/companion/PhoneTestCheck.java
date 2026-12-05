@@ -3,6 +3,7 @@ package tv.miqat.companion;
 import android.app.*;
 import android.content.*;
 import android.os.SystemClock;
+import android.widget.ListView;
 import org.json.JSONObject;
 import java.util.*;
 
@@ -18,6 +19,9 @@ final class PhoneTestCheck {
         CompanionCheck.check(PhoneAlarms.notifications(c)&&PhoneAlarms.exact(c),"Grant notification and timing access for actual delivery checks");
         CompanionCheck.check(!PhonePlayback.playing()&&!PhoneAlertTest.pending(c),"Finish playback/pending test before this fixture");
         Map<String,?> original=new LinkedHashMap<>(prefs.getAll());
+        SharedPreferences app = c.getSharedPreferences("companion", Context.MODE_PRIVATE);
+        String originalLanguage = app.getString("language", null);
+        Integer originalTestPrayer = app.contains("tests.prayer") ? app.getInt("tests.prayer", 2) : null;
         try {
             PhoneAlarms.cancel(c);PhoneAlertTest.cancel(c);
             Map<String,String> values=new LinkedHashMap<>();values.put("reminders.enabled","false");
@@ -26,9 +30,13 @@ final class PhoneTestCheck {
             values.put("reminders.full-screen","false");
             for(String prayer:PhoneStore.PRAYERS)if(!prayer.equals("sunrise")) {
                 values.put("call."+prayer+".enabled","false");values.put("call."+prayer+".mode","off");values.put("call."+prayer+".weekdays","0");
+                values.put("call."+prayer+".default-audio","true");
             }
             PhoneStore.read(c).changed(values).save(c);
+            prefs.edit().putBoolean("onboarding-seen", true).commit();
             String savedSettings=prefs.getString("settings","");
+            selectedTestPreviews(test, app);
+            CompanionCheck.check(savedSettings.equals(prefs.getString("settings","")), "Local tests changed the prayer settings");
             prefs.edit().putString("next-event","{\"fixture\":\"real-schedule\"}").putString("handled","[\"real-claim\"]").commit();
             String schedule=prefs.getString("next-event",""),claims=prefs.getString("handled","");
             CompanionCheck.check(PhoneAlertTest.scheduleFixture(c,true,12).equals("phone_test_pending"),"Disabled prayer flags must not block an explicit test");
@@ -95,7 +103,64 @@ final class PhoneTestCheck {
                 else if(value instanceof Float)restore.putFloat(key,(Float)value);
                 else throw new AssertionError("Unknown fixture preference type");
             }
-            CompanionCheck.check(restore.commit(),"Cannot restore explicit-test fixture");PhoneAlarms.rebuild(c);
+            SharedPreferences.Editor ui = app.edit().putString("language", originalLanguage);
+            if (originalTestPrayer == null) ui.remove("tests.prayer");
+            else ui.putInt("tests.prayer", originalTestPrayer);
+            boolean restoredUi = ui.commit();
+            boolean restoredPrayer = restore.commit();
+            PhoneAlarms.rebuild(c);
+            CompanionCheck.check(restoredUi && restoredPrayer, "Cannot restore explicit-test fixture");
+        }
+    }
+
+    private static void selectedTestPreviews(Instrumentation test, SharedPreferences app) throws Exception {
+        for (String language : new String[] {"en", "ar"}) {
+            app.edit().putString("language", language).remove("tests.prayer").commit();
+            MainActivity activity = LiveUiCheck.launch(test);
+            try {
+                PhoneUiCheck.on(test, () -> {
+                    activity.tab("phone-settings");
+                    activity.phoneUi.open("audio");
+                    activity.body.findViewWithTag("tests.open").performClick();
+                    CompanionCheck.check(activity.ar == language.equals("ar"), "Test preview language not applied");
+                    activity.body.findViewWithTag("tests.prayer").performClick();
+                    ListView prayers = activity.phoneUi.choiceDialog.getWindow().getDecorView().findViewWithTag("phone.choice.list");
+                    CompanionCheck.check(prayers.getCount() == 5, "Test prayer included sunrise");
+                    prayers.performItemClick(null, 0, 0);
+                    CompanionCheck.check(app.getInt("tests.prayer", -1) == 0, "Test picker did not select Fajr");
+                    activity.body.findViewWithTag("tests.background").performClick();
+                    CompanionCheck.check(PhoneAlertTest.pending(activity), "Background test did not arm");
+                });
+                JSONObject background = new JSONObject(PhoneStore.preferences(activity).getString("test-event", ""));
+                CompanionCheck.check(background.getInt("prayer") == 0
+                        && background.getLong("due") - background.getLong("created") == 30000,
+                        "Background preview lost its selected prayer or grace period");
+                PhoneUiCheck.on(test, () -> {
+                    activity.body.findViewWithTag("phone.test.cancel").performClick();
+                    activity.body.findViewWithTag("tests.adhan-short").performClick();
+                });
+                PhoneRuntimeCheck.await(test, PhonePlayback::outputStarted, 5000, "Local short sample did not start");
+                long shortStarted = SystemClock.elapsedRealtime();
+                PhoneRuntimeCheck.await(test, () -> !PhoneAlertTest.previewing(), 16000, "Local short sample exceeded its cap");
+                CompanionCheck.check(SystemClock.elapsedRealtime() - shortStarted >= 10000
+                        && !PhoneAlertTest.pending(activity), "Short sample ended early or armed a background timer");
+                LiveUiCheck.untilUi(test, () -> activity.body.findViewWithTag("tests.adhan-full") != null);
+                PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("tests.adhan-full").performClick());
+                PhoneRuntimeCheck.await(test, PhonePlayback::outputStarted, 5000, "Local full sample did not start");
+                SystemClock.sleep(12500);
+                CompanionCheck.check(PhoneAlertTest.previewing(), "Full sample inherited the twelve-second cap");
+                PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("phone.test.cancel").performClick());
+                PhoneRuntimeCheck.await(test, () -> !PhoneAlertTest.previewing(), 5000, "Cancel kept the full sample playing");
+                for (String id : new String[] {"tests.spoken", "tests.announcement"}) {
+                    LiveUiCheck.untilUi(test, () -> activity.body.findViewWithTag(id) != null);
+                    PhoneUiCheck.on(test, () -> activity.body.findViewWithTag(id).performClick());
+                    PhoneRuntimeCheck.await(test, PhonePlayback::outputStarted, 5000, "Missing local playback for " + id);
+                    PhoneRuntimeCheck.await(test, () -> !PhoneAlertTest.previewing(), 7000, "Local clip failed to finish " + id);
+                }
+            } finally {
+                PhoneAlertTest.cancel(activity);
+                PhoneUiCheck.on(test, activity::finish);
+            }
         }
     }
 }

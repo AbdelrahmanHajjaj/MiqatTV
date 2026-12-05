@@ -26,16 +26,19 @@ struct PhoneUiDefinition {
 struct PhoneActionBinding {
     let definition: PhoneUiDefinition
     private let identifier: String?
+    private let label: String?
 
-    init(_ definition: PhoneUiDefinition, identifier: String? = nil) {
+    init(_ definition: PhoneUiDefinition, identifier: String? = nil, label: String? = nil) {
         self.definition = definition
         self.identifier = identifier
+        self.label = label
     }
 
-    func title(_ preferences: PhonePreferences) -> String { definition.title(preferences) }
+    func title(_ preferences: PhonePreferences) -> String { preferences.text(label ?? definition.label) }
 
-    func button(_ preferences: PhonePreferences, action: @escaping () -> Void) -> some View {
-        Button(title(preferences), action: action).accessibilityIdentifier(identifier ?? definition.id)
+    func button(_ preferences: PhonePreferences, title customTitle: String? = nil,
+                action: @escaping () -> Void) -> some View {
+        Button(customTitle ?? title(preferences), action: action).accessibilityIdentifier(identifier ?? definition.id)
     }
 
     func link<Destination: View>(_ preferences: PhonePreferences, systemImage: String? = nil,
@@ -185,6 +188,15 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindAboutChangelog() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.aboutChangelog) }
     static func bindAboutCredits() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.aboutCredits) }
     static func bindTestsCancel() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.testsCancel) }
+    static func bindTestsOpen() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.testsOpen) }
+    static func bindTestsPrayer() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.testsPrayer) }
+    static func bindTestsAdhanShort() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.testsAdhanShort) }
+    static func bindTestsAdhanFull() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.testsAdhanFull) }
+    static func bindTestsSpoken() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.testsSpoken) }
+    static func bindTestsAnnouncement() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.testsAnnouncement) }
+    static func bindTestsBackground() -> PhoneActionBinding {
+        PhoneActionBinding(SharedPhoneUiDefinition.testsBackground, label: "phone_test_background")
+    }
 
     static func bindOffsetsFajr() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.offsetsFajr) }
     static func bindOffsetsSunrise() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.offsetsSunrise) }

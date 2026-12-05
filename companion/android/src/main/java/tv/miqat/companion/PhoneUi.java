@@ -254,6 +254,10 @@ final class PhoneUi {
             audio();
             return;
         }
+        if (a.section.equals("tests")) {
+            PhoneTestUi.render(a, a.body, true);
+            return;
+        }
         if (a.section.equals("fasting")) {
             fasting();
             return;
@@ -443,7 +447,10 @@ final class PhoneUi {
                 a.t("phone_permissions"),
                 a.t(PhoneAlarms.status(a, settings)),
                 () -> open("permissions"));
-        PhoneTestUi.render(a, a.body);
+        String tests = PhoneControls.id("tests.open", Widget.BUTTON);
+        a.views.navigationRow(a.body, "bell", a.t(data.actionLabel(tests)), "", () -> open("tests"))
+                .setTag(tests);
+        PhoneTestUi.render(a, a.body, false);
         if (settings.value("quiet.enabled").equals("true"))
             a.views.navigationRow(
                     a.body,
@@ -520,6 +527,7 @@ final class PhoneUi {
     }
 
     String sectionTitle() {
+        if (a.section.equals("tests")) return a.t(data.actionLabel("tests.open"));
         if (a.section.equals("about")) return a.t(data.actionLabel(PhoneControls.id("device.about", Widget.BUTTON)));
         if (a.section.startsWith("days:") || a.section.startsWith("day:"))
             return a.t("phone_day_overrides");

@@ -12,7 +12,9 @@
     {"en": "Credits in About are grouped into sections such as Fonts and Libraries, each a list, on every Miqat app; changelog releases are headed in bold on Android.",
      "ar": "تظهر «شكر وتقدير» في صفحة «عن ميقات» مقسّمة إلى أقسام مثل الخطوط والمكتبات، لكل قسم قائمة، في كل تطبيقات ميقات، وتظهر عناوين الإصدارات في «سجل التغييرات» بخط عريض على أندرويد."},
     {"en": "Android and iPhone prayer alerts add a default reminder time, optional spoken notices, and Adhan switches for all prayers or each prayer.",
-     "ar": "تضيف تنبيهات الصلاة على أندرويد وآيفون وقتًا افتراضيًا للتذكير وتنبيهات صوتية اختيارية ومفاتيح للأذان لكل الصلوات أو لكل صلاة على حدة."}
+     "ar": "تضيف تنبيهات الصلاة على أندرويد وآيفون وقتًا افتراضيًا للتذكير وتنبيهات صوتية اختيارية ومفاتيح للأذان لكل الصلوات أو لكل صلاة على حدة."},
+    {"en": "On Android and iPhone, choose a prayer to preview the short or full Adhan, spoken reminders, and announcements, or schedule a background test.",
+     "ar": "على أندرويد وآيفون، اختر صلاة لمعاينة الأذان القصير أو الكامل والتذكير الصوتي وإعلان دخول الوقت، أو لجدولة اختبار في الخلفية."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},

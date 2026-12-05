@@ -54,6 +54,7 @@ public final class MainActivity extends Activity {
 
     static void showPlayingAdhan() {
         MainActivity a=resumed.get();
+        if (a != null && !a.isFinishing() && a.section.equals("tests") && PhoneAlertTest.previewing()) a.render();
         if(a==null || a.isFinishing() || !PhonePlayback.scheduled() || !PhonePlayback.outputStarted())return;
         try {
             String id=PhonePlayback.currentId();

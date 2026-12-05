@@ -163,8 +163,16 @@ test('phone event dates and prayer verse preserve their canonical sources',()=>{
 });
 
 test('phone test actions are canonical and obsolete motion has no ordinary settings section',()=>{
+ for (const platform of ['android', 'ios']) {
+  const {contract}=generatePhone(platform);
+  const actions = contract.actions.filter(a=>a.id.startsWith('tests.'));
+  assert.deepEqual(actions.map(a=>a.id).sort(), [
+   'tests.adhan-full', 'tests.adhan-short', 'tests.announcement', 'tests.background', 'tests.cancel',
+   'tests.open', 'tests.phone-adhan', 'tests.phone-notification', 'tests.prayer', 'tests.spoken',
+  ]);
+  assert.deepEqual(actions.find(a=>a.id==='tests.prayer').choices, ['0','2','3','4','5']);
+ }
  const {contract}=generatePhone();
- assert.deepEqual(contract.actions.filter(a=>a.id.startsWith('tests.')).map(a=>a.id),['tests.phone-adhan','tests.phone-notification','tests.cancel']);
  assert.equal(contract.controls.find(c=>c.id==='display.reduce-motion').section,'legacy-display');
  });
 
