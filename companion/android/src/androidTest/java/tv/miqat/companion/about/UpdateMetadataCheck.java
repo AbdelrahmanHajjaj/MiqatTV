@@ -6,6 +6,7 @@ import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.os.Build;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.io.IOException;
@@ -104,10 +105,10 @@ public final class UpdateMetadataCheck {
         dialog.dismiss();
     }
 
-    public static void install(Instrumentation test) throws Exception {
+    public static boolean install(Instrumentation test) throws Exception {
         run();
         Context context = test.getTargetContext();
-        Path fixture = context.getCacheDir().toPath().resolve("update-fixture.apk");
+        Path fixture = fixture(context);
         PackageInfo current = AboutMiqat.packageInfo(context);
         PackageInfo candidate = context.getPackageManager().getPackageArchiveInfo(fixture.toString(), 0);
         if (candidate == null || AboutUpdates.code(candidate) <= AboutUpdates.code(current)) {
@@ -128,13 +129,25 @@ public final class UpdateMetadataCheck {
                 throw new AssertionError(failure);
             }
         });
+        if (Build.VERSION.SDK_INT >= 31) return false;
         long deadline = SystemClock.elapsedRealtime() + 15_000;
         while (SystemClock.elapsedRealtime() < deadline) {
             AccessibilityNodeInfo root = test.getUiAutomation().getRootInActiveWindow();
-            if (root != null && root.getPackageName() != null && root.getPackageName().toString().contains("packageinstaller")) return;
+            if (root != null && root.getPackageName() != null && root.getPackageName().toString().contains("packageinstaller")) return true;
             SystemClock.sleep(100);
         }
         throw new AssertionError("Android's confirmation screen did not open");
+    }
+
+    public static void installed(Context context) throws Exception {
+        PackageInfo candidate = context.getPackageManager().getPackageArchiveInfo(fixture(context).toString(), 0);
+        if (candidate == null || AboutUpdates.code(AboutMiqat.packageInfo(context)) != AboutUpdates.code(candidate)) {
+            throw new AssertionError("The committed update is not installed");
+        }
+    }
+
+    private static Path fixture(Context context) {
+        return context.getCacheDir().toPath().resolve("update-fixture.apk");
     }
 
     private static void reject(String data, String appId) throws Exception {
