@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "node build.cjs",
-    "test": "node ../../companion/qr.test.cjs && node ../../tools/validate-shared.test.mjs && node test-build.cjs && node test.cjs && node test-volume.cjs && node test-online.cjs && node test-companion-pairing.cjs && node test-companion-wire.cjs && node test-companion-files.cjs && node test-companion-identity.cjs && node test-companion-server.cjs && node test-companion-session.cjs",
+    "test": "node ../../companion/qr.test.cjs && node ../../tools/validate-shared.test.mjs && node test-build.cjs && node test.cjs && node test-volume.cjs && node test-online.cjs && node test-update-check.cjs && node test-companion-pairing.cjs && node test-companion-wire.cjs && node test-companion-files.cjs && node test-companion-identity.cjs && node test-companion-server.cjs && node test-companion-session.cjs",
     "test:browser": "node browser-test.cjs"
   },
   "devDependencies": {

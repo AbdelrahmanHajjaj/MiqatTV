@@ -42,7 +42,6 @@ import android.widget.Toast;
 import com.batoulapps.adhan.Coordinates;
 import com.batoulapps.adhan.Madhab;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
@@ -136,14 +135,13 @@ public class MainActivity extends Screen {
      * (iftar next) and keeps ticking from there; "now" puts it back. Nothing else in Miqat is shifted.
      */
     private void shiftTo(String kind) {
-        Calendar c = Calendar.getInstance();
+        Calendar c = Calendar.getInstance(Prefs.zone(this));
         if ("friday".equals(kind)) {
             while (c.get(Calendar.DAY_OF_WEEK) != Calendar.FRIDAY) c.add(Calendar.DAY_OF_MONTH, 1);
             c.set(Calendar.HOUR_OF_DAY, 10);
             c.set(Calendar.MINUTE, 30);
         } else if ("ramadan".equals(kind)) {
-            IslamicCalendar h = new IslamicCalendar();
-            h.setCalculationType(IslamicCalendar.CalculationType.ISLAMIC_UMALQURA);
+            IslamicCalendar h = PrayerDay.hijriCalendar(c.getTimeZone());
             if (h.get(IslamicCalendar.MONTH) > IslamicCalendar.RAMADAN) h.add(IslamicCalendar.YEAR, 1);
             h.set(IslamicCalendar.MONTH, IslamicCalendar.RAMADAN);
             h.set(IslamicCalendar.DAY_OF_MONTH, 15);
@@ -986,29 +984,7 @@ public class MainActivity extends Screen {
         cardFor = day.nextTime;
         readClockFormat();
 
-        card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(Ui.ipx(36), Ui.ipx(32), Ui.ipx(36), Ui.ipx(32));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Palette.LAPIS_900);
-        bg.setCornerRadius(Ui.px(24));
-        bg.setStroke(Ui.ipx(2), Palette.GOLD_400);
-        card.setBackground(bg);
-        card.setClipChildren(false);
-        card.setClipToPadding(false);
-
-        String[] names = t.prayerNamesFor(day.friday);
-        TextView label = caps(text(ui400, 20, Palette.GOLD_400));
-        label.setText(t.apLabel());
-        TextView title = text(displayBold, 52, Palette.PLASTER_100);
-        PrayerIcon.set(title, day.nextIndex, t.apTitle(names[day.nextIndex], Reminders.minutesLeft(day, now), duration(secondsUntil(day.nextTime, now), false)));
-        TextView sub = text(ui400, 24, Palette.MIST_400);
-        sub.setText(t.apSub(time(day.nextTime, 1f)));
-        card.addView(label);
-        card.addView(title);
-        card.addView(sub);
-        lineHeight(title, 1.15f);
-        ((LinearLayout.LayoutParams) sub.getLayoutParams()).topMargin += Ui.ipx(6);
+        card = reminderCard(day.nextIndex, day.nextTime, now, day.friday);
 
         LinearLayout buttons = new LinearLayout(this);
         buttons.setClipChildren(false);
