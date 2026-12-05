@@ -15,6 +15,9 @@ import android.text.style.StyleSpan;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityEvent;
 import android.widget.ImageView;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -30,6 +33,8 @@ import java.util.List;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import tv.miqat.core.UiContract;
 import tv.miqat.core.UiControl;
@@ -168,6 +173,7 @@ final class UiContractDeviceCheck {
                     if (section == 3) {
                         checkClockScreen(test, active[0], prefs);
                         checkDigits(test, active[0], prefs, language);
+                        checkDockTimeout(test, active[0], prefs);
                     }
                     if (section < 6) key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 }
@@ -303,8 +309,7 @@ final class UiContractDeviceCheck {
     }
 
     private static void checkDelayedPrayerTest(Instrumentation test, SharedPreferences prefs) throws Exception {
-        String services = UiScaleWindowDeviceCheck.shell(test, "settings get secure enabled_accessibility_services");
-        String enabled = UiScaleWindowDeviceCheck.shell(test, "settings get secure accessibility_enabled");
+        DeviceTestSettings serviceSettings = new DeviceTestSettings(test);
         String fixturePackage = test.getContext().getPackageName();
         String fixtureComponent = fixturePackage + "/" + UiContractAppFixture.class.getName();
         Instrumentation.ActivityMonitor monitor = test.addMonitor(AdhanPreviewActivity.class.getName(), null, false);
@@ -315,14 +320,7 @@ final class UiContractDeviceCheck {
                     .putInt("remind", 0).putBoolean("remote_enabled", false).putInt(Prefs.ADHAN_VOLUME, 0)
                     .putInt("test_prayer", PrayerDay.ASR).putBoolean(Prefs.SCHEDULED_ALERTS, false).commit(),
                     "Silence scheduled and preview audio");
-            if (!RemoteKeys.isRunning()) {
-                String component = "tv.miqat.home/tv.miqat.home.RemoteKeys";
-                UiScaleWindowDeviceCheck.put(test, "enabled_accessibility_services",
-                        "null".equals(services) || services.isEmpty() ? component : services + ":" + component);
-                UiScaleWindowDeviceCheck.put(test, "accessibility_enabled", "1");
-                long deadline = SystemClock.elapsedRealtime() + 5000;
-                while (UiScaleWindowDeviceCheck.watch() == null && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(50);
-            }
+            RemoteKeys service = serviceSettings.connectPrayerService();
             check(RemoteKeys.isRunning(), "Background test uses the running service");
             home = test.startActivitySync(new Intent(test.getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             settings = (SettingsActivity) test.startActivitySync(new Intent(test.getTargetContext(), SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -335,7 +333,10 @@ final class UiContractDeviceCheck {
             key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
             key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
             key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
-            onMain(test, () -> check(field(UiScaleWindowDeviceCheck.watch(), "pendingTest") == null, "Cancel removes the delayed test"));
+            onMain(test, () -> {
+                Object watch = field(service, "watch");
+                check(watch != null && field(watch, "pendingTest") == null, "Cancel removes the delayed test");
+            });
             key(test, settings, KeyEvent.KEYCODE_DPAD_UP);
             long start = SystemClock.elapsedRealtime();
             key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
@@ -367,9 +368,8 @@ final class UiContractDeviceCheck {
                 if (openedSettings != null) openedSettings.finish();
                 if (openedHome != null) openedHome.finish();
             });
-            if (foreground(test, fixtureComponent)) UiScaleWindowDeviceCheck.shell(test, "input keyevent KEYCODE_BACK");
-            UiScaleWindowDeviceCheck.put(test, "enabled_accessibility_services", services);
-            UiScaleWindowDeviceCheck.put(test, "accessibility_enabled", enabled);
+            if (foreground(test, fixtureComponent)) DeviceTestSettings.shell(test, "input keyevent KEYCODE_BACK");
+            serviceSettings.restoreAccessibility();
             test.removeMonitor(monitor);
         }
     }
@@ -417,7 +417,7 @@ final class UiContractDeviceCheck {
     }
 
     private static boolean foreground(Instrumentation test, String component) {
-        for (String line : UiScaleWindowDeviceCheck.shell(test, "dumpsys window").split("\n"))
+        for (String line : DeviceTestSettings.shell(test, "dumpsys window").split("\n"))
             if (line.contains("mCurrentFocus=") && line.contains(component)) return true;
         return false;
     }
@@ -537,6 +537,181 @@ final class UiContractDeviceCheck {
             }
         }
         return null;
+    }
+
+    static void runDockTimeout(Instrumentation test) {
+        SharedPreferences prefs = Prefs.of(test.getTargetContext());
+        Map<String, ?> saved = prefs.getAll();
+        DeviceTestSettings serviceSettings = new DeviceTestSettings(test);
+        PrayerDock[] dock = new PrayerDock[1];
+        boolean[] stopped = {false};
+        Bundle result = new Bundle();
+        int code = Activity.RESULT_CANCELED;
+        try {
+            DeviceTestSettings.quietService(prefs);
+            RemoteKeys service = serviceSettings.connectPrayerService();
+            onMain(test, () -> {
+                prefs.edit().putString("dock_mode", "tab").putString(Prefs.DOCK_TIMEOUT, "10").apply();
+                dock[0] = new PrayerDock(service);
+                foregroundApp(dock[0]);
+                dock[0].toggle();
+                expanded(dock[0]);
+                prefs.edit().putString(Prefs.DOCK_TIMEOUT, "0").apply();
+            });
+            SystemClock.sleep(11000);
+            onMain(test, () -> {
+                check(expanded(dock[0]).isAttachedToWindow(), "Manual keeps the real window attached");
+                prefs.edit().putString(Prefs.DOCK_TIMEOUT, "10").apply();
+            });
+            SystemClock.sleep(6000);
+            onMain(test, () -> key(expanded(dock[0]), KeyEvent.KEYCODE_DPAD_RIGHT));
+            SystemClock.sleep(5000);
+            onMain(test, () -> expanded(dock[0]));
+            SystemClock.sleep(6000);
+            onMain(test, () -> {
+                passive(dock[0]);
+                dock[0].toggle();
+                View root = expanded(dock[0]);
+                ArrayList<View> inputs = new ArrayList<>();
+                root.findViewsWithText(inputs, Screen.loadText(test.getTargetContext()).inputsTitle(), View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+                check(inputs.size() == 1 && inputs.get(0).performClick(), "Open the nested input picker");
+            });
+            SystemClock.sleep(11000);
+            onMain(test, () -> {
+                View picker = window(dock[0]);
+                check(picker != null && picker.isAttachedToWindow() && "inputs".equals(field(dock[0], "page")), "Input picker stays open");
+                key(picker, KeyEvent.KEYCODE_BACK);
+                expanded(dock[0]);
+            });
+            SystemClock.sleep(11000);
+            onMain(test, () -> {
+                passive(dock[0]);
+                prefs.edit().putString("dock_mode", "hidden").apply();
+                dock[0].toggle();
+                expanded(dock[0]);
+            });
+            SystemClock.sleep(11000);
+            onMain(test, () -> {
+                check(window(dock[0]) == null, "Hidden mode closes without a passive tab");
+                prefs.edit().putString("dock_mode", "tab").apply();
+                dock[0].toggle();
+                dock[0].stop();
+                stopped[0] = true;
+            });
+            SystemClock.sleep(11000);
+            onMain(test, () -> check(window(dock[0]) == null, "A stopped dock cannot recreate a tab at its old deadline"));
+            result.putString("stream", "PASS: prayer bar Manual, key reset, timed collapse, nested input picker, passive tab and service teardown.\n");
+            code = Activity.RESULT_OK;
+        } catch (Throwable error) {
+            result.putString("stream", android.util.Log.getStackTraceString(error));
+        } finally {
+            onMain(test, () -> {
+                if (dock[0] != null && !stopped[0]) dock[0].stop();
+            });
+            serviceSettings.restoreAccessibility();
+            UiScaleDeviceCheck.restore(prefs, saved);
+        }
+        test.finish(code, result);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void foregroundApp(PrayerDock dock) {
+        AccessibilityEvent event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
+        event.setPackageName("tv.miqat.fixture");
+        event.setClassName("FixtureActivity");
+        dock.onWindow(event);
+        event.recycle();
+    }
+
+    private static View window(PrayerDock dock) { return (View) field(dock, "window"); }
+
+    private static View expanded(PrayerDock dock) {
+        View root = window(dock);
+        check(root != null && root.getParent() != null && "dock".equals(field(dock, "page"))
+            && ((WindowManager.LayoutParams) root.getLayoutParams()).type == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            "Expanded prayer bar is an accessibility overlay");
+        return root;
+    }
+
+    private static void passive(PrayerDock dock) {
+        View root = window(dock);
+        check(root != null && root.isAttachedToWindow() && "".equals(field(dock, "page"))
+            && (((WindowManager.LayoutParams) root.getLayoutParams()).flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0,
+            "Inactivity restores the non-focusable prayer tab");
+    }
+
+    private static void key(View root, int code) {
+        root.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
+        root.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
+    }
+
+    private static void checkDockTimeout(Instrumentation test, SettingsActivity settings, SharedPreferences prefs) throws InterruptedException {
+        int previousScale = Prefs.uiScale(settings);
+        check(prefs.edit().remove(Prefs.DOCK_TIMEOUT).commit(), "Use the existing-install default");
+        for (int scale : new int[] {80, 100, 150}) {
+            onMain(test, () -> { Prefs.setUiScale(settings, scale); settings.loadSettings(null); settings.build(); });
+            SettingsActivity.Row row = focusDockTimeout(test, settings);
+            CountDownLatch frame = new CountDownLatch(1);
+            onMain(test, () -> {
+                row.tile.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+                    @Override public boolean onPreDraw() {
+                        row.tile.getViewTreeObserver().removeOnPreDrawListener(this);
+                        frame.countDown();
+                        return true;
+                    }
+                });
+                row.tile.postInvalidateOnAnimation();
+            });
+            check(frame.await(2, TimeUnit.SECONDS), "Prayer bar timeout row is laid out for drawing");
+            onMain(test, () -> {
+                check(row.selected() == 0 && row.label.getText().equals(settings.t.dockAutoHide()), "Manual default and localized label");
+                ViewGroup track = (ViewGroup) row.control.getChildAt(0);
+                String[] labels = settings.t.dockAutoHideChoices();
+                check(track.getChildCount() == labels.length, "One segment per duration");
+                for (int i = 0; i < labels.length; i++) {
+                    TextView label = (TextView) track.getChildAt(i);
+                    android.graphics.Rect visible = new android.graphics.Rect();
+                    RectF bounds = inWindow(label, false);
+                    boolean shown = label.getGlobalVisibleRect(visible);
+                    check(label.getText().toString().contentEquals(settings.t.d(labels[i])) && label.getWidth() > 0
+                        && shown && visible.width() >= bounds.width() - 2
+                        && visible.height() >= bounds.height() - 2 && label.getLayout().getEllipsisCount(0) == 0,
+                        "Entire timeout choice visible at " + scale + "%: " + labels[i] + " " + visible + " of " + bounds);
+                }
+            });
+            int next = settings.t.ar ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT;
+            int previous = settings.t.ar ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT;
+            for (String value : new String[] {"10", "20", "30"}) {
+                key(test, settings, next);
+                check(prefs.getString(Prefs.DOCK_TIMEOUT, "").equals(value) && row.keys()[row.selected()].equals(value),
+                    "Remote immediately saves timeout " + value);
+            }
+            key(test, settings, KeyEvent.KEYCODE_BACK);
+            SettingsActivity.Row reopened = focusDockTimeout(test, settings);
+            check(reopened.selected() == 3, "Re-entering Display preserves 30 seconds");
+            for (int i = 0; i < 3; i++) key(test, settings, previous);
+            check(prefs.getString(Prefs.DOCK_TIMEOUT, "").equals("0") && reopened.tile.isFocused(), "Remote saves Manual and retains focus");
+            key(test, settings, KeyEvent.KEYCODE_BACK);
+            Bundle progress = new Bundle();
+            progress.putString("stream", "PASS: prayer bar timeout choices " + (settings.t.ar ? "ar " : "en ") + scale + "%\n");
+            test.sendStatus(0, progress);
+        }
+        onMain(test, () -> { Prefs.setUiScale(settings, previousScale); settings.loadSettings(null); settings.build(); });
+        test.waitForIdleSync();
+    }
+
+    private static SettingsActivity.Row focusDockTimeout(Instrumentation test, SettingsActivity settings) {
+        key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+        List<?> rows = (List<?>) field(settings, "rows");
+        for (Object item : rows) {
+            SettingsActivity.Row row = (SettingsActivity.Row) item;
+            if ("display.bar-timeout".equals(row.contract.getId())) {
+                check(row.tile.isFocused(), "Remote reaches the prayer bar timeout");
+                return row;
+            }
+            key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
+        }
+        throw new AssertionError("Display contains the prayer bar timeout");
     }
 
     private static void checkAppearanceHome(Instrumentation test, SettingsActivity activity, SharedPreferences prefs) {
@@ -1266,7 +1441,8 @@ final class UiContractDeviceCheck {
 
     static Object field(Object target, String name) {
         try {
-            java.lang.reflect.Field field = target.getClass().getDeclaredField(name);
+            Class<?> type = target instanceof Class<?> ? (Class<?>) target : target.getClass();
+            java.lang.reflect.Field field = type.getDeclaredField(name);
             field.setAccessible(true);
             return field.get(target);
         } catch (ReflectiveOperationException error) { throw new AssertionError(error); }

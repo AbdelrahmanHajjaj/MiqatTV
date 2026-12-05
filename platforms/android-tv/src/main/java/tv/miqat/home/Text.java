@@ -386,6 +386,7 @@ final class Text {
     String appVolume() { return ar ? "مستوى صوت الأذان" : "Adhan volume"; }
     String perPrayerAdhan() { return ar ? "أذان كل صلاة" : "Per-prayer adhan switches"; }
     String dockAutoHide() { return ar ? "إخفاء الشريط تلقائيًا" : "Hide prayer bar after"; }
+    String[] dockAutoHideChoices() { return ar ? new String[] {"يدويًا", "10 ث", "20 ث", "30 ث"} : new String[] {"Manual", "10 sec", "20 sec", "30 sec"}; }
     String clockScreen() { return ar ? "شاشة الساعة" : "Clock screen"; }
     String tvApps() { return ar ? "تطبيقات التلفاز" : "TV apps"; }
     String startupLauncher() { return ar ? "فتح المشغل عند تشغيل التلفاز" : "Open launcher after TV starts"; }
