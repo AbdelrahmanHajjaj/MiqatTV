@@ -1,0 +1,169 @@
+import MiqatKit
+import SwiftUI
+
+struct HiddenPhoneUiBinding<Kind> {
+    let id: String
+    let state: String
+    let reason: String
+}
+
+struct PhoneUiDefinition {
+    let id: String
+    let label: String
+    let storageId: String
+    let choices: [String]
+
+    init(id: String, label: String, storageId: String? = nil, choices: [String] = []) {
+        self.id = id
+        self.label = label
+        self.storageId = storageId ?? id
+        self.choices = choices
+    }
+
+    func title(_ preferences: PhonePreferences) -> String { preferences.text(label) }
+}
+
+struct PhoneActionBinding {
+    let definition: PhoneUiDefinition
+    private let identifier: String?
+
+    init(_ definition: PhoneUiDefinition, identifier: String? = nil) {
+        self.definition = definition
+        self.identifier = identifier
+    }
+
+    func title(_ preferences: PhonePreferences) -> String { definition.title(preferences) }
+
+    func button(_ preferences: PhonePreferences, action: @escaping () -> Void) -> some View {
+        Button(title(preferences), action: action).accessibilityIdentifier(identifier ?? definition.id)
+    }
+
+    func link<Destination: View>(_ preferences: PhonePreferences, systemImage: String? = nil,
+                                 @ViewBuilder destination: () -> Destination) -> some View {
+        NavigationLink {
+            destination()
+        } label: {
+            if let systemImage { Label(title(preferences), systemImage: systemImage) }
+            else { Text(title(preferences)) }
+        }
+        .accessibilityIdentifier(identifier ?? definition.id)
+    }
+
+    func disclosure<Content: View>(_ preferences: PhonePreferences, expanded: Binding<Bool>,
+                                   @ViewBuilder content: @escaping () -> Content) -> some View {
+        DisclosureGroup(title(preferences), isExpanded: expanded) { content() }
+            .accessibilityIdentifier(identifier ?? definition.id)
+    }
+}
+
+struct PhoneChoiceBinding {
+    let definition: PhoneUiDefinition
+    private let label: String?
+    private let identifier: String?
+    var choices: [String] { definition.choices }
+
+    init(_ definition: PhoneUiDefinition, label: String? = nil, identifier: String? = nil) {
+        self.definition = definition
+        self.label = label
+        self.identifier = identifier
+    }
+
+    func title(_ preferences: PhonePreferences) -> String { preferences.text(label ?? definition.label) }
+
+    func picker<Value: Hashable, Options: View>(_ preferences: PhonePreferences, selection: Binding<Value>,
+                                                @ViewBuilder options: () -> Options) -> some View {
+        identify(Picker(title(preferences), selection: selection) { options() })
+    }
+
+    func identify<Content: View>(_ content: Content, option: String? = nil) -> some View {
+        let base = identifier ?? definition.id
+        return content.accessibilityIdentifier(option.map { "\(base).\($0)" } ?? base)
+    }
+}
+
+struct PhoneToggleBinding {
+    let definition: PhoneUiDefinition
+    let value: WritableKeyPath<PhonePreferences, Bool>
+
+    func toggle(_ preferences: Binding<PhonePreferences>, value isOn: Binding<Bool>? = nil) -> some View {
+        Toggle(definition.title(preferences.wrappedValue), isOn: isOn ?? preferences[dynamicMember: value])
+            .accessibilityIdentifier(definition.id)
+    }
+}
+
+struct PhoneNumberBinding {
+    let definition: PhoneUiDefinition
+
+    private var range: ClosedRange<Int> {
+        let ui = UiContract.shared
+        return Int(ui.minimum(id: definition.id))...Int(ui.maximum(id: definition.id))
+    }
+
+    private var step: Int { Int(UiContract.shared.numberStep(id: definition.id)) }
+
+    func stepper<Label: View>(value: Binding<Int>, @ViewBuilder label: () -> Label) -> some View {
+        Stepper(value: value, in: range, step: step) { label() }.accessibilityIdentifier(definition.id)
+    }
+
+    func minute(_ preferences: PhonePreferences, label: String, value: Binding<Int>, preview: Date?) -> some View {
+        PrayerMinuteControl(preferences: preferences, label: label, value: value, range: range, preview: preview, step: step)
+            .accessibilityIdentifier(definition.id)
+    }
+}
+
+enum PhoneUi: SharedPhoneUiContract {
+    static func bindPrayerLocation() -> PhoneChoiceBinding {
+        PhoneChoiceBinding(SharedPhoneUiDefinition.prayerLocation, label: "phone_city", identifier: "miqat.location.city")
+    }
+
+    static func bindPrayerMethod() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.prayerMethod) }
+    static func bindPrayerAsr() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.prayerAsr) }
+    static func bindPrayerZone() -> PhoneChoiceBinding {
+        PhoneChoiceBinding(SharedPhoneUiDefinition.prayerZone, label: "phone_zone", identifier: "miqat.location.timezone")
+    }
+
+    static func bindPrayerHijri() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.prayerHijri) }
+    static func bindPrayerToday() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.prayerToday) }
+    static func bindRemindersEnabled() -> PhoneToggleBinding {
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.remindersEnabled, value: \.alertsEnabled)
+    }
+
+    static func bindPrayerOffsets() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.prayerOffsets) }
+    static func bindRemindersVoice() -> PhoneChoiceBinding {
+        PhoneChoiceBinding(SharedPhoneUiDefinition.remindersVoice, label: "phone_voice")
+    }
+
+    static func bindRemindersFajrVoice() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.remindersFajrVoice) }
+    static func bindRemindersVolume() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.remindersVolume) }
+    static func bindRadioStation() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.radioStation) }
+    static func bindRadioPlay() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.radioPlay) }
+    static func bindRadioStop() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.radioStop) }
+    static func bindDisplayLanguage() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.displayLanguage) }
+    static func bindDisplayDigits() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.displayDigits) }
+    static func bindDisplayClock() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.displayClock) }
+    static func bindDisplaySize() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.displaySize) }
+    static func bindAppearancePresets() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearancePresets) }
+    static func bindAppearanceAdvanced() -> PhoneActionBinding {
+        PhoneActionBinding(SharedPhoneUiDefinition.appearanceAdvanced, identifier: "appearance.customize")
+    }
+
+    static func bindAppearanceTheme() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearanceTheme) }
+    static func bindAppearanceBackground() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearanceBackground) }
+    static func bindAppearanceApply() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.appearanceApply) }
+    static func bindAppearanceReduceMotion() -> PhoneToggleBinding {
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.appearanceReduceMotion, value: \.reduceMotion)
+    }
+
+    static func bindDeviceAbout() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.deviceAbout) }
+    static func bindAboutChangelog() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.aboutChangelog) }
+    static func bindAboutCredits() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.aboutCredits) }
+    static func bindTestsCancel() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.testsCancel) }
+
+    static func bindOffsetsFajr() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.offsetsFajr) }
+    static func bindOffsetsSunrise() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.offsetsSunrise) }
+    static func bindOffsetsDhuhr() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.offsetsDhuhr) }
+    static func bindOffsetsAsr() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.offsetsAsr) }
+    static func bindOffsetsMaghrib() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.offsetsMaghrib) }
+    static func bindOffsetsIsha() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.offsetsIsha) }
+
+}

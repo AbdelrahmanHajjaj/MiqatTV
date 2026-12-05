@@ -191,24 +191,29 @@ struct RadioSettings: View {
     @State private var query = ""
 
     var body: some View {
-        let station = RadioStation.catalog.first { $0.id == preferences.radioStation } ?? RadioStation.catalog[0]
+        let stationPicker = PhoneUi.bindRadioStation()
+        let stations = RadioStation.catalog.filter { stationPicker.choices.contains($0.id) }
+        let station = stations.first { $0.id == preferences.radioStation } ?? stations[0]
         Form {
             Section {
                 LabeledContent(station.title(preferences), value: station.place(preferences))
                 if let status = radio.status { Text(preferences.text(status)).foregroundStyle(.secondary) }
-                Button(preferences.text(PhoneData.actionLabels[radio.wantsPlay ? "radio.pause" : "radio.play"]!)) {
-                    if radio.wantsPlay { radio.pause() }
-                    else {
-                        audio.stop(previewOnly: true)
-                        radio.play(station: station, preferences: preferences)
+                Group {
+                    if radio.wantsPlay {
+                        Button(preferences.text("phone_pause")) { radio.pause() }
+                    } else {
+                        PhoneUi.bindRadioPlay().button(preferences) {
+                            audio.stop(previewOnly: true)
+                            radio.play(station: station, preferences: preferences)
+                        }
                     }
                 }
                 .disabled(audio.prayer != nil)
-                if radio.hasSession { Button(preferences.text(PhoneData.actionLabels["radio.stop"]!)) { radio.stop() } }
+                if radio.hasSession { PhoneUi.bindRadioStop().button(preferences) { radio.stop() } }
             }
-            Section(preferences.text(PhoneData.actionLabels["radio.station"]!)) {
-                ForEach(RadioStation.catalog.filter(matches)) { option in
-                    Button {
+            Section {
+                ForEach(stations.filter(matches)) { option in
+                    stationPicker.identify(Button {
                         let playing = radio.wantsPlay
                         preferences.radioStation = option.id
                         if playing && audio.prayer == nil { radio.play(station: option, preferences: preferences) }
@@ -222,8 +227,10 @@ struct RadioSettings: View {
                             Spacer()
                             if option.id == station.id { Image(systemName: "checkmark") }
                         }
-                    }
+                    }, option: option.id)
                 }
+            } header: {
+                Text(stationPicker.title(preferences))
             }
         }
         .navigationTitle(preferences.text("phone_radio"))

@@ -17,6 +17,7 @@ import android.widget.*;
 import org.json.JSONObject;
 
 import tv.miqat.companion.core.*;
+import tv.miqat.ui.AndroidUiBinding.Widget;
 
 import java.util.*;
 import java.util.concurrent.*;
@@ -747,7 +748,7 @@ public final class MainActivity extends Activity {
 
     void languageChoices(LinearLayout parent) {
         java.util.List<Choices.Option> choices = new java.util.ArrayList<>();
-        for (String id : tv.miqat.core.UiContract.INSTANCE.choices("display.language"))
+        for (String id : tv.miqat.core.UiContract.INSTANCE.choices(PhoneControls.id("display.language", Widget.SEGMENTS)))
             choices.add(new Choices.Option(id, id.equals("en") ? "English" : id.equals("ar") ? "العربية" : t("system")));
         String selected = prefs().getString("language", "system");
         parent.addView(views.text(t(phoneUi.data.actionLabel("display.language")), 14, ink));

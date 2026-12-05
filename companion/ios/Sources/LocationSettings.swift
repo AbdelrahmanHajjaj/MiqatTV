@@ -143,12 +143,12 @@ struct LocationSettings: View {
     var body: some View {
         Form {
             Section {
-                NavigationLink {
+                let city = PhoneUi.bindPrayerLocation()
+                city.identify(NavigationLink {
                     CityPicker(preferences: $preferences, choose: location.cancel)
                 } label: {
-                    LabeledContent(preferences.text("phone_city"), value: preferences.city.name(preferences.arabic))
-                }
-                .accessibilityIdentifier("miqat.location.city")
+                    LabeledContent(city.title(preferences), value: preferences.city.name(preferences.arabic))
+                })
                 if location.pending {
                     ProgressView(preferences.text("phone_location_working"))
                     Button(preferences.text("phone_location_cancel")) { location.cancel() }
@@ -182,7 +182,7 @@ struct LocationSettings: View {
             }
             if setup {
                 Section {
-                    Toggle(preferences.text(PhoneData.controlLabels["reminders.enabled"]!), isOn: Binding(
+                    PhoneUi.bindRemindersEnabled().toggle($preferences, value: Binding(
                         get: { preferences.setupAlerts ?? true },
                         set: { preferences.setupAlerts = $0 }
                     ))
@@ -207,18 +207,21 @@ struct LocationSettings: View {
                 }
             }
             Section {
-                Picker(preferences.text(PhoneData.controlLabels["prayer.method"]!), selection: $preferences.method) {
-                    ForEach(PhoneData.methods) { method in
-                        Text(preferences.arabic ? method.ar : method.en).tag(method.id)
+                let method = PhoneUi.bindPrayerMethod()
+                method.picker(preferences, selection: $preferences.method) {
+                    ForEach(PhoneData.methods.filter { method.choices.contains($0.id) }) { option in
+                        Text(preferences.arabic ? option.ar : option.en).tag(option.id)
                     }
                 }
-                let schoolLabel = preferences.text(PhoneData.controlLabels["prayer.asr"]!)
+                let school = PhoneUi.bindPrayerAsr()
                 VStack(alignment: .leading) {
-                    Text(schoolLabel).accessibilityHidden(true)
-                    Picker(schoolLabel, selection: $preferences.hanafi) {
+                    Text(school.title(preferences)).accessibilityHidden(true)
+                    school.picker(preferences, selection: $preferences.hanafi) {
                         let schools = PhoneData.list("asrSchools", arabic: preferences.arabic)
-                        Text(schools[0]).tag(false)
-                        Text(schools[1]).tag(true)
+                        ForEach(school.choices, id: \.self) { choice in
+                            let hanafi = choice == "hanafi"
+                            Text(schools[hanafi ? 1 : 0]).tag(hanafi)
+                        }
                     }.pickerStyle(.segmented)
                 }
                 Picker(preferences.text("phone_high_latitude"), selection: $preferences.highLatitude) {
@@ -227,10 +230,11 @@ struct LocationSettings: View {
                     }
                 }
                 let sunrise = preferences.locationConfirmed ? schedule.day(at: .now, prefs: preferences)?[1] : nil
-                PrayerMinuteControl(preferences: preferences, label: preferences.text("phone_sunrise_offset"),
-                                    value: $preferences.offsets[1], range: PhoneData.offsetRange(1), preview: sunrise)
-                Stepper(value: $preferences.hijriOffset, in: PhoneData.numberRange("prayer.hijri")) {
-                    Text(preferences.text(PhoneData.controlLabels["prayer.hijri-offset"]!) + " · " + preferences.displayDigits(String(preferences.hijriOffset)))
+                PhoneUi.bindOffsetsSunrise().minute(preferences, label: preferences.text("phone_sunrise_offset"),
+                                                    value: $preferences.offsets[1], preview: sunrise)
+                let hijri = PhoneUi.bindPrayerHijri()
+                hijri.stepper(value: $preferences.hijriOffset) {
+                    Text(hijri.definition.title(preferences) + " · " + preferences.displayDigits(String(preferences.hijriOffset)))
                 }
             }
         }
@@ -321,14 +325,15 @@ struct AdvancedLocation: View {
         Form {
             TextField(preferences.text("phone_latitude"), text: $latitude).keyboardType(.numbersAndPunctuation)
             TextField(preferences.text("phone_longitude"), text: $longitude).keyboardType(.numbersAndPunctuation)
-            Button {
+            let zoneChoice = PhoneUi.bindPrayerZone()
+            let zoneName = zone.isEmpty ? preferences.text("phone_system") : zone
+            zoneChoice.identify(Button {
                 choosingZone = true
             } label: {
-                LabeledContent(preferences.text("phone_zone"),
-                               value: zone.isEmpty ? preferences.text("phone_system") : zone)
+                LabeledContent(zoneChoice.title(preferences), value: zoneName)
             }
-            .accessibilityValue(zone.isEmpty ? preferences.text("phone_system") : zone)
-            .accessibilityIdentifier("miqat.location.timezone")
+            .accessibilityLabel(zoneChoice.title(preferences))
+            .accessibilityValue(zoneName))
         }
         .navigationDestination(isPresented: $choosingZone) {
             PrayerTimeZonePicker(preferences: preferences, zone: zone) { selected in

@@ -43,10 +43,8 @@ struct PhoneSettings: View {
                         Label(preferences.text("setup_start"), systemImage: "arrow.counterclockwise")
                     }
                 }
-                NavigationLink {
+                PhoneUi.bindDeviceAbout().link(preferences, systemImage: "info.circle") {
                     AboutMiqat(preferences: preferences)
-                } label: {
-                    Label(preferences.text(PhoneData.actionLabels["device.about"]!), systemImage: "info.circle")
                 }
             }
             Section {
@@ -79,41 +77,41 @@ struct DisplaySettings: View {
     @Binding var preferences: PhonePreferences
 
     var body: some View {
-        let languageLabel = preferences.text(PhoneData.actionLabels["display.language"]!)
+        let language = PhoneUi.bindDisplayLanguage()
         VStack(alignment: .leading) {
-            Text(languageLabel).accessibilityHidden(true)
-            Picker(languageLabel, selection: $preferences.language) {
+            Text(language.title(preferences)).accessibilityHidden(true)
+            language.picker(preferences, selection: $preferences.language) {
                 Text(preferences.text("system")).tag("system")
                 Text("العربية").tag("ar")
                 Text("English").tag("en")
             }.pickerStyle(.segmented)
         }
-        let digitsLabel = preferences.text(PhoneData.controlLabels["display.digits"]!)
+        let digits = PhoneUi.bindDisplayDigits()
+        let digitLabels = ["auto": preferences.arabic ? "حسب اللغة" : "Follow language", "western": "123", "eastern": "١٢٣"]
         VStack(alignment: .leading) {
-            Text(digitsLabel).accessibilityHidden(true)
-            Picker(digitsLabel, selection: $preferences.digits) {
-                Text(preferences.arabic ? "حسب اللغة" : "Follow language").tag("auto")
-                Text("123").tag("western")
-                Text("١٢٣").tag("eastern")
+            Text(digits.title(preferences)).accessibilityHidden(true)
+            digits.picker(preferences, selection: $preferences.digits) {
+                ForEach(digits.choices, id: \.self) { choice in
+                    Text(digitLabels[choice] ?? choice).tag(choice)
+                }
             }.pickerStyle(.segmented)
         }
-        let clockLabel = preferences.text(PhoneData.controlLabels["display.clock"]!)
+        let clock = PhoneUi.bindDisplayClock()
         VStack(alignment: .leading) {
-            Text(clockLabel).accessibilityHidden(true)
-            Picker(clockLabel, selection: $preferences.clock) {
-                Text(preferences.displayDigits("12")).tag("12")
-                Text(preferences.displayDigits("24")).tag("24")
+            Text(clock.title(preferences)).accessibilityHidden(true)
+            clock.picker(preferences, selection: $preferences.clock) {
+                ForEach(clock.choices, id: \.self) { choice in
+                    Text(preferences.displayDigits(choice)).tag(choice)
+                }
             }.pickerStyle(.segmented)
         }
         Toggle(preferences.text("phone_home_background"), isOn: $preferences.showArtwork)
-        let ui = UiContract.shared
-        Stepper(value: $preferences.displaySize,
-                in: PhoneData.numberRange("display.size"),
-                step: Int(ui.numberStep(id: "display.size"))) {
-            LabeledContent(preferences.text(PhoneData.controlLabels["display.size"]!),
+        let size = PhoneUi.bindDisplaySize()
+        size.stepper(value: $preferences.displaySize) {
+            LabeledContent(size.definition.title(preferences),
                            value: preferences.displayDigits("\(preferences.displaySize)%"))
         }
-        Toggle(preferences.text(PhoneData.actionLabels["appearance.reduce-motion"]!), isOn: $preferences.reduceMotion)
+        PhoneUi.bindAppearanceReduceMotion().toggle($preferences)
     }
 }
 
@@ -163,21 +161,21 @@ struct PhoneAppearanceEditor: View {
                     .clipShape(.rect(cornerRadius: 16))
             }
             Section {
-                ForEach(PhoneData.appearanceRows.filter { $0.screen == "appearance" }) { row in
-                    switch (row.id, row.component) {
-                    case ("appearance.advanced", "disclosure"):
-                        DisclosureGroup(preferences.text(row.label), isExpanded: $advanced) {
-                            ForEach(PhoneData.appearanceRows.filter { $0.screen == "customize" }) { item in
-                                appearanceRail(item, current: current, ground: ground)
+                ForEach(SharedPhoneAppearanceRow.allCases, id: \.self) { row in
+                    switch row {
+                    case .appearancePresets:
+                        presetRail(current: current, ground: ground)
+                    case .appearanceAdvanced:
+                        PhoneUi.bindAppearanceAdvanced().disclosure(preferences, expanded: $advanced) {
+                            ForEach(SharedPhoneCustomizeRow.allCases, id: \.self) { item in
+                                customizeRail(item, current: current, ground: ground)
                             }
-                        }.accessibilityIdentifier("appearance.customize")
-                    case ("appearance.apply", "button"):
-                        Button(preferences.text(row.label)) {
+                        }
+                    case .appearanceApply:
+                        PhoneUi.bindAppearanceApply().button(preferences) {
                             preferences = preview
                             draft = nil
-                        }.accessibilityIdentifier(row.id).disabled(draft == nil)
-                    default:
-                        appearanceRail(row, current: current, ground: ground)
+                        }.disabled(draft == nil)
                     }
                 }
             }
@@ -192,20 +190,22 @@ struct PhoneAppearanceEditor: View {
         .toolbarColorScheme(.dark, for: .navigationBar)
     }
 
+    private func presetRail(current: AppearanceDraft, ground: Color) -> some View {
+        rail(PhoneUi.bindAppearancePresets(), itemKind: "preset",
+             selected: current.matchesPreset(presetBackground: presetBackground(current.preset)) ? current.preset : nil,
+             anchor: current.preset,
+             name: { PhoneAppearance.themeName($0, preferences: preferences) },
+             change: { draft = current.pickPreset(id: $0, background: presetBackground($0)) }) { id in
+            PhoneBackdrop(ground: PhoneAppearance.color(PhoneAppearance.catalog.themes[id]?.colors["lapis-900"]) ?? ground,
+                          scene: presetBackground(id), shade: 0, portrait: false, maxPixelSize: 240)
+        }
+    }
+
     @ViewBuilder
-    private func appearanceRail(_ row: PhoneData.AppearanceRow, current: AppearanceDraft, ground: Color) -> some View {
-        Text(preferences.text(row.label)).font(.headline)
-        switch (row.id, row.component) {
-        case ("appearance.presets", "carousel"):
-            rail("preset", selected: current.matchesPreset(presetBackground: presetBackground(current.preset)) ? current.preset : nil,
-                 anchor: current.preset, ids: PhoneAppearance.catalog.themeOrder,
-                 name: { PhoneAppearance.themeName($0, preferences: preferences) },
-                 change: { draft = current.pickPreset(id: $0, background: presetBackground($0)) }) { id in
-                PhoneBackdrop(ground: PhoneAppearance.color(PhoneAppearance.catalog.themes[id]?.colors["lapis-900"]) ?? ground,
-                              scene: presetBackground(id), shade: 0, portrait: false, maxPixelSize: 240)
-            }
-        case ("appearance.theme", "carousel"):
-            rail("theme", selected: current.theme, anchor: current.theme, ids: PhoneAppearance.catalog.themeOrder,
+    private func customizeRail(_ row: SharedPhoneCustomizeRow, current: AppearanceDraft, ground: Color) -> some View {
+        switch row {
+        case .appearanceTheme:
+            rail(PhoneUi.bindAppearanceTheme(), itemKind: "theme", selected: current.theme, anchor: current.theme,
                  name: { PhoneAppearance.themeName($0, preferences: preferences) },
                  change: { draft = current.pickTheme(id: $0, resolvedBackground: current.background) }) { id in
                 let colors = PhoneAppearance.catalog.themes[id]?.colors
@@ -215,50 +215,53 @@ struct PhoneAppearanceEditor: View {
                     }
                 }
             }
-        case ("appearance.background", "carousel"):
-            rail("background", selected: current.background, anchor: current.background, ids: PhoneAppearance.catalog.backgroundChoices,
+        case .appearanceBackground:
+            rail(PhoneUi.bindAppearanceBackground(), itemKind: "background", selected: current.background,
+                 anchor: current.background,
                  name: { PhoneAppearance.backgroundName($0, preferences: preferences) },
                  change: { draft = current.pickBackground(id: $0) }) { id in
                 PhoneBackdrop(ground: ground, scene: id, shade: 0, portrait: false, maxPixelSize: 240)
             }
-        default:
-            EmptyView()
         }
     }
 
-    private func rail<Swatch: View>(_ kind: String, selected: String?, anchor: String, ids: [String], name: @escaping (String) -> String,
+    @ViewBuilder
+    private func rail<Swatch: View>(_ binding: PhoneChoiceBinding, itemKind: String, selected: String?, anchor: String,
+                                    name: @escaping (String) -> String,
                                     change: @escaping (String) -> Void,
                                     @ViewBuilder swatch: @escaping (String) -> Swatch) -> some View {
-        ScrollViewReader { reader in
+        Text(binding.title(preferences)).font(.headline)
+        binding.identify(ScrollViewReader { reader in
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 9) {
-                ForEach(ids, id: \.self) { id in
-                    Button { change(id) } label: {
-                        VStack(alignment: .leading, spacing: 5) {
-                            swatch(id)
-                                .frame(height: 46)
-                                .clipShape(.rect(cornerRadius: 8))
-                                .overlay(alignment: .topTrailing) {
-                                    if id == selected {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .symbolRenderingMode(.palette)
-                                            .foregroundStyle(.white, .black)
-                                            .padding(5)
+                    ForEach(binding.choices, id: \.self) { id in
+                        Button { change(id) } label: {
+                            VStack(alignment: .leading, spacing: 5) {
+                                swatch(id)
+                                    .frame(height: 46)
+                                    .clipShape(.rect(cornerRadius: 8))
+                                    .overlay(alignment: .topTrailing) {
+                                        if id == selected {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .symbolRenderingMode(.palette)
+                                                .foregroundStyle(.white, .black)
+                                                .padding(5)
+                                        }
                                     }
-                                }
-                            Text(name(id)).font(.caption).lineLimit(2)
+                                Text(name(id)).font(.caption).lineLimit(2)
+                            }
+                            .frame(width: 110, alignment: .leading)
                         }
-                        .frame(width: 110, alignment: .leading)
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(id == selected ? .isSelected : [])
+                        .accessibilityIdentifier("appearance.\(itemKind).\(id)")
+                        .id(id)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(id == selected ? .isSelected : [])
-                    .accessibilityIdentifier("appearance.\(kind).\(id)")
-                    .id(id)
                 }
             }
-            }.scrollIndicators(.hidden)
-                .onAppear { reader.scrollTo(anchor, anchor: .center) }
-        }
+            .scrollIndicators(.hidden)
+            .onAppear { reader.scrollTo(anchor, anchor: .center) }
+        }.accessibilityElement(children: .contain))
     }
 }
 
@@ -269,12 +272,13 @@ struct PrayerOffsets: View {
     var body: some View {
         let times = preferences.locationConfirmed ? schedule.day(at: .now, prefs: preferences) : nil
         Form {
-            ForEach(preferences.prayerNames().indices, id: \.self) { index in
-                PrayerMinuteControl(preferences: preferences, label: preferences.prayerNames()[index],
-                                    value: $preferences.offsets[index], range: PhoneData.offsetRange(index), preview: times?[index])
+            ForEach(PhoneUi.offsets.indices, id: \.self) { index in
+                let prayer = PhoneUi.offsets[index].prayer
+                PhoneUi.offsets[index].control.minute(preferences, label: preferences.prayerNames()[prayer],
+                                                      value: $preferences.offsets[prayer], preview: times?[prayer])
             }
         }
-        .navigationTitle(preferences.text(PhoneData.actionLabels["prayer.offsets"]!))
+        .navigationTitle(PhoneUi.bindPrayerOffsets().title(preferences))
     }
 }
 
@@ -284,6 +288,7 @@ struct PrayerMinuteControl: View {
     @Binding var value: Int
     let range: ClosedRange<Int>
     let preview: Date?
+    var step = 1
     @State private var draft = ""
     @FocusState private var editing: Bool
     @ScaledMetric private var inputWidth = 48.0
@@ -308,7 +313,7 @@ struct PrayerMinuteControl: View {
                 Stepper(label, value: Binding(get: { value }, set: { next in
                     editing = false
                     value = next
-                }), in: range)
+                }), in: range, step: step)
                 .labelsHidden()
             }
         }
@@ -334,20 +339,20 @@ struct AboutMiqat: View {
             if let url = PhoneData.feedback["github"] {
                 Link(preferences.text("aboutGithub"), destination: url)
             }
-            let changelog = preferences.text(PhoneData.actionLabels["about.changelog"]!)
-            NavigationLink(changelog) {
-                AboutText(title: changelog, sections: PhoneData.changelog.map { release in
+            let changelog = PhoneUi.bindAboutChangelog()
+            changelog.link(preferences) {
+                AboutText(title: changelog.title(preferences), sections: PhoneData.changelog.map { release in
                     (release.title.value(preferences.arabic), release.changes.map { $0.value(preferences.arabic) })
                 })
             }
-            let credits = preferences.text(PhoneData.actionLabels["about.credits"]!)
-            NavigationLink(credits) {
-                AboutText(title: credits, sections: PhoneData.credits.map { section in
+            let credits = PhoneUi.bindAboutCredits()
+            credits.link(preferences) {
+                AboutText(title: credits.title(preferences), sections: PhoneData.credits.map { section in
                     (section.title.value(preferences.arabic), section.items.map { $0.value(preferences.arabic) })
                 })
             }
         }
-        .navigationTitle(preferences.text(PhoneData.actionLabels["device.about"]!))
+        .navigationTitle(PhoneUi.bindDeviceAbout().title(preferences))
     }
 }
 

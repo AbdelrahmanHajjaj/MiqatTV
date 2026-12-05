@@ -2,6 +2,7 @@ package tv.miqat.companion;
 
 import android.view.View;
 import android.widget.*;
+import tv.miqat.ui.AndroidUiBinding.Widget;
 
 /** Foreground controls for explicit OS-delivery checks, separate from real prayer configuration. */
 final class PhoneTestUi {
@@ -37,7 +38,7 @@ final class PhoneTestUi {
             });
             if (status.isAttachedToWindow()) status.post(refresh);
             View cancel = a.views.navigationRow(parent, "close", label(a, "tests.cancel"), "", () -> {PhoneAlertTest.cancel(a);a.render();});
-            cancel.setTag("phone.test.cancel");cancel.setTag(R.id.companion_action,"tests.cancel");
+            cancel.setTag("phone.test.cancel");cancel.setTag(R.id.companion_action,PhoneControls.id("tests.cancel", Widget.BUTTON));
             if (!PhoneAlarms.exact(a)) parent.addView(a.views.text(a.t("phone_alerts_approximate"), 12, a.muted));
         } else {
             String result = PhoneStore.preferences(a).getString("test-result", "");

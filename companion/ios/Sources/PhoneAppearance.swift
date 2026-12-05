@@ -12,7 +12,6 @@ struct PhoneAppearance: Decodable {
 
     let themes: [String: Theme]
     let backgrounds: [String]
-    let backgroundChoices: [String]
     let themeOrder: [String]
     static let catalog: Self = PhoneData.load("phone-appearance")
 
