@@ -110,7 +110,8 @@ final class FirstUseTests: XCTestCase {
         XCTAssertEqual(latitude.value as? String, "30.0501")
         XCTAssertEqual(longitude.value as? String, "31.2401")
 
-        tap(prayer)
+        tap(app.navigationBars["إحداثيات مخصّصة"].buttons["إلغاء"])
+        tap(app.navigationBars["الموقع"].buttons.firstMatch)
         checkRadioControls(app, arabic: true)
     }
 
