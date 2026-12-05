@@ -984,29 +984,7 @@ public class MainActivity extends Screen {
         cardFor = day.nextTime;
         readClockFormat();
 
-        card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(Ui.ipx(36), Ui.ipx(32), Ui.ipx(36), Ui.ipx(32));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Palette.LAPIS_900);
-        bg.setCornerRadius(Ui.px(24));
-        bg.setStroke(Ui.ipx(2), Palette.GOLD_400);
-        card.setBackground(bg);
-        card.setClipChildren(false);
-        card.setClipToPadding(false);
-
-        String[] names = t.prayerNamesFor(day.friday);
-        TextView label = caps(text(ui400, 20, Palette.GOLD_400));
-        label.setText(t.apLabel());
-        TextView title = text(displayBold, 52, Palette.PLASTER_100);
-        PrayerIcon.set(title, day.nextIndex, t.apTitle(names[day.nextIndex], Reminders.minutesLeft(day, now), duration(secondsUntil(day.nextTime, now), false)));
-        TextView sub = text(ui400, 24, Palette.MIST_400);
-        sub.setText(t.apSub(time(day.nextTime, 1f)));
-        card.addView(label);
-        card.addView(title);
-        card.addView(sub);
-        lineHeight(title, 1.15f);
-        ((LinearLayout.LayoutParams) sub.getLayoutParams()).topMargin += Ui.ipx(6);
+        card = reminderCard(day.nextIndex, day.nextTime, now, day.friday);
 
         LinearLayout buttons = new LinearLayout(this);
         buttons.setClipChildren(false);

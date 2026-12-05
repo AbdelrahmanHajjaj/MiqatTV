@@ -136,7 +136,7 @@ QR decoding is also checked with `node companion/check-qr.cjs <zxing-core.jar>`.
 ### Android TV
 
 Runner: `tv.miqat.home.test/tv.miqat.home.AppearanceCycleDeviceCheck` with
-`-e check prayer|ui|size|size-windows|online|online-network|opacity|call|companion|companion-host`;
+`-e check prayer|ui|size|size-windows|dock-timeout|online|online-network|opacity|call|companion|companion-host`;
 no argument runs the appearance-cycle check. `size` accepts `-e refresh both|focused`.
 `size-windows` needs an isolated API 29+ emulator and changes system settings.
 See [Android TV](ANDROID-TV.md#native-runtime-check).

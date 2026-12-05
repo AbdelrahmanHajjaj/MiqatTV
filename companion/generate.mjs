@@ -152,7 +152,6 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     const gaps = read(gapPath + 'ui-gaps.json'), choiceGaps = read(gapPath + 'ui-choice-gaps.json');
     const unsupported = new Set(gaps.map(x=>x.id));
     const localAppearance = id => ['appearance.advanced', 'appearance.apply', 'appearance.presets'].includes(id);
-    if (platform === 'android') unsupported.delete('tests.prayer');
     // Older version-1 clients reject unknown IDs even when a control is unavailable.
     const entries = all.filter(c => !wireOnly || c.id !== 'reminders.pause-media').map(c=>{
       const onDevice = c.id === 'reminders.pause-media' || platform === 'lg' && c.section === 'favourites' && c.kind === 'action';
@@ -177,6 +176,10 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
       if (platform === 'lg' && c.id === 'appearance.background') def = read('shared/design/appearance.json').defaultBackground;
       if (platform === 'lg' && c.id === 'display.language') def = 'ar';
       if (platform === 'android' && c.id === 'reminders.volume') def = String(c.bounds[1]);
+      if (platform === 'android' && c.id === 'display.bar-timeout') {
+        options = options.map((option, i) => ({...option, ...indexed('dockAutoHideChoices', i)}));
+        def = '0';
+      }
       const save = c.id === 'appearance.theme' || c.id === 'appearance.background' ? 'immediate' : c.save;
       return {...c, save, options, default:def ?? (c.kind==='toggle' ? String(trueIds.includes(c.id)) : c.kind==='number' ? '0' : options[0]?.value || ''),
         available:!unsupported.has(c.id) && !localAppearance(c.id) && !onDevice && !localPlayback,
