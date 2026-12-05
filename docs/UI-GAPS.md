@@ -41,7 +41,6 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `about.check-updates` | unimplemented | LG updates are checked and installed through Miqat Phone TV setup. |
 | `prayer.facing` | unimplemented | Qibla shows true north; manual screen-facing calibration is not ported. |
 | `reminders.pause-media` | os-unsupported | Retail webOS provides no supported playback command for another app or an HDMI source. |
 | `radio.playback` | unimplemented | Uses separate Play/Stop actions instead of a station-row toggle. |
@@ -118,7 +117,6 @@ must account for every other ID; this report alone does not prove implementation
 | `device.exit-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
 | `adhan.quiet-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
 | `device.remote` | os-unsupported | The actions configure the television remote key mappings. |
-| `device.health` | unimplemented | The phone does not run the TV accessibility or LG service. Phone alert status and permissions have their own controls. |
 | `device.repair` | os-unsupported | The recovery switch operates the TV launcher accessibility service. |
 | `device.startup` | os-unsupported | The switch controls launcher startup after the television boots. |
 | `tests.prayer` | unimplemented | Phone tests use the configured phone alert. They offer no independent test-prayer picker. |
