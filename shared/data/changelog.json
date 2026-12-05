@@ -7,6 +7,10 @@
      "ar": "تضيف صفحة «عن ميقات» على تلفاز LG صفحتي «سجل التغييرات» و«شكر وتقدير»، ويمكن التمرير فيهما بزرّي الأعلى والأسفل في جهاز التحكم."},
     {"en": "Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.",
      "ar": "يعرض تلفاز أندرويد «سجل التغييرات» و«شكر وتقدير» في نافذة منبثقة بسمة ميقات يمرّرها جهاز التحكم وتتبع حجم الواجهة، ومنها سجل التغييرات بعد التحديث."},
+    {"en": "iPhone About adds Changelog and Credits pages.",
+     "ar": "تضيف صفحة «عن ميقات» على الآيفون صفحتي «سجل التغييرات» و«شكر وتقدير»."},
+    {"en": "Credits in About are grouped into sections such as Fonts and Libraries, each a list, on every Miqat app; changelog releases are headed in bold on Android.",
+     "ar": "تظهر «شكر وتقدير» في صفحة «عن ميقات» مقسّمة إلى أقسام مثل الخطوط والمكتبات، لكل قسم قائمة، في كل تطبيقات ميقات، وتظهر عناوين الإصدارات في «سجل التغييرات» بخط عريض على أندرويد."},
     {"en": "Language and Clock on LG can follow the TV's settings. The clock uses 12-hour time when the TV and browser provide no hour format.",
      "ar": "يمكن للغة والساعة على تلفاز LG اتباع إعدادات التلفاز. وتعرض الساعة الوقت بنظام ١٢ ساعة إذا لم يوفّر التلفاز أو المتصفح صيغةً للوقت."}
   ],

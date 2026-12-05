@@ -1,5 +1,6 @@
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
+import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {resolvePhoneUi, uiChoices, validateUiContract} from '../tools/ui-contract.mjs';
 import {renderAndroidBindings} from '../tools/ui-enforcement-android.mjs';
@@ -24,6 +25,13 @@ export function shortTone() {
 export function generatePhone(platform = 'android') {
   const controls=read('shared/data/ui-contract.json');
   const contract=resolvePhoneUi(controls,read('shared/data/phone-ui-contract.json'),platform);
+  if (platform === 'android') {
+    contract.settingsRows = {};
+    for (const control of contract.controls) {
+      if (control.id.startsWith('appearance.') || ['prayer.travel-refresh', 'prayer.zone', 'prayer.background-location'].includes(control.id)) continue;
+      (contract.settingsRows[control.section] ??= []).push(control.id);
+    }
+  }
   const cities=read('shared/data/cities.json'),voices=read('shared/data/voices.json');
   const backgrounds=['plain',...read('shared/design/appearance.json').scenes],text=phoneText(read('shared/data/strings.json'), controls);
   const choices={methods:read('shared/data/methods.json').map(x=>x.id),voices:[...voices.map(x=>x.id),'custom'],
@@ -188,6 +196,25 @@ function writeAndroidBindings(project, gaps) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv[2] === '--check-android-rows') {
+    const tv = process.argv[3] === 'tv';
+    if (!tv && process.argv[3] !== 'phone') throw new Error('Expected tv or phone');
+    const profile = read('shared/data/phone-ui-contract.json');
+    const gaps = tv ? read('platforms/android-tv/src/androidTest/assets/ui-gaps.json') :
+      [...profile.shared.filter(binding => binding.state), ...profile.androidGaps];
+    const visible = read('shared/data/ui-contract.json').filter(c => c.shared && !gaps.some(g => g.id === c.id));
+    const config = tv ? null : generatePhone().contract;
+    const rows = visible.map(({id}) => {
+      const c = config?.controls.find(control => control.semanticId === id);
+      const automatic = c && config.settingsRows[c.section]?.includes(c.id);
+      return [id, c?.id ?? id, automatic ? c.section : ''].join('|');
+    });
+    const source = tv ? 'platforms/android-tv/src/main/java/tv/miqat/home' : 'companion/android/src/main/java/tv/miqat/companion';
+    const check = spawnSync('java', [fileURLToPath(new URL('tools/AndroidUiRenderers.java', root)), tv ? 'tv' : 'phone',
+      fileURLToPath(new URL(source, root)), ...rows], {stdio: 'inherit'});
+    if (check.error) throw check.error;
+    process.exit(check.status ?? 1);
+  }
   if(process.argv[2]==='--android-tv') {
     writeAndroidBindings('platforms/android-tv', read('platforms/android-tv/src/androidTest/assets/ui-gaps.json'));
     const output=new URL('platforms/android-tv/build/generated/companion/',root);mkdirSync(output,{recursive:true});

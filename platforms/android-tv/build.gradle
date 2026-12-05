@@ -71,7 +71,13 @@ def generateCompanion = tasks.register('generateCompanion', Exec) {
     outputs.file layout.buildDirectory.file('generated/companion/catalog.json')
     commandLine 'node', file('../../companion/generate.mjs'), '--android-tv'
 }
-tasks.named('preBuild') { dependsOn(checkAdhanMedia, generateCompanion) }
+def checkSharedUiRows = tasks.register('checkSharedUiRows', Exec) {
+    inputs.files file('../../tools/AndroidUiRenderers.java'), file('../../companion/generate.mjs'), file('../../tools/ui-contract.mjs')
+    inputs.dir file('../../shared/data')
+    inputs.files fileTree('src/main/java/tv/miqat/home') { include '*.java' }
+    commandLine 'node', file('../../companion/generate.mjs'), '--check-android-rows', 'tv'
+}
+tasks.named('preBuild') { dependsOn(checkSharedUiRows, checkAdhanMedia, generateCompanion) }
 
 // The distributed launcher must stay below 25 MB (decimal), including bundled audio.
 def verifyApkSize = tasks.register('verifyApkSize') {
