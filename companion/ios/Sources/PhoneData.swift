@@ -38,12 +38,6 @@ struct CalculationMethod: Identifiable, Codable {
 }
 
 enum PhoneData {
-    struct AppearanceRow: Decodable, Identifiable {
-        let id: String
-        let screen: String
-        let label: String
-        let component: String
-    }
     private struct SacredText: Decodable { let prayerVerse: [String]; let adhanCall: String }
     struct Release: Decodable {
         let title: Localized<String>
@@ -59,17 +53,10 @@ enum PhoneData {
         struct Control: Decodable {
             let id: String
             let `default`: String
-            let label: String
-            let minimum: Int?
-            let maximum: Int?
-            let step: Int?
         }
-        struct Action: Decodable { let id: String; let label: String }
         let defaultCity: String
         let defaultFajrVoice: String
         let controls: [Control]
-        let actions: [Action]
-        let appearanceRows: [AppearanceRow]
     }
 
     static let cities: [City] = load("cities")
@@ -87,23 +74,6 @@ enum PhoneData {
     static let defaultCity = cities.first(where: { $0.id == contract.defaultCity })!
     static let defaultFajrVoice = contract.defaultFajrVoice
     static let defaults = Dictionary(uniqueKeysWithValues: contract.controls.map { ($0.id, $0.default) })
-    static let appearanceRows = contract.appearanceRows
-    static let controlLabels = Dictionary(uniqueKeysWithValues: contract.controls.map { ($0.id, $0.label) })
-    static let actionLabels = Dictionary(uniqueKeysWithValues: contract.actions.map { ($0.id, $0.label) })
-
-    static func numberRange(_ id: String) -> ClosedRange<Int> {
-        let ui = UiContract.shared
-        return Int(ui.minimum(id: id))...Int(ui.maximum(id: id))
-    }
-
-    static func offsetRange(_ index: Int) -> ClosedRange<Int> {
-        numberRange("offsets." + ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"][index])
-    }
-    static let adhanVolume: (label: String, range: ClosedRange<Int>, step: Int)? =
-        contract.controls.first(where: { $0.id == "reminders.volume" }).flatMap { control in
-            guard let minimum = control.minimum, let maximum = control.maximum, let step = control.step else { return nil }
-            return (control.label, minimum...maximum, step)
-        }
 
     static func load<Value: Decodable>(_ name: String, as type: Value.Type = Value.self) -> Value {
         try! JSONDecoder().decode(type, from: resource(name, "json"))
@@ -136,17 +106,17 @@ struct PhonePreferences: Codable, Equatable {
     var cityID = PhoneData.defaultCity.id
     var custom: Coordinates?
     var locationConfirmed = false
-    var method = PhoneData.defaults["prayer.method"] ?? PhoneData.defaultCity.method
+    var method = PhoneData.defaults[SharedPhoneUiDefinition.prayerMethod.storageId] ?? PhoneData.defaultCity.method
     var hanafi = PhoneData.defaultCity.hanafi
     var highLatitude = PhoneData.defaults["prayer.high-latitude"] ?? "middle"
     var zoneID = ""
     var offsets = [0, 0, 0, 0, 0, 0]
     var hijriOffset = 0
     var language = "system"
-    var digits = PhoneData.defaults["display.digits"] ?? "auto"
-    var clock = PhoneData.defaults["display.clock"] ?? "12"
-    var theme = PhoneData.defaults["appearance.theme"] ?? "mihrab"
-    var background = PhoneData.defaults["appearance.background"] ?? "miqat_signature"
+    var digits = PhoneData.defaults[SharedPhoneUiDefinition.displayDigits.storageId] ?? "auto"
+    var clock = PhoneData.defaults[SharedPhoneUiDefinition.displayClock.storageId] ?? "12"
+    var theme = PhoneData.defaults[SharedPhoneUiDefinition.appearanceTheme.storageId] ?? "mihrab"
+    var background = PhoneData.defaults[SharedPhoneUiDefinition.appearanceBackground.storageId] ?? "miqat_signature"
     var appearancePreset: String?
     var displaySize = 100
     var reduceMotion = false

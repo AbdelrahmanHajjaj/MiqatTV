@@ -9,6 +9,8 @@ import android.widget.*;
 
 import org.json.JSONObject;
 import tv.miqat.core.AppearanceDraft;
+import tv.miqat.ui.AndroidUiBinding;
+import tv.miqat.ui.AndroidUiBinding.Widget;
 
 /** Shared real artwork composition for the live prayer hero and appearance preview. */
 final class PhoneAppearance {
@@ -153,8 +155,10 @@ final class PhoneAppearance {
             if (!advanced && row.getString("screen").equals("customize")) continue;
             String id = row.getString("id");
             String label = a.t(row.getString("label"));
+            AndroidUiBinding binding = PhoneControls.INSTANCE.binding(id);
             switch (id) {
                 case "appearance.presets":
+                    binding.require(Widget.CAROUSEL);
                     parent.addView(a.views.text(label, 18, a.ink));
                     rail(parent, "appearance.preset", current.getPreset(),
                             current.matchesPreset(presetBackground(current.getPreset())), false, preview,
@@ -163,16 +167,16 @@ final class PhoneAppearance {
                 case "appearance.advanced":
                     Button customize = a.views.button(parent, label + (advanced ? "  −" : "  +"),
                             () -> { advanced = !advanced; a.render(); });
-                    customize.setTag("phone." + id);
+                    customize.setTag("phone." + binding.require(Widget.DISCLOSURE).getId());
                     break;
                 case "appearance.theme":
                     parent.addView(a.views.text(label, 18, a.ink));
-                    rail(parent, id, current.getTheme(), true, false, preview,
+                    rail(parent, binding.require(Widget.CAROUSEL).getId(), current.getTheme(), true, false, preview,
                             option -> stage(current.pickTheme(option, current.getBackground())));
                     break;
                 case "appearance.background":
                     parent.addView(a.views.text(label, 18, a.ink));
-                    rail(parent, id, current.getBackground(), true, false, preview,
+                    rail(parent, binding.require(Widget.CAROUSEL).getId(), current.getBackground(), true, false, preview,
                             option -> stage(current.pickBackground(option)));
                     break;
                 case "appearance.apply":
@@ -182,7 +186,7 @@ final class PhoneAppearance {
                         draft = null;
                         if (!a.phoneUi.save(values(selected), false)) draft = selected;
                     });
-                    apply.setTag("phone." + id);
+                    apply.setTag("phone." + binding.require(Widget.BUTTON).getId());
                     apply.setEnabled(draft != null);
                     break;
                 default: throw new IllegalArgumentException("Missing appearance row: " + id);

@@ -8,10 +8,11 @@ struct AdhanSettings: View {
     var body: some View {
         Form {
             AdhanSelectionRows(preferences: preferences, selection: $preferences.adhan.selection)
-            NavigationLink(preferences.text(PhoneData.actionLabels["reminders.fajr-voice"]!)) {
+            let fajrVoice = PhoneUi.bindRemindersFajrVoice()
+            fajrVoice.identify(NavigationLink(fajrVoice.title(preferences)) {
                 AdhanVoicePicker(preferences: preferences, voice: $preferences.adhan.fajrVoice,
                                  fallbackVoice: PhoneData.defaultFajrVoice)
-            }
+            })
             Toggle(preferences.text("phone_full_screen"), isOn: $preferences.adhan.showScreen)
         }
         .navigationTitle(preferences.text("phone_adhan"))
@@ -30,16 +31,18 @@ struct AdhanSelectionRows: View {
     @State private var failed = false
 
     var body: some View {
-        NavigationLink {
+        let voice = PhoneUi.bindRemindersVoice()
+        let voicePicker = NavigationLink {
             AdhanVoicePicker(preferences: preferences, voice: $selection.voice, inheritedVoice: inherit)
         } label: {
-            LabeledContent(preferences.text("phone_voice"), value: library.name(selection.voice, preferences: preferences))
+            LabeledContent(voice.title(preferences), value: library.name(selection.voice, preferences: preferences))
         }
+        if inherit == nil { voice.identify(voicePicker) }
+        else { voicePicker }
         if defaultLevelAndLength == nil {
-            if let volume = PhoneData.adhanVolume {
-                Stepper(value: $selection.level, in: volume.range, step: volume.step) {
-                    LabeledContent(preferences.text(volume.label), value: preferences.displayDigits("\(selection.level)%"))
-                }
+            let volume = PhoneUi.bindRemindersVolume()
+            volume.stepper(value: $selection.level) {
+                LabeledContent(volume.definition.title(preferences), value: preferences.displayDigits("\(selection.level)%"))
             }
             Stepper(value: $selection.length, in: 5...100, step: 5) {
                 LabeledContent(preferences.text("phone_length"), value: preferences.displayDigits("\(selection.length)%"))

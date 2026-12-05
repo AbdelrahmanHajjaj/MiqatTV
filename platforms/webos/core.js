@@ -6,6 +6,7 @@
   var rules = portable.tv.miqat.core.PrayerRules;
   var reminders = portable.tv.miqat.core.ReminderRules;
   var appearanceKeys = ['preset', 'theme', 'background', 'mihrabOpacity', 'homeLayout', 'archSide', 'homeBar', 'prayerMode'];
+  var inputIds = ['DTV', 'ATV', 'HDMI_1', 'HDMI_2', 'HDMI_3', 'HDMI_4', 'AV_1', 'AV_2', 'COMP_1'];
   var defaults = {lang: 'ar', city: 'cairo', method: null, hanafi: false, utcOffset: null,
     automatic: false, adhan: true, remind: 15, remindVoice: false, announce: true, callClose: 0,
     voice: 'almalki', fajrVoice: 'chebae_fajr', volume: 60, bells: [true, false, true, true, true, true],
@@ -90,15 +91,12 @@
   // shortcut: snapshot of the LF6300's visible apps; refresh after installing/removing apps until LG permits enumeration.
   function app(id) { for (var i = 0; i < data.apps.length; i++) { if (data.apps[i].id === id) { return data.apps[i]; } } return null; }
   function input(id) {
-    var m = /^HDMI_([1-4])$/.exec(id);
-    if (m) { return {id: id, label: 'HDMI ' + m[1], url: 'ext://hdmi:' + m[1], type: 'service/webos-external', appId: 'com.webos.app.hdmi' + m[1]}; }
+    if (inputIds.indexOf(id) < 0) { return null; }
     if (id === 'DTV' || id === 'ATV') { return {id: id, label: 'Live TV', url: 'tv://', type: 'service/webos-broadcast', appId: 'com.webos.app.livetv'}; }
-    m = /^(AV|COMP)_([12])$/.exec(id);
-    if (m && (m[1] !== 'COMP' || m[2] === '1')) {
-      return {id: id, label: m[1] + ' ' + m[2], url: 'ext://' + (m[1] === 'AV' ? 'av:' : 'comp:') + m[2],
-        type: 'service/webos-external', appId: 'com.webos.app.externalinput.' + (m[1] === 'AV' ? 'av' + m[2] : 'component')};
-    }
-    return null;
+    var parts = id.split('_'), type = parts[0], port = parts[1];
+    if (type === 'HDMI') { return {id: id, label: 'HDMI ' + port, url: 'ext://hdmi:' + port, type: 'service/webos-external', appId: 'com.webos.app.hdmi' + port}; }
+    return {id: id, label: type + ' ' + port, url: 'ext://' + type.toLowerCase() + ':' + port,
+      type: 'service/webos-external', appId: 'com.webos.app.externalinput.' + (type === 'AV' ? 'av' + port : 'component')};
   }
   function wall(time, p) { return new Date(+time + (p.utcOffset === null ? -new Date(+time).getTimezoneOffset() : p.utcOffset) * 60000); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -165,6 +163,6 @@
     return reminders.deliveryState(time, now, 90000);
   }
   return {defaults: defaults, maxPrayerOffset: rules.MAX_OFFSET_MINUTES, maxHijriOffset: rules.MAX_HIJRI_OFFSET_DAYS,
-    prefs: prefs, mergePrefs: mergePrefs, appearanceKeys: appearanceKeys, city: city, input: input, wall: wall, clock: clock, day: day, next: next, select: select,
+    prefs: prefs, mergePrefs: mergePrefs, appearanceKeys: appearanceKeys, city: city, input: input, inputIds: inputIds.slice(), wall: wall, clock: clock, day: day, next: next, select: select,
     duration: duration, voice: voice, station: station, app: app, hijri: hijri, qibla: qibla, nextEvent: nextEvent, deliveryState: deliveryState};
 }));

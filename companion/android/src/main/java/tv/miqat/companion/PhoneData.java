@@ -56,7 +56,7 @@ final class PhoneData {
                     item.put("id", "call." + prayer + "." + item.getString("suffix"))
                             .put("section", prayer);
                     if (prayer.equals("fajr") && item.getString("suffix").equals("voice"))
-                        item.put("default", contract.getString("defaultFajrVoice"));
+                        item.put("default", contract.getString("defaultFajrVoice")).put("semanticId", "reminders.fajr-voice");
                     add(item);
                 }
         JSONObject city = city(contract.getString("defaultCity"));
@@ -186,7 +186,7 @@ final class PhoneData {
     }
 
     SettingSpec spec(JSONObject c) throws Exception {
-        String semanticId = c.optString("semanticId");
+        String semanticId = c.getString("kind").equals("number") ? c.optString("semanticId") : "";
         tv.miqat.core.UiContract ui = tv.miqat.core.UiContract.INSTANCE;
         return new SettingSpec(
                 c.getString("id"),

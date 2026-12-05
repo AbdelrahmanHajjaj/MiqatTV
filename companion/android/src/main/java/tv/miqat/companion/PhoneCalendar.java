@@ -13,6 +13,7 @@ import android.widget.*;
 
 import java.text.DateFormatSymbols;
 import java.util.*;
+import tv.miqat.ui.AndroidUiBinding.Widget;
 
 /** Hijri selection maps back to a civil day; it never writes prayer settings or alarms. */
 final class PhoneCalendar {
@@ -82,7 +83,7 @@ final class PhoneCalendar {
         TextView name = a.views.text(a.t("phone_calendar"), 20, a.ink);
         name.setTypeface(a.heading);
         title.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-        Button today = a.views.button(title, a.t(a.phoneUi.data.actionLabel("prayer.today")),
+        Button today = a.views.button(title, a.t(a.phoneUi.data.actionLabel(PhoneControls.id("prayer.today", Widget.BUTTON))),
                 () -> choose(settings.day(System.currentTimeMillis(), 0).start, true));
         today.setTag("calendar.selected.today");
         today.setMinWidth(0);

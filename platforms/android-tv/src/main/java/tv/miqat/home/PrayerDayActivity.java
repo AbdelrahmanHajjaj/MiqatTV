@@ -15,6 +15,7 @@ import java.util.List;
 
 import tv.miqat.core.PrayerRules;
 import tv.miqat.core.UiContract;
+import tv.miqat.ui.AndroidUiBinding.Widget;
 
 /**
  * Prayer day (design/PrayerDay.dc.html), opened with OK on the arch: six times with their status, adhan bells
@@ -116,7 +117,7 @@ public class PrayerDayActivity extends Screen {
         FocusTile b = new FocusTile(this, 16);
         b.setFocusScale(1.04f);
         boolean prayer = PrayerRules.INSTANCE.isPrayer(i);
-        if (prayer) b.setTag(UiContract.INSTANCE.bind(UiContract.INSTANCE.prayerAdhanId(i), "toggle"));
+        if (prayer) b.setTag(TvControls.INSTANCE.binding(UiContract.INSTANCE.prayerAdhanId(i)).require(Widget.SWITCH));
         else { b.setFocusable(false); b.setClickable(false); }
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
@@ -199,7 +200,7 @@ public class PrayerDayActivity extends Screen {
 
         roomButton = new FocusTile(this, 32);
         roomButton.setRest(Palette.LAPIS_700, 0, 0);
-        roomButton.setTag(UiContract.INSTANCE.bind("prayer.facing", "number"));
+        roomButton.setTag(TvControls.INSTANCE.binding("prayer.facing").require(Widget.COMPASS));
         roomLabel = text(ui400, 22, Palette.PLASTER_100);
         roomLabel.setGravity(Gravity.CENTER);
         roomButton.addView(roomLabel, new FrameLayout.LayoutParams(-1, -1));

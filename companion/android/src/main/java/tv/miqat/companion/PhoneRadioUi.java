@@ -13,6 +13,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
+import tv.miqat.ui.AndroidUiBinding.Widget;
 
 final class PhoneRadioUi {
     private final MainActivity a;
@@ -31,7 +32,7 @@ final class PhoneRadioUi {
     void addHomeControls(LinearLayout toolbar) {
         a.views.iconButton(toolbar, "radio", a.t("phone_radio"), this::show)
                 .setTag("phone.radio.open");
-        homePlay = a.views.iconButton(toolbar, "play", label("radio.play"), this::toggle);
+        homePlay = a.views.iconButton(toolbar, "play", label(PhoneControls.id("radio.play", Widget.BUTTON)), this::toggle);
         homePlay.setTag("phone.radio.quick");
         refresh();
     }
@@ -55,9 +56,9 @@ final class PhoneRadioUi {
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         status.setTag("radio.status");
         controls.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
-        play = a.views.iconButton(controls, "play", label("radio.play"), this::toggle);
+        play = a.views.iconButton(controls, "play", label(PhoneControls.id("radio.play", Widget.BUTTON)), this::toggle);
         stop = a.views.iconButton(controls, "stop", label("radio.stop"), PhoneRadio::stop);
-        stop.setTag("radio.stop");
+        stop.setTag(PhoneControls.id("radio.stop", Widget.BUTTON));
         popup = a.views.dialog().setView(body).create();
         popup.setOnDismissListener(ignored -> {
             popup = null;
@@ -91,7 +92,7 @@ final class PhoneRadioUi {
             String name = PhoneRadio.stationName(data.station(selected), a.ar);
             station.removeAllViews();
             View row = a.views.navigationRow(station, "radio", name, "", this::pickStation);
-            row.setTag("radio.station");
+            row.setTag(PhoneControls.id("radio.station", Widget.LIST));
             row.setContentDescription(label("radio.station") + ", " + name);
         }
         String message = PhoneRadio.status();

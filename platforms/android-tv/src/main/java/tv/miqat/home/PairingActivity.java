@@ -10,7 +10,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import tv.miqat.companion.lan.Pairing;
-import tv.miqat.core.UiContract;
+import tv.miqat.ui.AndroidUiBinding.Widget;
 
 /** QR opens a pairing request; only controls in this non-exported TV activity approve or revoke it. */
 public final class PairingActivity extends Screen {
@@ -71,7 +71,7 @@ public final class PairingActivity extends Screen {
         setContentView(root);View restore=focus==null?null:root.findViewWithTag(focus);if(restore!=null)restore.requestFocus();else if(body.getChildCount()>1)body.getChildAt(1).requestFocus();
     }
     private FocusTile action(LinearLayout parent,String id,String title,Runnable run) {
-        UiContract.INSTANCE.bind(id,"action");FocusTile tile=new FocusTile(this,Tokens.RADIUS_PANEL);tile.setTag(id);
+        FocusTile tile=new FocusTile(this,Tokens.RADIUS_PANEL);tile.setTag(TvControls.INSTANCE.binding(id).require(Widget.BUTTON).getId());
         TextView label=text(ui500,28,Palette.PLASTER_100);label.setText(title);label.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);label.setPadding(Ui.ipx(24),0,Ui.ipx(24),0);
         tile.addView(label,new android.widget.FrameLayout.LayoutParams(-1,-1));tile.setLook(f->label.setTextColor(f?Palette.LAPIS_900:Palette.PLASTER_100));
         tile.setOnClickListener(v->run.run());LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Ui.ipx(84));lp.topMargin=Ui.ipx(16);parent.addView(tile,lp);

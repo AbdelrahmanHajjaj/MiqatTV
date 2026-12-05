@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolvePhoneUi, validateUiContract, validateUiGaps, validateUiChoiceGaps, uiChoices, renderUiCatalog, renderUiGaps } from './ui-contract.mjs';
+import { resolvePhoneUi, validateUiContract, validateUiGaps, validateUiChoiceGaps, uiChoices, renderUiCatalog, renderUiGaps, sharedUiMethodName } from './ui-contract.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const json = path => JSON.parse(read(path));
@@ -40,6 +40,11 @@ for (const change of [
   assert.throws(() => validateUiContract(modified, strings), /Invalid UI control/);
 }
 assert.throws(() => validateUiContract([...controls, controls[0]], strings), /Invalid UI control/);
+assert.equal(sharedUiMethodName('tests.adhan-short'), 'bindTestsAdhanShort');
+assert.throws(() => validateUiContract([
+  ...controls,
+  {...controls.find(control => control.id === 'tests.adhan-short'), id: 'tests.adhan.short'},
+], strings), /Shared UI method name collision/);
 assert.throws(() => validateUiContract([], strings), /Missing UI contract/);
 for (const value of [undefined, 'unknown', ['prayer-offset']]) {
   const modified = structuredClone(controls);

@@ -97,8 +97,18 @@ Shells keep scrolling, activation and hold-OK menus.
 ## Enforcement
 
 `tools/catalogs.mjs` generates the portable `UiCatalog`, and `UiContract` checks
-IDs, kinds and coverage. Android rows tag their real views and LG rows expose
-`data-ui`. Android's `-e check ui` instrumentation and the LG browser suite
+IDs, kinds and coverage. The Android Java interface and iPhone Swift protocol
+require one typed binding method per shared control. A generated hidden method
+carries the ID, state and reason from its gap declaration. Android builds check
+row construction and generated phone settings groups against Java syntax trees.
+iPhone resource staging checks the SwiftUI expressions that render shared
+controls from the app scene. Deleting a native row or link can therefore fail
+the build even when its typed binding and title remain. The normal webOS
+build runs the generated ES5 validator against bindings collected from the app's
+renderers and checks choice coverage against the catalog and declared exceptions.
+
+Android rows tag their real views and LG rows expose `data-ui`.
+Android's `-e check ui` instrumentation and the LG browser suite
 enumerate the rendered controls in Arabic and English and require every
 definition to be bound or declared. They also exercise choices and bounds,
 immediate saves and picker cancellation, the five per-prayer adhan switches, the

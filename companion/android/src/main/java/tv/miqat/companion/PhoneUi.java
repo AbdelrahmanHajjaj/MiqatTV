@@ -21,6 +21,7 @@ import tv.miqat.companion.about.AboutText;
 import tv.miqat.companion.about.ReleaseNotes;
 import tv.miqat.companion.core.CompanionContract;
 import tv.miqat.companion.core.SettingSpec;
+import tv.miqat.ui.AndroidUiBinding.Widget;
 
 import java.util.*;
 
@@ -215,7 +216,7 @@ final class PhoneUi {
             LinearLayout support = a.views.navigationGroup(a.body);
             a.views.navigationRow(
                     support, "refresh", a.t("setup_again"), "", () -> a.onboarding.open());
-            a.views.navigationRow(support, "book", a.t(data.actionLabel("device.about")), "",
+            a.views.navigationRow(support, "book", a.t(data.actionLabel(PhoneControls.id("device.about", Widget.BUTTON))), "",
                     () -> open("about")).setTag("phone.section.about");
             reset(a.body);
             return;
@@ -266,12 +267,9 @@ final class PhoneUi {
         }
         if (a.section.equals("calculation")) locationUi.locationEditor();
         if (a.section.equals("appearance")) appearance.editor(a.body, false);
-        for (JSONObject c : data.controls.values())
-            if (c.getString("section").equals(a.section)
-                    && !c.getString("id").startsWith("appearance.")
-                    && !c.getString("id").equals("prayer.travel-refresh")
-                    && !c.getString("id").equals("prayer.zone")
-                    && !c.getString("id").equals("prayer.background-location")) control(c);
+        org.json.JSONArray rows = data.source.getJSONObject("contract").getJSONObject("settingsRows").optJSONArray(a.section);
+        if (rows != null)
+            for (int i = 0; i < rows.length(); i++) control(data.controls.get(rows.getString(i)));
         if (a.section.equals("calculation")) {
             locationUi.advancedRow();
             locationUi.confirmLocation();
@@ -279,7 +277,7 @@ final class PhoneUi {
     }
 
     private void settingsRow(LinearLayout group, String icon, String section) {
-        String label = section.equals("offsets") ? data.actionLabel("prayer.offsets") : "phone_" + section;
+        String label = section.equals("offsets") ? data.actionLabel(PhoneControls.id("prayer.offsets", Widget.BUTTON)) : "phone_" + section;
         a.views.navigationRow(group, icon, a.t(label), "", () -> open(section))
                 .setTag("phone.section." + section);
     }
@@ -297,11 +295,11 @@ final class PhoneUi {
                     .setTag("phone.about.check-updates");
             control(data.controls.get("about.auto-updates"));
         }
-        String changelog = a.t(data.actionLabel("about.changelog"));
+        String changelog = a.t(data.actionLabel(PhoneControls.id("about.changelog", Widget.BUTTON)));
         a.views.button(a.body, changelog, () -> updateDialog = ReleaseNotes.show(
                 a.views.dialog(), a.ar, changelog, AboutText.changelog(a, a.ar), a.t("back")))
                 .setTag("phone.about.changelog");
-        String credits = a.t(data.actionLabel("about.credits"));
+        String credits = a.t(data.actionLabel(PhoneControls.id("about.credits", Widget.BUTTON)));
         a.views.button(a.body, credits, () -> updateDialog = ReleaseNotes.show(
                 a.views.dialog(), a.ar, credits, AboutText.credits(a, a.ar), a.t("back")))
                 .setTag("phone.about.credits");
@@ -313,7 +311,7 @@ final class PhoneUi {
     }
 
     private AboutUpdates.Labels updateLabels() {
-        return new AboutUpdates.Labels(a.t(data.actionLabel("about.check-updates")),
+        return new AboutUpdates.Labels(a.t(data.actionLabel(PhoneControls.id("about.check-updates", Widget.BUTTON))),
                 a.t("aboutCheckingUpdates"), a.t("aboutNoUpdate"), a.t("aboutNewUpdate"),
                 a.t("aboutUpdateFailed"), a.t("aboutInstallUpdate"), a.t("aboutDownloadingUpdate"), a.t("aboutVerifyingUpdate"),
                 a.t("aboutInstallUpdateFailed"), a.t("back"));
@@ -321,7 +319,7 @@ final class PhoneUi {
 
     void showReleaseNotesAfterUpdate() {
         if (updateDialog != null && updateDialog.isShowing()) return;
-        updateDialog = ReleaseNotes.showAfterUpdate(a.views.dialog(), a.ar, a.t(data.actionLabel("about.changelog")), a.t("back"));
+        updateDialog = ReleaseNotes.showAfterUpdate(a.views.dialog(), a.ar, a.t(data.actionLabel(PhoneControls.id("about.changelog", Widget.BUTTON))), a.t("back"));
     }
 
     private boolean automaticUpdatesEnabled() {
@@ -502,7 +500,7 @@ final class PhoneUi {
     }
 
     String sectionTitle() {
-        if (a.section.equals("about")) return a.t(data.actionLabel("device.about"));
+        if (a.section.equals("about")) return a.t(data.actionLabel(PhoneControls.id("device.about", Widget.BUTTON)));
         if (a.section.startsWith("days:") || a.section.startsWith("day:"))
             return a.t("phone_day_overrides");
         if (a.section.equals("default-audio")) return a.t("phone_default_audio_title");
@@ -611,6 +609,7 @@ final class PhoneUi {
                     });
             return;
         }
+        Widget widget = editor(c);
         SettingSpec spec = data.spec(c);
         LinearLayout row = a.views.column();
         row.setPadding(a.views.dp(4), a.views.dp(2), a.views.dp(4), a.views.dp(2));
@@ -620,7 +619,7 @@ final class PhoneUi {
         size.bottomMargin = a.views.dp(2);
         a.body.addView(row, size);
         row.setTag("phone." + id);
-        if (c.getString("kind").equals("toggle")) {
+        if (widget == Widget.SWITCH) {
             Switch toggle =
                     a.views.toggle(
                             row,
@@ -656,7 +655,7 @@ final class PhoneUi {
         row.setOrientation(LinearLayout.HORIZONTAL);
         TextView title = a.views.text(label, 14, a.ink);
         row.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        if (c.getString("kind").equals("number")) {
+        if (widget == Widget.STEPPER) {
             if (c.optString("editor").equals("time")) {
                 summary(
                         row,
@@ -694,9 +693,11 @@ final class PhoneUi {
             }
             return;
         }
+        if (widget != Widget.SEGMENTS && widget != Widget.LIST)
+            throw new IllegalStateException("Unexpected phone editor for " + id + ": " + widget);
         java.util.List<String> options = data.options(c);
-        if (c.optString("component").equals("segments")
-                || !c.has("component") && options.size() <= 5 && !id.endsWith(".voice")) {
+        if (widget == Widget.SEGMENTS
+                || !c.has("semanticId") && !c.has("component") && options.size() <= 5 && !id.endsWith(".voice")) {
             java.util.List<Choices.Option> choices = new ArrayList<>();
             for (String option : options)
                 choices.add(new Choices.Option(option, value(id, option)));
@@ -730,6 +731,16 @@ final class PhoneUi {
                         a.notice("invalid");
                     }
                 });
+    }
+
+    private Widget editor(JSONObject control) throws org.json.JSONException {
+        if (control.has("semanticId")) return PhoneControls.INSTANCE.binding(control.getString("semanticId")).widget();
+        return switch (control.getString("kind")) {
+            case "toggle" -> Widget.SWITCH;
+            case "number" -> Widget.STEPPER;
+            case "choice" -> control.optString("component").equals("segments") ? Widget.SEGMENTS : Widget.LIST;
+            default -> throw new IllegalArgumentException("Unknown phone editor: " + control.getString("id"));
+        };
     }
 
     void summary(LinearLayout row, String id, String value, Runnable edit) {

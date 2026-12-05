@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
+const {readUiBindings} = require('./check-ui.cjs');
+const validateUi = require('./ui-validator');
 
 const readJson = file => JSON.parse(fs.readFileSync(path.join(__dirname, file), 'utf8'));
 const version = readJson('package.json').version;
@@ -22,6 +24,37 @@ for (const file of sentinels) {
 }
 execFileSync(process.execPath, [path.join(__dirname, 'build.cjs')], {stdio: 'inherit'});
 for (const file of sentinels) assert.ok(!fs.existsSync(file), 'stale generated output must not be packaged');
+const appDir = path.join(out, 'app');
+const appSource = fs.readFileSync(path.join(appDir, 'app.js'), 'utf8');
+const {contract, screens} = readUiBindings(appDir);
+const mapBindings = change => screens.map(screen => ({...screen, bindings: screen.bindings.map(change)}));
+assert.throws(() => validateUi(contract, mapBindings(binding => binding.id === 'about.credits' ? {...binding, kind: 'number'} : binding)),
+  /Wrong UI control kind: about\.credits/);
+assert.throws(() => validateUi(contract, mapBindings(binding => binding.id === 'appearance.position' ?
+  {...binding, values: binding.values.filter(value => value !== 'top')} : binding)),
+  /Missing UI choice: appearance\.position=top/);
+assert.throws(() => validateUi(contract, [...screens, {name: 'undeclared', bindings: [{id: 'about.check-updates', kind: 'action'}]}]),
+  /Duplicate UI control: about\.check-updates/);
+function validateApp(source, language = 'ar') {
+  assert.notEqual(source, appSource);
+  const app = readUiBindings(appDir, source, language);
+  validateUi(app.contract, app.screens);
+}
+assert.throws(() => validateApp(appSource.replace('html = aboutMarkup();', "html = '';")),
+  /Missing UI control: about\./);
+assert.throws(() => validateApp(appSource.replace("(binding ? ' data-ui=", "(binding && binding.id !== 'about.credits' ? ' data-ui=")),
+  /Missing UI control: about\.credits/);
+assert.throws(() => validateApp(appSource.replace('html = aboutMarkup();', 'html = aboutMarkup() + aboutMarkup();')),
+  /Duplicate LG UI control: about\.changelog on about/);
+assert.throws(() => validateApp(appSource.replace('html = aboutMarkup();', "html = prefs.lang === 'en' ? '' : aboutMarkup();"), 'en'),
+  /Missing UI control: about\./);
+assert.throws(() => validateApp(appSource.replace("row('device.about', 'about',", "row('device.about', 'unreachable-about',")),
+  /Missing UI control: about\./);
+assert.throws(() => validateApp(appSource.replace("if (action === 'offsets')", "if (action === 'unreachable-offsets')")),
+  /Missing UI control: offsets\./);
+assert.throws(() => validateApp(appSource.replace('list.slice(start, start + 6).map(function (item)',
+  "list.slice(start, start + 6).filter(function (item) { return item.value !== 'MUSLIM_WORLD_LEAGUE'; }).map(function (item)")),
+  /Missing UI choice: prayer\.method=MUSLIM_WORLD_LEAGUE/);
 const appinfo = readJson('build/app/appinfo.json');
 assert.equal(appinfo.version, process.env.MIQAT_RELEASE_VERSION || version);
 assert.equal(readJson('build/service/package.json').version, appinfo.version);
