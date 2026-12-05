@@ -56,7 +56,7 @@
     invalid(!voice(result.voice) || !voice(result.fajrVoice) || !station(result.station));
     invalid(['auto', 'western', 'eastern'].indexOf(result.digits) < 0 || ['12', '24'].indexOf(result.clock) < 0);
     invalid(['top', 'bottom'].indexOf(result.dockPosition) < 0 || [0, 10, 20, 30].indexOf(result.dockAutoHide) < 0);
-    invalid(data.themes.indexOf(result.theme) < 0 || result.background !== 'plain' && data.patterns.indexOf(result.background) < 0 && data.scenes.indexOf(result.background) < 0);
+    invalid(data.themes.indexOf(result.theme) < 0 || data.backgrounds.indexOf(result.background) < 0);
     invalid(result.preset !== null && data.themes.indexOf(result.preset) < 0);
     invalid(['mihrab', 'compact', 'hidden'].indexOf(result.homeLayout) < 0 || ['auto', 'left', 'right'].indexOf(result.archSide) < 0 ||
       ['top', 'bottom'].indexOf(result.homeBar) < 0 || ['all', 'current', 'next', 'both', 'none'].indexOf(result.prayerMode) < 0);

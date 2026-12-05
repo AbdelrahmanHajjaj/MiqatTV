@@ -39,7 +39,9 @@ final class PhoneControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindAppearanceApply(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindAppearanceLighting(NumberControl control) { return control.stepper(); }
     @Override public AndroidUiBinding bindAppearanceCycle(Choice control) { return control.segments(); }
+    @Override public AndroidUiBinding bindAppearanceReduceMotion(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindDeviceAbout(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindDeviceHealth(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindAboutCheckUpdates(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindAboutChangelog(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindAboutCredits(Action control) { return control.button(); }
