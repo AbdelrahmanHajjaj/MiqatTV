@@ -12,6 +12,7 @@ var fields = {
   'display.language': 'lang', 'display.digits': 'digits', 'display.clock': 'clock', 'display.size': 'uiScale',
   'display.quick-labels': 'quickLabels', 'display.bar-position': 'dockPosition', 'display.bar-timeout': 'dockAutoHide',
   'appearance.countdown': 'homeLayout', 'appearance.position': 'archSide', 'appearance.prayers': 'prayerMode',
+  'appearance.lighting': 'lighting', 'appearance.cycle': 'appearanceCycle',
   'appearance.mihrab-opacity': 'mihrabOpacity', 'appearance.theme': 'theme', 'appearance.compact-position': 'homeBar'
 };
 var prayers = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -20,6 +21,7 @@ controls.forEach(function (control) {
   if (control.available && control.kind !== 'action' && control.section !== 'tests') { specs[control.id] = control; }
 });
 function value(p, state, id) {
+  if (id === 'appearance.lighting') { return String(core.lighting(p)); }
   if (fields[id]) { return String(p[fields[id]]); }
   if (id === 'prayer.method') { return p.method || core.city(p.city).method; }
   if (id === 'prayer.asr') { return p.hanafi ? 'hanafi' : 'shafi'; }

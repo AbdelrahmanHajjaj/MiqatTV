@@ -73,11 +73,12 @@ class JavaChecks(unittest.TestCase):
                             'tv.miqat.companion.PhoneScheduleCheck'], check=True, capture_output=True)
 
     def test_appearance_rotation_policy(self):
+        runtime = core_runtime()
         with tempfile.TemporaryDirectory() as output:
             source = ROOT / "platforms/android-tv/src/main/java/tv/miqat/home"
-            subprocess.run([shutil.which("javac"), "-encoding", "UTF-8", "-d", output,
-                str(source / "Tokens.java"), str(source / "AppearanceCycle.java"), str(ROOT / "tests/AppearanceCycleCheck.java")], check=True, capture_output=True)
-            subprocess.run([shutil.which("java"), "-cp", output, "tv.miqat.home.AppearanceCycleCheck"], check=True, capture_output=True)
+            subprocess.run([shutil.which("javac"), "-encoding", "UTF-8", "-cp", runtime, "-d", output,
+                str(source / "AppearanceCycle.java"), str(ROOT / "tests/AppearanceCycleCheck.java")], check=True, capture_output=True)
+            subprocess.run([shutil.which("java"), "-cp", output + os.pathsep + runtime, "tv.miqat.home.AppearanceCycleCheck"], check=True, capture_output=True)
 
     def test_background_resolution_and_memory_budget(self):
         with tempfile.TemporaryDirectory() as output:

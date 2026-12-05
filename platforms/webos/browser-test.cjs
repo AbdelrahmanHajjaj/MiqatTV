@@ -220,6 +220,99 @@ const server = http.createServer((req, res) => {
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
     const smoke = process.argv.includes('--smoke');
+    const appearanceControlsOnly = process.argv.includes('--appearance-controls');
+    async function checkAppearanceControls(lang) {
+      const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs);
+      const display = () => page.locator('.settings-nav [data-value=appearance]').click();
+      const row = name => page.locator('[data-ui="appearance.' + name + '"]');
+      const goHome = () => page.locator('[data-action=settings-back]').click();
+      const settings = () => page.locator('.home-quick [data-action=settings]').click();
+      const sheet = () => page.locator('#theme-style').getAttribute('href');
+      const pattern = () => page.locator('#stage').getAttribute('data-pattern');
+      const end = lang === 'ar' ? 'ArrowLeft' : 'ArrowRight';
+      const start = lang === 'ar' ? 'ArrowRight' : 'ArrowLeft';
+      const theme = await sheet(), background = await pattern(), initial = await stored();
+      await page.evaluate(() => {
+        const now = Date.now.bind(Date);
+        window.appearanceTimeOffset = 0;
+        Date.now = () => now() + window.appearanceTimeOffset;
+      });
+      await display();
+      assert.equal(initial.lighting, -1);
+      const preview = page.locator('.appearance-model svg');
+      const previewLight = preview.locator('rect[width="1920"][height="1080"]');
+      const image = locator => locator.evaluate(el => getComputedStyle(el).backgroundImage);
+      const initialPaint = await image(preview);
+      if (initial.background === 'theme') assert.equal(await previewLight.getAttribute('fill-opacity'), '0');
+      else assert.equal(await previewLight.count(), 0);
+      await fits('[data-ui="appearance.lighting"], [data-ui="appearance.cycle"]');
+      await row('lighting').focus(); await page.keyboard.press(end);
+      assert.equal((await stored()).lighting, 36);
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'appearance.lighting');
+      if (initial.background === 'theme') assert.ok(Number(await previewLight.getAttribute('fill-opacity')) > 0);
+      else assert.notEqual(await image(preview), initialPaint, 'changing Ambient lighting repaints Halo in the preview');
+      const editedPaint = await image(preview);
+      assert.deepEqual(JSON.parse(await row('cycle').getAttribute('data-ui-values')), ['0','15','30']);
+      await row('cycle').focus(); await page.keyboard.press(end);
+      assert.equal((await stored()).appearanceCycle, 15);
+      await page.keyboard.press(end); await page.keyboard.press(end);
+      assert.equal((await stored()).appearanceCycle, 30);
+      await page.keyboard.press(start);
+      assert.equal((await stored()).appearanceCycle, 15);
+      if(capture) await page.screenshot({path:path.join(shots,'browser-appearance-lighting-' + lang + '-' + initial.uiScale + '.png')});
+      await goHome();
+      const ambient = page.locator('.home-ambient');
+      if (initial.background === 'theme') assert.ok(await ambient.evaluate(el => Number(getComputedStyle(el).opacity) > 0));
+      else {
+        assert.equal(await image(page.locator('.home')), editedPaint);
+        assert.equal(await ambient.count(), 0, 'Halo receives its light only from the artwork');
+      }
+      await settings(); await display();
+      const beforeDraft = await page.locator('.appearance-caption h2').textContent();
+      await page.locator('[data-ui="appearance.presets"]').focus(); await page.keyboard.press(end);
+      assert.notEqual(await page.locator('.appearance-caption h2').textContent(), beforeDraft);
+      const modes = [...appearance.proceduralBackgrounds.map(id => id === 'solid' ? 'plain' : id), ...appearance.patterns, ...appearance.scenes];
+      async function nextRotation(draw) {
+        await page.evaluate(draw => {
+          Math.random = () => draw;
+          window.appearanceTimeOffset += 16 * 60000;
+        }, draw);
+      }
+      const first = initial.background === 'theme' ? 'miqat_quiet' : 'lattice';
+      await nextRotation(initial.background === 'theme' ? 0.957 : 0);
+      await page.waitForTimeout(1100);
+      assert.equal(await sheet(), theme, 'a draft and its stylesheet stay unchanged when the deadline passes in Settings');
+      assert.equal((await stored()).theme, initial.theme);
+      await goHome();
+      await page.waitForFunction(previous => document.querySelector('#theme-style').getAttribute('href') !== previous, theme);
+      assert.equal(await pattern(), first, 'the random draw excludes the artwork displayed by the saved background');
+      for (const target of appearance.proceduralBackgrounds.map(id => id === 'solid' ? 'plain' : id)) {
+        const previous = await pattern();
+        if (target !== previous) {
+          const candidates = modes.filter(id => id !== previous);
+          await nextRotation((candidates.indexOf(target) + 0.5) / candidates.length);
+          await page.waitForFunction(id => document.querySelector('#stage').getAttribute('data-pattern') === id, target);
+        }
+        const paint = await page.locator('.home').evaluate(el => getComputedStyle(el).backgroundImage);
+        if (target === 'plain') assert.equal(paint, 'none');
+        else assert.match(paint, /data:image\/svg\+xml,/);
+        if (target === 'daylight') {
+          const shownTheme = (await sheet()).replace(/^theme-|\.css$/g, '');
+          assert.equal(await page.locator('.home').getAttribute('data-daylight-theme'), shownTheme === 'style' ? 'mihrab' : shownTheme);
+        }
+      }
+      if (capture) await page.screenshot({path:path.join(shots,'browser-rotated-background-' + lang + '-' + initial.uiScale + '.png')});
+      assert.equal(await page.locator(':focus').getAttribute('data-action'), 'settings');
+      assert.equal((await stored()).theme, initial.theme);
+      assert.equal((await stored()).background, initial.background);
+      await settings(); await display();
+      assert.equal(await page.locator('.appearance-caption h2').textContent(), beforeDraft, 'leaving discarded the unapplied draft');
+      await row('cycle').focus(); await page.keyboard.press(start);
+      assert.equal((await stored()).appearanceCycle, 0);
+      await goHome();
+      assert.equal(await sheet(), theme);
+      assert.equal(await pattern(), background);
+    }
     const aboutUpdatesOnly = process.argv.includes('--about-updates');
     async function checkAboutUpdates(lang) {
       const opener = page.locator('[data-ui="about.check-updates"]');
@@ -309,7 +402,8 @@ const server = http.createServer((req, res) => {
       });
       for (const lang of ['ar', 'en']) for (const uiScale of [80, 100, 150]) {
         await page.clock.setFixedTime(new Date(2026, 11, 4, 0));
-        await page.evaluate(({lang,uiScale}) => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs({lang,uiScale,theme:'ember',background:'plain'}),input:'HDMI_1'})), {lang,uiScale});
+        const lighting = uiScale === 80 ? 0 : uiScale === 100 ? 100 : -1;
+        await page.evaluate(prefs => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs(prefs),input:'HDMI_1'})), {lang,uiScale,lighting,theme:'ember',background:'plain'});
         await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
         await page.locator('[data-action=home]').click();
         assert.equal(await home.evaluate(el => getComputedStyle(el).backgroundImage), 'none', 'a saved plain background stays solid even when its preset now has dunes');
@@ -353,7 +447,12 @@ const server = http.createServer((req, res) => {
             await page.clock.setFixedTime(new Date(2026, 11, 4, 12));
             await page.waitForFunction(mark => document.querySelector('.home').getAttribute('data-daylight-minute') !== mark,
               String(Math.floor(+new Date(2026, 11, 4, 0) / 60000)));
-            assert.ok((await artwork(home)).glow > art.glow, 'Daylight becomes brighter at noon on the TV clock');
+            const noon = await artwork(home);
+            if (lighting === -1) assert.ok(noon.glow > art.glow, 'Daylight becomes brighter at noon on the TV clock');
+            else {
+              assert.equal(art.glow, lighting / 100 * 0.15 * 0.45, 'the midnight scene uses the saved Ambient light');
+              assert.equal(noon.glow, lighting / 100 * 0.45, 'the minute refresh keeps the saved Ambient light');
+            }
             assert.equal((await saved()).background, 'daylight', 'clock updates do not write preferences');
           }
           if (id !== 'night_sky') await customize();
@@ -373,11 +472,14 @@ const server = http.createServer((req, res) => {
       console.log('PASS: all eight LG background choices, shared artwork, clock effects, remote preview/Apply/Back and persistence in Arabic and English at 80%, 100% and 150%.');
       return;
     }
-    const scales = aboutUpdatesOnly ? [80,100,150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
+    const scales = appearanceControlsOnly || aboutUpdatesOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
     for (const lang of ['ar', 'en']) for (const uiScale of scales) {
-      await page.evaluate(({lang,uiScale}) => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs({lang,uiScale}),input:'HDMI_1'})), {lang,uiScale});
+      const prefs = {lang, uiScale};
+      if (appearanceControlsOnly || uiScale === 100) prefs.background = lang === 'ar' ? 'theme' : 'halo';
+      await page.evaluate(prefs => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs(prefs),input:'HDMI_1'})), prefs);
       await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
       await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
+      if (appearanceControlsOnly) { await checkAppearanceControls(lang); continue; }
       await page.locator('[data-action=section][data-value=prayer]').focus();
       await page.keyboard.press('ArrowDown');
       assert.equal(await page.locator('.settings-nav .selected').getAttribute('data-value'),'reminders','Down previews the focused sidebar section without OK');
@@ -488,9 +590,15 @@ const server = http.createServer((req, res) => {
         const preview=el.getBoundingClientRect(), rows=document.querySelector('.settings-rows').getBoundingClientRect();
         return preview.left>=rows.left-1 && preview.right<=rows.right+1;
       }), 'appearance preview stays within the content column');
+      if (uiScale === 100) await checkAppearanceControls(lang);
     }
     await page.evaluate(original => original===null ? localStorage.removeItem('fixture') : localStorage.setItem('fixture', original), beforeSpacing);
     await page.reload(); await inputRestored();
+    if (appearanceControlsOnly) {
+      assert.deepEqual(errors, []);
+      console.log('PASS: Arabic and English LG ambient light and Home-only appearance rotation at 80%, 100% and 150%.');
+      return;
+    }
     console.log('PASS: Settings spacing, About version/QR/return focus and appearance bounds in both languages.');
     if (aboutUpdatesOnly) console.log('PASS: explicit LG About update results and return focus in Arabic and English at 80%, 100% and 150%.');
     if(smoke || aboutUpdatesOnly) {

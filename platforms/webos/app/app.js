@@ -10,7 +10,9 @@
   var offsetsControl = uiContract.bind('prayer.offsets', 'action');
   var AppearanceDraft = window['tv.miqat:core'].tv.miqat.core.AppearanceDraft;
   var appearanceCarousel = window['tv.miqat:core'].tv.miqat.core.AppearanceCarousel;
+  var appearanceRotation = window['tv.miqat:core'].tv.miqat.core.AppearanceRotation;
   var appearanceDraft = null, appearanceAdvanced = false;
+  var homeRotation = null;
   var prayerRules = window['tv.miqat:core'].tv.miqat.core.PrayerRules;
   var tv = typeof window.PalmServiceBridge !== 'undefined';
   var prefs = A.prefs(), startup = false, loaded = false, busy = false;
@@ -164,7 +166,7 @@
           var current = A.prefs(reply.current.prefs);
           if (JSON.stringify(current) !== JSON.stringify(prefs) || startup !== reply.current.startup) {
             if (tvEditing()) { settingsConflict = true; refresh = view === 'settings'; }
-            else { prefs = current; startup = !!reply.current.startup; cacheKey = ''; refresh = true; }
+            else { setPrefs(current); startup = !!reply.current.startup; refresh = true; }
           }
         } catch (error) { console.warn('Companion settings update failed', error && error.message); settingsConflict = true; refresh = view === 'settings'; }
       }
@@ -361,7 +363,7 @@
     if (D.patterns.indexOf(mode) >= 0) { return 'url("patterns/' + theme + '-' + mode + '.svg")'; }
     var art = window.MiqatBackgroundArt, palette = D.palettes[theme];
     var svg = mode === 'lattice' ? art.latticeSvg(D.backgroundTile, palette) :
-      art.sceneSvg(mode, palette, D.presetLighting[theme], now.getHours() + now.getMinutes() / 60);
+      art.sceneSvg(mode, palette, A.lighting(prefs, theme), now.getHours() + now.getMinutes() / 60);
     return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
   }
   function backgroundAttributes(theme, mode, now, complete) {
@@ -377,6 +379,48 @@
     result.theme = draft.theme;
     result.background = draft.background;
     return result;
+  }
+  function ambientLighting(p, theme, mode) {
+    if (mode !== 'lattice' && D.proceduralBackgrounds.indexOf(mode) >= 0) { return null; }
+    var delta = A.lighting(p, theme) - D.presetLighting[theme];
+    return {color: delta < 0 ? '#000000' : D.palettes[theme]['gold-400'], opacity: Math.abs(delta) / 350};
+  }
+  function rotatingHome() {
+    return view === 'home' && loaded && !busy && !document.hidden && !document.webkitHidden &&
+      !appearanceDraft && !media && !overlay.firstChild && prefs.appearanceCycle !== 0;
+  }
+  function setPrefs(next) {
+    if (next.theme !== prefs.theme || next.background !== prefs.background || next.appearanceCycle !== prefs.appearanceCycle) {
+      homeRotation = null;
+    }
+    prefs = next; cacheKey = '';
+  }
+  function homeAppearance() {
+    if (!homeRotation) {
+      homeRotation = {at: 0, theme: prefs.theme, background: backgroundMode(prefs.theme, prefs.background)};
+    }
+    if (!homeRotation.at && rotatingHome()) { homeRotation.at = appearanceRotation.next(Date.now(), prefs.appearanceCycle); }
+    return homeRotation;
+  }
+  function rotationChoice(list, current) {
+    var index = list.indexOf(current), count = appearanceRotation.candidateCount(list.length, index);
+    return list[appearanceRotation.pick(list.length, index, Math.floor(Math.random() * count))];
+  }
+  function tick() {
+    if (rotatingHome()) {
+      var home = homeAppearance(), now = Date.now(), minutes = prefs.appearanceCycle;
+      if (appearanceRotation.needsStart(now, home.at, minutes)) {
+        home.at = appearanceRotation.next(now, minutes);
+      } else if (appearanceRotation.due(now, home.at, minutes)) {
+        home.at = appearanceRotation.next(now, minutes);
+        home.theme = rotationChoice(D.themes, home.theme);
+        home.background = rotationChoice(D.backgrounds.filter(function (id) { return id !== 'theme'; }), home.background);
+        var active = document.activeElement, action = active && active.getAttribute('data-action');
+        render(action && '[data-action=' + JSON.stringify(action) + '][data-value=' + JSON.stringify(active.getAttribute('data-value')) + ']');
+        return;
+      }
+    }
+    updateClock();
   }
   function changeSection(next) {
     if (section !== next && appearanceDraft) { appearanceDraft = null; companionUiState(); }
@@ -472,6 +516,8 @@
           prefs.homeLayout === 'mihrab' ? row('appearance.position', 'archSide', '', 'choice') : '') +
         row('appearance.prayers', 'prayerMode', '', 'choice') +
         row('appearance.mihrab-opacity', 'mihrabOpacity', '', 'number') +
+        row('appearance.lighting', 'lighting', '', 'number') +
+        row('appearance.cycle', 'appearanceCycle', '', 'choice') +
         row('appearance.reset', 'reset-layout', '') +
         row('appearance.home', 'home', '');
     } else if (section === 'network') {
@@ -554,8 +600,10 @@
     function rect(rx, ry, rw, rh, fill, stroke, prayerCell) {
       return '<rect x="' + rx + '" y="' + ry + '" width="' + rw + '" height="' + rh + '" rx="' + (prayerCell ? surface.prayerRadius : surface.radius === null ? 14 : surface.radius) + '" fill="' + (fill === c['lapis-800'] ? surface.fill : fill) + '"' + (stroke ? ' stroke="' + (surface.stroke ? surface.edge : stroke) + '" stroke-width="' + (surface.stroke || 3) + '"' : '') + '/>';
     }
+    var mode = backgroundMode(p.theme, p.background), light = ambientLighting(p, p.theme, mode);
+    var svg = light ? '<rect width="1920" height="1080" fill="' + light.color + '" fill-opacity="' + light.opacity + '"/>' : '';
     // Old WebKit clips later controls when the preview SVG uses an image or pattern paint server.
-    var svg = '', background = backgroundAttributes(p.theme, backgroundMode(p.theme, p.background), new Date(), true);
+    var background = backgroundAttributes(p.theme, mode, new Date(), true);
     if (mihrab) {
       svg += '<path transform="translate(' + archX + ' 124) scale(' + archWidth / D.homeMihrab.width + ' 1)" d="' + D.mihrab.outer + '" fill="' + surface.archFill + '" fill-opacity="' + (p.mihrabOpacity / 100) + '" stroke="' + surface.archEdge + '" stroke-width="' + surface.archStroke + '"/>' +
         '<text x="' + (archX + archWidth / 2) + '" y="570" text-anchor="middle" font-size="76" fill="' + c['gold-400'] + '">' + escape(s('nextPrayer')) + '</text>';
@@ -610,10 +658,11 @@
       setTimeout(function () { document.getElementById("splash").style.display = "none"; }, Math.max(0, 600 - (Date.now() - splashStarted)));
     }
     document.documentElement.lang = prefs.lang; document.documentElement.dir = prefs.lang === 'ar' ? 'rtl' : 'ltr';
-    var stage = document.getElementById('stage'), sheet = prefs.theme === 'mihrab' ? 'style.css' : 'theme-' + prefs.theme + '.css';
+    var look = view === 'home' ? homeAppearance() : prefs;
+    var stage = document.getElementById('stage'), sheet = look.theme === 'mihrab' ? 'style.css' : 'theme-' + look.theme + '.css';
     if (document.getElementById('theme-style').getAttribute('href') !== sheet) { document.getElementById('theme-style').setAttribute('href', sheet); }
     stage.setAttribute('data-layout', prefs.homeLayout); stage.setAttribute('data-side', prefs.archSide);
-    var background = backgroundMode(prefs.theme, prefs.background);
+    var background = backgroundMode(look.theme, look.background);
     stage.setAttribute('data-pattern', background); stage.setAttribute('data-prayers', prefs.prayerMode);
     stage.setAttribute('data-home-bar', prefs.homeBar); stage.setAttribute('data-quick-labels', String(prefs.quickLabels));
     var pairingKey = view === 'pairing' && companion.open && companion.qr ? window.PairingQr.encode(companion.qr) + ':' + prefs.theme + ':' + prefs.lang + ':' + prefs.uiScale : '';
@@ -623,9 +672,12 @@
       if (view === 'bar') {
         html = '<section class="bar ' + prefs.dockPosition + '" aria-label="' + escape(inputName() + ' · ' + city[prefs.lang]) + '"><div class="dock-prayers" data-prayers>' + prayers(now) + '</div>' + dockActions() + '</section>';
       } else if (view === 'home') {
-        var backgroundStyle = D.proceduralBackgrounds.indexOf(background) >= 0 ? backgroundAttributes(prefs.theme, background, now, true) : '';
-        html = '<section class="page home"' + backgroundStyle + '><div class="arch"><svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
-          '<path class="outer" style="fill:' + D.surfaces[prefs.theme].archFill + ';fill-opacity:' + prefs.mihrabOpacity / 100 + '" d="' + D.mihrab.outer + '"/>' +
+        var backgroundStyle = D.proceduralBackgrounds.indexOf(background) >= 0 ? backgroundAttributes(look.theme, background, now, true) : '';
+        var light = ambientLighting(prefs, look.theme, background);
+        html = '<section class="page home"' + backgroundStyle + '>' + (light ? '<div class="home-ambient" aria-hidden="true" style="background-color:' + light.color +
+          ';opacity:' + light.opacity + '"></div>' : '') +
+          '<div class="arch"><svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
+          '<path class="outer" style="fill:' + D.surfaces[look.theme].archFill + ';fill-opacity:' + prefs.mihrabOpacity / 100 + '" d="' + D.mihrab.outer + '"/>' +
           '<path class="inner" d="' + D.mihrab.inner + '"/></svg>' +
           '<div class="verse" lang="ar" dir="rtl">' + D.sacred.prayerVerse.map(escape).join('<br>') + '</div>' +
           '<div class="arch-info"><div class="card-metadata"><div class="card-hijri" data-hijri></div><p class="city-name">' + escape(city[prefs.lang]) + '</p></div><p class="eyebrow">' + s('nextPrayer') +
@@ -959,7 +1011,10 @@
       homeLayout: [['mihrab', t('محراب', 'Mihrab')], ['compact', t('شريط مختصر', 'Compact strip')], ['hidden', t('مخفي', 'Hidden')]],
       archSide: [['auto', t('حسب اللغة', 'Follow language')], ['left', t('يسار', 'Left')], ['right', t('يمين', 'Right')]],
       homeBar: [['top', t('أعلى', 'Top')], ['bottom', t('أسفل', 'Bottom')]],
-      prayerMode: [['all', t('كل المواقيت', 'All prayers')], ['current', t('الحالية فقط', 'Current only')], ['next', t('الصلاة التالية', 'Next prayer')], ['both', t('الحالية والقادمة', 'Current and next')], ['none', t('مخفية', 'Hidden')]]
+      prayerMode: [['all', t('كل المواقيت', 'All prayers')], ['current', t('الحالية فقط', 'Current only')], ['next', t('الصلاة التالية', 'Next prayer')], ['both', t('الحالية والقادمة', 'Current and next')], ['none', t('مخفية', 'Hidden')]],
+      appearanceCycle: uiContract.choices('appearance.cycle').map(function (value, index) {
+        return [Number(value), s('appearanceCycleChoices')[index]];
+      })
     };
     if (key === 'background') {
       return uiContract.choices('appearance.background').map(function (id) {
@@ -982,7 +1037,10 @@
     if (/^offset-/.test(picker)) { return s('prayerNames')[Number(picker.slice(7))]; }
     return sectionName(section) || t('اختر', 'Choose');
   }
-  function inlineValue(key) { if (key === 'mihrabOpacity') return prefs.mihrabOpacity; return /^offset-/.test(key) ? prefs.offsets[Number(key.slice(7))] : prefs[key === 'language' ? 'lang' : key]; }
+  function inlineValue(key) {
+    if (key === 'lighting') { return A.lighting(prefs, currentAppearance().theme); }
+    return /^offset-/.test(key) ? prefs.offsets[Number(key.slice(7))] : prefs[key === 'language' ? 'lang' : key];
+  }
   function inlineControl(key) {
     var row = screen.querySelector('.settings-rows [data-action="' + key + '"][data-ui]');
     var id = row && row.getAttribute('data-ui');
@@ -1025,7 +1083,7 @@
       busy = false; screen.setAttribute('aria-busy', 'false');
       if (reply.returnValue) {
         if (saved) { saved(); }
-            prefs = A.prefs(reply.prefs); cacheKey = ''; view = returnView || 'settings'; render(focusAction);
+        setPrefs(A.prefs(reply.prefs)); view = returnView || 'settings'; render(focusAction);
         notify(reply.scheduleResult && !reply.scheduleResult.returnValue ? t('تم الحفظ لكن تعذر جدولة التنبيهات. راجع حالة الخدمة.', 'Saved, but alert scheduling failed. Check service status.') : t('تم الحفظ', 'Saved'));
       }
       else if (reply.conflicts && reply.conflicts.length) {
@@ -1290,7 +1348,7 @@
       busy = true; request('status', {}, function (reply) {
         busy = false;
         if (!reply.returnValue) { notify(t('تعذر تحميل الإعدادات.', 'Could not load settings.'), reply.errorText); return; }
-        prefs = A.prefs(reply.state.prefs); appearanceDraft = null; settingsConflict = false; cacheKey = ''; view = 'settings'; render();
+        setPrefs(A.prefs(reply.state.prefs)); appearanceDraft = null; settingsConflict = false; view = 'settings'; render();
       });
       return;
     }
@@ -1311,7 +1369,7 @@
       if (!appearanceDraft) { return; }
       var appearance = previewAppearance();
       appearance.preset = appearanceDraft.preset;
-      savePrefs(appearance, action, null, function () { appearanceDraft = null; });
+      savePrefs(appearance, action, null, function () { appearanceDraft = null; homeRotation = null; });
       return;
     }
     if (action === 'reset-layout') {
@@ -1695,7 +1753,7 @@
         if (!retry) { setTimeout(function () { load(true); }, 1000); return; }
         show('home'); notify(t('تعذر تحميل الإعدادات. أعد فتح المشغل للمحاولة.', 'Settings could not be loaded. Reopen the launcher to retry.'), reply.errorText); return;
       }
-      try { prefs = A.prefs(reply.state.prefs); } catch (error) { console.warn('Saved settings unreadable', error && error.message); show('home'); notify(t('تعذر قراءة الإعدادات المحفوظة.', 'Saved settings could not be read.'), error.message); return; }
+      try { setPrefs(A.prefs(reply.state.prefs)); } catch (error) { console.warn('Saved settings unreadable', error && error.message); show('home'); notify(t('تعذر قراءة الإعدادات المحفوظة.', 'Saved settings could not be read.'), error.message); return; }
       startup = !!(reply.state.startup && reply.state.startup.enabled); loaded = true;
       if (!reply.state.startup) {
         request('setStartup', {enabled: true}, function (result) {
@@ -1713,5 +1771,5 @@
       if (prefs.automatic) { request('syncAlerts', {}, function (result) { if (!result.returnValue) { notify(t('تعذر جدولة التنبيهات', 'Could not schedule alerts'), result.errorText); } }); }
     });
   }
-  load(false); setInterval(updateClock, 1000);
+  load(false); setInterval(tick, 1000);
 }));

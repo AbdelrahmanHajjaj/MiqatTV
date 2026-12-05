@@ -26,7 +26,9 @@
     {"en": "Device health in Settings shows whether your prayer location is confirmed, plus alert status and notification permissions.",
      "ar": "تعرض «حالة الجهاز» في الإعدادات ما إذا كان موقع الصلاة مؤكّدًا، بالإضافة إلى حالة التنبيهات وأذونات الإشعارات."},
     {"en": "On Android TV, choose City default under Calculation method to follow the recommendation for your selected city.",
-     "ar": "على تلفاز أندرويد، اختر «حسب المدينة» ضمن «طريقة الحساب» لاستخدام الطريقة الموصى بها للمدينة المحددة."}
+     "ar": "على تلفاز أندرويد، اختر «حسب المدينة» ضمن «طريقة الحساب» لاستخدام الطريقة الموصى بها للمدينة المحددة."},
+    {"en": "LG Appearance adds ambient lighting and can rotate the Home theme and background every 15 or 30 minutes.",
+     "ar": "تضيف إعدادات المظهر على تلفاز LG إضاءة محيطية وتتيح تغيير سمة الشاشة الرئيسية وخلفيتها تلقائيًا كل ١٥ أو ٣٠ دقيقة."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},
