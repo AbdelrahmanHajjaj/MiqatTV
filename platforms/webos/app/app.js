@@ -7,8 +7,10 @@
   var homeNavigation = window['tv.miqat:core'].tv.miqat.core.HomeNavigation;
   var allAppsNavigation = window['tv.miqat:core'].tv.miqat.core.AllAppsNavigation;
   var uiContract = window['tv.miqat:core'].tv.miqat.core.UiContract;
+  var qiblaRules = window['tv.miqat:core'].tv.miqat.core.QiblaRules;
   var displayText = window['tv.miqat:core'].tv.miqat.core.DisplayText;
   var offsetsControl = uiContract.bind('prayer.offsets', 'action');
+  var facingControl = uiContract.bind('prayer.facing', 'number');
   var AppearanceDraft = window['tv.miqat:core'].tv.miqat.core.AppearanceDraft;
   var appearanceCarousel = window['tv.miqat:core'].tv.miqat.core.AppearanceCarousel;
   var appearanceRotation = window['tv.miqat:core'].tv.miqat.core.AppearanceRotation;
@@ -31,6 +33,7 @@
   var bridges = [], instance = String(Date.now()), cachedDay = null, cacheKey = '', noticeTimer;
   var lastError = null;
   var section = 'prayer', testPrayer = 0, dockTimer, overlayTimer, audioTimer, mediaTimer, media = null;
+  var roomDraft = null;
   var pendingLaunch = null, seenLaunch = null, radioBeforeCall = false, audioSerial = 0, volumeSerial = 0, country = null, dayViewMinute = -1, previewTestTimer;
   var returnContext = null, voicePreview = null, coldAlert = false;
   var settingsParent = 'home', dayParent = 'home';
@@ -204,12 +207,13 @@
     return true;
   }
   function report(name) {
+    if (!name && (document.hidden || document.webkitHidden)) { return; }
     companionUiState();
     request('report', {view: document.hidden || document.webkitHidden ? 'hidden' : name || view,
       instance: instance, input: input ? input.id : null, error: lastError,
       systemFormats: {language: systemFormats.language, clock: systemFormats.clock}});
   }
-  function tvEditing() { return !!(busy || appearanceDraft || view === 'picker' || media || overlay.firstChild || settingsConflict); }
+  function tvEditing() { return !!(busy || appearanceDraft || view === 'picker' || view === 'room-bearing' || media || overlay.firstChild || settingsConflict); }
   function companionUiState() {
     if (!companionSession || !companionBridge || companion.supported !== true) { return; }
     var value = {session: companionSession, editing: tvEditing(), pairingPage: view === 'pairing'};
@@ -242,17 +246,22 @@
       var oldNonce = companion.pending && companion.pending.nonce, previous = JSON.stringify(companion); companion = reply.companion;
       if (companion.starting || companion.open) { pairingMessage = ''; }
       var focused = document.activeElement, action = focused && focused.getAttribute('data-action');
-      var focus = action && '[data-action=' + JSON.stringify(action) + '][data-value=' + JSON.stringify(focused.getAttribute('data-value')) + ']', refresh = false;
-      if (reply.currentUnavailable) { settingsConflict = true; refresh = view === 'settings'; notify(s('pairingFailed')); }
+      var focus = action && '[data-action=' + JSON.stringify(action) + '][data-value=' + JSON.stringify(focused.getAttribute('data-value')) + ']';
+      var refresh = false, conflict = reply.currentUnavailable;
+      if (conflict) { notify(s('pairingFailed')); }
       if (reply.current) {
         try {
           if (!reply.current.prefs || Object.keys(reply.current.prefs).sort().join(',') !== Object.keys(A.defaults).sort().join(',') || typeof reply.current.startup !== 'boolean') { throw new Error('Incomplete settings notification'); }
           var current = A.prefs(reply.current.prefs);
           if (JSON.stringify(current) !== JSON.stringify(prefs) || startup !== reply.current.startup) {
-            if (tvEditing()) { settingsConflict = true; refresh = view === 'settings'; }
+            if (conflict || tvEditing()) { conflict = true; }
             else { setPrefs(current); startup = !!reply.current.startup; refresh = true; }
           }
-        } catch (error) { console.warn('Companion settings update failed', error && error.message); settingsConflict = true; refresh = view === 'settings'; }
+        } catch (error) { console.warn('Companion settings update failed', error && error.message); conflict = true; }
+      }
+      if (conflict) {
+        settingsConflict = true;
+        refresh = view === 'settings' || view === 'room-bearing' && !overlay.firstChild;
       }
       if (companion.pending && companion.pending.nonce !== oldNonce && companion.ownsPairing) { focus = 'pairing-reject'; }
       if (companion.pending && companion.approved) { focus = 'pairing-cancel'; }
@@ -420,7 +429,7 @@
       return button(action, label + '<span class="value segments">' + segments + '</span>', '', 'choice-row', '', control, values);
     }
     if (control.kind === 'toggle') {
-      var checked = action === 'startup' ? startup : !!prefs[action];
+      var checked = action === 'startup' ? startup : action === 'radioPlayback' ? radioPlaying() : !!prefs[action];
       return button(action, label + '<span class="value switch' + (checked ? ' on' : '') + '" aria-hidden="true"><span></span></span>', '', '', controlLabel(control), control, null, checked);
     }
     return button(action, label + '<span class="value">' + escape(value) + '<span class="chevron" aria-hidden="true">›</span></span>', '', '', '', control, values);
@@ -573,6 +582,7 @@
         row('prayer.asr', 'hanafi', prefs.hanafi ? t('حنفي', 'Hanafi') : t('شافعي / قياسي', 'Shafi / Standard'), 'choice') +
         row('prayer.zone', 'zone', zoneName(), 'choice') +
         row('prayer.hijri', 'hijriOffset', digits(prefs.hijriOffset), 'number') +
+        row(facingControl.id, 'room-bearing', prefs.facing < 0 ? s('notSet') : bearingLabel(prefs.facing), 'number') +
         row('prayer.today', 'prayer-day', '') + row('prayer.online', 'online-prayer', '');
     } else if (section === 'reminders') {
       result = row('reminders.enabled', 'automatic', onOff(prefs.automatic), 'toggle') +
@@ -588,6 +598,7 @@
         row('reminders.per-prayer', 'prayer-day', '') + row('tests.open', 'tests', '');
     } else if (section === 'radio') {
       result = row('radio.station', 'station', A.station(prefs.station)[language()], 'choice') +
+        row('radio.playback', 'radioPlayback', '', 'toggle') +
         row('radio.play', 'radio-play', '') + row('radio.stop', 'radio-stop', '') +
         row('radio.resume', 'radioResume', onOff(prefs.radioResume), 'toggle');
     } else if (section === 'display') {
@@ -647,13 +658,16 @@
     }
     return result;
   }
+  function settingsConflictMarkup() {
+    return '<p role="status">' + t('تغيرت الإعدادات على التلفاز.', 'Settings changed on the TV.') + '</p>' +
+      button('reload-settings', t('تحديث وإلغاء التعديل', 'Reload and discard draft'));
+  }
   function settingsMarkup() {
     return '<section class="page settings-page' + (section === 'appearance' ? ' appearance-settings' : '') + '"><div class="settings-sidebar" aria-hidden="true"></div><div class="settings-heading">' + button('settings-back', icon('back'), '', 'round-back', t('رجوع', 'Back')) + '<h1>' + t('الإعدادات', 'Settings') + '</h1></div>' +
       '<nav class="settings-nav" aria-label="' + t('الأقسام', 'Sections') + '">' + sections.map(function (id) {
         return button('section', sectionName(id), id, id === section || section === 'offsets' && id === offsetsControl.section ? 'selected' : '');
       }).join('') + '</nav>' + (section === 'appearance' ? '<div class="appearance-preview">' + appearancePreview(previewAppearance()) + '</div>' : '') + '<div class="settings-rows"><h2>' + (section === 'offsets' ? controlLabel(offsetsControl) : sectionName(section)) +
-      '</h2>' + (settingsConflict ? '<p role="status">' + t('تغيرت الإعدادات على التلفاز.', 'Settings changed on the TV.') + '</p>' +
-        button('reload-settings', t('تحديث وإلغاء التعديل', 'Reload and discard draft')) : '') + settingRows() + '</div></section>';
+      '</h2>' + (settingsConflict ? settingsConflictMarkup() : '') + settingRows() + '</div></section>';
   }
   function onlineMarkup() {
     var body = '<p role="status">' + escape(s(onlineError ? 'onlineUnavailable' : 'onlineLoading')) + '</p>';
@@ -739,20 +753,53 @@
     appNodes[allAppsNavigation.SETTINGS] = screen.querySelector('[data-action=settings]');
     Object.keys(appNodes).forEach(function (id) { appNodes[id].setAttribute('data-app-focus', id); });
   }
+  function bearingLabel(angle) { return digits(angle) + '° · ' + f('octants')[qiblaRules.bearingOctant(angle)]; }
+  function relativeLabel(angle) { return f('qiblaPrefix') + f('relativeDirections')[qiblaRules.bearingOctant(angle)]; }
+  function roomAngle(bearing, facing) { return bearing === null ? null : qiblaRules.relativeBearing(bearing, facing); }
+  function bearingRotation(angle) { return 'rotate(' + angle + 'deg)'; }
+  function compassMarkup(angle, facing) {
+    return '<div class="bearing-compass" aria-hidden="true"><span class="bearing-marker">' + escape(s(facing ? 'tvMarker' : 'north')) +
+      '</span><div class="bearing-dial">' + (angle === null ? '' :
+      '<span class="qibla-arrow" style="-webkit-transform:' + bearingRotation(angle) + ';transform:' + bearingRotation(angle) + '">↑</span>') + '</div></div>';
+  }
+  function roomBearingMarkup() {
+    var facing = roomDraft.facing, relative = roomAngle(A.qibla(prefs), facing);
+    return '<section class="page room-bearing">' + header(escape(controlLabel(facingControl)), 'room-cancel') +
+      '<div class="room-card">' + compassMarkup(relative, true) + '<div class="room-instructions">' +
+      '<strong class="room-value" aria-live="polite">' + escape(bearingLabel(facing)) + '</strong>' +
+      '<p class="room-relative">' + (relative === null ? '—' : escape(relativeLabel(relative))) + '</p>' +
+      (settingsConflict ? settingsConflictMarkup() : '<p class="footnote">' + escape(s('roomTip')) + '</p><p class="room-keys" dir="ltr">' + escape(s('roomKeys')) + '</p>' +
+        button('room-confirm', t('حفظ', 'Save'))) + '</div></div></section>';
+  }
+  function adjustRoomBearing(key) {
+    roomDraft.facing = qiblaRules.adjustFacing(roomDraft.facing, key === 38 || key === 39 ? 1 : -1, key === 38 || key === 40);
+    var relative = roomAngle(A.qibla(prefs), roomDraft.facing);
+    screen.querySelector('.room-value').textContent = bearingLabel(roomDraft.facing);
+    if (relative !== null) {
+      screen.querySelector('.room-relative').textContent = relativeLabel(relative);
+      var arrow = screen.querySelector('.qibla-arrow');
+      arrow.style.webkitTransform = arrow.style.transform = bearingRotation(relative);
+    }
+  }
   function prayerDayMarkup(now, city) {
     var today = schedule(now), daySelection = A.select(today, now), h = A.hijri(now, prefs), bearing = A.qibla(prefs);
+    var calibrated = prefs.facing >= 0, relative = calibrated ? roomAngle(bearing, prefs.facing) : null;
     return '<section class="page">' + header(t('اليوم والقبلة', 'Today & Qibla')) + '<div class="day-times">' + today.times.map(function (time, i) {
       var state = i === daySelection.next && time === daySelection.nextTime ? 'next' : i === daySelection.current ? 'current' : time < +now ? 'past' : 'up';
       return '<div class="day-row ' + state + '"><span>' + prayerLabel(i, s('prayerNames')[i]) + '</span><strong>' + digits(clock(time)) + '</strong>' +
         (!prayerRules.isPrayer(i) ? '<span class="muted">' + t('لا أذان للشروق', 'No adhan') + '</span>' : button('bell', '<span class="switch' + (prefs.bells[i] ? ' on' : '') + '" aria-hidden="true"><span></span></span>', i, '', t('أذان ', 'Adhan for ') + s('prayerNames')[i], uiContract.bind(uiContract.prayerAdhanId(i), 'toggle'), null, prefs.bells[i])) + '</div>';
     }).join('') + '</div><div class="day-details"><h2>' + escape(city[language()]) + '</h2><p>' +
       (h ? digits(h.day + ' ' + s('hijriMonths')[h.month] + ' ' + h.year) : t('التاريخ الهجري غير متاح', 'Hijri date unavailable')) +
-      '</p><div class="qibla-arrow" style="-webkit-transform:rotate(' + bearing + 'deg);transform:rotate(' + bearing + 'deg)">↑</div><h2>' +
-      t('القبلة ', 'Qibla ') + digits(Math.round(bearing)) + '°</h2><p class="footnote">' +
-      t('الزاوية من الشمال الحقيقي، وليست اتجاه شاشة التلفاز.', 'Bearing clockwise from true north, not from the TV screen.') + '</p>' +
+      '</p>' + compassMarkup(calibrated ? relative : bearing, calibrated) + '<h2 class="qibla-true-north">' +
+      t('القبلة ', 'Qibla ') + (bearing === null ? '—' : '<span dir="ltr">' + digits(qiblaRules.normalizeBearing(Math.round(bearing))) + '°</span>') +
+      '<small>' + t(' من الشمال الحقيقي', ' from true north') + '</small></h2>' +
+      (calibrated ? '<p class="footnote">' + (relative === null ? '' : '<strong class="room-relative">' + escape(relativeLabel(relative)) + '</strong><br>') +
+      escape(f('facingPrefix') + bearingLabel(prefs.facing)) + '</p>' : '') +
+      button('room-bearing', escape(f(calibrated ? 'roomChange' : 'roomSet')), '', 'room-opener', '', facingControl) +
       button('tests', t('اختبار التنبيهات', 'Test alerts')) + button('home', t('الرئيسية', 'Home')) + '</div></section>';
   }
   function render(focusAction) {
+    if (view === 'room-bearing' && settingsConflict) { focusAction = 'reload-settings'; }
     applyPendingSystemFormats();
     var previousRows = screen.querySelector('.settings-rows'), savedScroll = previousRows ? previousRows.scrollTop : 0;
     if (splashPending) {
@@ -804,13 +851,15 @@
       } else if (view === 'prayer-day') {
         dayViewMinute = Math.floor(+now / 60000);
         html = prayerDayMarkup(now, city);
+      } else if (view === 'room-bearing') {
+        html = roomBearingMarkup();
       } else if (view === 'online-prayer') {
         html = onlineMarkup();
       } else if (view === 'radio') {
         var station = A.station(prefs.station);
         html = '<section class="page">' + header(t('إذاعة القرآن', 'Quran radio')) + '<div class="media-page"><h1>' + escape(station[language()]) +
           '</h1><p>' + escape(station[language() === 'ar' ? 'whereAr' : 'whereEn'] || '') + '</p><p data-radio-status>' +
-          (media && media.kind === 'radio' ? t('جارٍ التشغيل', 'Playing') : t('متوقفة', 'Stopped')) + '</p><div class="actions">' +
+          playbackStatus(radioPlaying()) + '</p><div class="actions">' +
           button('radio-play', t('تشغيل', 'Play')) + button('radio-stop', t('إيقاف', 'Stop')) + button('radio-settings', t('اختيار المحطة', 'Choose station')) +
           button('input', t('العودة للمشاهدة', 'Back to input')) + '</div></div></section>';
       } else if (view === 'apps') {
@@ -886,6 +935,8 @@
     if (content && view !== 'bar') {
       var safePadding = Math.max(96, (1920 - width) / 2 + 12 / factor);
       content.style.paddingLeft = content.style.paddingRight = (large ? 96 : safePadding) + 'px';
+      var dayDetails = content.querySelector('.day-details');
+      if (dayDetails) { dayDetails.style[language() === 'ar' ? 'left' : 'right'] = (large ? 96 : safePadding) + 'px'; }
       if (large) {
         content.style.width = width + 'px'; content.style.height = height + 'px';
         content.style.left = (1920 - width) / 2 + 'px'; content.style.top = (1080 - height) / 2 + 'px';
@@ -1042,7 +1093,9 @@
     put('[data-clock]', digits(clock(now)));
     if (view === 'apps') { var appNext = A.next(schedule(now), now); putPrayer('[data-app-prayer]', appNext.index, s('prayerNames')[appNext.index]); put('[data-app-time]', digits(clock(appNext.time))); }
     if (view === 'prayer-day' && dayViewMinute !== Math.floor(+now / 60000)) {
-      var focused = document.activeElement, selector = focused && focused.getAttribute('data-action') === 'bell' ? '[data-action=bell][data-value="' + focused.getAttribute('data-value') + '"]' : 'home';
+      var focused = document.activeElement, action = focused && focused.getAttribute('data-action');
+      var selector = action === 'bell' ? '[data-action=bell][data-value="' + focused.getAttribute('data-value') + '"]' :
+        action === 'room-bearing' ? action : 'home';
       render(selector); return;
     }
     if (view !== 'home' && view !== 'bar' && view !== 'clock') { return; }
@@ -1184,20 +1237,31 @@
   }
   function savePrefs(next, focusAction, returnView, saved) {
     if (!loaded || busy || settingsConflict) { return; } busy = true;
+    var conflictView = view === 'room-bearing' ? view : 'settings';
     screen.setAttribute('aria-busy', 'true'); companionUiState();
     request('savePrefs', {expected: prefs, prefs: next}, function (reply) {
       busy = false; screen.setAttribute('aria-busy', 'false');
       if (reply.returnValue) {
         if (saved) { saved(); }
-        setPrefs(A.prefs(reply.prefs)); view = returnView || 'settings'; render(focusAction);
+        setPrefs(A.prefs(reply.prefs)); renderAfterSave(returnView || 'settings', focusAction);
         notify(reply.scheduleResult && !reply.scheduleResult.returnValue ? t('تم الحفظ لكن تعذر جدولة التنبيهات. راجع حالة الخدمة.', 'Saved, but alert scheduling failed. Check service status.') : t('تم الحفظ', 'Saved'));
       }
       else if (reply.conflicts && reply.conflicts.length) {
-        settingsConflict = true; view = 'settings'; render('reload-settings');
+        settingsConflict = true; renderAfterSave(conflictView, 'reload-settings');
         notify(t('تغيرت الإعدادات على التلفاز. راجع القيم الحالية قبل إعادة التعديل.', 'Settings changed on the TV. Reload current values before editing again.'));
       }
       else { notify(t('لم تُحفظ الإعدادات. حاول مرة أخرى.', 'Settings were not saved. Please try again.'), reply.errorText); }
     });
+  }
+  function renderAfterSave(destination, focusAction) {
+    if (returnContext && overlay.firstChild) {
+      if (!returnContext.external) {
+        returnContext.view = destination;
+        returnContext.focus = focusAction;
+      }
+      return;
+    }
+    view = destination; render(focusAction);
   }
   function play(target, adhanInputMode) {
     if (!target) { show('inputs'); return; }
@@ -1266,11 +1330,15 @@
     }
     if (!context) { show('input'); return; }
     section = context.section; picker = context.picker; page = context.page; country = context.country; view = context.view;
-    render(context.action ? '[data-action="' + context.action + '"][data-value="' + escape(context.value || '') + '"]' : null);
-    var list = screen.querySelector('.voice-list') || screen.querySelector('.settings-rows'); if (list) { list.scrollTop = context.scroll; }
+    render(context.focus || (context.action ? '[data-action="' + context.action + '"][data-value="' + escape(context.value || '') + '"]' : null));
+    var list = screen.querySelector('.voice-list') || screen.querySelector('.settings-rows'); if (list && !context.focus) { list.scrollTop = context.scroll; }
     armDock();
   }
-  function finishOverlay() { dismissOverlay(); restoreContext(); }
+  function finishOverlay() {
+    dismissOverlay();
+    if (media && media.kind !== 'radio' && returnContext && !returnContext.external) { media.viewRestored = true; }
+    restoreContext();
+  }
   function mediaReport(event, detail) {
     if (media) { request('media', {kind: media.kind, event: event, time: isFinite(media.audio.currentTime) ? media.audio.currentTime : 0, detail: detail || ''}); }
   }
@@ -1282,6 +1350,10 @@
       if (callback) { callback(); }
     });
   }
+  function stopForInput() {
+    radioBeforeCall = false; returnContext = null; media.viewRestored = false;
+    stopAudio('stopped', true);
+  }
   function stopAudio(reason, restore, detail) {
     if (!media) { if (restore) { finishOverlay(); } return; }
     mediaReport(reason || 'stopped', detail);
@@ -1291,19 +1363,21 @@
     if (old.audio.parentNode) { old.audio.parentNode.removeChild(old.audio); }
     dismissOverlay();
     var restoreSerial = audioSerial, external = returnContext && returnContext.external;
-    var keepView = returnContext && returnContext.view !== 'input';
-    if (restore && !external && !(document.hidden || document.webkitHidden)) { restoreContext(); }
+    var keepCurrentView = !returnContext && (old.viewRestored || old.keepViewOnEnd && (reason === 'ended' || reason === 'error'));
+    var keepView = returnContext ? returnContext.view !== 'input' : keepCurrentView && view !== 'input';
+    if (restore && !external && !keepCurrentView && !(document.hidden || document.webkitHidden)) { restoreContext(); }
+    refreshRadioPlayback();
     releaseAudioVolume(old, function () {
       if (restoreSerial !== audioSerial || media || !restore || document.hidden || document.webkitHidden) { return; }
       if (external && restoreContext() === false) { return; }
       mediaTimer = setTimeout(function () {
         if (restoreSerial !== audioSerial || media) { return; }
         if (radioBeforeCall && prefs.radioResume) { radioBeforeCall = false; startRadio(keepView); }
-        else { radioBeforeCall = false; play(input); }
+        else { radioBeforeCall = false; if (input || !keepView) { play(input); } }
       }, 450);
     });
   }
-  function startAudio(kind, url, seconds) {
+  function startAudio(kind, url, seconds, keepViewOnEnd) {
     if (media) { stopAudio('stopped', false); }
     var adhanInput = kind === 'adhan' && input && /^HDMI_[1-4]$/.test(input.id) ? input : null;
     // Legacy TVs ignore element mute and may change master volume during preparation.
@@ -1311,15 +1385,18 @@
     var audio = document.createElement('audio'), serial = ++audioSerial, decoderReadyAt = Date.now() + 450;
     audio.setAttribute('preload', 'none'); audio.volume = prefs.volume / 100;
     var id = instance + '-' + (++volumeSerial);
-    var item = {kind: kind, audio: audio, serial: serial, started: false, volumeId: id};
+    var item = {kind: kind, audio: audio, serial: serial, started: false, volumeId: id, keepViewOnEnd: keepViewOnEnd, viewRestored: false};
     media = item;
+    refreshRadioPlayback();
     companionUiState();
     document.getElementById('stage').appendChild(audio);
     function active() { return media && media.serial === serial; }
     function failed(detail) {
       if (!active()) { return; }
+      var staysOnPage = !returnContext && view !== 'input' && (item.viewRestored || item.keepViewOnEnd);
       stopAudio('error', true, detail);
-      notify(t('تعذر تشغيل الصوت. تمت العودة للمدخل.', 'Audio could not play. Returning to input.'), detail);
+      notify(staysOnPage ? t('تعذر تشغيل الصوت.', 'Audio could not play.')
+        : t('تعذر تشغيل الصوت. تمت العودة للمدخل.', 'Audio could not play. Returning to input.'), detail);
     }
     function startPlayback() {
       clearTimeout(mediaTimer); clearTimeout(audioTimer);
@@ -1359,7 +1436,7 @@
     audio.addEventListener('playing', function () {
       if (!active()) { return; } media.started = true; clearTimeout(audioTimer); mediaReport('playing');
       var status = overlay.querySelector('[data-audio-status]') || screen.querySelector('[data-radio-status]');
-      if (status) { status.textContent = t('جارٍ التشغيل', 'Playing'); }
+      if (status) { status.textContent = playbackStatus(true); }
     });
     audio.addEventListener('error', function () { failed('Media error ' + (audio.error ? audio.error.code : 'unknown')); });
     audio.addEventListener('ended', function () {
@@ -1381,7 +1458,17 @@
     startPlayback();
   }
   function startRadio(keepView) {
-    radioBeforeCall = false; dismissOverlay(); startAudio('radio', A.station(prefs.station).url, 0); if (!keepView) { show('radio'); }
+    radioBeforeCall = false; dismissOverlay(); startAudio('radio', A.station(prefs.station).url, 0, keepView); if (!keepView) { show('radio'); }
+  }
+  function radioPlaying() { return !!media && media.kind === 'radio'; }
+  function playbackStatus(playing) { return playing ? t('جارٍ التشغيل', 'Playing') : t('متوقفة', 'Stopped'); }
+  function refreshRadioPlayback() {
+    var playing = radioPlaying(), status = screen.querySelector('[data-radio-status]');
+    if (status) { status.textContent = playbackStatus(playing); }
+    var control = screen.querySelector('[data-action=radioPlayback]');
+    if (!control) { return; }
+    control.setAttribute('aria-checked', String(playing));
+    control.querySelector('.switch').className = 'value switch' + (playing ? ' on' : '');
   }
   function adhanMarkup(alert, label) {
     return '<div class="alert-content"><svg class="call-frame" width="720" height="1080" viewBox="0 0 600 900" aria-hidden="true"><path class="outer" d="' + D.mihrab.outer + '"/>' +
@@ -1397,7 +1484,9 @@
     cancelOnline();
     var audible = ['adhan', 'spoken', 'announcement'].indexOf(alert.mode) >= 0, hadAudio = !!media;
     var changedInput = alert.input && (!input || input.id !== alert.input);
-    returnContext = alert.returnToPrevious ? {external: true} : rememberContext();
+    if (!returnContext || !overlay.firstChild) {
+      returnContext = alert.returnToPrevious ? {external: true} : rememberContext();
+    }
     if (alert.input && A.input(alert.input)) { input = A.input(alert.input); }
     if (audible && media && media.kind === 'radio') { radioBeforeCall = true; }
     if (media && (audible || alert.test)) { stopAudio('stopped', false); }
@@ -1436,8 +1525,34 @@
     });
   }
   function activate(action, value) {
+    if (overlay.firstChild) {
+      if (action === 'dismiss-alert') { if (media && media.kind !== 'radio') { stopAudio('stopped', true); } else { finishOverlay(); } return; }
+      if (action === 'quiet-input' && video.firstChild) {
+        if (!video.muted) {
+          video.muted = true;
+          if (video.muted) { overlay.querySelector('.call-input-sound').textContent = s('adhanHideInput'); return; }
+        }
+        hideAdhanInput();
+        return;
+      }
+      return;
+    }
     if (busy) { return; }
     armDock();
+    if (action === 'room-bearing' && (view === 'settings' || view === 'prayer-day')) {
+      if (!loaded) { return; }
+      roomDraft = {facing: qiblaRules.initialFacing(prefs.facing), parent: view};
+      show('room-bearing', 'room-confirm'); return;
+    }
+    if (view === 'room-bearing' && action === 'room-cancel') {
+      var parent = roomDraft.parent;
+      roomDraft = null; show(parent, 'room-bearing'); return;
+    }
+    if (view === 'room-bearing' && action === 'room-confirm') {
+      var room = A.prefs(prefs);
+      room.facing = roomDraft.facing;
+      savePrefs(room, 'room-bearing', roomDraft.parent, function () { roomDraft = null; }); return;
+    }
     if (action === 'companion') { pairingMessage = ''; startCompanion(); show('pairing', 'pairing-back'); return; }
     if (action === 'pairing-back') { show('settings', 'companion'); return; }
     if (action === 'about' && view === 'settings') {
@@ -1450,11 +1565,15 @@
     if (action === 'about-text-back') { show('about', 'about-' + aboutText); return; }
     if (action === 'pairing-retry') { stopCompanion(); startCompanion(); render('pairing-back'); return; }
     if (['pairing-open', 'pairing-cancel', 'pairing-approve', 'pairing-reject', 'pairing-revoke'].indexOf(action) >= 0) { pairingAction(action.slice(8), value); return; }
-    if (action === 'reload-settings') {
+    if (action === 'reload-settings' && settingsConflict) {
+      var roomParent = view === 'room-bearing' ? roomDraft.parent : null;
       busy = true; request('status', {}, function (reply) {
         busy = false;
         if (!reply.returnValue) { notify(t('تعذر تحميل الإعدادات.', 'Could not load settings.'), reply.errorText); return; }
-        setPrefs(A.prefs(reply.state.prefs)); appearanceDraft = null; settingsConflict = false; view = 'settings'; render();
+        setPrefs(A.prefs(reply.state.prefs));
+        startup = !!(reply.state.startup && reply.state.startup.enabled);
+        appearanceDraft = null; roomDraft = null; settingsConflict = false;
+        renderAfterSave(roomParent || 'settings', roomParent ? 'room-bearing' : null);
       });
       return;
     }
@@ -1483,15 +1602,6 @@
       ['homeLayout', 'archSide', 'homeBar', 'prayerMode'].forEach(function (key) { layout[key] = A.defaults[key]; });
       savePrefs(layout, 'reset-layout'); return;
     }
-    if (action === 'dismiss-alert') { if (media && media.kind !== 'radio') { stopAudio('stopped', true); } else { finishOverlay(); } return; }
-    if (action === 'quiet-input' && video.firstChild) {
-      if (!video.muted) {
-        video.muted = true;
-        if (video.muted) { overlay.querySelector('.call-input-sound').textContent = s('adhanHideInput'); return; }
-      }
-      hideAdhanInput();
-      return;
-    }
     if (action === 'preview-voice') {
       if (!A.voice(value)) { return; }
       if (voicePreview === value) { stopAudio('stopped', true); return; }
@@ -1501,7 +1611,7 @@
       screen.querySelector('.voice-list').scrollTop = scroll; return;
     }
     if (['input', 'home', 'settings', 'inputs', 'bar', 'prayer-day', 'radio', 'apps'].indexOf(action) >= 0) {
-      if (action === 'input' && media) { radioBeforeCall = false; stopAudio('stopped', true); return; }
+      if (action === 'input' && media) { stopForInput(); return; }
       if (action === 'input' && !input) { show('inputs'); discover(false); return; }
       if (action === 'settings' && view !== 'picker' && view !== 'settings') { settingsParent = view === 'apps' ? 'apps' : 'home'; }
       if (action === 'prayer-day') { dayParent = view === 'apps' || view === 'settings' ? view : 'home'; }
@@ -1551,6 +1661,12 @@
     }
     if (action === 'refresh') { discover(false); }
     if (action === 'clock-view') { show('clock'); }
+    if (action === 'radioPlayback') {
+      if (radioPlaying()) {
+        radioBeforeCall = false; returnContext = rememberContext(); stopAudio('stopped', true);
+      } else { startRadio(true); }
+      return;
+    }
     if (action === 'radio-play') { startRadio(); }
     if (action === 'radio-stop') { radioBeforeCall = false; stopAudio('stopped', true); }
     if (action === 'radio-settings') { section = 'radio'; show('settings'); openPicker('station'); }
@@ -1596,6 +1712,7 @@
       activate(trigger.action, trigger.value);
     };
     prefs.lang = fixtureLanguage;
+    loaded = true;
     inputs = A.inputIds.map(A.input);
     prefs.bootToInput = true;
     activate('settings');
@@ -1647,14 +1764,20 @@
     captureUiScreen('pairing/request', screen.innerHTML);
     section = 'prayer';
     show('settings');
+    openBoundPage('prayer.facing');
+    captureUiScreen('room-bearing/settings', screen.innerHTML, 'room-confirm', '');
+    activate('room-cancel');
     openBoundPage('prayer.today');
-    captureUiScreen('prayer-day', screen.innerHTML);
+    var roomOpener = captureUiScreen('prayer-day', screen.innerHTML, 'prayer.facing');
+    activate(roomOpener.action, roomOpener.value);
+    captureUiScreen('room-bearing/prayer-day', screen.innerHTML, 'room-confirm', '');
+    activate('room-cancel');
     startAlert({mode: 'adhan', prayer: 0, test: true, prayerTime: new Date()});
     captureUiScreen('adhan', overlay.innerHTML);
     return;
   }
   document.getElementById('stage').addEventListener('click', function (event) {
-    if (busy) { return; }
+    if (overlay.firstChild ? !overlay.contains(event.target) : busy) { return; }
     var stepTarget = event.target;
     while (stepTarget && stepTarget !== document.getElementById('stage')) {
       var card = stepTarget.getAttribute && stepTarget.getAttribute('data-card');
@@ -1772,7 +1895,7 @@
     var key = event.keyCode;
     if ([13, 27, 37, 38, 39, 40, 461, 413].indexOf(key) < 0) { return; }
     event.preventDefault();
-    if (busy) { return; }
+    if (busy && !overlay.firstChild) { return; }
     armDock();
     if (key === 413) { if (media) { radioBeforeCall = false; stopAudio('stopped', true); } return; }
     if (overlay.firstChild) {
@@ -1784,6 +1907,10 @@
         if (overlayButtons.length) { focusControl(overlayButtons[Math.max(0, Math.min(index, overlayButtons.length - 1))]); }
       }
       return;
+    }
+    if (view === 'room-bearing') {
+      if (key === 27 || key === 461) { activate('room-cancel'); return; }
+      if (!settingsConflict && key >= 37 && key <= 40) { adjustRoomBearing(key); return; }
     }
     var inlineKey = document.activeElement && document.activeElement.getAttribute('data-action');
     if (view === 'settings' && inlineKey === 'section' && (key === 38 || key === 40)) {
@@ -1818,7 +1945,7 @@
       else if (view === 'about-text') { activate('about-text-back'); }
       else {
         var backView = ['settings', 'inputs', 'prayer-day', 'radio', 'apps'].indexOf(view) >= 0 ? 'home' : view === 'input' ? 'bar' : 'input';
-        if (backView === 'input' && media) { radioBeforeCall = false; stopAudio('stopped', true); } else { show(backView); }
+        if (backView === 'input' && media) { stopForInput(); } else { show(backView); }
       }
     }
     else if (view === 'input') { show('bar'); }
@@ -1836,7 +1963,14 @@
       stopCompanion();
       if (view === 'pairing') { render(); }
       cancelOnline();
-      returnContext = null; radioBeforeCall = false; if (media) { stopAudio('stopped', false); } dismissOverlay(); releaseVideo(); report('hidden');
+      var restoreEditor = returnContext && !returnContext.external &&
+        (returnContext.focus || returnContext.view === 'room-bearing');
+      if (!restoreEditor) { returnContext = null; }
+      radioBeforeCall = false;
+      if (media) { stopAudio('stopped', false); }
+      dismissOverlay();
+      if (restoreEditor) { restoreContext(); }
+      releaseVideo(); report('hidden');
     } else {
       refreshSystemFormats();
       if (input && !media && (inputStarted || view === 'input' || view === 'bar')) { play(input); }

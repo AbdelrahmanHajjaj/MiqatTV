@@ -86,6 +86,13 @@ for (const date of ['2026-02-18T12:00:00Z', '2026-11-10T23:30:00Z', '2030-12-31T
 }
 assert.equal(A.hijri(new Date('2200-01-01'), prefs), null, 'out-of-table dates are explicit');
 assert.ok(A.qibla(prefs) > 130 && A.qibla(prefs) < 140, 'Cairo bearing is southeast');
+assert.equal(A.prefs({volume: 30}).facing, -1, 'legacy settings have no room bearing');
+for (const facing of [0, 95, 359]) {
+  const calibrated = A.prefs({facing});
+  assert.equal(calibrated.facing, facing);
+  assert.equal(A.qibla(calibrated), A.qibla(prefs), 'room calibration leaves the true-north bearing unchanged');
+}
+for (const facing of [-2, 360, 1.5, '90', null]) assert.throws(() => A.prefs({facing}), /Invalid/);
 const enabled = A.prefs({automatic: true, utcOffset: 120});
 let event = A.nextEvent(new Date(day.times[0] - 16 * 60000), enabled);
 assert.equal(event.kind, 'before'); assert.equal(event.time, day.times[0] - 15 * 60000);

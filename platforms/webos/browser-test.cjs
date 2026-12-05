@@ -38,6 +38,8 @@ const server = http.createServer((req, res) => {
       // Mock the TV boundary and decoder events; the physical LG validates actual picture/sound.
       window.mediaCalls = [];
       window.volumeCalls = [];
+      window.preferenceSaves = 0;
+      window.hiddenReports = [];
       window.onlineCalls = [];
       window.systemFormatReports = [];
       window.systemFormatBridge = null;
@@ -109,12 +111,13 @@ const server = http.createServer((req, res) => {
             }
           }
           const state = JSON.parse(localStorage.getItem('fixture') || '{}');
-          if (method === 'status' && sessionStorage.getItem('exercise-input')) {
+          if (method === 'status' && state.input !== null && sessionStorage.getItem('exercise-input')) {
             state.prefs = window.Miqat.prefs({...state.prefs, bootToInput: true, bootInput: state.input || 'HDMI_1'});
             state.input ||= 'HDMI_1';
             state.startup ||= {enabled: false};
           }
           if (method === 'savePrefs') {
+            window.preferenceSaves++;
             const merged = window.Miqat.mergePrefs(state.prefs, p.expected, p.prefs);
             if (merged.conflicts.length) {
               setTimeout(() => this.onservicecallback(JSON.stringify({returnValue: false, conflicts: merged.conflicts, prefs: merged.prefs})), 5); return;
@@ -124,10 +127,11 @@ const server = http.createServer((req, res) => {
           if (method === 'setStartup') state.startup = {enabled: p.enabled};
           if (method === 'selectInput') state.input = p.id;
           if (method === 'media') state.media = p;
+          if (method === 'report' && document.hidden) window.hiddenReports.push(p.view);
           if (method === 'launchApp') state.launchedApp = p.id;
           localStorage.setItem('fixture', JSON.stringify(state));
           const reply = {returnValue: true, state, prefs: state.prefs, enabled: state.startup && state.startup.enabled,
-            current: window.Miqat.input(state.input || 'HDMI_1'),
+            current: state.input === null ? null : window.Miqat.input(state.input || 'HDMI_1'),
             inputs: (state.inputInventory || (sessionStorage.getItem('full-input-inventory')
               ? ['HDMI_1', 'HDMI_2', 'HDMI_3', 'HDMI_4', 'DTV', 'ATV', 'AV_1', 'AV_2', 'COMP_1']
               : [...new Set(['HDMI_1', 'HDMI_2', 'HDMI_3', 'DTV', state.input || 'HDMI_1'])])).map(window.Miqat.input)};
@@ -170,8 +174,29 @@ const server = http.createServer((req, res) => {
             else setTimeout(finish, 5);
             return;
           }
+          if (method === 'savePrefs' && window.deferSave) {
+            delete window.deferSave;
+            window.finishSave = () => this.onservicecallback(JSON.stringify(reply));
+            return;
+          }
           if (method === 'takeAlert') { reply.alert = state.pendingAlert; if (state.expiredAlert) { reply.returnValue = false; } }
           if (method === 'launchApp' && window.failAppLaunch) { reply.returnValue = false; reply.errorText = 'App unavailable'; }
+          if (method === 'savePrefs' && window.interruptRoomSave) {
+            const mode = window.interruptRoomSave; window.interruptRoomSave = '';
+            state.pendingAlert = {id: 'room-bearing:' + mode + ':' + Date.now(), mode, prayer: 0};
+            localStorage.setItem('fixture', JSON.stringify(state));
+            const overlay = document.getElementById('overlay');
+            const afterAlert = new MutationObserver(() => {
+              if (!overlay.querySelector('[data-action=dismiss-alert]')) return;
+              afterAlert.disconnect();
+              this.onservicecallback(JSON.stringify(reply));
+            });
+            afterAlert.observe(overlay, {childList:true});
+            setTimeout(() => document.dispatchEvent(new CustomEvent('webOSRelaunch', {
+              detail:{alertId:state.pendingAlert.id}
+            })), 0);
+            return;
+          }
           setTimeout(() => this.onservicecallback(JSON.stringify(reply)), 5);
         };
       };
@@ -240,6 +265,65 @@ const server = http.createServer((req, res) => {
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
     const smoke = process.argv.includes('--smoke');
+    const radioPlaybackOnly = process.argv.includes('--radio-playback');
+    async function checkRadioPlayback(lang, size, hasInput = true) {
+      const inputSource = hasInput ? await page.locator('#input-video source').getAttribute('src') : null;
+      await page.locator('[data-action=section][data-value=radio]').click();
+      const playback = page.getByRole('switch', {name:lang === 'ar' ? 'الإذاعة' : 'Radio', exact:true});
+      await page.locator('[data-ui="radio.station"]').focus(); await page.keyboard.press('ArrowDown');
+      async function expectPlayback(checked) {
+        assert.equal(await page.locator('.settings-nav [data-value=radio].selected').count(), 1, 'Radio Settings stays open');
+        assert.equal(await playback.getAttribute('aria-checked'), String(checked));
+        assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'radio.playback');
+      }
+      await expectPlayback(false);
+      await fits('[data-ui="radio.playback"]');
+      const radioStatus = page.locator('[data-radio-status]');
+      for (const [surface, outcome] of [
+        ['settings', 'stop'], ['settings', 'error'], ['settings', 'ended'],
+        ['radio', 'error'], ['radio', 'ended']
+      ]) {
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => {
+          const media = JSON.parse(localStorage.getItem('fixture')).media;
+          return media?.kind === 'radio' && media.event === 'playing';
+        });
+        const audio = page.locator('audio[src]');
+        await expectPlayback(true);
+        if (surface === 'radio') {
+          await page.locator('[data-action=settings-back]').click();
+          await page.locator('.home-quick [data-action=radio]').click();
+          assert.equal(await radioStatus.textContent(), lang === 'ar' ? 'جارٍ التشغيل' : 'Playing');
+        }
+        if (outcome === 'stop') {
+          if (capture && hasInput && [80,100,150].includes(size)) await page.screenshot({path:path.join(shots,'browser-radio-playback-' + lang + '-' + size + '.png')});
+          await page.keyboard.press('Enter');
+        } else {
+          await audio.evaluate((el, event) => {
+            if (event === 'error') Object.defineProperty(el, 'error', {value:{code:4}});
+            el.dispatchEvent(new Event(event));
+          }, outcome);
+        }
+        if (hasInput) {
+          await inputRestored();
+          assert.equal(await page.locator('#input-video source').getAttribute('src'), inputSource);
+        } else {
+          await page.waitForTimeout(650);
+          assert.equal(await audio.count(), 0);
+          assert.equal(await page.locator('#input-video source').count(), 0);
+        }
+        if (surface === 'radio') {
+          assert.equal(await radioStatus.isVisible(), true, 'Radio stays open after ' + outcome);
+          assert.equal(await radioStatus.textContent(), lang === 'ar' ? 'متوقفة' : 'Stopped',
+            'Radio shows Stopped after ' + outcome);
+          await page.keyboard.press('Escape');
+          await page.locator('.home-quick [data-action=settings]').click();
+          await page.locator('[data-action=section][data-value=radio]').click();
+          await playback.focus();
+        }
+        await expectPlayback(false);
+      }
+    }
     const formatsOnly = process.argv.includes('--system-formats');
     async function checkSystemFormats(lang, uiScale) {
       const other = lang === 'ar' ? 'en' : 'ar';
@@ -357,6 +441,29 @@ const server = http.createServer((req, res) => {
         delete state.pendingAlert;
         localStorage.setItem('fixture', JSON.stringify(state));
       });
+      if (uiScale === 100) {
+        const day = page.locator('.home-quick [data-action=prayer-day]');
+        const details = page.locator('.day-details');
+        const room = details.locator('[data-ui="prayer.facing"]');
+        await day.click();
+        assert.equal(await details.evaluate(el => el.style[document.documentElement.dir === 'rtl' ? 'left' : 'right']), '96px');
+        await room.click();
+        await page.keyboard.press('ArrowRight');
+        await scheduledAlert('adhan');
+        await queueLocale(lang, '12');
+        await page.evaluate(() => { window.deferSystemFormat = false; window.systemFormatReplies.shift()(); });
+        assert.equal(await page.locator('html').getAttribute('lang'), other, 'Room direction keeps the active alert layout');
+        await page.keyboard.press('Escape');
+        await dismiss.waitFor({state:'detached'});
+        assert.equal(await page.locator('html').getAttribute('lang'), lang);
+        assert.ok((await page.locator('.room-value').textContent()).startsWith(lang === 'ar' ? '\u0665' : '5'));
+        assert.equal(await page.locator(':focus').getAttribute('data-action'), 'room-confirm');
+        assert.equal((await stored()).facing, -1, 'Changing the TV locale leaves the room bearing unsaved');
+        await page.keyboard.press('Escape');
+        assert.equal(await room.evaluate(el => el === document.activeElement), true);
+        assert.equal(await details.evaluate(el => el.style[document.documentElement.dir === 'rtl' ? 'left' : 'right']), '96px');
+        await page.keyboard.press('Escape');
+      }
       await tvSettings(lang, 'locale', 'en-US', '12');
       assert.equal(await page.locator('html').getAttribute('lang'), lang);
       await assertClock(true);
@@ -751,13 +858,286 @@ const server = http.createServer((req, res) => {
       console.log('PASS: all eight LG background choices, shared artwork, clock effects, remote preview/Apply/Back and persistence in Arabic and English at 80%, 100% and 150%.');
       return;
     }
-    const scales = formatsOnly || appearanceControlsOnly || aboutUpdatesOnly || focusMotionOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
+    const dismissAlert = page.locator('#overlay [data-action=dismiss-alert]');
+    const screen = page.locator('#screen');
+    async function scheduledAlert(mode) {
+      await page.evaluate(mode => {
+        const state = JSON.parse(localStorage.getItem('fixture'));
+        state.pendingAlert = {id: 'editor-alert:' + mode + ':' + Date.now(), mode, prayer: 0};
+        localStorage.setItem('fixture', JSON.stringify(state));
+        document.dispatchEvent(new CustomEvent('webOSRelaunch', {detail: {alertId: state.pendingAlert.id}}));
+      }, mode);
+      await page.locator('#overlay.' + mode + '-overlay').waitFor();
+      await dismissAlert.waitFor();
+      assert.equal(await dismissAlert.evaluate(el => el === document.activeElement), true);
+      await page.evaluate(() => {
+        const state = JSON.parse(localStorage.getItem('fixture'));
+        delete state.pendingAlert;
+        localStorage.setItem('fixture', JSON.stringify(state));
+      });
+    }
+    async function finishAdhanAfterBanner(leave) {
+      await page.evaluate(() => { window.mediaCalls.length = 0; });
+      await scheduledAlert('adhan');
+      await page.waitForFunction(() => window.mediaCalls.some(call => call.tag === 'AUDIO' && call.op === 'play'));
+      const audio = await page.locator('audio').elementHandle();
+      const volume = await page.evaluate(() => window.volumeCalls.findLast(call => call.action === 'prepare').id);
+      await scheduledAlert('banner');
+      await dismissAlert.waitFor({state:'detached'});
+      assert.equal(await audio.evaluate(el => el.isConnected && el.hasAttribute('src')), true, 'Banner timing out keeps the same Adhan playing');
+      const releases = id => page.evaluate(id => window.volumeCalls.filter(call => call.action === 'release' && call.id === id).length, id);
+      assert.equal(await releases(volume), 0, 'Banner timing out leaves the Adhan volume owned');
+      if (leave) await leave();
+      else await audio.dispatchEvent('ended');
+      await page.waitForFunction(id => window.volumeCalls.some(call => call.action === 'release' && call.id === id), volume);
+      await page.waitForTimeout(600);
+      assert.equal(await page.locator('audio').count(), 0);
+      assert.equal(await releases(volume), 1, 'Adhan cleanup releases its volume once');
+      await audio.dispose();
+    }
+    async function hideDuringAlert() {
+      const hiddenReports = await page.evaluate(() => {
+        window.hiddenReports.length = 0;
+        Object.defineProperty(document, 'hidden', {configurable: true, value: true});
+        document.dispatchEvent(new Event('visibilitychange'));
+        delete document.hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+        return window.hiddenReports;
+      });
+      assert.deepEqual(hiddenReports, ['hidden'], 'the suspended editor does not report foreground while hidden');
+      await dismissAlert.waitFor({state: 'detached'});
+    }
+    async function dismissDuringSave(dismissWith) {
+      await page.evaluate(() => { window.deferSave = true; });
+      await originalPress('Enter');
+      await page.waitForFunction(() => typeof window.finishSave === 'function');
+      await scheduledAlert('banner');
+      assert.equal(await screen.getAttribute('aria-busy'), 'true');
+      if (dismissWith === 'pointer') await originalClick.call(dismissAlert);
+      else await originalPress(dismissWith);
+      await dismissAlert.waitFor({state: 'detached', timeout: 2000});
+      assert.equal(await screen.getAttribute('aria-busy'), 'true', 'alert dismissal leaves the save pending');
+      const editor = page.locator('#screen .page');
+      const focus = await editor.locator(':focus').getAttribute('data-action');
+      await originalPress('Escape');
+      assert.equal(await editor.locator(':focus').getAttribute('data-action'), focus, 'Back still waits for the editor save');
+      await page.evaluate(() => {
+        const finish = window.finishSave;
+        delete window.finishSave;
+        finish();
+      });
+      await page.waitForFunction(() => document.querySelector('#screen').getAttribute('aria-busy') === 'false');
+    }
+    const bearingOnly = process.argv.includes('--room-bearing');
+    const bearingScales = [80, 100, 110, 150];
+    async function checkRoomBearing(lang, uiScale) {
+      const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs.facing);
+      const number = degrees => (lang === 'ar' ? String(degrees).replace(/\d/g, digit => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]) : degrees) + '°';
+      const value = page.locator('.room-value');
+      const assertAngle = async degrees => assert.ok((await value.textContent()).startsWith(number(degrees)), lang + ' bearing draft at ' + degrees);
+      const rotation = () => page.locator('.day-details .qibla-arrow').evaluate(el => parseFloat(el.style.transform.slice(7)));
+      await page.locator('.settings-nav [data-value=prayer]').click();
+      const row = page.locator('.settings-rows [data-ui="prayer.facing"]');
+      assert.equal(await row.getAttribute('data-ui-kind'), 'number');
+      assert.match(await row.locator('.value').textContent(), lang === 'ar' ? /لم يُحدَّد/ : /Not set/);
+      await row.click();
+      assert.equal(await page.locator(':focus').getAttribute('data-action'), 'room-confirm');
+      await fits('.room-bearing .bearing-compass, .room-value, .room-keys, [data-action=room-confirm]');
+      await assertAngle(0);
+      await page.keyboard.press('ArrowLeft'); await assertAngle(355);
+      await page.keyboard.press('ArrowRight'); await assertAngle(0);
+      await page.keyboard.press('ArrowRight'); await assertAngle(5);
+      await scheduledAlert('banner');
+      await hideDuringAlert();
+      await assertAngle(5);
+      assert.equal(await page.locator(':focus').getAttribute('data-action'), 'room-confirm');
+      await page.keyboard.press('Escape');
+      assert.equal(await stored(), -1, 'Back does not save the draft');
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'prayer.facing');
+      await page.locator('.settings-rows [data-ui="prayer.today"]').click();
+      const trueNorth = page.locator('.qibla-true-north');
+      const absoluteText = await trueNorth.textContent(), absoluteAngle = await rotation();
+      const opener = page.locator('.day-details [data-ui="prayer.facing"]');
+      await opener.click();
+      await assertAngle(0);
+      await page.keyboard.press('ArrowUp'); await assertAngle(45);
+      await page.keyboard.press('ArrowDown'); await assertAngle(0);
+      await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp');
+      await page.keyboard.press('ArrowRight'); await assertAngle(95);
+      assert.equal(await stored(), -1, 'arrows leave the stored bearing unset');
+      await dismissDuringSave(uiScale === 100 ? 'pointer' : lang === 'ar' ? 'Escape' : 'Enter');
+      assert.equal(await stored(), 95);
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'prayer.facing');
+      assert.equal(await trueNorth.textContent(), absoluteText);
+      assert.ok(Math.abs(await rotation() - (absoluteAngle - 95 + 360) % 360) < 0.001, 'calibrated arrow uses the room frame');
+      assert.equal(await page.locator('.day-details .room-relative').textContent(), lang === 'ar' ? 'القبلة أمامك إلى اليمين' : 'Qibla is ahead, to your right');
+      await fits('.day-details .room-opener');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'prayer.today');
+      await row.click();
+      await assertAngle(95);
+      await page.keyboard.press('ArrowRight'); await assertAngle(100);
+      if (capture) await page.screenshot({path:path.join(shots,`browser-room-bearing-${lang}-${uiScale}.png`)});
+      const backgroundDuringAlert = uiScale === 80 || uiScale === 150;
+      const replaceAlert = uiScale === 110;
+      await page.evaluate(mode => { window.interruptRoomSave = mode; }, backgroundDuringAlert || replaceAlert ? 'adhan' : 'banner');
+      await page.locator('[data-action=room-confirm]').click();
+      const dismiss = page.locator('#overlay [data-action=dismiss-alert]');
+      await dismiss.waitFor();
+      await page.waitForFunction(() => document.getElementById('screen').getAttribute('aria-busy') === 'false');
+      assert.equal(await stored(), 100);
+      assert.equal(await page.locator('#notice').innerText(), lang === 'ar' ? 'تم الحفظ' : 'Saved');
+      assert.equal(await dismiss.evaluate(el => el === document.activeElement), true, 'The saved bearing leaves focus on the interrupted alert');
+      if (replaceAlert) {
+        await page.evaluate(() => {
+          const state = JSON.parse(localStorage.getItem('fixture'));
+          state.pendingAlert = {id: 'room-bearing:replacement:' + Date.now(), mode:'banner', prayer:2};
+          localStorage.setItem('fixture', JSON.stringify(state));
+          document.dispatchEvent(new CustomEvent('webOSRelaunch', {detail:{alertId:state.pendingAlert.id}}));
+        });
+        await page.locator('#overlay.banner-overlay').waitFor();
+        assert.equal(await dismiss.evaluate(el => el === document.activeElement), true,
+          'The replacement alert owns focus until dismissal');
+      }
+      if (backgroundDuringAlert) {
+        await page.evaluate(() => {
+          Object.defineProperty(document, 'hidden', {configurable:true, value:true});
+          document.dispatchEvent(new Event('visibilitychange'));
+          Object.defineProperty(document, 'hidden', {configurable:true, value:false});
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        assert.equal(await page.locator('audio').count(), 0, 'Backgrounding releases the alert audio');
+      } else { await page.keyboard.press('Escape'); }
+      await dismiss.waitFor({state:'detached'});
+      assert.equal(await page.locator('#screen > .settings-page').count(), 1,
+        'Leaving the alert returns to Prayer settings: ' + (await page.locator('#screen').innerText()).slice(0, 150));
+      await row.waitFor();
+      assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'prayer.facing');
+      assert.equal(await row.evaluate(el => {
+        const row = el.getBoundingClientRect(), list = el.closest('.settings-rows').getBoundingClientRect();
+        return row.top >= list.top && row.bottom <= list.bottom;
+      }), true, 'The focused Room direction row remains inside the Settings scroll area');
+      if (uiScale === 100 || uiScale === 110) {
+        await page.evaluate(() => {
+          const state = JSON.parse(localStorage.getItem('fixture'));
+          delete state.pendingAlert;
+          localStorage.setItem('fixture', JSON.stringify(state));
+        });
+        await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
+        await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
+        assert.ok((await row.locator('.value').textContent()).includes(number(100)), 'reopening reads the saved bearing');
+      }
+      if (uiScale === 100 || uiScale === 110) {
+        await page.evaluate(({lang, uiScale}) => localStorage.setItem('fixture',
+          JSON.stringify({prefs: window.Miqat.prefs({lang, uiScale}), input: null})), {lang, uiScale});
+        await page.reload();
+        await page.locator('.home-quick [data-action=settings]').click();
+        await row.focus();
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('ArrowRight');
+        await assertAngle(5);
+        await scheduledAlert('adhan');
+        await page.waitForFunction(() => window.mediaCalls.some(call => call.tag === 'AUDIO' && call.op === 'play'));
+        const volume = await page.evaluate(() => window.volumeCalls.findLast(call => call.action === 'prepare').id);
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(id => window.volumeCalls.some(call => call.action === 'release' && call.id === id), volume);
+        await page.waitForTimeout(600);
+        assert.equal(await page.locator('#screen > .room-bearing').count(), 1, 'audio cleanup leaves the Room direction editor open without a current input');
+        assert.equal(await page.locator(':focus').getAttribute('data-action'), 'room-confirm');
+        await assertAngle(5);
+        assert.equal(await stored(), -1);
+        assert.equal(await page.locator('#input-video source').count(), 0);
+        if (uiScale === 100) {
+          await finishAdhanAfterBanner();
+          assert.equal(await page.locator('#screen > .room-bearing').count(), 1, 'Adhan ending after the banner timeout keeps the Room direction editor open');
+          assert.equal(await page.locator(':focus').getAttribute('data-action'), 'room-confirm');
+          await assertAngle(5);
+          assert.equal(await stored(), -1);
+          assert.equal(await page.locator('#input-video source').count(), 0);
+          if (lang === 'en') {
+            await finishAdhanAfterBanner(async () => {
+              await page.keyboard.press('Escape');
+              await page.locator('#screen [data-action=settings-back]').click();
+              await page.keyboard.press('Escape');
+            });
+            assert.equal(await page.locator('#screen [data-action=refresh]').count(), 1,
+              'Back from Home opens the input picker even after a banner restored the editor');
+          }
+        }
+      }
+    }
+    async function checkPairedRoomConflict(lang) {
+      const reload = screen.locator('[data-action=reload-settings]');
+      const save = screen.locator('[data-action=room-confirm]');
+      const value = screen.locator('.room-value');
+      const status = screen.locator('[role=status]');
+      const number = degrees => lang === 'ar' ? String(degrees).replace(/\d/g, digit => String.fromCharCode(0x660 + Number(digit))) : String(degrees);
+      for (const origin of ['settings', 'prayer-day']) {
+        await page.evaluate(lang => localStorage.setItem('fixture',
+          JSON.stringify({prefs: window.Miqat.prefs({lang}), input:null, startup:{enabled:false}})), lang);
+        await page.reload();
+        if (origin === 'settings') {
+          await page.locator('.home-quick [data-action=settings]').click();
+          await screen.locator('.settings-nav [data-value=prayer]').click();
+        } else {
+          await page.locator('.home-quick [data-action=prayer-day]').click();
+        }
+        await page.waitForFunction(() => window.companionEditing === false);
+        await page.evaluate(() => {
+          const state = JSON.parse(localStorage.getItem('fixture'));
+          state.prefs.facing = 73;
+          localStorage.setItem('fixture', JSON.stringify(state));
+          window.deliverPairedEdit = () => window.publishCompanion({current:{prefs:state.prefs, startup:false}});
+        });
+        const opener = screen.locator('[data-ui="prayer.facing"]');
+        await opener.click();
+        await page.keyboard.press('ArrowRight');
+        assert.ok((await value.textContent()).startsWith(number(5) + '\u00b0'));
+        assert.equal(await save.evaluate(el => el === document.activeElement), true);
+        await page.waitForFunction(() => window.companionEditing === true);
+        if (origin === 'prayer-day') await scheduledAlert('banner');
+        await page.evaluate(() => window.deliverPairedEdit());
+        if (origin === 'prayer-day') {
+          assert.equal(await dismissAlert.evaluate(el => el === document.activeElement), true, 'A delayed paired edit leaves alert focus intact');
+          await page.keyboard.press('Escape');
+        }
+        await reload.waitFor({timeout:2000});
+        assert.equal(await reload.evaluate(el => el === document.activeElement), true, 'A delayed paired edit focuses recovery');
+        assert.equal(await status.isVisible(), true);
+        assert.equal(await save.count(), 0, 'A stale draft offers reload in place of Save');
+        assert.ok((await value.textContent()).startsWith(number(5) + '\u00b0'), 'The draft remains visible until deliberately discarded');
+        if (origin === 'prayer-day') {
+          await page.keyboard.press('Escape');
+          assert.equal(await opener.evaluate(el => el === document.activeElement), true);
+          await page.keyboard.press('Enter');
+          assert.equal(await reload.evaluate(el => el === document.activeElement), true, 'Reopening Room direction still offers recovery');
+        }
+        assert.equal(await page.evaluate(() => window.preferenceSaves), 0, 'The stale draft was never sent to the service');
+        await page.keyboard.press('Enter');
+        await reload.waitFor({state:'detached'});
+        assert.equal(await opener.evaluate(el => el === document.activeElement), true, 'Reload returns focus to the original Room direction opener');
+        await opener.click();
+        assert.ok((await value.textContent()).startsWith(number(73) + '\u00b0'), 'A new draft starts from the paired bearing');
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('Enter');
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs.facing), 78);
+        assert.equal(await opener.evaluate(el => el === document.activeElement), true);
+      }
+    }
+    const scales = bearingOnly ? bearingScales : radioPlaybackOnly || formatsOnly || appearanceControlsOnly || aboutUpdatesOnly || focusMotionOnly ? [80, 100, 150] : smoke ? [110] : [110,80,90,100,120,130,140,150];
     for (const lang of ['ar', 'en']) for (const uiScale of scales) {
       const prefs = {lang, uiScale};
       if (appearanceControlsOnly || uiScale === 100) prefs.background = lang === 'ar' ? 'theme' : 'halo';
       await page.evaluate(prefs => localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs(prefs),input:'HDMI_1'})), prefs);
       await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
       await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
+      if (smoke || radioPlaybackOnly) await checkRadioPlayback(lang, uiScale);
+      if (radioPlaybackOnly) continue;
+      if (bearingOnly) {
+        await checkRoomBearing(lang, uiScale);
+        if (uiScale === 100) await checkPairedRoomConflict(lang);
+        continue;
+      }
       if (formatsOnly) { await checkSystemFormats(lang, uiScale); continue; }
       if (focusMotionOnly) { await checkFocusMotion(lang, uiScale); continue; }
       if (appearanceControlsOnly) { await checkAppearanceControls(lang); continue; }
@@ -871,10 +1251,37 @@ const server = http.createServer((req, res) => {
         const preview=el.getBoundingClientRect(), rows=document.querySelector('.settings-rows').getBoundingClientRect();
         return preview.left>=rows.left-1 && preview.right<=rows.right+1;
       }), 'appearance preview stays within the content column');
-      if (uiScale === 100) await checkAppearanceControls(lang);
+      if (uiScale === 100) {
+        await checkAppearanceControls(lang);
+        if (!aboutUpdatesOnly) {
+          await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
+          await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
+        }
+      }
+      if (!aboutUpdatesOnly && bearingScales.includes(uiScale)) await checkRoomBearing(lang, uiScale);
     }
+    for (const lang of radioPlaybackOnly ? ['ar', 'en'] : []) {
+      await page.evaluate(lang => {
+        sessionStorage.removeItem('exercise-input');
+        localStorage.setItem('fixture', JSON.stringify({prefs:window.Miqat.prefs({lang,uiScale:100}),input:null}));
+      }, lang);
+      await page.reload();
+      await page.locator('.home-quick [data-action=settings]').click();
+      await checkRadioPlayback(lang, 100, false);
+    }
+    if (radioPlaybackOnly) await page.evaluate(() => sessionStorage.setItem('exercise-input', 'true'));
     await page.evaluate(original => original===null ? localStorage.removeItem('fixture') : localStorage.setItem('fixture', original), beforeSpacing);
     await page.reload(); await inputRestored();
+    if (radioPlaybackOnly) {
+      assert.deepEqual(errors, []);
+      console.log('PASS: Arabic and English LG Radio playback preserves Settings focus, updates Radio status on error and end, and restores input at 80%, 100% and 150%.');
+      return;
+    }
+    if (bearingOnly) {
+      assert.deepEqual(errors, []);
+      console.log('PASS: Arabic and English room direction at 80%, 100%, 110% and 150%, including overlapping alerts and late Adhan end without a current input.');
+      return;
+    }
     if (formatsOnly) {
       assert.deepEqual(errors, []);
       console.log('PASS: LG system language and clock in both languages at 80%, 100% and 150%, explicit overrides, locale and legacy fallback, hidden replies and active alert focus.');
@@ -2192,6 +2599,9 @@ const server = http.createServer((req, res) => {
       await page.locator('.home-quick [data-action=inputs]').click();
       await page.locator('[data-action=refresh]:focus').waitFor(); await fits('.picker button'); await page.keyboard.press('Escape');
       await page.locator('.home-quick [data-action=radio]').click(); await fits('.page button'); await page.keyboard.press('Escape');
+      await page.locator('[data-action=settings]').click();
+      await checkRadioPlayback(lang, size);
+      await page.locator('[data-action=settings-back]').click();
       for (const position of ['top','bottom']) {
         if (!(await page.locator('[data-action=settings]').count())) { await page.keyboard.press('Enter'); }
         await page.locator('[data-action=settings]').click(); await page.locator('[data-action=section][data-value=display]').click();
