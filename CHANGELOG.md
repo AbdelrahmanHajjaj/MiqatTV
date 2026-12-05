@@ -7,6 +7,7 @@
 - LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.
 - Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.
 - iPhone About adds Changelog and Credits pages.
+- On Android TV and phones, Reset adjustments clears all six prayer time offsets and keeps your Hijri adjustment and alert settings.
 
 ## v0.7.21
 

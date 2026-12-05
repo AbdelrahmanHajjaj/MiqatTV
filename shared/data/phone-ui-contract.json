@@ -94,7 +94,7 @@
     {"id":"tests.spoken","state":"unimplemented","reason":"Phone alerts have no TV spoken reminder or fallback announcement clip to test."},
     {"id":"tests.announcement","state":"unimplemented","reason":"Phone alerts have no TV spoken reminder or fallback announcement clip to test."},
     {"id":"tests.background","state":"unimplemented","reason":"The phone test schedules real OS delivery. It has no separate TV background-launch switch."},
-    {"id":"offsets.reset","state":"unimplemented","reason":"Phone adjustment steppers have no adjustment-only reset action."},
+    {"id":"offsets.reset","section":"offsets"},
     {"id":"pairing.open","state":"unimplemented","reason":"This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions."},
     {"id":"pairing.cancel","state":"unimplemented","reason":"This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions."},
     {"id":"pairing.approve","state":"unimplemented","reason":"This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions."},

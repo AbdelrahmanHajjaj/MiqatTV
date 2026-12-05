@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntConsumer;
 import org.json.JSONArray;
 import tv.miqat.core.UiContract;
 import tv.miqat.core.UiControl;
@@ -138,16 +139,11 @@ final class UiContractDeviceCheck {
                     collect(test, active[0], bound, sections[section], offered);
                     trace.append(language).append(':').append(section).append(' ').append(bound).append('\n');
                     if (section == 1) {
-                        // Open the six-stepper editor from Reminders & adhan.
                         key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
                         key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
                         collect(test, active[0], bound, "offsets", offered);
+                        checkResetOffsetsAtScales(test, active[0], prefs);
                         key(test, active[0], KeyEvent.KEYCODE_BACK);
-                        onMain(test, () -> {
-                            SettingsActivity.Row offset = (SettingsActivity.Row) ((List<?>) field(active[0], "rows")).get(0);
-                            check(offset.contract.getId().equals("prayer.offsets") && offset.tile.isFocused(),
-                                "Back from offsets restores focus in Reminders & adhan");
-                        });
                         key(test, active[0], KeyEvent.KEYCODE_BACK);
                     }
                     if (section < 6) key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
@@ -259,7 +255,7 @@ final class UiContractDeviceCheck {
                 test.runOnMainSync(() -> active[0].finish());
                 test.waitForIdleSync(); active[0] = null;
             }
-            result.putString("stream", "Native UI contract passed: Arabic/English settings, six offsets, five prayer switches, room direction, favourite menus and replacement save/cancel/return, canonical labels and full binding/gap coverage.\n");
+            result.putString("stream", "Native UI contract passed: Arabic/English settings, reset of six offsets at 80/100/150%, five prayer switches, room direction, favourite menus and replacement save/cancel/return, canonical labels and full binding/gap coverage.\n");
             code = Activity.RESULT_OK;
         } catch (Throwable error) {
             result.putString("stream", trace + android.util.Log.getStackTraceString(error));
@@ -274,6 +270,70 @@ final class UiContractDeviceCheck {
             }
         }
         test.finish(code, result);
+    }
+
+    private static void checkResetOffsetsAtScales(Instrumentation test, SettingsActivity activity, SharedPreferences prefs) {
+        int[] offsets = {3, -1, 2, -4, 5, -6};
+        Prefs.setHijriOffset(activity, 1);
+        Prefs.setRemindMinutes(activity, 10);
+        Prefs.setAdhan(activity, false);
+        atInterfaceScales(prefs, scale -> {
+            for (int i = 0; i < offsets.length; i++) Prefs.setPrayerOffset(activity, i, offsets[i]);
+            onMain(test, () -> { activity.loadSettings(null); activity.build(); });
+            test.waitForIdleSync();
+            checkResetOffsets(test, activity, offsets, scale);
+            key(test, activity, KeyEvent.KEYCODE_BACK);
+            onMain(test, () -> {
+                SettingsActivity.Row offset = (SettingsActivity.Row) ((List<?>) field(activity, "rows")).get(0);
+                check(offset.contract.getId().equals("prayer.offsets") && offset.tile.isFocused(),
+                    "Back from offsets restores focus in Reminders & adhan at " + scale + "%");
+            });
+            key(test, activity, KeyEvent.KEYCODE_DPAD_CENTER);
+        });
+        onMain(test, () -> { activity.loadSettings(null); activity.build(); });
+        test.waitForIdleSync();
+    }
+
+    private static void checkResetOffsets(Instrumentation test, SettingsActivity activity, int[] offsets, int scale) {
+        List<String> before = new ArrayList<>();
+        onMain(test, () -> {
+            List<?> rows = (List<?>) field(activity, "rows");
+            for (int i = 0; i < offsets.length; i++) {
+                SettingsActivity.Row row = (SettingsActivity.Row) rows.get(i);
+                check(row.amount() == offsets[i], "Offset editor did not show the saved adjustment");
+                before.add(row.help.getText().toString());
+            }
+        });
+        for (int i = 0; i < offsets.length; i++) key(test, activity, KeyEvent.KEYCODE_DPAD_DOWN);
+        onMain(test, () -> {
+            SettingsActivity.Row reset = (SettingsActivity.Row) ((List<?>) field(activity, "rows")).get(offsets.length);
+            check(reset.contract.getId().equals("offsets.reset") && reset.tile.isFocused(),
+                "Reset adjustments should follow the six offset rows while alerts are off at " + scale + "%");
+            RectF viewport = inWindow((ScrollView) field(activity, "rowScroll"), false);
+            check(viewport.intersect(inWindow(activity.findViewById(android.R.id.content), false)), "Offset viewport must be on screen");
+            RectF focused = inWindow(reset.tile, true);
+            viewport.inset(-1f, -1f);
+            check(viewport.contains(focused), "Reset adjustments and its focus ring must fit at " + scale + "%");
+            android.text.Layout label = reset.label.getLayout();
+            check(label != null && activity.t.resetOffsets().contentEquals(reset.label.getText()),
+                "Reset adjustments must use its localized label at " + scale + "%");
+            for (int line = 0; line < label.getLineCount(); line++)
+                check(label.getEllipsisCount(line) == 0, "Reset adjustments text is clipped at " + scale + "%");
+        });
+        key(test, activity, KeyEvent.KEYCODE_DPAD_CENTER);
+        onMain(test, () -> {
+            List<?> rows = (List<?>) field(activity, "rows");
+            for (int i = 0; i < offsets.length; i++) {
+                SettingsActivity.Row row = (SettingsActivity.Row) rows.get(i);
+                check(Prefs.prayerOffset(activity, i) == 0 && row.amount() == 0,
+                    "Reset adjustments did not clear prayer " + i);
+                check(!before.get(i).equals(row.help.getText().toString()),
+                    "Reset adjustments did not refresh the preview for prayer " + i);
+            }
+            check(((SettingsActivity.Row) rows.get(offsets.length)).tile.isFocused(), "Reset adjustments lost focus");
+            check(Prefs.hijriOffset(activity) == 1 && Prefs.remindMinutes(activity) == 10 && !Prefs.adhan(activity),
+                "Reset adjustments changed Hijri or alert settings");
+        });
     }
 
     private static void checkAbout(Instrumentation test, SettingsActivity settings) throws Exception {
@@ -303,28 +363,33 @@ final class UiContractDeviceCheck {
                 check(opened.root.findViewWithTag("about.credits").isFocusable(), "TV About offers credits");
                 check(!opened.root.findViewWithTag("about.email").isEnabled(), "Email feedback must be disabled");
             });
-            SharedPreferences prefs = Prefs.of(opened);
-            boolean hadScale = prefs.contains("ui_scale");
-            int savedScale = prefs.getInt("ui_scale", 100);
-            try {
-                for (int scale : new int[] {80, 100, 150}) {
-                    check(prefs.edit().putInt("ui_scale", scale).commit(), "About size fixture");
-                    onMain(test, () -> { opened.loadSettings(null); opened.build(); });
-                    test.waitForIdleSync();
-                    onMain(test, () -> aboutFits(opened, scale));
-                    aboutPages(test, opened, scale);
-                }
-            } finally {
-                SharedPreferences.Editor restore = prefs.edit();
-                if (hadScale) restore.putInt("ui_scale", savedScale); else restore.remove("ui_scale");
-                check(restore.commit(), "Restore About size");
-            }
+            atInterfaceScales(Prefs.of(opened), scale -> {
+                onMain(test, () -> { opened.loadSettings(null); opened.build(); });
+                test.waitForIdleSync();
+                onMain(test, () -> aboutFits(opened, scale));
+                aboutPages(test, opened, scale);
+            });
         } finally {
             if (about != null) onMain(test, about::finish);
             test.removeMonitor(monitor);
         }
         aboutAfterUpdate(test, settings);
         waitFocus(settings);
+    }
+
+    private static void atInterfaceScales(SharedPreferences prefs, IntConsumer verify) {
+        boolean hadScale = prefs.contains("ui_scale");
+        int savedScale = prefs.getInt("ui_scale", 100);
+        try {
+            for (int scale : new int[] {80, 100, 150}) {
+                check(prefs.edit().putInt("ui_scale", scale).commit(), "Set interface size fixture");
+                verify.accept(scale);
+            }
+        } finally {
+            SharedPreferences.Editor restore = prefs.edit();
+            if (hadScale) restore.putInt("ui_scale", savedScale); else restore.remove("ui_scale");
+            check(restore.commit(), "Restore interface size fixture");
+        }
     }
 
     private static void aboutAfterUpdate(Instrumentation test, SettingsActivity settings) {

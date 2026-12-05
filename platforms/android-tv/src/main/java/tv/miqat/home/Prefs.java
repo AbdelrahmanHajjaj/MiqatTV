@@ -128,6 +128,12 @@ final class Prefs {
         of(c).edit().putInt("prayer_offset_" + prayer, minutes).apply();
     }
 
+    static void resetPrayerOffsets(Context c) {
+        SharedPreferences.Editor editor = of(c).edit();
+        for (int prayer = 0; prayer < 6; prayer++) editor.putInt("prayer_offset_" + prayer, 0);
+        editor.apply();
+    }
+
     static int[] prayerOffsets(Context c) {
         int[] offsets = new int[6];
         for (int i = 0; i < offsets.length; i++) offsets[i] = prayerOffset(c, i);

@@ -268,6 +268,7 @@ struct PhoneAppearanceEditor: View {
 struct PrayerOffsets: View {
     @Binding var preferences: PhonePreferences
     let schedule: PrayerSchedule
+    @State private var editorRevision = 0
 
     var body: some View {
         let times = preferences.locationConfirmed ? schedule.day(at: .now, prefs: preferences) : nil
@@ -275,6 +276,11 @@ struct PrayerOffsets: View {
             ForEach(preferences.prayerNames().indices, id: \.self) { index in
                 PhoneUi.offsets[index].minute(preferences, label: preferences.prayerNames()[index],
                                               value: $preferences.offsets[index], preview: times?[index])
+            }
+            .id(editorRevision)
+            PhoneUi.bindOffsetsReset().button(preferences) {
+                preferences.offsets = Array(repeating: 0, count: PhoneUi.offsets.count)
+                editorRevision += 1
             }
         }
         .navigationTitle(PhoneUi.bindPrayerOffsets().title(preferences))

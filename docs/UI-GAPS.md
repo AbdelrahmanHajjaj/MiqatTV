@@ -28,7 +28,6 @@ must account for every other ID; this report alone does not prove implementation
 | `tests.announcement` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
 | `tests.background` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
 | `tests.cancel` | unimplemented | Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported. |
-| `offsets.reset` | unimplemented | Each prayer has a stepper; no Reset adjustments action. |
 | `adhan.quiet-input` | os-unsupported | Android TV does not own the playing app or HDMI decoder. The adhan uses native audio focus. |
 
 ### Choice values
@@ -134,7 +133,6 @@ must account for every other ID; this report alone does not prove implementation
 | `tests.spoken` | unimplemented | Phone alerts have no TV spoken reminder or fallback announcement clip to test. |
 | `tests.announcement` | unimplemented | Phone alerts have no TV spoken reminder or fallback announcement clip to test. |
 | `tests.background` | unimplemented | The phone test schedules real OS delivery. It has no separate TV background-launch switch. |
-| `offsets.reset` | unimplemented | Phone adjustment steppers have no adjustment-only reset action. |
 | `pairing.open` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |
 | `pairing.cancel` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |
 | `pairing.approve` | unimplemented | This action belongs to the television hosting the pairing and TV trust list. The phone has its own Scan, Connect and Forget TV actions. |

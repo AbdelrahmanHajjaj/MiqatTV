@@ -95,11 +95,6 @@
     "reason": "Uses the native Test reminders/adhan chooser and PrayerWatch; this separate LG test control is not ported."
   },
   {
-    "id": "offsets.reset",
-    "state": "unimplemented",
-    "reason": "Each prayer has a stepper; no Reset adjustments action."
-  },
-  {
     "id": "adhan.quiet-input",
     "state": "os-unsupported",
     "reason": "Android TV does not own the playing app or HDMI decoder. The adhan uses native audio focus."

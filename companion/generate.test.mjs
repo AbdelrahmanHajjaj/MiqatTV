@@ -54,6 +54,11 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.equal(item('android','device.remote').available,true);
   assert.equal(item('lg','device.remote').available,false);
   assert.equal(item('android','reminders.per-prayer').available,true);
+  for (const platform of ['android', 'lg']) {
+    const reset = item(platform, 'offsets.reset');
+    assert.equal(reset.available, true);
+    assert.equal(reset.route, 'reset-offsets');
+  }
   assert.equal(item('lg','adhan.quiet-input').route,'tv-step');
   assert.equal(data.commands.includes('adhan.quiet-input'),false);
   assert.equal(item('lg','appearance.theme').options.some(x=>x.value==='custom'),false);
@@ -167,6 +172,9 @@ test('phone variants keep real platform differences and the six existing offset 
  const has=(contract,id)=>contract.actions.some(action=>action.id===id);
  assert.ok(has(android,'about.check-updates') && !has(ios,'about.check-updates'));
  assert.ok(!has(android,'appearance.reduce-motion') && has(ios,'appearance.reduce-motion'));
+ for (const contract of [android, ios])
+   assert.deepEqual(contract.actions.find(a=>a.id==='offsets.reset'),
+     {id:'offsets.reset',section:'offsets',label:'resetOffsets',component:'button'});
  const offsets=android.controls.filter(c=>c.range==='prayer-offset');
  assert.deepEqual(offsets.map(c=>c.id),['call.fajr.offset','prayer.sunrise-offset','call.dhuhr.offset','call.asr.offset','call.maghrib.offset','call.isha.offset']);
  assert.deepEqual(offsets.map(c=>c.semanticId),['offsets.fajr','offsets.sunrise','offsets.dhuhr','offsets.asr','offsets.maghrib','offsets.isha']);
