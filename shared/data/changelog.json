@@ -1,10 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
-    {"en": "Android TV can use the TV’s time zone or a fixed UTC offset for prayer times, dates and reminders.",
-     "ar": "يمكن لميقات على تلفاز أندرويد استخدام توقيت التلفاز أو فرق ثابت عن التوقيت العالمي لمواقيت الصلاة والتواريخ والتذكيرات."},
-    {"en": "On Android TV, the online prayer-time comparison fits larger Interface sizes and scrolls with the remote.",
-     "ar": "تتلاءم مقارنة مواقيت الصلاة عبر الإنترنت على تلفاز أندرويد مع أحجام الواجهة الأكبر، ويمكن تمريرها بجهاز التحكم."},
+    {"en": "On Android TV, Arabic Changelog and Credits paragraphs read from right to left.",
+     "ar": "على تلفاز أندرويد، تُعرض فقرات «سجل التغييرات» و«شكر وتقدير» بالعربية من اليمين إلى اليسار."},
     {"en": "Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.",
      "ar": "يعرض «سجل التغييرات» في صفحة «عن ميقات» على هاتف ميقات وتلفاز أندرويد كل الإصدارات بلغتك، ويمكن التمرير فيه بجهاز التحكم في التلفاز."},
     {"en": "LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.",
@@ -14,7 +12,11 @@
     {"en": "iPhone About adds Changelog and Credits pages.",
      "ar": "تضيف صفحة «عن ميقات» على الآيفون صفحتي «سجل التغييرات» و«شكر وتقدير»."},
     {"en": "Credits in About are grouped into sections such as Fonts and Libraries, each a list, on every Miqat app; changelog releases are headed in bold on Android.",
-     "ar": "تظهر «شكر وتقدير» في صفحة «عن ميقات» مقسّمة إلى أقسام مثل الخطوط والمكتبات، لكل قسم قائمة، في كل تطبيقات ميقات، وتظهر عناوين الإصدارات في «سجل التغييرات» بخط عريض على أندرويد."}
+     "ar": "تظهر «شكر وتقدير» في صفحة «عن ميقات» مقسّمة إلى أقسام مثل الخطوط والمكتبات، لكل قسم قائمة، في كل تطبيقات ميقات، وتظهر عناوين الإصدارات في «سجل التغييرات» بخط عريض على أندرويد."},
+    {"en": "Android TV can use the TV’s time zone or a fixed UTC offset for prayer times, dates and reminders.",
+     "ar": "يمكن لميقات على تلفاز أندرويد استخدام توقيت التلفاز أو فرق ثابت عن التوقيت العالمي لمواقيت الصلاة والتواريخ والتذكيرات."},
+    {"en": "On Android TV, the online prayer-time comparison fits larger Interface sizes and scrolls with the remote.",
+     "ar": "تتلاءم مقارنة مواقيت الصلاة عبر الإنترنت على تلفاز أندرويد مع أحجام الواجهة الأكبر، ويمكن تمريرها بجهاز التحكم."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},

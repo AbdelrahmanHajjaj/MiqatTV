@@ -3,13 +3,14 @@
 
 ## Unreleased
 
-- Android TV can use the TV’s time zone or a fixed UTC offset for prayer times, dates and reminders.
-- On Android TV, the online prayer-time comparison fits larger Interface sizes and scrolls with the remote.
+- On Android TV, Arabic Changelog and Credits paragraphs read from right to left.
 - Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
 - LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.
 - Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.
 - iPhone About adds Changelog and Credits pages.
 - Credits in About are grouped into sections such as Fonts and Libraries, each a list, on every Miqat app; changelog releases are headed in bold on Android.
+- Android TV can use the TV’s time zone or a fixed UTC offset for prayer times, dates and reminders.
+- On Android TV, the online prayer-time comparison fits larger Interface sizes and scrolls with the remote.
 
 ## v0.7.21
 
