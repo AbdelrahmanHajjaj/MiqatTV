@@ -291,7 +291,10 @@ private struct PhoneClockScreen: View {
                         .accessibilityIdentifier("phone.clock.hijri")
                     if let next = schedule.current(at: timeline.date, prefs: preferences).next(at: timeline.date) {
                         let date = Date(timeIntervalSince1970: next.nextTime / 1000)
-                        Text(preferences.text("phone_next")).font(.subheadline)
+                        let calendar = PrayerSchedule.civilCalendar(preferences)
+                        let tomorrow = calendar.startOfDay(for: date) > calendar.startOfDay(for: timeline.date)
+                        Text(preferences.text("phone_next") + (tomorrow ? " · " + preferences.text("phone_tomorrow") : ""))
+                            .font(.subheadline)
                         Text(preferences.prayerNames()[Int(next.next)] + " · " + preferences.time(date)).font(.title2)
                     } else {
                         Text(preferences.text("phone_unavailable")).foregroundStyle(.secondary)

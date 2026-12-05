@@ -537,7 +537,8 @@ final class FirstUseTests: XCTestCase {
         let next = arabic ? "الصلاة القادمة" : "Next prayer"
         let missing = arabic ? "مواقيت الصلاة غير متاحة لهذا الموقع والتاريخ."
             : "Prayer times unavailable for this location and date."
-        reveal(app.staticTexts[unavailable ? missing : next], in: app)
+        let prayer = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", next)).firstMatch
+        reveal(unavailable ? app.staticTexts[missing] : prayer, in: app)
         tap(app.navigationBars[title].buttons.firstMatch)
         return height
     }
