@@ -124,6 +124,21 @@ register('audioVolume', function (message) {
   if (volumeQueue.length === 1) { runVolume(); }
 });
 register('status', function (message) { message.respond({returnValue: true, state: read(), boot: boot()}); });
+var updateCheckRunning = false;
+register('checkUpdates', function (message) {
+  var payload = message.payload;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) || Object.keys(payload).length) {
+    throw new Error('Invalid update check request');
+  }
+  if (updateCheckRunning) { message.respond({returnValue: false, errorText: 'An update check is already running'}); return; }
+  var check = require('./update-check');
+  updateCheckRunning = true;
+  check(function (error, result) {
+    updateCheckRunning = false;
+    if (error) { console.error('LG update check failed', error.code || error.message); }
+    message.respond(error ? {returnValue: false} : {returnValue: true, available: result.available, version: result.version});
+  });
+});
 var onlineJob = null;
 register('onlinePrayer', function (message) {
   var p = message.payload;

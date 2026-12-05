@@ -41,7 +41,6 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `about.check-updates` | unimplemented | LG updates are checked and installed through Miqat Phone TV setup. |
 | `prayer.facing` | unimplemented | Qibla shows true north; manual screen-facing calibration is not ported. |
 | `reminders.pause-media` | os-unsupported | Retail webOS provides no supported playback command for another app or an HDMI source. |
 | `radio.playback` | unimplemented | Uses separate Play/Stop actions instead of a station-row toggle. |

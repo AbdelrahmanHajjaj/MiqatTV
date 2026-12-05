@@ -33,7 +33,7 @@
   var onlineId = null, onlineSerial = 0, onlineData = null, onlineError = false;
   var appearanceKeys = A.appearanceKeys;
   var sections = ['prayer', 'reminders', 'radio', 'display', 'appearance', 'network', 'device', 'tests'];
-  var aboutScroll = 0, aboutText = 'changelog';
+  var aboutScroll = 0, aboutText = 'changelog', aboutUpdate = null;
   var firstSettingsRow = '[class~=settings-rows] button:not(:disabled):not([tabindex="-1"])';
   function sectionName(id) { return {
     prayer: t('الصلاة والقبلة', 'Prayer & Qibla'), reminders: t('الأذان والتنبيهات', 'Adhan & reminders'),
@@ -79,6 +79,7 @@
   }
   function preview(method, data) {
     if (method === 'onlinePrayer') { return {returnValue: data.action === 'cancel'}; }
+    if (method === 'checkUpdates') { return {returnValue: false}; }
     if (method === 'audioVolume') { return {returnValue: true, mode: 'element'}; }
     var state;
     try { state = JSON.parse(localStorage.getItem('miqat-webos-preview') || '{}'); } catch (error) { console.warn('Preview state unreadable'); state = {}; }
@@ -822,9 +823,36 @@
       '</button></div><div class="about-feedback"><p>' + escape(s('aboutGithub')) +
       '</p><div class="about-qr" role="img" aria-label="' + escape(s('aboutGithub')) + '">' + qr + '</div></div></div><div class="actions about-actions">' +
       button('about-changelog', escape(s('aboutChangelog')), '', '', '', uiContract.bind('about.changelog', 'action')) +
-      button('about-credits', escape(s('aboutCredits')), '', '', '', uiContract.bind('about.credits', 'action')) + '</div></section>';
+      button('about-credits', escape(s('aboutCredits')), '', '', '', uiContract.bind('about.credits', 'action')) +
+      button('about-updates', escape(s('aboutCheckUpdates')), '', '', '', uiContract.bind('about.check-updates', 'action')) + '</div></section>';
+  }
+  function updateStatus() {
+    var status = '<p>' + escape(s(aboutUpdate.label)) + (aboutUpdate.version ? ' · <strong dir="ltr" class="about-version">' +
+      escape(aboutUpdate.version) + '</strong>' : '') + '</p>';
+    if (aboutUpdate.label === 'aboutNewUpdate' || aboutUpdate.label === 'aboutUpdateFailed') {
+      status += '<p>' + escape(t('على هاتف ميقات، افتح «التلفاز»، واختر هذا التلفاز، ثم اختر «التحقق من التحديثات».',
+        'On Miqat Phone, open TV, select this TV, then choose Check for updates.')) + '</p>';
+    }
+    return status;
+  }
+  function checkForUpdates() {
+    aboutText = 'updates';
+    if (aboutUpdate && aboutUpdate.label === 'aboutCheckingUpdates') { show('about-text', 'about-text-back'); return; }
+    aboutUpdate = {label: 'aboutCheckingUpdates', version: ''};
+    show('about-text', 'about-text-back');
+    request('checkUpdates', {}, function (reply) {
+      if (reply.returnValue === true && typeof reply.available === 'boolean' && typeof reply.version === 'string') {
+        aboutUpdate = {label: reply.available ? 'aboutNewUpdate' : 'aboutNoUpdate', version: reply.available ? reply.version : ''};
+      } else { aboutUpdate = {label: 'aboutUpdateFailed', version: ''}; }
+      var status = screen.querySelector('.about-update-status');
+      if (status) { status.innerHTML = updateStatus(); }
+    });
   }
   function aboutTextMarkup() {
+    if (aboutText === 'updates') {
+      return '<section class="page about-text-page">' + header(s('aboutCheckUpdates'), 'about-text-back') +
+        '<div class="about-text about-update-status" role="status">' + updateStatus() + '</div></section>';
+    }
     function list(lines) { return '<ul>' + lines.map(function (line) { return '<li>' + escape(line) + '</li>'; }).join('') + '</ul>'; }
     function sections(entries, key) {
       return entries.map(function (section) {
@@ -1254,6 +1282,7 @@
     }
     if (action === 'about-back') { closeAbout(); return; }
     if (action === 'about-changelog' || action === 'about-credits') { aboutText = action.slice(6); show('about-text', 'about-text-back'); return; }
+    if (action === 'about-updates' && view === 'about') { checkForUpdates(); return; }
     if (action === 'about-text-back') { show('about', 'about-' + aboutText); return; }
     if (action === 'pairing-retry') { stopCompanion(); startCompanion(); render('pairing-back'); return; }
     if (['pairing-open', 'pairing-cancel', 'pairing-approve', 'pairing-reject', 'pairing-revoke'].indexOf(action) >= 0) { pairingAction(action.slice(8), value); return; }
