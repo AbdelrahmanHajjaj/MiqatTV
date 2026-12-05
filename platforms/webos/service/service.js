@@ -239,7 +239,7 @@ register('startupTick', function (message) {
 var systemFormats = null;
 register('report', function (message) {
   var p = message.payload;
-  if (['input', 'bar', 'home', 'settings', 'inputs', 'picker', 'prayer-day', 'room-bearing', 'online-prayer', 'pairing', 'radio', 'apps', 'clock', 'error', 'hidden'].indexOf(p.view) < 0 ||
+  if (['input', 'bar', 'home', 'settings', 'about', 'about-text', 'inputs', 'picker', 'prayer-day', 'room-bearing', 'online-prayer', 'pairing', 'radio', 'apps', 'clock', 'error', 'hidden'].indexOf(p.view) < 0 ||
       typeof p.instance !== 'string' || !/^[0-9-]{1,40}$/.test(p.instance) ||
       (p.input !== null && !core.input(p.input))) { throw new Error('Invalid app status'); }
   if (p.systemFormats !== undefined) {
