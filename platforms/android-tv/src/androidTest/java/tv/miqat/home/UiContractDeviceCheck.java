@@ -294,7 +294,7 @@ final class UiContractDeviceCheck {
         test.finish(code, result);
     }
 
-    private static void checkDelayedPrayerTest(Instrumentation test, SharedPreferences prefs) {
+    private static void checkDelayedPrayerTest(Instrumentation test, SharedPreferences prefs) throws Exception {
         String services = UiScaleWindowDeviceCheck.shell(test, "settings get secure enabled_accessibility_services");
         String enabled = UiScaleWindowDeviceCheck.shell(test, "settings get secure accessibility_enabled");
         String fixturePackage = test.getContext().getPackageName();
@@ -331,13 +331,20 @@ final class UiContractDeviceCheck {
             key(test, settings, KeyEvent.KEYCODE_DPAD_UP);
             long start = SystemClock.elapsedRealtime();
             key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+            CompanionSettings remote = new CompanionSettings((CompanionApplication) settings.getApplication());
+            check("accepted".equals(remote.command("tests.adhan-short", "").getString("status")), "Start a paired preview during the TV's delay");
+            Activity paired = test.waitForMonitorWithTimeout(monitor, 5000);
+            check(paired != null, "The paired preview opens before the delayed TV test");
+            waitFocus(paired);
+            check("accepted".equals(remote.command("tests.cancel", "").getString("status")), "Phone Stop accepts the paired preview");
+            waitFocus(settings);
             test.getTargetContext().startActivity(new Intent(test.getContext(), UiContractAppFixture.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             waitForeground(test, fixtureComponent, "The fixture interrupts Settings before delivery");
             Activity preview = test.waitForMonitorWithTimeout(monitor, 36_000);
             check(preview != null && SystemClock.elapsedRealtime() - start >= 29_000
                     && preview.getIntent().getIntExtra("prayer", -1) == PrayerDay.ASR && !preview.getIntent().getBooleanExtra("full", false),
                     "Service delivers the silent selected-prayer preview after 30 seconds");
-            waitFocus(preview);
+            checkLocalPreview(test, remote, preview);
             test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
             waitForeground(test, fixtureComponent, "Back returns to the interrupted fixture app");
         } finally {
@@ -355,6 +362,13 @@ final class UiContractDeviceCheck {
             UiScaleWindowDeviceCheck.put(test, "accessibility_enabled", enabled);
             test.removeMonitor(monitor);
         }
+    }
+
+    private static void checkLocalPreview(Instrumentation test, CompanionSettings remote, Activity preview) throws Exception {
+        waitFocus(preview);
+        check(!"adhan".equals(remote.remote().getJSONObject("media").getString("kind")), "A TV-local preview is outside paired media controls");
+        check("accepted".equals(remote.command("tests.cancel", "").getString("status")), "Phone Stop while a TV preview is active");
+        onMain(test, () -> check(!preview.isFinishing() && preview.hasWindowFocus(), "Phone Stop leaves the TV preview open"));
     }
 
     private static void focusTestRow(Instrumentation test, SettingsActivity settings, String id) {
@@ -385,6 +399,7 @@ final class UiContractDeviceCheck {
 
     private static void checkPrayerTests(Instrumentation test, SettingsActivity settings, SharedPreferences prefs,
                                          Set<String> bound, Map<String, Set<String>> offered) throws Exception {
+        CompanionSettings remote = new CompanionSettings((CompanionApplication) settings.getApplication());
         int savedScale = Prefs.uiScale(settings), savedVolume = Prefs.adhanVolume(settings);
         check(prefs.edit().putInt(Prefs.ADHAN_VOLUME, 0).putInt("test_prayer", PrayerDay.FAJR).commit(), "Silent prayer test fixture");
         int parent = ((List<?>) field(settings, "rows")).size() - 1;
@@ -430,6 +445,7 @@ final class UiContractDeviceCheck {
                                 && preview.getIntent().getIntExtra("prayer", -1) == PrayerDay.DHUHR
                                 && preview.getIntent().getBooleanExtra("full", false) == row.contract.getId().equals("tests.adhan-full"),
                                 "Silent Adhan preview opens with the chosen prayer and duration in the Settings task");
+                            checkLocalPreview(test, remote, preview);
                             key(test, preview, KeyEvent.KEYCODE_BACK);
                             waitFocus(settings);
                             onMain(test, () -> check(row.tile.isFocused(), "Back from Adhan preview restores the originating row"));

@@ -39,8 +39,8 @@
      "ar": "يمكن للغة والساعة على تلفاز LG اتباع إعدادات التلفاز. وتعرض الساعة الوقت بنظام ١٢ ساعة إذا لم يوفّر التلفاز أو المتصفح صيغةً للوقت."},
     {"en": "On Android TV, turn off Scheduled alerts to pause reminders, spoken announcements and the Adhan. Turn it back on to resume with your saved settings.",
      "ar": "على تلفاز أندرويد، أوقف «التنبيهات المجدولة» لإيقاف التذكيرات والإعلانات الصوتية والأذان مؤقتًا، ثم أعد تشغيلها لاستئناف التنبيهات بإعداداتك المحفوظة."},
-    {"en": "On Android TV, choose a prayer to preview its reminder banner, card, spoken reminders or Adhan. You can also schedule a test for 30 seconds later and cancel it.",
-     "ar": "على تلفاز أندرويد، اختر صلاة لمعاينة لافتة التذكير أو بطاقته أو سماع التذكير الصوتي أو الأذان. ويمكنك جدولة اختبار بعد ٣٠ ثانية وإلغاؤه."}
+    {"en": "On Android TV, choose a prayer to preview its reminder banner, card, spoken reminders or Adhan. You can also schedule a test for 30 seconds later and cancel it. Stop on a paired phone ends only the Adhan preview started from the phone.",
+     "ar": "على تلفاز أندرويد، اختر صلاة لمعاينة لافتة التذكير أو بطاقته أو سماع التذكير الصوتي أو الأذان. ويمكنك جدولة اختبار بعد ٣٠ ثانية وإلغاؤه. يوقف زر الإيقاف في الهاتف المقترن معاينة الأذان التي بدأت من الهاتف فقط."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},

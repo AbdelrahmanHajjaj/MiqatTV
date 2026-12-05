@@ -1473,13 +1473,9 @@ public class SettingsActivity extends Screen {
         showStatus(started ? (before ? t.testSpoken() : t.testAnnouncement()) : t.testAudioUnavailable());
     }
 
-    void dismissTestCard() {
-        if (testCard != null) testCard.dismiss();
-    }
-
     @Override
     protected void onDestroy() {
-        dismissTestCard();
+        if (testCard != null) testCard.dismiss();
         super.onDestroy();
     }
 
