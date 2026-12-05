@@ -3,11 +3,17 @@
 
 ## Unreleased
 
+- On Android TV, Arabic Changelog and Credits paragraphs read from right to left.
 - Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
 - LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.
-- Check for a newer stable version from About on LG. Install updates through Miqat Phone.
+- LG adds eight Background choices, including the theme’s own artwork and Daylight, which follows the TV’s clock.
 - Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.
 - iPhone About adds Changelog and Credits pages.
+- Credits in About are grouped into sections such as Fonts and Libraries, each a list, on every Miqat app; changelog releases are headed in bold on Android.
+- Start or stop the selected station with the Radio switch in Android TV settings.
+- On LG webOS, open TV network settings from Miqat’s new Network section.
+- On Android phones, turn on Reduce motion in Appearance & display to limit animations in Miqat.
+- Check for a newer stable version from About on LG. Install updates through Miqat Phone.
 
 ## v0.7.21
 

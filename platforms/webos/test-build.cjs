@@ -33,8 +33,8 @@ assert.throws(() => validateUi(contract, mapBindings(binding => binding.id === '
 assert.throws(() => validateUi(contract, mapBindings(binding => binding.id === 'appearance.position' ?
   {...binding, values: binding.values.filter(value => value !== 'top')} : binding)),
   /Missing UI choice: appearance\.position=top/);
-assert.throws(() => validateUi(contract, [...screens, {name: 'undeclared', bindings: [{id: 'network.settings', kind: 'action'}]}]),
-  /Duplicate UI control: network\.settings/);
+assert.throws(() => validateUi(contract, [...screens, {name: 'undeclared', bindings: [{id: 'apps.uninstall', kind: 'action'}]}]),
+  /Duplicate UI control: apps\.uninstall/);
 function validateApp(source, language = 'ar') {
   assert.notEqual(source, appSource);
   const app = readUiBindings(appDir, source, language);
@@ -50,6 +50,11 @@ assert.throws(() => validateApp(appSource.replace('html = aboutMarkup();', "html
   /Missing UI control: about\./);
 assert.throws(() => validateApp(appSource.replace("row('device.about', 'about',", "row('device.about', 'unreachable-about',")),
   /Missing UI control: about\./);
+assert.throws(() => validateApp(appSource.replace("if (action === 'offsets')", "if (action === 'unreachable-offsets')")),
+  /Missing UI control: offsets\./);
+assert.throws(() => validateApp(appSource.replace('list.slice(start, start + 6).map(function (item)',
+  "list.slice(start, start + 6).filter(function (item) { return item.value !== 'MUSLIM_WORLD_LEAGUE'; }).map(function (item)")),
+  /Missing UI choice: prayer\.method=MUSLIM_WORLD_LEAGUE/);
 const appinfo = readJson('build/app/appinfo.json');
 assert.equal(appinfo.version, process.env.MIQAT_RELEASE_VERSION || version);
 assert.equal(readJson('build/service/package.json').version, appinfo.version);
@@ -86,10 +91,13 @@ assert.ok(fs.readdirSync(path.join(out,'service/vendor/forge')).every(name=>name
 const data = require('node:vm').runInNewContext(fs.readFileSync(path.join(out, 'app/data.js'), 'utf8') + ';MiqatData;');
 assert.equal(data.qrMark, 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '../../shared/design/assets/qr-mark.png')).toString('base64'), 'package the approved alpha mark unchanged');
 const root = path.resolve(__dirname, '../..');
+const design = require('../../shared/design/appearance.json');
+assert.deepEqual(Array.from(data.backgrounds), ['theme', ...design.proceduralBackgrounds.map(id => id === 'solid' ? 'plain' : id), ...design.patterns, ...design.scenes]);
+assert.equal(data.backgroundTile.path, require('../../shared/design/background-tile.json').path);
 assert.equal(JSON.stringify(data.prayerIcons), JSON.stringify(JSON.parse(fs.readFileSync(path.join(root,'shared/design/prayer-icons.json'),'utf8'))), 'LG ships exact canonical prayer icons');
 for (const theme of data.themes) {
   const preset = theme === 'mihrab' ? {background: data.defaultBackground} : JSON.parse(fs.readFileSync(path.join(root, 'shared/design/assets/themes', theme + '.json')));
-  if (data.scenes.includes(preset.background)) assert.equal(data.presetBackgrounds[theme], preset.background, 'scenic theme carries its canonical paired background');
+  assert.equal(data.presetBackgrounds[theme], preset.background === 'solid' ? 'plain' : preset.background, 'preset carries its canonical paired background: ' + theme);
   assert.equal(data.surfaces[theme].name, preset.surface || 'classic', 'theme keeps its canonical surface: ' + theme);
   const css = fs.readFileSync(path.join(out, 'app', theme === 'mihrab' ? 'style.css' : 'theme-' + theme + '.css'), 'utf8');
   assert.ok(!css.includes('{{'), 'all design tokens resolved');

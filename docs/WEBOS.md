@@ -67,8 +67,8 @@ The app is `tv.miqat.webos` and its service is `tv.miqat.webos.service`.
   with Left/Right and save immediately. Unavailable controls are listed in
   [UI gaps](UI-GAPS.md).
 - Choose a preset, or open **Customize** to preview a theme and background.
-  **Apply theme** saves it. A procedural background LG cannot draw becomes a
-  plain fill. [Themes](THEMES.md)
+  **Theme** in the Background carousel uses the preset's artwork. **Apply theme**
+  saves the selection. [Themes](THEMES.md)
 - **Mihrab opacity** runs from 50 to 100% in 5% steps and changes only the
   panel fill.
 

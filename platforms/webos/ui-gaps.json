@@ -55,11 +55,6 @@
     "reason": "The renderer is already static with no CSS animation/transition; no user toggle is implemented."
   },
   {
-    "id": "network.settings",
-    "state": "unimplemented",
-    "reason": "Device settings opens LG network settings too; no separate Network section shortcut."
-  },
-  {
     "id": "device.home",
     "state": "os-unsupported",
     "reason": "webOS does not expose supported system Home replacement for this app."
@@ -111,7 +106,7 @@
   },
   {
     "id": "apps.uninstall",
-    "state": "unimplemented",
-    "reason": "No native app-uninstall action is implemented in this shell."
+    "state": "os-unsupported",
+    "reason": "LG reserves app removal for its native app manager. The public Application Manager API supports launch and status."
   }
 ]
