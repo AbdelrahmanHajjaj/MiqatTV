@@ -17,6 +17,10 @@
      "ar": "تظهر «شكر وتقدير» في صفحة «عن ميقات» مقسّمة إلى أقسام مثل الخطوط والمكتبات، لكل قسم قائمة، في كل تطبيقات ميقات، وتظهر عناوين الإصدارات في «سجل التغييرات» بخط عريض على أندرويد."},
     {"en": "Start or stop the selected station with the Radio switch in Android TV settings.",
      "ar": "شغّل المحطة المختارة أو أوقفها بمفتاح «الإذاعة» في إعدادات تلفاز أندرويد."},
+    {"en": "On LG webOS, open TV network settings from Miqat’s new Network section.",
+     "ar": "على تلفاز LG، افتح إعدادات الشبكة في التلفاز من قسم «الشبكة» الجديد في ميقات."},
+    {"en": "On Android phones, turn on Reduce motion in Appearance & display to limit animations in Miqat.",
+     "ar": "على هواتف أندرويد، فعّل «تقليل الحركة» في «المظهر والعرض» للحد من تأثيرات الحركة في ميقات."},
     {"en": "LG Appearance adds ambient lighting and can rotate the Home theme and background every 15 or 30 minutes.",
      "ar": "تضيف إعدادات المظهر على تلفاز LG إضاءة محيطية وتتيح تغيير سمة الشاشة الرئيسية وخلفيتها تلقائيًا كل ١٥ أو ٣٠ دقيقة."}
   ],

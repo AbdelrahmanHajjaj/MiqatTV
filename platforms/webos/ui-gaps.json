@@ -50,11 +50,6 @@
     "reason": "The renderer is already static with no CSS animation/transition; no user toggle is implemented."
   },
   {
-    "id": "network.settings",
-    "state": "unimplemented",
-    "reason": "Device settings opens LG network settings too; no separate Network section shortcut."
-  },
-  {
     "id": "device.home",
     "state": "os-unsupported",
     "reason": "webOS does not expose supported system Home replacement for this app."
