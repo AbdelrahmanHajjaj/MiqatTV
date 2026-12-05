@@ -555,24 +555,33 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(apply.isEnabled, "Clock Back keeps the unapplied theme")
 
         let stepper = app.descendants(matching: .any).matching(identifier: "display.size").firstMatch
-        revealClockSize(stepper, in: app)
-        for _ in 0..<4 { tap(stepper.buttons.element(boundBy: 1)) }
+        let increase = stepper.buttons.element(boundBy: 1)
+        let decrease = stepper.buttons.element(boundBy: 0)
+        revealClockSize(increase, in: app, arabic: arabic)
+        for _ in 0..<4 { tap(increase) }
         XCTAssertGreaterThan(clockFaceHeight(in: app, arabic: arabic), originalHeight,
                              "Clock face grows with Interface size")
-        revealClockSize(stepper, in: app)
-        for _ in 0..<4 { tap(stepper.buttons.element(boundBy: 0)) }
+        revealClockSize(decrease, in: app, arabic: arabic)
+        for _ in 0..<4 { tap(decrease) }
     }
 
     @MainActor
-    private func revealClockSize(_ stepper: XCUIElement, in app: XCUIApplication,
+    private func revealClockSize(_ button: XCUIElement, in app: XCUIApplication, arabic: Bool,
                                  file: StaticString = #filePath, line: UInt = #line) {
-        reveal(app.buttons["display.open-clock"], in: app)
-        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
-        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
-        for _ in 0..<4 where !stepper.isHittable {
-            upper.press(forDuration: 0.05, thenDragTo: lower, withVelocity: .slow, thenHoldForDuration: 0.1)
+        func isVisible() -> Bool { button.exists && button.isHittable }
+        if isVisible() { return }
+        let x = arabic ? 0.055 : 0.945
+        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.43))
+        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.60))
+        if app.buttons["display.open-clock"].isHittable {
+            for _ in 0..<4 where !isVisible() {
+                upper.press(forDuration: 0.1, thenDragTo: lower, withVelocity: .slow, thenHoldForDuration: 0.15)
+            }
         }
-        XCTAssertTrue(stepper.isHittable, "Interface size is not reachable from Clock screen. \(app.debugDescription)",
+        for _ in 0..<12 where !isVisible() {
+            lower.press(forDuration: 0.1, thenDragTo: upper, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        XCTAssertTrue(isVisible(), "Interface size button is not reachable from Clock screen. \(app.debugDescription)",
                       file: file, line: line)
     }
 
