@@ -477,12 +477,24 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     private func checkAppearanceHome(in app: XCUIApplication, arabic: Bool) {
+        let apply = app.buttons["appearance.apply"]
+        let aurora = app.buttons["appearance.preset.aurora"]
+        reveal(aurora, in: app)
+        let candidate = aurora.isSelected ? app.buttons["appearance.preset.mihrab"] : aurora
+        tap(candidate)
+        reveal(apply, in: app)
+        XCTAssertTrue(apply.isEnabled, "The fixture leaves a draft unapplied")
         let home = app.buttons["appearance.home"]
         reveal(home, in: app)
         XCTAssertEqual(home.label, arabic ? "الرئيسية" : "Home")
         tap(home)
         XCTAssertTrue(app.navigationBars[arabic ? "الصلاة" : "Prayer"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"].isSelected)
+        let prayer = app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"]
+        XCTAssertTrue(prayer.isSelected)
+        tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
+        reveal(apply, in: app)
+        XCTAssertFalse(apply.isEnabled, "Home discarded the unapplied draft")
+        tap(prayer)
     }
 
     @MainActor
