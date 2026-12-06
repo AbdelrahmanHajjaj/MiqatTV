@@ -1033,6 +1033,9 @@ final class FirstUseTests: XCTestCase {
         let prayer = app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"]
         XCTAssertTrue(prayer.isSelected)
         tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
+        let appearance = app.navigationBars[arabic ? "المظهر والعرض" : "Appearance & display"]
+        XCTAssertTrue(appearance.waitForExistence(timeout: 10))
+        for _ in 0..<6 where !apply.isHittable { app.swipeDown() }
         reveal(apply, in: app)
         XCTAssertFalse(apply.isEnabled, "Home discarded the unapplied draft")
         tap(prayer)
