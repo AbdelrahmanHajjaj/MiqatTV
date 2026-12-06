@@ -297,7 +297,7 @@ public final class PhonePlayback extends Service {
         boolean ar = PhoneAlarms.arabic(this);
         return settings.prayerName(prayerIndex, prayerTime, ar)
                 + " \u00b7 "
-                + PhoneTime.at(settings, prayerTime, ar);
+                + PhoneTime.at(this, settings, prayerTime, ar);
     }
 
     private Notification notification(PhoneStore settings) throws Exception {
