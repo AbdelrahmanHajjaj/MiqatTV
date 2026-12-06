@@ -166,6 +166,10 @@ final class PhoneUi {
             Bundle place = new Bundle();
             place.putString("page", a.page);
             place.putString("section", a.section);
+            if (section.equals("clock")) {
+                place.putInt("clockScroll", a.scroll.getScrollY());
+                place.putBoolean("clockFocus", a.getCurrentFocus() == a.body.findViewWithTag("phone.display.open-clock"));
+            }
             history.add(place);
         }
         if (!section.equals("calculation")) locationUi.cancelLocation();
@@ -180,10 +184,12 @@ final class PhoneUi {
         pending = "";
         if (history.isEmpty()) return false;
         Bundle place = history.remove(history.size() - 1);
+        boolean fromClock = a.section.equals("clock");
         locationUi.cancelLocation();
         a.page = place.getString("page", "prayers");
         a.section = place.getString("section", "");
-        a.render();
+        if (fromClock) a.render(place.getInt("clockScroll"), place.getBoolean("clockFocus"));
+        else a.render();
         return true;
     }
 
@@ -275,6 +281,10 @@ final class PhoneUi {
         if (a.section.equals("adhan-prayers"))
             a.body.addView(a.views.text(a.t("phone_full_adhan_help"), 14, a.muted));
         if (a.section.equals("calculation")) locationUi.locationEditor();
+        if (a.section.equals("clock")) {
+            home.renderClock(System.currentTimeMillis());
+            return;
+        }
         if (a.section.equals("appearance")) appearance.editor(a.body, false);
         org.json.JSONArray rows = data.source.getJSONObject("contract").getJSONObject("settingsRows").optJSONArray(a.section);
         if (rows != null)
@@ -533,6 +543,7 @@ final class PhoneUi {
     }
 
     String sectionTitle() {
+        if (a.section.equals("clock")) return a.t("clockScreen");
         if (a.section.equals("tests")) return a.t(data.actionLabel("tests.open"));
         if (a.section.equals(PhoneOnlinePrayerUi.SECTION)) return onlinePrayer.title();
         if (a.section.equals("health")) return a.t("phone_device_health");

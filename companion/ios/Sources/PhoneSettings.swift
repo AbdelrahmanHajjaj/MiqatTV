@@ -285,6 +285,11 @@ struct PhoneAppearanceEditor: View {
                     HomeLayoutSettings(preferences: $preferences)
                 }
                 DisplaySettings(preferences: $preferences)
+                if finish == nil {
+                    PhoneUi.bindDisplayOpenClock().link(preferences, systemImage: "clock") {
+                        PhoneClockScreen(preferences: preferences, schedule: schedule)
+                    }
+                }
                 if let openHome {
                     PhoneUi.bindAppearanceHome().button(preferences) {
                         importTask?.cancel()
@@ -477,6 +482,47 @@ struct PhoneAppearanceEditor: View {
             .scrollIndicators(.hidden)
             .onAppear { reader.scrollTo(anchor, anchor: .center) }
         }.accessibilityElement(children: .contain))
+    }
+}
+
+private struct PhoneClockScreen: View {
+    let preferences: PhonePreferences
+    let schedule: PrayerSchedule
+    @ScaledMetric(relativeTo: .largeTitle) private var faceSize: CGFloat = 64
+
+    var body: some View {
+        let ink = PhoneAppearance.color("plaster-100", preferences: preferences)
+        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+            ScrollView {
+                VStack(spacing: 20) {
+                    Text(preferences.time(timeline.date))
+                        .font(.system(size: faceSize, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .accessibilityIdentifier("phone.clock.time")
+                    Text(preferences.hijriDate(timeline.date))
+                        .accessibilityIdentifier("phone.clock.hijri")
+                    if let next = schedule.current(at: timeline.date, prefs: preferences).selection(at: timeline.date).next {
+                        let date = Date(timeIntervalSince1970: next.nextTime / 1000)
+                        let calendar = PrayerSchedule.civilCalendar(preferences)
+                        let tomorrow = calendar.startOfDay(for: date) > calendar.startOfDay(for: timeline.date)
+                        Text(preferences.text("phone_next") + (tomorrow ? " · " + preferences.text("phone_tomorrow") : ""))
+                            .font(.subheadline)
+                        Text(preferences.prayerNames()[Int(next.next)] + " · " + preferences.time(date)).font(.title2)
+                    } else {
+                        Text(preferences.text("phone_unavailable"))
+                            .foregroundStyle(PhoneAppearance.secondaryArtworkText(preferences))
+                    }
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(24)
+            }
+        }
+        .foregroundStyle(ink)
+        .background {
+            PhoneBackdrop(preferences: preferences, scene: preferences.background, shade: 0.76).ignoresSafeArea()
+        }
+        .navigationTitle(preferences.text("clockScreen"))
     }
 }
 

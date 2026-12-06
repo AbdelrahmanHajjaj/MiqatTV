@@ -127,6 +127,9 @@ final class FirstUseTests: XCTestCase {
         checkAppearanceRotation(in: app, arabic: true)
         checkHomeLayout(in: app, arabic: true)
         tap(app.navigationBars["المظهر والعرض"].buttons.firstMatch)
+        tap(app.buttons["المظهر والعرض"])
+        checkClockScreen(in: app, arabic: true)
+        tap(app.navigationBars["المظهر والعرض"].buttons.firstMatch)
         checkDeviceHealth(in: app, arabic: true, located: false, alerts: false, permission: "لم يُطلب الإذن")
         tap(app.buttons["تنبيهات الصلاة"])
         let alerts = scheduledAlerts(in: app, arabic: true)
@@ -180,6 +183,9 @@ final class FirstUseTests: XCTestCase {
         checkPrayerComparison(in: app, arabic: true)
         tap(app.navigationBars["الموقع"].buttons.firstMatch)
         checkRadioControls(app, arabic: true)
+        tap(app.navigationBars.buttons["تم"])
+        tap(settings)
+        checkUnavailableClock(in: app, arabic: true)
     }
 
     @MainActor
@@ -340,6 +346,9 @@ final class FirstUseTests: XCTestCase {
         checkHomeLayout(in: app, arabic: false)
         tap(appearance.buttons.firstMatch)
         tap(app.buttons["Appearance & display"])
+        checkClockScreen(in: app, arabic: false)
+        tap(appearance.buttons.firstMatch)
+        tap(app.buttons["Appearance & display"])
         checkCustomTheme(in: app, arabic: false)
         tap(appearance.buttons.firstMatch)
         checkSystemClock(in: app)
@@ -411,6 +420,9 @@ final class FirstUseTests: XCTestCase {
         demo.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertEqual(demo.value as? String, "0")
         XCTAssertFalse(android.exists)
+        tap(settings)
+        tap(app.navigationBars["Fasting reminders"].buttons.firstMatch)
+        checkUnavailableClock(in: app, arabic: false)
     }
 
     @MainActor
@@ -1093,11 +1105,23 @@ final class FirstUseTests: XCTestCase {
         }
         XCTAssertTrue(daylight.label.contains(arabic ? "ضوء النهار" : "Daylight"))
         tap(daylight)
+        XCTAssertTrue(daylight.isSelected, "Daylight is staged")
         let apply = app.buttons["appearance.apply"]
-        reveal(apply, in: app)
+        let x = arabic ? 0.055 : 0.945
+        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.70))
+        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.50))
+        let visibleBottom = app.frame.minY + app.frame.height * 0.78
+        for _ in 0..<6 {
+            if apply.exists && apply.isHittable && apply.frame.maxY < visibleBottom { break }
+            lower.press(forDuration: 0.1, thenDragTo: upper, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        XCTAssertTrue(apply.isHittable && apply.frame.maxY < visibleBottom,
+                      "Apply is visible inside the setup form.\n\(app.debugDescription)")
         XCTAssertTrue(apply.isEnabled)
         tap(apply)
-        XCTAssertFalse(apply.isEnabled)
+        let applied = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == false"), object: apply)
+        XCTAssertEqual(XCTWaiter.wait(for: [applied], timeout: 5), .completed,
+                       "Applying Daylight clears the draft.\n\(app.debugDescription)")
     }
 
     @MainActor
@@ -1112,6 +1136,159 @@ final class FirstUseTests: XCTestCase {
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), file: file, line: line)
         element.tap()
+    }
+
+    @MainActor
+    private func checkClockScreen(in app: XCUIApplication, arabic: Bool) {
+        let customize = app.descendants(matching: .any)["appearance.customize"].firstMatch
+        let apply = app.buttons["appearance.apply"]
+        let rail = app.descendants(matching: .any)["appearance.theme"].firstMatch
+        reveal(customize, in: app)
+        tap(customize)
+        reveal(rail, in: app)
+        let themes = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "appearance.theme."))
+        guard let selectedTheme = themes.allElementsBoundByIndex.first(where: \.isSelected) else {
+            XCTFail("Customize shows the currently selected theme")
+            return
+        }
+        let mihrab = "appearance.theme.mihrab"
+        let chooseAurora = selectedTheme.identifier == mihrab
+        let candidate = app.buttons[chooseAurora ? "appearance.theme.aurora" : mihrab]
+        let swipeRight = arabic ? chooseAurora : !chooseAurora
+        func revealCandidate() {
+            for _ in 0..<12 where !candidate.isHittable {
+                if swipeRight { rail.swipeRight() } else { rail.swipeLeft() }
+            }
+            XCTAssertTrue(candidate.isHittable, "Customize offers another built-in theme")
+        }
+        revealCandidate()
+        XCTAssertFalse(candidate.isSelected)
+        tap(candidate)
+        XCTAssertTrue(candidate.isSelected, "Customize selected the new theme")
+        reveal(apply, in: app)
+        XCTAssertTrue(apply.isEnabled, "The fixture leaves the selected theme unapplied")
+        let originalHeight = clockFaceHeight(in: app, arabic: arabic)
+
+        reveal(rail, in: app, scroll: { app.swipeDown() })
+        revealCandidate()
+        XCTAssertTrue(candidate.isSelected, "Clock Back keeps the selected theme")
+        reveal(apply, in: app)
+        XCTAssertTrue(apply.isEnabled, "Clock Back keeps the unapplied theme")
+
+        let increase = app.buttons["display.size-Increment"]
+        let decrease = app.buttons["display.size-Decrement"]
+        for _ in 0..<4 { tapClockSize(increase, in: app, arabic: arabic) }
+        XCTAssertGreaterThan(clockFaceHeight(in: app, arabic: arabic), originalHeight,
+                             "Clock face grows with Interface size")
+        for _ in 0..<4 { tapClockSize(decrease, in: app, arabic: arabic) }
+        XCTAssertEqual(clockFaceHeight(in: app, arabic: arabic), originalHeight, accuracy: 1,
+                       "Restoring Interface size restores the Clock face height")
+        reveal(apply, in: app, scroll: { app.swipeDown() })
+        XCTAssertTrue(apply.isEnabled, "Changing Interface size keeps the unapplied theme")
+    }
+
+    @MainActor
+    private func tapClockSize(_ button: XCUIElement, in app: XCUIApplication, arabic: Bool,
+                              file: StaticString = #filePath, line: UInt = #line) {
+        func isVisible() -> Bool { button.exists && button.isHittable }
+        let x = arabic ? 0.055 : 0.945
+        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.43))
+        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.70))
+        let clock = app.buttons["display.open-clock"]
+        for _ in 0..<12 {
+            if isVisible() || clock.isHittable { break }
+            lower.press(forDuration: 0.1, thenDragTo: upper, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        for _ in 0..<4 {
+            if isVisible() { break }
+            upper.press(forDuration: 0.1, thenDragTo: lower, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        guard isVisible() else {
+            XCTFail("Interface size button is not reachable from the appearance editor. \(app.debugDescription)",
+                    file: file, line: line)
+            return
+        }
+        guard button.isEnabled else {
+            XCTFail("Interface size must allow the next step", file: file, line: line)
+            return
+        }
+        button.tap()
+    }
+
+    @MainActor
+    private func checkUnavailableClock(in app: XCUIApplication, arabic: Bool) {
+        tap(app.buttons[arabic ? "الموقع والحساب" : "Location & calculation"])
+        let coordinateTitle = arabic ? "إحداثيات مخصّصة" : "Custom coordinates"
+        let custom = app.buttons[coordinateTitle]
+        let editor = app.navigationBars[coordinateTitle]
+        let latitude = app.textFields[arabic ? "خط العرض" : "Latitude"]
+        let longitude = app.textFields[arabic ? "خط الطول" : "Longitude"]
+        func waitForEditorToDismiss() {
+            let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: editor)
+            XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 10), .completed)
+        }
+
+        tap(custom)
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        for (field, value) in [(latitude, arabic ? "٩٠" : "90"), (longitude, arabic ? "٠" : "0")] {
+            if arabic {
+                for x in [0.94, 0.06] {
+                    let current = field.value as? String ?? ""
+                    if current.isEmpty || current == field.placeholderValue { break }
+                    replace(field, with: "", at: CGVector(dx: x, dy: 0.62))
+                }
+                let current = field.value as? String ?? ""
+                XCTAssertTrue(current.isEmpty || current == field.placeholderValue,
+                              "Clear the previous coordinate before typing \(value)")
+                field.typeText(value)
+            } else {
+                replace(field, with: value)
+            }
+            XCTAssertEqual(field.value as? String, value)
+        }
+        let apply = editor.buttons[arabic ? "تطبيق" : "Apply"]
+        XCTAssertTrue(apply.isEnabled && apply.isHittable, "Polar coordinates can be applied")
+        tap(apply)
+        waitForEditorToDismiss()
+
+        tap(custom)
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        XCTAssertEqual(latitude.value as? String, "90.0")
+        XCTAssertEqual(longitude.value as? String, "0.0")
+        tap(editor.buttons[arabic ? "إلغاء" : "Cancel"])
+        waitForEditorToDismiss()
+
+        let confirm = app.buttons["miqat.location.confirm"]
+        reveal(confirm, in: app)
+        XCTAssertTrue(confirm.isEnabled, "The changed location requires confirmation")
+        tap(confirm)
+        XCTAssertFalse(confirm.isEnabled, "The saved polar location is confirmed")
+        let back = app.navigationBars[arabic ? "الموقع" : "Location"].buttons[arabic ? "الإعدادات" : "Settings"]
+        XCTAssertTrue(back.isHittable, "Location Back is visible after the coordinate editor closes")
+        tap(back)
+        tap(app.buttons[arabic ? "المظهر والعرض" : "Appearance & display"])
+        _ = clockFaceHeight(in: app, arabic: arabic, unavailable: true)
+    }
+
+    @MainActor
+    private func clockFaceHeight(in app: XCUIApplication, arabic: Bool, unavailable: Bool = false) -> CGFloat {
+        let clock = app.buttons["display.open-clock"]
+        reveal(clock, in: app)
+        let title = arabic ? "شاشة الساعة" : "Clock screen"
+        XCTAssertEqual(clock.label, title)
+        tap(clock)
+        let face = app.staticTexts["phone.clock.time"]
+        XCTAssertTrue(face.waitForExistence(timeout: 10))
+        XCTAssertTrue(face.label.contains(":"))
+        let height = face.frame.height
+        XCTAssertFalse(app.staticTexts["phone.clock.hijri"].label.isEmpty)
+        let next = arabic ? "الصلاة القادمة" : "Next prayer"
+        let missing = arabic ? "مواقيت الصلاة غير متاحة لهذا الموقع والتاريخ."
+            : "Prayer times unavailable for this location and date."
+        let prayer = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", next)).firstMatch
+        reveal(unavailable ? app.staticTexts[missing] : prayer, in: app)
+        tap(app.navigationBars[title].buttons.firstMatch)
+        return height
     }
 
     @MainActor
@@ -1206,8 +1383,10 @@ final class FirstUseTests: XCTestCase {
         let prayer = app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"]
         XCTAssertTrue(prayer.isSelected)
         tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
+        let appearance = app.navigationBars[arabic ? "المظهر والعرض" : "Appearance & display"]
+        XCTAssertTrue(appearance.waitForExistence(timeout: 10))
         for _ in 0..<6 where !apply.isHittable { app.swipeDown() }
-        XCTAssertTrue(apply.isHittable)
+        reveal(apply, in: app)
         XCTAssertFalse(apply.isEnabled, "Home discarded the unapplied draft")
         tap(prayer)
     }

@@ -50,7 +50,6 @@ must account for every other ID; this report alone does not prove implementation
 | `display.bar-position` | os-unsupported | The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts. |
 | `display.bar-timeout` | os-unsupported | The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts. |
 | `display.open-bar` | os-unsupported | The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts. |
-| `display.open-clock` | unimplemented | The standalone phone prayer page shows the time. It does not host a TV clock or screensaver. |
 | `device.screensaver` | os-unsupported | The action selects the television screensaver. |
 | `network.settings` | os-unsupported | The action opens native network settings on the television. |
 | `device.settings` | os-unsupported | The action opens native system settings on the television. |

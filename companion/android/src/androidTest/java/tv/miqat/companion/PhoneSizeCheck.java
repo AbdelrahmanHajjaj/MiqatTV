@@ -17,6 +17,7 @@ final class PhoneSizeCheck {
         String language = c.getSharedPreferences("companion", 0).getString("language", "system");
         MainActivity[] active = {null};
         float systemScale = c.getResources().getConfiguration().fontScale;
+        float[] smallClockFace = {0};
         try {
             for (String lang : new String[] {"en", "ar"})
                 for (int size = 80; size <= 150; size += 10) {
@@ -240,8 +241,34 @@ final class PhoneSizeCheck {
                         PhoneUiCheck.capture(test, a, lang + "-phone-weekdays-" + size, capture);
                     }
                     PhoneUiCheck.on(test, () -> a.tab("prayers"));
-                    if (size == 80 || size == 150)
+                    if (size == 80 || size == 150) {
                         PhoneUiCheck.capture(test, a, lang + "-phone-size-" + size, capture);
+                        PhoneUiCheck.on(test, () -> {
+                            a.getWindow().getDecorView().findViewWithTag("nav.phone-settings").performClick();
+                            a.body.findViewWithTag("phone.section.appearance").performClick();
+                            a.body.findViewWithTag("phone.appearance.advanced").performClick();
+                        });
+                        View[] clock = new View[1];
+                        PhoneUiCheck.on(test, () -> clock[0] = a.body.findViewWithTag("phone.display.open-clock"));
+                        PhoneRuntimeCheck.await(test, () -> clock[0].getHeight() > 0, 5000, "Open Clock row has no layout");
+                        int[] scrollY = new int[1];
+                        PhoneUiCheck.on(test, () -> {
+                            PhoneUiCheck.check(clock[0].requestFocusFromTouch(), "Open Clock accepts focus");
+                            clock[0].requestRectangleOnScreen(new Rect(0, 0, clock[0].getWidth(), clock[0].getHeight()), true);
+                            scrollY[0] = a.scroll.getScrollY();
+                            if (expected == 150) PhoneUiCheck.check(scrollY[0] > 0, "Scrolled to Open Clock at 150%");
+                            clock[0].performClick();
+                            TextView face = a.body.findViewWithTag("phone.clock.time");
+                            if (expected == 80) smallClockFace[0] = face.getTextSize();
+                            else PhoneUiCheck.check(face.getTextSize() > smallClockFace[0],
+                                    "Clock face grows with Interface size");
+                        });
+                        PhoneUiCheck.capture(test, a, lang + "-phone-emulator-open-clock-" + size, capture);
+                        PhoneUiCheck.on(test, () -> a.getWindow().getDecorView().findViewWithTag("navigation.back").performClick());
+                        PhoneRuntimeCheck.await(test, () -> a.scroll.getScrollY() == scrollY[0]
+                                        && a.body.findViewWithTag("phone.display.open-clock").hasFocus(),
+                                5000, "Clock Back restores the focused Appearance row and scroll position");
+                    }
                     PhoneUiCheck.on(test, a::finish);
                     LiveUiCheck.untilUi(test, a::isDestroyed);
                     active[0] = null;

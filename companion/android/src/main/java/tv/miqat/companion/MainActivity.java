@@ -464,6 +464,10 @@ public final class MainActivity extends Activity {
     }
 
     void render() {
+        render(-1, false);
+    }
+
+    void render(int restoredScroll, boolean restoreClockFocus) {
         if (phoneUi != null) phoneUi.palette();
         String location =
                 page.equals("onboarding")
@@ -471,12 +475,15 @@ public final class MainActivity extends Activity {
                         : page.equals("tv-setup") ? tvSetup.locationKey() : page + ":" + section;
         String previousLocation = renderedLocation;
         int previousY =
-                scroll != null && location.equals(renderedLocation) ? scroll.getScrollY() : 0;
+                restoredScroll >= 0 ? restoredScroll
+                        : scroll != null && location.equals(renderedLocation) ? scroll.getScrollY() : 0;
         renderedLocation = location;
         LinearLayout shell = views.column();
         shell.setBackgroundColor(ground);
         boolean stylePage = page.equals("phone-settings") && section.equals("appearance");
-        if (!stylePage && !(page.equals("onboarding") && onboarding.style())) phoneUi.appearance.leaveEditor();
+        boolean clockPage = page.equals("phone-settings") && section.equals("clock");
+        if (!stylePage && !clockPage && !(page.equals("onboarding") && onboarding.style()))
+            phoneUi.appearance.leaveEditor();
         boolean homeBackground = page.equals("prayers") && phoneUi.settings != null;
         if (page.equals("onboarding")) onboarding.background(shell);
         else if (stylePage) phoneUi.appearance.background(shell, phoneUi.settings);
@@ -528,6 +535,7 @@ public final class MainActivity extends Activity {
         current.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
             @Override public boolean onPreDraw() {
                 current.getViewTreeObserver().removeOnPreDrawListener(this);
+                if (restoreClockFocus) current.findViewWithTag("phone.display.open-clock").requestFocus();
                 // Restore after measurement, before any replacement frame can appear at the top.
                 current.scrollTo(0, previousY);
                 return true;

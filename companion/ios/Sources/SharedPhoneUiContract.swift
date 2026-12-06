@@ -37,7 +37,7 @@ protocol SharedPhoneUiContract {
     static func bindDisplayBarPosition() -> HiddenPhoneUiBinding<PhoneChoiceBinding>
     static func bindDisplayBarTimeout() -> HiddenPhoneUiBinding<PhoneChoiceBinding>
     static func bindDisplayOpenBar() -> HiddenPhoneUiBinding<PhoneActionBinding>
-    static func bindDisplayOpenClock() -> HiddenPhoneUiBinding<PhoneActionBinding>
+    static func bindDisplayOpenClock() -> PhoneActionBinding
     static func bindAppearanceCountdown() -> PhoneChoiceBinding
     static func bindAppearancePosition() -> PhoneChoiceBinding
     static func bindAppearancePrayers() -> PhoneChoiceBinding
@@ -144,10 +144,6 @@ extension SharedPhoneUiContract {
     static func bindDisplayOpenBar() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "display.open-bar", state: "os-unsupported",
                              reason: "The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts.")
-    }
-    static func bindDisplayOpenClock() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "display.open-clock", state: "unimplemented",
-                             reason: "The standalone phone prayer page shows the time. It does not host a TV clock or screensaver.")
     }
     static func bindAppearanceFavourites() -> HiddenPhoneUiBinding<PhoneChoiceBinding> {
         HiddenPhoneUiBinding(id: "appearance.favourites", state: "os-unsupported",
@@ -317,6 +313,7 @@ enum SharedPhoneUiDefinition {
     static let displayClock = PhoneUiDefinition(id: "display.clock", label: "clockRow",
         choices: ["system", "12", "24"])
     static let displaySize = PhoneUiDefinition(id: "display.size", label: "uiSize")
+    static let displayOpenClock = PhoneUiDefinition(id: "display.open-clock", label: "clockScreen")
     static let appearanceCountdown = PhoneUiDefinition(id: "appearance.countdown", label: "homeCountdown",
         choices: ["mihrab", "compact", "hidden"])
     static let appearancePosition = PhoneUiDefinition(id: "appearance.position", label: "homePosition",

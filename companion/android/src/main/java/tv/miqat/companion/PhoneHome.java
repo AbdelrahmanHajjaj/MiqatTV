@@ -24,7 +24,7 @@ final class PhoneHome {
         this.ui = ui;
     }
 
-    private TextView countdown, status;
+    private TextView countdown, status, clockTime;
     private PlaybackWave playback;
     private long nextTime, nextRowRefreshAt, lastTick;
     private int renderedDay;
@@ -76,16 +76,19 @@ final class PhoneHome {
                 public void run() {
                     if (!a.phoneForeground) return;
                     long now = System.currentTimeMillis();
-                    if (a.page.equals("prayers") && ui.settings != null) {
+                    boolean prayerHome = a.page.equals("prayers");
+                    if ((prayerHome || clockTime != null) && ui.settings != null) {
                         if (renderedDay != civilDay(now)
                                 || !renderedZone.equals(ui.settings.zone().getID())
                                 || lastTick != 0 && (now < lastTick || now - lastTick > 5000)
-                                || AppearanceRotation.INSTANCE.due(now, rotationDeadline, ui.settings.number("appearance.cycle"))) {
+                                || prayerHome && AppearanceRotation.INSTANCE.due(
+                                        now, rotationDeadline, ui.settings.number("appearance.cycle"))) {
                             lastTick = now;
                             a.render();
                             return;
                         }
                         lastTick = now;
+                        if (clockTime != null) clockTime.setText(ui.time(now));
                         if (prayerTransitionDue(now)) {
                             a.render();
                             return;
@@ -114,11 +117,12 @@ final class PhoneHome {
 
     void start() {
         clock.removeCallbacksAndMessages(null);
-        if (a.page.equals("prayers")) clock.post(tick);
+        if (a.page.equals("prayers") || (a.page.equals("phone-settings") && a.section.equals("clock"))) clock.post(tick);
         else {
             countdown = null;
             status = null;
             playback = null;
+            clockTime = null;
             nextTime = 0;
             nextRowRefreshAt = 0;
         }
@@ -133,6 +137,7 @@ final class PhoneHome {
     }
 
     void render(long now) throws Exception {
+        clockTime = null;
         countdown = null;
         status = null;
         playback = null;
@@ -174,6 +179,28 @@ final class PhoneHome {
         renderTimes(layout.prayerRows(selection));
         if (layout.getShowsCountdown() && layout.getAfterPrayers()) renderCountdown(layout, now);
         destinations();
+    }
+
+    void renderClock(long now) throws Exception {
+        countdown = null;
+        status = null;
+        playback = null;
+        nextTime = 0;
+        nextRowRefreshAt = 0;
+        renderedDay = civilDay(now);
+        renderedZone = ui.settings.zone().getID();
+        lastTick = now;
+        LinearLayout face = ui.appearance.hero(a.body, ui.settings);
+        clockTime = a.views.text(ui.time(now), 64, a.ink);
+        clockTime.setTag("phone.clock.time");
+        clockTime.setTypeface(a.heading);
+        clockTime.setGravity(Gravity.CENTER);
+        face.addView(clockTime, new LinearLayout.LayoutParams(-1, -2));
+        TextView date = a.views.text(ui.digits(PhoneTime.hijri(ui.settings, now, a.ar)), 18, a.muted);
+        date.setTag("phone.clock.hijri");
+        date.setGravity(Gravity.CENTER);
+        face.addView(date, new LinearLayout.LayoutParams(-1, -2));
+        nextPrayer(face, now, true);
     }
 
     private void renderCountdown(PhoneHomeLayout layout, long now) throws Exception {

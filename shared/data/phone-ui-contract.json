@@ -65,7 +65,7 @@
     {"id":"display.bar-position","state":"os-unsupported","reason":"The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts."},
     {"id":"display.bar-timeout","state":"os-unsupported","reason":"The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts."},
     {"id":"display.open-bar","state":"os-unsupported","reason":"The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts."},
-    {"id":"display.open-clock","state":"unimplemented","reason":"The standalone phone prayer page shows the time. It does not host a TV clock or screensaver."},
+    {"id":"display.open-clock","section":"appearance"},
     {"id":"device.screensaver","state":"os-unsupported","reason":"The action selects the television screensaver."},
     {"id":"network.settings","state":"os-unsupported","reason":"The action opens native network settings on the television."},
     {"id":"device.settings","state":"os-unsupported","reason":"The action opens native system settings on the television."},

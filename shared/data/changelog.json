@@ -86,7 +86,9 @@
     {"en": "Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable. Android Radio artwork follows the saved theme and background.",
      "ar": "أنشئ سمة مخصصة أو استوردها على هاتف أندرويد أو آيفون، ثم عاينها وطبّقها في إعدادات المظهر. يتكيّف تظليل الخلفية ليبقى النص واضحًا. يتبع غلاف إذاعة القرآن على أندرويد السمة والخلفية المحفوظتين."},
     {"en": "On LG TVs, choose Custom in Appearance to edit palette colours with the remote. Apply theme saves the colours and background while keeping text readable.",
-     "ar": "على تلفاز LG، اختر «مخصص» في إعدادات المظهر لتعديل الألوان بجهاز التحكم. يحفظ «تطبيق السمة» الألوان والخلفية مع إبقاء النص واضحًا."}
+     "ar": "على تلفاز LG، اختر «مخصص» في إعدادات المظهر لتعديل الألوان بجهاز التحكم. يحفظ «تطبيق السمة» الألوان والخلفية مع إبقاء النص واضحًا."},
+    {"en": "Android phone and iPhone add a Clock screen with the local time, Hijri date and next prayer.",
+     "ar": "تضيف هواتف أندرويد والآيفون شاشة ساعة تعرض الوقت المحلي والتاريخ الهجري والصلاة التالية."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},

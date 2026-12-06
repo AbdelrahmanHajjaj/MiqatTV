@@ -138,6 +138,7 @@ final class PhoneUiCheck {
                     a.phoneUi.open("permissions");check(a.body.findViewWithTag("phone.power-settings")!=null,"Background delivery repair help missing");
                     a.tab("phone-settings");
                 });
+                clockWithExpiredHomeRotation(test, a);
                 reducedMotion(test, a);
                 String priorQuiet=PhoneStore.read(context).value("quiet.start");
                 on(test,()->{a.phoneUi.open("legacy-quiet");a.body.findViewWithTag("phone.quiet.start.edit").performClick();check(a.phoneUi.choiceDialog instanceof android.app.TimePickerDialog,"Quiet hours need a clock editor");((android.app.TimePickerDialog)a.phoneUi.choiceDialog).updateTime(21,30);a.phoneUi.choiceDialog.getButton(-2).performClick();});
@@ -659,6 +660,7 @@ final class PhoneUiCheck {
         }
         a.body.findViewWithTag("phone.appearance.cycle.choices.0").performClick();
         a.body.findViewWithTag("phone.appearance.lighting.minus").performClick();
+        clockScreen(a);
         String savedPreset = a.phoneUi.settings.value("appearance.preset");
         String draftPreset = savedPreset.equals("aurora") ? "mihrab" : "aurora";
         a.body.findViewWithTag("phone.appearance.preset.option."+draftPreset).performClick();
@@ -688,6 +690,70 @@ final class PhoneUiCheck {
         }
         a.phoneUi.open("permissions");
         check(a.body.findViewWithTag("phone.reminders.enabled.edit")!=null,"Existing global opt-out lost its settings control");
+    }
+
+    private static void clockScreen(MainActivity a) {
+        String theme = a.phoneUi.settings.value("appearance.theme");
+        String draft = theme.equals("aurora") ? "ember" : "aurora";
+        a.body.findViewWithTag("phone.appearance.advanced").performClick();
+        a.body.findViewWithTag("phone.appearance.theme.option." + draft).performClick();
+        a.body.findViewWithTag("phone.display.open-clock").performClick();
+        TextView clockTime = a.body.findViewWithTag("phone.clock.time");
+        TextView hijri = a.body.findViewWithTag("phone.clock.hijri");
+        TextView next = a.body.findViewWithTag("phone.next.name");
+        check(a.section.equals("clock") && a.phoneUi.sectionTitle().equals(a.t("clockScreen"))
+                        && clockTime != null && clockTime.getText().toString().contains(":")
+                        && hijri != null && hijri.length() > 0
+                        && next != null && next.length() > 0 && !a.t("phone_unavailable").contentEquals(next.getText()),
+                "Clock shows the local time, Hijri date and next prayer in the current language");
+        a.getWindow().getDecorView().findViewWithTag("navigation.back").performClick();
+        check(a.section.equals("appearance") && a.body.findViewWithTag("phone.appearance.apply").isEnabled()
+                        && a.body.findViewWithTag("phone.appearance.theme.option." + draft).isSelected()
+                        && a.phoneUi.settings.value("appearance.theme").equals(theme),
+                "Clock Back restores Customize and its unapplied theme");
+    }
+
+    private static void clockWithExpiredHomeRotation(Instrumentation test, MainActivity a) throws Exception {
+        PhoneStore original = PhoneStore.read(a);
+        TextView[] clockTime = {null};
+        try {
+            on(test, () -> {
+                a.phoneUi.open("appearance");
+                check(a.phoneUi.save(Map.of("prayer.location", "custom", "prayer.latitude", "90",
+                        "prayer.longitude", "0", "appearance.cycle", "15"), false),
+                        "Configure a polar location and Home rotation for Clock");
+                PhoneStore saved = a.phoneUi.settings;
+                long now = System.currentTimeMillis();
+                try {
+                    a.phoneUi.home.displayedAppearance(saved.changed(Map.of("appearance.cycle", "0")), now);
+                    a.phoneUi.home.displayedAppearance(saved, now - 16 * 60_000L);
+                } catch (Exception invalid) {
+                    throw new AssertionError("Could not seed an expired Home rotation", invalid);
+                }
+            });
+            test.runOnMainSync(() -> {
+                a.body.findViewWithTag("phone.display.open-clock").performClick();
+                clockTime[0] = a.body.findViewWithTag("phone.clock.time");
+                if (clockTime[0] != null) clockTime[0].setText(null);
+            });
+            on(test, () -> {
+                try {
+                    TextView unavailable = a.body.findViewWithTag("phone.next.name");
+                    check(unavailable != null && a.t("phone_unavailable").contentEquals(unavailable.getText()),
+                            "Clock explains missing prayer times in the current language");
+                    check(clockTime[0] != null && clockTime[0] == a.body.findViewWithTag("phone.clock.time")
+                                    && clockTime[0].isAttachedToWindow() && clockTime[0].length() > 0,
+                            "The Clock tick updates the same attached view when Home rotation is due");
+                } finally {
+                    check(a.phoneUi.back() && a.section.equals("appearance"), "Clock returns to Appearance");
+                }
+            });
+        } finally {
+            on(test, () -> {
+                a.tab("phone-settings");
+                check(a.phoneUi.save(original.values, false), "Restore settings after checking Clock");
+            });
+        }
     }
 
     private static void customTheme(Instrumentation test, MainActivity a, boolean capture) throws Exception {
