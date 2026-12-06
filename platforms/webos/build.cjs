@@ -3,6 +3,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const babel = require('@babel/core');
 const acorn = require('acorn');
+const themeStyle = require('./app/theme-style');
 const {checkUi} = require('./check-ui.cjs');
 const {renderWebosUiValidator} = require('../../tools/ui-enforcement-webos.mjs');
 const adhanRoot = path.resolve(path.dirname(require.resolve('adhan')), '../..');
@@ -108,6 +109,12 @@ data.backgroundTile = {...json('shared/design/background-tile.json'), size: pars
 data.settingsLayout = {sidebarWidth: parseFloat(tokens.layout.settings['sidebar-width'].$value), gap: parseFloat(tokens.layout.settings['content-start'].$value) - parseFloat(tokens.layout.settings['sidebar-width'].$value)};
 data.homeMihrab = {width: parseFloat(tokens.layout.home['mihrab-width'].$value), minWidth: parseFloat(tokens.layout.home['mihrab-min-width'].$value), gap: parseFloat(tokens.layout.home['panel-gap'].$value)};
 data.homeHeader = {clockShare: tokens.layout.home['header-clock-share'].$value, gap: parseFloat(tokens.layout.home.gap.$value)};
+data.paletteRoles = appearance.colors;
+const editorStrings = json('companion/strings.json');
+for (const key of [...data.paletteRoles, 'phone_theme_edit', 'phone_theme_colors_invalid']) strings[key] = editorStrings[key];
+const themeTemplate = read('platforms/webos/app/style.css');
+const patternTemplates = Object.fromEntries(appearance.patterns.map(name => [name, read('shared/design/mihrab/patterns/' + name + '.svg')]));
+write(path.join(out, 'app/theme-template.js'), 'var MiqatThemeTemplate = ' + JSON.stringify({tokens, css:themeTemplate, patterns:patternTemplates}) + ';\n');
 data.palettes = {};
 data.surfaces = {};
 data.presetBackgrounds = {};
@@ -121,21 +128,9 @@ for (const theme of data.themes) {
   for (const key of appearance.colors) {
     data.palettes[theme][key] = colors[key] || tokens.color[key].$value;
   }
-  const name = preset.surface || 'classic', treatment = tokens.surface[name] || {}, c = data.palettes[theme];
-  const panel = c[name === 'cinema' || name === 'outline' ? 'lapis-950' : name === 'frame' ? 'lapis-900' : name === 'blocks' ? 'lapis-700' : 'lapis-800'];
-  let fill = panel, edge = c['gold-400'];
-  if (name === 'glass') {
-    const rgb = color => [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16));
-    const panelRgb = rgb(panel), inkRgb = rgb(c['plaster-100']), amount = tokens.surface.glass.edge.$value;
-    fill = 'rgba(' + panelRgb.join(',') + ',' + tokens.surface.glass.opacity.$value + ')';
-    edge = 'rgb(' + panelRgb.map((channel, i) => Math.trunc(channel * (1 - amount) + inkRgb[i] * amount)).join(',') + ')';
-  }
-  data.surfaces[theme] = {name, fill, archFill:panel, edge, radius: treatment.radius ? parseFloat(treatment.radius.$value) : null,
-    prayerRadius: Math.min(parseFloat(tokens.surface['prayer-radius-max'].$value), parseFloat(treatment.radius ? treatment.radius.$value : tokens.radius.cell.$value)),
-    stroke: treatment.stroke ? parseFloat(treatment.stroke.$value) : 0,
-    archStroke: name === 'classic' ? parseFloat(tokens.surface['arch-stroke'].$value) : treatment.stroke ? parseFloat(treatment.stroke.$value) : 0,
-    archEdge: name === 'cinema' || name === 'soft' ? panel : edge};
+  data.surfaces[theme] = themeStyle.surface(tokens, data.palettes[theme], preset.surface || 'classic');
 }
+data.presetLighting.custom = data.presetLighting.mihrab;
 data.patterns = appearance.patterns.slice().sort();
 data.scenes = appearance.scenes;
 data.defaultBackground = appearance.defaultBackground;
@@ -162,44 +157,18 @@ for (const part of ['app', 'service']) {
   write(path.join(out, part, 'licenses/adhan.txt'), fs.readFileSync(path.join(adhanRoot, 'LICENSE'), 'utf8'));
 }
 for (const theme of data.themes) {
-  const preset = theme === 'mihrab' ? {} : json('shared/design/assets/themes/' + theme + '.json');
+  const preset = theme === 'mihrab' ? {background: appearance.defaultBackground} : json('shared/design/assets/themes/' + theme + '.json');
   const colors = preset.colors || {};
-  const css = fs.readFileSync(path.join(__dirname, 'app/style.css'), 'utf8').replace(/\{\{([\w.-]+)\}\}/g, (_, key) => {
-    if (key.startsWith('color.') && colors[key.slice(6)]) return colors[key.slice(6)];
-    let value = tokens;
-    for (const part of key.split('.')) value = value[part];
-    if (key.startsWith('color.')) {
-      const rgba = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(value.$value);
-      if (rgba) {
-        const hex = '#' + rgba.slice(1, 4).map(channel => Number(channel).toString(16).padStart(2, '0')).join('').toUpperCase();
-        const base = Object.keys(colors).find(name => tokens.color[name] && tokens.color[name].$value.toUpperCase() === hex);
-        if (base) return 'rgba(' + [1, 3, 5].map(at => parseInt(colors[base].slice(at, at + 2), 16)).join(',') + ',' + rgba[4] + ')';
-      }
-    }
-    return value.$value;
-  });
   const c = data.palettes[theme];
-  const patternOpacity = (Math.round(255 * tokens.background['pattern-opacity'].$value) + Math.floor(data.presetLighting[theme] / 6)) / 255;
+  const css = themeStyle.stylesheet(themeTemplate, tokens, colors, c, data.surfaces[theme]);
   const scenes = data.scenes.map(id => '[data-pattern=' + id + '] .home { background-image:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),url("backgrounds/' + id + '.jpg");background-size:1920px 1080px; }').join('\n');
   const patterns = data.patterns.map(name => {
     const filename = theme + '-' + name + '.svg';
-    const svg = read('shared/design/mihrab/patterns/' + name + '.svg')
-      .replace('stroke="white"', 'stroke="' + c['gold-400'] + '" stroke-opacity="' + patternOpacity + '"');
+    const svg = themeStyle.pattern(patternTemplates[name], c['gold-400'], preset.lighting ?? 35, tokens);
     write(path.join(out, 'app/patterns', filename), svg);
     return '[data-pattern=' + name + '] .home { background-image: url("patterns/' + filename + '"); background-size:' + tokens.background['max-width'].$value + ' ' + tokens.background['max-height'].$value + '; }';
   }).join('\n');
-  const surface = data.surfaces[theme];
-  const surfaceCss = ['.settings-rows button,.app-tile,.prayer,.day-row { background:' + surface.fill + ';border:' + surface.stroke + 'px solid ' + surface.edge + '; }',
-    ...[['.settings-rows button', 'row'], ['.app-tile', 'tile'], ['.prayer', 'cell'], ['.day-row', 'row']].map(([selector, radius]) => selector + ' { border-radius:' + (selector === '.prayer' ? surface.prayerRadius + 'px' : surface.radius === null ? tokens.radius[radius].$value : surface.radius + 'px') + '; }'),
-    '.home-prayers .prayer.current,.day-row.current { background:' + surface.fill + ';color:' + c['mist-400'] + '; }',
-    '.home-prayers .prayer.next { background:rgba(' + [1, 3, 5].map(at => parseInt(surface.archFill.slice(at, at + 2), 16)).join(',') + ',' + tokens.surface['next-prayer-opacity'].$value + ');color:' + c['gold-400'] + '; }',
-    '.prayer.next,.day-row.next { border:' + tokens.border['next-prayer'].width.$value + ' solid ' + c['gold-400'] + '; }',
-    '.settings-rows button:focus,.app-tile:focus { background:' + c['gold-400'] + ';color:' + c['lapis-900'] + ';border-color:transparent; }',
-    '.arch-shape { fill:' + surface.fill + ';stroke:' + surface.archEdge + ';stroke-width:' + surface.archStroke + '; }',
-    '.arch-shape .inner { display:' + (surface.name === 'classic' || surface.name === 'frame' ? 'block' : 'none') + '; }'];
-  if (surface.name === 'blocks') surfaceCss.push('.settings-rows button,.app-tile,.prayer,.day-row { border-bottom:' + tokens.surface.blocks.stripe.$value + ' solid ' + c['gold-400'] + '; }');
-  if (surface.name !== 'classic' && surface.name !== 'frame') surfaceCss.push('.home .prayer-name,.home .countdown { font-family:Alexandria,sans-serif;font-weight:600; }[data-layout=mihrab] .home .countdown { font-size:' + 102 * tokens.surface['modern-countdown-scale'].$value + 'px; }');
-  write(path.join(out, 'app', theme === 'mihrab' ? 'style.css' : 'theme-' + theme + '.css'), css + '\n' + surfaceCss.join('\n') + '\n' + patterns + '\n' + scenes);
+  write(path.join(out, 'app', theme === 'mihrab' ? 'style.css' : 'theme-' + theme + '.css'), css + '\n' + patterns + '\n' + scenes);
 }
 for (const font of ['alexandria_regular', 'alexandria_medium', 'alexandria_semibold', 'amiri_regular', 'marcellus_regular']) {
   write(path.join(out, 'app/fonts', font + '.ttf'), fs.readFileSync(path.join(root, 'shared/design/resources/font', font + '.ttf')));

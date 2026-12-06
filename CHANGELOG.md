@@ -45,6 +45,7 @@
 - On Android and iPhone, the Quran Radio switch starts or stops the selected station. Turn on Resume after Adhan to continue listening after Miqat’s Adhan.
 - On iPhone, you can start another Test Adhan when the previous countdown ends.
 - Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable. Android Radio artwork follows the saved theme and background.
+- On LG TVs, choose Custom in Appearance to edit palette colours with the remote. Apply theme saves the colours and background while keeping text readable.
 - Android phone and iPhone add a Clock screen with the local time, Hijri date and next prayer.
 
 ## v0.7.21
