@@ -1206,11 +1206,48 @@ final class FirstUseTests: XCTestCase {
     @MainActor
     private func checkUnavailableClock(in app: XCUIApplication, arabic: Bool) {
         tap(app.buttons[arabic ? "الموقع والحساب" : "Location & calculation"])
-        tap(app.buttons[arabic ? "إحداثيات مخصّصة" : "Custom coordinates"])
-        replace(app.textFields[arabic ? "خط العرض" : "Latitude"], with: "90")
-        replace(app.textFields[arabic ? "خط الطول" : "Longitude"], with: "0")
-        tap(app.buttons[arabic ? "تطبيق" : "Apply"])
-        tap(app.navigationBars[arabic ? "الموقع" : "Location"].buttons.firstMatch)
+        let coordinateTitle = arabic ? "إحداثيات مخصّصة" : "Custom coordinates"
+        let custom = app.buttons[coordinateTitle]
+        let editor = app.navigationBars[coordinateTitle]
+        let latitude = app.textFields[arabic ? "خط العرض" : "Latitude"]
+        let longitude = app.textFields[arabic ? "خط الطول" : "Longitude"]
+        func waitForEditorToDismiss() {
+            let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: editor)
+            XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 10), .completed)
+        }
+
+        tap(custom)
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        for (field, value) in [(latitude, arabic ? "٩٠" : "90"), (longitude, arabic ? "٠" : "0")] {
+            if arabic {
+                tap(field)
+                field.typeKey("a", modifierFlags: .command)
+                field.typeText(value)
+            } else {
+                replace(field, with: value)
+            }
+            XCTAssertEqual(field.value as? String, value)
+        }
+        let apply = editor.buttons[arabic ? "تطبيق" : "Apply"]
+        XCTAssertTrue(apply.isEnabled && apply.isHittable, "Polar coordinates can be applied")
+        tap(apply)
+        waitForEditorToDismiss()
+
+        tap(custom)
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        XCTAssertEqual(latitude.value as? String, "90.0")
+        XCTAssertEqual(longitude.value as? String, "0.0")
+        tap(editor.buttons[arabic ? "إلغاء" : "Cancel"])
+        waitForEditorToDismiss()
+
+        let confirm = app.buttons["miqat.location.confirm"]
+        reveal(confirm, in: app)
+        XCTAssertTrue(confirm.isEnabled, "The changed location requires confirmation")
+        tap(confirm)
+        XCTAssertFalse(confirm.isEnabled, "The saved polar location is confirmed")
+        let back = app.navigationBars[arabic ? "الموقع" : "Location"].buttons[arabic ? "الإعدادات" : "Settings"]
+        XCTAssertTrue(back.isHittable, "Location Back is visible after the coordinate editor closes")
+        tap(back)
         tap(app.buttons[arabic ? "المظهر والعرض" : "Appearance & display"])
         _ = clockFaceHeight(in: app, arabic: arabic, unavailable: true)
     }
