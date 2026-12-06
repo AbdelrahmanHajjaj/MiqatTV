@@ -23,6 +23,25 @@ struct AlertSettings: View {
                     PrayerOffsets(preferences: $preferences, schedule: schedule)
                 }
             }
+            Section {
+                let before = PhoneUi.bindRemindersBefore()
+                let labels = PhoneData.list("remindChoices", arabic: preferences.arabic)
+                before.picker(preferences, selection: $preferences.beforeReminder) {
+                    ForEach(before.choices.indices, id: \.self) { index in
+                        if let minutes = Int(before.choices[index]) {
+                            Text(preferences.displayDigits(labels[index])).tag(minutes)
+                        }
+                    }
+                }
+                PhoneUi.bindRemindersSpoken().toggle($preferences)
+                Text(preferences.text("phone_spoken_help")).foregroundStyle(.secondary)
+                PhoneUi.bindRemindersAdhan().toggle($preferences)
+                PhoneUi.bindRemindersPerPrayer().link(preferences, systemImage: "bell") {
+                    AdhanPrayerSettings(preferences: $preferences)
+                }
+                PhoneUi.bindRemindersAnnounce().toggle($preferences)
+                Text(preferences.text("phone_announce_help")).foregroundStyle(.secondary)
+            }
             Section(preferences.text("phone_prayer_settings")) {
                 ForEach([0, 2, 3, 4, 5], id: \.self) { index in
                     NavigationLink(preferences.prayerNames()[index]) {
@@ -80,6 +99,25 @@ struct AlertSettings: View {
     }
 }
 
+private struct AdhanPrayerSettings: View {
+    @Binding var preferences: PhonePreferences
+
+    var body: some View {
+        Form {
+            Section {
+                PhoneUi.bindPrayerAdhanFajr().toggle($preferences)
+                PhoneUi.bindPrayerAdhanDhuhr().toggle($preferences)
+                PhoneUi.bindPrayerAdhanAsr().toggle($preferences)
+                PhoneUi.bindPrayerAdhanMaghrib().toggle($preferences)
+                PhoneUi.bindPrayerAdhanIsha().toggle($preferences)
+            } footer: {
+                Text(preferences.text("phone_full_adhan_help"))
+            }
+        }
+        .navigationTitle(PhoneUi.bindRemindersPerPrayer().title(preferences))
+    }
+}
+
 struct AlertPermissionRepair: View {
     @Environment(\.openURL) private var openURL
     let preferences: PhonePreferences
@@ -103,7 +141,7 @@ struct PrayerAlertSettings: View {
     var body: some View {
         let time = preferences.locationConfirmed ? schedule.day(at: .now, prefs: preferences)?[index] : nil
         let setting = $preferences.prayerAlerts[index]
-        let before = setting.before.wrappedValue
+        let before = setting.wrappedValue.beforeMinutes(preferences.beforeReminder)
         let after = setting.after.wrappedValue
         let calendar = PrayerSchedule.civilCalendar(preferences)
         let symbols = calendar.shortStandaloneWeekdaySymbols
@@ -119,9 +157,18 @@ struct PrayerAlertSettings: View {
                     offset.control.minute(preferences, label: preferences.text("phone_offset"),
                                           value: $preferences.offsets[index], preview: time)
                 }
+                let lead = Binding(get: { setting.wrappedValue.beforeMinutes(preferences.beforeReminder) },
+                                   set: {
+                                       var next = setting.wrappedValue
+                                       next.before = $0
+                                       next.beforeExplicit = true
+                                       setting.wrappedValue = next
+                                   })
                 PrayerMinuteControl(preferences: preferences, label: preferences.text("phone_before"),
-                                    value: setting.before, range: 0...60,
+                                    value: lead, range: 0...60,
                                     preview: before == 0 ? nil : time?.addingTimeInterval(-Double(before * 60)))
+                Button(preferences.text("phone_before_use_default")) { setting.beforeExplicit.wrappedValue = false }
+                    .accessibilityIdentifier("call.before.default")
                 PrayerMinuteControl(preferences: preferences, label: preferences.text("phone_after"),
                                     value: setting.after, range: 0...60,
                                     preview: after == 0 ? nil : time?.addingTimeInterval(Double(after * 60)))

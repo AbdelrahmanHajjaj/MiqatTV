@@ -66,7 +66,9 @@
     {"en": "On Android TV and phones, Reset adjustments clears all six prayer time offsets and keeps your Hijri adjustment and alert settings.",
      "ar": "يعيد خيار «إعادة الدقائق إلى الصفر» على تلفاز أندرويد والهواتف تعديلات مواقيت الصلاة الستة إلى الصفر، ويحفظ تعديل التاريخ الهجري وإعدادات التنبيهات."},
     {"en": "Appearance settings on Android phone and iPhone include a shortcut back to Prayer Home.",
-     "ar": "تتضمن إعدادات المظهر على هواتف أندرويد والآيفون اختصارًا للعودة إلى الصفحة الرئيسية للصلاة."}
+     "ar": "تتضمن إعدادات المظهر على هواتف أندرويد والآيفون اختصارًا للعودة إلى الصفحة الرئيسية للصلاة."},
+    {"en": "Android and iPhone prayer alerts add a default reminder time, optional spoken notices, and Adhan switches for all prayers or each prayer. On Android, new spoken notices inherit the vibration settings of their prayer or reminder notification channel.",
+     "ar": "تضيف تنبيهات الصلاة على أندرويد وآيفون وقتًا افتراضيًا للتذكير وتنبيهات صوتية اختيارية ومفاتيح للأذان لكل الصلوات أو لكل صلاة على حدة. على أندرويد، ترث التنبيهات الصوتية الجديدة إعدادات الاهتزاز من قناة إشعارات الصلاة أو التذكير."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},

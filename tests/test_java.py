@@ -45,6 +45,9 @@ class JavaChecks(unittest.TestCase):
              "offsets.isha|call.isha.offset|offsets", 'for (int i = 0; i < PhoneStore.PRAYERS.length; i++) {', '{',
              'for (int i = 0; i < PhoneStore.PRAYERS.length - 1; i++) {'),
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
+             "prayer.adhan-fajr|prayer.adhan-fajr|adhan-prayers", '() -> open("adhan-prayers")', 'adhan-prayers")',
+             '() -> open("unreachable-prayers")'),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
              "prayer.online|prayer.online|", 'View compare = a.views.navigationRow(a.body, "clock",', ';',
              'View compare = new View(a);'),
         ]
