@@ -433,6 +433,7 @@ final class FirstUseTests: XCTestCase {
         let rail = app.descendants(matching: .any)["appearance.theme"].firstMatch
         let done = app.buttons["appearance.theme.done"]
         let accent = app.textFields["theme.colour.gold-400"]
+        let hexInput = CGVector(dx: 0.35, dy: 0.7)
 
         func openFirstPalette() {
             reveal(customize, in: app)
@@ -446,12 +447,12 @@ final class FirstUseTests: XCTestCase {
             XCTAssertEqual(custom.label, arabic ? "مخصصة" : "Custom")
             tap(custom)
             reveal(accent, in: app)
-            accent.tap()
-            accent.typeKey("a", modifierFlags: .command)
-            accent.typeText("#111111")
+            replace(accent, with: "#111111", at: hexInput)
+            XCTAssertEqual(accent.value as? String, "#111111")
             XCTAssertFalse(done.isEnabled)
-            accent.typeKey("a", modifierFlags: .command)
-            accent.typeText("#8EDBD2")
+            replace(accent, with: "#8EDBD2", at: hexInput)
+            XCTAssertEqual(accent.value as? String, "#8EDBD2")
+            XCTAssertTrue(done.isEnabled)
             tap(done)
         }
 
@@ -472,9 +473,8 @@ final class FirstUseTests: XCTestCase {
         tap(edit)
         reveal(accent, in: app)
         XCTAssertEqual(accent.value as? String, "#8EDBD2")
-        accent.tap()
-        accent.typeKey("a", modifierFlags: .command)
-        accent.typeText("#E3C07D")
+        replace(accent, with: "#E3C07D", at: hexInput)
+        XCTAssertEqual(accent.value as? String, "#E3C07D")
         tap(done)
         reveal(apply, in: app)
         XCTAssertTrue(apply.isEnabled)
@@ -593,10 +593,14 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func replace(_ field: XCUIElement, with text: String) {
-        tap(field)
+    private func replace(_ field: XCUIElement, with text: String, at offset: CGVector? = nil) {
+        if let offset {
+            field.coordinate(withNormalizedOffset: offset).tap()
+        } else {
+            tap(field)
+        }
         guard let old = field.value as? String else {
-            XCTFail("Missing coordinate field value")
+            XCTFail("Missing value for \(field.identifier)")
             return
         }
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
