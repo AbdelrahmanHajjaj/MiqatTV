@@ -43,7 +43,6 @@ must account for every other ID; this report alone does not prove implementation
 | `tests.open` | unimplemented | The phone renders its real scheduled alert tests directly in Settings. It has no separate TV preview menu. |
 | `device.companion` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `prayer.facing` | os-unsupported | Phone Qibla follows the handset compass. A fixed room bearing calibrates a stationary TV screen. |
-| `prayer.online` | unimplemented | Standalone phone prayer times are calculated locally. The TV reference comparison has no phone screen. |
 | `reminders.before` | unimplemented | The phone offers independent before-prayer minute controls for each prayer. |
 | `reminders.spoken` | unimplemented | Phone alerts have no TV spoken reminder or fallback announcement clip. |
 | `reminders.announce` | unimplemented | Phone alerts have no TV spoken reminder or fallback announcement clip. |

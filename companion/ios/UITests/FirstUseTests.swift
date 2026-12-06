@@ -4,7 +4,7 @@ import XCTest
 final class FirstUseTests: XCTestCase {
     @MainActor
     func testManualCityWithLocationDenied() {
-        let app = launch()
+        let app = launch(comparisonFixture: "london")
         tap(app.buttons["Get started"])
         XCTAssertTrue(app.staticTexts["Location access is off. Allow it in app settings or choose your city."]
             .waitForExistence(timeout: 10))
@@ -41,6 +41,36 @@ final class FirstUseTests: XCTestCase {
             reveal(app.buttons["miqat.prayer.\(index)"], in: app)
         }
         XCTAssertFalse(app.staticTexts["Prayer times unavailable for this location and date."].exists)
+
+        tap(app.tabBars.buttons["Settings"])
+        tap(app.buttons["Location & calculation"])
+        checkPrayerComparison(in: app, arabic: false)
+    }
+
+    @MainActor
+    private func checkPrayerComparison(in app: XCUIApplication, arabic: Bool) {
+        let open = app.buttons["prayer.online"]
+        reveal(open, in: app)
+        tap(open)
+        let compare = app.buttons["phone.online.compare"]
+        let disclosure = app.staticTexts[arabic
+            ? "يرسل التحقق عبر الإنترنت الإحداثيات المستخدمة لحساب هذه المواقيت إلى AlAdhan."
+            : "Check online sends the coordinates used for these prayer times to AlAdhan."]
+        let failure = app.staticTexts[arabic
+            ? "تعذرت المقارنة عبر الإنترنت. حاول مرة أخرى لاحقًا."
+            : "Online check unavailable. Try again later."]
+        XCTAssertTrue(disclosure.waitForExistence(timeout: 10))
+        XCTAssertFalse(failure.exists)
+        tap(compare)
+        XCTAssertTrue(failure.waitForExistence(timeout: 10))
+        tap(compare)
+        for index in 0..<6 {
+            let prayer = app.descendants(matching: .any)["phone.online.prayer.\(index)"].firstMatch
+            reveal(prayer, in: app)
+            XCTAssertTrue(prayer.label.contains("AlAdhan"))
+        }
+        tap(app.navigationBars[arabic ? "مقارنة المواقيت عبر الإنترنت" : "Check online"].buttons.firstMatch)
+        XCTAssertTrue(app.navigationBars[arabic ? "الموقع" : "Location"].waitForExistence(timeout: 10))
     }
 
     @MainActor
@@ -55,7 +85,7 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     func testDeferLocationInArabic() {
-        let app = launch(language: "ar", region: "EG")
+        let app = launch(language: "ar", region: "EG", comparisonFixture: "cairo")
         XCTAssertTrue(app.staticTexts["مرحبًا بك في ميقات"].waitForExistence(timeout: 10))
         tap(app.buttons["ابدأ الآن"])
         let deferLocation = app.buttons["الإعداد لاحقاً"]
@@ -140,6 +170,8 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(latitude.waitForExistence(timeout: 10))
         XCTAssertEqual(latitude.value as? String, "30.0501")
         XCTAssertEqual(longitude.value as? String, "31.2401")
+        tap(app.buttons["إلغاء"])
+        checkPrayerComparison(in: app, arabic: true)
     }
 
     @MainActor
@@ -606,10 +638,11 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(language: String = "en", region: String = "US") -> XCUIApplication {
+    private func launch(language: String = "en", region: String = "US", comparisonFixture: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "\(language)_\(region)"]
+        if let comparisonFixture { app.launchArguments.append("--miqat-comparison-\(comparisonFixture)") }
         app.launch()
         return app
     }
@@ -630,11 +663,8 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     private func checkHomeLayout(in app: XCUIApplication, arabic: Bool) {
-        func layoutRow(_ identifier: String) -> XCUIElement {
-            app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", identifier)).firstMatch
-        }
-        func revealLayoutRow(_ element: XCUIElement, forward: Bool = true) {
-            let x = arabic ? 0.17 : 0.83
+        func revealLayoutControl(_ element: XCUIElement, forward: Bool = true) {
+            let x = arabic ? 0.07 : 0.93
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: forward ? 0.66 : 0.42))
             let to = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: forward ? 0.42 : 0.66))
             for _ in 0..<10 {
@@ -644,26 +674,41 @@ final class FirstUseTests: XCTestCase {
             XCTAssertTrue(element.exists && element.isHittable, app.debugDescription)
         }
         XCTAssertTrue(app.navigationBars[arabic ? "المظهر والعرض" : "Appearance & display"].waitForExistence(timeout: 10))
-        let countdown = layoutRow("appearance.countdown")
-        revealLayoutRow(countdown)
-        XCTAssertEqual(countdown.label, arabic ? "العد التنازلي للصلاة" : "Prayer countdown")
+        let countdown = app.segmentedControls["appearance.countdown"]
         let hidden = countdown.buttons[arabic ? "مخفي" : "Hidden"]
+        revealLayoutControl(hidden)
+        XCTAssertEqual(countdown.label, arabic ? "العد التنازلي للصلاة" : "Prayer countdown")
         tap(hidden)
         XCTAssertTrue(hidden.isSelected)
-        let position = layoutRow("appearance.position")
-        revealLayoutRow(position)
-        XCTAssertTrue(position.buttons[arabic ? "يسار" : "Left"].exists)
-        let information = layoutRow("appearance.prayers")
-        revealLayoutRow(information)
-        XCTAssertTrue(information.buttons[arabic ? "جميع المواقيت" : "All times"].exists)
+        let position = app.segmentedControls["appearance.position"]
+        let left = position.buttons[arabic ? "يسار" : "Left"]
+        revealLayoutControl(left)
+        XCTAssertEqual(position.label, arabic ? "موضع العد التنازلي" : "Countdown position")
+        tap(left)
+        XCTAssertTrue(left.isSelected)
+        let information = app.segmentedControls["appearance.prayers"]
+        let next = information.buttons[arabic ? "القادمة فقط" : "Next only"]
+        revealLayoutControl(next)
+        XCTAssertEqual(information.label, arabic ? "معلومات الصلاة" : "Prayer information")
+        tap(next)
+        XCTAssertTrue(next.isSelected)
+        let opacity = app.steppers["appearance.mihrab-opacity"]
+        let increase = opacity.buttons["appearance.mihrab-opacity-Increment"]
+        revealLayoutControl(increase)
+        XCTAssertEqual(opacity.value as? String, arabic ? "٨٥" : "85")
+        tap(increase)
+        XCTAssertEqual(opacity.value as? String, arabic ? "٩٠" : "90")
         tap(app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"])
         XCTAssertFalse(app.descendants(matching: .any)["phone.home.countdown"].firstMatch.exists)
         tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
         let reset = app.buttons["appearance.reset"]
-        revealLayoutRow(reset)
+        revealLayoutControl(reset)
         tap(reset)
-        if !countdown.isHittable { revealLayoutRow(countdown, forward: false) }
-        XCTAssertTrue(countdown.buttons[arabic ? "محراب" : "Mihrab"].isSelected)
+        revealLayoutControl(increase, forward: false)
+        XCTAssertEqual(opacity.value as? String, arabic ? "٨٥" : "85")
+        let mihrab = countdown.buttons[arabic ? "محراب" : "Mihrab"]
+        revealLayoutControl(mihrab, forward: false)
+        XCTAssertTrue(mihrab.isSelected)
     }
 
     @MainActor
