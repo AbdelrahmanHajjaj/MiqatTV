@@ -126,7 +126,6 @@ final class PhoneStore {
                 }
             values = merged;
         }
-        values.putIfAbsent(PhoneTheme.STORAGE, "");
         for (Map.Entry<String, String> entry : values.entrySet())
             if (entry.getKey().endsWith(".voice") && entry.getValue().equals("alafasy"))
                 entry.setValue(

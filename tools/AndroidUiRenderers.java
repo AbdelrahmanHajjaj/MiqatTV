@@ -348,6 +348,12 @@ class AndroidUiRenderers {
                 Nodes body = nodes(branch);
                 if (body.has("rail") || body.has("a.views.button")) rendered.add(string(branch.getExpressions().get(0)));
             }
+            for (var loop : appearance.loops) {
+                if (loop.getVariable().getName().contentEquals("id") && loop.getStatement() instanceof BlockTree block
+                        && !block.getStatements().isEmpty() && block.getStatements().get(0).toString()
+                        .equals("a.phoneUi.control(a.phoneUi.data.controls.get(id));"))
+                    strings(loop.getExpression()).forEach(this::storageRow);
+            }
         }
     }
 }

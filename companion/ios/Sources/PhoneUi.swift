@@ -131,6 +131,7 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindRemindersEnabled() -> PhoneToggleBinding {
         PhoneToggleBinding(definition: SharedPhoneUiDefinition.remindersEnabled, value: \.alertsEnabled)
     }
+    static func bindRemindersClose() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.remindersClose) }
     static func bindRemindersBefore() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.remindersBefore) }
     static func bindRemindersSpoken() -> PhoneToggleBinding {
         PhoneToggleBinding(definition: SharedPhoneUiDefinition.remindersSpoken, value: \.spokenReminder)
@@ -182,6 +183,11 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindAppearanceTheme() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearanceTheme) }
     static func bindAppearanceBackground() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearanceBackground) }
     static func bindAppearanceApply() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.appearanceApply) }
+    static func bindAppearanceCountdown() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearanceCountdown) }
+    static func bindAppearancePosition() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearancePosition) }
+    static func bindAppearancePrayers() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearancePrayers) }
+    static func bindAppearanceMihrabOpacity() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.appearanceMihrabOpacity) }
+    static func bindAppearanceReset() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.appearanceReset) }
     static func bindAppearanceLighting() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.appearanceLighting) }
     static func bindAppearanceCycle() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearanceCycle) }
     static func bindAppearanceHome() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.appearanceHome) }

@@ -41,6 +41,15 @@ struct AlertSettings: View {
                 }
                 PhoneUi.bindRemindersAnnounce().toggle($preferences)
                 Text(preferences.text("phone_announce_help")).foregroundStyle(.secondary)
+                let close = PhoneUi.bindRemindersClose()
+                let closeLabels = PhoneData.list("callCloseChoices", arabic: preferences.arabic)
+                close.picker(preferences, selection: $preferences.callClose) {
+                    ForEach(close.choices.indices, id: \.self) { index in
+                        if let minutes = Int(close.choices[index]) {
+                            Text(preferences.displayDigits(closeLabels[index])).tag(minutes)
+                        }
+                    }
+                }
             }
             Section(preferences.text("phone_prayer_settings")) {
                 ForEach([0, 2, 3, 4, 5], id: \.self) { index in

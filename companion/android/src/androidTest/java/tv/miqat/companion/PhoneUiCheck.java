@@ -527,6 +527,13 @@ final class PhoneUiCheck {
                 "Advanced location must expose the timezone editor");
         a.phoneUi.locationUi.locationDialog.getButton(-2).performClick();
         a.phoneUi.open("audio");
+        check(a.phoneUi.settings.number("reminders.close") == 0, "Older phone settings use After adhan");
+        a.body.findViewWithTag("phone.reminders.close.choices.5").performClick();
+        check(a.phoneUi.settings.number("reminders.close") == 5, "Call screen timer saves from the real row");
+        a.phoneUi.open("calculation");
+        a.phoneUi.open("audio");
+        check(a.body.findViewWithTag("phone.reminders.close.choices.5").isSelected(), "Call screen timer persists across navigation");
+        a.body.findViewWithTag("phone.reminders.close.choices.0").performClick();
         for(String prayer:new String[]{"fajr","dhuhr","asr","maghrib","isha"})
             check(a.body.findViewWithTag("phone.prayer-settings."+prayer)!=null,"Missing prayer settings entry "+prayer);
         for(String id:new String[]{"reminders.full-screen","reminders.volume-keys"})
@@ -548,6 +555,27 @@ final class PhoneUiCheck {
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing appearance control "+id);
         }
         backgroundChoices(a);
+        a.body.findViewWithTag("phone.appearance.countdown.choices.hidden").performClick();
+        a.body.findViewWithTag("phone.appearance.prayers.choices.none").performClick();
+        a.tab("prayers");
+        check(a.body.findViewWithTag("phone.home.countdown")==null && a.body.findViewWithTag("phone.prayers")==null,
+                "Hidden countdown and prayer rows are absent from Phone Home");
+        a.phoneUi.open("appearance");
+        a.body.findViewWithTag("phone.appearance.countdown.choices.compact").performClick();
+        a.body.findViewWithTag("phone.appearance.position.choices.bottom").performClick();
+        a.body.findViewWithTag("phone.appearance.prayers.choices.all").performClick();
+        a.tab("prayers");
+        check(a.body.indexOfChild(a.body.findViewWithTag("phone.home.countdown"))
+                        > a.body.indexOfChild(a.body.findViewWithTag("phone.prayers")),
+                "Compact countdown goes below the prayer rows");
+        a.phoneUi.open("appearance");
+        a.body.findViewWithTag("phone.appearance.mihrab-opacity.plus").performClick();
+        check(a.phoneUi.settings.number("appearance.mihrab-opacity") == 90, "Mihrab opacity follows the shared step");
+        a.body.findViewWithTag("phone.appearance.reset").performClick();
+        check(a.phoneUi.settings.value("appearance.countdown").equals("mihrab")
+                        && a.phoneUi.settings.value("appearance.position").equals("auto")
+                        && a.phoneUi.settings.number("appearance.mihrab-opacity") == 85,
+                "Layout reset restores the phone defaults");
         a.body.findViewWithTag("phone.appearance.lighting.plus").performClick();
         check(a.phoneUi.settings.number("appearance.lighting") == 36, "Ambient light saves from its stepper");
         a.body.findViewWithTag("phone.appearance.cycle.choices.15").performClick();
@@ -676,6 +704,8 @@ final class PhoneUiCheck {
                 "appearance.preset", saved.value("appearance.preset"),
                 "appearance.background", saved.value("appearance.background"),
                 "display.size", saved.value("display.size"),
+                "appearance.lighting", saved.value("appearance.lighting"),
+                "appearance.mihrab-opacity", saved.value("appearance.mihrab-opacity"),
                 PhoneTheme.STORAGE, saved.value(PhoneTheme.STORAGE)), false), "Could not restore the theme fixture");
         check(a.phoneUi.back(), "Could not close Appearance after restoring its fixture");
     }
@@ -699,11 +729,12 @@ final class PhoneUiCheck {
     private static void checkCustomPrayerContrast(MainActivity a) {
         String palette = """
                 {"version":1,"surface":"classic","colors":{
-                  "lapis-950":"#767676","lapis-900":"#767676","lapis-800":"#767676","lapis-700":"#767676",
+                  "lapis-950":"#767676","lapis-900":"%s","lapis-800":"%s","lapis-700":"#767676",
                   "plaster-100":"#FFFFFF","mist-400":"#000000","gold-400":"#FFFFFF","gold-200":"#767676"
                 }}
                 """;
-        check(a.phoneUi.save(Map.of(PhoneTheme.STORAGE, palette, "appearance.background", "golden_coast"), false),
+        check(a.phoneUi.save(Map.of(PhoneTheme.STORAGE, String.format(Locale.ROOT, palette, "#767676", "#767676"), "appearance.background", "golden_coast",
+                "appearance.lighting", "100"), false),
                 "Could not save the near-threshold Custom palette");
         View preview = a.body.findViewWithTag("phone.appearance.preview");
         GradientDrawable shade = (GradientDrawable) preview.getBackground();
@@ -714,6 +745,9 @@ final class PhoneUiCheck {
         check(((ColorDrawable) setup.getDrawable(1)).getColor() == a.ground,
                 "Set up again needs the same readable Custom artwork shade");
         a.tab("prayers");
+        LayerDrawable home = (LayerDrawable) ((View) a.scroll.getParent()).getBackground();
+        check(((ColorDrawable) home.getDrawable(1)).getColor() == a.ground,
+                "Ambient lighting must preserve the near-threshold Custom background contrast");
         try {
             PhoneSchedule.Day day = a.phoneUi.settings.day(System.currentTimeMillis(), 0);
             a.body.removeAllViews();
@@ -731,6 +765,12 @@ final class PhoneUiCheck {
                 && ThemeContrast.INSTANCE.ratio(background, name.getCurrentTextColor()) >= 4.5
                 && ThemeContrast.INSTANCE.ratio(background, time.getCurrentTextColor()) >= 4.5,
                 "The selected prayer name and time need a readable opaque background");
+        check(a.phoneUi.save(Map.of(PhoneTheme.STORAGE, String.format(Locale.ROOT, palette, "#EC0000", "#008900"),
+                "appearance.mihrab-opacity", "50"), false), "Could not save the two-colour mihrab");
+        View content = (View) a.body.findViewWithTag("phone.next.label").getParent();
+        check(content.getBackground() instanceof ColorDrawable && ((ColorDrawable) content.getBackground()).getColor() == a.surface
+                && ((View) content.getParent()).getBackground().getAlpha() == 127,
+                "The translucent mihrab must retain its saved opacity and keep its countdown text readable");
     }
 
     private static int backgroundPixels(LinearLayout tile) {

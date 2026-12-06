@@ -38,6 +38,8 @@
 - Appearance settings on Android phone and iPhone include a shortcut back to Prayer Home.
 - Android and iPhone prayer alerts add a default reminder time, optional spoken notices, and Adhan switches for all prayers or each prayer. On Android, new spoken notices inherit the vibration settings of their prayer or reminder notification channel.
 - Android phone and iPhone add ambient lighting and can rotate the Prayer Home theme and background every 15 or 30 minutes.
+- Android phone and iPhone can close the Adhan screen after the Adhan or after 1, 5 or 10 minutes.
+- Android phone and iPhone let you choose the Prayer Home countdown, its position, which prayer times appear, and the mihrab opacity. Reset layout restores the default layout.
 - Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable.
 - On Android and iPhone, choose from 16 more backgrounds, including geometric patterns, the current theme’s artwork and Daylight, which follows your phone’s clock.
 

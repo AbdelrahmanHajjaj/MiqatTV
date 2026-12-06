@@ -123,6 +123,10 @@ struct PhonePreferences: Codable, Equatable {
     var displaySize = 100
     var reduceMotion = false
     var showArtwork = true
+    private var savedHomeCountdown: String?
+    private var savedHomePosition: String?
+    private var savedHomePrayers: String?
+    private var savedMihrabOpacity: Int?
     private var savedLighting: Int?
     private var savedAppearanceCycle: Int?
     var setupStarted = false
@@ -135,6 +139,7 @@ struct PhonePreferences: Codable, Equatable {
     private var savedSpokenReminder: Bool?
     private var savedAdhanEnabled: Bool?
     private var savedTimeAnnouncement: Bool?
+    private var savedCallClose: Int?
     var prayerAlerts = Array(repeating: PrayerAlert(), count: 6)
     var quietHours = QuietHours()
     var fastingAlerts = FastingAlerts()
@@ -153,6 +158,31 @@ struct PhonePreferences: Codable, Equatable {
     var effectiveMethod: String { PrayerRules.shared.effectiveMethod(saved: method, cityMethod: city.method) }
     var coordinates: Coordinates { custom ?? Coordinates(latitude: city.lat, longitude: city.lng) }
     var zone: TimeZone { TimeZone(identifier: zoneID) ?? .autoupdatingCurrent }
+    var homeCountdown: String {
+        get { savedHomeCountdown ?? PhoneData.defaults[SharedPhoneUiDefinition.appearanceCountdown.storageId] ?? "mihrab" }
+        set { savedHomeCountdown = newValue }
+    }
+    var homePosition: String {
+        get { savedHomePosition ?? PhoneData.defaults[SharedPhoneUiDefinition.appearancePosition.storageId] ?? "auto" }
+        set { savedHomePosition = newValue }
+    }
+    var homePrayers: String {
+        get { savedHomePrayers ?? PhoneData.defaults[SharedPhoneUiDefinition.appearancePrayers.storageId] ?? "all" }
+        set { savedHomePrayers = newValue }
+    }
+    var mihrabOpacity: Int {
+        get { savedMihrabOpacity ?? Int(PhoneData.defaults[SharedPhoneUiDefinition.appearanceMihrabOpacity.storageId] ?? "") ?? 85 }
+        set { savedMihrabOpacity = newValue }
+    }
+    var homeLayout: PhoneHomeLayout { PhoneHomeLayout(countdown: homeCountdown, position: homePosition, prayers: homePrayers) }
+
+    mutating func resetHomeLayout() {
+        savedHomeCountdown = nil
+        savedHomePosition = nil
+        savedHomePrayers = nil
+        savedMihrabOpacity = nil
+    }
+
     static var defaultLighting: Int {
         Int(PhoneData.defaults[SharedPhoneUiDefinition.appearanceLighting.storageId] ?? "") ?? 35
     }
@@ -180,6 +210,10 @@ struct PhonePreferences: Codable, Equatable {
         get { savedTimeAnnouncement ?? (PhoneData.defaults[SharedPhoneUiDefinition.remindersAnnounce.storageId] == "true") }
         set { savedTimeAnnouncement = newValue }
     }
+    var callClose: Int {
+        get { savedCallClose ?? Int(PhoneData.defaults[SharedPhoneUiDefinition.remindersClose.storageId] ?? "0") ?? 0 }
+        set { savedCallClose = newValue }
+    }
     var arabic: Bool {
         language == "ar" || (language == "system" && Locale.preferredLanguages.first?.hasPrefix("ar") == true)
     }
@@ -187,10 +221,15 @@ struct PhonePreferences: Codable, Equatable {
     var valid: Bool {
         coordinates.valid && offsets.count == 6 && offsets.allSatisfy { (-30...30).contains($0) }
             && (-2...2).contains(hijriOffset) && ["middle", "seventh", "angle"].contains(highLatitude)
+            && PhoneUi.bindAppearanceCountdown().choices.contains(homeCountdown)
+            && PhoneUi.bindAppearancePosition().choices.contains(homePosition)
+            && PhoneUi.bindAppearancePrayers().choices.contains(homePrayers)
+            && Int(UiContract.shared.mihrabOpacity(value: Double(mihrabOpacity))) == mihrabOpacity
             && Int(AppearanceLighting.shared.resolve(saved: Int32(clamping: lighting), preset: -1)) == lighting
             && lighting >= 0 && PhoneUi.bindAppearanceCycle().choices.contains(String(appearanceCycle))
             && prayerAlerts.count == 6 && prayerAlerts.allSatisfy(\.valid)
             && PhoneUi.bindRemindersBefore().choices.contains(String(beforeReminder))
+            && PhoneUi.bindRemindersClose().choices.contains(String(callClose))
             && prayerAlerts[1].before == 0 && prayerAlerts[1].after == 0
             && quietHours.valid && fastingAlerts.valid
             && adhan.selection.valid && prayerAlerts.allSatisfy { $0.audio.valid }

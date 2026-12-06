@@ -124,6 +124,7 @@ final class FirstUseTests: XCTestCase {
         checkAppearanceHome(in: app, arabic: true)
         tap(settings)
         checkAppearanceRotation(in: app, arabic: true)
+        checkHomeLayout(in: app, arabic: true)
         tap(app.navigationBars["المظهر والعرض"].buttons.firstMatch)
         checkDeviceHealth(in: app, arabic: true, located: false, alerts: false, permission: "لم يُطلب الإذن")
         tap(app.buttons["تنبيهات الصلاة"])
@@ -136,6 +137,7 @@ final class FirstUseTests: XCTestCase {
         tap(app.navigationBars["تعديل مواقيت الصلاة بالدقائق"].buttons.firstMatch)
         XCTAssertEqual(alerts.value as? String, "0")
         checkAlertPresentation(app, arabic: true)
+        checkCallScreenClose(app, arabic: true)
         tap(app.navigationBars["تنبيهات الصلاة"].buttons.firstMatch)
         tap(app.buttons["المظهر والعرض"])
         let clockSystem = app.segmentedControls.buttons["النظام"]
@@ -331,6 +333,7 @@ final class FirstUseTests: XCTestCase {
         checkAppearanceHome(in: app, arabic: false)
         tap(settings)
         checkAppearanceRotation(in: app, arabic: false)
+        checkHomeLayout(in: app, arabic: false)
         tap(appearance.buttons.firstMatch)
         tap(app.buttons["Appearance & display"])
         checkCustomTheme(in: app, arabic: false)
@@ -601,13 +604,38 @@ final class FirstUseTests: XCTestCase {
         tap(page.buttons.firstMatch)
         XCTAssertTrue(app.navigationBars["Prayer alerts"].waitForExistence(timeout: 10))
         XCTAssertEqual(alerts.value as? String, allow ? "1" : "0")
-        if !allow { checkAlertPresentation(app, arabic: false) }
+        if !allow {
+            checkAlertPresentation(app, arabic: false)
+            checkCallScreenClose(app, arabic: false)
+        }
+    }
+
+    @MainActor
+    private func checkCallScreenClose(_ app: XCUIApplication, arabic: Bool) {
+        let close = app.descendants(matching: .any)["reminders.close"].firstMatch
+        let title = arabic ? "إغلاق شاشة الأذان" : "Close the call screen"
+        let afterAdhan = arabic ? "بعد الأذان" : "After adhan"
+        let fiveMinutes = arabic ? "٥ د" : "5 min"
+        func checkSelection(_ expected: String) {
+            let label = close.label
+            XCTAssertTrue(label.hasPrefix(title), "Unexpected call screen row: \(label)")
+            XCTAssertTrue((close.value as? String) == expected || label.hasSuffix(expected),
+                          "The call screen row must announce \(expected)")
+        }
+        revealAlertRow(close, in: app)
+        checkSelection(afterAdhan)
+        tap(close)
+        tap(app.buttons[fiveMinutes])
+        checkSelection(fiveMinutes)
+        tap(close)
+        tap(app.buttons[afterAdhan])
+        checkSelection(afterAdhan)
     }
 
     @MainActor
     private func checkAlertPresentation(_ app: XCUIApplication, arabic: Bool) {
         let before = app.descendants(matching: .any)["reminders.before"].firstMatch
-        reveal(before, in: app)
+        revealAlertRow(before, in: app)
         tap(before)
         let fifteen = arabic ? "١٥ د" : "15 min"
         tap(app.buttons[fifteen])
@@ -620,21 +648,19 @@ final class FirstUseTests: XCTestCase {
         let spoken = app.switches["reminders.spoken"]
         let masterAdhan = app.switches["reminders.adhan"]
         let announce = app.switches["reminders.announce"]
-        if !spoken.isHittable {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
-            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
-        }
-        XCTAssertTrue(spoken.isHittable)
+        revealAlertRow(spoken, in: app)
         XCTAssertEqual(spoken.label, arabic ? "تذكير صوتي" : "Spoken reminder")
         XCTAssertEqual(spoken.value as? String, "0")
+        revealAlertRow(masterAdhan, in: app)
         XCTAssertEqual(masterAdhan.value as? String, "1")
+        revealAlertRow(spoken, in: app, towardTop: true)
         changeAlertSwitch(spoken, on: true, arabic: arabic)
+        revealAlertRow(masterAdhan, in: app)
         changeAlertSwitch(masterAdhan, on: false, arabic: arabic)
-        reveal(announce, in: app)
+        revealAlertRow(announce, in: app)
         changeAlertSwitch(announce, on: true, arabic: arabic)
         let perPrayer = app.buttons["reminders.per-prayer"]
-        XCTAssertTrue(perPrayer.isHittable)
+        revealAlertRow(perPrayer, in: app, towardTop: true)
         tap(perPrayer)
         for prayer in ["fajr", "dhuhr", "asr", "maghrib", "isha"] {
             XCTAssertEqual(app.switches["prayer.adhan-\(prayer)"].value as? String, "1")
@@ -643,10 +669,23 @@ final class FirstUseTests: XCTestCase {
         changeAlertSwitch(app.switches["prayer.adhan-fajr"], on: false, arabic: arabic)
         XCTAssertEqual(app.switches["prayer.adhan-dhuhr"].value as? String, "1")
         tap(app.navigationBars.buttons.firstMatch)
+        revealAlertRow(masterAdhan, in: app, towardTop: true)
         XCTAssertEqual(masterAdhan.value as? String, "0")
         let scheduled = app.switches["reminders.enabled"]
-        if !scheduled.isHittable { app.swipeDown() }
+        revealAlertRow(scheduled, in: app, towardTop: true)
         XCTAssertEqual(scheduled.value as? String, "0")
+    }
+
+    @MainActor
+    private func revealAlertRow(_ element: XCUIElement, in app: XCUIApplication, towardTop: Bool = false,
+                                file: StaticString = #filePath, line: UInt = #line) {
+        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+        let start = towardTop ? upper : lower
+        let end = towardTop ? lower : upper
+        reveal(element, in: app, scroll: {
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+        }, file: file, line: line)
     }
 
     @MainActor
@@ -817,6 +856,56 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
+    private func checkHomeLayout(in app: XCUIApplication, arabic: Bool) {
+        func revealLayoutControl(_ element: XCUIElement, forward: Bool = true) {
+            let x = arabic ? 0.07 : 0.93
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: forward ? 0.66 : 0.42))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: forward ? 0.42 : 0.66))
+            for _ in 0..<10 {
+                if element.exists && element.isHittable { return }
+                from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.15)
+            }
+            XCTAssertTrue(element.exists && element.isHittable, app.debugDescription)
+        }
+        XCTAssertTrue(app.navigationBars[arabic ? "المظهر والعرض" : "Appearance & display"].waitForExistence(timeout: 10))
+        let countdown = app.segmentedControls["appearance.countdown"]
+        let hidden = countdown.buttons[arabic ? "مخفي" : "Hidden"]
+        revealLayoutControl(hidden)
+        XCTAssertEqual(countdown.label, arabic ? "العد التنازلي للصلاة" : "Prayer countdown")
+        tap(hidden)
+        XCTAssertTrue(hidden.isSelected)
+        let position = app.segmentedControls["appearance.position"]
+        let left = position.buttons[arabic ? "يسار" : "Left"]
+        revealLayoutControl(left)
+        XCTAssertEqual(position.label, arabic ? "موضع العد التنازلي" : "Countdown position")
+        tap(left)
+        XCTAssertTrue(left.isSelected)
+        let information = app.segmentedControls["appearance.prayers"]
+        let next = information.buttons[arabic ? "القادمة فقط" : "Next only"]
+        revealLayoutControl(next)
+        XCTAssertEqual(information.label, arabic ? "معلومات الصلاة" : "Prayer information")
+        tap(next)
+        XCTAssertTrue(next.isSelected)
+        let opacity = app.steppers["appearance.mihrab-opacity"]
+        let increase = opacity.buttons["appearance.mihrab-opacity-Increment"]
+        revealLayoutControl(increase)
+        XCTAssertEqual(opacity.value as? String, arabic ? "٨٥" : "85")
+        tap(increase)
+        XCTAssertEqual(opacity.value as? String, arabic ? "٩٠" : "90")
+        tap(app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"])
+        XCTAssertFalse(app.descendants(matching: .any)["phone.home.countdown"].firstMatch.exists)
+        tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
+        let reset = app.buttons["appearance.reset"]
+        revealLayoutControl(reset)
+        tap(reset)
+        revealLayoutControl(increase, forward: false)
+        XCTAssertEqual(opacity.value as? String, arabic ? "٨٥" : "85")
+        let mihrab = countdown.buttons[arabic ? "محراب" : "Mihrab"]
+        revealLayoutControl(mihrab, forward: false)
+        XCTAssertTrue(mihrab.isSelected)
+    }
+
+    @MainActor
     private func checkAppearanceRotation(in app: XCUIApplication, arabic: Bool) {
         let light = app.descendants(matching: .any)["appearance.lighting"].firstMatch
         XCTAssertTrue(light.waitForExistence(timeout: 10))
@@ -858,7 +947,8 @@ final class FirstUseTests: XCTestCase {
         let prayer = app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"]
         XCTAssertTrue(prayer.isSelected)
         tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
-        reveal(apply, in: app)
+        for _ in 0..<6 where !apply.isHittable { app.swipeDown() }
+        XCTAssertTrue(apply.isHittable)
         XCTAssertFalse(apply.isEnabled, "Home discarded the unapplied draft")
         tap(prayer)
     }
@@ -872,11 +962,11 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication,
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, scroll: (() -> Void)? = nil,
                         file: StaticString = #filePath, line: UInt = #line) {
         for _ in 0..<6 {
             if element.isHittable { return }
-            app.swipeUp()
+            if let scroll { scroll() } else { app.swipeUp() }
         }
         XCTAssertTrue(element.isHittable, file: file, line: line)
     }

@@ -42,7 +42,6 @@ must account for every other ID; this report alone does not prove implementation
 | `tests.open` | unimplemented | The phone renders its real scheduled alert tests directly in Settings. It has no separate TV preview menu. |
 | `device.companion` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `prayer.facing` | os-unsupported | Phone Qibla follows the handset compass. A fixed room bearing calibrates a stationary TV screen. |
-| `reminders.close` | unimplemented | The phone Adhan screen closes with playback or on user action. It has no TV return-to-input timer. |
 | `radio.playback` | unimplemented | Phone radio has separate Play, Pause and Stop session actions. |
 | `radio.resume` | unimplemented | Phone radio waits for Play after Adhan. |
 | `radio.screen-off` | os-unsupported | Phone radio can continue after the user locks the handset. Miqat cannot switch off its panel. |
@@ -86,13 +85,8 @@ must account for every other ID; this report alone does not prove implementation
 | `pairing.approve` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `pairing.reject` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `pairing.revoke` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
-| `appearance.countdown` | unimplemented | The standalone phone prayer page has no TV countdown layout picker. |
-| `appearance.position` | unimplemented | The phone prayer page uses a responsive portrait layout and has no TV edge-position editor. |
-| `appearance.prayers` | unimplemented | Phone prayer presentation has its own grid and timetable, with no TV prayer-list mode editor. |
 | `appearance.favourites` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
-| `appearance.mihrab-opacity` | unimplemented | The phone prayer page has no independent mihrab opacity editor. |
 | `appearance.focus-lighting` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
-| `appearance.reset` | unimplemented | Phone settings have no appearance-only reset action. |
 
 ## Android phone
 

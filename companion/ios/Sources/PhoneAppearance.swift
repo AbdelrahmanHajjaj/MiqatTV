@@ -81,6 +81,16 @@ struct PhoneAppearance: Decodable {
         return max(minimum, Double(opacity) / 255)
     }
 
+    static func mihrabNeedsTextSurface(_ preferences: PhonePreferences) -> Bool {
+        guard preferences.theme == "custom" else { return false }
+        let colors = Self.colors(preferences)
+        guard let ground = rgb(colors["lapis-900"]), let surface = rgb(colors["lapis-800"]),
+              let ink = rgb(colors["plaster-100"]), let muted = rgb(colors["mist-400"]),
+              let accent = rgb(colors["gold-400"]) else { return true }
+        return ThemePalette.shared.mihrabNeedsTextSurface(ground: ground, surface: surface, ink: ink, muted: muted,
+            accent: accent, minimumShade: Int32(0.82 * 255), percent: Int32(preferences.mihrabOpacity))
+    }
+
     static func secondaryArtworkText(_ preferences: PhonePreferences) -> AnyShapeStyle {
         preferences.theme == "custom" ? AnyShapeStyle(color("mist-400", preferences: preferences))
             : AnyShapeStyle(HierarchicalShapeStyle.secondary)

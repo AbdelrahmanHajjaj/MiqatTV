@@ -282,6 +282,7 @@ struct PhoneAppearanceEditor: View {
                         .pickerStyle(.segmented)
                         .accessibilityLabel(cycle.title(preferences))
                     }
+                    HomeLayoutSettings(preferences: $preferences)
                 }
                 DisplaySettings(preferences: $preferences)
                 if let openHome {
@@ -502,6 +503,41 @@ private struct PhoneThemeEditor: View {
                     .accessibilityIdentifier("appearance.theme.done")
                 }
             }
+        }
+    }
+}
+
+private struct HomeLayoutSettings: View {
+    @Binding var preferences: PhonePreferences
+
+    var body: some View {
+        layoutChoice(PhoneUi.bindAppearanceCountdown(), $preferences.homeCountdown, labels("homeCountdowns"))
+        layoutChoice(PhoneUi.bindAppearancePosition(), $preferences.homePosition, labels("homeSides") + labels("homeBars"))
+        layoutChoice(PhoneUi.bindAppearancePrayers(), $preferences.homePrayers, labels("homePrayerModes"))
+        let opacity = PhoneUi.bindAppearanceMihrabOpacity()
+        opacity.stepper(value: $preferences.mihrabOpacity) {
+            LabeledContent(opacity.definition.title(preferences),
+                           value: preferences.displayDigits("\(preferences.mihrabOpacity)%"))
+        }
+        PhoneUi.bindAppearanceReset().button(preferences) { preferences.resetHomeLayout() }
+    }
+
+    private func labels(_ id: String) -> [String] { PhoneData.list(id, arabic: preferences.arabic) }
+
+    private func layoutChoice(_ control: PhoneChoiceBinding, _ value: Binding<String>, _ names: [String]) -> some View {
+        VStack(alignment: .leading) {
+            Text(control.title(preferences)).accessibilityHidden(true)
+            ScrollView(.horizontal) {
+                control.picker(preferences, selection: value) {
+                    ForEach(control.choices.indices, id: \.self) { index in
+                        Text(names[index]).tag(control.choices[index])
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityLabel(control.title(preferences))
+                .fixedSize(horizontal: true, vertical: false)
+            }
+            .scrollIndicators(.hidden)
         }
     }
 }

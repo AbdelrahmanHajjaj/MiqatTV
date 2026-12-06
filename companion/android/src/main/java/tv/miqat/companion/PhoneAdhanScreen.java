@@ -9,6 +9,7 @@ import android.view.*;
 import android.widget.*;
 
 import org.json.JSONObject;
+import tv.miqat.companion.core.PhonePrayerRules;
 
 /** Optional view of the existing playback session; leaving the view never owns playback. */
 public final class PhoneAdhanScreen extends Activity {
@@ -16,14 +17,21 @@ public final class PhoneAdhanScreen extends Activity {
     private final Handler clock = new Handler(Looper.getMainLooper());
     private String eventId;
     private boolean volumeKeys;
+    private int closeMinutes;
+    private long closeAt;
+    private TextView playbackStatus;
     private int ink, accent, ground;
     LinearLayout content;
     AlertDialog closeDialog;
     private final Runnable session =
             new Runnable() {
                 public void run() {
-                    if (!current()) finish();
+                    boolean playing = current();
+                    String active = PhonePlayback.currentId();
+                    if ((!playing && !active.isEmpty()) || PhonePrayerRules.INSTANCE.closeCallScreen(
+                            closeAt, SystemClock.elapsedRealtime(), playing)) stopAndClose();
                     else {
+                        if (!playing) playbackStatus.setText(PhoneAlarms.text(PhoneAdhanScreen.this, "phone_adhan_finished"));
                         clock.postDelayed(this, 500);
                     }
                 }
@@ -58,7 +66,8 @@ public final class PhoneAdhanScreen extends Activity {
     public void onCreate(Bundle saved) {
         super.onCreate(saved);
         eventId = getIntent().getStringExtra("id");
-        if (!current()) {
+        closeAt = saved == null ? 0L : saved.getLong("call-close-at", 0L);
+        if (!current() && (closeAt <= SystemClock.elapsedRealtime() || !PhonePlayback.currentId().isEmpty())) {
             finish();
             return;
         }
@@ -70,6 +79,7 @@ public final class PhoneAdhanScreen extends Activity {
                 return;
             }
             volumeKeys = settings.value("reminders.volume-keys").equals("true");
+            closeMinutes = settings.number("reminders.close");
             if (Build.VERSION.SDK_INT >= 27) {
                 setShowWhenLocked(true);
                 setTurnScreenOn(true);
@@ -103,7 +113,8 @@ public final class PhoneAdhanScreen extends Activity {
                                     System.currentTimeMillis(), PhoneAlarms.arabic(this)),
                     32,
                     accent);
-            label(content, PhoneAlarms.text(this, "phone_swipe_stop"), 14, ink);
+            playbackStatus = label(content, PhoneAlarms.text(this, "phone_swipe_stop"), 14, ink);
+            playbackStatus.setTag("adhan.playback-status");
             LinearLayout footer = new LinearLayout(this);
             footer.setOrientation(LinearLayout.VERTICAL);
             footer.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -197,7 +208,16 @@ public final class PhoneAdhanScreen extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (content != null) clock.post(session);
+        if (content != null) {
+            if (closeAt == 0L) closeAt = PhonePrayerRules.INSTANCE.callScreenDeadline(SystemClock.elapsedRealtime(), closeMinutes);
+            clock.post(session);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle saved) {
+        super.onSaveInstanceState(saved);
+        saved.putLong("call-close-at", closeAt);
     }
 
     @Override

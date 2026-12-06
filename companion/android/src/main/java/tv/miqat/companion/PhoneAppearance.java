@@ -220,7 +220,15 @@ final class PhoneAppearance {
             parent.addView(a.views.text(a.t("homeLayout"), 18, a.ink));
             a.phoneUi.control(a.phoneUi.data.controls.get("appearance.lighting"));
             a.phoneUi.control(a.phoneUi.data.controls.get("appearance.cycle"));
+            java.util.Map<String, String> defaults = new java.util.LinkedHashMap<>();
+            for (String id : new String[] {"appearance.countdown", "appearance.position", "appearance.prayers", "appearance.mihrab-opacity"}) {
+                a.phoneUi.control(a.phoneUi.data.controls.get(id));
+                defaults.put(id, a.phoneUi.data.defaults.get(id));
+            }
             a.phoneUi.control(a.phoneUi.data.controls.get("appearance.home-background"));
+            String reset = PhoneControls.id("appearance.reset", Widget.BUTTON);
+            a.views.button(parent, a.t(a.phoneUi.data.actionLabel(reset)), () -> a.phoneUi.save(defaults, false))
+                    .setTag("phone." + reset);
             String home = PhoneControls.id("appearance.home", Widget.BUTTON);
             a.views.button(parent, a.t(a.phoneUi.data.actionLabel(home)), () -> a.tab("prayers"))
                     .setTag("phone." + home);
