@@ -26,14 +26,20 @@ object ThemeContrast {
         return backdropOpacity(ground, ground, text, minimum, 0, 0)
     }
 
+    internal fun surfaceOpacity(ground: Int, panel: Int, text: IntArray, shade: Int, requested: Int): Int {
+        val opacity = requested.coerceIn(0, 255)
+        val dark = blend(panel, artworkExtreme(ground, shade, false), opacity, false)
+        val light = blend(panel, artworkExtreme(ground, shade, true), opacity, true)
+        return if (readableBetween(text.map(::luminance), dark, light)) opacity else 255
+    }
+
     internal fun backdropOpacity(darkGround: Int, lightGround: Int, text: IntArray, minimum: Int,
                                  highlight: Int, highlightAlpha: Int): Int {
         val foregrounds = text.map(::luminance)
         fun readable(opacity: Int): Boolean {
-            val dark = luminance(blend(highlight, artworkExtreme(darkGround, opacity, false), highlightAlpha, false))
-            val light = luminance(blend(highlight, artworkExtreme(lightGround, opacity, true), highlightAlpha, true))
-            return foregrounds.all { (it < dark && ratio(it, dark) >= MINIMUM_TEXT_RATIO) ||
-                (it > light && ratio(it, light) >= MINIMUM_TEXT_RATIO) }
+            val dark = blend(highlight, artworkExtreme(darkGround, opacity, false), highlightAlpha, false)
+            val light = blend(highlight, artworkExtreme(lightGround, opacity, true), highlightAlpha, true)
+            return readableBetween(foregrounds, dark, light)
         }
         var low = minimum
         var high = 256
@@ -42,6 +48,13 @@ object ThemeContrast {
             if (readable(opacity)) high = opacity else low = opacity + 1
         }
         return low
+    }
+
+    private fun readableBetween(foregrounds: List<Double>, dark: Int, light: Int): Boolean {
+        val lowest = luminance(dark)
+        val highest = luminance(light)
+        return foregrounds.all { (it < lowest && ratio(it, lowest) >= MINIMUM_TEXT_RATIO) ||
+            (it > highest && ratio(it, highest) >= MINIMUM_TEXT_RATIO) }
     }
 
     internal fun artworkExtreme(ground: Int, opacity: Int, white: Boolean): Int =

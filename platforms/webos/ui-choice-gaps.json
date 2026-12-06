@@ -1,8 +1,1 @@
-[
-  {
-    "id": "appearance.theme",
-    "state": "unimplemented",
-    "values": ["custom"],
-    "reason": "Imported custom themes are not implemented; the shared preset catalog remains available."
-  }
-]
+[]
