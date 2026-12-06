@@ -504,6 +504,17 @@ final class PhoneUiCheck {
                     && a.phoneUi.time(a.phoneUi.settings.day(afterIsha, 0).times[5]).contentEquals(ishaTime.getText())
                     && a.body.findViewWithTag("phone.prayer.fajr") == null,
                     "Current and next keeps today's Isha when tomorrow's Fajr is unavailable");
+            long sunrise = (long) Math.ceil(a.phoneUi.settings.day(afterIsha, 0).times[1]);
+            renderHomeAt(a, sunrise - 1);
+            check(a.body.findViewWithTag("phone.prayer.fajr") != null
+                    && !a.phoneUi.home.prayerTransitionDue(sunrise - 1)
+                    && a.phoneUi.home.prayerTransitionDue(sunrise),
+                    "The foreground refresh must pick up the end of Fajr at sunrise");
+            renderHomeAt(a, sunrise);
+            check(a.body.findViewWithTag("phone.prayer.fajr") == null
+                    && a.body.findViewWithTag("phone.prayer.dhuhr") != null
+                    && !a.phoneUi.home.prayerTransitionDue(sunrise),
+                    "Sunrise clears the current Fajr row and keeps the next Dhuhr row");
             check(a.phoneUi.save(Map.of("appearance.prayers", "none"), false), "Hide the prayer list");
             renderHomeAt(a, winter);
             check(a.body.findViewWithTag("phone.prayers.unavailable") == null && a.body.findViewWithTag("phone.prayers") == null,

@@ -44,7 +44,15 @@ class PhonePrayerRulesTest {
         assertNull(rows("next", times, null))
         for (mode in listOf("all", "current", "next", "both")) assertNull(rows(mode, null, null))
         assertEquals(emptyList(), rows("none", null, null))
+        val beforeSunrise = PhonePrayerRules.selection(times, tomorrow, times[1] - 1)
         val afterSunrise = PhonePrayerRules.selection(times, tomorrow, times[1])
+        for (mode in listOf("current", "both")) {
+            val layout = PhoneHomeLayout("hidden", "auto", mode)
+            assertEquals(times[1].toLong(), layout.nextRowRefreshAt(beforeSunrise))
+            assertEquals(0L, layout.nextRowRefreshAt(afterSunrise))
+        }
+        for (mode in listOf("all", "next", "none"))
+            assertEquals(0L, PhoneHomeLayout("hidden", "auto", mode).nextRowRefreshAt(beforeSunrise))
         assertEquals(emptyList(), PhoneHomeLayout("hidden", "auto", "current").prayerRows(afterSunrise))
         val all = PhoneHomeLayout("hidden", "auto", "all").prayerRows(afterSunrise)
         assertEquals(times.mapIndexed { index, time -> PhoneHomePrayer(index, time, index == 2) }, all)

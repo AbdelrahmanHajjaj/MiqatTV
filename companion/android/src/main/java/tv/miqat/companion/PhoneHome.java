@@ -25,7 +25,7 @@ final class PhoneHome {
 
     private TextView countdown, status;
     private PlaybackWave playback;
-    private long nextTime, lastTick;
+    private long nextTime, nextRowRefreshAt, lastTick;
     private int renderedDay;
     private String renderedZone = "";
     private List<String> rotationBase = List.of();
@@ -85,7 +85,7 @@ final class PhoneHome {
                             return;
                         }
                         lastTick = now;
-                        if (nextTime > 0 && System.currentTimeMillis() >= nextTime) {
+                        if (prayerTransitionDue(now)) {
                             a.render();
                             return;
                         }
@@ -119,6 +119,7 @@ final class PhoneHome {
             status = null;
             playback = null;
             nextTime = 0;
+            nextRowRefreshAt = 0;
         }
     }
 
@@ -126,11 +127,16 @@ final class PhoneHome {
         clock.removeCallbacksAndMessages(null);
     }
 
+    boolean prayerTransitionDue(long now) {
+        return (nextTime > 0 && now >= nextTime) || (nextRowRefreshAt > 0 && now >= nextRowRefreshAt);
+    }
+
     void render(long now) throws Exception {
         countdown = null;
         status = null;
         playback = null;
         nextTime = 0;
+        nextRowRefreshAt = 0;
         if (a.onboarding.needed()) {
             a.views
                     .navigationRow(
@@ -162,6 +168,7 @@ final class PhoneHome {
         alertStatus();
         PhoneHomeLayout layout = new PhoneHomeLayout(ui.settings.value("appearance.countdown"),
                 ui.settings.value("appearance.position"), ui.settings.value("appearance.prayers"));
+        nextRowRefreshAt = layout.nextRowRefreshAt(selection);
         if (layout.getShowsCountdown() && !layout.getAfterPrayers()) renderCountdown(layout, now);
         renderTimes(layout.prayerRows(selection));
         if (layout.getShowsCountdown() && layout.getAfterPrayers()) renderCountdown(layout, now);
