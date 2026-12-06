@@ -82,10 +82,26 @@ final class FirstUseTests: XCTestCase {
         XCTAssertEqual(pair.frame.midY, setupTV.frame.midY, accuracy: 2)
         XCTAssertGreaterThan(pair.frame.midX, setupTV.frame.midX)
 
+        tap(prayer)
+        reveal(confirmLocation, in: app)
+        tap(confirmLocation)
+        let confirm = app.buttons["miqat.location.confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+
         tap(settings)
+        tap(app.buttons["المظهر والعرض"])
+        checkAppearanceHome(in: app, arabic: true)
+        tap(settings)
+        tap(app.navigationBars["المظهر والعرض"].buttons.firstMatch)
         checkDeviceHealth(in: app, arabic: true, located: false, alerts: false, permission: "لم يُطلب الإذن")
         tap(app.buttons["تنبيهات الصلاة"])
         let alerts = scheduledAlerts(in: app, arabic: true)
+        XCTAssertEqual(alerts.value as? String, "0")
+        let offsets = app.buttons["تعديل مواقيت الصلاة بالدقائق"]
+        reveal(offsets, in: app)
+        tap(offsets)
+        checkResetOffsets(in: app, arabic: true)
+        tap(app.navigationBars["تعديل مواقيت الصلاة بالدقائق"].buttons.firstMatch)
         XCTAssertEqual(alerts.value as? String, "0")
         checkAlertPresentation(app, arabic: true)
         tap(app.navigationBars["تنبيهات الصلاة"].buttons.firstMatch)
@@ -98,9 +114,9 @@ final class FirstUseTests: XCTestCase {
         tap(app.navigationBars["المظهر والعرض"].buttons.firstMatch)
 
         tap(prayer)
+        reveal(confirmLocation, in: app)
         tap(confirmLocation)
-        let confirm = app.buttons["miqat.location.confirm"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "Location opens again after the Home shortcut")
 
         cityDefault(in: app, label: "حسب المدينة", select: true)
         let custom = app.buttons["إحداثيات مخصّصة"]
@@ -277,6 +293,8 @@ final class FirstUseTests: XCTestCase {
         reveal(applyTheme, in: app)
         tap(applyTheme)
         XCTAssertFalse(applyTheme.isEnabled, "Apply saves the preview")
+        checkAppearanceHome(in: app, arabic: false)
+        tap(settings)
         tap(appearance.buttons.firstMatch)
         checkSystemClock(in: app)
         tap(fasting)
@@ -475,8 +493,10 @@ final class FirstUseTests: XCTestCase {
         tap(offsets)
         let page = app.navigationBars["Prayer time offsets"]
         XCTAssertTrue(page.waitForExistence(timeout: 10))
+        if !allow { checkResetOffsets(in: app) }
         tap(page.buttons.firstMatch)
         XCTAssertTrue(app.navigationBars["Prayer alerts"].waitForExistence(timeout: 10))
+        XCTAssertEqual(alerts.value as? String, allow ? "1" : "0")
         if !allow { checkAlertPresentation(app, arabic: false) }
     }
 
@@ -531,6 +551,37 @@ final class FirstUseTests: XCTestCase {
         let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", on ? "1" : "0"),
                                                 object: control)
         XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 5), .completed)
+    }
+
+    @MainActor
+    private func checkResetOffsets(in app: XCUIApplication, arabic: Bool = false) {
+        let fajr = app.textFields.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+            "offsets.fajr", arabic ? "الفجر" : "Fajr")).firstMatch
+        let sunrise = app.textFields.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+            "offsets.sunrise", arabic ? "الشروق" : "Sunrise")).firstMatch
+        let zero = arabic ? "٠" : "0"
+        replace(fajr, with: "3\n")
+        replace(sunrise, with: "-2\n")
+        XCTAssertEqual(fajr.value as? String, arabic ? "٣" : "3")
+        XCTAssertEqual(sunrise.value as? String, arabic ? "-٢" : "-2")
+
+        let reset = app.buttons["offsets.reset"]
+        reveal(reset, in: app)
+        XCTAssertEqual(reset.label, arabic ? "إعادة الدقائق إلى الصفر" : "Reset adjustments")
+        tap(reset)
+        app.swipeDown()
+        XCTAssertEqual(fajr.value as? String, zero)
+        XCTAssertEqual(sunrise.value as? String, zero)
+
+        app.terminate()
+        app.launch()
+        tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
+        tap(app.buttons[arabic ? "تنبيهات الصلاة" : "Prayer alerts"])
+        let offsets = app.buttons[arabic ? "تعديل مواقيت الصلاة بالدقائق" : "Prayer time offsets"]
+        reveal(offsets, in: app)
+        tap(offsets)
+        XCTAssertEqual(fajr.value as? String, zero)
+        XCTAssertEqual(sunrise.value as? String, zero)
     }
 
     @MainActor
@@ -628,6 +679,28 @@ final class FirstUseTests: XCTestCase {
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), file: file, line: line)
         element.tap()
+    }
+
+    @MainActor
+    private func checkAppearanceHome(in app: XCUIApplication, arabic: Bool) {
+        let apply = app.buttons["appearance.apply"]
+        let aurora = app.buttons["appearance.preset.aurora"]
+        reveal(aurora, in: app)
+        let candidate = aurora.isSelected ? app.buttons["appearance.preset.mihrab"] : aurora
+        tap(candidate)
+        reveal(apply, in: app)
+        XCTAssertTrue(apply.isEnabled, "The fixture leaves a draft unapplied")
+        let home = app.buttons["appearance.home"]
+        reveal(home, in: app)
+        XCTAssertEqual(home.label, arabic ? "الرئيسية" : "Home")
+        tap(home)
+        XCTAssertTrue(app.navigationBars[arabic ? "الصلاة" : "Prayer"].waitForExistence(timeout: 10))
+        let prayer = app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"]
+        XCTAssertTrue(prayer.isSelected)
+        tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
+        reveal(apply, in: app)
+        XCTAssertFalse(apply.isEnabled, "Home discarded the unapplied draft")
+        tap(prayer)
     }
 
     @MainActor
