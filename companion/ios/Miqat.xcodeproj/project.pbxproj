@@ -119,7 +119,7 @@
         A10000000000000000000016 = {
             isa = PBXNativeTarget;
             buildConfigurationList = A10000000000000000000019;
-            buildPhases = (A10000000000000000000023, A10000000000000000000028, );
+            buildPhases = (A10000000000000000000046, A10000000000000000000023, A10000000000000000000028, );
             buildRules = ();
             dependencies = ();
             fileSystemSynchronizedGroups = (A10000000000000000000017, );
@@ -168,7 +168,7 @@
         A10000000000000000000023 = {
             isa = PBXSourcesBuildPhase;
             buildActionMask = 2147483647;
-            files = (A10000000000000000000024, A10000000000000000000042, );
+            files = (A10000000000000000000024, A10000000000000000000042, A10000000000000000000044, );
             runOnlyForDeploymentPostprocessing = 0;
         };
         A10000000000000000000024 = {
@@ -184,6 +184,26 @@
             lastKnownFileType = sourcecode.swift;
             path = Sources/PhoneClock.swift;
             sourceTree = SOURCE_ROOT;
+        };
+        A10000000000000000000044 = {
+            isa = PBXBuildFile;
+            fileRef = A10000000000000000000045;
+        };
+        A10000000000000000000045 = {
+            isa = PBXFileReference;
+            lastKnownFileType = sourcecode.swift;
+            path = Sources/PhoneBackgroundImage.swift;
+            sourceTree = SOURCE_ROOT;
+        };
+        A10000000000000000000046 = {
+            isa = PBXShellScriptBuildPhase;
+            alwaysOutOfDate = 1;
+            buildActionMask = 2147483647;
+            files = ();
+            name = "Stage widget Daylight resources";
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/sh;
+            shellScript = "node \"$SRCROOT/stage-resources.mjs\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\" --widget\n";
         };
         A10000000000000000000025 = {
             isa = PBXResourcesBuildPhase;

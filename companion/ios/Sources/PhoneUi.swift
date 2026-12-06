@@ -53,8 +53,9 @@ struct PhoneActionBinding {
 
     func disclosure<Content: View>(_ preferences: PhonePreferences, expanded: Binding<Bool>,
                                    @ViewBuilder content: @escaping () -> Content) -> some View {
-        DisclosureGroup(title(preferences), isExpanded: expanded) { content() }
-            .accessibilityIdentifier(identifier ?? definition.id)
+        DisclosureGroup(isExpanded: expanded, content: content) {
+            Text(title(preferences)).accessibilityIdentifier(identifier ?? definition.id)
+        }
     }
 }
 

@@ -24,14 +24,13 @@ final class PhoneMediaArtwork extends LayerDrawable {
         JSONObject colors = settings.data.colors(settings.value("appearance.theme"));
         int ground = Color.parseColor(colors.getString("lapis-900"));
         int accent = Color.parseColor(colors.getString("gold-400"));
-        PhoneBackdrop.Artwork photo = null;
+        Drawable scene = new ColorDrawable(ground);
         try {
-            photo = PhoneBackdrop.read(context, settings.value("appearance.background"));
+            scene = PhoneBackdrop.selected(context, settings, settings.value("appearance.background"), settings.value("appearance.theme"));
         } catch (java.io.IOException unavailable) {
             // Artwork failure must not prevent an otherwise valid adhan.
             android.util.Log.w("MiqatArtwork", "Selected background unavailable", unavailable);
         }
-        Drawable scene = photo == null ? new ColorDrawable(ground) : new PhoneBackdrop(photo);
         // Android's media card applies its own contrast scrim over this bitmap.
         int topShade = systemShade ? 0x22000000 : 0x55000000;
         int bottomShade = systemShade ? 0x55000000 : 0xbb000000;
