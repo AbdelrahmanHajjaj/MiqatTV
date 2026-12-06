@@ -13,6 +13,7 @@
   var offsetsControl = uiContract.bind('prayer.offsets', 'action');
   var facingControl = uiContract.bind('prayer.facing', 'number');
   var AppearanceDraft = window['tv.miqat:core'].tv.miqat.core.AppearanceDraft;
+  var backgroundRules = window['tv.miqat:core'].tv.miqat.core.PhoneBackground;
   var appearanceCarousel = window['tv.miqat:core'].tv.miqat.core.AppearanceCarousel;
   var appearanceRotation = window['tv.miqat:core'].tv.miqat.core.AppearanceRotation;
   var appearanceLighting = window['tv.miqat:core'].tv.miqat.core.AppearanceLighting;
@@ -500,9 +501,11 @@
   }
   function currentAppearance() {
     return appearanceDraft || new AppearanceDraft(
-      prefs.preset || (prefs.theme !== 'custom' && backgroundMode(prefs.theme, prefs.background) === D.presetBackgrounds[prefs.theme] ? prefs.theme : 'mihrab'), prefs.theme, prefs.background);
+      prefs.preset || (prefs.theme !== 'custom' && (prefs.background === 'theme' || prefs.background === D.presetBackgrounds[prefs.theme]) ? prefs.theme : 'mihrab'), prefs.theme, prefs.background);
   }
-  function backgroundMode(theme, background) { return background === 'theme' ? D.presetBackgrounds[theme] : background; }
+  function backgroundMode(theme, background, preset) {
+    return background === 'theme' ? D.presetBackgrounds[backgroundRules.recipeTheme(theme, preset)] : background;
+  }
   function backgroundImage(theme, mode, now, complete, colors, home) {
     var image = '';
     if (D.scenes.indexOf(mode) >= 0) { image = 'url("backgrounds/' + mode + '.jpg")'; }
@@ -545,6 +548,7 @@
   }
   function previewAppearance() {
     var draft = currentAppearance(), result = A.prefs(prefs);
+    result.preset = draft.preset;
     result.theme = draft.theme;
     if (draft.theme === 'custom') { result.customPalette = paletteDraft || prefs.customPalette || D.palettes.mihrab; }
     result.background = draft.background;
@@ -586,14 +590,15 @@
       !appearanceDraft && !media && !overlay.firstChild && prefs.appearanceCycle !== 0;
   }
   function setPrefs(next) {
-    if (next.theme !== prefs.theme || next.background !== prefs.background || next.appearanceCycle !== prefs.appearanceCycle) {
+    if (next.theme !== prefs.theme || next.background !== prefs.background || next.appearanceCycle !== prefs.appearanceCycle ||
+        next.theme === 'custom' && next.background === 'theme' && next.preset !== prefs.preset) {
       homeRotation = null;
     }
     prefs = next; cacheKey = '';
   }
   function homeAppearance() {
     if (!homeRotation) {
-      homeRotation = {at: 0, theme: prefs.theme, background: backgroundMode(prefs.theme, prefs.background)};
+      homeRotation = {at: 0, theme: prefs.theme, background: backgroundMode(prefs.theme, prefs.background, prefs.preset)};
     }
     if (!homeRotation.at && rotatingHome()) { homeRotation.at = appearanceRotation.next(Date.now(), prefs.appearanceCycle); }
     return homeRotation;
@@ -641,7 +646,7 @@
     var start = appearanceCarousel.start(index, list.length);
     for (var i = start; i < Math.min(list.length, start + 3); i++) {
       var theme = key === 'background' ? draft.theme : list[i].value;
-      var background = key === 'background' ? backgroundMode(theme, list[i].value) : D.presetBackgrounds[theme];
+      var background = backgroundMode(theme, key === 'background' ? list[i].value : 'theme', draft.preset);
       var colors = colorsFor(theme, paletteDraft || prefs.customPalette);
       var selected = i === index && (key !== 'preset' || draft.matchesPreset(D.presetBackgrounds[draft.preset]));
       var art = key === 'theme' ? ['lapis-900','lapis-800','gold-400','plaster-100'].map(function (color) {
@@ -660,7 +665,7 @@
     if (next === draft[key] && (delta !== 0 || key !== 'preset' || draft.matchesPreset(D.presetBackgrounds[next]))) { return; }
     if (key !== 'background') { paletteEditor = false; }
     appearanceDraft = key === 'preset' ? draft.pickPreset(next, D.presetBackgrounds[next]) :
-      key === 'theme' ? draft.pickTheme(next, backgroundMode(draft.theme, draft.background)) : draft.pickBackground(next);
+      key === 'theme' ? draft.pickTheme(next, backgroundMode(draft.theme, draft.background, draft.preset)) : draft.pickBackground(next);
     companionUiState();
     render('[data-action=carousel][data-value=' + key + ']');
   }
@@ -836,7 +841,7 @@
     function rect(rx, ry, rw, rh, fill, stroke, prayerCell) {
       return '<rect x="' + rx + '" y="' + ry + '" width="' + rw + '" height="' + rh + '" rx="' + (prayerCell ? surface.prayerRadius : surface.radius === null ? 14 : surface.radius) + '" fill="' + (fill === c['lapis-800'] ? surface.fill : fill) + '"' + (stroke ? ' stroke="' + (surface.stroke ? surface.edge : stroke) + '" stroke-width="' + (surface.stroke || 3) + '"' : '') + '/>';
     }
-    var mode = backgroundMode(p.theme, p.background), light = ambientLighting(p, p.theme, mode);
+    var mode = backgroundMode(p.theme, p.background, p.preset), light = ambientLighting(p, p.theme, mode);
     var svg = p.theme !== 'custom' && light ? '<rect width="1920" height="1080" fill="' + light.color + '" fill-opacity="' + light.opacity + '"/>' : '';
     // Old WebKit clips later controls when the preview SVG uses an image or pattern paint server.
     var background = backgroundAttributes(p.theme, mode, new Date(), true, c);
@@ -946,7 +951,7 @@
     }
     stage.setAttribute('data-layout', prefs.homeLayout); stage.setAttribute('data-side', prefs.archSide);
     stage.setAttribute('data-reduce-motion', String(prefs.reduceMotion));
-    var background = backgroundMode(look.theme, look.background);
+    var background = backgroundMode(look.theme, look.background, prefs.preset);
     stage.setAttribute('data-pattern', background); stage.setAttribute('data-prayers', prefs.prayerMode);
     stage.setAttribute('data-home-bar', prefs.homeBar); stage.setAttribute('data-quick-labels', String(prefs.quickLabels));
     var pairingKey = view === 'pairing' && companion.open && companion.qr ? window.PairingQr.encode(companion.qr) + ':' + themeKey() + ':' + language() + ':' + prefs.uiScale : '';
@@ -1749,7 +1754,6 @@
       if (!appearanceDraft) { return; }
       var appearance = previewAppearance();
       if (appearance.theme === 'custom' && !A.validPalette(appearance.customPalette)) { notify(s('phone_theme_colors_invalid')); return; }
-      appearance.preset = appearanceDraft.preset;
       savePrefs(appearance, action, null, function () { clearAppearance(); homeRotation = null; });
       return;
     }

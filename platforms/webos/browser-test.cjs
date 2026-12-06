@@ -276,12 +276,40 @@ const server = http.createServer((req, res) => {
         await page.keyboard.press('ArrowDown');
         assert.equal(await focused(), action, 'remote Down reaches ' + action);
       }
-      async function open(lang) {
+      async function open(lang, presetKey) {
         await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
         await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
         await page.locator('[data-action=section][data-value=appearance]').focus();
         await page.keyboard.press(lang === 'ar' ? 'ArrowLeft' : 'ArrowRight');
+        if (presetKey) await page.keyboard.press(presetKey);
         await down('appearance-customize'); await page.keyboard.press('Enter'); await down('carousel');
+      }
+      for (const lang of ['ar', 'en']) {
+        const next = lang === 'ar' ? 'ArrowLeft' : 'ArrowRight';
+        await page.evaluate(lang => localStorage.setItem('fixture', JSON.stringify({input: 'HDMI_1',
+          prefs: window.Miqat.prefs({lang, preset: 'brass', theme: 'brass', background: 'theme'})})), lang);
+        await open(lang, next);
+        assert.equal(await page.locator('[data-ui="appearance.presets"] .current').getAttribute('data-card'), 'mosaic');
+        await page.keyboard.press(next);
+        assert.equal(await page.locator(':focus .current').getAttribute('data-card'), 'custom');
+        const chooser = await chooseBackground('theme', lang);
+        const woven = await page.evaluate(() => window.MiqatThemeStyle.pattern(window.MiqatThemeTemplate.patterns.mashrabiya,
+          window.MiqatData.palettes.mihrab['gold-400'], 35, window.MiqatThemeTemplate.tokens));
+        const showsWoven = locator => locator.evaluate((el, svg) => decodeURIComponent(getComputedStyle(el).backgroundImage).includes(svg), woven);
+        assert.ok(await showsWoven(chooser.locator('.current .carousel-art')), 'Theme card paints Mosaic artwork with Custom colours');
+        assert.ok(await showsWoven(page.locator('.appearance-model svg')), 'draft preview uses the new Mosaic preset');
+        assert.equal((await saved()).preset, 'brass');
+        if (capture) await page.screenshot({path: path.join(shots, 'browser-lg-palette-mosaic-' + lang + '-preview.png')});
+        await down('appearance-apply'); await page.keyboard.press('Enter');
+        const applied = await saved();
+        assert.deepEqual([applied.preset, applied.theme, applied.background], ['mosaic', 'custom', 'theme']);
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+        assert.ok(await showsWoven(page.locator('.home')), 'Apply paints the previewed artwork on Home');
+        await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
+        await page.locator('[data-action=home]').click();
+        assert.equal(await page.locator('#stage').getAttribute('data-pattern'), 'mashrabiya');
+        assert.ok(await showsWoven(page.locator('.home')), 'reloaded Home retains the tinted Mosaic artwork');
+        if (capture) await page.screenshot({path: path.join(shots, 'browser-lg-palette-mosaic-' + lang + '-home.png')});
       }
       for (const lang of ['ar','en']) for (const uiScale of [80,100,150]) {
         const next = lang === 'ar' ? 'ArrowLeft' : 'ArrowRight', previous = lang === 'ar' ? 'ArrowRight' : 'ArrowLeft';

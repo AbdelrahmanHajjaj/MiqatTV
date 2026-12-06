@@ -130,7 +130,6 @@ for (const theme of data.themes) {
   }
   data.surfaces[theme] = themeStyle.surface(tokens, data.palettes[theme], preset.surface || 'classic');
 }
-data.presetBackgrounds.custom = data.presetBackgrounds.mihrab;
 data.presetLighting.custom = data.presetLighting.mihrab;
 data.patterns = appearance.patterns.slice().sort();
 data.scenes = appearance.scenes;
