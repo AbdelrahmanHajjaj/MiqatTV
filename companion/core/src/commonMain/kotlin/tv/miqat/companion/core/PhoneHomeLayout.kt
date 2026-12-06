@@ -1,5 +1,9 @@
 package tv.miqat.companion.core
 
+import kotlin.math.ceil
+
+data class PhoneHomePrayer(val prayer: Int, val time: Double, val upcoming: Boolean)
+
 class PhoneHomeLayout(val countdown: String, val position: String, private val prayers: String) {
     val showsCountdown: Boolean get() = countdown != "hidden"
     val showsMihrab: Boolean get() = countdown == "mihrab"
@@ -11,11 +15,24 @@ class PhoneHomeLayout(val countdown: String, val position: String, private val p
         else -> 0
     }
 
-    fun prayerRows(current: Int, next: Int): IntArray = when (prayers) {
-        "all" -> intArrayOf(0, 1, 2, 3, 4, 5)
-        "current" -> intArrayOf(current)
-        "next" -> intArrayOf(next)
-        "both" -> intArrayOf(current, next)
-        else -> intArrayOf()
-    }.filter { it in 0..5 }.distinct().toIntArray()
+    fun nextRowRefreshAt(selection: PhonePrayerSelection): Long {
+        if (selection.current != 0 || prayers != "current" && prayers != "both") return 0L
+        val sunrise = selection.today?.getOrNull(1) ?: return 0L
+        return ceil(sunrise).toLong()
+    }
+
+    fun prayerRows(selection: PhonePrayerSelection): List<PhoneHomePrayer>? {
+        val today = selection.today
+        val current = today?.getOrNull(selection.current)?.let { PhoneHomePrayer(selection.current, it, false) }
+        val next = selection.next?.let { PhoneHomePrayer(it.next, it.nextTime, true) }
+        return when (prayers) {
+            "all" -> today?.mapIndexed { index, time ->
+                PhoneHomePrayer(index, time, next?.prayer == index && next.time == time)
+            }
+            "current" -> today?.let { listOfNotNull(current) }
+            "next" -> next?.let { listOf(it) }
+            "both" -> listOfNotNull(current, next).distinctBy { it.prayer }.ifEmpty { null }
+            else -> emptyList()
+        }
+    }
 }
