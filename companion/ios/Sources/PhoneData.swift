@@ -144,6 +144,7 @@ struct PhonePreferences: Codable, Equatable {
     var fastingAlerts = FastingAlerts()
     var adhan = AdhanPreferences()
     var radioStation = "cairo"
+    private var savedRadioResume: Bool?
     var automaticLocation = false
     var travelRefresh = false
 
@@ -157,6 +158,10 @@ struct PhonePreferences: Codable, Equatable {
     var effectiveMethod: String { PrayerRules.shared.effectiveMethod(saved: method, cityMethod: city.method) }
     var coordinates: Coordinates { custom ?? Coordinates(latitude: city.lat, longitude: city.lng) }
     var zone: TimeZone { TimeZone(identifier: zoneID) ?? .autoupdatingCurrent }
+    var radioResume: Bool {
+        get { savedRadioResume ?? PhoneRadioResume.companion.defaultEnabled }
+        set { savedRadioResume = newValue }
+    }
     var homeCountdown: String {
         get { savedHomeCountdown ?? PhoneData.defaults[SharedPhoneUiDefinition.appearanceCountdown.storageId] ?? "mihrab" }
         set { savedHomeCountdown = newValue }

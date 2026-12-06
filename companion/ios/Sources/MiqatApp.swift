@@ -62,7 +62,8 @@ struct MiqatApp: App {
             .onAppear {
                 if store.loadIfNeeded(), !store.preferences.setupStarted { setup = true }
                 delegate.handleAdhan = handleAdhan
-                adhan.onPlayback = { radio.pause(forAdhan: true) }
+                adhan.onPlayback = { radio.pauseForAdhan($0, preferences: store.preferences) }
+                adhan.onPlaybackEnded = { radio.adhanEnded(store.preferences) }
                 if scenePhase == .active { delegate.presentPendingAdhan() }
             }
             .fullScreenCover(isPresented: $showAdhan) {
@@ -96,16 +97,16 @@ struct MiqatApp: App {
             .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
                 .receive(on: RunLoop.main)) { event in
                 if (event.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue {
+                    radio.pause()
                     adhan.stop()
-                    if radio.wantsPlay { radio.pause() }
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
                 .receive(on: RunLoop.main)) { event in
                 if (event.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt)
                     == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
+                    radio.pause()
                     adhan.pauseForRouteChange()
-                    if radio.wantsPlay { radio.pause() }
                 }
             }
             .environmentObject(adhan)
@@ -397,6 +398,7 @@ struct PrayerHome: View {
                 Button { showRadio = true } label: {
                     Image(systemName: "radio").accessibilityLabel(preferences.text("phone_radio"))
                 }
+                .accessibilityIdentifier("phone.radio.open")
             }
         }
         .sheet(isPresented: $showPlayback) { AdhanPlayback(preferences: preferences) }

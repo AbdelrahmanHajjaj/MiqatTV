@@ -87,10 +87,14 @@ struct PhoneChoiceBinding {
 
 struct PhoneToggleBinding {
     let definition: PhoneUiDefinition
-    let value: WritableKeyPath<PhonePreferences, Bool>
+    let value: WritableKeyPath<PhonePreferences, Bool>?
+    var label: String? = nil
 
     func toggle(_ preferences: Binding<PhonePreferences>, value isOn: Binding<Bool>? = nil) -> some View {
-        Toggle(definition.title(preferences.wrappedValue), isOn: isOn ?? preferences[dynamicMember: value])
+        guard let binding = isOn ?? value.map({ preferences[dynamicMember: $0] }) else {
+            preconditionFailure("Missing toggle state for \(definition.id)")
+        }
+        return Toggle(preferences.wrappedValue.text(label ?? definition.label), isOn: binding)
             .accessibilityIdentifier(definition.id)
     }
 }
@@ -170,8 +174,15 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindRemindersFajrVoice() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.remindersFajrVoice) }
     static func bindRemindersVolume() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.remindersVolume) }
     static func bindRadioStation() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.radioStation) }
+    static func bindRadioPlayback() -> PhoneToggleBinding {
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.radioPlayback, value: nil)
+    }
     static func bindRadioPlay() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.radioPlay) }
     static func bindRadioStop() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.radioStop) }
+    static func bindRadioResume() -> PhoneToggleBinding {
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.radioResume, value: \.radioResume,
+                           label: "phone_radio_resume_after_adhan")
+    }
     static func bindDisplayLanguage() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.displayLanguage) }
     static func bindDisplayDigits() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.displayDigits) }
     static func bindDisplayClock() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.displayClock) }

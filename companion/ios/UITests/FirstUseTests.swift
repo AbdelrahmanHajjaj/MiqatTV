@@ -85,7 +85,8 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     func testDeferLocationInArabic() {
-        let app = launch(language: "ar", region: "EG", testAudioFixture: true, comparisonFixture: "cairo")
+        let app = launch(language: "ar", region: "EG", radioFixture: true, testAudioFixture: true,
+                         comparisonFixture: "cairo")
         XCTAssertTrue(app.staticTexts["مرحبًا بك في ميقات"].waitForExistence(timeout: 10))
         tap(app.buttons["ابدأ الآن"])
         let deferLocation = app.buttons["الإعداد لاحقاً"]
@@ -175,8 +176,10 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(latitude.waitForExistence(timeout: 10))
         XCTAssertEqual(latitude.value as? String, "30.0501")
         XCTAssertEqual(longitude.value as? String, "31.2401")
-        tap(app.buttons["إلغاء"])
+        tap(app.navigationBars["إحداثيات مخصّصة"].buttons["إلغاء"])
         checkPrayerComparison(in: app, arabic: true)
+        tap(app.navigationBars["الموقع"].buttons.firstMatch)
+        checkRadioControls(app, arabic: true)
     }
 
     @MainActor
@@ -503,7 +506,7 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     private func checkNotificationChoice(allow: Bool) {
-        let app = launch(testAudioFixture: true)
+        let app = launch(radioFixture: allow, testAudioFixture: true)
         tap(app.buttons["Get started"])
         tap(app.buttons["miqat.location.confirm"])
         tap(app.buttons["Continue"])
@@ -542,6 +545,122 @@ final class FirstUseTests: XCTestCase {
             checkCallScreenClose(app, arabic: false)
         }
         checkTestPreviews(app, arabic: false, notificationsAllowed: allow)
+        if allow {
+            tap(app.tabBars.buttons["Prayer"])
+            checkRadioControls(app, arabic: false)
+            checkRadioAfterAdhan(app)
+        }
+    }
+
+    @MainActor
+    private func checkRadioControls(_ app: XCUIApplication, arabic: Bool) {
+        let open = app.buttons["phone.radio.open"]
+        let playback = app.switches["radio.playback"]
+        let resume = app.switches["radio.resume"]
+        let stop = app.buttons["radio.stop"]
+        let status = app.staticTexts["radio.status"]
+        tap(open)
+        XCTAssertTrue(playback.waitForExistence(timeout: 10))
+        XCTAssertEqual(playback.value as? String, "0")
+        XCTAssertEqual(resume.value as? String, "0")
+        XCTAssertEqual(resume.label, arabic ? "الاستئناف بعد الأذان" : "Resume after Adhan")
+        XCTAssertFalse(status.exists)
+        setSwitch(playback, enabled: true, arabic: arabic)
+        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: "radio")
+        tap(app.buttons["radio.pause"])
+        XCTAssertEqual(playback.value as? String, "0")
+        XCTAssertTrue(stop.exists)
+        tap(app.buttons["radio.play"])
+        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: "radio")
+        setSwitch(playback, enabled: false, arabic: arabic)
+        XCTAssertFalse(status.exists)
+        XCTAssertFalse(stop.exists)
+        setSwitch(resume, enabled: true, arabic: arabic)
+        tap(app.buttons["radio.play"])
+        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: "radio")
+        app.terminate()
+        app.launch()
+        tap(open)
+        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        XCTAssertEqual(resume.value as? String, "1")
+        XCTAssertEqual(playback.value as? String, "0")
+        XCTAssertFalse(status.exists)
+        setSwitch(resume, enabled: false, arabic: arabic)
+    }
+
+    @MainActor
+    private func checkRadioAfterAdhan(_ app: XCUIApplication) {
+        let playback = app.switches["radio.playback"]
+        let resume = app.switches["radio.resume"]
+        let play = app.buttons["radio.play"]
+        let status = app.staticTexts["radio.status"]
+
+        tap(play)
+        waitForRadioStatus(status, "On air", owner: "radio")
+        tap(app.buttons["radio.pause"])
+        waitForRadioStatus(status, "Paused", owner: "radio")
+        openPhoneTestsFromRadio(app)
+        let localPreview = app.buttons["tests.adhan-full"]
+        reveal(localPreview, in: app)
+        tap(localPreview)
+        XCTAssertTrue(app.staticTexts["phone.test.playing"].waitForExistence(timeout: 8))
+        tap(app.tabBars.buttons["Prayer"])
+        tap(app.buttons["phone.radio.open"])
+        waitForRadioStatus(status, "Paused", owner: "none")
+
+        for enabled in [false, true] {
+            if enabled { setSwitch(resume, enabled: true, arabic: false) }
+            tap(play)
+            waitForRadioStatus(status, "On air", owner: "radio")
+            startTestAdhanWithRadioOpen(app)
+            waitForRadioStatus(status, "Paused for Adhan", owner: "adhan", timeout: 45)
+            waitForRadioStatus(status, enabled ? "On air" : "Paused", owner: enabled ? "radio" : "none")
+            XCTAssertEqual(playback.value as? String, enabled ? "1" : "0")
+        }
+        tap(app.buttons["radio.stop"])
+        XCTAssertFalse(status.exists)
+
+        tap(play)
+        waitForRadioStatus(status, "On air", owner: "radio")
+        startTestAdhanWithRadioOpen(app)
+        waitForRadioStatus(status, "Paused for Adhan", owner: "adhan", timeout: 45)
+        setSwitch(playback, enabled: false, arabic: false)
+        let adhanFinished = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: play)
+        XCTAssertEqual(XCTWaiter.wait(for: [adhanFinished], timeout: 15), .completed)
+        XCTAssertFalse(status.exists)
+    }
+
+    @MainActor
+    private func startTestAdhanWithRadioOpen(_ app: XCUIApplication) {
+        openPhoneTestsFromRadio(app)
+        let background = app.buttons["tests.background"]
+        reveal(background, in: app)
+        tap(background)
+        let countdown = app.staticTexts["phone.test.countdown"]
+        XCTAssertTrue(countdown.waitForExistence(timeout: 5), "Test Adhan did not start a countdown")
+        tap(app.tabBars.buttons["Prayer"])
+        tap(app.buttons["phone.radio.open"])
+    }
+
+    @MainActor
+    private func openPhoneTestsFromRadio(_ app: XCUIApplication) {
+        tap(app.navigationBars.buttons["Done"])
+        tap(app.tabBars.buttons["Settings"])
+        let alerts = app.buttons["Prayer alerts"]
+        if alerts.isHittable { tap(alerts) }
+        if app.navigationBars["Prayer alerts"].exists {
+            let entry = app.buttons["tests.open"]
+            reveal(entry, in: app)
+            tap(entry)
+        }
+    }
+
+    @MainActor
+    private func waitForRadioStatus(_ status: XCUIElement, _ label: String, owner: String, timeout: TimeInterval = 15) {
+        let matching = NSPredicate(format: "label == %@ AND value == %@", label, owner)
+        let expected = XCTNSPredicateExpectation(predicate: matching, object: status)
+        let result = XCTWaiter.wait(for: [expected], timeout: timeout)
+        XCTAssertEqual(result, .completed, "Expected '\(label)' and Now Playing owner '\(owner)', found '\(status.debugDescription)'")
     }
 
     @MainActor
@@ -686,11 +805,11 @@ final class FirstUseTests: XCTestCase {
         revealAlertRow(masterAdhan, in: app)
         XCTAssertEqual(masterAdhan.value as? String, "1")
         revealAlertRow(spoken, in: app, towardTop: true)
-        changeAlertSwitch(spoken, on: true, arabic: arabic)
+        setSwitch(spoken, enabled: true, arabic: arabic)
         revealAlertRow(masterAdhan, in: app)
-        changeAlertSwitch(masterAdhan, on: false, arabic: arabic)
+        setSwitch(masterAdhan, enabled: false, arabic: arabic)
         revealAlertRow(announce, in: app)
-        changeAlertSwitch(announce, on: true, arabic: arabic)
+        setSwitch(announce, enabled: true, arabic: arabic)
         let perPrayer = app.buttons["reminders.per-prayer"]
         revealAlertRow(perPrayer, in: app, towardTop: true)
         tap(perPrayer)
@@ -698,7 +817,7 @@ final class FirstUseTests: XCTestCase {
             XCTAssertEqual(app.switches["prayer.adhan-\(prayer)"].value as? String, "1")
         }
         XCTAssertFalse(app.switches["prayer.adhan-sunrise"].exists)
-        changeAlertSwitch(app.switches["prayer.adhan-fajr"], on: false, arabic: arabic)
+        setSwitch(app.switches["prayer.adhan-fajr"], enabled: false, arabic: arabic)
         XCTAssertEqual(app.switches["prayer.adhan-dhuhr"].value as? String, "1")
         tap(app.navigationBars.buttons.firstMatch)
         revealAlertRow(masterAdhan, in: app, towardTop: true)
@@ -721,9 +840,9 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func changeAlertSwitch(_ control: XCUIElement, on: Bool, arabic: Bool) {
+    private func setSwitch(_ control: XCUIElement, enabled: Bool, arabic: Bool) {
         control.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
-        let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", on ? "1" : "0"),
+        let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", enabled ? "1" : "0"),
                                                 object: control)
         XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 5), .completed)
     }
@@ -834,11 +953,12 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(language: String = "en", region: String = "US", testAudioFixture: Bool = false,
-                        comparisonFixture: String? = nil) -> XCUIApplication {
+    private func launch(language: String = "en", region: String = "US", radioFixture: Bool = false,
+                        testAudioFixture: Bool = false, comparisonFixture: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "\(language)_\(region)"]
+        if radioFixture { app.launchArguments.append("--miqat-radio-fixture") }
         if testAudioFixture { app.launchArguments.append("--miqat-local-test-fixture") }
         if let comparisonFixture { app.launchArguments.append("--miqat-comparison-\(comparisonFixture)") }
         app.launch()
