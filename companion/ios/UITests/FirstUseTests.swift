@@ -1232,8 +1232,14 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         for (field, value) in [(latitude, arabic ? "٩٠" : "90"), (longitude, arabic ? "٠" : "0")] {
             if arabic {
-                tap(field)
-                field.typeKey("a", modifierFlags: .command)
+                for x in [0.94, 0.06] {
+                    let current = field.value as? String ?? ""
+                    if current.isEmpty || current == field.placeholderValue { break }
+                    replace(field, with: "", at: CGVector(dx: x, dy: 0.62))
+                }
+                let current = field.value as? String ?? ""
+                XCTAssertTrue(current.isEmpty || current == field.placeholderValue,
+                              "Clear the previous coordinate before typing \(value)")
                 field.typeText(value)
             } else {
                 replace(field, with: value)
