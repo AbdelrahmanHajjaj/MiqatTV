@@ -7,7 +7,10 @@ import android.provider.Settings;
 import android.util.Log;
 import org.json.JSONObject;
 import java.io.IOException;
+import java.util.Calendar;
 import java.util.UUID;
+import tv.miqat.companion.core.PhonePrayerRules;
+import tv.miqat.companion.core.PhoneTestPreview;
 
 /** Explicit one-shot delivery checks; never edits the real schedule or prayer enable flags. */
 final class PhoneAlertTest {
@@ -17,6 +20,8 @@ final class PhoneAlertTest {
     static final int NOTICE = 42510;
     private static final int REQUEST = 41703;
     private static final String PENDING = "test-event", ACTIVE = "active-test";
+    private static final String PREVIEW = "phone:test-preview:";
+    private static String previewRequest;
 
     private static AlarmManager manager(Context c) { return c.getSystemService(AlarmManager.class); }
     private static PendingIntent operation(Context c, String id) {
@@ -37,7 +42,10 @@ final class PhoneAlertTest {
         if (!id.matches("phone:test:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")
                 || !(mode.equals("adhan") || mode.equals("notification")) || created < 0
                 || due - created != GRACE_MS || due > Long.MAX_VALUE - EXPIRY_MS
-                || cap < 0 || cap > 20) throw new IOException("Invalid test record");
+                || cap < 0 || cap > 20
+                || value.has("prayer") && (!mode.equals("adhan")
+                    || !PhoneTestPreview.Companion.isPrayer(value.getInt("prayer"))))
+            throw new IOException("Invalid test record");
         return value;
     }
     private static boolean valid(Context c, JSONObject record, long now) throws Exception {
@@ -45,15 +53,19 @@ final class PhoneAlertTest {
                 && now >= record.getLong("created") && now < record.getLong("due") + EXPIRY_MS;
     }
 
-    static String schedule(Context c, boolean adhan) { return schedule(c, adhan, 0); }
+    static String schedule(Context c, boolean adhan) { return schedule(c, adhan, 0, null); }
+    static String schedule(Context c, int prayer) {
+        if (!PhoneTestPreview.Companion.isPrayer(prayer)) throw new IllegalArgumentException("Invalid test prayer");
+        return schedule(c, true, 0, prayer);
+    }
     static String scheduleFixture(Context c, boolean adhan, int capSeconds) {
         if (capSeconds < 1 || capSeconds > 20) throw new IllegalArgumentException("Invalid fixture cap");
-        return schedule(c, adhan, capSeconds);
+        return schedule(c, adhan, capSeconds, null);
     }
-    private static String schedule(Context c, boolean adhan, int capSeconds) {
+    private static String schedule(Context c, boolean adhan, int capSeconds, Integer prayer) {
         synchronized (PhoneStore.LOCK) {
             try {
-                if (PhonePlayback.playing()) return "phone_stop_first";
+                if (PhonePlayback.playing() || previewRequest != null) return "phone_stop_first";
                 if (pending(c)) return "phone_test_pending";
                 PhoneAlarms.channels(c);
                 PhoneStore settings = PhoneStore.read(c);
@@ -62,7 +74,7 @@ final class PhoneAlertTest {
                 long now = SystemClock.elapsedRealtime();
                 JSONObject record = new JSONObject().put("id", "phone:test:" + UUID.randomUUID())
                         .put("mode", adhan ? "adhan" : "notification").put("created", now)
-                        .put("due", now + GRACE_MS).put("boot", boot(c)).put("cap", capSeconds);
+                        .put("due", now + GRACE_MS).put("boot", boot(c)).put("cap", capSeconds).put("prayer", prayer);
                 if (!PhoneStore.preferences(c).edit().putString(PENDING, record.toString())
                         .remove(ACTIVE).remove("test-result").commit()) throw new IOException("Cannot save test");
                 PendingIntent pending = operation(c, record.getString("id"));
@@ -78,6 +90,64 @@ final class PhoneAlertTest {
                 cancel(c);
                 PhoneStore.preferences(c).edit().putString("test-result", "phone_test_failed").apply();
                 return "phone_test_failed";
+            }
+        }
+    }
+
+    static boolean isPreview(String id) { return id != null && id.startsWith(PREVIEW); }
+    static boolean previewing() { return isPreview(PhonePlayback.currentId()); }
+
+    static void startPreview(Context c, Intent request) {
+        synchronized (PhoneStore.LOCK) {
+            c.startService(request);
+            previewRequest = request.getStringExtra("id");
+        }
+    }
+
+    static void disarmPreview() {
+        synchronized (PhoneStore.LOCK) {
+            previewRequest = null;
+        }
+    }
+
+    static boolean admitPreview(String id) {
+        synchronized (PhoneStore.LOCK) {
+            if (!id.equals(previewRequest)) return false;
+            previewRequest = null;
+            return true;
+        }
+    }
+
+    static Intent previewIntent(Context c, PhoneStore settings, int prayer, PhoneTestPreview kind) {
+        String kindOfNotice = kind.getNoticeKind();
+        Calendar date = Calendar.getInstance(settings.zone());
+        String clip = kindOfNotice == null ? null : PhonePrayerRules.INSTANCE.announcementClip(
+                kindOfNotice, 1, prayer, date.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY, true, true);
+        Intent play = PhonePlayback.intent(c, prayer, settings.voice(prayer), true, PREVIEW + UUID.randomUUID())
+                .putExtra("preview-cap-seconds", kind.getMaxSeconds());
+        if (clip != null) play.putExtra("spoken-test", clip);
+        return play;
+    }
+
+    static void previewResult(Context c, String result) {
+        PhoneStore.preferences(c).edit().putString("test-result", result).apply();
+    }
+
+    static String preview(Context c, int prayer, PhoneTestPreview kind) {
+        if (!PhoneTestPreview.Companion.isPrayer(prayer)) throw new IllegalArgumentException("Invalid test prayer");
+        synchronized (PhoneStore.LOCK) {
+            if (PhonePlayback.playing()) return "phone_stop_first";
+            if (pending(c)) return "phone_test_waiting";
+            try {
+                PhoneAlarms.channels(c);
+                if (!PhoneAlarms.channel(c, PhoneAlarms.PLAYBACK)) return "phone_permission_missing";
+                // A rejected foreground preview must be able to stop before foreground promotion.
+                startPreview(c, previewIntent(c, PhoneStore.read(c), prayer, kind));
+                previewResult(c, "");
+                return "";
+            } catch (Exception failed) {
+                Log.e(TAG, "Test recording preview failed", failed);
+                return "audio_failed";
             }
         }
     }
@@ -154,9 +224,10 @@ final class PhoneAlertTest {
     @android.annotation.SuppressLint("ApplySharedPref")
     static void cancel(Context c) {
         synchronized (PhoneStore.LOCK) {
+            previewRequest = null;
             manager(c).cancel(operation(c, ""));
             PhoneStore.preferences(c).edit().remove(PENDING).remove(ACTIVE).remove("test-result").commit();
-            if (PhonePlayback.currentId().startsWith("phone:test:")) PhonePlayback.stop(c);
+            if (previewing() || PhonePlayback.currentId().startsWith("phone:test:")) PhonePlayback.stop(c);
             c.getSystemService(NotificationManager.class).cancel(NOTICE);
         }
     }
@@ -180,8 +251,12 @@ final class PhoneAlertTest {
                 finished(c,id,"phone_permission_missing");return;
             }
             try {
-                c.startForegroundService(PhonePlayback.intent(c,2,settings.value("reminders.voice"),false,id)
-                        .putExtra("test-token",id).putExtra("default-audio",true).putExtra("default-voice",true)
+                boolean selected = record.has("prayer");
+                int prayer = record.optInt("prayer", PhoneTestPreview.defaultPrayer);
+                c.startForegroundService(PhonePlayback.intent(c, prayer,
+                                selected ? settings.voice(prayer) : settings.value("reminders.voice"), false, id)
+                        .putExtra("test-token",id).putExtra("default-audio",!selected)
+                        .putExtra("default-voice",!selected || settings.value("call." + PhoneStore.PRAYERS[prayer] + ".voice").equals("inherit"))
                         .putExtra("test-cap-seconds",record.getInt("cap")));
             } catch (RuntimeException unavailable) {
                 Log.e(TAG, "Test alert start failed", unavailable);

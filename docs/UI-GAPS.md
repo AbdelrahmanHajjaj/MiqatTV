@@ -33,7 +33,6 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `tests.open` | unimplemented | The phone renders its real scheduled alert tests directly in Settings. It has no separate TV preview menu. |
 | `device.companion` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `prayer.facing` | os-unsupported | Phone Qibla follows the handset compass. A fixed room bearing calibrates a stationary TV screen. |
 | `radio.playback` | unimplemented | Phone radio has separate Play, Pause and Stop session actions. |
@@ -66,14 +65,8 @@ must account for every other ID; this report alone does not prove implementation
 | `device.remote` | os-unsupported | The actions configure the television remote key mappings. |
 | `device.repair` | os-unsupported | The recovery switch operates the TV launcher accessibility service. |
 | `device.startup` | os-unsupported | The switch controls launcher startup after the television boots. |
-| `tests.prayer` | unimplemented | Phone tests use the configured phone alert. They offer no independent test-prayer picker. |
 | `tests.banner` | os-unsupported | The test renders an overlay over TV input. The phone tests native notification delivery. |
 | `tests.card` | os-unsupported | The test renders an overlay over TV input. The phone tests native notification delivery. |
-| `tests.adhan-short` | unimplemented | Phone tests exercise the saved Adhan configuration. They have no fixed short or forced full TV preview. |
-| `tests.adhan-full` | unimplemented | Phone tests exercise the saved Adhan configuration. They have no fixed short or forced full TV preview. |
-| `tests.spoken` | unimplemented | Phone test actions cover the scheduled Adhan and short-tone notification only. |
-| `tests.announcement` | unimplemented | Phone test actions cover the scheduled Adhan and short-tone notification only. |
-| `tests.background` | unimplemented | The phone test schedules real OS delivery. It has no separate TV background-launch switch. |
 | `pairing.open` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `pairing.cancel` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `pairing.approve` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |

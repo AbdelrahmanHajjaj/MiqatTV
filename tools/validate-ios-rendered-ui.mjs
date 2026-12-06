@@ -110,6 +110,9 @@ function declarations(sources) {
       const type = { root, helpers: new Map() };
       for (let j = 0; j < members.length; j++) {
         const token = members[j];
+        if (token.value === 'let' && values(members.slice(j - 2, j)) === '@ ViewBuilder' &&
+            values(members.slice(j + 2, j + 5)) === ': ( ->' && !members[j + 3].children.length)
+          type.builder = members[j + 1].value;
         if (token.value !== 'var' && token.value !== 'func') continue;
         const open = members.findIndex((entry, index) => index > j && entry.value === '{');
         if (open < 0) continue;
@@ -159,7 +162,7 @@ export function validateIOSRenderedUi(controls, phone, sources) {
   const offsets = [...visible.values()].filter(control => control.kind === 'number' && control.id.startsWith('offsets.'));
   const missing = new Set([...visible.values()].map(control => control.id));
   const types = declarations(sources);
-  const visited = new Set();
+  const visited = new Map();
 
   function binding(items, locals) {
     if (values(items.slice(0, 2)) === 'PhoneUi .' && items[3]?.value === '(') {
@@ -170,12 +173,19 @@ export function validateIOSRenderedUi(controls, phone, sources) {
     return alias ? { control: alias, tail: items.slice(1) } : {};
   }
 
-  function renderType(name, group = {}) {
+  function renderType(name, group = {}, content) {
     const type = types.get(name);
-    const key = [name, group.screen, group.caseName].join(':');
-    if (!type || visited.has(key)) return;
-    visited.add(key);
-    block(type.body, type, new Map(), { screen: group.screen, caseName: group.caseName });
+    if (!type) return false;
+    const builder = type.builder && content;
+    const key = builder ? content.tokens : name;
+    const scope = [group.screen, group.caseName].join(':');
+    if (!visited.has(key)) visited.set(key, new Set());
+    const scopes = visited.get(key);
+    if (scopes.has(scope)) return false;
+    scopes.add(scope);
+    const locals = new Map();
+    if (builder) locals.set(type.builder, { content });
+    return block(type.body, type, locals, { screen: group.screen, caseName: group.caseName });
   }
 
   function expression(items, type, locals, group) {
@@ -197,7 +207,14 @@ export function validateIOSRenderedUi(controls, phone, sources) {
       for (const offset of offsets) missing.delete(offset.id);
       interactive = true;
     }
-    if (items[1]?.value === '(' || items[1]?.value === '{') renderType(name, group);
+    const suppliedContent = types.get(name)?.builder && items[2]?.value === '{' && items[1]?.value === '('
+      ? { tokens: items[2].children, type, locals: new Map(locals), group }
+      : undefined;
+    if (items[1]?.value === '(' || items[1]?.value === '{')
+      interactive = renderType(name, group, suppliedContent) || interactive;
+    const content = locals.get(name)?.content;
+    if (content && items.length === 2 && items[1].value === '(' && !items[1].children.length)
+      return block(content.tokens, content.type, content.locals, content.group);
     const helper = type.helpers.get(name);
     if (helper && items[1]?.value === '(') {
       const first = firstArgument(items[1].children);

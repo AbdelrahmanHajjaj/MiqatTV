@@ -75,6 +75,8 @@
      "ar": "يمكن لهواتف أندرويد والآيفون إغلاق شاشة الأذان بعد انتهاء الأذان أو بعد دقيقة أو ٥ أو ١٠ دقائق."},
     {"en": "On Android and iPhone, choose from 16 more backgrounds, including geometric patterns, the current theme’s artwork and Daylight, which follows your phone’s clock.",
      "ar": "على أندرويد وآيفون، اختر من بين ١٦ خلفية إضافية، منها الزخارف الهندسية وخلفية السمة الحالية و«ضوء النهار» الذي يتبع ساعة هاتفك."},
+    {"en": "On Android and iPhone, choose a prayer to preview the short or full Adhan, spoken reminders, and announcements, or schedule a background test. On iPhone, you can cancel a pending test after reopening Miqat.",
+     "ar": "على أندرويد وآيفون، اختر صلاة لمعاينة الأذان القصير أو الكامل والتذكير الصوتي وإعلان دخول الوقت، أو لجدولة اختبار في الخلفية. على آيفون، يمكنك إلغاء الاختبار المعلّق بعد إعادة فتح ميقات."},
     {"en": "Android phone and iPhone let you choose the Prayer Home countdown, its position, which prayer times appear, and the mihrab opacity. Reset layout restores the default layout.",
      "ar": "تتيح هواتف أندرويد والآيفون اختيار شكل العدّ التنازلي وموضعه ومواقيت الصلاة المعروضة وعتامة المحراب في الصفحة الرئيسية للصلاة، مع إمكانية استعادة التخطيط الافتراضي."},
     {"en": "Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable.",

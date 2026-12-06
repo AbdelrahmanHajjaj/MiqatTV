@@ -471,7 +471,14 @@ final class PhoneAlarms {
         String name = settings.data.text(clip.startsWith("before_") ? "remindVoiceRow" : "announceRow", ar)
                 + " · " + prayerName + (notice.vibrate() ? " · " + text(c, "phone_vibrate") : "");
         NotificationChannel spoken = new NotificationChannel(id, name, base.getImportance());
-        int recording = switch (clip) {
+        spoken.setSound(new android.net.Uri.Builder().scheme("android.resource").authority(c.getPackageName())
+                .appendPath("raw").appendPath(c.getResources().getResourceEntryName(spokenRecording(clip))).build(), base.getAudioAttributes());
+        inheritVibration(spoken, base);
+        return spoken;
+    }
+
+    static int spokenRecording(String clip) {
+        return switch (clip) {
             case "before_fajr" -> R.raw.before_fajr;
             case "before_dhuhr" -> R.raw.before_dhuhr;
             case "before_jumuah" -> R.raw.before_jumuah;
@@ -486,10 +493,6 @@ final class PhoneAlarms {
             case "now_isha" -> R.raw.now_isha;
             default -> throw new IllegalArgumentException("Unknown spoken notice: " + clip);
         };
-        spoken.setSound(new android.net.Uri.Builder().scheme("android.resource").authority(c.getPackageName())
-                .appendPath("raw").appendPath(c.getResources().getResourceEntryName(recording)).build(), base.getAudioAttributes());
-        inheritVibration(spoken, base);
-        return spoken;
     }
 
     static void inheritVibration(NotificationChannel spoken, NotificationChannel base) {
