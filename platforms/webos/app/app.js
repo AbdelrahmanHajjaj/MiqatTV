@@ -1,7 +1,4 @@
-(function (mount) {
-  if (typeof module === 'object' && module.exports) { module.exports = mount; }
-  else { mount(window, document); }
-}(function (window, document, captureUiScreen, fixtureLanguage) {
+(function (window, document) {
   'use strict';
   var A = window.Miqat, D = window.MiqatData;
   var homeNavigation = window['tv.miqat:core'].tv.miqat.core.HomeNavigation;
@@ -1861,89 +1858,6 @@
   }
   var screen = document.getElementById('screen'), video = document.getElementById('input-video');
   var overlay = document.getElementById('overlay');
-  if (captureUiScreen) {
-    var openBoundPage = function (id) {
-      var trigger = captureUiScreen('settings/' + section, screen.innerHTML, id);
-      activate(trigger.action, trigger.value);
-    };
-    prefs.lang = fixtureLanguage;
-    loaded = true;
-    inputs = A.inputIds.map(A.input);
-    prefs.bootToInput = true;
-    activate('settings');
-    appearanceAdvanced = true;
-    sections.forEach(function (id) {
-      section = id;
-      if (id === 'appearance') {
-        choices('homeLayout').forEach(function (item) {
-          prefs.homeLayout = item.value;
-          render();
-          captureUiScreen('settings/' + id + '/' + item.value, screen.innerHTML);
-        });
-      } else {
-        render();
-        captureUiScreen('settings/' + id, screen.innerHTML);
-      }
-    });
-    section = 'prayer';
-    render();
-    openBoundPage('prayer.method');
-    var methodChoices = [], methodPage;
-    if (view === 'picker') {
-      for (var step = 0; step <= choices().length; step++) {
-        methodPage = captureUiScreen('picker', screen.innerHTML);
-        methodChoices = methodChoices.concat(methodPage.values);
-        if (!methodPage.next) { break; }
-        activate('next');
-      }
-      activate('settings');
-    }
-    captureUiScreen('picker-choices', choiceValues('prayer.method', methodChoices), 'prayer.method');
-    section = offsetsControl.section;
-    render();
-    openBoundPage('prayer.offsets');
-    captureUiScreen('settings/offsets', screen.innerHTML);
-    section = 'device';
-    render();
-    openBoundPage('device.about');
-    captureUiScreen('about', screen.innerHTML);
-    show('settings');
-    companion = {supported: true, phones: [
-      {id: 'fixture-phone', name: 'Fixture phone'}, {id: 'other-phone', name: 'Another phone'}
-    ]};
-    openBoundPage('device.companion');
-    captureUiScreen('pairing', screen.innerHTML);
-    companion.open = companion.ownsPairing = true;
-    companion.pending = {name: 'Fixture phone', code: '123456'};
-    render();
-    captureUiScreen('pairing/request', screen.innerHTML);
-    section = 'prayer';
-    show('settings');
-    openBoundPage('prayer.facing');
-    captureUiScreen('room-bearing/settings', screen.innerHTML, 'room-confirm', '');
-    activate('room-cancel');
-    openBoundPage('prayer.today');
-    var roomOpener = captureUiScreen('prayer-day', screen.innerHTML, 'prayer.facing');
-    activate(roomOpener.action, roomOpener.value);
-    captureUiScreen('room-bearing/prayer-day', screen.innerHTML, 'room-confirm', '');
-    activate('room-cancel');
-    activate('apps');
-    var member = captureUiScreen('apps', screen.innerHTML, 'native-app', prefs.favourites[1]);
-    activate('favourites-menu', member.value);
-    captureUiScreen('favourites/member', screen.innerHTML);
-    activate('favourites.cancel');
-    var newFavourite = D.apps.filter(function (item) { return prefs.favourites.indexOf(item.id) < 0; })[0];
-    var candidate = captureUiScreen('apps', screen.innerHTML, 'native-app', newFavourite.id);
-    activate('favourites-menu', candidate.value);
-    var replace = captureUiScreen('favourites/candidate', screen.innerHTML, 'favourites.replace');
-    activate(replace.action, replace.value);
-    captureUiScreen('favourites/replacement', screen.innerHTML, 'favourites-slot', '0');
-    activate('favourites.cancel');
-    activate('favourites.cancel');
-    startAlert({mode: 'adhan', prayer: 0, test: true, prayerTime: new Date()});
-    captureUiScreen('adhan', overlay.innerHTML);
-    return;
-  }
   document.getElementById('stage').addEventListener('click', function (event) {
     if (overlay.firstChild ? !overlay.contains(event.target) : busy) { return; }
     var stepTarget = event.target;
@@ -2219,4 +2133,4 @@
     });
   }
   load(false); setInterval(tick, 1000);
-}));
+}(window, document));
