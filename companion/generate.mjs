@@ -158,6 +158,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
       const localPlayback = platform === 'lg' && c.id === 'radio.playback';
       const missing = choiceGaps.find(x=>x.id===c.id)?.values || [];
       let options = c.options.filter(x=>!missing.includes(x.value));
+      if (platform === 'lg' && c.id === 'appearance.theme') options = options.filter(x => x.value !== 'custom');
       // Older LG pairing clients validate the complete list of options against their bundled profile.
       if (platform === 'lg' && ['display.language', 'display.clock'].includes(c.id)) options = options.filter(x => x.value !== 'system');
       // Android v1 clients require a concrete calculation method for the nearby prayer comparison.

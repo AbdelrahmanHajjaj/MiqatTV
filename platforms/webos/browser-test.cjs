@@ -265,6 +265,167 @@ const server = http.createServer((req, res) => {
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
     const smoke = process.argv.includes('--smoke');
+    if (!smoke && (process.argv.includes('--palette') || !process.argv.some(arg => arg.startsWith('--') && arg !== '--capture'))) {
+      await checkLocalPalette();
+      if (process.argv.includes('--palette')) { assert.deepEqual(errors, []); return; }
+    }
+    async function checkLocalPalette() {
+      const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs);
+      const focused = () => page.locator(':focus').getAttribute('data-action');
+      async function down(action) {
+        await page.keyboard.press('ArrowDown');
+        assert.equal(await focused(), action, 'remote Down reaches ' + action);
+      }
+      async function open(lang) {
+        await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
+        await page.locator('[data-action=home]').click(); await page.locator('[data-action=settings]').click();
+        await page.locator('[data-action=section][data-value=appearance]').focus();
+        await page.keyboard.press(lang === 'ar' ? 'ArrowLeft' : 'ArrowRight');
+        await down('appearance-customize'); await page.keyboard.press('Enter'); await down('carousel');
+      }
+      for (const lang of ['ar','en']) for (const uiScale of [80,100,150]) {
+        const next = lang === 'ar' ? 'ArrowLeft' : 'ArrowRight', previous = lang === 'ar' ? 'ArrowRight' : 'ArrowLeft';
+        await page.evaluate(({lang,uiScale}) => localStorage.setItem('fixture', JSON.stringify({input:'HDMI_1',
+          prefs:window.Miqat.prefs({lang,uiScale,theme:'mosaic',background:'plain'})})), {lang,uiScale});
+        await open(lang); await page.keyboard.press(next);
+        await down('palette-edit'); await page.keyboard.press('Enter'); await down('palette-role');
+        const roles = await page.evaluate(() => window.MiqatData.paletteRoles);
+        for (const [i,role] of roles.entries()) {
+          if (i) await page.keyboard.press(next);
+          assert.equal(await page.locator(':focus strong').innerText(), await page.evaluate(r => window.MiqatData.strings[r][document.documentElement.lang], role));
+        }
+        for (let i=1;i<roles.length;i++) await page.keyboard.press(previous);
+        await down('palette-channel-0'); await page.keyboard.press(next);
+        const edited = await page.locator('.palette-sample').innerText();
+        assert.equal(edited, '#071F25');
+        assert.equal((await saved()).customPalette,null);
+        const bounds = await page.locator(':focus').boundingBox();
+        assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 1921 && bounds.y >= 0 && bounds.y + bounds.height <= 1081, JSON.stringify(bounds));
+        if (capture) await page.screenshot({path:path.join(shots,'browser-lg-palette-'+lang+'-'+uiScale+'.png')});
+        await page.keyboard.press('Escape'); assert.equal(await focused(),'palette-edit');
+        await down('carousel');
+        const preview = page.locator('.appearance-model svg');
+        for (const id of ['panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky', 'arches', 'eight_point_stars']) {
+          await page.keyboard.press(next);
+          assert.equal(await page.locator(':focus .carousel-card.current').getAttribute('data-card'), id);
+          assert.match(await preview.evaluate(el => getComputedStyle(el).backgroundImage), /url\("data:image\/svg\+xml,/);
+        }
+        assert.equal(await preview.locator('image, pattern').count(), 0, 'legacy WebKit preview keeps pattern paint out of the SVG tree');
+        assert.match(await preview.evaluate(el => getComputedStyle(el).backgroundImage), /url\("data:image\/svg\+xml,/);
+        await down('appearance-apply'); await page.keyboard.press('Enter');
+        assert.equal((await saved()).theme,'custom'); assert.equal((await saved()).customPalette['lapis-950'],edited);
+        assert.equal((await saved()).background,'eight_point_stars');
+        assert.equal(await page.locator('.settings-sidebar').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(7, 31, 37)');
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+        const artwork = await page.locator('.home').evaluate(async home => {
+          const css = getComputedStyle(home).backgroundImage, image = new Image();
+          image.src = css.match(/url\(["']?([^)"']+)/)[1];
+          await image.decode();
+          return [getComputedStyle(home).backgroundColor, decodeURIComponent(image.src), image.naturalWidth];
+        });
+        assert.equal(artwork[0], 'rgb(10, 45, 51)'); assert.match(artwork[1], /#E3C07D/i); assert.ok(artwork[2] > 0);
+        await open(lang); await down('palette-edit'); await page.keyboard.press('Enter'); await down('palette-role');
+        await down('palette-channel-0'); await page.keyboard.press(next);
+        assert.equal(await page.locator('.palette-sample').innerText(),'#081F25');
+        await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.keyboard.press('ArrowUp');
+        assert.equal((await saved()).customPalette['lapis-950'], edited);
+        await open(lang); await down('palette-edit'); await page.keyboard.press('Enter');
+        assert.equal(await page.locator('.palette-sample').innerText(),edited);
+      }
+      await page.evaluate(() => {
+        const prefs = JSON.parse(localStorage.getItem('fixture')).prefs;
+        let red = 0;
+        while(red < 255) {
+          const next = {...prefs.customPalette, 'lapis-950':'#'+(red+1).toString(16).padStart(2,'0')+'1F25'};
+          if (!window.Miqat.validPalette(next)) break;
+          prefs.customPalette = next; red++;
+        }
+        if (red === 255) throw Error('No contrast boundary');
+        localStorage.setItem('fixture', JSON.stringify({input:'HDMI_1',prefs}));
+      });
+      await open('en'); await down('palette-edit'); await page.keyboard.press('Enter'); await down('palette-role');
+      await down('palette-channel-0'); await page.keyboard.press('ArrowRight');
+      const baseline = await saved();
+      await page.keyboard.press('Escape'); await down('carousel'); await down('appearance-apply'); await page.keyboard.press('Enter');
+      assert.match(await page.locator('#notice').innerText(), /contrast/);
+      assert.deepEqual(await saved(), baseline);
+      async function showPalette(lang, colors, settings) {
+        await page.evaluate(({lang, colors, settings}) => {
+          const customPalette = Object.fromEntries(window.MiqatData.paletteRoles.map(role =>
+            [role, colors[role] || (role.startsWith('lapis-') ? colors.ground : colors.ink)]));
+          localStorage.setItem('fixture', JSON.stringify({input: 'HDMI_1', prefs: window.Miqat.prefs({
+            lang, theme: 'custom', customPalette, background: 'plain', reduceMotion: true, ...settings,
+          })}));
+        }, {lang, colors, settings});
+        await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
+        await page.locator('[data-action=home]').click();
+      }
+      async function contrastAt(label, xFraction, yFraction = .5) {
+        const sample = await label.evaluate((el, position) => {
+          const box = el.getBoundingClientRect();
+          const ink = getComputedStyle(el).color;
+          el.style.color = 'transparent';
+          return {x: Math.round(box.left + box.width * position.x), y: Math.round(box.top + box.height * position.y), ink};
+        }, {x: xFraction, y: yFraction});
+        const pixel = await page.screenshot({clip: {x: sample.x, y: sample.y, width: 1, height: 1}});
+        const ratio = await page.evaluate(async ({png, ink}) => {
+          const image = new Image();
+          image.src = 'data:image/png;base64,' + png;
+          await image.decode();
+          const context = document.createElement('canvas').getContext('2d');
+          context.drawImage(image, 0, 0);
+          const rgb = (channels) => (channels[0] << 16) | (channels[1] << 8) | channels[2];
+          return window['tv.miqat:core'].tv.miqat.core.ThemeContrast.ratio(
+            rgb(context.getImageData(0, 0, 1, 1).data), rgb(ink.match(/\d+/g).map(Number)));
+        }, {png: pixel.toString('base64'), ink: sample.ink});
+        await label.evaluate(el => el.style.removeProperty('color'));
+        return ratio;
+      }
+      const contrast = [];
+      for (const lang of ['ar', 'en']) {
+        for (const [background, lighting] of [['plain', -1], ['eight_point_stars', 100]]) {
+          await showPalette(lang, {ground: '#000000', ink: '#FFFFFF', 'mist-400': '#757575'}, {
+            background, lighting, focusLighting: true,
+          });
+          await page.locator('.home-apps [data-value="com.webos.app.browser"]').focus();
+          assert.match(await page.locator('.home-focus-light').evaluate(el => getComputedStyle(el).backgroundColor), /rgba\(255, 255, 255, 0\./);
+          contrast.push([lang + ' ' + background + ' with focus lighting',
+            await contrastAt(page.locator('.home-actions > .eyebrow'), lang === 'ar' ? .98 : .02)]);
+        }
+        await showPalette(lang, {ground: '#000000', ink: '#FFFFFF', 'gold-400': '#757575'}, {});
+        await page.locator('[data-action=settings]').click();
+        await page.locator('[data-action=section][data-value=display]').click();
+        const clock = page.locator('[data-ui="display.clock"]');
+        await clock.focus();
+        contrast.push([lang + ' focused clock choice', await contrastAt(clock.locator('.segment:not(.selected)').first(), .5)]);
+        await page.locator('[data-action=section][data-value=appearance]').click();
+        const presets = page.locator('[data-ui="appearance.presets"]');
+        await presets.focus();
+        contrast.push([lang + ' focused preset heading', await contrastAt(presets.locator('.row-label'), .5)]);
+
+        await showPalette(lang, {ground: '#008900', ink: '#000000', 'lapis-800': '#EE0000'}, {mihrabOpacity: 50});
+        contrast.push([lang + ' 50% mihrab', await contrastAt(page.locator('.home .arch .eyebrow'), .5)]);
+        contrast.push([lang + ' next prayer', await contrastAt(page.locator('.home-prayers .prayer.next .prayer-label'), .5)]);
+
+        await showPalette(lang, {ground: '#000000', ink: '#757575'}, {
+          uiScale: 150, background: 'golden_coast', mihrabOpacity: 50, lighting: 100, focusLighting: false,
+        });
+        await page.locator('.home [data-action=apps]').focus();
+        const countdown = page.locator('.home .arch .countdown');
+        const visiblePart = await countdown.evaluate(el => {
+          const home = el.closest('.home');
+          const viewport = home.getBoundingClientRect(), label = el.getBoundingClientRect();
+          const firstPageEnd = viewport.bottom - home.scrollTop * viewport.height / home.clientHeight;
+          const first = Math.max(viewport.top, label.top, firstPageEnd);
+          const last = Math.min(viewport.bottom, label.bottom);
+          return {top: home.scrollTop, first, last, relative: ((first + last) / 2 - label.top) / label.height};
+        });
+        assert.ok(visiblePart.top > 0 && visiblePart.last - visiblePart.first >= 4, JSON.stringify(visiblePart));
+        contrast.push([lang + ' scrolled 150% countdown', await contrastAt(countdown, .5, visiblePart.relative)]);
+      }
+      assert.deepEqual(contrast.filter(([, ratio]) => ratio < 4.5), [], 'Custom surface text must keep a 4.5:1 ratio');
+      console.log('PASS: LG TV local palette remote editing, readable colours, apply/reload/cancel, English and Arabic at 80/100/150%.');
+    }
     const radioPlaybackOnly = process.argv.includes('--radio-playback');
     async function checkRadioPlayback(lang, size, hasInput = true) {
       const inputSource = hasInput ? await page.locator('#input-video source').getAttribute('src') : null;
@@ -2294,7 +2455,10 @@ const server = http.createServer((req, res) => {
     assert.equal(await currentCard('preset').getAttribute('data-card'), 'mihrab', 'Theme keeps Presets in place');
     assert.match(await page.locator('.appearance-preview').innerText(), /Mosaic/);
     await page.keyboard.press('ArrowRight');
-    assert.equal(await currentCard('theme').getAttribute('data-card'), 'mosaic', 'carousel clamps at the end');
+    assert.equal(await currentCard('theme').getAttribute('data-card'), 'custom', 'the local editor follows the built-in themes');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await currentCard('theme').getAttribute('data-card'), 'custom', 'carousel clamps at the end');
+    await page.keyboard.press('ArrowLeft');
     assert.equal(await page.locator('#theme-style').getAttribute('href'), 'style.css', 'preview does not recolour Settings');
     await page.locator('[data-action=appearance-apply]').click();
     await page.waitForFunction(() => document.querySelector('#theme-style').getAttribute('href') === 'theme-mosaic.css');

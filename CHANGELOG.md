@@ -34,6 +34,7 @@
 - Open a full-screen clock with the next prayer from Display & controls on Android TV.
 - Choose System under Clock to follow your Android phone or iPhone’s 12- or 24-hour time setting.
 - Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable.
+- On LG TVs, choose Custom in Appearance to edit palette colours with the remote. Apply theme saves the colours and background while keeping text readable.
 
 ## v0.7.21
 

@@ -30,12 +30,6 @@ must account for every other ID; this report alone does not prove implementation
 | `device.repair` | os-unsupported | Android accessibility recovery has no equivalent webOS service permission. |
 | `apps.uninstall` | os-unsupported | LG reserves app removal for its native app manager. The public Application Manager API supports launch and status. |
 
-### Choice values
-
-| Control | Missing values | State | Reason |
-| --- | --- | --- | --- |
-| `appearance.theme` | `custom` | unimplemented | Imported custom themes are not implemented; the shared preset catalog remains available. |
-
 ## Phone
 
 | Control | State | Reason |

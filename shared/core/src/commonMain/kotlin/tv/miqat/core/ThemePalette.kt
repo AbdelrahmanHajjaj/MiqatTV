@@ -1,6 +1,17 @@
+@file:OptIn(kotlin.js.ExperimentalJsExport::class)
+
 package tv.miqat.core
 
+import kotlin.js.JsExport
+import kotlin.js.JsExport.Ignore
+
+@JsExport
 object ThemePalette {
+    fun readablePalette(roles: Array<String>, values: Array<String>): Boolean {
+        if (roles.size != values.size || values.any { !validColor(it) }) return false
+        return readable(roles.zip(values).toMap(), "classic", 1f)
+    }
+
     fun importLimit(): Int = 16_384
 
     private val groundRoles = listOf("lapis-950", "lapis-900", "lapis-800", "lapis-700")
@@ -24,6 +35,7 @@ object ThemePalette {
         return fieldCount == decodedFieldCount
     }
 
+    @Ignore
     fun readable(colors: Map<String, String>, surface: String?, glassOpacity: Float): Boolean {
         fun rgb(role: String): Int? = colors[role]?.takeIf(::validColor)?.substring(1)?.toInt(16)
         val grounds = groundRoles.map { rgb(it) ?: return false }
@@ -40,8 +52,13 @@ object ThemePalette {
     fun artworkOpacity(ground: Int, ink: Int, muted: Int, accent: Int, minimum: Int): Int =
         ThemeContrast.artworkOpacity(ground, intArrayOf(ink, muted, accent), minimum).coerceAtMost(255)
 
+    fun surfaceOpacity(ground: Int, panel: Int, ink: Int, muted: Int, accent: Int, shade: Int, requested: Int): Int =
+        ThemeContrast.surfaceOpacity(ground, panel, intArrayOf(ink, muted, accent), shade.coerceIn(0, 255), requested)
+
+    @Ignore
     class WidgetContrast(val shade: Int, val minimumOpacity: Int, val minimumHighlightOpacity: Int)
 
+    @Ignore
     fun widgetContrast(ground: Int, ink: Int, muted: Int, accent: Int, minimumShade: Int,
                        highlight: Int, highlightAlpha: Int): WidgetContrast {
         val text = intArrayOf(ink, muted, accent)

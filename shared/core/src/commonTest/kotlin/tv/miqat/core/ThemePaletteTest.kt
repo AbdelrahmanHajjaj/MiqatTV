@@ -52,6 +52,16 @@ class ThemePaletteTest {
     }
 
     @Test
+    fun surfaceOpacityKeepsOnlyReadableMixtures() {
+        val shade = ThemePalette.artworkOpacity(0x008900, 0, 0, 0, 0)
+        assertTrue(ThemeContrast.ratio(0, 0x008900) >= 4.5)
+        assertTrue(ThemeContrast.ratio(0, 0xEE0000) >= 4.5)
+        assertEquals(255, ThemePalette.surfaceOpacity(0x008900, 0xEE0000, 0, 0, 0, shade, 128))
+        assertEquals(255, ThemePalette.surfaceOpacity(0x008900, 0xEE0000, 0, 0, 0, shade, 191))
+        assertEquals(128, ThemePalette.surfaceOpacity(0x008900, 0x008900, 0, 0, 0, shade, 128))
+    }
+
+    @Test
     fun widgetUnderlaysHandleArtworkWallpaperAndTheSelectedFillSeparately() {
         for (minimumShade in listOf(153, 255)) {
             for (highlightAlpha in listOf(16, 20, 44)) {

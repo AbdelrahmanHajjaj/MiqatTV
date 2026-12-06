@@ -23,6 +23,7 @@ controls.forEach(function (control) {
   if (control.available && control.kind !== 'action' && control.section !== 'tests') { specs[control.id] = control; }
 });
 function value(p, state, id, system) {
+  if (id === 'appearance.theme' && p.theme === 'custom') { return p.preset || core.defaults.theme; }
   if (id === 'display.language') { return portable.DisplayText.language(p.lang, system ? system.language : ''); }
   if (id === 'display.clock') { return portable.DisplayText.clock(p.clock, system ? system.clock : '', ''); }
   if (id === 'appearance.lighting') { return String(core.lighting(p)); }

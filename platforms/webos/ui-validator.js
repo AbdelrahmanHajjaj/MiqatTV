@@ -48,16 +48,7 @@ var hidden = [
     "reason": "LG reserves app removal for its native app manager. The public Application Manager API supports launch and status."
   }
 ];
-var missingChoices = [
-  {
-    "id": "appearance.theme",
-    "state": "unimplemented",
-    "values": [
-      "custom"
-    ],
-    "reason": "Imported custom themes are not implemented; the shared preset catalog remains available."
-  }
-];
+var missingChoices = [];
 
 function gapId(gap) {
   if ((gap.state !== 'unimplemented' && gap.state !== 'os-unsupported') ||
