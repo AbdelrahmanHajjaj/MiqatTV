@@ -1,0 +1,12 @@
+{
+  "sensitive_paths": [".github/**", ".agents/**", ".claude/**", ".codex/**", ".vscode/**", "AGENTS.md", "CLAUDE.md",
+                      ".mcp.json", "**/hooks/**", "permissions/**",
+                      "*.ps1", "*.sh", "*.command", "**/*auth*", "**/*secret*", "**/*token*", "**/*credential*",
+                      "**/*security*", "**/*identity*", "Dockerfile", "package.json", "*.lock", "*requirements*.txt",
+                      "pyproject.toml", "go.mod", "Cargo.toml", "*.csproj", "Packages/manifest.json",
+                      "shared/core/**", "companion/core/**", "shared/data/**", "shared/media/**",
+                      "tools/ui-contract.mjs", "tools/catalogs.mjs",
+                      "**/AndroidManifest.xml", "*.gradle", "*.gradle.kts", "lint.xml",
+                      "installer/**", "**/about/Update*", "platforms/webos/service/**",
+                      "companion/android-shared/**", "**/*Pairing*", "**/*Lan*"]
+}

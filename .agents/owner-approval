@@ -1,0 +1,15 @@
+# Paths only the owner may change. Agent edits ask first; pull requests need the owner's approving review.
+
+# Shared UI contract and each platform's declared gaps
+shared/data/ui-contract.json
+shared/data/phone-ui-contract.json
+ui-gaps.json
+ui-choice-gaps.json
+
+# Exact religious text and approved recordings
+shared/data/sacred-text.json
+tests/fixtures/sacred-text-hashes.json
+shared/media
+
+# Project rules
+AGENTS.md
