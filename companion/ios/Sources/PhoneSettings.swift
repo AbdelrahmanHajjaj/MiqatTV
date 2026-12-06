@@ -287,7 +287,12 @@ struct PhoneAppearanceEditor: View {
                 DisplaySettings(preferences: $preferences)
                 if let openHome {
                     PhoneUi.bindAppearanceHome().button(preferences) {
+                        importTask?.cancel()
+                        importTask = nil
+                        importingPalette = false
+                        importFailed = false
                         draft = nil
+                        paletteDraft = nil
                         advanced = false
                         openHome()
                     }

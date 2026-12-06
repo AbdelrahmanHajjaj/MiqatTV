@@ -471,6 +471,39 @@ final class FirstUseTests: XCTestCase {
         tap(edit)
         reveal(accent, in: app)
         XCTAssertEqual(accent.value as? String, "#8EDBD2")
+        accent.tap()
+        accent.typeKey("a", modifierFlags: .command)
+        accent.typeText("#E3C07D")
+        tap(done)
+        reveal(apply, in: app)
+        XCTAssertTrue(apply.isEnabled)
+
+        let home = app.buttons["appearance.home"]
+        reveal(home, in: app)
+        tap(home)
+        XCTAssertTrue(app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"].isSelected)
+        tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
+        reveal(customize, in: app, scroll: { app.swipeDown() })
+        tap(customize)
+        let scenes = app.scrollViews["appearance.background"]
+        let plain = app.buttons["appearance.background.plain"]
+        let theme = app.buttons["appearance.background.theme"]
+        reveal(scenes, in: app)
+        for _ in 0..<12 where !plain.isHittable || !theme.isHittable {
+            if arabic { scenes.swipeLeft() } else { scenes.swipeRight() }
+        }
+        tap(plain.isSelected ? theme : plain)
+        reveal(apply, in: app)
+        XCTAssertTrue(apply.isEnabled)
+        tap(apply)
+        tap(screen.buttons.firstMatch)
+        tap(app.buttons[title])
+        reveal(customize, in: app)
+        tap(customize)
+        reveal(edit, in: app)
+        tap(edit)
+        reveal(accent, in: app)
+        XCTAssertEqual(accent.value as? String, "#8EDBD2", "Open Home discarded the unapplied palette")
         tap(app.buttons[arabic ? "إلغاء" : "Cancel"])
     }
 
