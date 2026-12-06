@@ -164,6 +164,7 @@ final class PhoneUiCheck {
                     check(a.body.findViewWithTag("phone.section.widgets")!=null,"Widget customization needs a settings entry");
                 });
                 PhoneControlCheck.check(test,a);
+                clockFormat(test, a);
                 PhonePolishCheck.run(test,a,lang,capture);
                 PhoneLibraryCheck.check(test,a,lang,capture);
                 PhoneHomeCheck.run(test,a);
@@ -624,6 +625,54 @@ final class PhoneUiCheck {
         a.body.findViewWithTag("phone.day.2").performClick();
         check(a.phoneUi.settings.value("call.fajr.day-2-sound").equals("inherit")
                 && a.body.findViewWithTag("phone.day.2.sound.silent")==null,"Disabling override failed to restore inheritance");
+    }
+
+    private static void clockFormat(Instrumentation test, MainActivity a) throws Exception {
+        String key = android.provider.Settings.System.TIME_12_24;
+        String oldSystem = android.provider.Settings.System.getString(a.getContentResolver(), key);
+        check(oldSystem == null || oldSystem.equals("12") || oldSystem.equals("24"), "Preserve the original system clock setting");
+        String oldChoice = PhoneStore.read(a).value("display.clock");
+        try {
+            on(test, () -> {
+                a.phoneUi.open("appearance");
+                TextView system = a.body.findViewWithTag("phone.display.clock.choices.system");
+                check(system != null && system.getText().toString().equals(a.t("phone_clock_system"))
+                        && system.performClick(), "Clock shows the localized System option");
+            });
+            check(PhoneStore.read(a).value("display.clock").equals("system"), "System clock choice saves immediately");
+            for (String system : new String[] {"12", "24"}) {
+                PhoneRuntimeCheck.shell(test, "settings put system " + key + " " + system);
+                check(system.equals(android.provider.Settings.System.getString(a.getContentResolver(), key)),
+                        "Set the OS hour cycle on the emulator");
+                on(test, () -> {
+                    Calendar time = new GregorianCalendar(a.phoneUi.settings.zone());
+                    time.clear();
+                    time.set(2026, Calendar.NOVEMBER, 21, 13, 5);
+                    long stamp = time.getTimeInMillis();
+                    String pm = new java.text.DateFormatSymbols(a.phoneUi.locale()).getAmPmStrings()[1];
+                    boolean h24 = system.equals("24");
+                    String expected = a.phoneUi.digits(h24 ? "13:05" : "1:05 " + pm);
+                    check(a.phoneUi.time(stamp).equals(expected), "Prayer times use the OS cycle and app language");
+                    a.phoneUi.open("legacy-quiet");
+                    TextView quiet = a.body.findViewWithTag("phone.quiet.start.edit");
+                    check(quiet.getText().toString().startsWith(a.phoneUi.digits(h24 ? "21:30" : "9:30 " + pm)),
+                            "Quiet-hours summary follows the system clock");
+                    View widget = WidgetRenderer.create(a, new WidgetOptions(), 480, 480, stamp).apply(a, new FrameLayout(a));
+                    TextView updated = widget.findViewById(R.id.widget_updated);
+                    check(updated.getText().toString().endsWith(expected), "Widget uses the same system clock");
+                    a.phoneUi.open("appearance");
+                    String explicit = h24 ? "12" : "24";
+                    check(a.body.findViewWithTag("phone.display.clock.choices." + explicit).performClick()
+                            && a.phoneUi.time(stamp).equals(a.phoneUi.digits(h24 ? "1:05 " + pm : "13:05")),
+                            "Explicit clock overrides the OS");
+                    a.body.findViewWithTag("phone.display.clock.choices.system").performClick();
+                });
+            }
+        } finally {
+            PhoneRuntimeCheck.shell(test, "settings " + (oldSystem == null
+                    ? "delete system " + key : "put system " + key + " " + oldSystem));
+            on(test, () -> a.phoneUi.save("display.clock", oldChoice));
+        }
     }
 
     private static void keyboardFooter(Instrumentation test, MainActivity a,

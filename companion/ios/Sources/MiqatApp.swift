@@ -82,7 +82,8 @@ struct MiqatApp: App {
                 }
                 if phase == .background { adhan.stop(previewOnly: true) }
             }
-            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
+                .merge(with: NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification))) { _ in
                 refreshAlerts()
             }
             .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)

@@ -479,7 +479,7 @@ final class WidgetHostCheck {
                     double at = i == 0 && stamps[n] >= day.times[5]
                             ? settings.day(stamps[n], 1).times[0] : day.times[i];
                     PhoneUiCheck.check(((TextView) column.findViewById(R.id.widget_prayer_time))
-                                    .getText().toString().equals(PhoneTime.at(settings, at, a.ar)),
+                                    .getText().toString().equals(PhoneTime.at(a, settings, at, a.ar)),
                             "Highlighted Fajr must use its actual upcoming day's time");
                     android.graphics.Bitmap pixels = android.graphics.Bitmap.createBitmap(
                             border.getWidth(), border.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);

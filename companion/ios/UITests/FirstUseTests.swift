@@ -87,6 +87,14 @@ final class FirstUseTests: XCTestCase {
         tap(app.buttons["تنبيهات الصلاة"])
         let alerts = scheduledAlerts(in: app, arabic: true)
         XCTAssertEqual(alerts.value as? String, "0")
+        tap(app.navigationBars["تنبيهات الصلاة"].buttons.firstMatch)
+        tap(app.buttons["المظهر والعرض"])
+        let clockSystem = app.segmentedControls.buttons["النظام"]
+        reveal(clockSystem, in: app)
+        tap(clockSystem)
+        XCTAssertTrue(clockSystem.isSelected)
+        XCTAssertGreaterThan(clockSystem.frame.midX, app.segmentedControls.buttons["٢٤"].frame.midX)
+        tap(app.navigationBars["المظهر والعرض"].buttons.firstMatch)
 
         tap(prayer)
         tap(confirmLocation)
@@ -270,6 +278,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertFalse(applyTheme.isEnabled, "Apply saves the preview")
         checkCustomTheme(in: app, arabic: false)
         tap(appearance.buttons.firstMatch)
+        checkSystemClock(in: app)
         tap(fasting)
         reveal(fastingDays, in: app)
         XCTAssertEqual(fastingDays.value as? String, "0")
@@ -403,6 +412,49 @@ final class FirstUseTests: XCTestCase {
         reveal(accent, in: app)
         XCTAssertEqual(accent.value as? String, "#8EDBD2")
         tap(app.buttons[arabic ? "إلغاء" : "Cancel"])
+    }
+
+    @MainActor
+    private func checkSystemClock(in app: XCUIApplication) {
+        let appearance = app.navigationBars["Appearance & display"]
+        let clockSystem = app.segmentedControls.buttons["System"]
+        let twelveHours = app.segmentedControls.buttons["12"]
+        let twentyFourHours = app.segmentedControls.buttons["24"]
+        let cycle = Locale.autoupdatingCurrent.hourCycle
+        let uses24Hours = cycle == .zeroToTwentyThree || cycle == .oneToTwentyFour
+
+        tap(app.buttons["Appearance & display"])
+        reveal(clockSystem, in: app)
+        XCTAssertTrue(twelveHours.isSelected, "The default clock remains 12-hour")
+        tap(uses24Hours ? twelveHours : twentyFourHours)
+        tap(appearance.buttons.firstMatch)
+
+        tap(app.buttons["Prayer alerts"])
+        let quiet = app.switches["Use quiet hours"]
+        reveal(quiet, in: app)
+        quiet.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let quietStart = app.buttons["phone_quiet_start"]
+        reveal(quietStart, in: app)
+        XCTAssertEqual((quietStart.value as? String)?.split(whereSeparator: \.isWhitespace).joined(separator: " "),
+                       uses24Hours ? "10:00 PM" : "22:00")
+        tap(app.navigationBars["Prayer alerts"].buttons.firstMatch)
+
+        tap(app.buttons["Appearance & display"])
+        reveal(clockSystem, in: app)
+        tap(clockSystem)
+        app.terminate()
+        app.launch()
+        tap(app.tabBars.buttons["Settings"])
+        tap(app.buttons["Appearance & display"])
+        reveal(clockSystem, in: app)
+        XCTAssertTrue(clockSystem.isSelected, "The System choice survives a relaunch")
+        tap(appearance.buttons.firstMatch)
+
+        tap(app.buttons["Prayer alerts"])
+        reveal(quietStart, in: app)
+        XCTAssertEqual((quietStart.value as? String)?.split(whereSeparator: \.isWhitespace).joined(separator: " "),
+                       uses24Hours ? "22:00" : "10:00 PM")
+        tap(app.navigationBars["Prayer alerts"].buttons.firstMatch)
     }
 
     @MainActor

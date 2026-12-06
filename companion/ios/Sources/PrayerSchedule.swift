@@ -161,7 +161,7 @@ extension PhonePreferences {
         let format = DateFormatter()
         format.locale = Locale(identifier: arabic ? "ar-EG" : "en-US")
         format.timeZone = zone
-        format.dateFormat = clock == "24" ? "HH:mm" : "h:mm a"
+        format.dateFormat = PhoneClock.pattern(clock)
         return displayDigits(format.string(from: date))
     }
 

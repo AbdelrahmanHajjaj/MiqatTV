@@ -120,10 +120,11 @@ struct WidgetSnapshot: Codable {
         if let phoneTheme {
             guard phoneTheme == "custom" else { return nil }
         } else {
-            let base = palettes?.first(where: { $0.id == "mihrab" })?.colors ?? [:]
-            if palettes?.contains(where: {
+            guard let palettes else { return nil }
+            let base = palettes.first(where: { $0.id == "mihrab" })?.colors ?? [:]
+            if palettes.contains(where: {
                 $0.colors == colors || base.merging($0.colors) { _, selected in selected } == colors
-            }) == true {
+            }) {
                 return nil
             }
         }
