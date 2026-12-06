@@ -785,35 +785,44 @@ final class FirstUseTests: XCTestCase {
         reveal(apply, in: app)
         XCTAssertTrue(apply.isEnabled, "Clock Back keeps the unapplied theme")
 
-        let stepper = app.descendants(matching: .any).matching(identifier: "display.size").firstMatch
-        let increase = stepper.buttons.element(boundBy: 1)
-        let decrease = stepper.buttons.element(boundBy: 0)
-        revealClockSize(increase, in: app, arabic: arabic)
-        for _ in 0..<4 { tap(increase) }
+        let increase = app.buttons["display.size-Increment"]
+        let decrease = app.buttons["display.size-Decrement"]
+        for _ in 0..<4 { tapClockSize(increase, in: app, arabic: arabic) }
         XCTAssertGreaterThan(clockFaceHeight(in: app, arabic: arabic), originalHeight,
                              "Clock face grows with Interface size")
-        revealClockSize(decrease, in: app, arabic: arabic)
-        for _ in 0..<4 { tap(decrease) }
+        for _ in 0..<4 { tapClockSize(decrease, in: app, arabic: arabic) }
+        XCTAssertEqual(clockFaceHeight(in: app, arabic: arabic), originalHeight, accuracy: 1,
+                       "Restoring Interface size restores the Clock face height")
+        reveal(apply, in: app, scroll: { app.swipeDown() })
+        XCTAssertTrue(apply.isEnabled, "Changing Interface size keeps the unapplied theme")
     }
 
     @MainActor
-    private func revealClockSize(_ button: XCUIElement, in app: XCUIApplication, arabic: Bool,
-                                 file: StaticString = #filePath, line: UInt = #line) {
+    private func tapClockSize(_ button: XCUIElement, in app: XCUIApplication, arabic: Bool,
+                              file: StaticString = #filePath, line: UInt = #line) {
         func isVisible() -> Bool { button.exists && button.isHittable }
-        if isVisible() { return }
         let x = arabic ? 0.055 : 0.945
         let upper = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.43))
-        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.60))
-        if app.buttons["display.open-clock"].isHittable {
-            for _ in 0..<4 where !isVisible() {
-                upper.press(forDuration: 0.1, thenDragTo: lower, withVelocity: .slow, thenHoldForDuration: 0.15)
-            }
-        }
-        for _ in 0..<12 where !isVisible() {
+        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.70))
+        let clock = app.buttons["display.open-clock"]
+        for _ in 0..<12 {
+            if isVisible() || clock.isHittable { break }
             lower.press(forDuration: 0.1, thenDragTo: upper, withVelocity: .slow, thenHoldForDuration: 0.15)
         }
-        XCTAssertTrue(isVisible(), "Interface size button is not reachable from Clock screen. \(app.debugDescription)",
-                      file: file, line: line)
+        for _ in 0..<4 {
+            if isVisible() { break }
+            upper.press(forDuration: 0.1, thenDragTo: lower, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        guard isVisible() else {
+            XCTFail("Interface size button is not reachable from the appearance editor. \(app.debugDescription)",
+                    file: file, line: line)
+            return
+        }
+        guard button.isEnabled else {
+            XCTFail("Interface size must allow the next step", file: file, line: line)
+            return
+        }
+        button.tap()
     }
 
     @MainActor
