@@ -1,5 +1,4 @@
 import SwiftUI
-import ImageIO
 import MiqatKit
 import UIKit
 
@@ -11,8 +10,14 @@ struct PhoneAppearance: Decodable {
         let surface: String?
     }
 
+    struct BackgroundArt: Decodable {
+        let scenes: [String]
+        let defaultScene: String
+        let labels: [String: [String: String]]
+    }
+
+    let backgroundArt: BackgroundArt
     let themes: [String: Theme]
-    let backgrounds: [String]
     let themeOrder: [String]
     static let catalog: Self = PhoneData.load("phone-appearance")
 
@@ -22,11 +27,7 @@ struct PhoneAppearance: Decodable {
     }
 
     static func color(_ hex: String?) -> Color? {
-        guard let hex, hex.hasPrefix("#"), hex.count == 7,
-              let value = UInt32(hex.dropFirst(), radix: 16) else { return nil }
-        return Color(red: Double((value >> 16) & 255) / 255,
-                     green: Double((value >> 8) & 255) / 255,
-                     blue: Double(value & 255) / 255)
+        Color(phoneHex: hex)
     }
 
     static func ambient(_ preferences: PhonePreferences) -> Color {
@@ -47,54 +48,59 @@ struct PhoneAppearance: Decodable {
 
     static func backgroundName(_ id: String, preferences: PhonePreferences) -> String {
         if id == "plain" { return preferences.arabic ? "بلا خلفية" : "Plain" }
-        let names = PhoneData.list("backgroundNames", arabic: preferences.arabic)
-        guard let index = catalog.backgrounds.firstIndex(of: id), index > 0,
-              names.count >= catalog.backgrounds.count - 1 else { return id }
-        return names[names.count - (catalog.backgrounds.count - index)]
+        return catalog.backgroundArt.labels[id]?[preferences.arabic ? "ar" : "en"] ?? id
+    }
+
+    func resolved(_ scene: String, theme: String) -> String {
+        PhoneBackground.shared.resolve(selected: scene, preset: themes[theme]?.background, defaultScene: backgroundArt.defaultScene)
     }
 }
 
 struct PhoneBackdrop: View {
     let ground: Color
     let scene: String
+    let theme: String
     let shade: Double
     var portrait = true
     var maxPixelSize = 1600
-    private static let images = NSCache<NSString, UIImage>()
 
     var body: some View {
-        GeometryReader { frame in
-            ZStack {
-                ground
-                if let image = artwork() {
-                    Image(uiImage: image).resizable().scaledToFill()
-                        .frame(width: frame.size.width, height: frame.size.height)
-                        .clipped()
-                    ground.opacity(shade)
-                }
+        let resolved = PhoneAppearance.catalog.resolved(scene, theme: theme)
+        Group {
+            if resolved == "daylight" {
+                TimelineView(.everyMinute) { time in backdrop(resolved, date: time.date) }
+            } else {
+                backdrop(resolved, date: .now)
             }
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
     }
 
-    private func artwork() -> UIImage? {
-        guard scene != "plain", PhoneAppearance.catalog.backgrounds.contains(scene) else { return nil }
+    private func backdrop(_ resolved: String, date: Date) -> some View {
+        GeometryReader { frame in
+            ZStack {
+                ground
+                if let image = PhoneBackgroundImage.artwork(resolved, theme: theme, portrait: portrait, maxPixelSize: maxPixelSize, date: date) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                        .frame(width: frame.size.width, height: frame.size.height).clipped()
+                    ground.opacity(shade)
+                }
+            }
+        }
+    }
+}
+
+extension PhoneBackgroundImage {
+    static func artwork(_ scene: String, theme: String, portrait: Bool, maxPixelSize: Int, date: Date = .now) -> UIImage? {
+        if let palette = PhoneAppearance.catalog.themes[theme]?.colors,
+           let image = composite(scene, theme: theme, colors: palette, maxPixelSize: maxPixelSize,
+                                 minute: scene == "daylight" ? PhoneClock.localMinute(at: date) : 0) {
+            return image
+        }
+        guard PhoneAppearance.catalog.backgroundArt.scenes.contains(scene) else { return nil }
         let ext = scene == "miqat_signature" && portrait ? "png" : "jpg"
-        let key = "\(scene).\(ext):\(maxPixelSize)" as NSString
-        if let cached = Self.images.object(forKey: key) { return cached }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
-        ]
-        guard let url = Bundle.main.url(forResource: scene, withExtension: ext),
-              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        let result = UIImage(cgImage: image)
-        Self.images.totalCostLimit = 32 * 1024 * 1024
-        Self.images.setObject(result, forKey: key, cost: image.bytesPerRow * image.height)
-        return result
+        return thumbnail(scene, ext: ext, maxPixelSize: maxPixelSize)
     }
 }
 

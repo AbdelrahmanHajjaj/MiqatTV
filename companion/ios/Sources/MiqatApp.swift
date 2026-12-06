@@ -291,7 +291,7 @@ struct PrayerHome: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(24)
                     .background {
-                        PhoneBackdrop(ground: ground, scene: scene, shade: 0.74, portrait: false)
+                        PhoneBackdrop(ground: ground, scene: scene, theme: appearance.theme, shade: 0.74, portrait: false)
                     }
                     .clipShape(.rect(cornerRadius: 24))
                     VStack(alignment: .leading, spacing: 10) {
@@ -367,7 +367,7 @@ struct PrayerHome: View {
                 .frame(maxWidth: .infinity)
             }
             .background {
-                PhoneBackdrop(ground: ground, scene: scene, shade: 0.82)
+                PhoneBackdrop(ground: ground, scene: scene, theme: appearance.theme, shade: 0.82)
                     .overlay(PhoneAppearance.ambient(appearance))
                     .ignoresSafeArea()
             }

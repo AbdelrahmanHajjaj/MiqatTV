@@ -23,3 +23,11 @@ data class AppearanceDraft(val preset: String, val theme: String, val background
 object AppearanceCarousel {
     fun start(selected: Int, count: Int): Int = (selected - 1).coerceIn(0, (count - 3).coerceAtLeast(0))
 }
+
+@JsExport
+object PhoneBackground {
+    fun resolve(selected: String, preset: String?, defaultScene: String): String {
+        val scene = if (selected == "theme") preset ?: defaultScene else selected
+        return if (scene == "solid") "plain" else scene
+    }
+}
