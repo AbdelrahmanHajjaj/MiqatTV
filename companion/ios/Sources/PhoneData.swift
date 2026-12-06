@@ -132,6 +132,7 @@ struct PhonePreferences: Codable, Equatable {
     private var savedSpokenReminder: Bool?
     private var savedAdhanEnabled: Bool?
     private var savedTimeAnnouncement: Bool?
+    private var savedCallClose: Int?
     var prayerAlerts = Array(repeating: PrayerAlert(), count: 6)
     var quietHours = QuietHours()
     var fastingAlerts = FastingAlerts()
@@ -166,6 +167,10 @@ struct PhonePreferences: Codable, Equatable {
         get { savedTimeAnnouncement ?? (PhoneData.defaults[SharedPhoneUiDefinition.remindersAnnounce.storageId] == "true") }
         set { savedTimeAnnouncement = newValue }
     }
+    var callClose: Int {
+        get { savedCallClose ?? Int(PhoneData.defaults[SharedPhoneUiDefinition.remindersClose.storageId] ?? "0") ?? 0 }
+        set { savedCallClose = newValue }
+    }
     var arabic: Bool {
         language == "ar" || (language == "system" && Locale.preferredLanguages.first?.hasPrefix("ar") == true)
     }
@@ -175,6 +180,7 @@ struct PhonePreferences: Codable, Equatable {
             && (-2...2).contains(hijriOffset) && ["middle", "seventh", "angle"].contains(highLatitude)
             && prayerAlerts.count == 6 && prayerAlerts.allSatisfy(\.valid)
             && PhoneUi.bindRemindersBefore().choices.contains(String(beforeReminder))
+            && PhoneUi.bindRemindersClose().choices.contains(String(callClose))
             && prayerAlerts[1].before == 0 && prayerAlerts[1].after == 0
             && quietHours.valid && fastingAlerts.valid
             && adhan.selection.valid && prayerAlerts.allSatisfy { $0.audio.valid }

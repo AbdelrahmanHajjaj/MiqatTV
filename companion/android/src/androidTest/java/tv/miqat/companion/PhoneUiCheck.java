@@ -429,6 +429,13 @@ final class PhoneUiCheck {
                 "Advanced location must expose the timezone editor");
         a.phoneUi.locationUi.locationDialog.getButton(-2).performClick();
         a.phoneUi.open("audio");
+        check(a.phoneUi.settings.number("reminders.close") == 0, "Older phone settings use After adhan");
+        a.body.findViewWithTag("phone.reminders.close.choices.5").performClick();
+        check(a.phoneUi.settings.number("reminders.close") == 5, "Call screen timer saves from the real row");
+        a.phoneUi.open("calculation");
+        a.phoneUi.open("audio");
+        check(a.body.findViewWithTag("phone.reminders.close.choices.5").isSelected(), "Call screen timer persists across navigation");
+        a.body.findViewWithTag("phone.reminders.close.choices.0").performClick();
         for(String prayer:new String[]{"fajr","dhuhr","asr","maghrib","isha"})
             check(a.body.findViewWithTag("phone.prayer-settings."+prayer)!=null,"Missing prayer settings entry "+prayer);
         for(String id:new String[]{"reminders.full-screen","reminders.volume-keys"})

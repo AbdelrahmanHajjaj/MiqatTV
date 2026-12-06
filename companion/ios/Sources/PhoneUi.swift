@@ -129,6 +129,7 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindRemindersEnabled() -> PhoneToggleBinding {
         PhoneToggleBinding(definition: SharedPhoneUiDefinition.remindersEnabled, value: \.alertsEnabled)
     }
+    static func bindRemindersClose() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.remindersClose) }
     static func bindRemindersBefore() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.remindersBefore) }
     static func bindRemindersSpoken() -> PhoneToggleBinding {
         PhoneToggleBinding(definition: SharedPhoneUiDefinition.remindersSpoken, value: \.spokenReminder)
