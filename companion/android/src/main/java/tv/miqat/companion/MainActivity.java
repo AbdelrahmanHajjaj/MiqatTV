@@ -845,6 +845,7 @@ public final class MainActivity extends Activity {
             if (page.equals("prayers")
                     || page.equals("phone-settings")
                     || page.equals("onboarding")
+                    || page.equals("widgets")
                     || page.equals("qibla")) render();
             phoneUi.home.start();
             phoneUi.locationUi.refreshTravel();
