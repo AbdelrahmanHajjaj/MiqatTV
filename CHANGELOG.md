@@ -40,6 +40,7 @@
 - Android phone and iPhone add ambient lighting and can rotate the Prayer Home theme and background every 15 or 30 minutes.
 - Android phone and iPhone can close the Adhan screen after the Adhan or after 1, 5 or 10 minutes.
 - On Android and iPhone, choose from 16 more backgrounds, including geometric patterns, the current theme’s artwork and Daylight, which follows your phone’s clock.
+- On Android and iPhone, choose a prayer to preview the short or full Adhan, spoken reminders, and announcements, or schedule a background test. On iPhone, you can cancel a pending test after reopening Miqat.
 
 ## v0.7.21
 

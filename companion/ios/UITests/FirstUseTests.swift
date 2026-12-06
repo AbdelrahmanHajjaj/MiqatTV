@@ -85,7 +85,7 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     func testDeferLocationInArabic() {
-        let app = launch(language: "ar", region: "EG", comparisonFixture: "cairo")
+        let app = launch(language: "ar", region: "EG", testAudioFixture: true, comparisonFixture: "cairo")
         XCTAssertTrue(app.staticTexts["مرحبًا بك في ميقات"].waitForExistence(timeout: 10))
         tap(app.buttons["ابدأ الآن"])
         let deferLocation = app.buttons["الإعداد لاحقاً"]
@@ -137,6 +137,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertEqual(alerts.value as? String, "0")
         checkAlertPresentation(app, arabic: true)
         checkCallScreenClose(app, arabic: true)
+        checkTestPreviews(app, arabic: true, notificationsAllowed: false)
         tap(app.navigationBars["تنبيهات الصلاة"].buttons.firstMatch)
         tap(app.buttons["المظهر والعرض"])
         let clockSystem = app.segmentedControls.buttons["النظام"]
@@ -500,7 +501,7 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     private func checkNotificationChoice(allow: Bool) {
-        let app = launch()
+        let app = launch(testAudioFixture: true)
         tap(app.buttons["Get started"])
         tap(app.buttons["miqat.location.confirm"])
         tap(app.buttons["Continue"])
@@ -538,6 +539,97 @@ final class FirstUseTests: XCTestCase {
             checkAlertPresentation(app, arabic: false)
             checkCallScreenClose(app, arabic: false)
         }
+        checkTestPreviews(app, arabic: false, notificationsAllowed: allow)
+    }
+
+    @MainActor
+    private func checkTestPreviews(_ app: XCUIApplication, arabic: Bool, notificationsAllowed: Bool) {
+        let entry = app.buttons["tests.open"]
+        reveal(entry, in: app)
+        tap(entry)
+        let chooser = app.descendants(matching: .any)["tests.prayer"].firstMatch
+        tap(chooser)
+        XCTAssertFalse(app.buttons[arabic ? "الشروق" : "Sunrise"].exists)
+        tap(app.buttons[arabic ? "الفجر" : "Fajr"])
+        let cancel = app.buttons["tests.cancel"]
+        if notificationsAllowed {
+            let background = app.buttons["tests.background"]
+            let countdown = app.staticTexts["phone.test.countdown"]
+            reveal(background, in: app)
+            let started = ProcessInfo.processInfo.systemUptime
+            background.tap()
+            XCTAssertTrue(countdown.waitForExistence(timeout: 8))
+            let playing = app.staticTexts["phone.test.playing"]
+            XCTAssertTrue(playing.waitForExistence(timeout: 45))
+            XCTAssertEqual(playing.value as? String, "Fajr")
+            XCTAssertGreaterThanOrEqual(ProcessInfo.processInfo.systemUptime - started, 29,
+                                       "The scheduled Adhan played early")
+            XCTAssertTrue(background.waitForExistence(timeout: 12))
+            XCTAssertTrue(app.buttons["tests.adhan-short"].exists)
+            XCTAssertFalse(countdown.exists)
+            reveal(background, in: app)
+            background.tap()
+            XCTAssertTrue(countdown.waitForExistence(timeout: 8))
+            reopenPhoneTestsAfterRelaunch(app)
+            XCTAssertTrue(countdown.waitForExistence(timeout: 8))
+            tap(cancel)
+            XCTAssertFalse(countdown.exists)
+
+            reveal(background, in: app)
+            let deadline = ProcessInfo.processInfo.systemUptime + 30
+            background.tap()
+            XCTAssertTrue(countdown.waitForExistence(timeout: 8))
+            tap(cancel)
+            XCTAssertFalse(countdown.exists)
+            reopenPhoneTestsAfterRelaunch(app)
+            let resumedAt = ProcessInfo.processInfo.systemUptime
+            XCTAssertLessThan(resumedAt, deadline, "Reopen before the original notification deadline")
+            let unexpectedDelivery = [countdown, playing].map { element in
+                let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: element)
+                expectation.isInverted = true
+                return expectation
+            }
+            XCTAssertEqual(XCTWaiter.wait(for: unexpectedDelivery, timeout: deadline + 2 - resumedAt), .completed)
+        } else {
+            let status = app.staticTexts["phone.test.playing"]
+            let short = app.buttons["tests.adhan-short"]
+            let started = Date.now
+            tap(short)
+            XCTAssertTrue(status.waitForExistence(timeout: 8))
+            let ended = NSPredicate(format: "exists == false")
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: ended, object: status)],
+                                          timeout: 17), .completed)
+            XCTAssertGreaterThan(Date.now.timeIntervalSince(started), 10)
+            let full = app.buttons["tests.adhan-full"]
+            tap(full)
+            XCTAssertTrue(status.waitForExistence(timeout: 8))
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: ended, object: status)],
+                                          timeout: 12.5), .timedOut)
+            tap(cancel)
+            XCTAssertFalse(status.exists)
+            for id in ["tests.spoken", "tests.announcement"] {
+                let clip = app.buttons[id]
+                reveal(clip, in: app)
+                tap(clip)
+                XCTAssertTrue(status.waitForExistence(timeout: 3))
+                XCTAssertTrue(clip.waitForExistence(timeout: 9))
+                XCTAssertFalse(app.staticTexts["phone.test.preview-failed"].exists)
+            }
+        }
+        tap(app.navigationBars.buttons.firstMatch)
+    }
+
+    @MainActor
+    private func reopenPhoneTestsAfterRelaunch(_ app: XCUIApplication) {
+        app.terminate()
+        app.launch()
+        tap(app.tabBars.buttons["Settings"])
+        let alerts = app.buttons["Prayer alerts"]
+        reveal(alerts, in: app)
+        tap(alerts)
+        let entry = app.buttons["tests.open"]
+        reveal(entry, in: app)
+        tap(entry)
     }
 
     @MainActor
@@ -578,6 +670,14 @@ final class FirstUseTests: XCTestCase {
         let spoken = app.switches["reminders.spoken"]
         let masterAdhan = app.switches["reminders.adhan"]
         let announce = app.switches["reminders.announce"]
+        let title = arabic ? "تنبيهات الصلاة" : "Prayer alerts"
+        let alertsPage = app.navigationBars[title]
+        if !alertsPage.exists { tap(app.navigationBars.buttons.firstMatch) }
+        XCTAssertTrue(alertsPage.waitForExistence(timeout: 10))
+        if !spoken.isHittable {
+            tap(alertsPage.buttons.firstMatch)
+            tap(app.buttons[title])
+        }
         revealAlertRow(spoken, in: app)
         XCTAssertEqual(spoken.label, arabic ? "تذكير صوتي" : "Spoken reminder")
         XCTAssertEqual(spoken.value as? String, "0")
@@ -732,10 +832,12 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(language: String = "en", region: String = "US", comparisonFixture: String? = nil) -> XCUIApplication {
+    private func launch(language: String = "en", region: String = "US", testAudioFixture: Bool = false,
+                        comparisonFixture: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "\(language)_\(region)"]
+        if testAudioFixture { app.launchArguments.append("--miqat-local-test-fixture") }
         if let comparisonFixture { app.launchArguments.append("--miqat-comparison-\(comparisonFixture)") }
         app.launch()
         return app

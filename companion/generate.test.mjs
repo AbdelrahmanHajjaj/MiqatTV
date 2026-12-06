@@ -247,8 +247,15 @@ test('phone event dates and prayer verse preserve their canonical sources',()=>{
 });
 
 test('phone test actions are canonical',()=>{
- const {contract}=generatePhone();
- assert.deepEqual(contract.actions.filter(a=>a.id.startsWith('tests.')).map(a=>a.id),['tests.phone-adhan','tests.phone-notification','tests.cancel']);
+ for (const platform of ['android', 'ios']) {
+  const {contract}=generatePhone(platform);
+  const actions = contract.actions.filter(a=>a.id.startsWith('tests.'));
+  assert.deepEqual(actions.map(a=>a.id).sort(), [
+   'tests.adhan-full', 'tests.adhan-short', 'tests.announcement', 'tests.background', 'tests.cancel',
+   'tests.open', 'tests.phone-adhan', 'tests.phone-notification', 'tests.prayer', 'tests.spoken',
+  ]);
+  assert.deepEqual(actions.find(a=>a.id==='tests.prayer').choices, ['0','2','3','4','5']);
+ }
  });
 
 test('phone radio uses the canonical station catalog and playback actions',()=>{
@@ -308,6 +315,12 @@ test('iPhone renderer checks require reachable SwiftUI controls and complete gro
   const about = settings.match(/^ {16}PhoneUi\.bindDeviceAbout\(\)\.link.*\r?\n.*\r?\n {16}\}/m)?.[0];
   assert.ok(about);
   validateIOSRenderedUi(definitions, phone, sources);
+  const withoutTestActions = new Map(sources);
+  const testSettings = sources.get('PhoneTestSettings.swift');
+  assert.ok(testSettings.includes('            actions()'));
+  withoutTestActions.set('PhoneTestSettings.swift', testSettings.replace('            actions()', '            EmptyView()'));
+  assert.throws(() => validateIOSRenderedUi(definitions, phone, withoutTestActions),
+    /Missing iPhone SwiftUI renderers: .*tests\.adhan-short/);
   const rejects = (replacement, missing) => {
     const edited = new Map(sources);
     edited.set('PhoneSettings.swift', replacement);
