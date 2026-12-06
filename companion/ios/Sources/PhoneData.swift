@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import MiqatKit
+import OSLog
 
 struct Localized<Value: Decodable>: Decodable {
     let en: Value
@@ -121,12 +122,18 @@ struct PhonePreferences: Codable, Equatable {
     var displaySize = 100
     var reduceMotion = false
     var showArtwork = true
+    private var savedLighting: Int?
+    private var savedAppearanceCycle: Int?
     var setupStarted = false
     var setupFinished = false
     var setupLocationContinued: Bool?
     var setupAlerts: Bool?
     var triedSetupLocation = false
     var alertsEnabled = false
+    private var savedBeforeReminder: Int?
+    private var savedSpokenReminder: Bool?
+    private var savedAdhanEnabled: Bool?
+    private var savedTimeAnnouncement: Bool?
     var prayerAlerts = Array(repeating: PrayerAlert(), count: 6)
     var quietHours = QuietHours()
     var fastingAlerts = FastingAlerts()
@@ -145,6 +152,33 @@ struct PhonePreferences: Codable, Equatable {
     var effectiveMethod: String { PrayerRules.shared.effectiveMethod(saved: method, cityMethod: city.method) }
     var coordinates: Coordinates { custom ?? Coordinates(latitude: city.lat, longitude: city.lng) }
     var zone: TimeZone { TimeZone(identifier: zoneID) ?? .autoupdatingCurrent }
+    static var defaultLighting: Int {
+        Int(PhoneData.defaults[SharedPhoneUiDefinition.appearanceLighting.storageId] ?? "") ?? 35
+    }
+    var lighting: Int {
+        get { savedLighting ?? Self.defaultLighting }
+        set { savedLighting = newValue }
+    }
+    var appearanceCycle: Int {
+        get { savedAppearanceCycle ?? Int(PhoneData.defaults[SharedPhoneUiDefinition.appearanceCycle.storageId] ?? "0") ?? 0 }
+        set { savedAppearanceCycle = newValue }
+    }
+    var beforeReminder: Int {
+        get { savedBeforeReminder ?? Int(PhoneData.defaults[SharedPhoneUiDefinition.remindersBefore.storageId] ?? "0") ?? 0 }
+        set { savedBeforeReminder = newValue }
+    }
+    var spokenReminder: Bool {
+        get { savedSpokenReminder ?? (PhoneData.defaults[SharedPhoneUiDefinition.remindersSpoken.storageId] == "true") }
+        set { savedSpokenReminder = newValue }
+    }
+    var adhanEnabled: Bool {
+        get { savedAdhanEnabled ?? (PhoneData.defaults[SharedPhoneUiDefinition.remindersAdhan.storageId] != "false") }
+        set { savedAdhanEnabled = newValue }
+    }
+    var timeAnnouncement: Bool {
+        get { savedTimeAnnouncement ?? (PhoneData.defaults[SharedPhoneUiDefinition.remindersAnnounce.storageId] == "true") }
+        set { savedTimeAnnouncement = newValue }
+    }
     var arabic: Bool {
         language == "ar" || (language == "system" && Locale.preferredLanguages.first?.hasPrefix("ar") == true)
     }
@@ -152,7 +186,10 @@ struct PhonePreferences: Codable, Equatable {
     var valid: Bool {
         coordinates.valid && offsets.count == 6 && offsets.allSatisfy { (-30...30).contains($0) }
             && (-2...2).contains(hijriOffset) && ["middle", "seventh", "angle"].contains(highLatitude)
+            && Int(AppearanceLighting.shared.resolve(saved: Int32(clamping: lighting), preset: -1)) == lighting
+            && lighting >= 0 && PhoneUi.bindAppearanceCycle().choices.contains(String(appearanceCycle))
             && prayerAlerts.count == 6 && prayerAlerts.allSatisfy(\.valid)
+            && PhoneUi.bindRemindersBefore().choices.contains(String(beforeReminder))
             && prayerAlerts[1].before == 0 && prayerAlerts[1].after == 0
             && quietHours.valid && fastingAlerts.valid
             && adhan.selection.valid && prayerAlerts.allSatisfy { $0.audio.valid }
@@ -197,6 +234,8 @@ final class PhoneStore: ObservableObject {
     private static let directory = URL.applicationSupportDirectory.appending(path: "Prayer", directoryHint: .isDirectory)
     private static let file = directory.appending(path: "preferences.json")
     private static let claimsFile = directory.appending(path: "adhan-claims.json")
+    private static let beforeSchedule = directory.appending(path: "before-reminders.json")
+    private static let logger = Logger(subsystem: "tv.miqat.ios", category: "prayer-settings")
     @Published private(set) var preferences: PhonePreferences
     @Published var saveFailed = false
     private var loaded = false
@@ -255,6 +294,22 @@ final class PhoneStore: ObservableObject {
         if FileManager.default.fileExists(atPath: Self.claimsFile.path) {
             try FileManager.default.removeItem(at: Self.claimsFile)
         }
+    }
+
+    func readScheduledBeforeReminders() -> [String: Double] {
+        guard FileManager.default.fileExists(atPath: Self.beforeSchedule.path) else { return [:] }
+        do {
+            let data = try Data(contentsOf: Self.beforeSchedule)
+            return try JSONDecoder().decode([String: Double].self, from: data)
+        } catch {
+            Self.logger.error("Reading before-prayer schedule failed: \(error.localizedDescription, privacy: .private)")
+            return [:]
+        }
+    }
+
+    func saveScheduledBeforeReminders(_ requested: [String: Double]) {
+        do { try Self.write(requested, to: Self.beforeSchedule) }
+        catch { Self.logger.error("Saving before-prayer schedule failed: \(error.localizedDescription, privacy: .private)") }
     }
 
     private static func write<Value: Encodable>(_ value: Value, to file: URL) throws {

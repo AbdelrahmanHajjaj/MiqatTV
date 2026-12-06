@@ -191,7 +191,7 @@ test('new branding settings reach both profiles with canonical scenes and immedi
 
 test('phone alert metadata keeps independent enable, weekday overrides and relative audio bounds',()=>{
  const {contract,cities}=generatePhone();
- assert.equal(contract.version,13);
+ assert.equal(contract.version,15);
  const weekStart = contract.controls.find(control => control.id === 'prayer.week-start');
  assert.deepEqual(weekStart.choices, ['6', '7', '1', '2']);
  assert.equal(weekStart.default, '7');
@@ -210,6 +210,21 @@ test('phone alert metadata keeps independent enable, weekday overrides and relat
  assert.ok(Math.abs((tone.length-44)/2/tone.readUInt32LE(24)-0.18)<0.0001);
  for(const prayer of JSON.parse(readFileSync(new URL('../shared/design/prayer-icons.json',import.meta.url))).prayers)
   assert.ok(vectorIcon(`<path d="${prayer.path}"/>`).includes(prayer.path));
+});
+
+test('phone alert presentation adds shared controls without enabling disabled alerts or sunrise', () => {
+ for (const platform of ['android', 'ios']) {
+  const {contract} = generatePhone(platform);
+  const controls = Object.fromEntries(contract.controls.map(control => [control.id, control]));
+  for (const [id, value] of Object.entries({
+    'reminders.enabled': 'false', 'reminders.before': '0', 'reminders.spoken': 'false',
+    'reminders.announce': 'false', 'reminders.adhan': 'true',
+  })) assert.equal(controls[id].default, value);
+  assert.deepEqual(controls['reminders.before'].choices, ['5', '10', '15', '20', '30', '0']);
+  assert.deepEqual(Object.keys(controls).filter(id => id.startsWith('prayer.adhan-')),
+    ['prayer.adhan-fajr', 'prayer.adhan-dhuhr', 'prayer.adhan-asr', 'prayer.adhan-maghrib', 'prayer.adhan-isha']);
+  assert.ok(contract.actions.some(action => action.id === 'reminders.per-prayer'));
+ }
 });
 
 test('native literal copy references resolve to bilingual canonical text',()=>{

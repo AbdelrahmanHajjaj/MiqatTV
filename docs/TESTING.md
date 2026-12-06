@@ -20,8 +20,9 @@ commands, results and anything not verified in the PR description.
 ## Setup
 
 Run from the repository root with JDK 17 and Node 24. Android needs SDK 34 and
-`ANDROID_HOME` or an ignored `local.properties`. On Windows use `gradlew.bat`,
-`npm.cmd` and `python` in place of `./gradlew`, `npm` and `python3`.
+Build Tools 35.0.0. Set `ANDROID_HOME` to the SDK path for checks that use Build
+Tools. On Windows use `gradlew.bat`, `npm.cmd` and `python` in place of `./gradlew`,
+`npm` and `python3`, and use `$env:ANDROID_HOME` in PowerShell.
 
 Install lockfiles as needed: `npm --prefix shared/core ci --ignore-scripts`,
 `npm --prefix site ci`, `npm --prefix platforms/webos ci`.
@@ -41,7 +42,7 @@ files, then inspect `git diff`.
 | Design tokens and shared layout | `npm --prefix site run tokens:check`, the Preview checks, and the affected Android/LG checks. |
 | Media | `sha256sum --check shared/media/SHA256SUMS`, `node tools/prepare-adhans.mjs --check`; when preparation code changes, `node tools/prepare-adhans.test.mjs` (needs FFmpeg). |
 | Android TV | `./gradlew -p platforms/android-tv verifyApkSize lintDebug assembleDebugAndroidTest assembleRelease lintRelease --no-daemon`, `python3 tools/check_apk_media.py platforms/android-tv/build/outputs/apk/debug/app-debug.apk`, then `python3 -S -B -m unittest discover -s tests -v` (needs the core jar and generated Adhan sources from the build). |
-| Miqat Phone (`companion/`) | `node companion/generate.test.mjs`, `node companion/qr.test.cjs`, `node companion/android-shared/check.mjs`, `./gradlew -p companion/core check jvmJar --no-daemon`, `./gradlew :companion:assembleDebug :companion:lintDebug :companion:assembleDebugAndroidTest :companion:assembleRelease :companion:lintRelease :installer-runtime:lintDebug --no-daemon`, `python3 tools/check_apk_media.py companion/android/build/outputs/apk/debug/companion-debug.apk`. |
+| Miqat Phone (`companion/`) | `node companion/generate.test.mjs`, `node companion/qr.test.cjs`, `node companion/android-shared/check.mjs`, `./gradlew -p companion/core check jvmJar --no-daemon`, `./gradlew :companion:assembleDebug :companion:lintDebug :companion:assembleDebugAndroidTest :companion:assembleRelease :companion:lintRelease :installer-runtime:lintDebug --no-daemon`, `python3 tools/check_apk_media.py --phone "$ANDROID_HOME/build-tools/35.0.0" companion/android/build/outputs/apk/debug/companion-debug.apk`. |
 | Installer (`installer/`) | The Android TV and Miqat Phone rows. |
 | LG webOS | `npm --prefix platforms/webos test`, then `npm --prefix platforms/webos run test:browser`. |
 | Website and preview (`site/`) | `npm --prefix site run data:check`, `npm --prefix site run tokens:check`, `npm --prefix site test`, `npm --prefix site run build`, `npm --prefix site run test:browser`; check changed flows in Arabic and English. |

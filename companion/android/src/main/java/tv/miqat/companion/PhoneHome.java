@@ -7,6 +7,7 @@ import android.view.*;
 import android.widget.*;
 
 import java.util.*;
+import tv.miqat.core.AppearanceRotation;
 
 /** Daily prayer rendering and its foreground countdown; no preference or alarm ownership. */
 final class PhoneHome {
@@ -23,6 +24,40 @@ final class PhoneHome {
     private long nextTime, lastTick;
     private int renderedDay;
     private String renderedZone = "";
+    private List<String> rotationBase = List.of();
+    private String rotationTheme, rotationBackground;
+    private double rotationDeadline;
+
+    PhoneStore displayedAppearance(PhoneStore saved, long now) throws Exception {
+        int minutes = saved.number("appearance.cycle");
+        List<String> selection = List.of(saved.value("appearance.theme"), saved.value("appearance.background"),
+                saved.value("appearance.cycle"));
+        if (!rotationBase.equals(selection)) {
+            rotationBase = selection;
+            rotationTheme = selection.get(0);
+            rotationBackground = selection.get(1);
+            rotationDeadline = 0;
+        }
+        if (minutes == 0) return saved;
+        AppearanceRotation rotation = AppearanceRotation.INSTANCE;
+        if (rotation.needsStart(now, rotationDeadline, minutes)) rotationDeadline = rotation.next(now, minutes);
+        else if (rotation.due(now, rotationDeadline, minutes)) {
+            rotationTheme = rotate(saved, "appearance.theme", rotationTheme, "custom");
+            rotationBackground = rotate(saved, "appearance.background", rotationBackground, "theme");
+            rotationDeadline = rotation.next(now, minutes);
+        }
+        return saved.changed(Map.of("appearance.theme", rotationTheme, "appearance.background", rotationBackground));
+    }
+
+    private String rotate(PhoneStore saved, String id, String current, String excluded) throws Exception {
+        List<String> options = new ArrayList<>(saved.data.options(saved.data.controls.get(id)));
+        options.remove(excluded);
+        if (options.size() <= 1) return current;
+        AppearanceRotation rotation = AppearanceRotation.INSTANCE;
+        int index = options.indexOf(current);
+        int draw = (int) (Math.random() * rotation.candidateCount(options.size(), index));
+        return options.get(rotation.pick(options.size(), index, draw));
+    }
 
     private int civilDay(long now) {
         Calendar day = new GregorianCalendar(ui.settings.zone());
@@ -39,7 +74,8 @@ final class PhoneHome {
                     if (a.page.equals("prayers") && ui.settings != null) {
                         if (renderedDay != civilDay(now)
                                 || !renderedZone.equals(ui.settings.zone().getID())
-                                || lastTick != 0 && (now < lastTick || now - lastTick > 5000)) {
+                                || lastTick != 0 && (now < lastTick || now - lastTick > 5000)
+                                || AppearanceRotation.INSTANCE.due(now, rotationDeadline, ui.settings.number("appearance.cycle"))) {
                             lastTick = now;
                             a.render();
                             return;
@@ -106,7 +142,7 @@ final class PhoneHome {
         lastTick = now;
         verse();
         PhoneSchedule.Day day = ui.settings.day(now, 0);
-        LinearLayout hero = ui.appearance.hero(a.body, ui.settings);
+        LinearLayout hero = ui.appearance.hero(a.body, ui.displayedAppearance);
         hero.setPadding(a.views.dp(12), a.views.dp(4), a.views.dp(12), a.views.dp(12));
         hero.setTag("phone.hero");
         hero.setClipToPadding(false);

@@ -32,4 +32,6 @@ object AppearanceLighting {
 
     fun focusStrength(saved: Int, preset: Int, defaultLighting: Int): Int =
         if (saved < 0 && preset == 0) defaultLighting else resolve(saved, preset)
+
+    fun ambient(saved: Int, preset: Int): Double = (resolve(saved, preset) - preset) / 350.0
 }

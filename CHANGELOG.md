@@ -36,6 +36,8 @@
 - Choose System under Clock to follow your Android phone or iPhone’s 12- or 24-hour time setting.
 - On Android TV and phones, Reset adjustments clears all six prayer time offsets and keeps your Hijri adjustment and alert settings.
 - Appearance settings on Android phone and iPhone include a shortcut back to Prayer Home.
+- Android and iPhone prayer alerts add a default reminder time, optional spoken notices, and Adhan switches for all prayers or each prayer. On Android, new spoken notices inherit the vibration settings of their prayer or reminder notification channel.
+- Android phone and iPhone add ambient lighting and can rotate the Prayer Home theme and background every 15 or 30 minutes.
 - On Android and iPhone, choose from 16 more backgrounds, including geometric patterns, the current theme’s artwork and Daylight, which follows your phone’s clock.
 
 ## v0.7.21

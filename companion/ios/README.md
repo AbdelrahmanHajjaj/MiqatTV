@@ -117,9 +117,10 @@ These differ from Android or are not yet verified on iPhone:
   permission recovery, live TLS pairing and Keychain, LG SSH and Android TV setup
   over a real connection, Qibla heading and map interaction, VoiceOver, and system
   playback controls.
-- Notification sounds must be under 30 seconds, so scheduled alerts use the short
-  tone; opening a recent Adhan notification can start full playback. iOS owns
-  lock-screen delivery, volume, mute and haptics. There is no alarm stream,
+- Notification sounds must be under 30 seconds. Audible alerts use the short tone
+  or an approved recording when spoken reminders or prayer-time announcements
+  are enabled. Opening a recent Adhan notification can start full playback.
+  iOS owns lock-screen delivery, volume, mute and haptics. There is no alarm stream,
   per-channel vibration, volume-key Stop or lock-screen full-screen start. A
   background notification cannot interrupt radio to start the full Adhan.
 - iOS keeps at most the earliest 60 notifications over eight days. Miqat refreshes

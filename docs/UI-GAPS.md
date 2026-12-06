@@ -39,19 +39,9 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `reminders.per-prayer` | unimplemented | The phone lists all prayer alert types directly in Settings. It has no separate TV Adhan switches shortcut. |
 | `tests.open` | unimplemented | The phone renders its real scheduled alert tests directly in Settings. It has no separate TV preview menu. |
 | `device.companion` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `prayer.facing` | os-unsupported | Phone Qibla follows the handset compass. A fixed room bearing calibrates a stationary TV screen. |
-| `reminders.before` | unimplemented | The phone offers independent before-prayer minute controls for each prayer. |
-| `reminders.spoken` | unimplemented | Phone alerts have no TV spoken reminder or fallback announcement clip. |
-| `reminders.announce` | unimplemented | Phone alerts have no TV spoken reminder or fallback announcement clip. |
-| `reminders.adhan` | unimplemented | The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch. |
-| `prayer.adhan-fajr` | unimplemented | The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch. |
-| `prayer.adhan-dhuhr` | unimplemented | The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch. |
-| `prayer.adhan-asr` | unimplemented | The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch. |
-| `prayer.adhan-maghrib` | unimplemented | The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch. |
-| `prayer.adhan-isha` | unimplemented | The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch. |
 | `reminders.close` | unimplemented | The phone Adhan screen closes with playback or on user action. It has no TV return-to-input timer. |
 | `radio.playback` | unimplemented | Phone radio has separate Play, Pause and Stop session actions. |
 | `radio.resume` | unimplemented | Phone radio waits for Play after Adhan. |
@@ -88,8 +78,8 @@ must account for every other ID; this report alone does not prove implementation
 | `tests.card` | os-unsupported | The test renders an overlay over TV input. The phone tests native notification delivery. |
 | `tests.adhan-short` | unimplemented | Phone tests exercise the saved Adhan configuration. They have no fixed short or forced full TV preview. |
 | `tests.adhan-full` | unimplemented | Phone tests exercise the saved Adhan configuration. They have no fixed short or forced full TV preview. |
-| `tests.spoken` | unimplemented | Phone alerts have no TV spoken reminder or fallback announcement clip to test. |
-| `tests.announcement` | unimplemented | Phone alerts have no TV spoken reminder or fallback announcement clip to test. |
+| `tests.spoken` | unimplemented | Phone test actions cover the scheduled Adhan and short-tone notification only. |
+| `tests.announcement` | unimplemented | Phone test actions cover the scheduled Adhan and short-tone notification only. |
 | `tests.background` | unimplemented | The phone test schedules real OS delivery. It has no separate TV background-launch switch. |
 | `pairing.open` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `pairing.cancel` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
@@ -101,8 +91,6 @@ must account for every other ID; this report alone does not prove implementation
 | `appearance.prayers` | unimplemented | Phone prayer presentation has its own grid and timetable, with no TV prayer-list mode editor. |
 | `appearance.favourites` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
 | `appearance.mihrab-opacity` | unimplemented | The phone prayer page has no independent mihrab opacity editor. |
-| `appearance.lighting` | unimplemented | The phone appearance renderer has no adjustable ambient lighting. |
-| `appearance.cycle` | unimplemented | Phone appearance supports saved selections and has no automatic appearance cycle. |
 | `appearance.focus-lighting` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
 | `appearance.reset` | unimplemented | Phone settings have no appearance-only reset action. |
 
