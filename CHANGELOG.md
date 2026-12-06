@@ -37,6 +37,7 @@
 - On Android TV and phones, Reset adjustments clears all six prayer time offsets and keeps your Hijri adjustment and alert settings.
 - Appearance settings on Android phone and iPhone include a shortcut back to Prayer Home.
 - Android and iPhone prayer alerts add a default reminder time, optional spoken notices, and Adhan switches for all prayers or each prayer. On Android, new spoken notices inherit the vibration settings of their prayer or reminder notification channel.
+- Android phone and iPhone add ambient lighting and can rotate the Prayer Home theme and background every 15 or 30 minutes.
 - On Android and iPhone, the Quran Radio switch starts or stops the selected station. Turn on Resume after Adhan to continue listening after Miqat’s Adhan.
 - On iPhone, you can start another Test Adhan when the previous countdown ends.
 

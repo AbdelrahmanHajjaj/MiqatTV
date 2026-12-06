@@ -122,6 +122,8 @@ struct PhonePreferences: Codable, Equatable {
     var displaySize = 100
     var reduceMotion = false
     var showArtwork = true
+    private var savedLighting: Int?
+    private var savedAppearanceCycle: Int?
     var setupStarted = false
     var setupFinished = false
     var setupLocationContinued: Bool?
@@ -155,6 +157,17 @@ struct PhonePreferences: Codable, Equatable {
         get { savedRadioResume ?? PhoneRadioResume.companion.defaultEnabled }
         set { savedRadioResume = newValue }
     }
+    static var defaultLighting: Int {
+        Int(PhoneData.defaults[SharedPhoneUiDefinition.appearanceLighting.storageId] ?? "") ?? 35
+    }
+    var lighting: Int {
+        get { savedLighting ?? Self.defaultLighting }
+        set { savedLighting = newValue }
+    }
+    var appearanceCycle: Int {
+        get { savedAppearanceCycle ?? Int(PhoneData.defaults[SharedPhoneUiDefinition.appearanceCycle.storageId] ?? "0") ?? 0 }
+        set { savedAppearanceCycle = newValue }
+    }
     var beforeReminder: Int {
         get { savedBeforeReminder ?? Int(PhoneData.defaults[SharedPhoneUiDefinition.remindersBefore.storageId] ?? "0") ?? 0 }
         set { savedBeforeReminder = newValue }
@@ -178,6 +191,8 @@ struct PhonePreferences: Codable, Equatable {
     var valid: Bool {
         coordinates.valid && offsets.count == 6 && offsets.allSatisfy { (-30...30).contains($0) }
             && (-2...2).contains(hijriOffset) && ["middle", "seventh", "angle"].contains(highLatitude)
+            && Int(AppearanceLighting.shared.resolve(saved: Int32(clamping: lighting), preset: -1)) == lighting
+            && lighting >= 0 && PhoneUi.bindAppearanceCycle().choices.contains(String(appearanceCycle))
             && prayerAlerts.count == 6 && prayerAlerts.allSatisfy(\.valid)
             && PhoneUi.bindRemindersBefore().choices.contains(String(beforeReminder))
             && prayerAlerts[1].before == 0 && prayerAlerts[1].after == 0

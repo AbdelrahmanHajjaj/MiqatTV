@@ -48,8 +48,8 @@ protocol SharedPhoneUiContract {
     static func bindAppearanceBackground() -> PhoneChoiceBinding
     static func bindAppearanceApply() -> PhoneActionBinding
     static func bindAppearanceMihrabOpacity() -> HiddenPhoneUiBinding<PhoneNumberBinding>
-    static func bindAppearanceLighting() -> HiddenPhoneUiBinding<PhoneNumberBinding>
-    static func bindAppearanceCycle() -> HiddenPhoneUiBinding<PhoneChoiceBinding>
+    static func bindAppearanceLighting() -> PhoneNumberBinding
+    static func bindAppearanceCycle() -> PhoneChoiceBinding
     static func bindAppearanceFocusLighting() -> HiddenPhoneUiBinding<PhoneToggleBinding>
     static func bindAppearanceReduceMotion() -> PhoneToggleBinding
     static func bindAppearanceReset() -> HiddenPhoneUiBinding<PhoneActionBinding>
@@ -176,14 +176,6 @@ extension SharedPhoneUiContract {
     static func bindAppearanceMihrabOpacity() -> HiddenPhoneUiBinding<PhoneNumberBinding> {
         HiddenPhoneUiBinding(id: "appearance.mihrab-opacity", state: "unimplemented",
                              reason: "The phone prayer page has no independent mihrab opacity editor.")
-    }
-    static func bindAppearanceLighting() -> HiddenPhoneUiBinding<PhoneNumberBinding> {
-        HiddenPhoneUiBinding(id: "appearance.lighting", state: "unimplemented",
-                             reason: "The phone appearance renderer has no adjustable ambient lighting.")
-    }
-    static func bindAppearanceCycle() -> HiddenPhoneUiBinding<PhoneChoiceBinding> {
-        HiddenPhoneUiBinding(id: "appearance.cycle", state: "unimplemented",
-                             reason: "Phone appearance supports saved selections and has no automatic appearance cycle.")
     }
     static func bindAppearanceFocusLighting() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
         HiddenPhoneUiBinding(id: "appearance.focus-lighting", state: "os-unsupported",
@@ -382,6 +374,9 @@ enum SharedPhoneUiDefinition {
     static let appearanceBackground = PhoneUiDefinition(id: "appearance.background", label: "backgroundRow",
         choices: ["miqat_signature", "plain", "dusk_peaks", "golden_coast", "moon_lake", "aurora_sky", "tea_hills", "monsoon", "miqat_quiet"])
     static let appearanceApply = PhoneUiDefinition(id: "appearance.apply", label: "applyAppearance")
+    static let appearanceLighting = PhoneUiDefinition(id: "appearance.lighting", label: "lightingRow")
+    static let appearanceCycle = PhoneUiDefinition(id: "appearance.cycle", label: "appearanceCycle",
+        choices: ["0", "15", "30"])
     static let appearanceReduceMotion = PhoneUiDefinition(id: "appearance.reduce-motion", label: "reduceMotion", storageId: "display.reduce-motion")
     static let appearanceHome = PhoneUiDefinition(id: "appearance.home", label: "home")
     static let deviceHealth = PhoneUiDefinition(id: "device.health", label: "serviceHealth")

@@ -1,5 +1,5 @@
 {
-  "version": 14,
+  "version": 15,
   "defaultCity": "cairo",
   "defaultFajrVoice": "chebae_fajr",
   "choiceGaps": [
@@ -101,8 +101,8 @@
     {"id":"appearance.prayers","state":"unimplemented","reason":"Phone prayer presentation has its own grid and timetable, with no TV prayer-list mode editor."},
     {"id":"appearance.favourites","state":"os-unsupported","reason":"The television owns its launcher grid, favourite tiles and installed TV apps."},
     {"id":"appearance.mihrab-opacity","state":"unimplemented","reason":"The phone prayer page has no independent mihrab opacity editor."},
-    {"id":"appearance.lighting","state":"unimplemented","reason":"The phone appearance renderer has no adjustable ambient lighting."},
-    {"id":"appearance.cycle","state":"unimplemented","reason":"Phone appearance supports saved selections and has no automatic appearance cycle."},
+    {"id":"appearance.lighting","section":"appearance","default":"35","since":15},
+    {"id":"appearance.cycle","section":"appearance","default":"0","since":15},
     {"id":"appearance.focus-lighting","state":"os-unsupported","reason":"The television owns its launcher grid, favourite tiles and installed TV apps."},
     {"id":"appearance.reset","state":"unimplemented","reason":"Phone settings have no appearance-only reset action."},
     {"id":"appearance.home","section":"appearance"},

@@ -538,6 +538,24 @@ final class PhoneUiCheck {
             String id=control.optString("id");
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing appearance control "+id);
         }
+        a.body.findViewWithTag("phone.appearance.lighting.plus").performClick();
+        check(a.phoneUi.settings.number("appearance.lighting") == 36, "Ambient light saves from its stepper");
+        a.body.findViewWithTag("phone.appearance.cycle.choices.15").performClick();
+        check(a.phoneUi.settings.number("appearance.cycle") == 15, "Appearance interval saves from the real row");
+        try {
+            long now = System.currentTimeMillis();
+            PhoneStore saved = a.phoneUi.settings;
+            PhoneStore start = a.phoneUi.home.displayedAppearance(saved, now);
+            check(start.value("appearance.theme").equals(saved.value("appearance.theme")), "Rotation begins with the saved theme");
+            PhoneStore rotated = a.phoneUi.home.displayedAppearance(saved, now + 15 * 60_000L);
+            check(!rotated.value("appearance.theme").equals(saved.value("appearance.theme"))
+                            && !rotated.value("appearance.background").equals(saved.value("appearance.background"))
+                            && PhoneStore.read(a).values.equals(saved.values), "Rotation changes the Home preview alone");
+        } catch (Exception invalid) {
+            throw new AssertionError("Appearance rotation fixture failed", invalid);
+        }
+        a.body.findViewWithTag("phone.appearance.cycle.choices.0").performClick();
+        a.body.findViewWithTag("phone.appearance.lighting.minus").performClick();
         String savedPreset = a.phoneUi.settings.value("appearance.preset");
         String draftPreset = savedPreset.equals("aurora") ? "mihrab" : "aurora";
         a.body.findViewWithTag("phone.appearance.preset.option."+draftPreset).performClick();
