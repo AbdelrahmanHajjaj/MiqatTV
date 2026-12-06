@@ -174,7 +174,7 @@ struct DisplaySettings: View {
             LabeledContent(size.definition.title(preferences),
                            value: preferences.displayDigits("\(preferences.displaySize)%"))
         }
-        PhoneUi.bindAppearanceReduceMotion().toggle(preferences, value: $preferences.reduceMotion)
+        PhoneUi.bindAppearanceReduceMotion().toggle($preferences)
     }
 }
 

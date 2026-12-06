@@ -262,7 +262,7 @@ struct RadioSettings: View {
         Form {
             Section {
                 LabeledContent(station.title(preferences), value: station.place(preferences))
-                PhoneUi.bindRadioPlayback().toggle(preferences, value: Binding(
+                PhoneUi.bindRadioPlayback().toggle($preferences, value: Binding(
                     get: { radio.requested },
                     set: { enabled in
                         if enabled { play(station) }
@@ -285,7 +285,7 @@ struct RadioSettings: View {
                 if radio.hasSession { PhoneUi.bindRadioStop().button(preferences) { radio.stop() } }
             }
             Section {
-                PhoneUi.bindRadioResume().toggle(preferences, value: $preferences.radioResume)
+                PhoneUi.bindRadioResume().toggle($preferences)
             }
             Section {
                 ForEach(stations.filter(matches)) { option in

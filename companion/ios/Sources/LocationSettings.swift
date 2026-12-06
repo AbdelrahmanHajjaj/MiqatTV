@@ -182,7 +182,7 @@ struct LocationSettings: View {
             }
             if setup {
                 Section {
-                    PhoneUi.bindRemindersEnabled().toggle(preferences, value: Binding(
+                    PhoneUi.bindRemindersEnabled().toggle($preferences, value: Binding(
                         get: { preferences.setupAlerts ?? true },
                         set: { preferences.setupAlerts = $0 }
                     ))

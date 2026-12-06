@@ -5,12 +5,11 @@ struct AlertSettings: View {
     @Binding var preferences: PhonePreferences
     let schedule: PrayerSchedule
     @ObservedObject var notifications: PrayerNotifications
-    @State private var expiredTestDate: Date?
 
     var body: some View {
         Form {
             Section {
-                PhoneUi.bindRemindersEnabled().toggle(preferences, value: $preferences.alertsEnabled)
+                PhoneUi.bindRemindersEnabled().toggle($preferences)
                 if notifications.permissionMissing {
                     AlertPermissionRepair(preferences: preferences)
                 }
@@ -42,6 +41,15 @@ struct AlertSettings: View {
                 }
                 PhoneUi.bindRemindersAnnounce().toggle($preferences)
                 Text(preferences.text("phone_announce_help")).foregroundStyle(.secondary)
+                let close = PhoneUi.bindRemindersClose()
+                let closeLabels = PhoneData.list("callCloseChoices", arabic: preferences.arabic)
+                close.picker(preferences, selection: $preferences.callClose) {
+                    ForEach(close.choices.indices, id: \.self) { index in
+                        if let minutes = Int(close.choices[index]) {
+                            Text(preferences.displayDigits(closeLabels[index])).tag(minutes)
+                        }
+                    }
+                }
             }
             Section(preferences.text("phone_prayer_settings")) {
                 ForEach([0, 2, 3, 4, 5], id: \.self) { index in
@@ -65,25 +73,12 @@ struct AlertSettings: View {
                 }
             }
             Section {
-                if notifications.schedulingTest {
-                    ProgressView()
-                    PhoneUi.bindTestsCancel().button(preferences, action: notifications.cancelTest)
-                } else if let date = notifications.testDate, date != expiredTestDate, date > .now {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        let seconds = Int(ceil(date.timeIntervalSince(context.date)))
-                        let pending = preferences.text("phone_test_pending").replacingOccurrences(of: "%s",
-                            with: preferences.displayDigits(String(seconds)))
-                        Text(seconds > 0 ? pending : preferences.text("phone_test_sent"))
-                            .onChange(of: seconds <= 0, initial: true) { _, expired in
-                                if expired { expiredTestDate = date }
-                            }
-                    }
-                    PhoneUi.bindTestsCancel().button(preferences, action: notifications.cancelTest)
-                } else {
-                    if notifications.testDate != nil { Text(preferences.text("phone_test_sent")) }
+                PhoneUi.bindTestsOpen().link(preferences, systemImage: "bell") {
+                    PhoneTestSettings(preferences: preferences, notifications: notifications)
+                }
+                PhoneTestControls(preferences: preferences, notifications: notifications) {
                     testButtons
                 }
-                if notifications.testFailed { Text(preferences.text("phone_test_failed")).foregroundStyle(.secondary) }
             }
         }
         .navigationTitle(preferences.text("phone_audio"))

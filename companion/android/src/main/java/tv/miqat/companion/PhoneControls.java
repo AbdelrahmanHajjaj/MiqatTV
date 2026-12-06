@@ -36,6 +36,7 @@ final class PhoneControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindRemindersVoice(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindRemindersFajrVoice(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindRemindersVolume(NumberControl control) { return control.stepper(); }
+    @Override public AndroidUiBinding bindRemindersClose(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindRadioStation(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindRadioPlayback(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindRadioPlay(Action control) { return control.button(); }
@@ -60,6 +61,13 @@ final class PhoneControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindAboutChangelog(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindAboutCredits(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindTestsCancel(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindTestsOpen(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindTestsPrayer(Choice control) { return control.list(); }
+    @Override public AndroidUiBinding bindTestsAdhanShort(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindTestsAdhanFull(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindTestsSpoken(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindTestsAnnouncement(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindTestsBackground(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindOffsetsFajr(NumberControl control) { return control.stepper(); }
     @Override public AndroidUiBinding bindOffsetsSunrise(NumberControl control) { return control.stepper(); }
     @Override public AndroidUiBinding bindOffsetsDhuhr(NumberControl control) { return control.stepper(); }

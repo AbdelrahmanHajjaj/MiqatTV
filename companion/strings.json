@@ -1,4 +1,6 @@
 {
+  "phone_adhan_finished":{"en":"Adhan finished","ar":"انتهى الأذان"},
+  "phone_test_background":{"en":"Test background notification in 30 seconds","ar":"اختبار إشعار الخلفية بعد ٣٠ ثانية"},
   "phone_before_override":{"en":"Use a custom reminder time","ar":"استخدام وقت تذكير مخصّص"},
   "phone_before_use_default":{"en":"Use default reminder time","ar":"استخدام وقت التذكير الافتراضي"},
   "phone_full_adhan_help":{"en":"These switches apply to alerts set to play the Adhan.","ar":"تنطبق هذه المفاتيح على التنبيهات المضبوطة لتشغيل الأذان."},

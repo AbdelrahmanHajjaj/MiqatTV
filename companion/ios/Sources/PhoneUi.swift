@@ -36,8 +36,9 @@ struct PhoneActionBinding {
 
     func title(_ preferences: PhonePreferences) -> String { preferences.text(label ?? definition.label) }
 
-    func button(_ preferences: PhonePreferences, action: @escaping () -> Void) -> some View {
-        Button(title(preferences), action: action).accessibilityIdentifier(identifier ?? definition.id)
+    func button(_ preferences: PhonePreferences, title customTitle: String? = nil,
+                action: @escaping () -> Void) -> some View {
+        Button(customTitle ?? title(preferences), action: action).accessibilityIdentifier(identifier ?? definition.id)
     }
 
     func link<Destination: View>(_ preferences: PhonePreferences, systemImage: String? = nil,
@@ -85,10 +86,14 @@ struct PhoneChoiceBinding {
 
 struct PhoneToggleBinding {
     let definition: PhoneUiDefinition
+    let value: WritableKeyPath<PhonePreferences, Bool>?
     var label: String? = nil
 
-    func toggle(_ preferences: PhonePreferences, value isOn: Binding<Bool>) -> some View {
-        Toggle(preferences.text(label ?? definition.label), isOn: isOn)
+    func toggle(_ preferences: Binding<PhonePreferences>, value isOn: Binding<Bool>? = nil) -> some View {
+        guard let binding = isOn ?? value.map({ preferences[dynamicMember: $0] }) else {
+            preconditionFailure("Missing toggle state for \(definition.id)")
+        }
+        return Toggle(preferences.wrappedValue.text(label ?? definition.label), isOn: binding)
             .accessibilityIdentifier(definition.id)
     }
 }
@@ -128,8 +133,9 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindPrayerToday() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.prayerToday) }
     static func bindPrayerOnline() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.prayerOnline) }
     static func bindRemindersEnabled() -> PhoneToggleBinding {
-        PhoneToggleBinding(definition: SharedPhoneUiDefinition.remindersEnabled)
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.remindersEnabled, value: \.alertsEnabled)
     }
+    static func bindRemindersClose() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.remindersClose) }
     static func bindRemindersBefore() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.remindersBefore) }
     static func bindRemindersSpoken() -> PhoneToggleBinding {
         PhoneToggleBinding(definition: SharedPhoneUiDefinition.remindersSpoken, value: \.spokenReminder)
@@ -167,11 +173,14 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindRemindersFajrVoice() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.remindersFajrVoice) }
     static func bindRemindersVolume() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.remindersVolume) }
     static func bindRadioStation() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.radioStation) }
-    static func bindRadioPlayback() -> PhoneToggleBinding { PhoneToggleBinding(definition: SharedPhoneUiDefinition.radioPlayback) }
+    static func bindRadioPlayback() -> PhoneToggleBinding {
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.radioPlayback, value: nil)
+    }
     static func bindRadioPlay() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.radioPlay) }
     static func bindRadioStop() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.radioStop) }
     static func bindRadioResume() -> PhoneToggleBinding {
-        PhoneToggleBinding(definition: SharedPhoneUiDefinition.radioResume, label: "phone_radio_resume_after_adhan")
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.radioResume, value: \.radioResume,
+                           label: "phone_radio_resume_after_adhan")
     }
     static func bindDisplayLanguage() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.displayLanguage) }
     static func bindDisplayDigits() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.displayDigits) }
@@ -189,7 +198,7 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindAppearanceCycle() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearanceCycle) }
     static func bindAppearanceHome() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.appearanceHome) }
     static func bindAppearanceReduceMotion() -> PhoneToggleBinding {
-        PhoneToggleBinding(definition: SharedPhoneUiDefinition.appearanceReduceMotion)
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.appearanceReduceMotion, value: \.reduceMotion)
     }
 
     static func bindDeviceHealth() -> PhoneActionBinding {
@@ -199,6 +208,15 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindAboutChangelog() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.aboutChangelog) }
     static func bindAboutCredits() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.aboutCredits) }
     static func bindTestsCancel() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.testsCancel) }
+    static func bindTestsOpen() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.testsOpen) }
+    static func bindTestsPrayer() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.testsPrayer) }
+    static func bindTestsAdhanShort() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.testsAdhanShort) }
+    static func bindTestsAdhanFull() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.testsAdhanFull) }
+    static func bindTestsSpoken() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.testsSpoken) }
+    static func bindTestsAnnouncement() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.testsAnnouncement) }
+    static func bindTestsBackground() -> PhoneActionBinding {
+        PhoneActionBinding(SharedPhoneUiDefinition.testsBackground, label: "phone_test_background")
+    }
 
     static func bindOffsetsFajr() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.offsetsFajr) }
     static func bindOffsetsSunrise() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.offsetsSunrise) }

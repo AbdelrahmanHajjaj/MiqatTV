@@ -20,7 +20,6 @@ struct MiqatApp: App {
     @State private var prayerPath: [PrayerHome.Destination] = []
     @State private var setup = false
     @State private var showAdhan = false
-    @State private var playingAdhan: String?
     private let schedule = PrayerSchedule.shared
 
     private var settings: Binding<PhonePreferences> {
@@ -67,10 +66,13 @@ struct MiqatApp: App {
                 adhan.onPlaybackEnded = { radio.adhanEnded(store.preferences) }
                 if scenePhase == .active { delegate.presentPendingAdhan() }
             }
-            .fullScreenCover(isPresented: $showAdhan) { AdhanPlayback(preferences: store.preferences) }
+            .fullScreenCover(isPresented: $showAdhan) {
+                AdhanPlayback(preferences: store.preferences)
+            }
             .onChange(of: adhan.prayer) { _, prayer in
-                if prayer == nil { showAdhan = false }
-                else if store.preferences.adhan.showScreen && !setup { showAdhan = true }
+                if prayer == nil {
+                    if store.preferences.callClose == 0 { showAdhan = false }
+                } else if store.preferences.adhan.showScreen && !setup { showAdhan = true }
             }
             .onChange(of: store.preferences, initial: true) { _, prefs in
                 refreshAlerts()
@@ -137,11 +139,12 @@ struct MiqatApp: App {
 
     private func presentAdhan(_ request: AdhanNotification, tapped: Bool) -> Bool {
         if tapped { tab = "prayer" }
-        if playingAdhan == request.claimID && adhan.prayer != nil {
+        if adhan.playingAdhan == request.claimID && adhan.prayer != nil {
             if tapped && !setup { showAdhan = true }
             return true
         }
         let prefs = store.preferences
+        if request.isTest && adhan.prayer != nil && !adhan.isTest { return false }
         guard notifications.claimAdhan(request, preferences: prefs, schedule: schedule) else { return false }
         let index = request.prayer
         let settings = prefs.prayerAlerts[index]
@@ -155,8 +158,8 @@ struct MiqatApp: App {
         for voice in candidates {
             guard let url = library.url(voice),
                   adhan.play(url: url, name: library.name(voice, preferences: prefs), selection: selection,
-                             prayer: index, mediaTitle: title, artwork: artwork) else { continue }
-            playingAdhan = request.claimID
+                             prayer: index, claimID: request.claimID, mediaTitle: title, artwork: artwork,
+                             test: request.isTest) else { continue }
             if tapped && !setup { showAdhan = true }
             return true
         }
@@ -198,15 +201,14 @@ final class PhoneApplicationDelegate: NSObject, UIApplicationDelegate, UNUserNot
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions {
-        guard let request = AdhanNotification(notification.request) else {
-            return [.banner, .list, .sound]
+        let mutedTest = notification.request.identifier == AdhanNotification.testID && PhoneAdhan.mutedTestFixtureEnabled
+        let fallback: UNNotificationPresentationOptions = mutedTest ? [.banner, .list] : [.banner, .list, .sound]
+        guard let request = AdhanNotification(notification.request),
+              await center.notificationSettings().soundSetting == .enabled else {
+            return fallback
         }
-        let audible = await center.notificationSettings().soundSetting == .enabled
-        let played = await MainActor.run {
-            guard audible || (request.isTest && QuranRadio.fixtureEnabled) else { return false }
-            return self.presentAdhan?(request, false) ?? false
-        }
-        return played ? [.banner, .list] : [.banner, .list, .sound]
+        let played = await MainActor.run { self.presentAdhan?(request, false) ?? false }
+        return played ? [.banner, .list] : fallback
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {

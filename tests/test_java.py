@@ -55,6 +55,9 @@ class JavaChecks(unittest.TestCase):
              "radio.resume|radio.resume|", 'a.views.toggle(body, a.t("phone_radio_resume_after_adhan"),',
              '.setTag(resumeId);', ''),
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
+             "tests.adhan-short|tests.adhan-short|audio", '() -> open("tests")', 'tests")',
+             '() -> open("unreachable-tests")'),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
              "prayer.online|prayer.online|", 'View compare = a.views.navigationRow(a.body, "clock",', ';',
              'View compare = new View(a);'),
         ]
