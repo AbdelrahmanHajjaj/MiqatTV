@@ -289,10 +289,11 @@ final class PhoneUi {
         if (a.section.equals("calculation")) {
             locationUi.advancedRow();
             locationUi.confirmLocation();
-            String id = PhoneControls.id("prayer.online", Widget.BUTTON);
-            View compare = a.views.navigationRow(a.body, "clock", a.t(data.actionLabel(id)), "", () -> open(PhoneOnlinePrayerUi.SECTION));
-            compare.setTag("phone.prayer.online");
-            compare.setTag(R.id.companion_action, id);
+            String comparisonId = PhoneControls.id("prayer.online", Widget.BUTTON);
+            View compare = a.views.navigationRow(a.body, "clock", a.t(data.actionLabel(comparisonId)), "",
+                    () -> open(PhoneOnlinePrayerUi.SECTION));
+            compare.setTag("phone." + comparisonId);
+            compare.setTag(R.id.companion_action, comparisonId);
         }
     }
 
