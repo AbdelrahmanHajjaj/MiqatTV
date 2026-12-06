@@ -279,6 +279,16 @@ class AndroidUiRenderers {
         Set<String> linkedSections = new HashSet<>();
         if (method("PhoneUi.settingsRow").uses("a.views.navigationRow", "group"))
             for (var call : settings.calls("settingsRow")) linkedSections.add(string(call.getArguments().get(2)));
+        if (linkedSections.contains("audio") && settings.has("audio")) {
+            nativePhone("PhoneUi.audio");
+            for (var link : method("PhoneUi.audio").calls("a.views.navigationRow")) {
+                if (!link.getArguments().get(0).toString().equals("a.body")
+                        || !(link.getArguments().get(link.getArguments().size() - 1) instanceof LambdaExpressionTree action)
+                        || !(action.getBody() instanceof MethodInvocationTree open)
+                        || !open.getMethodSelect().toString().equals("open")) continue;
+                linkedSections.add(string(open.getArguments().get(0)));
+            }
+        }
         for (var branch : settings.conditions) {
             if (!(branch.getThenStatement() instanceof BlockTree block)) continue;
             var statements = block.getStatements();

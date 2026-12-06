@@ -33,6 +33,7 @@
 - On Android TV, choose a prayer to preview its reminder banner, card, spoken reminders or Adhan. You can also schedule a test for 30 seconds later and cancel it. Stop on a paired phone ends only the Adhan preview started from the phone. A scheduled Adhan closes any active Adhan preview.
 - Open a full-screen clock with the next prayer from Display & controls on Android TV.
 - Choose System under Clock to follow your Android phone or iPhone’s 12- or 24-hour time setting.
+- Android and iPhone prayer alerts add a default reminder time, optional spoken notices, and Adhan switches for all prayers or each prayer. On Android, new spoken notices inherit the vibration settings of their prayer or reminder notification channel.
 
 ## v0.7.21
 
