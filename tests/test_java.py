@@ -52,6 +52,9 @@ class JavaChecks(unittest.TestCase):
              "prayer.adhan-fajr|prayer.adhan-fajr|adhan-prayers", '() -> open("adhan-prayers")', 'adhan-prayers")',
              '() -> open("unreachable-prayers")'),
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
+             "tests.adhan-short|tests.adhan-short|audio", '() -> open("tests")', 'tests")',
+             '() -> open("unreachable-tests")'),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
              "prayer.online|prayer.online|", 'View compare = a.views.navigationRow(a.body, "clock",', ';',
              'View compare = new View(a);'),
         ]
