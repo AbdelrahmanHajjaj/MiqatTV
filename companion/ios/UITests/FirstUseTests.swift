@@ -687,10 +687,16 @@ final class FirstUseTests: XCTestCase {
             XCTAssertTrue(app.buttons["tests.adhan-short"].exists)
             XCTAssertFalse(countdown.exists)
             reveal(background, in: app)
-            let deadline = ProcessInfo.processInfo.systemUptime + 30
             background.tap()
             XCTAssertTrue(countdown.waitForExistence(timeout: 8))
             reopenPhoneTestsAfterRelaunch(app)
+            XCTAssertTrue(countdown.waitForExistence(timeout: 8))
+            tap(cancel)
+            XCTAssertFalse(countdown.exists)
+
+            reveal(background, in: app)
+            let deadline = ProcessInfo.processInfo.systemUptime + 30
+            background.tap()
             XCTAssertTrue(countdown.waitForExistence(timeout: 8))
             tap(cancel)
             XCTAssertFalse(countdown.exists)
