@@ -1105,11 +1105,23 @@ final class FirstUseTests: XCTestCase {
         }
         XCTAssertTrue(daylight.label.contains(arabic ? "ضوء النهار" : "Daylight"))
         tap(daylight)
+        XCTAssertTrue(daylight.isSelected, "Daylight is staged")
         let apply = app.buttons["appearance.apply"]
-        reveal(apply, in: app)
+        let x = arabic ? 0.055 : 0.945
+        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.70))
+        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.50))
+        let visibleBottom = app.frame.minY + app.frame.height * 0.78
+        for _ in 0..<6 {
+            if apply.exists && apply.isHittable && apply.frame.maxY < visibleBottom { break }
+            lower.press(forDuration: 0.1, thenDragTo: upper, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        XCTAssertTrue(apply.isHittable && apply.frame.maxY < visibleBottom,
+                      "Apply is visible inside the setup form.\n\(app.debugDescription)")
         XCTAssertTrue(apply.isEnabled)
         tap(apply)
-        XCTAssertFalse(apply.isEnabled)
+        let applied = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == false"), object: apply)
+        XCTAssertEqual(XCTWaiter.wait(for: [applied], timeout: 5), .completed,
+                       "Applying Daylight clears the draft.\n\(app.debugDescription)")
     }
 
     @MainActor
