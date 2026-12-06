@@ -16,4 +16,7 @@ const run=(name,args)=>{
 };
 run('javac',['-encoding','UTF-8','-d',output,...['Pairing','Http','Endpoint','PairingQr'].map(name=>join(source,name+'.java')),...readdirSync(tests).map(name=>join(tests,name))]);
 for(const name of ['PairingCheck','HttpCheck','EndpointCheck','PairingQrCheck'])run('java',['-cp',output,'tv.miqat.companion.lan.'+name]);
+run('javac',['-d',output,join(root,'companion/android/src/main/java/tv/miqat/companion/PhoneClock.java'),
+  join(tests,'../PhoneClockCheck.java')]);
+run('java',['-cp',output,'tv.miqat.companion.PhoneClockCheck']);
 run(process.execPath,[join(root,'companion/generate.mjs'),'--check-android-rows','phone']);

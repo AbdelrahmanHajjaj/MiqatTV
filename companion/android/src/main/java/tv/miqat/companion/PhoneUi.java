@@ -149,7 +149,7 @@ final class PhoneUi {
     }
 
     String time(double stamp) {
-        return PhoneTime.at(settings, stamp, a.ar);
+        return PhoneTime.at(a, settings, stamp, a.ar);
     }
 
     String location() throws Exception {
@@ -528,6 +528,7 @@ final class PhoneUi {
         if (id.endsWith(".mode") || id.endsWith(".high-latitude") || value.equals("inherit"))
             return a.t("phone_" + value);
         if (id.equals("display.digits") && value.equals("auto")) return a.t("phone_auto");
+        if (id.equals("display.clock") && value.equals("system")) return a.t("phone_clock_system");
         if (id.equals("prayer.zone")) return value.equals("system") ? a.t("phone_system") : value;
         if (id.endsWith(".duration") && value.equals("0")) return a.t("phone_full");
         if (id.equals("appearance.background") && value.equals("plain")) return a.t("phone_plain");
@@ -541,17 +542,9 @@ final class PhoneUi {
         }
         if (id.equals("quiet.mode")) return a.t("phone_" + value);
         if (id.equals("quiet.start") || id.equals("quiet.end") || id.equals("fasting.eve-time")) {
-            int minute = Integer.parseInt(value), hour = minute / 60;
-            return digits(
-                    settings.value("display.clock").equals("12")
-                            ? String.format(
-                                    Locale.US,
-                                    "%d:%02d %s",
-                                    hour % 12 == 0 ? 12 : hour % 12,
-                                    minute % 60,
-                                    new java.text.DateFormatSymbols(locale())
-                                            .getAmPmStrings()[hour / 12])
-                            : String.format(Locale.US, "%02d:%02d", hour, minute % 60));
+            java.text.SimpleDateFormat format = PhoneTime.formatter(a, settings, locale());
+            format.setTimeZone(TimeZone.getTimeZone("UTC"));
+            return digits(format.format(new Date(Integer.parseInt(value) * 60_000L)));
         }
         if (id.endsWith(".weekdays")) {
             int mask = Integer.parseInt(value);
@@ -677,7 +670,7 @@ final class PhoneUi {
                                             (view, h, m) -> save(id, Integer.toString(h * 60 + m)),
                                             minute / 60,
                                             minute % 60,
-                                            settings.value("display.clock").equals("24")));
+                                            PhoneTime.is24Hour(a, settings)));
                         });
                 return;
             }

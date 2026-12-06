@@ -419,7 +419,7 @@ enum SharedPhoneUiDefinition {
     static let displayDigits = PhoneUiDefinition(id: "display.digits", label: "digits",
         choices: ["auto", "western", "eastern"])
     static let displayClock = PhoneUiDefinition(id: "display.clock", label: "clockRow",
-        choices: ["12", "24"])
+        choices: ["system", "12", "24"])
     static let displaySize = PhoneUiDefinition(id: "display.size", label: "uiSize")
     static let appearancePresets = PhoneUiDefinition(id: "appearance.presets", label: "appearancePresets", storageId: "appearance.preset",
         choices: ["mihrab", "aurora", "ember", "forest", "midnight", "rose", "sand", "slate", "glass", "frost", "cinema", "carbon", "neon", "blueprint", "signal", "arcade", "dusk", "oasis", "brass", "mosaic"])

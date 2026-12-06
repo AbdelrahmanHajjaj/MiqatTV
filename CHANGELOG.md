@@ -32,6 +32,7 @@
 - On Android TV, the prayer bar can close after 10, 20 or 30 seconds without a remote key press. Manual closing remains the default.
 - On Android TV, choose a prayer to preview its reminder banner, card, spoken reminders or Adhan. You can also schedule a test for 30 seconds later and cancel it. Stop on a paired phone ends only the Adhan preview started from the phone. A scheduled Adhan closes any active Adhan preview.
 - Open a full-screen clock with the next prayer from Display & controls on Android TV.
+- Choose System under Clock to follow your Android phone or iPhone’s 12- or 24-hour time setting.
 - On Android TV and phones, Reset adjustments clears all six prayer time offsets and keeps your Hijri adjustment and alert settings.
 
 ## v0.7.21
