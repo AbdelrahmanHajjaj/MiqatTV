@@ -16,6 +16,21 @@ class AppearanceDraftTest {
         assertEquals(AppearanceDraft("ember", "ember", "dunes"), edited.pickPreset("ember", "dunes"))
     }
 
+    @Test fun phoneBackgroundFollowsThePresetAndPreservesPlain() {
+        assertEquals("dunes", PhoneBackground.resolve("theme", "dunes", "miqat_signature"))
+        assertEquals("plain", PhoneBackground.resolve("theme", "solid", "miqat_signature"))
+        assertEquals("miqat_signature", PhoneBackground.resolve("theme", null, "miqat_signature"))
+        assertEquals("plain", PhoneBackground.resolve("plain", "dunes", "miqat_signature"))
+    }
+
+    @Test fun phoneBackgroundUsesTheSelectedPaletteOrRetainedPresetRecipe() {
+        assertEquals("aurora", PhoneBackground.recipeTheme("aurora", "ember"))
+        assertEquals("ember", PhoneBackground.recipeTheme("custom", "ember"))
+        assertEquals("mihrab", PhoneBackground.recipeTheme("custom", "custom"))
+        assertEquals("mihrab", PhoneBackground.recipeTheme("custom", "retired"))
+        assertEquals("mihrab", PhoneBackground.recipeTheme("custom", null))
+    }
+
     @Test fun carouselFillsBothEdges() {
         assertEquals(0, AppearanceCarousel.start(0, 7))
         assertEquals(2, AppearanceCarousel.start(3, 7))

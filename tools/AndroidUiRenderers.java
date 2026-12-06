@@ -169,7 +169,12 @@ class AndroidUiRenderers {
                         rendered.add(string(action.getArguments().get(0)));
         }
         if (build.has("offsetRows") && tiles) {
-            for (var loop : method("SettingsActivity.offsetRows").indexed) {
+            var offsets = method("SettingsActivity.offsetRows");
+            for (var item : offsets.calls("result.add")) {
+                if (item.getArguments().get(0) instanceof NewClassTree row && row.getIdentifier().toString().equals("Row"))
+                    rendered.add(string(row.getArguments().get(0)));
+            }
+            for (var loop : offsets.indexed) {
                 if (!completePrayerLoop(loop, "t.prayerNames().length") || !(loop.getStatement() instanceof BlockTree block)
                         || block.getStatements().size() != 2 || !(block.getStatements().get(0) instanceof VariableTree prayer)
                         || !prayer.getName().contentEquals("prayer") || !prayer.getInitializer().toString().equals("i")
@@ -279,6 +284,16 @@ class AndroidUiRenderers {
         Set<String> linkedSections = new HashSet<>();
         if (method("PhoneUi.settingsRow").uses("a.views.navigationRow", "group"))
             for (var call : settings.calls("settingsRow")) linkedSections.add(string(call.getArguments().get(2)));
+        if (linkedSections.contains("audio") && settings.has("audio")) {
+            nativePhone("PhoneUi.audio");
+            for (var link : method("PhoneUi.audio").calls("a.views.navigationRow")) {
+                if (!link.getArguments().get(0).toString().equals("a.body")
+                        || !(link.getArguments().get(link.getArguments().size() - 1) instanceof LambdaExpressionTree action)
+                        || !(action.getBody() instanceof MethodInvocationTree open)
+                        || !open.getMethodSelect().toString().equals("open")) continue;
+                linkedSections.add(string(open.getArguments().get(0)));
+            }
+        }
         for (var branch : settings.conditions) {
             if (!(branch.getThenStatement() instanceof BlockTree block)) continue;
             var statements = block.getStatements();
@@ -304,7 +319,8 @@ class AndroidUiRenderers {
             if (loop.getStatement().toString().equals("control(data.controls.get(id));")) strings(loop.getExpression()).forEach(this::storageRow);
         for (var loop : settings.indexed) {
             if (!completePrayerLoop(loop, "PhoneStore.PRAYERS.length") || !(loop.getStatement() instanceof BlockTree block)
-                    || block.getStatements().size() != 2 || !(block.getStatements().get(0) instanceof VariableTree key)
+                    || block.getStatements().size() != 3 || !block.getStatements().get(2).toString().equals("reset.put(id, \"0\");")
+                    || !(block.getStatements().get(0) instanceof VariableTree key)
                     || !key.getName().contentEquals("id") || !(key.getInitializer() instanceof ConditionalExpressionTree id)
                     || !id.getCondition().toString().equals("i == 1")
                     || !(block.getStatements().get(1) instanceof ExpressionStatementTree statement)
@@ -321,10 +337,23 @@ class AndroidUiRenderers {
             if (strings(loop.getExpression()).contains("voice") && nodes(loop.getStatement()).calls("control").stream()
                     .anyMatch(c -> c.getArguments().get(0).toString().equals("data.controls.get(base + suffix)"))) rendered.add("reminders.fajr-voice");
         }
-        if (settings.has("appearance.editor")) for (var branch : method("PhoneAppearance.editor").cases) {
-            if (branch.getExpressions().isEmpty()) continue;
-            Nodes body = nodes(branch);
-            if (body.has("rail") || body.has("a.views.button")) rendered.add(string(branch.getExpressions().get(0)));
+        if (settings.has("appearance.editor")) {
+            var appearance = method("PhoneAppearance.editor");
+            for (var call : appearance.calls("a.phoneUi.control"))
+                if (call.getArguments().get(0) instanceof MethodInvocationTree get
+                        && get.getMethodSelect().toString().equals("a.phoneUi.data.controls.get"))
+                    storageRow(string(get.getArguments().get(0)));
+            for (var branch : appearance.cases) {
+                if (branch.getExpressions().isEmpty()) continue;
+                Nodes body = nodes(branch);
+                if (body.has("rail") || body.has("a.views.button")) rendered.add(string(branch.getExpressions().get(0)));
+            }
+            for (var loop : appearance.loops) {
+                if (loop.getVariable().getName().contentEquals("id") && loop.getStatement() instanceof BlockTree block
+                        && !block.getStatements().isEmpty() && block.getStatements().get(0).toString()
+                        .equals("a.phoneUi.control(a.phoneUi.data.controls.get(id));"))
+                    strings(loop.getExpression()).forEach(this::storageRow);
+            }
         }
     }
 }

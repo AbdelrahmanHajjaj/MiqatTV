@@ -33,7 +33,7 @@ final class PhoneStoreCheck {
 
     private static void customTheme(android.content.Context context, SharedPreferences prefs, PhoneStore saved) throws Exception {
         Map<String, String> versionThirteen = new LinkedHashMap<>(saved.values);
-        versionThirteen.remove(PhoneTheme.STORAGE);
+        versionThirteen.keySet().retainAll(saved.data.idsAt(13));
         org.json.JSONObject record = new org.json.JSONObject().put("version", 13)
                 .put("values", new org.json.JSONObject(versionThirteen));
         CompanionCheck.check(prefs.edit().putString("settings", record.toString()).commit(), "Could not save legacy palette fixture");

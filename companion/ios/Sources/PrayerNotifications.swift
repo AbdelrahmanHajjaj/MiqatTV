@@ -7,11 +7,28 @@ struct PrayerAlert: Codable, Equatable {
     var enabled = true
     var mode = 2
     var before = 0
+    private var savedBeforeExplicit: Bool?
+    private var savedAdhanEnabled: Bool?
     var after = 0
     var days = 127
     var dayModes = Array(repeating: -1, count: 7)
     var useDefaultAudio = true
     var audio = AdhanSelection(voice: "inherit")
+
+    var beforeExplicit: Bool {
+        get { savedBeforeExplicit ?? (before > 0) }
+        set { savedBeforeExplicit = newValue }
+    }
+
+    var adhanEnabled: Bool {
+        get { savedAdhanEnabled ?? true }
+        set { savedAdhanEnabled = newValue }
+    }
+
+    func beforeMinutes(_ defaultMinutes: Int) -> Int {
+        Int(PhonePrayerRules.shared.beforeMinutes(prayerMinutes: Int32(before), explicit: beforeExplicit,
+                                                   defaultMinutes: Int32(defaultMinutes)))
+    }
 
     var valid: Bool {
         (0...4).contains(mode) && (0...60).contains(before) && (0...60).contains(after)
@@ -155,6 +172,7 @@ final class PrayerNotifications: ObservableObject {
     private func reconcile(preferences: PhonePreferences, schedule: PrayerSchedule) async -> Bool {
         let permissions = await center.notificationSettings()
         let existing = await center.pendingNotificationRequests()
+        let previousBefore = PhoneStore.shared.readScheduledBeforeReminders()
         let hasWidget: Bool
         if preferences.locationConfirmed && !Task.isCancelled {
             hasWidget = await PrayerBackgroundRefresh.hasPrayerWidget()
@@ -162,11 +180,18 @@ final class PrayerNotifications: ObservableObject {
             hasWidget = false
         }
         guard !Task.isCancelled else { return false }
+        let nowMs = Date.now.timeIntervalSince1970 * 1000
+        let elapsedBefore = previousBefore.filter { $0.value <= nowMs && nowMs - $0.value < 3_600_000 }
+        var knownBefore = previousBefore.filter { nowMs - $0.value < 3_600_000 }
+        defer {
+            if knownBefore != previousBefore { PhoneStore.shared.saveScheduledBeforeReminders(knownBefore) }
+        }
         authorization = permissions.authorizationStatus
         let ours = existing.filter { $0.identifier.hasPrefix(Self.schedulePrefix) }
         guard preferences.locationConfirmed, preferences.valid,
               [.authorized, .provisional, .ephemeral].contains(permissions.authorizationStatus) else {
             center.removePendingNotificationRequests(withIdentifiers: ours.map(\.identifier))
+            knownBefore = elapsedBefore
             PrayerBackgroundRefresh.schedule(enabled: preferences.valid && hasWidget)
             scheduleFailed = false
             alertSoundsBlocked = false
@@ -175,22 +200,40 @@ final class PrayerNotifications: ObservableObject {
 
         let now = Date.now
         PrayerBackgroundRefresh.schedule(enabled: hasWidget || preferences.alertsEnabled || preferences.fastingAlerts.enabled)
-        let requests = Self.plans(preferences, schedule: schedule, now: now).prefix(60).map { plan in
+        let delivered = Set(await center.deliveredNotifications().map { $0.request.identifier })
+        guard !Task.isCancelled else { return false }
+        let requests = Self.plans(preferences, schedule: schedule, now: now)
+            .filter {
+                let id = Self.schedulePrefix + $0.event.id
+                return !delivered.contains(id) && elapsedBefore[id] == nil
+            }.prefix(60).map { plan in
             PrayerNotificationRequest(id: Self.schedulePrefix + plan.event.id, time: plan.event.time,
                 title: plan.title, body: plan.body, audible: plan.audible,
-                adhanPrayer: plan.fullAdhan && permissions.soundSetting == .enabled ? Int(plan.event.prayer) : nil)
+                adhanPrayer: plan.fullAdhan && permissions.soundSetting == .enabled ? Int(plan.event.prayer) : nil,
+                announcedClip: plan.announcedClip)
         }
         alertSoundsBlocked = permissions.soundSetting == .disabled && requests.contains(where: \.audible)
         let ids = Set(requests.map(\.id))
+        knownBefore = knownBefore.filter { elapsedBefore[$0.key] != nil || ids.contains($0.key) }
         let existingByID = Dictionary(ours.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
         center.removePendingNotificationRequests(withIdentifiers: existingByID.keys.filter { !ids.contains($0) })
         scheduleFailed = false
         for request in requests {
             guard !Task.isCancelled else { return false }
-            if let pending = existingByID[request.id], request.matches(pending) { continue }
+            let before = request.id.hasPrefix(Self.schedulePrefix + "phone:before:")
+            if before, let previous = previousBefore[request.id], previous <= Date.now.timeIntervalSince1970 * 1000 {
+                knownBefore[request.id] = previous
+                center.removePendingNotificationRequests(withIdentifiers: [request.id])
+                continue
+            }
+            if let pending = existingByID[request.id], request.matches(pending) {
+                if before { knownBefore[request.id] = request.time }
+                continue
+            }
             guard request.date > .now else { continue }
             do {
                 try await center.add(request.makeRequest())
+                if before { knownBefore[request.id] = request.time }
             } catch {
                 scheduleFailed = true
             }
@@ -204,6 +247,7 @@ final class PrayerNotifications: ObservableObject {
         let body: String
         let audible: Bool
         var fullAdhan = false
+        var announcedClip: String?
     }
 
     private static func plans(_ prefs: PhonePreferences, schedule: PrayerSchedule, now: Date,
@@ -222,7 +266,9 @@ final class PrayerNotifications: ObservableObject {
                     index != 1 && setting.enabled ? setting.mode : 0
                 }
                 let events = PhonePrayerRules.shared.futureDayEvents(times: PrayerSchedule.kotlinTimes(times), now: nowMs,
-                    modes: kotlinInts(modes), before: kotlinInts(alerts.map(\.before)),
+                    modes: kotlinInts(modes), before: kotlinInts(alerts.enumerated().map {
+                        $0.offset == 1 ? 0 : $0.element.beforeMinutes(prefs.beforeReminder)
+                    }),
                     after: kotlinInts(alerts.map(\.after)))
                 for event in events {
                     let index = Int(event.prayer)
@@ -232,17 +278,24 @@ final class PrayerNotifications: ObservableObject {
                     let dayMode = PhonePrayerRules.shared.effectiveMode(mode: Int32(alert.mode),
                         enabled: alert.enabled, dayMode: Int32(alert.dayModes[timing.weekday]))
                     let quiet = prefs.quietHours
-                    let mode = ReminderRules.shared.alertMode(mode: Double(dayMode), weekday: Double(timing.weekday),
+                    let eligible = Int32(ReminderRules.shared.alertMode(mode: Double(dayMode), weekday: Double(timing.weekday),
                         daysMask: Double(alert.days), minute: Double(timing.minute), quiet: quiet.enabled,
-                        start: Double(quiet.start), end: Double(quiet.end), quietMode: Double(quiet.mode))
+                        start: Double(quiet.start), end: Double(quiet.end), quietMode: Double(quiet.mode)))
+                    let audibleAdhan = prefs.adhan.forPrayer(index, settings: alert).level > 0
+                    let call = event.kind == "call"
+                    let mode = call ? PhonePrayerRules.shared.callMode(mode: eligible, adhan: prefs.adhanEnabled,
+                        prayerAdhan: alert.adhanEnabled, audibleAdhan: audibleAdhan) : eligible
                     guard mode > 0 else { continue }
                     let key = event.kind == "before" ? "phone_advance_title" : event.kind == "after" ? "phone_after_title" : "phone_adhan_title"
-                    let title = prefs.text(key).replacingOccurrences(of: "%s", with: prefs.prayerNames()[index])
-                    let fullAdhan = mode == 2 && event.kind == "call"
-                    let audible = mode == 1 || (mode == 2 && (!fullAdhan
-                        || prefs.adhan.forPrayer(index, settings: alert).level > 0))
+                    let friday = timing.weekday == 5
+                    let fullAdhan = mode == 2 && call
+                    let audible = mode == 1 || mode == 2 && (!fullAdhan || audibleAdhan)
+                    let clip = PhonePrayerRules.shared.announcementClip(kind: event.kind, mode: mode, prayer: event.prayer,
+                        friday: friday, spoken: prefs.spokenReminder, announce: prefs.timeAnnouncement)
+                    let name = clip?.hasSuffix("_jumuah") == true ? prefs.text("jumuah") : prefs.prayerNames()[index]
+                    let title = prefs.text(key).replacingOccurrences(of: "%s", with: name)
                     plans.append(.init(event: event, title: title, body: prefs.time(times[index]),
-                                       audible: audible, fullAdhan: fullAdhan && audible))
+                                       audible: audible, fullAdhan: fullAdhan && audible, announcedClip: clip))
                 }
             }
             plans.append(contentsOf: fastingPlans(prefs, calendar: calendar, date: date, times: times, weekday: weekday)

@@ -11,6 +11,7 @@ struct PhoneSettings: View {
     let schedule: PrayerSchedule
     @ObservedObject var notifications: PrayerNotifications
     let startSetup: () -> Void
+    let openHome: () -> Void
     @State private var reset = false
     @State private var resetFailed = false
 
@@ -35,7 +36,7 @@ struct PhoneSettings: View {
             }
             Section(preferences.text("phone_settings_app")) {
                 NavigationLink {
-                    PhoneAppearanceEditor(preferences: $preferences, schedule: schedule)
+                    PhoneAppearanceEditor(preferences: $preferences, schedule: schedule, openHome: openHome)
                 } label: {
                     Label(preferences.text("phone_appearance"), systemImage: "paintbrush")
                 }
@@ -183,6 +184,7 @@ struct PhoneAppearanceEditor: View {
     @Binding var preferences: PhonePreferences
     let schedule: PrayerSchedule
     var finish: (() -> Void)?
+    var openHome: (() -> Void)?
     @State private var draft: AppearanceDraft?
     @State private var advanced = false
     @State private var paletteDraft: PhoneCustomTheme?
@@ -202,8 +204,9 @@ struct PhoneAppearanceEditor: View {
     }
 
     private func presetBackground(_ id: String) -> String {
-        let background = PhoneAppearance.catalog.themes[id]?.background ?? "miqat_signature"
-        return PhoneAppearance.catalog.backgrounds.contains(background) ? background : "plain"
+        let catalog = PhoneAppearance.catalog
+        return PhoneBackground.shared.resolve(selected: "theme", preset: catalog.themes[id]?.background,
+                                              defaultScene: catalog.backgroundArt.defaultScene)
     }
 
     private func appearance(_ selection: AppearanceDraft) -> PhonePreferences {
@@ -219,6 +222,7 @@ struct PhoneAppearanceEditor: View {
         let ground = PhoneAppearance.color("lapis-900", preferences: preferences)
         let current = selection
         let preview = appearance(current)
+        let previewGround = PhoneAppearance.color("lapis-900", preferences: preview)
         let ink = PhoneAppearance.color("plaster-100", preferences: preview)
         Form {
             NavigationLink {
@@ -230,7 +234,7 @@ struct PhoneAppearanceEditor: View {
                     .frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
                     .padding(.horizontal, 16)
                     .background {
-                        PhoneBackdrop(preferences: preview, scene: preview.background, shade: 0.74, portrait: false)
+                        PhoneBackdrop(preferences: preview, scene: preview.background, shade: 0.74, portrait: false, ambientLighting: true)
                     }
                     .clipShape(.rect(cornerRadius: 16))
             }
@@ -238,11 +242,11 @@ struct PhoneAppearanceEditor: View {
                 ForEach(SharedPhoneAppearanceRow.allCases, id: \.self) { row in
                     switch row {
                     case .appearancePresets:
-                        presetRail(current: current, ground: ground)
+                        presetRail(current: current)
                     case .appearanceAdvanced:
                         PhoneUi.bindAppearanceAdvanced().disclosure(preferences, expanded: $advanced) {
                             ForEach(SharedPhoneCustomizeRow.allCases, id: \.self) { item in
-                                customizeRail(item, current: current, ground: ground)
+                                customizeRail(item, current: current, ground: previewGround)
                             }
                         }
                     case .appearanceApply:
@@ -257,7 +261,38 @@ struct PhoneAppearanceEditor: View {
                     }
                 }
             }
-            Section(preferences.text("homeLayout")) { DisplaySettings(preferences: $preferences) }
+            Section(preferences.text("homeLayout")) {
+                if finish == nil {
+                    let light = PhoneUi.bindAppearanceLighting()
+                    light.stepper(value: $preferences.lighting) {
+                        LabeledContent(light.definition.title(preferences),
+                                       value: preferences.displayDigits("\(preferences.lighting)%"))
+                    }
+                    let cycle = PhoneUi.bindAppearanceCycle()
+                    let labels = PhoneData.list("appearanceCycleChoices", arabic: preferences.arabic)
+                    VStack(alignment: .leading) {
+                        Text(cycle.title(preferences)).accessibilityHidden(true)
+                        cycle.picker(preferences, selection: $preferences.appearanceCycle) {
+                            ForEach(cycle.choices.indices, id: \.self) { index in
+                                if let minutes = Int(cycle.choices[index]) {
+                                    Text(preferences.displayDigits(labels[index])).tag(minutes)
+                                }
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityLabel(cycle.title(preferences))
+                    }
+                    HomeLayoutSettings(preferences: $preferences)
+                }
+                DisplaySettings(preferences: $preferences)
+                if let openHome {
+                    PhoneUi.bindAppearanceHome().button(preferences) {
+                        draft = nil
+                        advanced = false
+                        openHome()
+                    }
+                }
+            }
             if let finish { Button(preferences.text("setup_finish"), action: finish) }
         }
         .scrollContentBackground(.hidden)
@@ -285,7 +320,7 @@ struct PhoneAppearanceEditor: View {
         .onDisappear { importTask?.cancel() }
     }
 
-    private func presetRail(current: AppearanceDraft, ground: Color) -> some View {
+    private func presetRail(current: AppearanceDraft) -> some View {
         rail(PhoneUi.bindAppearancePresets(), itemKind: "preset",
              selected: current.matchesPreset(presetBackground: presetBackground(current.preset)) ? current.preset : nil,
              anchor: current.preset,
@@ -294,8 +329,8 @@ struct PhoneAppearanceEditor: View {
                  importTask?.cancel()
                  draft = current.pickPreset(id: id, background: presetBackground(id))
              }) { id in
-            PhoneBackdrop(ground: PhoneAppearance.color(PhoneAppearance.catalog.themes[id]?.colors["lapis-900"]) ?? ground,
-                          scene: presetBackground(id), shade: 0, portrait: false, maxPixelSize: 240)
+            let preset = current.pickPreset(id: id, background: presetBackground(id))
+            PhoneBackdrop(preferences: appearance(preset), scene: preset.background, shade: 0, portrait: false, maxPixelSize: 240)
         }
     }
 
@@ -339,7 +374,7 @@ struct PhoneAppearanceEditor: View {
                      importTask?.cancel()
                      draft = current.pickBackground(id: id)
                  }) { id in
-                PhoneBackdrop(ground: ground, scene: id, shade: 0, portrait: false, maxPixelSize: 240)
+                PhoneBackdrop(preferences: appearance(current), scene: id, shade: 0, portrait: false, maxPixelSize: 240)
             }
         }
     }
@@ -472,9 +507,45 @@ private struct PhoneThemeEditor: View {
     }
 }
 
+private struct HomeLayoutSettings: View {
+    @Binding var preferences: PhonePreferences
+
+    var body: some View {
+        layoutChoice(PhoneUi.bindAppearanceCountdown(), $preferences.homeCountdown, labels("homeCountdowns"))
+        layoutChoice(PhoneUi.bindAppearancePosition(), $preferences.homePosition, labels("homeSides") + labels("homeBars"))
+        layoutChoice(PhoneUi.bindAppearancePrayers(), $preferences.homePrayers, labels("homePrayerModes"))
+        let opacity = PhoneUi.bindAppearanceMihrabOpacity()
+        opacity.stepper(value: $preferences.mihrabOpacity) {
+            LabeledContent(opacity.definition.title(preferences),
+                           value: preferences.displayDigits("\(preferences.mihrabOpacity)%"))
+        }
+        PhoneUi.bindAppearanceReset().button(preferences) { preferences.resetHomeLayout() }
+    }
+
+    private func labels(_ id: String) -> [String] { PhoneData.list(id, arabic: preferences.arabic) }
+
+    private func layoutChoice(_ control: PhoneChoiceBinding, _ value: Binding<String>, _ names: [String]) -> some View {
+        VStack(alignment: .leading) {
+            Text(control.title(preferences)).accessibilityHidden(true)
+            ScrollView(.horizontal) {
+                control.picker(preferences, selection: value) {
+                    ForEach(control.choices.indices, id: \.self) { index in
+                        Text(names[index]).tag(control.choices[index])
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityLabel(control.title(preferences))
+                .fixedSize(horizontal: true, vertical: false)
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+}
+
 struct PrayerOffsets: View {
     @Binding var preferences: PhonePreferences
     let schedule: PrayerSchedule
+    @State private var editorRevision = 0
 
     var body: some View {
         let times = preferences.locationConfirmed ? schedule.day(at: .now, prefs: preferences) : nil
@@ -483,6 +554,11 @@ struct PrayerOffsets: View {
                 let prayer = PhoneUi.offsets[index].prayer
                 PhoneUi.offsets[index].control.minute(preferences, label: preferences.prayerNames()[prayer],
                                                       value: $preferences.offsets[prayer], preview: times?[prayer])
+            }
+            .id(editorRevision)
+            PhoneUi.bindOffsetsReset().button(preferences) {
+                preferences.offsets = Array(repeating: 0, count: preferences.offsets.count)
+                editorRevision += 1
             }
         }
         .navigationTitle(PhoneUi.bindPrayerOffsets().title(preferences))
@@ -513,6 +589,7 @@ struct PrayerMinuteControl: View {
                     .onSubmit { editing = false }
                     .textFieldStyle(.roundedBorder)
                     .monospacedDigit()
+                    .environment(\.layoutDirection, .leftToRight)
                     .frame(width: inputWidth)
                     .onChange(of: editing) { _, active in if active { draft = formatted } }
                 Text(preview.map(preferences.time) ?? "—").foregroundStyle(.secondary)

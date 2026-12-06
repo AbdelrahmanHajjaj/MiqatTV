@@ -116,6 +116,13 @@ final class PhoneData {
                 .optString(prayer);
     }
 
+    String background(String selected, String recipe, String customBackground) throws JSONException {
+        JSONObject preset = catalog.data.getJSONObject("themes").getJSONObject(recipe);
+        return tv.miqat.core.PhoneBackground.INSTANCE.resolve(selected,
+                customBackground != null ? customBackground : preset.optString("background", null),
+                source.getJSONObject("backgroundArt").getString("defaultScene"));
+    }
+
     JSONObject colors(String theme) throws JSONException {
         return catalog.data.getJSONObject("themes").getJSONObject(theme).getJSONObject("colors");
     }
@@ -215,7 +222,7 @@ final class PhoneData {
         for (JSONObject c : controls.values())
             if (c.optInt("since", 1) > version) ids.remove(c.optString("id"));
         if (version < 2) ids.removeIf(id -> id.startsWith("audio.custom."));
-        if (version < 14) ids.remove(PhoneTheme.STORAGE);
+        if (version < 18) ids.remove(PhoneTheme.STORAGE);
         return ids;
     }
 

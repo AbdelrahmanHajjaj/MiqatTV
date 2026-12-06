@@ -373,12 +373,12 @@ final class PhoneSizeCheck {
                                 .performClick();
                     });
             PhoneUiCheck.on(test, () -> {
-                View rail = a.body.findViewWithTag("phone.appearance.background");
-                rail.requestRectangleOnScreen(new Rect(0, 0, rail.getWidth(), rail.getHeight()), true);
+                View tile = a.body.findViewWithTag("phone.appearance.background.option.daylight");
+                tile.requestRectangleOnScreen(new Rect(0, 0, tile.getWidth(), tile.getHeight()), true);
             });
             PhoneUiCheck.on(test, () -> {
-                visible(a.body.findViewWithTag("phone.appearance.background"),
-                        "Appearance choices clipped at " + size);
+                visible(a.body.findViewWithTag("phone.appearance.background.option.daylight"),
+                        "Daylight background tile clipped at " + size);
                 PhoneUiCheck.check(a.body.findViewWithTag("phone.appearance.apply") != null,
                         "Appearance Apply is reachable");
             });

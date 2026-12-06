@@ -8,22 +8,33 @@ import android.util.Log;
 import android.view.*;
 import android.widget.*;
 
+import java.util.Objects;
 import org.json.JSONObject;
+import tv.miqat.companion.core.PhonePrayerRules;
 
 /** Optional view of the existing playback session; leaving the view never owns playback. */
 public final class PhoneAdhanScreen extends Activity {
     private static final String TAG = "MiqatPhoneAdhanScreen";
     private final Handler clock = new Handler(Looper.getMainLooper());
     private String eventId;
+    private int prayer;
+    private boolean manual;
     private boolean volumeKeys;
+    private int closeMinutes;
+    private long closeAt;
+    private TextView playbackStatus;
     private int ink, accent, ground;
     LinearLayout content;
     AlertDialog closeDialog;
     private final Runnable session =
             new Runnable() {
                 public void run() {
-                    if (!current()) finish();
+                    boolean playing = current(eventId);
+                    String active = PhonePlayback.currentId();
+                    if ((!playing && !active.isEmpty()) || PhonePrayerRules.INSTANCE.closeCallScreen(
+                            closeAt, SystemClock.elapsedRealtime(), playing)) stopAndClose();
                     else {
+                        if (!playing) playbackStatus.setText(PhoneAlarms.text(PhoneAdhanScreen.this, "phone_adhan_finished"));
                         clock.postDelayed(this, 500);
                     }
                 }
@@ -31,6 +42,7 @@ public final class PhoneAdhanScreen extends Activity {
 
     static Intent intent(Context c, String id, int prayer) {
         return new Intent(c, PhoneAdhanScreen.class)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                 .putExtra("id", id)
                 .putExtra("prayer", prayer)
                 .setData(
@@ -58,22 +70,58 @@ public final class PhoneAdhanScreen extends Activity {
     public void onCreate(Bundle saved) {
         super.onCreate(saved);
         eventId = getIntent().getStringExtra("id");
-        if (!current()) {
+        prayer = getIntent().getIntExtra("prayer", 0);
+        manual = getIntent().getBooleanExtra("manual", false);
+        if (saved != null) {
+            eventId = saved.getString("call-event", eventId);
+            prayer = saved.getInt("call-prayer", prayer);
+            manual = saved.getBoolean("call-manual", manual);
+            closeAt = saved.getLong("call-close-at", 0L);
+        }
+        if (PhonePlayback.scheduled() || closeAt > SystemClock.elapsedRealtime()) {
+            if (Build.VERSION.SDK_INT >= 27) {
+                setShowWhenLocked(true);
+                setTurnScreenOn(true);
+            } else showOverLockScreenLegacy();
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String nextEvent = intent.getStringExtra("id");
+        if (Objects.equals(eventId, nextEvent)) {
+            setIntent(intent);
+            manual |= intent.getBooleanExtra("manual", false);
+            return;
+        }
+        if (!current(nextEvent)) return;
+        if (closeDialog != null) {
+            closeDialog.dismiss();
+            closeDialog = null;
+        }
+        setIntent(intent);
+        eventId = nextEvent;
+        prayer = intent.getIntExtra("prayer", 0);
+        manual = intent.getBooleanExtra("manual", false);
+        closeAt = 0L;
+        content = null;
+    }
+
+    private void render() {
+        if (!current(eventId) && (closeAt <= SystemClock.elapsedRealtime() || !PhonePlayback.currentId().isEmpty())) {
             finish();
             return;
         }
         try {
             PhoneStore settings = PhoneStore.read(this);
             setVolumeControlStream(PhonePlayback.attributes(settings).getVolumeControlStream());
-            if (!getIntent().getBooleanExtra("manual",false) && !settings.value("reminders.full-screen").equals("true")) {
+            if (!manual && !settings.value("reminders.full-screen").equals("true")) {
                 finish();
                 return;
             }
             volumeKeys = settings.value("reminders.volume-keys").equals("true");
-            if (Build.VERSION.SDK_INT >= 27) {
-                setShowWhenLocked(true);
-                setTurnScreenOn(true);
-            } else showOverLockScreenLegacy();
+            closeMinutes = settings.number("reminders.close");
             JSONObject colors = settings.colors();
             ground = Color.parseColor(colors.getString("lapis-900"));
             ink = Color.parseColor(colors.getString("plaster-100"));
@@ -99,11 +147,11 @@ public final class PhoneAdhanScreen extends Activity {
                     content,
                     eventId != null && eventId.startsWith("phone:test:")
                             ? PhoneAlarms.text(this, "phone_test_adhan")
-                            : settings.prayerName(getIntent().getIntExtra("prayer", 0),
-                                    System.currentTimeMillis(), PhoneAlarms.arabic(this)),
+                            : settings.prayerName(prayer, System.currentTimeMillis(), PhoneAlarms.arabic(this)),
                     32,
                     accent);
-            label(content, PhoneAlarms.text(this, "phone_swipe_stop"), 14, ink);
+            playbackStatus = label(content, PhoneAlarms.text(this, "phone_swipe_stop"), 14, ink);
+            playbackStatus.setTag("adhan.playback-status");
             LinearLayout footer = new LinearLayout(this);
             footer.setOrientation(LinearLayout.VERTICAL);
             footer.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -144,14 +192,14 @@ public final class PhoneAdhanScreen extends Activity {
         return text;
     }
 
-    private boolean current() {
-        return eventId != null
-                && eventId.equals(PhonePlayback.currentId())
+    private static boolean current(String id) {
+        return id != null
+                && id.equals(PhonePlayback.currentId())
                 && PhonePlayback.scheduled();
     }
 
     private void stopAndClose() {
-        if (current()) PhonePlayback.stop(this);
+        if (current(eventId)) PhonePlayback.stop(this);
         finish();
     }
 
@@ -197,7 +245,20 @@ public final class PhoneAdhanScreen extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (content != null) clock.post(session);
+        if (isFinishing()) return;
+        if (content == null) render();
+        if (isFinishing()) return;
+        if (closeAt == 0L) closeAt = PhonePrayerRules.INSTANCE.callScreenDeadline(SystemClock.elapsedRealtime(), closeMinutes);
+        clock.post(session);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle saved) {
+        super.onSaveInstanceState(saved);
+        saved.putString("call-event", eventId);
+        saved.putInt("call-prayer", prayer);
+        saved.putBoolean("call-manual", manual);
+        saved.putLong("call-close-at", closeAt);
     }
 
     @Override

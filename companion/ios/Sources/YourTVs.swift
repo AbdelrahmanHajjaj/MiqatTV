@@ -535,11 +535,12 @@ struct TVDetails: View {
             "prayer.hijri": String(preferences.hijriOffset), "reminders.adhan": String(preferences.alertsEnabled),
             "reminders.voice": preferences.adhan.selection.voice, "reminders.volume": String(preferences.adhan.selection.level),
             "reminders.fajr-voice": preferences.adhan.forPrayer(0, settings: preferences.prayerAlerts[0]).voice,
-            "appearance.theme": preferences.theme, "appearance.background": preferences.background,
+            "appearance.theme": preferences.theme,
             "appearance.reduce-motion": String(preferences.reduceMotion), "display.language": preferences.language,
             "display.clock": preferences.clock, "display.digits": preferences.digits,
             "display.size": String(preferences.displaySize), "radio.station": preferences.radioStation
         ]
+        phone["appearance.background"] = PhoneAppearance.catalog.resolved(preferences.background, preferences: preferences)
         if preferences.locationConfirmed && preferences.custom == nil {
             phone["prayer.location"] = preferences.cityID
         }

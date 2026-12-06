@@ -56,6 +56,17 @@ object ThemePalette {
         ThemeContrast.surfaceOpacity(ground, panel, intArrayOf(ink, muted, accent), shade.coerceIn(0, 255), requested)
 
     @Ignore
+    fun mihrabNeedsTextSurface(ground: Int, surface: Int, ink: Int, muted: Int, accent: Int,
+                              minimumShade: Int, percent: Int): Boolean {
+        val text = intArrayOf(ink, muted, accent)
+        val shade = ThemeContrast.artworkOpacity(ground, text, minimumShade).coerceAtMost(255)
+        val dark = ThemeContrast.artworkExtreme(ground, shade, false)
+        val light = ThemeContrast.artworkExtreme(ground, shade, true)
+        val opacity = (percent.coerceIn(0, 100) * 255 + 99) / 100
+        return (1..opacity).any { alpha -> ThemeContrast.backdropOpacity(dark, light, text, 255, surface, alpha) > 255 }
+    }
+
+    @Ignore
     class WidgetContrast(val shade: Int, val minimumOpacity: Int, val minimumHighlightOpacity: Int)
 
     @Ignore

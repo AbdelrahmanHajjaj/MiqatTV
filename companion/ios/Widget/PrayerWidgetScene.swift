@@ -1,5 +1,4 @@
 import AppIntents
-import ImageIO
 import SwiftUI
 
 struct PrayerWidgetScene: AppEntity {
@@ -37,7 +36,8 @@ struct PrayerWidgetSceneQuery: EntityQuery {
 }
 
 struct PrayerWidgetBackdrop: View {
-    let sceneID: String?
+    let artwork: WidgetSnapshot.Artwork?
+    let phoneColors: [String: String]
     let ground: Color
     let opacity: Double
     let contrast: WidgetSnapshot.Contrast?
@@ -51,14 +51,15 @@ struct PrayerWidgetBackdrop: View {
             }
         }
         .opacity(opacity)
+        .accessibilityHidden(true)
     }
 
     private var backdrop: some View {
         GeometryReader { geometry in
             ZStack {
                 ground
-                if opacity > 0, let sceneID, let image = thumbnail(sceneID) {
-                    Image(decorative: image, scale: 1)
+                if opacity > 0, let image = image {
+                    Image(uiImage: image)
                         .resizable().scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
@@ -70,15 +71,17 @@ struct PrayerWidgetBackdrop: View {
         }
     }
 
-    private func thumbnail(_ id: String) -> CGImage? {
-        guard id.range(of: "^[a-z_]+$", options: .regularExpression) != nil,
-              let url = Bundle.main.url(forResource: id, withExtension: "jpg", subdirectory: "backgrounds"),
-              let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 768,
-        ]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    private var image: UIImage? {
+        switch artwork {
+        case let .daylight(theme, minute):
+            PhoneBackgroundImage.composite("daylight", theme: theme, colors: phoneColors, maxPixelSize: 480, minute: minute)
+        case let .saved(data):
+            UIImage(data: data)
+        case let .scene(id):
+            if id.range(of: "^[a-z_]+$", options: .regularExpression) != nil {
+                PhoneBackgroundImage.thumbnail(id, ext: "jpg", directory: "backgrounds", maxPixelSize: 768)
+            } else { nil }
+        case nil: nil
+        }
     }
 }

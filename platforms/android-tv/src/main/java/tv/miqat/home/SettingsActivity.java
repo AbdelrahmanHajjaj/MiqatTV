@@ -1529,6 +1529,14 @@ public class SettingsActivity extends Screen {
                 String valueOf(int n) { return t.offsetMinutes(n); }
             });
         }
+        result.add(new Row("offsets.reset") {
+            String label() { return t.resetOffsets(); }
+            void open() {
+                Prefs.resetPrayerOffsets(SettingsActivity.this);
+                showSaved();
+                refresh();
+            }
+        });
         return result;
     }
 

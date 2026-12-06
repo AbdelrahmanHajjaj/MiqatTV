@@ -111,9 +111,10 @@ final class WidgetRenderer {
         colors = options.theme.equals("app") ? settings.colors() : settings.colors(options.theme);
         ink = Color.parseColor(colors.getString("plaster-100"));
         accent = Color.parseColor(colors.getString("gold-400"));
-        String background = options.scene.equals("app") ? settings.value("appearance.background") : options.scene;
         boolean custom = options.theme.equals("app") && settings.customTheme();
-        scene = custom && options.opacity == 0 ? "plain" : background;
+        if (options.opacity == 0) scene = "plain";
+        else scene = settings.background(options.scene.equals("app") ? settings.value("appearance.background") : options.scene,
+                options.artworkTheme(settings));
         int opacity = options.opacity * 255 / 100;
         if (custom) {
             boolean plain = scene.equals("plain");
@@ -147,7 +148,7 @@ final class WidgetRenderer {
         }
         view.setImageViewBitmap(
                 R.id.widget_backdrop,
-                WidgetBackground.create(context, options, colors, scene, contrast, width, height));
+                WidgetBackground.create(context, settings, options, colors, scene, contrast, width, height));
         view.setInt(R.id.widget_backdrop, "setImageAlpha", backdropOpacity);
         view.setInt(
                 R.id.widget_root,
@@ -230,7 +231,7 @@ final class WidgetRenderer {
         boolean roomy = largeText && side >= WidgetOptions.CIRCLE_SIZE;
         view.setInt(R.id.widget_root, "setLayoutDirection", ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         view.setImageViewBitmap(R.id.widget_backdrop,
-                WidgetBackground.create(context, options, colors, scene, contrast, side, side));
+                WidgetBackground.create(context, settings, options, colors, scene, contrast, side, side));
         view.setInt(R.id.widget_backdrop, "setImageAlpha", backdropOpacity);
         int horizontal = Math.round(side * (largeText ? .115f : .13f));
         int top = Math.round(side * .22f);

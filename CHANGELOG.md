@@ -9,6 +9,7 @@
 - LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.
 - LG adds eight Background choices, including the theme’s own artwork and Daylight, which follows the TV’s clock.
 - Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.
+- Check online in phone location settings compares the six calculated prayer times with AlAdhan.
 - iPhone About adds Changelog and Credits pages.
 - Credits in About are grouped into sections such as Fonts and Libraries, each a list, on every Miqat app; changelog releases are headed in bold on Android.
 - Start or stop the selected station with the Radio switch in Android TV settings.
@@ -33,7 +34,14 @@
 - On Android TV, choose a prayer to preview its reminder banner, card, spoken reminders or Adhan. You can also schedule a test for 30 seconds later and cancel it. Stop on a paired phone ends only the Adhan preview started from the phone. A scheduled Adhan closes any active Adhan preview.
 - Open a full-screen clock with the next prayer from Display & controls on Android TV.
 - Choose System under Clock to follow your Android phone or iPhone’s 12- or 24-hour time setting.
+- On Android TV and phones, Reset adjustments clears all six prayer time offsets and keeps your Hijri adjustment and alert settings.
+- Appearance settings on Android phone and iPhone include a shortcut back to Prayer Home.
+- Android and iPhone prayer alerts add a default reminder time, optional spoken notices, and Adhan switches for all prayers or each prayer. On Android, new spoken notices inherit the vibration settings of their prayer or reminder notification channel.
+- Android phone and iPhone add ambient lighting and can rotate the Prayer Home theme and background every 15 or 30 minutes.
+- Android phone and iPhone can close the Adhan screen after the Adhan or after 1, 5 or 10 minutes.
+- Android phone and iPhone let you choose the Prayer Home countdown, its position, which prayer times appear, and the mihrab opacity. Reset layout restores the default layout.
 - Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable.
+- On Android and iPhone, choose from 16 more backgrounds, including geometric patterns, the current theme’s artwork and Daylight, which follows your phone’s clock.
 - On LG TVs, choose Custom in Appearance to edit palette colours with the remote. Apply theme saves the colours and background while keeping text readable.
 
 ## v0.7.21

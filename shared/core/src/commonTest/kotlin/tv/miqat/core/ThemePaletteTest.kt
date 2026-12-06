@@ -62,6 +62,19 @@ class ThemePaletteTest {
     }
 
     @Test
+    fun translucentMihrabChecksItsFillAgainstTheShadedHomeBackground() {
+        val ground = 0xEC0000
+        val surface = 0x008900
+        for (color in listOf(ground, surface)) {
+            assertTrue(ThemeContrast.ratio(color, 0) >= 4.5)
+            assertTrue(ThemeContrast.ratio(color, 0xFFFFFF) >= 4.5)
+        }
+        assertFalse(ThemePalette.mihrabNeedsTextSurface(ground, surface, 0xFFFFFF, 0, 0, 209, 0))
+        assertTrue(ThemePalette.mihrabNeedsTextSurface(ground, surface, 0xFFFFFF, 0, 0, 209, 50))
+        assertFalse(ThemePalette.mihrabNeedsTextSurface(0x101010, 0x222222, 0xFFFFFF, 0xBBBBBB, 0xAABBCC, 209, 85))
+    }
+
+    @Test
     fun widgetUnderlaysHandleArtworkWallpaperAndTheSelectedFillSeparately() {
         for (minimumShade in listOf(153, 255)) {
             for (highlightAlpha in listOf(16, 20, 44)) {

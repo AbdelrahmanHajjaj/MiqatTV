@@ -24,13 +24,16 @@ final class PhoneStore {
     final boolean enabled, locationReady;
     final int volume, duration;
     private final JSONObject customColors, activeColors;
+    private final String customBackground;
 
     private PhoneStore(PhoneData data, Map<String, String> values, String previousCity) throws Exception {
         data.validate(values);
         this.data = data;
         this.values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
         String palette = value(PhoneTheme.STORAGE);
-        customColors = palette.isEmpty() ? null : PhoneTheme.colors(data, PhoneTheme.decode(palette));
+        JSONObject document = palette.isEmpty() ? null : PhoneTheme.decode(palette);
+        customColors = document == null ? null : PhoneTheme.colors(data, document);
+        customBackground = document == null ? null : document.optString("background", null);
         if (value("appearance.theme").equals("custom") && customColors == null)
             throw new IllegalArgumentException("Missing custom palette");
         activeColors = colors(value("appearance.theme"));
@@ -53,7 +56,8 @@ final class PhoneStore {
                 modes[i] =
                         Arrays.asList("off", "notification", "adhan", "vibration", "silent")
                                 .indexOf(value(key + "mode"));
-                before[i] = number(key + "before");
+                before[i] = PhonePrayerRules.INSTANCE.beforeMinutes(number(key + "before"),
+                        value(key + "before-explicit").equals("true"), number("reminders.before"));
                 after[i] = number(key + "after");
                 offsets[i] = number(key + "offset");
             }
@@ -114,9 +118,14 @@ final class PhoneStore {
                 throw new IOException("Invalid older phone fields");
             Map<String, String> merged = new LinkedHashMap<>(data.defaults);
             merged.putAll(values);
+            if (version < 14)
+                for (String prayer : PRAYERS) {
+                    String key = "call." + prayer + ".before";
+                    if (!prayer.equals("sunrise"))
+                        merged.put(key + "-explicit", Boolean.toString(!merged.get(key).equals("0")));
+                }
             values = merged;
         }
-        values.putIfAbsent(PhoneTheme.STORAGE, "");
         for (Map.Entry<String, String> entry : values.entrySet())
             if (entry.getKey().endsWith(".voice") && entry.getValue().equals("alafasy"))
                 entry.setValue(
@@ -138,6 +147,9 @@ final class PhoneStore {
     PhoneStore changed(Map<String, String> changes) throws Exception {
         Map<String, String> next = new LinkedHashMap<>(values);
         next.putAll(changes);
+        for (String id : changes.keySet())
+            if (id.startsWith("call.") && id.endsWith(".before") && !changes.containsKey(id + "-explicit"))
+                next.put(id + "-explicit", "true");
         return new PhoneStore(data, next, methodCity);
     }
 
@@ -155,6 +167,18 @@ final class PhoneStore {
         String value = values.get(id);
         if (value == null) throw new IllegalArgumentException("Unknown phone setting: " + id);
         return value;
+    }
+
+    String recipeTheme(String theme) {
+        return tv.miqat.core.PhoneBackground.INSTANCE.recipeTheme(theme, value("appearance.preset"));
+    }
+
+    String background() throws JSONException {
+        return background(value("appearance.background"), value("appearance.theme"));
+    }
+
+    String background(String selected, String theme) throws JSONException {
+        return data.background(selected, recipeTheme(theme), theme.equals("custom") ? customBackground : null);
     }
 
     JSONObject colors() {
@@ -249,7 +273,7 @@ final class PhoneStore {
         int weekday = date.get(Calendar.DAY_OF_WEEK) - 1;
         date.setTimeInMillis((long) event.getTime());
         int minute = date.get(Calendar.HOUR_OF_DAY) * 60 + date.get(Calendar.MINUTE);
-        return tv.miqat.core.ReminderRules.INSTANCE.alertMode(
+        int mode = tv.miqat.core.ReminderRules.INSTANCE.alertMode(
                 effectiveMode(event.getPrayer(), weekday),
                 weekday,
                 number("call." + PRAYERS[event.getPrayer()] + ".weekdays"),
@@ -258,6 +282,17 @@ final class PhoneStore {
                 number("quiet.start"),
                 number("quiet.end"),
                 quietMode());
+        return event.getKind().equals("call") ? callMode(event.getPrayer(), mode) : mode;
+    }
+
+    int callMode(int prayer, int mode) {
+        return PhonePrayerRules.INSTANCE.callMode(mode, value("reminders.adhan").equals("true"),
+                value("prayer.adhan-" + PRAYERS[prayer]).equals("true"), audioVolume(prayer) > 0);
+    }
+
+    String announcementClip(String kind, int mode, int prayer, int weekday) {
+        return PhonePrayerRules.INSTANCE.announcementClip(kind, mode, prayer, weekday == Calendar.FRIDAY - 1,
+                value("reminders.spoken").equals("true"), value("reminders.announce").equals("true"));
     }
 
     boolean eventVibrate(tv.miqat.core.ReminderEvent event) {

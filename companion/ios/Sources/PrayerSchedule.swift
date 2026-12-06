@@ -109,14 +109,18 @@ final class PrayerSchedule {
             return .init(shade: Int(contrast.shade), minimumOpacity: Int(contrast.minimumOpacity),
                          minimumHighlightOpacity: Int(contrast.minimumHighlightOpacity))
         }
-        let scenes = appearance.backgrounds.filter { $0 != "plain" }.map { id in
+        let scenes = appearance.backgroundArt.scenes.map { id in
             WidgetSnapshot.Scene(id: id, name: PhoneAppearance.backgroundName(id, preferences: preferences))
         }
+        let recipe = appearance.recipeTheme(preferences)
+        let phoneScene = appearance.resolved(preferences.background, preferences: preferences)
+        let phoneArtwork = phoneScene == "daylight" ? nil : PhoneBackgroundImage.composite(phoneScene,
+            theme: recipe, colors: colors, maxPixelSize: 480, minute: 0)?.pngData()
         let snapshot = WidgetSnapshot(days: days, names: preferences.prayerNames(), arabic: preferences.arabic,
             eastern: preferences.digits == "eastern" || (preferences.digits == "auto" && preferences.arabic),
             clock: preferences.clock, timezone: preferences.zone.identifier, colors: colors, palettes: palettes,
-            scenes: scenes, phoneScene: preferences.background, phoneTheme: preferences.theme,
-            plainContrast: widgetContrast(255), sceneContrast: widgetContrast(153),
+            scenes: scenes, phoneScene: phoneScene, phoneTheme: preferences.theme, phoneRecipe: recipe,
+            plainContrast: widgetContrast(255), sceneContrast: widgetContrast(153), phoneArtwork: phoneArtwork,
             locationConfirmed: preferences.locationConfirmed,
             locationMessage: preferences.text("phone_location_needed"), unavailableMessage: preferences.text("phone_unavailable"),
             refreshMessage: preferences.text("widget_refresh_times"))

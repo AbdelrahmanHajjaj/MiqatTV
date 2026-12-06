@@ -12,7 +12,12 @@ import android.view.View;
 import android.widget.*;
 import java.io.*;
 import java.util.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.json.JSONObject;
+import tv.miqat.companion.core.PhonePrayerReference;
+import tv.miqat.companion.core.PhonePrayerReport;
 import tv.miqat.core.ThemeContrast;
 import tv.miqat.installer.InstallerPalette;
 
@@ -40,6 +45,7 @@ final class PhoneUiCheck {
                     check(a.body.getLayoutDirection()==(lang.equals("ar")?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR),"Phone prayer direction");
                 });
                 capture(test,a,lang+"-phone-home",capture);
+                boundAlertPresentation(test, a);
                 String installedVersion = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
                 on(test, () -> {
                     a.tab("tvs");
@@ -164,6 +170,7 @@ final class PhoneUiCheck {
                     check(a.body.findViewWithTag("phone.section.widgets")!=null,"Widget customization needs a settings entry");
                 });
                 PhoneControlCheck.check(test,a);
+                onlineComparison(test, a);
                 clockFormat(test, a);
                 PhonePolishCheck.run(test,a,lang,capture);
                 PhoneLibraryCheck.check(test,a,lang,capture);
@@ -394,6 +401,87 @@ final class PhoneUiCheck {
         }
         throw new AssertionError("Picker choice missing: " + value);
     }
+    private static void onlineComparison(Instrumentation test, MainActivity a) throws Exception {
+        PhoneStore original = PhoneStore.read(a);
+        AtomicInteger attempts = new AtomicInteger();
+        CountDownLatch cancelled = new CountDownLatch(1);
+        try {
+            on(test, () -> {
+                check(a.phoneUi.save(Map.of("prayer.location", "cairo", "prayer.latitude", "30.0444",
+                        "prayer.longitude", "31.2357", "prayer.method", "city-default",
+                        "prayer.asr", "shafi", "prayer.high-latitude", "middle", "prayer.location-ready", "true"), false),
+                        "Could not prepare the fixed comparison location");
+                a.phoneUi.onlinePrayer.requestFactory = snapshot -> {
+                    check("5".equals(android.net.Uri.parse(snapshot.getUrl()).getQueryParameter("method")),
+                            "City default must request Cairo's Egyptian method from AlAdhan");
+                    int attempt = attempts.incrementAndGet();
+                    return new PhoneReferenceRequest(snapshot) {
+                        @Override PhonePrayerReport load() throws IOException, org.json.JSONException {
+                            if (attempt == 1) throw new IOException("Fixture unavailable");
+                            if (attempt == 3) {
+                                try {
+                                    if (!cancelled.await(5, TimeUnit.SECONDS)) throw new IOException("Fixture was not cancelled");
+                                } catch (InterruptedException interrupted) {
+                                    Thread.currentThread().interrupt();
+                                    throw new IOException("Fixture interrupted", interrupted);
+                                }
+                            }
+                            return parse(referenceFixture(snapshot));
+                        }
+
+                        @Override void cancel() { cancelled.countDown(); }
+                    };
+                };
+                a.phoneUi.open("calculation");
+                View compare = a.body.findViewWithTag("phone.prayer.online");
+                check(compare != null && "prayer.online".equals(compare.getTag(R.id.companion_action))
+                        && compare.performClick(), "Location settings open the bound online comparison");
+                check(attempts.get() == 0, "Opening the comparison must not request data");
+                a.body.findViewWithTag("phone.online.compare").performClick();
+            });
+            PhoneStore fixture = PhoneStore.read(a);
+            LiveUiCheck.untilUi(test, () -> {
+                TextView status = a.body.findViewWithTag("phone.online.status");
+                return status != null && a.t("onlineUnavailable").contentEquals(status.getText());
+            });
+            on(test, () -> a.body.findViewWithTag("phone.online.compare").performClick());
+            LiveUiCheck.untilUi(test, () -> a.body.findViewWithTag("phone.online.prayer.5") != null);
+            on(test, () -> {
+                for (int index = 0; index < 6; index++) {
+                    TextView row = a.body.findViewWithTag("phone.online.prayer." + index);
+                    check(row != null && row.getText().toString().contains("AlAdhan"), "Missing reference prayer row " + index);
+                }
+                a.body.findViewWithTag("phone.online.compare").performClick();
+                check(a.phoneUi.back() && a.section.equals("calculation"), "Back returns to location settings");
+            });
+            check(attempts.get() == 3 && cancelled.getCount() == 0, "Back must cancel the outstanding request");
+            check(PhoneStore.read(a).values.equals(fixture.values), "Comparison must preserve preferences");
+        } finally {
+            on(test, () -> {
+                a.phoneUi.onlinePrayer.clear();
+                a.phoneUi.onlinePrayer.requestFactory = PhoneReferenceRequest::new;
+            });
+            original.save(a);
+            PhoneAlarms.rebuild(a);
+            on(test, a::render);
+        }
+    }
+
+    private static String referenceFixture(PhonePrayerReference snapshot) throws org.json.JSONException {
+        String day = snapshot.getCivilDay();
+        String date = day.substring(8) + "-" + day.substring(5, 7) + "-" + day.substring(0, 4);
+        JSONObject times = new JSONObject();
+        String[] prayers = {"Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"};
+        String[] hours = {"05", "06", "12", "15", "18", "19"};
+        for (int index = 0; index < prayers.length; index++) times.put(prayers[index], day + "T" + hours[index] + ":00:00+02:00");
+        return new JSONObject().put("code", 200).put("data", new JSONObject()
+                .put("date", new JSONObject().put("gregorian", new JSONObject().put("date", date)))
+                .put("meta", new JSONObject().put("latitude", 30.0444).put("longitude", 31.2357)
+                        .put("method", new JSONObject().put("id", 5)).put("school", "STANDARD")
+                        .put("latitudeAdjustmentMethod", "MIDDLE_OF_THE_NIGHT").put("timezone", "Africa/Cairo"))
+                .put("timings", times)).toString();
+    }
+
     private static void reducedMotion(Instrumentation test, MainActivity a) throws Exception {
         String key = "display.reduce-motion";
         String tag = "phone." + key + ".edit";
@@ -439,6 +527,13 @@ final class PhoneUiCheck {
                 "Advanced location must expose the timezone editor");
         a.phoneUi.locationUi.locationDialog.getButton(-2).performClick();
         a.phoneUi.open("audio");
+        check(a.phoneUi.settings.number("reminders.close") == 0, "Older phone settings use After adhan");
+        a.body.findViewWithTag("phone.reminders.close.choices.5").performClick();
+        check(a.phoneUi.settings.number("reminders.close") == 5, "Call screen timer saves from the real row");
+        a.phoneUi.open("calculation");
+        a.phoneUi.open("audio");
+        check(a.body.findViewWithTag("phone.reminders.close.choices.5").isSelected(), "Call screen timer persists across navigation");
+        a.body.findViewWithTag("phone.reminders.close.choices.0").performClick();
         for(String prayer:new String[]{"fajr","dhuhr","asr","maghrib","isha"})
             check(a.body.findViewWithTag("phone.prayer-settings."+prayer)!=null,"Missing prayer settings entry "+prayer);
         for(String id:new String[]{"reminders.full-screen","reminders.volume-keys"})
@@ -459,6 +554,57 @@ final class PhoneUiCheck {
             String id=control.optString("id");
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing appearance control "+id);
         }
+        backgroundChoices(a);
+        a.body.findViewWithTag("phone.appearance.countdown.choices.hidden").performClick();
+        a.body.findViewWithTag("phone.appearance.prayers.choices.none").performClick();
+        a.tab("prayers");
+        check(a.body.findViewWithTag("phone.home.countdown")==null && a.body.findViewWithTag("phone.prayers")==null,
+                "Hidden countdown and prayer rows are absent from Phone Home");
+        a.phoneUi.open("appearance");
+        a.body.findViewWithTag("phone.appearance.countdown.choices.compact").performClick();
+        a.body.findViewWithTag("phone.appearance.position.choices.bottom").performClick();
+        a.body.findViewWithTag("phone.appearance.prayers.choices.all").performClick();
+        a.tab("prayers");
+        check(a.body.indexOfChild(a.body.findViewWithTag("phone.home.countdown"))
+                        > a.body.indexOfChild(a.body.findViewWithTag("phone.prayers")),
+                "Compact countdown goes below the prayer rows");
+        a.phoneUi.open("appearance");
+        a.body.findViewWithTag("phone.appearance.mihrab-opacity.plus").performClick();
+        check(a.phoneUi.settings.number("appearance.mihrab-opacity") == 90, "Mihrab opacity follows the shared step");
+        a.body.findViewWithTag("phone.appearance.reset").performClick();
+        check(a.phoneUi.settings.value("appearance.countdown").equals("mihrab")
+                        && a.phoneUi.settings.value("appearance.position").equals("auto")
+                        && a.phoneUi.settings.number("appearance.mihrab-opacity") == 85,
+                "Layout reset restores the phone defaults");
+        a.body.findViewWithTag("phone.appearance.lighting.plus").performClick();
+        check(a.phoneUi.settings.number("appearance.lighting") == 36, "Ambient light saves from its stepper");
+        a.body.findViewWithTag("phone.appearance.cycle.choices.15").performClick();
+        check(a.phoneUi.settings.number("appearance.cycle") == 15, "Appearance interval saves from the real row");
+        try {
+            long now = System.currentTimeMillis();
+            PhoneStore saved = a.phoneUi.settings;
+            PhoneStore start = a.phoneUi.home.displayedAppearance(saved, now);
+            check(start.value("appearance.theme").equals(saved.value("appearance.theme")), "Rotation begins with the saved theme");
+            PhoneStore rotated = a.phoneUi.home.displayedAppearance(saved, now + 15 * 60_000L);
+            check(!rotated.value("appearance.theme").equals(saved.value("appearance.theme"))
+                            && !rotated.value("appearance.background").equals(saved.value("appearance.background"))
+                            && PhoneStore.read(a).values.equals(saved.values), "Rotation changes the Home preview alone");
+        } catch (Exception invalid) {
+            throw new AssertionError("Appearance rotation fixture failed", invalid);
+        }
+        a.body.findViewWithTag("phone.appearance.cycle.choices.0").performClick();
+        a.body.findViewWithTag("phone.appearance.lighting.minus").performClick();
+        String savedPreset = a.phoneUi.settings.value("appearance.preset");
+        String draftPreset = savedPreset.equals("aurora") ? "mihrab" : "aurora";
+        a.body.findViewWithTag("phone.appearance.preset.option."+draftPreset).performClick();
+        check(a.body.findViewWithTag("phone.appearance.apply").isEnabled(), "Fixture has an unsaved Appearance draft");
+        android.widget.Button home = a.body.findViewWithTag("phone.appearance.home");
+        check(home != null && a.t("home").contentEquals(home.getText()), "Localized Appearance Home action");
+        home.performClick();
+        check(a.page.equals("prayers") && a.section.isEmpty(), "Appearance Home opens the phone Prayer tab");
+        check(savedPreset.equals(a.phoneUi.settings.value("appearance.preset")), "Home did not save the draft");
+        a.phoneUi.open("appearance");
+        check(!a.body.findViewWithTag("phone.appearance.apply").isEnabled(), "Returning to Appearance discards the draft");
         for(String prayer:new String[]{"fajr","dhuhr","asr","maghrib","isha"}) {
             a.phoneUi.open(prayer);String prefix="phone.call."+prayer+".";
             check(a.body.findViewWithTag(prefix+"enabled.edit") instanceof Switch,"Missing prayer enable switch "+prayer);
@@ -536,10 +682,19 @@ final class PhoneUiCheck {
                 && a.accent == android.graphics.Color.parseColor("#8EDBD2"), "Apply did not set the app palette");
         a.body.findViewWithTag("phone.appearance.preset.option.aurora").performClick();
         a.body.findViewWithTag("phone.appearance.apply").performClick();
+        int auroraPattern = backgroundPixels(a.body.findViewWithTag("phone.appearance.background.option.eight_point_stars"));
         a.body.findViewWithTag("phone.appearance.theme.option.custom").performClick();
         check(a.phoneUi.choiceDialog == null || !a.phoneUi.choiceDialog.isShowing(), "Saved palette could not be reselected");
         a.body.findViewWithTag("phone.appearance.apply").performClick();
         check(a.accent == android.graphics.Color.parseColor("#8EDBD2"), "Switching preset lost the Custom palette");
+        LinearLayout pattern = a.body.findViewWithTag("phone.appearance.background.option.eight_point_stars");
+        check(backgroundPixels(pattern) != auroraPattern, "Pattern still renders the built-in palette after Custom is selected");
+        pattern.performClick();
+        check(a.phoneUi.settings.value("appearance.background").equals("aurora_sky"), "Pattern draft changed the saved Aurora artwork");
+        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        check(a.phoneUi.settings.customTheme() && a.phoneUi.settings.value("appearance.preset").equals("aurora")
+                && a.phoneUi.settings.value("appearance.background").equals("eight_point_stars"),
+                "Applying a pattern lost the Custom palette or its preset");
         checkCustomPrayerContrast(a);
     }
 
@@ -549,6 +704,9 @@ final class PhoneUiCheck {
                 "appearance.preset", saved.value("appearance.preset"),
                 "appearance.background", saved.value("appearance.background"),
                 "display.size", saved.value("display.size"),
+                "appearance.lighting", saved.value("appearance.lighting"),
+                "appearance.cycle", saved.value("appearance.cycle"),
+                "appearance.mihrab-opacity", saved.value("appearance.mihrab-opacity"),
                 PhoneTheme.STORAGE, saved.value(PhoneTheme.STORAGE)), false), "Could not restore the theme fixture");
         check(a.phoneUi.back(), "Could not close Appearance after restoring its fixture");
     }
@@ -572,11 +730,12 @@ final class PhoneUiCheck {
     private static void checkCustomPrayerContrast(MainActivity a) {
         String palette = """
                 {"version":1,"surface":"classic","colors":{
-                  "lapis-950":"#767676","lapis-900":"#767676","lapis-800":"#767676","lapis-700":"#767676",
+                  "lapis-950":"#767676","lapis-900":"%s","lapis-800":"%s","lapis-700":"#767676",
                   "plaster-100":"#FFFFFF","mist-400":"#000000","gold-400":"#FFFFFF","gold-200":"#767676"
                 }}
                 """;
-        check(a.phoneUi.save(Map.of(PhoneTheme.STORAGE, palette, "appearance.background", "golden_coast"), false),
+        check(a.phoneUi.save(Map.of(PhoneTheme.STORAGE, String.format(Locale.ROOT, palette, "#767676", "#767676"), "appearance.background", "golden_coast",
+                "appearance.lighting", "100"), false),
                 "Could not save the near-threshold Custom palette");
         View preview = a.body.findViewWithTag("phone.appearance.preview");
         GradientDrawable shade = (GradientDrawable) preview.getBackground();
@@ -587,6 +746,9 @@ final class PhoneUiCheck {
         check(((ColorDrawable) setup.getDrawable(1)).getColor() == a.ground,
                 "Set up again needs the same readable Custom artwork shade");
         a.tab("prayers");
+        LayerDrawable home = (LayerDrawable) ((View) a.scroll.getParent()).getBackground();
+        check(((ColorDrawable) home.getDrawable(1)).getColor() == a.ground,
+                "Ambient lighting must preserve the near-threshold Custom background contrast");
         try {
             PhoneSchedule.Day day = a.phoneUi.settings.day(System.currentTimeMillis(), 0);
             a.body.removeAllViews();
@@ -604,6 +766,65 @@ final class PhoneUiCheck {
                 && ThemeContrast.INSTANCE.ratio(background, name.getCurrentTextColor()) >= 4.5
                 && ThemeContrast.INSTANCE.ratio(background, time.getCurrentTextColor()) >= 4.5,
                 "The selected prayer name and time need a readable opaque background");
+        check(a.phoneUi.save(Map.of(PhoneTheme.STORAGE, String.format(Locale.ROOT, palette, "#EC0000", "#008900"),
+                "appearance.mihrab-opacity", "50"), false), "Could not save the two-colour mihrab");
+        View content = (View) a.body.findViewWithTag("phone.next.label").getParent();
+        check(content.getBackground() instanceof ColorDrawable && ((ColorDrawable) content.getBackground()).getColor() == a.surface
+                && ((View) content.getParent()).getBackground().getAlpha() == 127,
+                "The translucent mihrab must retain its saved opacity and keep its countdown text readable");
+        check(a.phoneUi.save(Map.of("appearance.cycle", "15"), false), "Could not enable rotation from Custom");
+        try {
+            PhoneStore saved = a.phoneUi.settings;
+            PhoneStore rotated = a.phoneUi.home.displayedAppearance(saved, System.currentTimeMillis() + 16 * 60_000L);
+            a.render();
+            Button homeTab = a.contentRoot.findViewWithTag("nav.prayers");
+            GradientDrawable selected = (GradientDrawable) ((RippleDrawable) homeTab.getBackground()).getDrawable(0);
+            int raised = Color.parseColor(rotated.colors().getString("lapis-700"));
+            int accent = Color.parseColor(rotated.colors().getString("gold-400"));
+            check(homeTab.isSelected() && !rotated.customTheme() && raised != Color.parseColor(saved.colors().getString("lapis-700"))
+                    && selected.getColor().getDefaultColor() == raised && homeTab.getCurrentTextColor() == accent
+                    && ThemeContrast.INSTANCE.ratio(raised, accent) >= 4.5,
+                    "Selected Home navigation must use the rotated palette for its fill and text");
+        } catch (Exception unavailable) {
+            throw new AssertionError("Could not render rotated Home navigation", unavailable);
+        }
+    }
+
+    private static int backgroundPixels(LinearLayout tile) {
+        android.graphics.drawable.Drawable swatch = tile.getChildAt(0).getBackground();
+        android.graphics.Rect previous = new android.graphics.Rect(swatch.getBounds());
+        Bitmap bitmap = Bitmap.createBitmap(240, 135, Bitmap.Config.ARGB_8888);
+        swatch.setBounds(0, 0, 240, 135);
+        swatch.draw(new android.graphics.Canvas(bitmap));
+        swatch.setBounds(previous);
+        int[] pixels = new int[240 * 135];
+        bitmap.getPixels(pixels, 0, 240, 0, 0, 240, 135);
+        bitmap.recycle();
+        return Arrays.hashCode(pixels);
+    }
+
+    private static void backgroundChoices(MainActivity a) {
+        JSONObject art = a.phoneUi.data.source.optJSONObject("backgroundArt");
+        JSONObject labels = art.optJSONObject("labels");
+        String original = a.phoneUi.settings.value("appearance.background");
+        Set<Integer> images = new HashSet<>();
+        for (Iterator<String> ids = labels.keys(); ids.hasNext();) {
+            String id = ids.next();
+            LinearLayout tile = a.body.findViewWithTag("phone.appearance.background.option." + id);
+            check(tile != null, "Missing background tile " + id);
+            if (!id.equals("plain"))
+                check(tile.getContentDescription().equals(labels.optJSONObject(id).optString(a.ar ? "ar" : "en")),
+                        "Missing localized background " + id);
+            if (art.optJSONObject("recipes").optJSONObject("mihrab").has(id) && !id.equals("daylight")) {
+                check(images.add(backgroundPixels(tile)), "Duplicate rendered background " + id);
+            }
+        }
+        a.body.findViewWithTag("phone.appearance.background.option.daylight").performClick();
+        check(a.phoneUi.settings.value("appearance.background").equals(original), "Preview saved before Apply");
+        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        check(a.phoneUi.settings.value("appearance.background").equals("daylight"), "Daylight did not persist");
+        a.body.findViewWithTag("phone.appearance.background.option." + original).performClick();
+        a.body.findViewWithTag("phone.appearance.apply").performClick();
     }
 
     private static void dayOverrides(MainActivity a) {
@@ -729,6 +950,51 @@ final class PhoneUiCheck {
     }
 
     static void on(Instrumentation test,Runnable action){Throwable[] failure={null};test.runOnMainSync(()->{try{action.run();}catch(Throwable error){failure[0]=error;}});if(failure[0]!=null)throw new AssertionError(failure[0]);test.waitForIdleSync();}
+
+    private static void boundAlertPresentation(Instrumentation test, MainActivity a) throws Exception {
+        PhoneStore original = PhoneStore.read(a);
+        on(test, () -> {
+            a.tab("phone-settings");
+            a.phoneUi.open("audio");
+            Switch adhan = a.body.findViewWithTag("phone.reminders.adhan.edit");
+            Switch spoken = a.body.findViewWithTag("phone.reminders.spoken.edit");
+            check(adhan.isChecked() && !spoken.isChecked()
+                    && spoken.getText().toString().equals(a.ar ? "تذكير صوتي" : "Spoken reminder"),
+                    "New alert presentation did not preserve shipped defaults");
+            a.body.findViewWithTag("phone.reminders.before.edit").performClick();
+            ListView choices = a.phoneUi.choiceDialog.getWindow().getDecorView().findViewWithTag("phone.choice.list");
+            check(choices.getCount() == 6, "Default lead did not use shared choices");
+            choices.performItemClick(null, 2, 2);
+            check(a.phoneUi.settings.number("reminders.before") == 15
+                    && a.phoneUi.settings.before[0] == (original.value("call.fajr.before-explicit").equals("true")
+                        ? original.before[0] : 15), "Default edit replaced a per-prayer choice");
+            a.body.findViewWithTag("phone.reminders.adhan.edit").performClick();
+            a.body.findViewWithTag("phone.reminders.spoken.edit").performClick();
+            a.body.findViewWithTag("phone.reminders.announce.edit").performClick();
+            check(a.phoneUi.settings.enabled == original.enabled
+                    && a.phoneUi.settings.value("reminders.adhan").equals("false")
+                    && a.phoneUi.settings.value("reminders.spoken").equals("true")
+                    && a.phoneUi.settings.value("reminders.announce").equals("true"),
+                    "Presentation switches overwrote the schedule or each other");
+            a.body.findViewWithTag("phone.reminders.per-prayer").performClick();
+            for (String prayer : new String[] {"fajr", "dhuhr", "asr", "maghrib", "isha"}) {
+                Switch item = a.body.findViewWithTag("phone.prayer.adhan-" + prayer + ".edit");
+                check(item.isChecked() && item.isEnabled(), "Missing independent Adhan switch for " + prayer);
+            }
+            check(a.body.findViewWithTag("phone.prayer.adhan-sunrise.edit") == null, "Sunrise offered an Adhan switch");
+            a.body.findViewWithTag("phone.prayer.adhan-fajr.edit").performClick();
+            check(a.phoneUi.settings.value("prayer.adhan-fajr").equals("false")
+                    && a.phoneUi.settings.value("prayer.adhan-dhuhr").equals("true")
+                    && a.phoneUi.settings.value("call.fajr.mode").equals(original.value("call.fajr.mode"))
+                    && a.phoneUi.settings.value("call.fajr.weekdays").equals(original.value("call.fajr.weekdays")),
+                    "Per-prayer Adhan switch modified another schedule");
+            check(a.phoneUi.save(Map.of("reminders.before", original.value("reminders.before"),
+                    "reminders.adhan", original.value("reminders.adhan"), "reminders.spoken", original.value("reminders.spoken"),
+                    "reminders.announce", original.value("reminders.announce"), "prayer.adhan-fajr",
+                    original.value("prayer.adhan-fajr")), false), "Could not restore alert presentation fixture");
+            a.tab("prayers");
+        });
+    }
     static void check(boolean condition,String message){if(!condition)throw new AssertionError(message);}
     static void capture(Instrumentation test,android.content.Context a,String name,boolean enabled)throws Exception {
         if(!enabled)return;

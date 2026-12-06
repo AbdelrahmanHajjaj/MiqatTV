@@ -49,9 +49,9 @@ final class PhoneRemotePlayback {
     }
 
     static func artwork(_ preferences: PhonePreferences) -> MPMediaItemArtwork? {
-        guard preferences.showArtwork, let url = Bundle.main.url(forResource: preferences.background,
-            withExtension: preferences.background == "miqat_signature" ? "png" : "jpg"),
-              let image = UIImage(contentsOfFile: url.path) else { return nil }
+        let scene = PhoneAppearance.catalog.resolved(preferences.background, preferences: preferences)
+        guard preferences.showArtwork, let image = PhoneBackgroundImage.artwork(scene, preferences: preferences,
+            portrait: true, maxPixelSize: 1600) else { return nil }
         return MPMediaItemArtwork(boundsSize: image.size) { _ in image }
     }
 }
