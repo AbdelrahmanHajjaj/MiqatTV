@@ -73,6 +73,7 @@ struct PhoneTestControls<Actions: View>: View {
     var body: some View {
         if audio.isTest {
             Text(preferences.text("phone_test_running")).accessibilityIdentifier("phone.test.playing")
+                .accessibilityValue(audio.prayer.map { preferences.prayerNames()[$0] } ?? "")
             PhoneUi.bindTestsCancel().button(preferences, title: preferences.text("phone_stop"), action: cancel)
         } else if notifications.schedulingTest {
             ProgressView()

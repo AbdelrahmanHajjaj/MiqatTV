@@ -447,16 +447,31 @@ final class FirstUseTests: XCTestCase {
             let started = ProcessInfo.processInfo.systemUptime
             background.tap()
             XCTAssertTrue(countdown.waitForExistence(timeout: 8))
-            XCTAssertTrue(background.waitForExistence(timeout: 45))
+            let playing = app.staticTexts["phone.test.playing"]
+            XCTAssertTrue(playing.waitForExistence(timeout: 45))
+            XCTAssertEqual(playing.value as? String, "Fajr")
             XCTAssertGreaterThanOrEqual(ProcessInfo.processInfo.systemUptime - started, 29,
-                                       "The first test expired early")
+                                       "The scheduled Adhan played early")
+            XCTAssertTrue(background.waitForExistence(timeout: 12))
             XCTAssertTrue(app.buttons["tests.adhan-short"].exists)
             XCTAssertFalse(countdown.exists)
             reveal(background, in: app)
             tap(background)
             XCTAssertTrue(countdown.waitForExistence(timeout: 8))
+            app.terminate()
+            app.launch()
+            tap(app.tabBars.buttons["Settings"])
+            let alerts = app.buttons["Prayer alerts"]
+            reveal(alerts, in: app)
+            tap(alerts)
+            reveal(entry, in: app)
+            tap(entry)
+            XCTAssertTrue(countdown.waitForExistence(timeout: 8))
             tap(cancel)
             XCTAssertFalse(countdown.exists)
+            let canceledPlayback = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: playing)
+            canceledPlayback.isInverted = true
+            XCTAssertEqual(XCTWaiter.wait(for: [canceledPlayback], timeout: 31), .completed)
         } else {
             let status = app.staticTexts["phone.test.playing"]
             let short = app.buttons["tests.adhan-short"]

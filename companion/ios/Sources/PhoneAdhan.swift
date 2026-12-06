@@ -46,7 +46,7 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
             if maxSeconds > 0 { cutoff = min(cutoff, Double(maxSeconds)) }
             if test && Self.mutedTestFixtureEnabled {
                 next.volume = 0
-                if prayer != nil { cutoff = min(cutoff, 2) }
+                if prayer != nil { cutoff = min(cutoff, 6) }
             }
             player = next
             guard next.play() else { stop(); return false }
