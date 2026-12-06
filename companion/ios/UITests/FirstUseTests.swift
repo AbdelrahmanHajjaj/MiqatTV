@@ -276,6 +276,7 @@ final class FirstUseTests: XCTestCase {
         reveal(applyTheme, in: app)
         tap(applyTheme)
         XCTAssertFalse(applyTheme.isEnabled, "Apply saves the preview")
+        checkCustomTheme(in: app, arabic: false)
         tap(appearance.buttons.firstMatch)
         checkSystemClock(in: app)
         tap(fasting)
@@ -346,6 +347,71 @@ final class FirstUseTests: XCTestCase {
         demo.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertEqual(demo.value as? String, "0")
         XCTAssertFalse(android.exists)
+    }
+
+    @MainActor
+    func testCustomThemeInArabic() {
+        let app = launch(language: "ar", region: "EG")
+        tap(app.buttons["ابدأ الآن"])
+        tap(app.buttons["الإعداد لاحقاً"])
+        finishSetup(in: app, arabic: true)
+        tap(app.tabBars.buttons["الإعدادات"])
+        tap(app.buttons["المظهر والعرض"])
+        checkCustomTheme(in: app, arabic: true)
+    }
+
+    @MainActor
+    private func checkCustomTheme(in app: XCUIApplication, arabic: Bool) {
+        let title = arabic ? "المظهر والعرض" : "Appearance & display"
+        let screen = app.navigationBars[title]
+        let customize = app.buttons[arabic ? "تخصيص" : "Customize"]
+        let apply = app.buttons["appearance.apply"]
+        let edit = app.buttons["appearance.theme.edit"]
+        let importFile = app.buttons["appearance.theme.import"]
+        let custom = app.buttons["appearance.theme.custom"]
+        let rail = app.descendants(matching: .any)["appearance.theme"].firstMatch
+        let done = app.buttons["appearance.theme.done"]
+        let accent = app.textFields["theme.colour.gold-400"]
+
+        func openFirstPalette() {
+            reveal(customize, in: app)
+            tap(customize)
+            reveal(rail, in: app)
+            for _ in 0..<20 {
+                if custom.isHittable { break }
+                if arabic { rail.swipeRight() } else { rail.swipeLeft() }
+            }
+            XCTAssertTrue(importFile.exists)
+            XCTAssertEqual(custom.label, arabic ? "مخصصة" : "Custom")
+            tap(custom)
+            reveal(accent, in: app)
+            accent.tap()
+            accent.typeKey("a", modifierFlags: .command)
+            accent.typeText("#111111")
+            XCTAssertFalse(done.isEnabled)
+            accent.typeKey("a", modifierFlags: .command)
+            accent.typeText("#8EDBD2")
+            tap(done)
+        }
+
+        openFirstPalette()
+        reveal(apply, in: app)
+        XCTAssertTrue(apply.isEnabled)
+        tap(screen.buttons.firstMatch)
+        tap(app.buttons[title])
+        openFirstPalette()
+        reveal(apply, in: app)
+        tap(apply)
+        XCTAssertFalse(apply.isEnabled)
+        tap(screen.buttons.firstMatch)
+        tap(app.buttons[title])
+        reveal(customize, in: app)
+        tap(customize)
+        reveal(edit, in: app)
+        tap(edit)
+        reveal(accent, in: app)
+        XCTAssertEqual(accent.value as? String, "#8EDBD2")
+        tap(app.buttons[arabic ? "إلغاء" : "Cancel"])
     }
 
     @MainActor

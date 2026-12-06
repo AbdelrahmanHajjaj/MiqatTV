@@ -33,6 +33,13 @@ struct WidgetSnapshot: Codable {
         let name: String
     }
 
+    struct Contrast: Codable {
+        let shade: Int
+        let minimumOpacity: Int
+        let minimumHighlightOpacity: Int
+        static let opaque = Self(shade: 255, minimumOpacity: 255, minimumHighlightOpacity: 256)
+    }
+
     let days: [Day]
     let names: [String]
     let arabic: Bool
@@ -43,6 +50,9 @@ struct WidgetSnapshot: Codable {
     var palettes: [Palette]?
     var scenes: [Scene]?
     var phoneScene: String?
+    var phoneTheme: String?
+    var plainContrast: Contrast?
+    var sceneContrast: Contrast?
     var locationConfirmed: Bool?
     var locationMessage: String?
     var unavailableMessage: String?
@@ -103,6 +113,22 @@ struct WidgetSnapshot: Codable {
         let id = choice == "app" ? phoneScene : choice
         guard let id, id != "plain", scenes?.contains(where: { $0.id == id }) == true else { return nil }
         return id
+    }
+
+    func contrast(for palette: String?, artwork: Bool) -> Contrast? {
+        if let palette, palettes?.contains(where: { $0.id == palette }) == true { return nil }
+        if let phoneTheme {
+            guard phoneTheme == "custom" else { return nil }
+        } else {
+            guard let palettes else { return nil }
+            let base = palettes.first(where: { $0.id == "mihrab" })?.colors ?? [:]
+            if palettes.contains(where: {
+                $0.colors == colors || base.merging($0.colors) { _, selected in selected } == colors
+            }) {
+                return nil
+            }
+        }
+        return (artwork ? sceneContrast : plainContrast) ?? .opaque
     }
 
     static func opacity(percent: Int) -> Double {

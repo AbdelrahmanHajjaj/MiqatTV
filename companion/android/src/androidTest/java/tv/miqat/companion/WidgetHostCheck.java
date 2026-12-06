@@ -457,6 +457,7 @@ final class WidgetHostCheck {
                 (long) today.times[2] + 1000, (long) today.times[5] + 1000,
                 settings.day(System.currentTimeMillis(), 1).start + 60000};
         int[] expected = {0, 2, 3, 0, 0};
+        customWidgetContrast(a, settings, stamps[0]);
         WidgetOptions options = new WidgetOptions();
         options.layout = "strip";
         for (String scene : new String[]{"plain", "miqat_signature"}) {
@@ -491,6 +492,67 @@ final class WidgetHostCheck {
                 }
             }
         }
+    }
+
+    private static void customWidgetContrast(MainActivity a, PhoneStore settings, long now) throws Exception {
+        org.json.JSONObject colors = new org.json.JSONObject();
+        for (String role : new String[] {"lapis-950", "lapis-900", "lapis-800", "lapis-700"})
+            colors.put(role, "#767676");
+        colors.put("plaster-100", "#FFFFFF").put("mist-400", "#000000").put("gold-400", "#FFFFFF");
+        String palette = new org.json.JSONObject().put("version", 1).put("colors", colors).toString();
+        java.util.Map<String, String> changes = new java.util.HashMap<>();
+        changes.put("appearance.theme", "custom");
+        changes.put(PhoneTheme.STORAGE, palette);
+        settings.changed(changes).save(a);
+        try {
+            WidgetOptions options = new WidgetOptions();
+            for (String scene : new String[] {"plain", "miqat_signature"}) {
+                options.scene = scene;
+                for (int opacity : new int[] {0, 42, 100}) {
+                    options.opacity = opacity;
+                    float scale = Math.max(1f, a.getResources().getConfiguration().fontScale);
+                    View root = WidgetRenderer.create(a, options, Math.round(500 * scale), Math.round(140 * scale), now)
+                            .apply(a, new FrameLayout(a));
+                    ImageView backdrop = root.findViewById(R.id.widget_backdrop);
+                    android.graphics.Bitmap background = ((android.graphics.drawable.BitmapDrawable) backdrop.getDrawable()).getBitmap();
+                    PhoneUiCheck.check(backdrop.getImageAlpha() == 255 && background.getPixel(
+                            background.getWidth() / 2, background.getHeight() / 2) == 0xff767676,
+                            "Custom artwork and wallpaper must preserve black and white text");
+                    View selected = ((LinearLayout) root.findViewById(R.id.widget_strip)).getChildAt(0);
+                    ImageView highlight = selected.findViewById(R.id.widget_prayer_highlight);
+                    android.graphics.Bitmap pixels = android.graphics.Bitmap.createBitmap(80, 80, android.graphics.Bitmap.Config.ARGB_8888);
+                    try {
+                        highlight.layout(0, 0, 80, 80);
+                        highlight.draw(new android.graphics.Canvas(pixels));
+                        PhoneUiCheck.check(highlight.getVisibility() == View.VISIBLE && pixels.getPixel(40, 40) == 0
+                                        && android.graphics.Color.alpha(pixels.getPixel(a.views.dp(1), 40)) > 200,
+                                "Selected Custom prayer needs a visible outline and a readable fill");
+                    } finally { pixels.recycle(); }
+                    PhoneUiCheck.check(options.opacity == opacity, "Contrast changed the saved widget opacity");
+                }
+            }
+            options.scene = "plain";
+            float scale = Math.max(1f, a.getResources().getConfiguration().fontScale);
+            int width = Math.round(240 * scale), height = Math.round(80 + 220 * scale);
+            View day = WidgetRenderer.create(a, options, width, height, now).apply(a, new FrameLayout(a));
+            ImageView highlight = day.findViewById(R.id.widget_next_highlight);
+            PhoneUiCheck.check(highlight.getVisibility() == View.VISIBLE && highlightCenterAlpha(highlight) == 0,
+                    "Narrow day widget must outline the next prayer in the Custom palette");
+            options.theme = "mihrab";
+            WidgetRenderer.create(a, options, width, height, now).reapply(a, day);
+            PhoneUiCheck.check(highlight == day.findViewById(R.id.widget_next_highlight)
+                            && highlight.getVisibility() == View.VISIBLE && highlightCenterAlpha(highlight) > 0,
+                    "Reapplying a built-in palette must restore the existing next-prayer highlight fill");
+        } finally { settings.save(a); }
+    }
+
+    private static int highlightCenterAlpha(ImageView highlight) {
+        android.graphics.Bitmap pixels = android.graphics.Bitmap.createBitmap(80, 80, android.graphics.Bitmap.Config.ARGB_8888);
+        try {
+            highlight.layout(0, 0, 80, 80);
+            highlight.draw(new android.graphics.Canvas(pixels));
+            return android.graphics.Color.alpha(pixels.getPixel(40, 40));
+        } finally { pixels.recycle(); }
     }
 
     private static android.graphics.Bitmap stripDatesAndHeight(MainActivity a, boolean capture) throws Exception {

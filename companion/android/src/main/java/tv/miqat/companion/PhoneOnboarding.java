@@ -32,17 +32,20 @@ final class PhoneOnboarding {
     }
 
     void background(LinearLayout shell) {
-        if (style()) a.phoneUi.appearance.background(shell, a.phoneUi.settings);
+        PhoneStore settings = a.phoneUi.settings;
+        if (style()) a.phoneUi.appearance.background(shell, settings);
         else {
             try {
+                int shade = settings != null && settings.customTheme()
+                        ? PhoneTheme.artworkShade(settings.colors(), a.ground, 0x55)
+                        : (a.ground & 0xffffff) | 0x55000000;
                 shell.setBackground(
                         new android.graphics.drawable.LayerDrawable(
                                 new android.graphics.drawable.Drawable[] {
                                     new PhoneBackdrop(PhoneBackdrop.read(a, "miqat_signature")),
-                                    new android.graphics.drawable.ColorDrawable(
-                                            (a.ground & 0xffffff) | 0x55000000)
+                                    new android.graphics.drawable.ColorDrawable(shade)
                                 }));
-            } catch (java.io.IOException unavailable) {
+            } catch (java.io.IOException | org.json.JSONException unavailable) {
                 android.util.Log.w("MiqatSetup", "Background unavailable", unavailable);
             }
         }

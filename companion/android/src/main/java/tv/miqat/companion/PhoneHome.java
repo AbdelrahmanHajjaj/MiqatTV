@@ -154,7 +154,7 @@ final class PhoneHome {
         entry.setTag("phone.hijri.event");
         entry.setBackground(new RippleDrawable(
                 ColorStateList.valueOf((a.accent & 0xffffff) | 0x22000000),
-                a.views.background((a.accent & 0xffffff) | 0x10000000, 10), null));
+                a.views.background(ui.settings.customTheme() ? a.ground : (a.accent & 0xffffff) | 0x10000000, 10), null));
         entry.setTextSize(12);
         entry.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         entry.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
@@ -264,7 +264,7 @@ final class PhoneHome {
             row.setSelected(!tomorrowNext && i == next);
             GradientDrawable shape = a.views.background(android.graphics.Color.TRANSPARENT, 18);
             if (row.isSelected()) {
-                shape.setColor((a.accent & 0xffffff) | 0x16000000);
+                shape.setColor(ui.settings.customTheme() ? a.ground : (a.accent & 0xffffff) | 0x16000000);
                 shape.setStroke(a.views.dp(2), a.accent);
             }
             row.setBackground(

@@ -116,6 +116,7 @@ struct PhonePreferences: Codable, Equatable {
     var digits = PhoneData.defaults[SharedPhoneUiDefinition.displayDigits.storageId] ?? "auto"
     var clock = PhoneData.defaults[SharedPhoneUiDefinition.displayClock.storageId] ?? "12"
     var theme = PhoneData.defaults[SharedPhoneUiDefinition.appearanceTheme.storageId] ?? "mihrab"
+    var customTheme: PhoneCustomTheme?
     var background = PhoneData.defaults[SharedPhoneUiDefinition.appearanceBackground.storageId] ?? "miqat_signature"
     var appearancePreset: String?
     var displaySize = 100
@@ -162,6 +163,19 @@ struct PhonePreferences: Codable, Equatable {
     func prayerNames() -> [String] { PhoneData.list("prayerNames", arabic: arabic) }
     func displayDigits(_ value: String) -> String {
         DisplayText.shared.digits(value: value, eastern: digits == "eastern" || (digits == "auto" && arabic))
+    }
+
+    func restoringAppearance() -> Self {
+        var next = self
+        if let draft = customTheme?.draft {
+            next.customTheme = PhoneAppearance.acceptTheme(draft)
+        } else {
+            next.customTheme = nil
+        }
+        if next.theme == "custom" ? next.customTheme == nil : PhoneAppearance.catalog.themes[next.theme] == nil {
+            next.theme = PhoneData.defaults[SharedPhoneUiDefinition.appearanceTheme.storageId] ?? "mihrab"
+        }
+        return next
     }
 
     func select(city: City) -> Self {
@@ -212,7 +226,7 @@ final class PhoneStore: ObservableObject {
             let data = try Data(contentsOf: Self.file)
             let saved = try? JSONDecoder().decode(PhonePreferences.self, from: data)
             loaded = true
-            if let saved, saved.valid { preferences = saved }
+            if let saved, saved.valid { preferences = saved.restoringAppearance() }
         } catch let error as CocoaError where [.fileReadNoSuchFile, .fileNoSuchFile].contains(error.code) {
             loaded = true
         } catch {

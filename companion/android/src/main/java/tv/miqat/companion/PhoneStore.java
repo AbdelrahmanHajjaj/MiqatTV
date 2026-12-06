@@ -23,11 +23,17 @@ final class PhoneStore {
     final int[] modes = new int[6], before = new int[6], after = new int[6], offsets = new int[6];
     final boolean enabled, locationReady;
     final int volume, duration;
+    private final JSONObject customColors, activeColors;
 
     private PhoneStore(PhoneData data, Map<String, String> values, String previousCity) throws Exception {
         data.validate(values);
         this.data = data;
         this.values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
+        String palette = value(PhoneTheme.STORAGE);
+        customColors = palette.isEmpty() ? null : PhoneTheme.colors(data, PhoneTheme.decode(palette));
+        if (value("appearance.theme").equals("custom") && customColors == null)
+            throw new IllegalArgumentException("Missing custom palette");
+        activeColors = colors(value("appearance.theme"));
         String location = value("prayer.location");
         if (location.equals("custom")) methodCity = previousCity;
         else if (location.equals("detected")) methodCity = data.defaults.get("prayer.location");
@@ -96,6 +102,10 @@ final class PhoneStore {
         while (keys.hasNext()) {
             String key = keys.next();
             Object value = fields.get(key);
+            if (key.equals(PhoneTheme.STORAGE) && !(value instanceof String)) {
+                android.util.Log.w("MiqatStyle", "Ignoring invalid phone palette setting type");
+                value = "";
+            }
             if (!(value instanceof String)) throw new IOException("Invalid phone setting type");
             values.put(key, (String) value);
         }
@@ -106,10 +116,22 @@ final class PhoneStore {
             merged.putAll(values);
             values = merged;
         }
+        values.putIfAbsent(PhoneTheme.STORAGE, "");
         for (Map.Entry<String, String> entry : values.entrySet())
             if (entry.getKey().endsWith(".voice") && entry.getValue().equals("alafasy"))
                 entry.setValue(
                         entry.getKey().equals("call.fajr.voice") ? "chebae_fajr" : "almalki");
+        String custom = values.get(PhoneTheme.STORAGE);
+        if (custom != null && !custom.isEmpty()) {
+            try {
+                PhoneTheme.colors(data, PhoneTheme.decode(custom));
+            } catch (IOException | JSONException | IllegalStateException | NumberFormatException invalid) {
+                android.util.Log.w("MiqatStyle", "Ignoring invalid saved phone palette: " + invalid.getClass().getSimpleName());
+                values.put(PhoneTheme.STORAGE, "");
+            }
+        }
+        if ("custom".equals(values.get("appearance.theme")) && "".equals(values.get(PhoneTheme.STORAGE)))
+            values.put("appearance.theme", data.defaults.get("appearance.theme"));
         return new PhoneStore(data, values, record.optString("methodCity", data.defaults.get("prayer.location")));
     }
 
@@ -133,6 +155,18 @@ final class PhoneStore {
         String value = values.get(id);
         if (value == null) throw new IllegalArgumentException("Unknown phone setting: " + id);
         return value;
+    }
+
+    JSONObject colors() {
+        return activeColors;
+    }
+
+    boolean customTheme() {
+        return value("appearance.theme").equals("custom");
+    }
+
+    JSONObject colors(String theme) throws JSONException {
+        return theme.equals("custom") && customColors != null ? customColors : data.colors(theme.equals("custom") ? "mihrab" : theme);
     }
 
     int number(String id) {

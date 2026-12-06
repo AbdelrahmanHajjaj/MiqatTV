@@ -161,17 +161,7 @@ struct TVThemeEditor: View {
             Form {
                 TVAppearancePreview(layout: layout, colors: draft.colors ?? [:],
                                     background: draft.background, lighting: draft.lighting)
-                ForEach(TVProfileCatalog.data.themeKeys, id: \.self) { key in
-                    HStack {
-                        Circle().fill(PhoneAppearance.color(draft.colors?[key]) ?? .clear)
-                            .frame(width: 18, height: 18).accessibilityHidden(true)
-                        TextField(preferences.text(key), text: Binding(
-                            get: { draft.colors?[key] ?? "" },
-                            set: { draft.colors?[key] = $0 }
-                        ))
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    }
-                }
+                ThemeColorFields(preferences: preferences, keys: TVProfileCatalog.data.themeKeys, colors: $draft.colors)
                 if changes == nil { Text(preferences.text("invalid")).foregroundStyle(.secondary) }
             }
             .navigationTitle(title)
@@ -186,6 +176,32 @@ struct TVThemeEditor: View {
                         dismiss()
                     }
                     .disabled(!editable || changes == nil)
+                }
+            }
+        }
+    }
+}
+
+struct ThemeColorFields: View {
+    let preferences: PhonePreferences
+    let keys: [String]
+    @Binding var colors: [String: String]?
+
+    var body: some View {
+        ForEach(keys, id: \.self) { key in
+            let title = preferences.text(key)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
+                HStack {
+                    Circle().fill(PhoneAppearance.color(colors?[key]) ?? .clear)
+                        .frame(width: 18, height: 18).accessibilityHidden(true)
+                    TextField(title, text: Binding(
+                        get: { colors?[key] ?? "" },
+                        set: { colors?[key] = $0 }
+                    ))
+                    .accessibilityIdentifier("theme.colour.\(key)")
+                    .environment(\.layoutDirection, .leftToRight)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
                 }
             }
         }

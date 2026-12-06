@@ -356,9 +356,10 @@ public final class PhoneRadio extends Service {
         try {
             PhoneStore settings = PhoneStore.read(this);
             String theme = settings.value("appearance.theme");
-            String selection = theme + "/" + settings.value("appearance.background");
+            String selection = theme + "/" + settings.value("appearance.background")
+                    + (theme.equals("custom") ? "/" + settings.value(PhoneTheme.STORAGE) : "");
             if (selection.equals(artworkSelection)) return false;
-            int color = Color.parseColor(settings.data.colors(theme).getString("lapis-900"));
+            int color = Color.parseColor(settings.colors().getString("lapis-900"));
             artwork = PhoneMediaArtwork.radioCover(this, settings);
             artworkColor = color;
             artworkSelection = selection;

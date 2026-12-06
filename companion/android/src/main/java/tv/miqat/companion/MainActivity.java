@@ -270,11 +270,7 @@ public final class MainActivity extends Activity {
     int color(String key) {
         JSONObject colors = catalog.data.optJSONObject("colors");
         if (phoneUi != null && phoneUi.settings != null)
-            colors =
-                    catalog.data
-                            .optJSONObject("themes")
-                            .optJSONObject(phoneUi.settings.value("appearance.theme"))
-                            .optJSONObject("colors");
+            colors = phoneUi.settings.colors();
         return Color.parseColor(colors.optString(key));
     }
 
@@ -764,6 +760,8 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request, result, data);
         if (request == 79 && phoneUi != null)
             phoneUi.sound.audioResult(result == RESULT_OK && data != null ? data.getData() : null);
+        if (request == PhoneAppearance.IMPORT_THEME && result == RESULT_OK && data != null && phoneUi != null)
+            phoneUi.appearance.importPalette(data.getData());
         if (request == 71 && result == RESULT_OK && data != null) {
             String qr = data.getStringExtra("qr");
             if (qr != null) pairingUi.beginPairing(qr);

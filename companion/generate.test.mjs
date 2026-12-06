@@ -22,6 +22,17 @@ test('phone controls retain independent defaults, real canonical locations/voice
   assert.ok(phone.contract.perPrayer.some(c=>c.suffix==='after'));
   assert.ok(phone.backgrounds.includes(phone.contract.controls.find(c=>c.id==='appearance.background').default));
 });
+test('both phone render contracts offer Custom only in the staged theme carousel', () => {
+  const {surface} = JSON.parse(readFileSync(new URL('../shared/design/mihrab/tokens.json', import.meta.url)));
+  for (const platform of ['android', 'ios']) {
+    const {contract, themeGlassOpacity} = generatePhone(platform);
+    const control = id => contract.controls.find(item => item.id === id);
+    assert.equal(control('appearance.theme').save, 'apply');
+    assert.ok(control('appearance.theme').choices.includes('custom'));
+    assert.ok(!control('appearance.preset').choices.includes('custom'));
+    assert.equal(themeGlassOpacity, surface.glass.opacity.$value);
+  }
+});
 test('native icons reuse canonical geometry, preserve filled dots and reject active SVG',()=>{
   const icons=JSON.parse(readFileSync(new URL('../shared/design/icons.json',import.meta.url)));
   for(const svg of Object.values(icons)){const vector=vectorIcon(svg);assert.match(vector,/viewportWidth="24"/);assert.match(vector,/android:pathData=/);}
@@ -162,7 +173,7 @@ test('new branding settings reach both profiles with canonical scenes and immedi
 
 test('phone alert metadata keeps independent enable, weekday overrides and relative audio bounds',()=>{
  const {contract,cities}=generatePhone();
- assert.equal(contract.version,13);
+ assert.equal(contract.version,14);
  const weekStart = contract.controls.find(control => control.id === 'prayer.week-start');
  assert.deepEqual(weekStart.choices, ['6', '7', '1', '2']);
  assert.equal(weekStart.default, '7');

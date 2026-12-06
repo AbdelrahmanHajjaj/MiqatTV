@@ -1,4 +1,8 @@
 {
+  "phone_theme_edit":{"en":"Edit custom colours","ar":"تعديل الألوان المخصصة"},
+  "phone_theme_import":{"en":"Import theme file","ar":"استيراد ملف سمة"},
+  "phone_theme_file_invalid":{"en":"Choose a valid Miqat theme file with readable colours.","ar":"اختر ملف سمة ميقات صالحًا بألوان واضحة للقراءة."},
+  "phone_theme_colors_invalid":{"en":"Use #RRGGBB colours with enough contrast to read the text.","ar":"استخدم ألوانًا بصيغة ‎#RRGGBB‎ وتباينًا كافيًا لقراءة النص."},
   "aboutAutoUpdates":{"en":"Check for updates automatically","ar":"التحقق تلقائيًا من التحديثات"},
   "phone_clock_hour":{"en":"Hour","ar":"الساعة"},
   "phone_clock_system":{"en":"System","ar":"النظام"},

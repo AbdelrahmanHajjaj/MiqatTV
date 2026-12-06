@@ -7,11 +7,35 @@ let oldFile = """
 var snapshot = try JSONDecoder().decode(WidgetSnapshot.self, from: Data(oldFile.utf8))
 precondition(snapshot.palettes == nil)
 precondition(snapshot.colors(for: "app") == snapshot.colors)
+precondition(snapshot.contrast(for: "app", artwork: true) == nil)
+precondition(snapshot.contrast(for: nil, artwork: false) == nil)
 snapshot.palettes = [.init(id: "sand", name: "Sand", colors: ["lapis-900": "#FFEEDD"])]
 let restored = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
 precondition(restored.colors(for: "sand") == ["lapis-900": "#FFEEDD", "gold-400": "#778899"])
 precondition(restored.colors(for: "app") == snapshot.colors)
 precondition(restored.colors(for: "retired") == snapshot.colors)
+precondition(restored.contrast(for: "app", artwork: true)?.shade == 255)
+precondition(restored.contrast(for: nil, artwork: false)?.minimumHighlightOpacity == 256)
+precondition(restored.contrast(for: "sand", artwork: true) == nil)
+snapshot.palettes?.append(.init(id: "mihrab", name: "Mihrab", colors: snapshot.colors))
+precondition(snapshot.contrast(for: nil, artwork: true) == nil)
+let auroraColors = ["lapis-900": "#333355", "gold-400": "#AABBEE"]
+var historicalPreset = WidgetSnapshot(days: snapshot.days, names: snapshot.names, arabic: snapshot.arabic,
+    eastern: snapshot.eastern, clock: snapshot.clock, timezone: snapshot.timezone, colors: auroraColors)
+historicalPreset.palettes = [
+    .init(id: "mihrab", name: "Mihrab", colors: ["lapis-900": "#112233", "gold-400": "#778899", "disabled-text": "#333333"]),
+    .init(id: "aurora", name: "Aurora", colors: auroraColors)
+]
+let restoredPreset = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(historicalPreset))
+precondition(restoredPreset.contrast(for: nil, artwork: true) == nil)
+precondition(restoredPreset.contrast(for: "app", artwork: false) == nil)
+snapshot.phoneTheme = "custom"
+snapshot.plainContrast = .init(shade: 255, minimumOpacity: 185, minimumHighlightOpacity: 204)
+snapshot.sceneContrast = .init(shade: 153, minimumOpacity: 241, minimumHighlightOpacity: 256)
+let custom = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
+precondition(custom.contrast(for: "app", artwork: true)?.minimumOpacity == 241)
+precondition(custom.contrast(for: nil, artwork: false)?.minimumHighlightOpacity == 204)
+precondition(custom.contrast(for: "sand", artwork: false) == nil)
 precondition(WidgetSnapshot.opacity(percent: -1) == 0)
 precondition(WidgetSnapshot.opacity(percent: 41) == 0.41)
 precondition(WidgetSnapshot.opacity(percent: 200) == 1)

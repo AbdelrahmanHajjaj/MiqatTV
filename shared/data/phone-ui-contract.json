@@ -1,9 +1,8 @@
 {
-  "version": 13,
+  "version": 14,
   "defaultCity": "cairo",
   "defaultFajrVoice": "chebae_fajr",
   "choiceGaps": [
-    {"id":"appearance.theme","values":["custom"],"state":"unimplemented","reason":"Phone appearance uses bundled themes and has no theme import."},
     {"id":"appearance.background","values":["theme","lattice","panorama","daylight","mountains","dunes","halo","night_sky","arches","eight_point_stars","mashrabiya","arabesque","star_tiles","rosettes","octagon_lattice","corner_medallions"],"state":"unimplemented","reason":"Phone backgrounds support solid fill and bundled artwork. TV procedural and pattern backgrounds have no phone renderer."}
   ],
   "iosGaps": [
