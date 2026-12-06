@@ -1,5 +1,4 @@
 import SwiftUI
-import ImageIO
 import MiqatKit
 import UIKit
 
@@ -12,17 +11,9 @@ struct PhoneAppearance: Decodable {
     }
 
     struct BackgroundArt: Decodable {
-        struct Layer: Decodable {
-            let mask: String
-            let role: String
-            let opacity: Double
-        }
-
         let scenes: [String]
         let defaultScene: String
         let labels: [String: [String: String]]
-        let daylight: [Double]
-        let recipes: [String: [String: [Layer]]]
     }
 
     let backgroundArt: BackgroundArt
@@ -36,11 +27,7 @@ struct PhoneAppearance: Decodable {
     }
 
     static func color(_ hex: String?) -> Color? {
-        guard let hex, hex.hasPrefix("#"), hex.count == 7,
-              let value = UInt32(hex.dropFirst(), radix: 16) else { return nil }
-        return Color(red: Double((value >> 16) & 255) / 255,
-                     green: Double((value >> 8) & 255) / 255,
-                     blue: Double(value & 255) / 255)
+        Color(phoneHex: hex)
     }
 
     static func themeNames(_ preferences: PhonePreferences) -> [String] {
@@ -98,56 +85,16 @@ struct PhoneBackdrop: View {
     }
 }
 
-enum PhoneBackgroundImage {
-    private static let images = NSCache<NSString, UIImage>()
-
+extension PhoneBackgroundImage {
     static func artwork(_ scene: String, theme: String, portrait: Bool, maxPixelSize: Int, date: Date = .now) -> UIImage? {
-        let catalog = PhoneAppearance.catalog
-        if let layers = catalog.backgroundArt.recipes[theme]?[scene], let palette = catalog.themes[theme]?.colors {
-            let time = Calendar.current.dateComponents([.hour, .minute], from: date)
-            let minute = scene == "daylight" ? (time.hour ?? 0) * 60 + (time.minute ?? 0) : 0
-            let width = min(maxPixelSize, 960)
-            let key = "\(scene):\(theme):\(width):\(minute)" as NSString
-            if let cached = images.object(forKey: key) { return cached }
-            let size = CGSize(width: CGFloat(width), height: CGFloat(width) * 9 / 16)
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 1
-            format.opaque = true
-            let image = UIGraphicsImageRenderer(size: size, format: format).image { renderer in
-                let rect = CGRect(origin: .zero, size: size)
-                func color(_ role: String) -> UIColor { UIColor(PhoneAppearance.color(palette[role]) ?? .black) }
-                color(scene == "lattice" ? "lapis-900" : "lapis-950").setFill()
-                renderer.fill(rect)
-                for layer in layers {
-                    let factor = scene == "daylight" && layer.mask == "glow" ? catalog.backgroundArt.daylight[minute] : 1
-                    thumbnail(layer.mask, ext: "png", directory: "masks", maxPixelSize: width)?
-                        .withTintColor(color(layer.role), renderingMode: .alwaysOriginal)
-                        .draw(in: rect, blendMode: .normal, alpha: CGFloat(layer.opacity * factor))
-                }
-            }
-            images.setObject(image, forKey: key, cost: width * Int(size.height) * 4)
+        if let palette = PhoneAppearance.catalog.themes[theme]?.colors,
+           let image = composite(scene, theme: theme, colors: palette, maxPixelSize: maxPixelSize,
+                                 minute: scene == "daylight" ? PhoneClock.localMinute(at: date) : 0) {
             return image
         }
-        guard catalog.backgroundArt.scenes.contains(scene) else { return nil }
+        guard PhoneAppearance.catalog.backgroundArt.scenes.contains(scene) else { return nil }
         let ext = scene == "miqat_signature" && portrait ? "png" : "jpg"
         return thumbnail(scene, ext: ext, maxPixelSize: maxPixelSize)
-    }
-
-    private static func thumbnail(_ scene: String, ext: String, directory: String? = nil, maxPixelSize: Int) -> UIImage? {
-        let key = "\(directory ?? "")/\(scene).\(ext):\(maxPixelSize)" as NSString
-        if let cached = Self.images.object(forKey: key) { return cached }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
-        ]
-        guard let url = Bundle.main.url(forResource: scene, withExtension: ext, subdirectory: directory),
-              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        let result = UIImage(cgImage: image)
-        Self.images.totalCostLimit = 32 * 1024 * 1024
-        Self.images.setObject(result, forKey: key, cost: image.bytesPerRow * image.height)
-        return result
     }
 }
 

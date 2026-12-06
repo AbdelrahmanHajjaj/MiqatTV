@@ -103,12 +103,13 @@ final class PrayerSchedule {
             WidgetSnapshot.Scene(id: id, name: PhoneAppearance.backgroundName(id, preferences: preferences))
         }
         let phoneScene = appearance.resolved(preferences.background, theme: preferences.theme)
-        let phoneArtwork = appearance.backgroundArt.recipes[preferences.theme]?[phoneScene] == nil ? nil :
-            PhoneBackgroundImage.artwork(phoneScene, theme: preferences.theme, portrait: false, maxPixelSize: 480)?.pngData()
+        let phoneArtwork = phoneScene == "daylight" ? nil : PhoneBackgroundImage.composite(phoneScene,
+            theme: preferences.theme, colors: colors, maxPixelSize: 480, minute: 0)?.pngData()
         let snapshot = WidgetSnapshot(days: days, names: preferences.prayerNames(), arabic: preferences.arabic,
             eastern: preferences.digits == "eastern" || (preferences.digits == "auto" && preferences.arabic),
             clock: preferences.clock, timezone: preferences.zone.identifier, colors: colors, palettes: palettes,
-            scenes: scenes, phoneScene: phoneScene, phoneArtwork: phoneArtwork, locationConfirmed: preferences.locationConfirmed,
+            scenes: scenes, phoneScene: phoneScene, phoneTheme: preferences.theme, phoneArtwork: phoneArtwork,
+            locationConfirmed: preferences.locationConfirmed,
             locationMessage: preferences.text("phone_location_needed"), unavailableMessage: preferences.text("phone_unavailable"),
             refreshMessage: preferences.text("widget_refresh_times"))
         do {

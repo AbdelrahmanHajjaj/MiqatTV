@@ -53,16 +53,8 @@ struct PrayerWidgetProvider: AppIntentTimelineProvider {
         let now = Date.now
         let snapshot = WidgetSnapshot.load()
         let horizon = now.addingTimeInterval(36 * 3600)
-        var updates = Set([now])
-        for day in snapshot?.days ?? [] {
-            for time in [day.start] + (day.times ?? []) where time > now && time <= horizon { updates.insert(time) }
-        }
-        if configuration.layout == .circle, snapshot?.locationConfirmed == true {
-            for halfHour in 1...72 {
-                let time = now.addingTimeInterval(Double(halfHour) * 1800)
-                if snapshot?.nextPrayer(at: time) != nil { updates.insert(time) }
-            }
-        }
+        let updates = snapshot?.updateDates(from: now, until: horizon, circle: configuration.layout == .circle,
+                                            scene: configuration.opacityPercent > 0 ? configuration.scene?.id : nil) ?? [now]
         let entries = updates.sorted().map { PrayerWidgetEntry(date: $0, snapshot: snapshot, options: configuration) }
         return Timeline(entries: entries, policy: .after(horizon))
     }
@@ -100,8 +92,8 @@ struct PrayerWidgetView: View {
         .environment(\.layoutDirection, entry.snapshot?.arabic == true ? .rightToLeft : .leftToRight)
         .environment(\.locale, entry.snapshot?.locale ?? .current)
         .containerBackground(for: .widget) {
-            PrayerWidgetBackdrop(sceneID: entry.snapshot?.sceneID(for: entry.options.scene?.id),
-                phoneArtwork: entry.options.scene?.id == "app" ? entry.snapshot?.phoneArtwork : nil,
+            PrayerWidgetBackdrop(artwork: entry.snapshot?.artwork(for: entry.options.scene?.id, at: entry.date),
+                phoneColors: entry.snapshot?.colors ?? [:],
                 ground: color("lapis-900", fallback: Color(red: 0.04, green: 0.18, blue: 0.20)),
                 opacity: WidgetSnapshot.opacity(percent: entry.options.opacityPercent))
         }
@@ -235,10 +227,7 @@ struct PrayerWidgetView: View {
     }
 
     private func color(_ key: String, fallback: Color) -> Color {
-        guard let hex = entry.snapshot?.colors(for: entry.options.palette?.id)[key],
-              let value = UInt32(hex.dropFirst(), radix: 16) else { return fallback }
-        return Color(red: Double((value >> 16) & 255) / 255, green: Double((value >> 8) & 255) / 255,
-                     blue: Double(value & 255) / 255)
+        Color(phoneHex: entry.snapshot?.colors(for: entry.options.palette?.id)[key]) ?? fallback
     }
 }
 

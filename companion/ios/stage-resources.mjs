@@ -11,6 +11,22 @@ const root = resolve(here, '../..');
 const destination = process.argv[2];
 if (!destination) throw new Error('Missing iOS resource destination');
 
+const { backgroundArt, voices, contract } = generatePhone('ios');
+const { daylight, recipes, ...art } = backgroundArt;
+const widgetOnly = process.argv[3] === '--widget';
+const stagedRecipes = widgetOnly ? Object.fromEntries(Object.entries(recipes)
+  .map(([theme, scenes]) => [theme, {daylight: scenes.daylight}])) : recipes;
+mkdirSync(destination, {recursive: true});
+writeFileSync(join(destination, 'phone-background-recipes.json'), JSON.stringify({daylight, recipes: stagedRecipes}));
+if (widgetOnly) {
+  mkdirSync(join(destination, 'masks'), {recursive: true});
+  const masks = new Set(Object.values(stagedRecipes).flatMap(scenes => scenes.daylight.map(layer => layer.mask)));
+  for (const mask of masks) {
+    copyFileSync(join(root, 'shared/design/phone/masks', mask + '.png'), join(destination, 'masks', mask + '.png'));
+  }
+  process.exit(0);
+}
+
 const generatedContract = readFileSync(join(here, 'Sources/SharedPhoneUiContract.swift'), 'utf8').replaceAll('\r\n', '\n');
 const definitions = JSON.parse(readFileSync(join(root, 'shared/data/ui-contract.json'), 'utf8'));
 const phoneProfile = JSON.parse(readFileSync(join(root, 'shared/data/phone-ui-contract.json'), 'utf8'));
@@ -33,11 +49,10 @@ for (const name of ['changelog', 'credits']) {
 copyFileSync(join(root, 'tools/setup-steps.txt'), join(destination, 'android-setup-steps.txt'));
 copyFileSync(join(root, 'tools/clean-catalog.tsv'), join(destination, 'android-clean-catalog.tsv'));
 const { themes, profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage } = generate();
-const { backgroundArt, voices, contract } = generatePhone('ios');
 writeFileSync(join(destination, 'phone-ui-contract.json'), JSON.stringify(contract));
 const options = id => contract.controls.find(control => control.id === id).choices;
 writeFileSync(join(destination, 'phone-appearance.json'), JSON.stringify({
-  themes, backgroundArt, themeOrder: options('appearance.preset'),
+  themes, backgroundArt: art, themeOrder: options('appearance.preset'),
 }));
 writeFileSync(join(destination, 'tv-profiles.json'), JSON.stringify({ profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage }));
 copyFileSync(join(root, 'companion/protocol/lan.json'), join(destination, 'lan.json'));

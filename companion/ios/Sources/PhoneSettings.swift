@@ -205,6 +205,7 @@ struct PhoneAppearanceEditor: View {
         let ground = PhoneAppearance.color("lapis-900", preferences: preferences)
         let current = selection
         let preview = appearance(current)
+        let previewGround = PhoneAppearance.color("lapis-900", preferences: preview)
         let ink = PhoneAppearance.color("plaster-100", preferences: preview)
         Form {
             NavigationLink {
@@ -216,7 +217,7 @@ struct PhoneAppearanceEditor: View {
                     .frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
                     .padding(.horizontal, 16)
                     .background {
-                        PhoneBackdrop(ground: PhoneAppearance.color("lapis-900", preferences: preview),
+                        PhoneBackdrop(ground: previewGround,
                                       scene: preview.background, theme: preview.theme, shade: 0.74, portrait: false)
                     }
                     .clipShape(.rect(cornerRadius: 16))
@@ -229,7 +230,7 @@ struct PhoneAppearanceEditor: View {
                     case .appearanceAdvanced:
                         PhoneUi.bindAppearanceAdvanced().disclosure(preferences, expanded: $advanced) {
                             ForEach(SharedPhoneCustomizeRow.allCases, id: \.self) { item in
-                                customizeRail(item, current: current, ground: ground)
+                                customizeRail(item, current: current, ground: previewGround)
                             }
                         }
                     case .appearanceApply:
