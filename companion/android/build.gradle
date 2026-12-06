@@ -5,6 +5,18 @@ def adhanSources = configurations.create('adhanSources') {
     transitive = false
 }
 def generatedAdhan = layout.buildDirectory.dir('generated/adhan')
+def phoneMedia = layout.buildDirectory.dir('generated/phone-media')
+def stagePhoneMedia = tasks.register('stagePhoneMedia', Sync) {
+    from('../../shared/media') {
+        exclude 'announce/**'
+        into 'assets'
+    }
+    from('../../shared/media/announce') {
+        include '*.mp3'
+        into 'res/raw'
+    }
+    into phoneMedia
+}
 def unpackAdhan = tasks.register('unpackAdhanSources', Sync) {
     from({ zipTree(adhanSources.singleFile) }) {
         include '**/*.java'
@@ -46,9 +58,10 @@ android {
         assets.srcDir file('../../shared/design/assets')
         assets.srcDir file('../../shared/design/phone')
         assets.srcDir file('../../shared/core/assets')
-        assets.srcDir file('../../shared/media')
+        assets.srcDir phoneMedia.map { it.dir('assets') }
         res.srcDir file('../../shared/design/resources')
         res.srcDir layout.buildDirectory.dir('generated/companion-res')
+        res.srcDir phoneMedia.map { it.dir('res') }
     }
 }
 dependencies {
@@ -83,7 +96,7 @@ def checkSharedUiRows = tasks.register('checkSharedUiRows', Exec) {
     inputs.files fileTree('src/main/java/tv/miqat/companion') { include '*.java' }
     commandLine 'node', file('../../companion/generate.mjs'), '--check-android-rows', 'phone'
 }
-tasks.named('preBuild') { dependsOn(checkSharedUiRows, generateCompanion, checkCompanionMedia) }
+tasks.named('preBuild') { dependsOn(checkSharedUiRows, generateCompanion, checkCompanionMedia, stagePhoneMedia) }
 tasks.withType(JavaCompile).configureEach {
     options.compilerArgs += ['-Xlint:all,-classfile', '-Werror']
 }

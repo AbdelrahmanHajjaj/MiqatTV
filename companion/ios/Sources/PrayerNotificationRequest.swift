@@ -8,10 +8,16 @@ struct PrayerNotificationRequest {
     let body: String
     let audible: Bool
     let adhanPrayer: Int?
+    var announcedClip: String? = nil
 
     static let shortSound = UNNotificationSound(named: UNNotificationSoundName(rawValue: "miqat_short_tone.wav"))
 
     var date: Date { Date(timeIntervalSince1970: time / 1000) }
+    private var soundFile: String? {
+        guard audible, let announcedClip,
+              Bundle.main.url(forResource: announcedClip, withExtension: "wav") != nil else { return nil }
+        return announcedClip + ".wav"
+    }
 
     static func localTiming(prayerTime: Double, eventTime: Double, calendar: Calendar) -> (weekday: Int, minute: Int) {
         let prayer = Date(timeIntervalSince1970: prayerTime / 1000)
@@ -25,6 +31,7 @@ struct PrayerNotificationRequest {
               !trigger.repeats, trigger.nextTriggerDate() == date else { return false }
         let content = pending.content
         return content.title == title && content.body == body && (content.sound != nil) == audible
+            && content.userInfo["soundFile"] as? String == soundFile
             && content.userInfo["adhanPrayer"] as? Int == adhanPrayer
             && content.userInfo["adhanTime"] as? Double == (adhanPrayer == nil ? nil : time)
     }
@@ -33,7 +40,12 @@ struct PrayerNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = audible ? Self.shortSound : nil
+        if let soundFile {
+            content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: soundFile))
+            content.userInfo["soundFile"] = soundFile
+        } else if audible {
+            content.sound = Self.shortSound
+        }
         if let adhanPrayer {
             content.userInfo["adhanPrayer"] = adhanPrayer
             content.userInfo["adhanTime"] = time
