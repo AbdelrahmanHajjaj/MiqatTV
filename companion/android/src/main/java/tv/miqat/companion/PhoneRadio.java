@@ -33,12 +33,14 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.util.UUID;
+import tv.miqat.companion.core.PhoneRadioResume;
 
 /** Owns one user-started live stream. Service, player and Adhan callbacks run on the main thread. */
 public final class PhoneRadio extends Service {
     private static final String TAG = "MiqatPhoneRadio";
     static final String CHANNEL = "phone-radio";
     static final String STATION_PREFERENCE = "phone-radio-station";
+    static final String RESUME_PREFERENCE = "radio.resume";
     private static final int NOTIFICATION = 42600;
     private static final String PLAY = "tv.miqat.companion.PLAY_RADIO",
             PAUSE = "tv.miqat.companion.PAUSE_RADIO", STOP = "tv.miqat.companion.STOP_RADIO";
@@ -76,7 +78,9 @@ public final class PhoneRadio extends Service {
     private final Runnable resetRetries = () -> retries = 0;
     private final Runnable updateNotice = this::postNotification;
     private State state = State.PAUSED;
+    private final PhoneRadioResume resume = new PhoneRadioResume();
     private JSONObject station;
+    private PhoneData catalog;
     private Uri session;
     private MediaSession media;
     private Bitmap artwork;
@@ -107,23 +111,60 @@ public final class PhoneRadio extends Service {
         return hasSession() && active.state.engaged;
     }
 
+    static boolean requested() {
+        return engaged() || hasSession() && active.resume.getPending();
+    }
+
+    static boolean resumeAfterAdhan(Context context) {
+        return PhoneStore.preferences(context).getBoolean(RESUME_PREFERENCE, PhoneRadioResume.defaultEnabled);
+    }
+
+    static void setResumeAfterAdhan(Context context, boolean enabled) {
+        PhoneStore.preferences(context).edit().putBoolean(RESUME_PREFERENCE, enabled).apply();
+        if (!enabled && hasSession() && active.resume.getPending()) active.cancelResume();
+    }
+
     static String status() {
         return hasSession() ? active.state.label : "";
     }
 
     static void pause() {
-        if (engaged()) active.suspend(State.PAUSED);
+        if (engaged() || hasSession() && active.resume.getPending()) {
+            active.resume.cancel();
+            active.suspend(State.PAUSED);
+        }
     }
 
-    static void pauseForAdhan() {
-        if (engaged()) active.suspend(State.ADHAN);
-        else if (hasSession()) active.publish();
-        else MainActivity.refreshRadio();
+    static void pauseForAdhan(boolean adhan) {
+        if (!hasSession()) {
+            MainActivity.refreshRadio();
+            return;
+        }
+        boolean wasEngaged = engaged();
+        active.resume.interrupt(wasEngaged, adhan, resumeAfterAdhan(active));
+        if (wasEngaged || active.state == State.ADHAN) active.suspend(State.ADHAN);
+        else active.publish();
     }
 
     static void adhanEnded() {
-        if (hasSession()) active.publish();
-        else MainActivity.refreshRadio();
+        if (!hasSession()) {
+            MainActivity.refreshRadio();
+            return;
+        }
+        if (PhonePlayback.playing()) return;
+        boolean sameStation = selected(active, active.catalog).equals(active.station.optString("id"));
+        if (active.resume.finish(resumeAfterAdhan(active), sameStation) && notifications(active)) {
+            active.play();
+        } else if (active.state == State.ADHAN) {
+            active.suspend(State.PAUSED);
+        } else {
+            active.publish();
+        }
+    }
+
+    private void cancelResume() {
+        resume.cancel();
+        suspend(State.ADHAN);
     }
 
     static void stop() {
@@ -186,17 +227,18 @@ public final class PhoneRadio extends Service {
 
     private void selectAndPlay(String id) {
         if (PhonePlayback.playing() || !notifications(this)) return;
-        JSONObject selected;
+        PhoneData data;
         try {
-            PhoneData data = PhoneData.get(this);
-            if (!selected(this, data).equals(id)) return;
-            selected = data.station(id);
+            data = PhoneData.get(this);
         } catch (Exception invalid) {
             android.util.Log.w("Miqat", "Radio catalog unavailable", invalid);
             return;
         }
+        if (!selected(this, data).equals(id)) return;
+        JSONObject selected = data.station(id);
         if (media == null || !selected.optString("id").equals(station.optString("id"))) {
             clearSession();
+            catalog = data;
             station = selected;
             session = Uri.fromParts("miqat-radio", UUID.randomUUID().toString(), null);
             media = new MediaSession(this, "Miqat radio");
@@ -313,7 +355,8 @@ public final class PhoneRadio extends Service {
         releaseStream();
         releaseFocus();
         state = reason;
-        if (foreground) {
+        // Keep the existing foreground service while waiting to regain audio focus in the background.
+        if (foreground && !resume.getPending()) {
             stopForeground(STOP_FOREGROUND_DETACH);
             foreground = false;
         }
@@ -444,8 +487,10 @@ public final class PhoneRadio extends Service {
         artworkColor = Notification.COLOR_DEFAULT;
         artworkSelection = "";
         station = null;
+        catalog = null;
         session = null;
         state = State.PAUSED;
+        resume.cancel();
         if (foreground) stopForeground(STOP_FOREGROUND_REMOVE);
         foreground = false;
         getSystemService(NotificationManager.class).cancel(NOTIFICATION);

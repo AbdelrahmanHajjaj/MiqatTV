@@ -45,6 +45,11 @@ class JavaChecks(unittest.TestCase):
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
              "prayer.adhan-fajr|prayer.adhan-fajr|adhan-prayers", '() -> open("adhan-prayers")', 'adhan-prayers")',
              '() -> open("unreachable-prayers")'),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneRadioUi.java",
+             "radio.playback|radio.playback|", 'playback = a.views.toggle(', ';', 'playback = new Switch(a);'),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneRadioUi.java",
+             "radio.resume|radio.resume|", 'a.views.toggle(body, a.t("phone_radio_resume_after_adhan"),',
+             '.setTag(resumeId);', ''),
         ]
         with tempfile.TemporaryDirectory() as temp:
             subprocess.run([shutil.which("javac"), "-d", temp, str(ROOT / "tools/AndroidUiRenderers.java")], check=True)

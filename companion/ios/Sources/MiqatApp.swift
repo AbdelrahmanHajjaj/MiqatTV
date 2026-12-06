@@ -58,7 +58,8 @@ struct MiqatApp: App {
             .onAppear {
                 if store.loadIfNeeded(), !store.preferences.setupStarted { setup = true }
                 delegate.presentAdhan = presentAdhan
-                adhan.onPlayback = { radio.pause(forAdhan: true) }
+                adhan.onPlayback = { radio.pauseForAdhan($0, preferences: store.preferences) }
+                adhan.onPlaybackEnded = { radio.adhanEnded(store.preferences) }
                 if scenePhase == .active { delegate.presentPendingAdhan() }
             }
             .fullScreenCover(isPresented: $showAdhan) { AdhanPlayback(preferences: store.preferences) }
@@ -88,16 +89,16 @@ struct MiqatApp: App {
             .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
                 .receive(on: RunLoop.main)) { event in
                 if (event.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue {
+                    radio.pause()
                     adhan.stop()
-                    if radio.wantsPlay { radio.pause() }
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
                 .receive(on: RunLoop.main)) { event in
                 if (event.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt)
                     == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
+                    radio.pause()
                     adhan.pauseForRouteChange()
-                    if radio.wantsPlay { radio.pause() }
                 }
             }
             .environmentObject(adhan)
@@ -191,11 +192,14 @@ final class PhoneApplicationDelegate: NSObject, UIApplicationDelegate, UNUserNot
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions {
-        guard let request = AdhanNotification(notification.request),
-              await center.notificationSettings().soundSetting == .enabled else {
+        guard let request = AdhanNotification(notification.request) else {
             return [.banner, .list, .sound]
         }
-        let played = await MainActor.run { self.presentAdhan?(request, false) ?? false }
+        let audible = await center.notificationSettings().soundSetting == .enabled
+        let played = await MainActor.run {
+            guard audible || (request.isTest && QuranRadio.fixtureEnabled) else { return false }
+            return self.presentAdhan?(request, false) ?? false
+        }
         return played ? [.banner, .list] : [.banner, .list, .sound]
     }
 
@@ -367,6 +371,7 @@ struct PrayerHome: View {
                 Button { showRadio = true } label: {
                     Image(systemName: "radio").accessibilityLabel(preferences.text("phone_radio"))
                 }
+                .accessibilityIdentifier("phone.radio.open")
             }
         }
         .sheet(isPresented: $showPlayback) { AdhanPlayback(preferences: preferences) }

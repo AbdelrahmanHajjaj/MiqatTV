@@ -5,11 +5,12 @@ struct AlertSettings: View {
     @Binding var preferences: PhonePreferences
     let schedule: PrayerSchedule
     @ObservedObject var notifications: PrayerNotifications
+    @State private var expiredTestDate: Date?
 
     var body: some View {
         Form {
             Section {
-                PhoneUi.bindRemindersEnabled().toggle($preferences)
+                PhoneUi.bindRemindersEnabled().toggle(preferences, value: $preferences.alertsEnabled)
                 if notifications.permissionMissing {
                     AlertPermissionRepair(preferences: preferences)
                 }
@@ -67,19 +68,19 @@ struct AlertSettings: View {
                 if notifications.schedulingTest {
                     ProgressView()
                     PhoneUi.bindTestsCancel().button(preferences, action: notifications.cancelTest)
-                } else if let date = notifications.testDate {
+                } else if let date = notifications.testDate, date != expiredTestDate, date > .now {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         let seconds = Int(ceil(date.timeIntervalSince(context.date)))
-                        if seconds > 0 {
-                            Text(preferences.text("phone_test_pending").replacingOccurrences(of: "%s",
-                                with: preferences.displayDigits(String(seconds))))
-                            PhoneUi.bindTestsCancel().button(preferences, action: notifications.cancelTest)
-                        } else {
-                            Text(preferences.text("phone_test_sent"))
-                            testButtons
-                        }
+                        let pending = preferences.text("phone_test_pending").replacingOccurrences(of: "%s",
+                            with: preferences.displayDigits(String(seconds)))
+                        Text(seconds > 0 ? pending : preferences.text("phone_test_sent"))
+                            .onChange(of: seconds <= 0, initial: true) { _, expired in
+                                if expired { expiredTestDate = date }
+                            }
                     }
+                    PhoneUi.bindTestsCancel().button(preferences, action: notifications.cancelTest)
                 } else {
+                    if notifications.testDate != nil { Text(preferences.text("phone_test_sent")) }
                     testButtons
                 }
                 if notifications.testFailed { Text(preferences.text("phone_test_failed")).foregroundStyle(.secondary) }

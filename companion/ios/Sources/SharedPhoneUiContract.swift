@@ -22,10 +22,10 @@ protocol SharedPhoneUiContract {
     static func bindRemindersPerPrayer() -> PhoneActionBinding
     static func bindTestsOpen() -> HiddenPhoneUiBinding<PhoneActionBinding>
     static func bindRadioStation() -> PhoneChoiceBinding
-    static func bindRadioPlayback() -> HiddenPhoneUiBinding<PhoneToggleBinding>
+    static func bindRadioPlayback() -> PhoneToggleBinding
     static func bindRadioPlay() -> PhoneActionBinding
     static func bindRadioStop() -> PhoneActionBinding
-    static func bindRadioResume() -> HiddenPhoneUiBinding<PhoneToggleBinding>
+    static func bindRadioResume() -> PhoneToggleBinding
     static func bindRadioScreenOff() -> HiddenPhoneUiBinding<PhoneChoiceBinding>
     static func bindDisplayLanguage() -> PhoneChoiceBinding
     static func bindDisplayDigits() -> PhoneChoiceBinding
@@ -128,14 +128,6 @@ extension SharedPhoneUiContract {
     static func bindTestsOpen() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "tests.open", state: "unimplemented",
                              reason: "The phone renders its real scheduled alert tests directly in Settings. It has no separate TV preview menu.")
-    }
-    static func bindRadioPlayback() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
-        HiddenPhoneUiBinding(id: "radio.playback", state: "unimplemented",
-                             reason: "Phone radio has separate Play, Pause and Stop session actions.")
-    }
-    static func bindRadioResume() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
-        HiddenPhoneUiBinding(id: "radio.resume", state: "unimplemented",
-                             reason: "Phone radio waits for Play after Adhan.")
     }
     static func bindRadioScreenOff() -> HiddenPhoneUiBinding<PhoneChoiceBinding> {
         HiddenPhoneUiBinding(id: "radio.screen-off", state: "os-unsupported",
@@ -382,8 +374,10 @@ enum SharedPhoneUiDefinition {
     static let remindersPerPrayer = PhoneUiDefinition(id: "reminders.per-prayer", label: "perPrayerAdhan")
     static let radioStation = PhoneUiDefinition(id: "radio.station", label: "stationRow",
         choices: ["cairo", "nablus", "shabab", "qatar", "qatar2", "jordan", "mishary_alafasi", "abdulbasit_abdulsamad", "mohammed_siddiq_alminshawi", "mahmoud_khalil_alhussary", "maher", "saad_alghamdi", "abdulrahman_alsudaes", "yasser_aldosari", "nasser_alqatami", "mohammad_rashad_alshareef"])
+    static let radioPlayback = PhoneUiDefinition(id: "radio.playback", label: "radio")
     static let radioPlay = PhoneUiDefinition(id: "radio.play", label: "radioPlay")
     static let radioStop = PhoneUiDefinition(id: "radio.stop", label: "radioStop")
+    static let radioResume = PhoneUiDefinition(id: "radio.resume", label: "afterAdhanRow")
     static let displayLanguage = PhoneUiDefinition(id: "display.language", label: "language",
         choices: ["system", "ar", "en"])
     static let displayDigits = PhoneUiDefinition(id: "display.digits", label: "digits",

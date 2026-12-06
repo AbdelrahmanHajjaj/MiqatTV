@@ -448,9 +448,10 @@ public final class PhonePlayback extends Service {
                         .setAudioAttributes(attributes)
                         .setAcceptsDelayedFocusGain(false)
                         .setOnAudioFocusChangeListener(change -> {
-                            if (token == generation
-                                    && preview && !paused
-                                    && change != AudioManager.AUDIOFOCUS_GAIN) stopSelf();
+                            if (active == this && token == generation && change < 0) {
+                                PhoneRadio.pause();
+                                if (preview && !paused) stopSelf();
+                            }
                         })
                         .build();
         player = new MediaPlayer();
@@ -463,7 +464,7 @@ public final class PhonePlayback extends Service {
                 player.setDataSource(
                         file.getFileDescriptor(), file.getStartOffset(), file.getLength());
             }
-        PhoneRadio.pauseForAdhan();
+        PhoneRadio.pauseForAdhan(!preview);
         // The previous player may pause when we request focus, so sample it first.
         mediaWasPlaying = media == null && MediaPause.isPlaying(audio);
         if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED)

@@ -132,17 +132,18 @@ final class PrayerNotifications: ObservableObject {
         guard allowed else { testFailed = true; return }
         let audible = await center.notificationSettings().soundSetting == .enabled
         guard !testCancelled, !Task.isCancelled else { return }
-        let when = Date.now.addingTimeInterval(30)
+        let delay: TimeInterval = QuranRadio.fixtureEnabled ? 8 : 30
+        let when = Date.now.addingTimeInterval(delay)
         let content = UNMutableNotificationContent()
         content.title = preferences.text(adhan ? "phone_test_adhan" : "phone_test_notification")
-        content.sound = PrayerNotificationRequest.shortSound
-        if adhan && audible {
+        if !QuranRadio.fixtureEnabled { content.sound = PrayerNotificationRequest.shortSound }
+        if adhan && (audible || QuranRadio.fixtureEnabled) {
             content.userInfo["adhanPrayer"] = 2
             content.userInfo["adhanTime"] = when.timeIntervalSince1970 * 1000
         }
         do {
             try await center.add(UNNotificationRequest(identifier: AdhanNotification.testID, content: content,
-                trigger: UNTimeIntervalNotificationTrigger(timeInterval: 30, repeats: false)))
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)))
             if testCancelled || Task.isCancelled { removeTestNotifications(); return }
             testDate = when
         } catch {

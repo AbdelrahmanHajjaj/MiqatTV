@@ -220,12 +220,15 @@ test('phone test actions are canonical',()=>{
  });
 
 test('phone radio uses the canonical station catalog and playback actions',()=>{
- const {contract,stations}=generatePhone();
  const source=JSON.parse(readFileSync(new URL('../shared/data/stations.json',import.meta.url),'utf8'));
- assert.deepEqual(stations,source);
- const actions=contract.actions.filter(a=>a.section==='radio');
- assert.deepEqual(actions.map(a=>a.id).sort(),['radio.pause','radio.play','radio.station','radio.stop']);
- assert.deepEqual(actions.find(a=>a.id==='radio.station').choices,source.map(s=>s.id));
+ for (const platform of ['android','ios']) {
+  const {contract,stations}=generatePhone(platform);
+  assert.deepEqual(stations,source);
+  const actions=contract.actions.filter(a=>a.section==='radio');
+  assert.deepEqual(actions.map(a=>a.id).sort(),['radio.pause','radio.play','radio.playback','radio.resume','radio.station','radio.stop']);
+  assert.deepEqual(actions.find(a=>a.id==='radio.station').choices,source.map(s=>s.id));
+  for (const id of ['radio.playback','radio.resume']) assert.equal(actions.find(a=>a.id===id).kind,'toggle');
+ }
 });
 
 test('phone variants keep real platform differences and the six existing offset keys',()=>{

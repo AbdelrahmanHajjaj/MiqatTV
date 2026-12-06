@@ -36,8 +36,10 @@ final class PhoneControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindRemindersFajrVoice(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindRemindersVolume(NumberControl control) { return control.stepper(); }
     @Override public AndroidUiBinding bindRadioStation(Choice control) { return control.list(); }
+    @Override public AndroidUiBinding bindRadioPlayback(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindRadioPlay(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindRadioStop(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindRadioResume(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindDisplayLanguage(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindDisplayDigits(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindDisplayClock(Choice control) { return control.segments(); }
