@@ -104,7 +104,7 @@
     {"id":"appearance.cycle","state":"unimplemented","reason":"Phone appearance supports saved selections and has no automatic appearance cycle."},
     {"id":"appearance.focus-lighting","state":"os-unsupported","reason":"The television owns its launcher grid, favourite tiles and installed TV apps."},
     {"id":"appearance.reset","state":"unimplemented","reason":"Phone settings have no appearance-only reset action."},
-    {"id":"appearance.home","state":"unimplemented","reason":"The phone prayer page is available through its navigation, with no separate Home shortcut in Appearance."},
+    {"id":"appearance.home","section":"appearance"},
     {"id":"prayer.method","section":"calculation","default":"EGYPTIAN"},
     {"id":"prayer.asr","section":"calculation","default":"shafi"},
     {"id":"reminders.enabled","section":"audio","default":"false"},

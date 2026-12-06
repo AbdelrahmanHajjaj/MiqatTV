@@ -106,7 +106,6 @@ must account for every other ID; this report alone does not prove implementation
 | `appearance.cycle` | unimplemented | Phone appearance supports saved selections and has no automatic appearance cycle. |
 | `appearance.focus-lighting` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
 | `appearance.reset` | unimplemented | Phone settings have no appearance-only reset action. |
-| `appearance.home` | unimplemented | The phone prayer page is available through its navigation, with no separate Home shortcut in Appearance. |
 
 ### Choice values
 

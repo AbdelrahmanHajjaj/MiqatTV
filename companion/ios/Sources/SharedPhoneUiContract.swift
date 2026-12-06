@@ -53,7 +53,7 @@ protocol SharedPhoneUiContract {
     static func bindAppearanceFocusLighting() -> HiddenPhoneUiBinding<PhoneToggleBinding>
     static func bindAppearanceReduceMotion() -> PhoneToggleBinding
     static func bindAppearanceReset() -> HiddenPhoneUiBinding<PhoneActionBinding>
-    static func bindAppearanceHome() -> HiddenPhoneUiBinding<PhoneActionBinding>
+    static func bindAppearanceHome() -> PhoneActionBinding
     static func bindNetworkSettings() -> HiddenPhoneUiBinding<PhoneActionBinding>
     static func bindDeviceSettings() -> HiddenPhoneUiBinding<PhoneActionBinding>
     static func bindDeviceHome() -> HiddenPhoneUiBinding<PhoneActionBinding>
@@ -224,10 +224,6 @@ extension SharedPhoneUiContract {
     static func bindAppearanceReset() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "appearance.reset", state: "unimplemented",
                              reason: "Phone settings have no appearance-only reset action.")
-    }
-    static func bindAppearanceHome() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "appearance.home", state: "unimplemented",
-                             reason: "The phone prayer page is available through its navigation, with no separate Home shortcut in Appearance.")
     }
     static func bindNetworkSettings() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "network.settings", state: "os-unsupported",
@@ -430,6 +426,7 @@ enum SharedPhoneUiDefinition {
         choices: ["miqat_signature", "theme", "lattice", "plain", "panorama", "daylight", "mountains", "dunes", "halo", "night_sky", "arches", "eight_point_stars", "mashrabiya", "arabesque", "star_tiles", "rosettes", "octagon_lattice", "corner_medallions", "dusk_peaks", "golden_coast", "moon_lake", "aurora_sky", "tea_hills", "monsoon", "miqat_quiet"])
     static let appearanceApply = PhoneUiDefinition(id: "appearance.apply", label: "applyAppearance")
     static let appearanceReduceMotion = PhoneUiDefinition(id: "appearance.reduce-motion", label: "reduceMotion", storageId: "display.reduce-motion")
+    static let appearanceHome = PhoneUiDefinition(id: "appearance.home", label: "home")
     static let deviceHealth = PhoneUiDefinition(id: "device.health", label: "serviceHealth")
     static let deviceAbout = PhoneUiDefinition(id: "device.about", label: "aboutMiqat")
     static let aboutChangelog = PhoneUiDefinition(id: "about.changelog", label: "aboutChangelog")

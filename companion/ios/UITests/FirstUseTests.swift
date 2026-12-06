@@ -83,7 +83,17 @@ final class FirstUseTests: XCTestCase {
         XCTAssertEqual(pair.frame.midY, setupTV.frame.midY, accuracy: 2)
         XCTAssertGreaterThan(pair.frame.midX, setupTV.frame.midX)
 
+        tap(prayer)
+        reveal(confirmLocation, in: app)
+        tap(confirmLocation)
+        let confirm = app.buttons["miqat.location.confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+
         tap(settings)
+        tap(app.buttons["المظهر والعرض"])
+        checkAppearanceHome(in: app, arabic: true)
+        tap(settings)
+        tap(app.navigationBars["المظهر والعرض"].buttons.firstMatch)
         checkDeviceHealth(in: app, arabic: true, located: false, alerts: false, permission: "لم يُطلب الإذن")
         tap(app.buttons["تنبيهات الصلاة"])
         let alerts = scheduledAlerts(in: app, arabic: true)
@@ -104,9 +114,9 @@ final class FirstUseTests: XCTestCase {
         tap(app.navigationBars["المظهر والعرض"].buttons.firstMatch)
 
         tap(prayer)
+        reveal(confirmLocation, in: app)
         tap(confirmLocation)
-        let confirm = app.buttons["miqat.location.confirm"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "Location opens again after the Home shortcut")
 
         cityDefault(in: app, label: "حسب المدينة", select: true)
         let custom = app.buttons["إحداثيات مخصّصة"]
@@ -284,6 +294,8 @@ final class FirstUseTests: XCTestCase {
         reveal(applyTheme, in: app)
         tap(applyTheme)
         XCTAssertFalse(applyTheme.isEnabled, "Apply saves the preview")
+        checkAppearanceHome(in: app, arabic: false)
+        tap(settings)
         tap(appearance.buttons.firstMatch)
         checkSystemClock(in: app)
         tap(fasting)
@@ -644,6 +656,28 @@ final class FirstUseTests: XCTestCase {
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), file: file, line: line)
         element.tap()
+    }
+
+    @MainActor
+    private func checkAppearanceHome(in app: XCUIApplication, arabic: Bool) {
+        let apply = app.buttons["appearance.apply"]
+        let aurora = app.buttons["appearance.preset.aurora"]
+        reveal(aurora, in: app)
+        let candidate = aurora.isSelected ? app.buttons["appearance.preset.mihrab"] : aurora
+        tap(candidate)
+        reveal(apply, in: app)
+        XCTAssertTrue(apply.isEnabled, "The fixture leaves a draft unapplied")
+        let home = app.buttons["appearance.home"]
+        reveal(home, in: app)
+        XCTAssertEqual(home.label, arabic ? "الرئيسية" : "Home")
+        tap(home)
+        XCTAssertTrue(app.navigationBars[arabic ? "الصلاة" : "Prayer"].waitForExistence(timeout: 10))
+        let prayer = app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"]
+        XCTAssertTrue(prayer.isSelected)
+        tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
+        reveal(apply, in: app)
+        XCTAssertFalse(apply.isEnabled, "Home discarded the unapplied draft")
+        tap(prayer)
     }
 
     @MainActor
