@@ -15,9 +15,9 @@ body, button { font: {{font.size.body}} Alexandria, sans-serif; color: {{color.p
 [dir=rtl] #screen > *, [dir=rtl] #overlay > * { direction: rtl; }
 #screen[data-page=true] { background: {{color.lapis-900}}; }
 .page { position: absolute; width: 100%; height: 100%; padding: 56px 96px; background: {{color.lapis-900}}; }
-.home-ambient, .home-shade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
+.home-ambient { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
+.home-focus-light, .home-shade { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
 .home-focus-light {
-  position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;
   -webkit-mask-image: -webkit-radial-gradient(75% 50%, 65% 115%, #000, transparent);
   mask-image: radial-gradient(ellipse 65% 115% at 75% 50%, #000, transparent);
   -webkit-transition: background-color 280ms ease-in-out; transition: background-color 280ms ease-in-out;

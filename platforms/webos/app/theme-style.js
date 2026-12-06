@@ -50,7 +50,10 @@
       '.settings-rows button:focus,.app-tile:focus { background:' + accent + ';color:' + palette['lapis-900'] + ';border-color:transparent; }',
       '.arch-shape { fill:' + treatment.fill + ';stroke:' + treatment.archEdge + ';stroke-width:' + treatment.archStroke + '; }',
       '.arch-shape .inner { display:' + (treatment.name === 'classic' || treatment.name === 'frame' ? 'block' : 'none') + '; }');
-    if (custom) { styled.push('.settings-rows button:focus .segments { background:' + accent + '; }'); }
+    if (custom) {
+      styled.push('.settings-rows button:focus .segments { background:' + accent + '; }',
+        '.settings-rows .carousel-main:focus .row-label { color:' + palette['plaster-100'] + '; }');
+    }
     if (treatment.name === 'blocks') { styled.push('.settings-rows button,.app-tile,.prayer,.day-row { border-bottom:' + tokens.surface.blocks.stripe.$value + ' solid ' + accent + '; }'); }
     if (treatment.name !== 'classic' && treatment.name !== 'frame') { styled.push('.home .prayer-name,.home .countdown { font-family:Alexandria,sans-serif;font-weight:600; }[data-layout=mihrab] .home .countdown { font-size:' + 102 * tokens.surface['modern-countdown-scale'].$value + 'px; }'); }
     return css + '\n' + styled.join('\n');

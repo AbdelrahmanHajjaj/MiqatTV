@@ -360,13 +360,13 @@ const server = http.createServer((req, res) => {
         await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
         await page.locator('[data-action=home]').click();
       }
-      async function contrastAt(label, xFraction) {
+      async function contrastAt(label, xFraction, yFraction = .5) {
         const sample = await label.evaluate((el, position) => {
           const box = el.getBoundingClientRect();
           const ink = getComputedStyle(el).color;
           el.style.color = 'transparent';
-          return {x: Math.round(box.left + box.width * position), y: Math.round(box.top + box.height / 2), ink};
-        }, xFraction);
+          return {x: Math.round(box.left + box.width * position.x), y: Math.round(box.top + box.height * position.y), ink};
+        }, {x: xFraction, y: yFraction});
         const pixel = await page.screenshot({clip: {x: sample.x, y: sample.y, width: 1, height: 1}});
         const ratio = await page.evaluate(async ({png, ink}) => {
           const image = new Image();
@@ -398,10 +398,30 @@ const server = http.createServer((req, res) => {
         const clock = page.locator('[data-ui="display.clock"]');
         await clock.focus();
         contrast.push([lang + ' focused clock choice', await contrastAt(clock.locator('.segment:not(.selected)').first(), .5)]);
+        await page.locator('[data-action=section][data-value=appearance]').click();
+        const presets = page.locator('[data-ui="appearance.presets"]');
+        await presets.focus();
+        contrast.push([lang + ' focused preset heading', await contrastAt(presets.locator('.row-label'), .5)]);
 
         await showPalette(lang, {ground: '#008900', ink: '#000000', 'lapis-800': '#EE0000'}, {mihrabOpacity: 50});
         contrast.push([lang + ' 50% mihrab', await contrastAt(page.locator('.home .arch .eyebrow'), .5)]);
         contrast.push([lang + ' next prayer', await contrastAt(page.locator('.home-prayers .prayer.next .prayer-label'), .5)]);
+
+        await showPalette(lang, {ground: '#000000', ink: '#757575'}, {
+          uiScale: 150, background: 'golden_coast', mihrabOpacity: 50, lighting: 100, focusLighting: false,
+        });
+        await page.locator('.home [data-action=apps]').focus();
+        const countdown = page.locator('.home .arch .countdown');
+        const visiblePart = await countdown.evaluate(el => {
+          const home = el.closest('.home');
+          const viewport = home.getBoundingClientRect(), label = el.getBoundingClientRect();
+          const firstPageEnd = viewport.bottom - home.scrollTop * viewport.height / home.clientHeight;
+          const first = Math.max(viewport.top, label.top, firstPageEnd);
+          const last = Math.min(viewport.bottom, label.bottom);
+          return {top: home.scrollTop, first, last, relative: ((first + last) / 2 - label.top) / label.height};
+        });
+        assert.ok(visiblePart.top > 0 && visiblePart.last - visiblePart.first >= 4, JSON.stringify(visiblePart));
+        contrast.push([lang + ' scrolled 150% countdown', await contrastAt(countdown, .5, visiblePart.relative)]);
       }
       assert.deepEqual(contrast.filter(([, ratio]) => ratio < 4.5), [], 'Custom surface text must keep a 4.5:1 ratio');
       console.log('PASS: LG TV local palette remote editing, readable colours, apply/reload/cancel, English and Arabic at 80/100/150%.');

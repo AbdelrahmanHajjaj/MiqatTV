@@ -1987,9 +1987,9 @@
   document.addEventListener('blur', function (event) { updateFocusLighting(event.relatedTarget); }, true);
   document.addEventListener('focus', function (event) { updateFocusLighting(event.target); }, true);
   screen.addEventListener('scroll', function (event) {
-    if (view !== 'home' || !prefs.focusLighting || event.target !== screen.firstElementChild) { return; }
-    var light = event.target.querySelector('.home-focus-light');
-    if (light) { light.style.top = event.target.scrollTop + 'px'; }
+    if (view !== 'home' || event.target !== screen.firstElementChild) { return; }
+    var layers = event.target.querySelectorAll('.home-focus-light, .home-shade'), top = event.target.scrollTop + 'px';
+    for (var i = 0; i < layers.length; i++) { layers[i].style.top = top; }
   }, true);
   document.addEventListener('keyup', function (event) {
     if (event.keyCode === sidebarKey) { sidebarKey = 0; }
