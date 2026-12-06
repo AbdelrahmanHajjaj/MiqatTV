@@ -12,7 +12,7 @@ struct TVAppearancePreview: View {
         let accent = PhoneAppearance.color(colors["gold-400"]) ?? .yellow
         ZStack {
             GeometryReader { area in
-                if let background, PhoneAppearance.catalog.backgrounds.contains(background),
+                if let background, PhoneAppearance.catalog.backgroundArt.scenes.contains(background),
                    let url = Bundle.main.url(forResource: background, withExtension: "jpg"),
                    let image = UIImage(contentsOfFile: url.path) {
                     Image(uiImage: image).resizable().scaledToFill()
@@ -55,7 +55,7 @@ struct TVAppearancePreview: View {
         }
 
         if let background, !["solid", "plain", "theme"].contains(background),
-           !PhoneAppearance.catalog.backgrounds.contains(background) {
+           !PhoneAppearance.catalog.backgroundArt.scenes.contains(background) {
             var pattern = Path()
             for offset in stride(from: -360, through: 640, by: 48) {
                 let x = CGFloat(offset)

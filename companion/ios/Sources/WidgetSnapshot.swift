@@ -43,6 +43,8 @@ struct WidgetSnapshot: Codable {
     var palettes: [Palette]?
     var scenes: [Scene]?
     var phoneScene: String?
+    var phoneTheme: String?
+    var phoneArtwork: Data?
     var locationConfirmed: Bool?
     var locationMessage: String?
     var unavailableMessage: String?
@@ -99,10 +101,40 @@ struct WidgetSnapshot: Codable {
         return colors.merging(palette.colors) { _, selected in selected }
     }
 
-    func sceneID(for choice: String?) -> String? {
+    enum Artwork: Equatable {
+        case daylight(theme: String, minute: Int)
+        case saved(Data)
+        case scene(String)
+    }
+
+    func artwork(for choice: String?, at date: Date, calendar: Calendar = .current) -> Artwork? {
+        if let theme = daylightTheme(for: choice) {
+            return .daylight(theme: theme, minute: PhoneClock.localMinute(at: date, calendar: calendar))
+        }
+        if choice == "app", phoneScene != nil, let phoneArtwork { return .saved(phoneArtwork) }
         let id = choice == "app" ? phoneScene : choice
         guard let id, id != "plain", scenes?.contains(where: { $0.id == id }) == true else { return nil }
-        return id
+        return .scene(id)
+    }
+
+    private func daylightTheme(for choice: String?) -> String? {
+        choice == "app" && phoneScene == "daylight" ? phoneTheme : nil
+    }
+
+    func updateDates(from now: Date, until horizon: Date, circle: Bool, scene: String?) -> Set<Date> {
+        var updates = Set([now])
+        for day in days {
+            for time in [day.start] + (day.times ?? []) where time > now && time <= horizon { updates.insert(time) }
+        }
+        let daylight = daylightTheme(for: scene) != nil
+        if daylight || (circle && locationConfirmed == true) {
+            var time = now.addingTimeInterval(1800)
+            while time <= horizon {
+                if daylight || nextPrayer(at: time) != nil { updates.insert(time) }
+                time = time.addingTimeInterval(1800)
+            }
+        }
+        return updates
     }
 
     static func opacity(percent: Int) -> Double {
