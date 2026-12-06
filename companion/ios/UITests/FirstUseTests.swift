@@ -568,22 +568,22 @@ final class FirstUseTests: XCTestCase {
             XCTAssertTrue(app.buttons["tests.adhan-short"].exists)
             XCTAssertFalse(countdown.exists)
             reveal(background, in: app)
-            tap(background)
+            let deadline = ProcessInfo.processInfo.systemUptime + 30
+            background.tap()
             XCTAssertTrue(countdown.waitForExistence(timeout: 8))
-            app.terminate()
-            app.launch()
-            tap(app.tabBars.buttons["Settings"])
-            let alerts = app.buttons["Prayer alerts"]
-            reveal(alerts, in: app)
-            tap(alerts)
-            reveal(entry, in: app)
-            tap(entry)
+            reopenPhoneTestsAfterRelaunch(app)
             XCTAssertTrue(countdown.waitForExistence(timeout: 8))
             tap(cancel)
             XCTAssertFalse(countdown.exists)
-            let canceledPlayback = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: playing)
-            canceledPlayback.isInverted = true
-            XCTAssertEqual(XCTWaiter.wait(for: [canceledPlayback], timeout: 31), .completed)
+            reopenPhoneTestsAfterRelaunch(app)
+            let resumedAt = ProcessInfo.processInfo.systemUptime
+            XCTAssertLessThan(resumedAt, deadline, "Reopen before the original notification deadline")
+            let unexpectedDelivery = [countdown, playing].map { element in
+                let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: element)
+                expectation.isInverted = true
+                return expectation
+            }
+            XCTAssertEqual(XCTWaiter.wait(for: unexpectedDelivery, timeout: deadline + 2 - resumedAt), .completed)
         } else {
             let status = app.staticTexts["phone.test.playing"]
             let short = app.buttons["tests.adhan-short"]
@@ -611,6 +611,19 @@ final class FirstUseTests: XCTestCase {
             }
         }
         tap(app.navigationBars.buttons.firstMatch)
+    }
+
+    @MainActor
+    private func reopenPhoneTestsAfterRelaunch(_ app: XCUIApplication) {
+        app.terminate()
+        app.launch()
+        tap(app.tabBars.buttons["Settings"])
+        let alerts = app.buttons["Prayer alerts"]
+        reveal(alerts, in: app)
+        tap(alerts)
+        let entry = app.buttons["tests.open"]
+        reveal(entry, in: app)
+        tap(entry)
     }
 
     @MainActor
