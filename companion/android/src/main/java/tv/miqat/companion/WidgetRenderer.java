@@ -128,7 +128,7 @@ final class WidgetRenderer {
             backdropOpacity = opacity;
             outlineHighlight = false;
         }
-        time = PhoneTime.formatter(settings, locale);
+        time = PhoneTime.formatter(context, settings, locale);
     }
 
     private void render() throws Exception {
@@ -216,11 +216,9 @@ final class WidgetRenderer {
         }
         view.setTextViewText(R.id.widget_title, text(title));
         prayers();
-        SimpleDateFormat updated = new SimpleDateFormat("HH:mm", locale);
-        updated.setTimeZone(settings.zone());
         view.setTextViewText(
                 R.id.widget_updated,
-                text(data.text("widget_updated", ar) + " · " + updated.format(new Date(now))));
+                text(data.text("widget_updated", ar) + " · " + time.format(new Date(now))));
         view.setViewVisibility(
                 R.id.widget_updated,
                 layout.equals("next") || layout.equals("strip") || compact || minimal || layout.equals("day") && height < 360 * context.getResources().getConfiguration().fontScale ? View.GONE : View.VISIBLE);
@@ -350,7 +348,7 @@ final class WidgetRenderer {
                 data.text("phone_next", ar) + ", " + (next == null ? data.text("phone_unavailable", ar)
                         : settings.prayerName(next.getNext(), next.getNextTime(), ar) + ", " + fullTime));
         if (minimal && width < 72 * Math.max(1f, context.getResources().getConfiguration().fontScale))
-            time.applyPattern(settings.value("display.clock").equals("12") ? "h:mm" : "HH:mm");
+            time.applyPattern(time.toPattern().replace(" a", ""));
         view.setTextViewText(
                 R.id.widget_next_time,
                 next == null ? "—" : text(time.format(new Date((long) next.getNextTime()))));

@@ -115,7 +115,6 @@ must account for every other ID; this report alone does not prove implementation
 | Control | Missing values | State | Reason |
 | --- | --- | --- | --- |
 | `appearance.background` | `theme`, `lattice`, `panorama`, `daylight`, `mountains`, `dunes`, `halo`, `night_sky`, `arches`, `eight_point_stars`, `mashrabiya`, `arabesque`, `star_tiles`, `rosettes`, `octagon_lattice`, `corner_medallions` | unimplemented | Phone backgrounds support solid fill and bundled artwork. TV procedural and pattern backgrounds have no phone renderer. |
-| `display.clock` | `system` | unimplemented | Phone prayer clocks offer explicit 12- and 24-hour formats. Following the OS clock setting is not implemented. |
 
 ## Android phone
 

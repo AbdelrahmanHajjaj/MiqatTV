@@ -165,7 +165,7 @@ struct DisplaySettings: View {
             Text(clock.title(preferences)).accessibilityHidden(true)
             clock.picker(preferences, selection: $preferences.clock) {
                 ForEach(clock.choices, id: \.self) { choice in
-                    Text(preferences.displayDigits(choice)).tag(choice)
+                    Text(choice == "system" ? preferences.text("phone_clock_system") : preferences.displayDigits(choice)).tag(choice)
                 }
             }.pickerStyle(.segmented)
         }
