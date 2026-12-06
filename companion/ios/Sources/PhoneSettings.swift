@@ -9,6 +9,7 @@ struct PhoneSettings: View {
     let schedule: PrayerSchedule
     @ObservedObject var notifications: PrayerNotifications
     let startSetup: () -> Void
+    let openHome: () -> Void
     @State private var reset = false
     @State private var resetFailed = false
 
@@ -33,7 +34,7 @@ struct PhoneSettings: View {
             }
             Section(preferences.text("phone_settings_app")) {
                 NavigationLink {
-                    PhoneAppearanceEditor(preferences: $preferences, schedule: schedule)
+                    PhoneAppearanceEditor(preferences: $preferences, schedule: schedule, openHome: openHome)
                 } label: {
                     Label(preferences.text("phone_appearance"), systemImage: "paintbrush")
                 }
@@ -181,6 +182,7 @@ struct PhoneAppearanceEditor: View {
     @Binding var preferences: PhonePreferences
     let schedule: PrayerSchedule
     var finish: (() -> Void)?
+    var openHome: (() -> Void)?
     @State private var draft: AppearanceDraft?
     @State private var advanced = false
 
@@ -241,7 +243,16 @@ struct PhoneAppearanceEditor: View {
                     }
                 }
             }
-            Section(preferences.text("homeLayout")) { DisplaySettings(preferences: $preferences) }
+            Section(preferences.text("homeLayout")) {
+                DisplaySettings(preferences: $preferences)
+                if let openHome {
+                    PhoneUi.bindAppearanceHome().button(preferences) {
+                        draft = nil
+                        advanced = false
+                        openHome()
+                    }
+                }
+            }
             if let finish { Button(preferences.text("setup_finish"), action: finish) }
         }
         .scrollContentBackground(.hidden)
