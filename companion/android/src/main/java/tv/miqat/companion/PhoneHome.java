@@ -71,11 +71,13 @@ final class PhoneHome {
                 public void run() {
                     if (!a.phoneForeground) return;
                     long now = System.currentTimeMillis();
-                    if ((a.page.equals("prayers") || clockTime != null) && ui.settings != null) {
+                    boolean prayerHome = a.page.equals("prayers");
+                    if ((prayerHome || clockTime != null) && ui.settings != null) {
                         if (renderedDay != civilDay(now)
                                 || !renderedZone.equals(ui.settings.zone().getID())
                                 || lastTick != 0 && (now < lastTick || now - lastTick > 5000)
-                                || AppearanceRotation.INSTANCE.due(now, rotationDeadline, ui.settings.number("appearance.cycle"))) {
+                                || prayerHome && AppearanceRotation.INSTANCE.due(
+                                        now, rotationDeadline, ui.settings.number("appearance.cycle"))) {
                             lastTick = now;
                             a.render();
                             return;
