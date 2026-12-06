@@ -34,6 +34,7 @@ final class PhoneTestCheck {
                 values.put("call."+prayer+".enabled","false");values.put("call."+prayer+".mode","off");values.put("call."+prayer+".weekdays","0");
                 values.put("call."+prayer+".default-audio","true");
             }
+            values.put("call.fajr.voice", "chebae_fajr");
             PhoneStore.read(c).changed(values).save(c);
             prefs.edit().putBoolean("onboarding-seen", true).commit();
             String savedSettings=prefs.getString("settings","");
@@ -133,7 +134,11 @@ final class PhoneTestCheck {
                     activity.body.findViewWithTag("tests.open").performClick();
                     CompanionCheck.check(activity.ar == language.equals("ar"), "Test preview language not applied");
                 });
-                if (language.equals("en")) previewServiceAdmission(test, activity);
+                if (language.equals("en")) {
+                    previewServiceAdmission(test, activity);
+                    leaveQueuedPreview(test, activity, activity::back);
+                    leaveQueuedPreview(test, activity, () -> activity.tab("prayers"));
+                }
                 PhoneUiCheck.on(test, () -> {
                     activity.body.findViewWithTag("tests.prayer").performClick();
                     ListView prayers = activity.phoneUi.choiceDialog.getWindow().getDecorView().findViewWithTag("phone.choice.list");
@@ -147,10 +152,10 @@ final class PhoneTestCheck {
                 CompanionCheck.check(background.getInt("prayer") == 0
                         && background.getLong("due") - background.getLong("created") == 30000,
                         "Background preview lost its selected prayer or grace period");
-                PhoneUiCheck.on(test, () -> {
-                    activity.body.findViewWithTag("phone.test.cancel").performClick();
-                    activity.body.findViewWithTag("tests.adhan-short").performClick();
-                });
+                if (language.equals("en")) selectedBackgroundDelivery(test, activity, background);
+                else PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("phone.test.cancel").performClick());
+                LiveUiCheck.untilUi(test, () -> activity.body.findViewWithTag("tests.adhan-short") != null);
+                PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("tests.adhan-short").performClick());
                 PhoneRuntimeCheck.await(test, PhonePlayback::outputStarted, 5000, "Local short sample did not start");
                 long shortStarted = SystemClock.elapsedRealtime();
                 PhoneRuntimeCheck.await(test, () -> !PhoneAlertTest.previewing(), 16000, "Local short sample exceeded its cap");
@@ -176,6 +181,42 @@ final class PhoneTestCheck {
         }
     }
 
+    private static void leaveQueuedPreview(Instrumentation test, MainActivity activity, Runnable leave) throws Exception {
+        PhoneUiCheck.on(test, () -> {
+            activity.body.findViewWithTag("tests.adhan-short").performClick();
+            CompanionCheck.check(!PhonePlayback.playing(), "Preview request was admitted before navigation");
+            leave.run();
+        });
+        test.waitForIdleSync();
+        SystemClock.sleep(1000);
+        CompanionCheck.check(!PhonePlayback.playing(), "A queued preview played after leaving Test Alerts");
+        PhoneUiCheck.on(test, () -> {
+            activity.tab("phone-settings");
+            activity.phoneUi.open("audio");
+            activity.body.findViewWithTag("tests.open").performClick();
+        });
+    }
+
+    private static void selectedBackgroundDelivery(Instrumentation test, MainActivity activity, JSONObject background)
+            throws Exception {
+        String id = background.getString("id");
+        PhoneRuntimeCheck.await(test, () -> id.equals(PhonePlayback.currentId()) && PhonePlayback.outputStarted(),
+                45000, "The selected Fajr test did not reach playback");
+        CompanionCheck.check(SystemClock.elapsedRealtime() >= background.getLong("due"),
+                "The selected Fajr test played before its thirty-second countdown");
+        PhoneStore settings = PhoneStore.read(activity);
+        String voice = settings.data.voiceName(settings.voice(0), false);
+        String title = PhoneAlarms.text(activity, "phone_test_adhan");
+        Notification playback = Arrays.stream(activity.getSystemService(NotificationManager.class).getActiveNotifications())
+                .map(item -> item.getNotification())
+                .filter(item -> title.contentEquals(item.extras.getString(Notification.EXTRA_TITLE, ""))
+                        && voice.contentEquals(item.extras.getString(Notification.EXTRA_TEXT, "")))
+                .findFirst().orElseThrow(() -> new AssertionError("The test did not play the selected Fajr recording"));
+        playback.deleteIntent.send();
+        PhoneRuntimeCheck.await(test, () -> !PhonePlayback.playing() && !PhoneAlertTest.pending(activity),
+                5000, "Dismissing the selected Fajr test did not stop playback");
+    }
+
     private static void previewServiceAdmission(Instrumentation test, MainActivity activity) throws Exception {
         PhoneStore settings = PhoneStore.read(activity);
         SharedPreferences prefs = PhoneStore.preferences(activity);
@@ -191,7 +232,7 @@ final class PhoneTestCheck {
             Intent preview = PhoneAlertTest.previewIntent(activity, settings, 0, PhoneTestPreview.ADHAN_SHORT);
             PhoneUiCheck.on(test, () -> {
                 activity.startForegroundService(PhonePlayback.intent(activity, 0, "almalki", false, realId));
-                activity.startService(preview);
+                PhoneAlertTest.startPreview(activity, preview);
             });
             PhoneRuntimeCheck.await(test, () -> resultShown(activity, "phone_stop_first"), 5000,
                     "A test preview queued behind an Adhan was not rejected");
@@ -203,7 +244,7 @@ final class PhoneTestCheck {
             prefs.edit().putString("audio-error", "fixture-live-audio-error").apply();
             Intent invalidPreview = PhoneAlertTest.previewIntent(activity, settings, 0, PhoneTestPreview.ADHAN_SHORT)
                     .putExtra("voice", "fixture-unknown-voice");
-            PhoneUiCheck.on(test, () -> activity.startService(invalidPreview));
+            PhoneUiCheck.on(test, () -> PhoneAlertTest.startPreview(activity, invalidPreview));
             PhoneRuntimeCheck.await(test, () -> resultShown(activity, "audio_failed"), 5000,
                     "The test screen did not report the failed preview");
             CompanionCheck.check("fixture-live-audio-error".equals(prefs.getString("audio-error", "")),

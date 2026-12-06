@@ -84,6 +84,7 @@ public final class PhonePlayback extends Service {
     }
 
     static void stopPreview(Context c) {
+        PhoneAlertTest.disarmPreview();
         if (active != null && active.preview) stop(c);
     }
 
@@ -154,12 +155,18 @@ public final class PhonePlayback extends Service {
         }
         String id = intent.getStringExtra("id");
         if (active == this && Objects.equals(id, eventId)) return START_NOT_STICKY;
-        if (PhoneAlertTest.isPreview(id) && active != null) {
-            if (!PhoneAlertTest.previewing()) {
-                PhoneAlertTest.previewResult(this, "phone_stop_first");
-                MainActivity.refreshTestPreviews();
+        if (PhoneAlertTest.isPreview(id)) {
+            if (!PhoneAlertTest.admitPreview(id)) {
+                if (active != this) stopSelf(startId);
+                return START_NOT_STICKY;
             }
-            return START_NOT_STICKY;
+            if (active != null) {
+                if (!PhoneAlertTest.previewing()) {
+                    PhoneAlertTest.previewResult(this, "phone_stop_first");
+                    MainActivity.refreshTestPreviews();
+                }
+                return START_NOT_STICKY;
+            }
         }
         String testToken = intent.getStringExtra("test-token");
         if (testToken != null) {

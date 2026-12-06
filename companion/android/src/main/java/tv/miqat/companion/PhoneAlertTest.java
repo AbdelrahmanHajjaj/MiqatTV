@@ -21,6 +21,7 @@ final class PhoneAlertTest {
     private static final int REQUEST = 41703;
     private static final String PENDING = "test-event", ACTIVE = "active-test";
     private static final String PREVIEW = "phone:test-preview:";
+    private static String previewRequest;
 
     private static AlarmManager manager(Context c) { return c.getSystemService(AlarmManager.class); }
     private static PendingIntent operation(Context c, String id) {
@@ -64,7 +65,7 @@ final class PhoneAlertTest {
     private static String schedule(Context c, boolean adhan, int capSeconds, Integer prayer) {
         synchronized (PhoneStore.LOCK) {
             try {
-                if (PhonePlayback.playing()) return "phone_stop_first";
+                if (PhonePlayback.playing() || previewRequest != null) return "phone_stop_first";
                 if (pending(c)) return "phone_test_pending";
                 PhoneAlarms.channels(c);
                 PhoneStore settings = PhoneStore.read(c);
@@ -96,6 +97,27 @@ final class PhoneAlertTest {
     static boolean isPreview(String id) { return id != null && id.startsWith(PREVIEW); }
     static boolean previewing() { return isPreview(PhonePlayback.currentId()); }
 
+    static void startPreview(Context c, Intent request) {
+        synchronized (PhoneStore.LOCK) {
+            c.startService(request);
+            previewRequest = request.getStringExtra("id");
+        }
+    }
+
+    static void disarmPreview() {
+        synchronized (PhoneStore.LOCK) {
+            previewRequest = null;
+        }
+    }
+
+    static boolean admitPreview(String id) {
+        synchronized (PhoneStore.LOCK) {
+            if (!id.equals(previewRequest)) return false;
+            previewRequest = null;
+            return true;
+        }
+    }
+
     static Intent previewIntent(Context c, PhoneStore settings, int prayer, PhoneTestPreview kind) {
         String kindOfNotice = kind.getNoticeKind();
         Calendar date = Calendar.getInstance(settings.zone());
@@ -120,7 +142,7 @@ final class PhoneAlertTest {
                 PhoneAlarms.channels(c);
                 if (!PhoneAlarms.channel(c, PhoneAlarms.PLAYBACK)) return "phone_permission_missing";
                 // A rejected foreground preview must be able to stop before foreground promotion.
-                c.startService(previewIntent(c, PhoneStore.read(c), prayer, kind));
+                startPreview(c, previewIntent(c, PhoneStore.read(c), prayer, kind));
                 previewResult(c, "");
                 return "";
             } catch (Exception failed) {
@@ -202,6 +224,7 @@ final class PhoneAlertTest {
     @android.annotation.SuppressLint("ApplySharedPref")
     static void cancel(Context c) {
         synchronized (PhoneStore.LOCK) {
+            previewRequest = null;
             manager(c).cancel(operation(c, ""));
             PhoneStore.preferences(c).edit().remove(PENDING).remove(ACTIVE).remove("test-result").commit();
             if (previewing() || PhonePlayback.currentId().startsWith("phone:test:")) PhonePlayback.stop(c);
