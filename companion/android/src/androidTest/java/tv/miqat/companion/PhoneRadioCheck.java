@@ -162,6 +162,11 @@ final class PhoneRadioCheck {
                 audioAndAdhan(test, c, previous, true, true, true);
                 return;
             }
+            String settingsPackage = new Intent(android.provider.Settings.ACTION_SETTINGS)
+                    .resolveActivity(c.getPackageManager()).getPackageName();
+            LiveUiCheck.until(() -> c.getSystemService(PowerManager.class).isInteractive()
+                    && !c.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()
+                    && settingsPackage.equals(PhoneRuntimeCheck.activePackage(test)));
             clickSystemMedia(test, "Pause");
             await(test, () -> PhoneRadio.status().equals("phone_radio_paused"), 5000,
                     "System media Pause did not release playback");
