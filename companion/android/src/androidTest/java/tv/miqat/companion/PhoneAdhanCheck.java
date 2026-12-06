@@ -7,8 +7,10 @@ import android.app.*;
 import android.content.*;
 import android.media.MediaMetadata;
 import android.media.session.*;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.KeyEvent;
+import android.widget.TextView;
 
 import java.util.*;
 
@@ -135,6 +137,7 @@ final class PhoneAdhanCheck {
             Map<String, String> enabled = new HashMap<>();
             enabled.put("reminders.full-screen", "true");
             enabled.put("reminders.volume-keys", "true");
+            enabled.put("reminders.close", "0");
             enabled.put("appearance.theme", "dusk");
             enabled.put("appearance.background", "miqat_signature");
             if (c.getResources().getConfiguration().orientation
@@ -236,6 +239,17 @@ final class PhoneAdhanCheck {
             PhoneStore.read(c).changed(Map.of("reminders.close", "1")).save(c);
             java.lang.reflect.Field deadline = PhoneAdhanScreen.class.getDeclaredField("closeAt");
             deadline.setAccessible(true);
+            PhoneAdhanScreen existing = start(test, c, "screen-notification-reopen");
+            shown[0] = existing;
+            final long originalDeadline = deadline.getLong(existing);
+            Intent originalIntent = existing.getIntent();
+            notice(c).contentIntent.send();
+            await(test, () -> existing.getIntent() != originalIntent && existing.hasWindowFocus(),
+                    5000, "Playback notification did not reuse the visible Adhan screen");
+            check(deadline.getLong(existing) == originalDeadline, "Reopening restarted the fixed timer");
+            gesture(test, existing, 0, 1, false);
+            await(test, () -> !PhonePlayback.playing() && existing.isDestroyed(),
+                    5000, "One Stop should close the reopened presentation");
             for (String lang : new String[] {"en", "ar"}) {
                 language.edit().putString("language", lang).commit();
                 long openedAt = SystemClock.elapsedRealtime();
@@ -256,11 +270,76 @@ final class PhoneAdhanCheck {
                 });
                 await(test, shown[0]::isDestroyed, 5000, "Fixed screen closes when its deadline expires");
             }
+            restoredScreen(test, c, deadline, shown);
         } finally {
             if (shown[0] != null) PhoneUiCheck.on(test, shown[0]::finish);
             PhonePlayback.stop(c);
             before.save(c);
             language.edit().putString("language", originalLanguage).commit();
+        }
+    }
+
+    private static void restoredScreen(Instrumentation test, Context c,
+            java.lang.reflect.Field deadline, PhoneAdhanScreen[] shown) throws Exception {
+        PhoneStore settings = PhoneStore.read(c).changed(Map.of(
+                "reminders.full-screen", "false",
+                "call.dhuhr.mode", "adhan",
+                "call.dhuhr.enabled", "true",
+                "call.dhuhr.weekdays", "127"));
+        settings.save(c);
+        String nextId = "screen-restored-new";
+        int nextPrayer = 2;
+        Intent old = PhoneAdhanScreen.intent(c, "screen-restored-old", 0)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent next = PhoneAdhanScreen.intent(c, nextId, nextPrayer).putExtra("manual", true);
+        test.runOnMainSync(() -> c.startForegroundService(PhonePlayback.intent(c, nextPrayer, "almalki", false, nextId)));
+        await(test, PhonePlayback::outputStarted, 10000, "Replacement Adhan did not start");
+        Application app = (Application) c.getApplicationContext();
+        Application.ActivityLifecycleCallbacks queued = new Application.ActivityLifecycleCallbacks() {
+            @Override public void onActivityCreated(Activity activity, Bundle saved) {}
+            @Override public void onActivityStarted(Activity activity) {
+                if (activity instanceof PhoneAdhanScreen && old.getData().equals(activity.getIntent().getData()))
+                    test.callActivityOnNewIntent(activity, next);
+            }
+            @Override public void onActivityResumed(Activity activity) {}
+            @Override public void onActivityPaused(Activity activity) {}
+            @Override public void onActivityStopped(Activity activity) {}
+            @Override public void onActivitySaveInstanceState(Activity activity, Bundle saved) {}
+            @Override public void onActivityDestroyed(Activity activity) {}
+        };
+        app.registerActivityLifecycleCallbacks(queued);
+        long start = SystemClock.elapsedRealtime();
+        try {
+            shown[0] = (PhoneAdhanScreen) test.startActivitySync(old);
+            await(test, shown[0]::hasWindowFocus, 5000, "Queued intent did not open the replacement Adhan");
+        } finally {
+            app.unregisterActivityLifecycleCallbacks(queued);
+        }
+        String title = settings.prayerName(nextPrayer, System.currentTimeMillis(), PhoneAlarms.arabic(c));
+        long closesAt = deadline.getLong(shown[0]);
+        check(closesAt >= start + 60_000L && closesAt <= SystemClock.elapsedRealtime() + 60_000L,
+                "Replacement Adhan did not start its own deadline");
+        PhoneUiCheck.on(test, () -> check(title.contentEquals(((TextView) shown[0].content.getChildAt(0)).getText()),
+                "Queued intent must render the replacement prayer"));
+
+        PhonePlayback.stop(c);
+        await(test, () -> !PhonePlayback.playing(), 5000, "Replacement Adhan did not stop");
+        PhoneAdhanScreen original = shown[0];
+        Instrumentation.ActivityMonitor monitor = test.addMonitor(PhoneAdhanScreen.class.getName(), null, false);
+        try {
+            PhoneUiCheck.on(test, () -> {
+                original.setIntent(old);
+                original.recreate();
+            });
+            Activity opened = test.waitForMonitorWithTimeout(monitor, 5000);
+            check(opened instanceof PhoneAdhanScreen && opened != original, "Adhan was not recreated");
+            shown[0] = (PhoneAdhanScreen) opened;
+            await(test, shown[0]::hasWindowFocus, 5000, "Recreated manual screen lost focus after playback");
+            check(deadline.getLong(shown[0]) == closesAt, "Recreation restarted the replacement deadline");
+            PhoneUiCheck.on(test, () -> check(title.contentEquals(((TextView) shown[0].content.getChildAt(0)).getText()),
+                    "Recreation restored the original title instead of the replacement"));
+        } finally {
+            test.removeMonitor(monitor);
         }
     }
 
