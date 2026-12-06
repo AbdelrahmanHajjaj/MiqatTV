@@ -17,7 +17,8 @@ precondition(restored.colors(for: "retired") == snapshot.colors)
 precondition(restored.contrast(for: "app", artwork: true)?.shade == 255)
 precondition(restored.contrast(for: nil, artwork: false)?.minimumHighlightOpacity == 256)
 precondition(restored.contrast(for: "sand", artwork: true) == nil)
-snapshot.palettes?.append(.init(id: "mihrab", name: "Mihrab", colors: snapshot.colors))
+let savedColors = snapshot.colors
+snapshot.palettes?.append(.init(id: "mihrab", name: "Mihrab", colors: savedColors))
 precondition(snapshot.contrast(for: nil, artwork: true) == nil)
 let auroraColors = ["lapis-900": "#333355", "gold-400": "#AABBEE"]
 var historicalPreset = WidgetSnapshot(days: snapshot.days, names: snapshot.names, arabic: snapshot.arabic,
