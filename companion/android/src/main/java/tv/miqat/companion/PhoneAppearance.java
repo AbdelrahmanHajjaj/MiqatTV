@@ -205,6 +205,9 @@ final class PhoneAppearance {
             a.phoneUi.control(a.phoneUi.data.controls.get("appearance.lighting"));
             a.phoneUi.control(a.phoneUi.data.controls.get("appearance.cycle"));
             a.phoneUi.control(a.phoneUi.data.controls.get("appearance.home-background"));
+            String home = PhoneControls.id("appearance.home", Widget.BUTTON);
+            a.views.button(parent, a.t(a.phoneUi.data.actionLabel(home)), () -> a.tab("prayers"))
+                    .setTag("phone." + home);
         }
     }
 
