@@ -401,7 +401,7 @@ private struct PhoneClockScreen: View {
         .foregroundStyle(ink)
         .background {
             PhoneBackdrop(ground: ground, scene: preferences.showArtwork ? preferences.background : "plain",
-                          shade: 0.76).ignoresSafeArea()
+                          theme: preferences.theme, shade: 0.76).ignoresSafeArea()
         }
         .navigationTitle(preferences.text("clockScreen"))
     }

@@ -180,7 +180,6 @@ final class FirstUseTests: XCTestCase {
         tap(app.buttons["إلغاء"])
         checkPrayerComparison(in: app, arabic: true)
         tap(settings)
-        tap(app.navigationBars["تنبيهات الصلاة"].buttons.firstMatch)
         checkUnavailableClock(in: app, arabic: true)
     }
 
