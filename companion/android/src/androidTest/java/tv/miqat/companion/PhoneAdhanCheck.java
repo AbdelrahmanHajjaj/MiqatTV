@@ -67,7 +67,7 @@ final class PhoneAdhanCheck {
         String title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE);
         check(
                 title.contains(settings.prayerName(event.getPrayer(), event.getPrayerTime(), ar))
-                        && title.contains(PhoneTime.at(settings, event.getPrayerTime(), ar)),
+                        && title.contains(PhoneTime.at(c, settings, event.getPrayerTime(), ar)),
                 "Notification does not show the actual prayer and scheduled time");
         String voice=settings.voice(event.getPrayer());
         String expected=voice.equals("custom") ? PhoneAudio.name(c,settings,
