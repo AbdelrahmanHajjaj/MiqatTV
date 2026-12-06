@@ -22,4 +22,9 @@ for (const method of methods) {
   assert.deepEqual(shifted.map((ms, i) => Math.round((ms - base[i]) / 60_000)), offsets, method.id);
 }
 assert.equal(ctx.miqatPrayerTimes(2026, 6, 21, 89, 0, methods[0], false, 'middle', zero), null);
-console.log('PASS: Android Cairo baseline, offsets applied once for every method, polar unavailability');
+const polarDay = (month, day) => ctx.miqatPrayerTimes(2026, month, day, 81, 0, methods[0], false, 'middle', zero);
+assert.equal(polarDay(2, 23), null);
+assert.equal(Math.floor(polarDay(2, 24)[0] / 60_000) * 60_000, Date.parse('2026-02-24T00:26:00Z'));
+assert.equal(Math.floor(polarDay(10, 17)[5] / 60_000) * 60_000, Date.parse('2026-10-17T21:53:00Z'));
+assert.equal(polarDay(10, 18), null);
+console.log('PASS: Android Cairo baseline, offsets applied once for every method, unavailable polar days and adjacent Fajr/Isha');
