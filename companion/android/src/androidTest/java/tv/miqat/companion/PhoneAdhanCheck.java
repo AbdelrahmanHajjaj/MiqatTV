@@ -135,6 +135,7 @@ final class PhoneAdhanCheck {
             Map<String, String> enabled = new HashMap<>();
             enabled.put("reminders.full-screen", "true");
             enabled.put("reminders.volume-keys", "true");
+            enabled.put("reminders.close", "0");
             enabled.put("appearance.theme", "dusk");
             enabled.put("appearance.background", "miqat_signature");
             if (c.getResources().getConfiguration().orientation
