@@ -75,7 +75,7 @@ profiles.push(['Android phone', phone.androidGaps], ['iPhone', phone.iosGaps]);
 const projected = resolvePhoneUi(controls, phone);
 const phoneControl = id => projected.controls.find(c => c.id === id);
 assert.equal(phoneControl('appearance.preset').component, 'carousel');
-assert.deepEqual(phoneControl('display.clock').choices, ['12', '24']);
+assert.deepEqual(phoneControl('display.clock').choices, ['system', '12', '24']);
 assert.ok(phoneControl('appearance.background').choices.includes('plain'));
 assert.deepEqual(phoneControl('appearance.background').choices, uiChoices(controls.find(c => c.id === 'appearance.background'))
   .map(id => id === 'solid' ? 'plain' : id));

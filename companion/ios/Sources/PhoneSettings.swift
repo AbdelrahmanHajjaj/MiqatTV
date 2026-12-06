@@ -163,7 +163,7 @@ struct DisplaySettings: View {
             Text(clock.title(preferences)).accessibilityHidden(true)
             clock.picker(preferences, selection: $preferences.clock) {
                 ForEach(clock.choices, id: \.self) { choice in
-                    Text(preferences.displayDigits(choice)).tag(choice)
+                    Text(choice == "system" ? preferences.text("phone_clock_system") : preferences.displayDigits(choice)).tag(choice)
                 }
             }.pickerStyle(.segmented)
         }
@@ -329,6 +329,7 @@ struct PhoneAppearanceEditor: View {
 struct PrayerOffsets: View {
     @Binding var preferences: PhonePreferences
     let schedule: PrayerSchedule
+    @State private var editorRevision = 0
 
     var body: some View {
         let times = preferences.locationConfirmed ? schedule.day(at: .now, prefs: preferences) : nil
@@ -337,6 +338,11 @@ struct PrayerOffsets: View {
                 let prayer = PhoneUi.offsets[index].prayer
                 PhoneUi.offsets[index].control.minute(preferences, label: preferences.prayerNames()[prayer],
                                                       value: $preferences.offsets[prayer], preview: times?[prayer])
+            }
+            .id(editorRevision)
+            PhoneUi.bindOffsetsReset().button(preferences) {
+                preferences.offsets = Array(repeating: 0, count: preferences.offsets.count)
+                editorRevision += 1
             }
         }
         .navigationTitle(PhoneUi.bindPrayerOffsets().title(preferences))
@@ -367,6 +373,7 @@ struct PrayerMinuteControl: View {
                     .onSubmit { editing = false }
                     .textFieldStyle(.roundedBorder)
                     .monospacedDigit()
+                    .environment(\.layoutDirection, .leftToRight)
                     .frame(width: inputWidth)
                     .onChange(of: editing) { _, active in if active { draft = formatted } }
                 Text(preview.map(preferences.time) ?? "—").foregroundStyle(.secondary)

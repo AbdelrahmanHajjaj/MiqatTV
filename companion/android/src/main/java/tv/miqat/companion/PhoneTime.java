@@ -1,5 +1,7 @@
 package tv.miqat.companion;
 
+import android.content.Context;
+import android.text.format.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -8,10 +10,14 @@ import java.util.Locale;
 final class PhoneTime {
     private PhoneTime() {}
 
-    static SimpleDateFormat formatter(PhoneStore settings, Locale locale) {
+    static boolean is24Hour(Context context, PhoneStore settings) {
+        return PhoneClock.is24Hour(settings.value("display.clock"),
+                () -> DateFormat.is24HourFormat(context.getApplicationContext()));
+    }
+
+    static SimpleDateFormat formatter(Context context, PhoneStore settings, Locale locale) {
         SimpleDateFormat format =
-                new SimpleDateFormat(
-                        settings.value("display.clock").equals("12") ? "h:mm a" : "HH:mm", locale);
+                new SimpleDateFormat(is24Hour(context, settings) ? "HH:mm" : "h:mm a", locale);
         format.setTimeZone(settings.zone());
         return format;
     }
@@ -38,9 +44,9 @@ final class PhoneTime {
         return format.format(calendar.getTime());
     }
 
-    static String at(PhoneStore settings, double stamp, boolean ar) {
+    static String at(Context context, PhoneStore settings, double stamp, boolean ar) {
         String time =
-                formatter(settings, new Locale(ar ? "ar" : "en")).format(new Date((long) stamp));
+                formatter(context, settings, new Locale(ar ? "ar" : "en")).format(new Date((long) stamp));
         String mode = settings.value("display.digits");
         return tv.miqat.core.DisplayText.INSTANCE.digits(
                 time, mode.equals("eastern") || mode.equals("auto") && ar);

@@ -86,7 +86,7 @@ protocol SharedPhoneUiContract {
     static func bindOffsetsAsr() -> PhoneNumberBinding
     static func bindOffsetsMaghrib() -> PhoneNumberBinding
     static func bindOffsetsIsha() -> PhoneNumberBinding
-    static func bindOffsetsReset() -> HiddenPhoneUiBinding<PhoneActionBinding>
+    static func bindOffsetsReset() -> PhoneActionBinding
     static func bindPrayerAdhanFajr() -> HiddenPhoneUiBinding<PhoneToggleBinding>
     static func bindPrayerAdhanDhuhr() -> HiddenPhoneUiBinding<PhoneToggleBinding>
     static func bindPrayerAdhanAsr() -> HiddenPhoneUiBinding<PhoneToggleBinding>
@@ -313,10 +313,6 @@ extension SharedPhoneUiContract {
         HiddenPhoneUiBinding(id: "tests.background", state: "unimplemented",
                              reason: "The phone test schedules real OS delivery. It has no separate TV background-launch switch.")
     }
-    static func bindOffsetsReset() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "offsets.reset", state: "unimplemented",
-                             reason: "Phone adjustment steppers have no adjustment-only reset action.")
-    }
     static func bindPrayerAdhanFajr() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
         HiddenPhoneUiBinding(id: "prayer.adhan-fajr", state: "unimplemented",
                              reason: "The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch.")
@@ -423,7 +419,7 @@ enum SharedPhoneUiDefinition {
     static let displayDigits = PhoneUiDefinition(id: "display.digits", label: "digits",
         choices: ["auto", "western", "eastern"])
     static let displayClock = PhoneUiDefinition(id: "display.clock", label: "clockRow",
-        choices: ["12", "24"])
+        choices: ["system", "12", "24"])
     static let displaySize = PhoneUiDefinition(id: "display.size", label: "uiSize")
     static let appearancePresets = PhoneUiDefinition(id: "appearance.presets", label: "appearancePresets", storageId: "appearance.preset",
         choices: ["mihrab", "aurora", "ember", "forest", "midnight", "rose", "sand", "slate", "glass", "frost", "cinema", "carbon", "neon", "blueprint", "signal", "arcade", "dusk", "oasis", "brass", "mosaic"])
@@ -445,6 +441,7 @@ enum SharedPhoneUiDefinition {
     static let offsetsAsr = PhoneUiDefinition(id: "offsets.asr", label: "prayerNames:3", storageId: "call.asr.offset")
     static let offsetsMaghrib = PhoneUiDefinition(id: "offsets.maghrib", label: "prayerNames:4", storageId: "call.maghrib.offset")
     static let offsetsIsha = PhoneUiDefinition(id: "offsets.isha", label: "prayerNames:5", storageId: "call.isha.offset")
+    static let offsetsReset = PhoneUiDefinition(id: "offsets.reset", label: "resetOffsets")
 }
 
 enum SharedPhoneAppearanceRow: CaseIterable, Hashable {

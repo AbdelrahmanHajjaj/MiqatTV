@@ -171,5 +171,6 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindOffsetsAsr() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.offsetsAsr) }
     static func bindOffsetsMaghrib() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.offsetsMaghrib) }
     static func bindOffsetsIsha() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.offsetsIsha) }
+    static func bindOffsetsReset() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.offsetsReset) }
 
 }

@@ -88,6 +88,20 @@ final class FirstUseTests: XCTestCase {
         tap(app.buttons["تنبيهات الصلاة"])
         let alerts = scheduledAlerts(in: app, arabic: true)
         XCTAssertEqual(alerts.value as? String, "0")
+        let offsets = app.buttons["تعديل مواقيت الصلاة بالدقائق"]
+        reveal(offsets, in: app)
+        tap(offsets)
+        checkResetOffsets(in: app, arabic: true)
+        tap(app.navigationBars["تعديل مواقيت الصلاة بالدقائق"].buttons.firstMatch)
+        XCTAssertEqual(alerts.value as? String, "0")
+        tap(app.navigationBars["تنبيهات الصلاة"].buttons.firstMatch)
+        tap(app.buttons["المظهر والعرض"])
+        let clockSystem = app.segmentedControls.buttons["النظام"]
+        reveal(clockSystem, in: app)
+        tap(clockSystem)
+        XCTAssertTrue(clockSystem.isSelected)
+        XCTAssertGreaterThan(clockSystem.frame.midX, app.segmentedControls.buttons["٢٤"].frame.midX)
+        tap(app.navigationBars["المظهر والعرض"].buttons.firstMatch)
 
         tap(prayer)
         tap(confirmLocation)
@@ -271,6 +285,7 @@ final class FirstUseTests: XCTestCase {
         tap(applyTheme)
         XCTAssertFalse(applyTheme.isEnabled, "Apply saves the preview")
         tap(appearance.buttons.firstMatch)
+        checkSystemClock(in: app)
         tap(fasting)
         reveal(fastingDays, in: app)
         XCTAssertEqual(fastingDays.value as? String, "0")
@@ -339,6 +354,49 @@ final class FirstUseTests: XCTestCase {
         demo.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertEqual(demo.value as? String, "0")
         XCTAssertFalse(android.exists)
+    }
+
+    @MainActor
+    private func checkSystemClock(in app: XCUIApplication) {
+        let appearance = app.navigationBars["Appearance & display"]
+        let clockSystem = app.segmentedControls.buttons["System"]
+        let twelveHours = app.segmentedControls.buttons["12"]
+        let twentyFourHours = app.segmentedControls.buttons["24"]
+        let cycle = Locale.autoupdatingCurrent.hourCycle
+        let uses24Hours = cycle == .zeroToTwentyThree || cycle == .oneToTwentyFour
+
+        tap(app.buttons["Appearance & display"])
+        reveal(clockSystem, in: app)
+        XCTAssertTrue(twelveHours.isSelected, "The default clock remains 12-hour")
+        tap(uses24Hours ? twelveHours : twentyFourHours)
+        tap(appearance.buttons.firstMatch)
+
+        tap(app.buttons["Prayer alerts"])
+        let quiet = app.switches["Use quiet hours"]
+        reveal(quiet, in: app)
+        quiet.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let quietStart = app.buttons["phone_quiet_start"]
+        reveal(quietStart, in: app)
+        XCTAssertEqual((quietStart.value as? String)?.split(whereSeparator: \.isWhitespace).joined(separator: " "),
+                       uses24Hours ? "10:00 PM" : "22:00")
+        tap(app.navigationBars["Prayer alerts"].buttons.firstMatch)
+
+        tap(app.buttons["Appearance & display"])
+        reveal(clockSystem, in: app)
+        tap(clockSystem)
+        app.terminate()
+        app.launch()
+        tap(app.tabBars.buttons["Settings"])
+        tap(app.buttons["Appearance & display"])
+        reveal(clockSystem, in: app)
+        XCTAssertTrue(clockSystem.isSelected, "The System choice survives a relaunch")
+        tap(appearance.buttons.firstMatch)
+
+        tap(app.buttons["Prayer alerts"])
+        reveal(quietStart, in: app)
+        XCTAssertEqual((quietStart.value as? String)?.split(whereSeparator: \.isWhitespace).joined(separator: " "),
+                       uses24Hours ? "22:00" : "10:00 PM")
+        tap(app.navigationBars["Prayer alerts"].buttons.firstMatch)
     }
 
     @MainActor
@@ -424,8 +482,41 @@ final class FirstUseTests: XCTestCase {
         tap(offsets)
         let page = app.navigationBars["Prayer time offsets"]
         XCTAssertTrue(page.waitForExistence(timeout: 10))
+        if !allow { checkResetOffsets(in: app) }
         tap(page.buttons.firstMatch)
         XCTAssertTrue(app.navigationBars["Prayer alerts"].waitForExistence(timeout: 10))
+        XCTAssertEqual(alerts.value as? String, allow ? "1" : "0")
+    }
+
+    @MainActor
+    private func checkResetOffsets(in app: XCUIApplication, arabic: Bool = false) {
+        let fajr = app.textFields.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+            "offsets.fajr", arabic ? "الفجر" : "Fajr")).firstMatch
+        let sunrise = app.textFields.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+            "offsets.sunrise", arabic ? "الشروق" : "Sunrise")).firstMatch
+        let zero = arabic ? "٠" : "0"
+        replace(fajr, with: "3\n")
+        replace(sunrise, with: "-2\n")
+        XCTAssertEqual(fajr.value as? String, arabic ? "٣" : "3")
+        XCTAssertEqual(sunrise.value as? String, arabic ? "-٢" : "-2")
+
+        let reset = app.buttons["offsets.reset"]
+        reveal(reset, in: app)
+        XCTAssertEqual(reset.label, arabic ? "إعادة الدقائق إلى الصفر" : "Reset adjustments")
+        tap(reset)
+        app.swipeDown()
+        XCTAssertEqual(fajr.value as? String, zero)
+        XCTAssertEqual(sunrise.value as? String, zero)
+
+        app.terminate()
+        app.launch()
+        tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
+        tap(app.buttons[arabic ? "تنبيهات الصلاة" : "Prayer alerts"])
+        let offsets = app.buttons[arabic ? "تعديل مواقيت الصلاة بالدقائق" : "Prayer time offsets"]
+        reveal(offsets, in: app)
+        tap(offsets)
+        XCTAssertEqual(fajr.value as? String, zero)
+        XCTAssertEqual(sunrise.value as? String, zero)
     }
 
     @MainActor
@@ -522,8 +613,15 @@ final class FirstUseTests: XCTestCase {
         let rail = app.scrollViews["appearance.background"]
         XCTAssertTrue(rail.exists)
         let daylight = app.buttons["appearance.background.daylight"]
-        for _ in 0..<5 where !daylight.isHittable {
-            if arabic { rail.swipeRight() } else { rail.swipeLeft() }
+        let start = rail.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.28 : 0.72, dy: 0.5))
+        let end = rail.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.62 : 0.38, dy: 0.5))
+        for _ in 0..<8 {
+            if daylight.exists && daylight.isHittable { break }
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        guard daylight.exists && daylight.isHittable else {
+            XCTFail("Daylight is not reachable in Background\n\(rail.debugDescription)")
+            return
         }
         XCTAssertTrue(daylight.label.contains(arabic ? "ضوء النهار" : "Daylight"))
         tap(daylight)

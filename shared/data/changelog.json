@@ -59,6 +59,10 @@
      "ar": "على تلفاز أندرويد، اختر صلاة لمعاينة لافتة التذكير أو بطاقته أو سماع التذكير الصوتي أو الأذان. ويمكنك جدولة اختبار بعد ٣٠ ثانية وإلغاؤه. يوقف زر الإيقاف في الهاتف المقترن معاينة الأذان التي بدأت من الهاتف فقط. وعند بدء الأذان المجدول، تُغلق معاينة الأذان الجارية."},
     {"en": "Open a full-screen clock with the next prayer from Display & controls on Android TV.",
      "ar": "افتح شاشة الساعة بملء الشاشة مع موعد الصلاة القادمة من قسم «العرض والتحكم» على تلفاز أندرويد."},
+    {"en": "Choose System under Clock to follow your Android phone or iPhone’s 12- or 24-hour time setting.",
+     "ar": "اختر «النظام» ضمن «الساعة» لاتباع إعداد الوقت بنظام 12 أو 24 ساعة على هاتف أندرويد أو الآيفون."},
+    {"en": "On Android TV and phones, Reset adjustments clears all six prayer time offsets and keeps your Hijri adjustment and alert settings.",
+     "ar": "يعيد خيار «إعادة الدقائق إلى الصفر» على تلفاز أندرويد والهواتف تعديلات مواقيت الصلاة الستة إلى الصفر، ويحفظ تعديل التاريخ الهجري وإعدادات التنبيهات."},
     {"en": "On Android and iPhone, choose from 16 more backgrounds, including geometric patterns, the current theme’s artwork and Daylight, which follows your phone’s clock.",
      "ar": "على أندرويد وآيفون، اختر من بين ١٦ خلفية إضافية، منها الزخارف الهندسية وخلفية السمة الحالية و«ضوء النهار» الذي يتبع ساعة هاتفك."}
   ],

@@ -230,7 +230,7 @@ struct PrayerWidgetView: View {
         let formatter = DateFormatter()
         formatter.locale = snapshot.locale
         formatter.timeZone = TimeZone(identifier: snapshot.timezone)
-        formatter.dateFormat = snapshot.clock == "24" ? "HH:mm" : "h:mm a"
+        formatter.dateFormat = PhoneClock.pattern(snapshot.clock)
         return formatter.string(from: date)
     }
 
