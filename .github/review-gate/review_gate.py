@@ -1,0 +1,453 @@
+"""Review gate for pull requests, run by .github/workflows/review-gate.yml from the default branch.
+
+Only the reviewer named in the REVIEW_GATE_REVIEWER repository variable sets review labels, never on a head it pushed;
+labels added by other bots or apps are removed, labels added by people stay but never count. The label names come from
+the REVIEW_GATE_LABELS repository variable (JSON with approved, approved_with_comments and changes_requested).
+Review labels go when the head differs in patch from the head the reviewer last ruled on (a rebase keeps them), and
+when the base branch changes. The review-gate commit status passes
+only with an approving label and the reviewer's approval of the current head. A merge without both opens an issue.
+
+The gate also runs when a review is submitted, edited or dismissed, through the review-gate-trigger workflow that
+the gate's workflow_run starts from the default branch.
+
+The reviewer's approval is a native pull request review: the reviewer's latest approving or changes-requesting review
+of the current head, or of an earlier head with the same patch, decides. GitHub records a review's commit, so it can't
+be retargeted. No head approved this way may have been pushed by the reviewer.
+
+A pull request that changes a path listed in .agents/owner-approval on its base or default branch also needs an owner's
+approval: the latest native review of an owner that approves the current head, or an earlier head with the same patch.
+Owners are the owning user of a user's repository, and for an organization's repository the logins in the
+REVIEW_GATE_OWNERS repository variable. Only user accounts count, never apps, bots or the reviewer. Reviews from before
+the latest base change never count.
+Uses the Python standard library only and never runs pull request code.
+"""
+
+import base64
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+from urllib.parse import quote
+
+import owner_approval
+
+ROLES = ("approved", "approved_with_comments", "changes_requested")
+DEFAULT_LABELS = dict(zip(ROLES, ("Approved", "Approved with Comments", "Changes Requested")))
+VERDICT_ROLES = {"APPROVED": "approved", "APPROVED WITH COMMENTS": "approved_with_comments",
+                 "NEEDS FIXES": "changes_requested"}
+LABELS_VARIABLE = "REVIEW_GATE_LABELS"
+CONTEXT = "review-gate"
+DECISIONS = ("APPROVED", "CHANGES_REQUESTED")
+SUBMITTED = (*DECISIONS, "DISMISSED")
+HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@", re.MULTILINE)
+COMPARE_FILE_LIMIT = 300
+PULL_FILE_LIMIT = 3000
+OWNER_LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")
+
+
+class ApiError(Exception):
+    def __init__(self, status, message):
+        super().__init__(f"GitHub answered {status}: {message}")
+        self.status = status
+
+
+class Api:
+    """The few GitHub REST calls the gate makes with the workflow's token."""
+
+    def __init__(self, repository, token, url="https://api.github.com"):
+        self.repository, self.token, self.url = repository, token, url.rstrip("/")
+
+    def request(self, method, path, body=None):
+        headers = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {self.token}",
+                   "User-Agent": "review-gate", "X-GitHub-Api-Version": "2022-11-28"}
+        data = None if body is None else json.dumps(body).encode("utf-8")
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        request = urllib.request.Request(f"{self.url}/repos/{self.repository}/{path}", data=data, headers=headers,
+                                         method=method)
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                content = response.read()
+        except urllib.error.HTTPError as error:
+            with error:
+                raise ApiError(error.code, f"{method} {path.split('?')[0]}") from None
+        return json.loads(content) if content else None
+
+    def pull(self, number):
+        return self.request("GET", f"pulls/{number}")
+
+    def pages(self, path):
+        found, page = [], 1
+        while True:
+            batch = self.request("GET", f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}")
+            found += batch
+            if len(batch) < 100:
+                return found
+            page += 1
+
+    def reviews(self, number):
+        return self.pages(f"pulls/{number}/reviews")
+
+    def events(self, number):
+        return self.pages(f"issues/{number}/events")
+
+    def activity(self, branch):
+        return self.request("GET", f"activity?ref={quote('refs/heads/' + branch, safe='')}&per_page=100")
+
+    def compare(self, base, head):
+        return self.request("GET", f"compare/{quote(base, safe='/')}...{head}")
+
+    def files(self, number):
+        return self.pages(f"pulls/{number}/files")
+
+    def file(self, path, ref):
+        """A file's bytes on a branch, or None when it is not there."""
+        try:
+            found = self.request("GET", f"contents/{quote(path)}?ref={quote(ref, safe='')}")
+        except ApiError as error:
+            if error.status == 404:
+                return None
+            raise
+        if not isinstance(found, dict) or found.get("type") != "file":
+            return None
+        return base64.b64decode(found.get("content") or "")
+
+    def remove_label(self, number, name):
+        try:
+            self.request("DELETE", f"issues/{number}/labels/{quote(name, safe='')}")
+        except ApiError as error:
+            if error.status != 404:
+                raise
+
+    def comment(self, number, body):
+        self.request("POST", f"issues/{number}/comments", {"body": body})
+
+    def status(self, sha, state, description):
+        self.request("POST", f"statuses/{sha}", {"state": state, "context": CONTEXT, "description": description[:140]})
+
+    def issue(self, title, body):
+        self.request("POST", "issues", {"title": title, "body": body})
+
+
+def same_login(first, second):
+    return bool(first) and bool(second) and first.lower() == second.lower()
+
+
+def merged_by_bot(pull):
+    return (pull.get("merged_by") or {}).get("type") == "Bot"
+
+
+def label_names(pull):
+    return [label["name"] for label in pull.get("labels", [])]
+
+
+def review_labels(value):
+    """The review label name of each role from the REVIEW_GATE_LABELS value; an unset value or a missing role keeps
+    the default."""
+    if not (value or "").strip():
+        return dict(DEFAULT_LABELS)
+    try:
+        found = json.loads(value)
+    except ValueError:
+        found = None
+    if not isinstance(found, dict) or set(found) - set(ROLES) or not all(
+            isinstance(name, str) and name.strip() for name in found.values()):
+        raise ValueError(f"{LABELS_VARIABLE} must be JSON naming only {', '.join(ROLES)} with label names.")
+    labels = {**DEFAULT_LABELS, **{role: name.strip() for role, name in found.items()}}
+    if len({name.lower() for name in labels.values()}) != len(ROLES):
+        raise ValueError(f"{LABELS_VARIABLE} must give each role its own label.")
+    return labels
+
+
+def owner_logins(text):
+    """The user logins in an owners list (commas or spaces between them); app bots never count."""
+    return [login for login in re.split(r"[\s,]+", text or "") if OWNER_LOGIN.fullmatch(login)]
+
+
+class Gate:
+    """`owners` is the REVIEW_GATE_OWNERS value, or a function that reads it when an organization's repository needs
+    it; `labels` is the REVIEW_GATE_LABELS value or a function reading it."""
+
+    def __init__(self, api, repository, reviewer, owners=None, labels=None):
+        self.api, self.repository, self.reviewer = api, repository, (reviewer or "").strip()
+        self.owners, self.label_source = owners, labels
+        self.log, self._activity, self._reviews, self._labels, self._patches = [], None, None, None, {}
+
+    @property
+    def labels(self):
+        if self._labels is None:
+            self._labels = review_labels(self.label_source() if callable(self.label_source) else self.label_source)
+        return self._labels
+
+    @property
+    def verdict_labels(self):
+        return tuple(self.labels.values())
+
+    @property
+    def approval_labels(self):
+        return (self.labels["approved"], self.labels["approved_with_comments"])
+
+    def held_labels(self, pull):
+        return [name for name in label_names(pull) if name in self.verdict_labels]
+
+    def reviewer_labels(self, pull):
+        """The pull request's labels that count: every label except review labels not set by the reviewer."""
+        setters = self.label_setters(pull["number"])
+        return [name for name in label_names(pull)
+                if name not in self.verdict_labels or same_login(setters.get(name, (None, None))[0], self.reviewer)]
+
+    def note(self, text):
+        self.log.append(text)
+
+    def handle(self, name, event):
+        """Check the pull request's current state, whatever the event: GitHub may drop queued runs, so no run relies
+        on the event that started it, except a merge audit and a base change, which run on their own."""
+        if name == "workflow_run":
+            pulls = event["workflow_run"].get("pull_requests") or []
+            if not pulls:
+                return self.log
+            number = pulls[0]["number"]
+        elif name == "pull_request_target":
+            number = event["pull_request"]["number"]
+            if event["action"] == "closed":
+                if event["pull_request"].get("merged"):
+                    self.check_merge(event["pull_request"])
+                return self.log
+        else:
+            raise ValueError(f"Unexpected event {name}.")
+        pull = self.api.pull(number)
+        if pull["state"] != "open":
+            return self.log
+        if name == "pull_request_target" and event["action"] == "edited" and "base" in event.get("changes", {}):
+            self.remove(pull, self.held_labels(pull), f"the base changed to {pull['base']['ref']}. Review it again")
+        self.enforce(pull)
+        self.publish(pull)
+        return self.log
+
+    def remove(self, pull, labels, reason):
+        if not labels:
+            return
+        for name in labels:
+            self.api.remove_label(pull["number"], name)
+        pull["labels"] = [label for label in pull["labels"] if label["name"] not in labels]
+        self.api.comment(pull["number"], f"Removed {', '.join(labels)}: {reason}.")
+        self.note(f"removed {', '.join(labels)}: {reason}")
+
+    def enforce(self, pull):
+        """Remove review labels other bots or apps set, approvals of a head the reviewer pushed, and the reviewer's
+        review labels from before a real change: the head the reviewer last ruled on differs in patch from the current
+        head. Labels people add stay, and never count."""
+        held = self.held_labels(pull)
+        if not held:
+            return
+        setters = self.label_setters(pull["number"])
+        for name in held:
+            login, kind = setters.get(name, (None, None))
+            if kind == "Bot" and not same_login(login, self.reviewer):
+                self.remove(pull, [name], f"only {self.reviewer or 'the reviewer'} sets review labels among bots, "
+                                          f"not {login}")
+        if not self.reviewer:
+            return
+        sha = pull["head"]["sha"]
+        approvals = [name for name in self.own_labels(pull, setters) if name in self.approval_labels]
+        if approvals and same_login(self.pusher(pull), self.reviewer):
+            self.remove(pull, approvals, f"{self.reviewer} pushed head {sha} and cannot approve it")
+        reviewed = self.last_reviewed(pull["number"])
+        if reviewed and reviewed != sha and self.own_labels(pull, setters):
+            if self.same_patch(pull["base"]["ref"], reviewed, sha):
+                self.note(f"kept labels: {sha} has the same patch as {reviewed}")
+            else:
+                self.remove(pull, self.own_labels(pull, setters),
+                            f"new changes in {sha} since the review of {reviewed}. Review this head again")
+
+    def own_labels(self, pull, setters):
+        return [name for name in self.held_labels(pull)
+                if same_login(setters.get(name, (None, None))[0], self.reviewer)]
+
+    def label_events(self, number):
+        """Each label added to the pull request, in order: (label, login of who added it, their account type)."""
+        return [((entry.get("label") or {}).get("name"), (entry.get("actor") or {}).get("login"),
+                 (entry.get("actor") or {}).get("type"))
+                for entry in self.api.events(number) if entry.get("event") == "labeled"]
+
+    def label_setters(self, number):
+        """Who added each label last: label -> (login, account type)."""
+        return {name: (login, kind) for name, login, kind in self.label_events(number)}
+
+    def pusher(self, pull, sha=None):
+        """Who pushed a head of the pull request (the current one by default): the repository activity for the head
+        branch, else the pull request's author."""
+        head, sha = pull["head"], sha or pull["head"]["sha"]
+        if (head.get("repo") or {}).get("full_name", "").lower() == self.repository.lower():
+            if self._activity is None:
+                self._activity = self.api.activity(head["ref"])
+            for entry in self._activity:
+                if entry.get("after") == sha and entry.get("actor"):
+                    return entry["actor"]["login"]
+        return pull["user"]["login"]
+
+    def patch(self, base, head):
+        if (base, head) not in self._patches:
+            self._patches[base, head] = self.compared_patch(base, head)
+        return self._patches[base, head]
+
+    def compared_patch(self, base, head):
+        try:
+            files = self.api.compare(base, head).get("files")
+        except ApiError as error:
+            self.note(f"could not compare {head}: {error}")
+            return None
+        if files is None or len(files) >= COMPARE_FILE_LIMIT:
+            return None
+        return sorted((entry["filename"], entry.get("previous_filename") or "", entry["status"],
+                       HUNK_HEADER.sub("@@", entry["patch"]) if "patch" in entry else "blob " + entry.get("sha", ""))
+                      for entry in files)
+
+    def same_patch(self, base, before, after):
+        old = self.patch(base, before)
+        return old is not None and old == self.patch(base, after)
+
+    def reviews(self, number):
+        """Each submitted review that approves, requests changes or was dismissed, in order."""
+        if self._reviews is None:
+            self._reviews = [review for review in self.api.reviews(number) if review.get("state") in SUBMITTED]
+        return self._reviews
+
+    def reviews_by(self, number, login, users_only=False):
+        return [review for review in self.reviews(number)
+                if same_login((review.get("user") or {}).get("login"), login)
+                and (not users_only or review["user"].get("type") == "User")]
+
+    def decisions(self, number, login, users_only=False):
+        """The account's approving and changes-requesting reviews in order, without those from before the latest base
+        change: an approval covers the diff against the base it was given for."""
+        changes = [entry.get("created_at") or "" for entry in self.api.events(number)
+                   if entry.get("event") == "base_ref_changed"]
+        since = max(changes, default=None)
+        return [review for review in self.reviews_by(number, login, users_only) if review["state"] in DECISIONS
+                and (since is None or (review.get("submitted_at") or "") > since)]
+
+    def last_reviewed(self, number):
+        found = [review for review in self.reviews_by(number, self.reviewer) if review["state"] in DECISIONS]
+        return found[-1]["commit_id"] if found else None
+
+    def approved_commit(self, pull, login, sha=None, users_only=False):
+        """The commit of the account's latest approving or changes-requesting review of the head, or of an earlier head
+        with the same patch, when that review approves it; otherwise None. The one check for the reviewer's approval
+        and an owner's."""
+        sha = sha or pull["head"]["sha"]
+        latest, covers = None, {}
+        for review in self.decisions(pull["number"], login, users_only):
+            commit = review["commit_id"]
+            if commit not in covers:
+                covers[commit] = commit == sha or self.same_patch(pull["base"]["ref"], commit, sha)
+            if covers[commit]:
+                latest = review
+        return latest["commit_id"] if latest and latest["state"] == "APPROVED" else None
+
+    def approval_problem(self, pull, sha=None):
+        """Why the reviewer's approval of this head (the current one by default) is not valid."""
+        sha = sha or pull["head"]["sha"]
+        approved = self.approved_commit(pull, self.reviewer, sha)
+        if approved is None:
+            return f"no approving review of head {sha[:12]} from {self.reviewer}"
+        for pushed in dict.fromkeys((approved, sha)):
+            if same_login(self.pusher(pull, pushed), self.reviewer):
+                return f"{self.reviewer} pushed head {pushed[:12]}"
+        return None
+
+    def problem(self, pull, labels):
+        if not self.reviewer:
+            return "REVIEW_GATE_REVIEWER is not set"
+        if not set(self.approval_labels).intersection(labels):
+            return f"no {' or '.join(self.approval_labels)} label"
+        return self.approval_problem(pull) or self.owner_problem(pull)
+
+    def owner_globs(self, pull):
+        """The owner-approval globs on the base and default branches, never the pull request's head. Raises ApiError
+        or owner_approval.FormatError when they can't be read."""
+        globs = []
+        for ref in dict.fromkeys((pull["base"]["ref"], pull["base"]["repo"]["default_branch"])):
+            data = self.api.file(owner_approval.PATH, ref)
+            globs += owner_approval.parse(data) if data is not None else []
+        return globs
+
+    def protected_changes(self, pull):
+        """The changed paths that need an owner's approval. Raises ApiError or owner_approval.FormatError when that is
+        unclear."""
+        globs = self.owner_globs(pull)
+        files = self.api.files(pull["number"])
+        paths = [path for entry in files for path in (entry["filename"], entry.get("previous_filename")) if path]
+        found = [path for path in paths if owner_approval.protected(path, globs)]
+        if len(files) >= PULL_FILE_LIMIT:
+            found.append(f"more than {PULL_FILE_LIMIT - 1} files, not all listed by GitHub")
+        return found
+
+    def owner_logins(self, pull):
+        owner = pull["base"]["repo"]["owner"]
+        if owner.get("type") == "User":
+            return [owner["login"]]
+        value = self.owners() if callable(self.owners) else self.owners
+        return [login for login in owner_logins(value) if not same_login(login, self.reviewer)]
+
+    def owner_problem(self, pull):
+        """Why the pull request still needs an owner's approval, or None when it changes no owner-approval path or an
+        owner approved its head (or an earlier head with the same patch)."""
+        try:
+            changed = self.protected_changes(pull)
+            if not changed:
+                return None
+            owners = self.owner_logins(pull)
+        except (ApiError, owner_approval.FormatError) as error:
+            self.note(f"could not check the owner-approval paths: {error}")
+            return f"the owner-approval paths could not be checked ({error})"
+        sha = pull["head"]["sha"]
+        listed = ", ".join(changed[:3]) + (" and more" if len(changed) > 3 else "")
+        if not owners:
+            return f"it changes owner-approval paths ({listed}) and REVIEW_GATE_OWNERS names no owner"
+        if any(self.approved_commit(pull, owner, users_only=True) for owner in owners):
+            return None
+        return f"it changes owner-approval paths ({listed}) without an owner's approval of head {sha[:12]}"
+
+    def publish(self, pull):
+        problem = self.problem(pull, self.reviewer_labels(pull))
+        sha = pull["head"]["sha"]
+        if problem:
+            self.api.status(sha, "failure", f"Not approved: {problem}.")
+        else:
+            self.api.status(sha, "success", f"Approved by {self.reviewer} for {sha[:12]}.")
+        self.note(f"status {'failure' if problem else 'success'} on {sha}")
+
+    def check_merge(self, pull):
+        if not merged_by_bot(pull):
+            self.note(f"merge of {pull['head']['sha']} was by a user")
+            return
+        problem = self.problem(pull, self.reviewer_labels(pull))
+        if not problem:
+            self.note(f"merge of {pull['head']['sha']} was approved")
+            return
+        merged_by = (pull.get("merged_by") or {}).get("login", "unknown")
+        self.api.issue(f"Pull request #{pull['number']} merged without a valid approval",
+                       f"#{pull['number']} was merged by {merged_by} at head {pull['head']['sha']}: {problem}.\n\n"
+                       f"A merge needs the {' or '.join(self.approval_labels)} label and the reviewer's approval of the merged "
+                       "head: a native approving pull request review from the reviewer. A change to an owner-approval path also "
+                       "needs an owner's native approving review.")
+        self.note(f"opened an issue: {problem}")
+
+
+def main():
+    repository = os.environ["GITHUB_REPOSITORY"]
+    with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as stream:
+        event = json.load(stream)
+    api = Api(repository, os.environ["GITHUB_TOKEN"], os.environ.get("GITHUB_API_URL", "https://api.github.com"))
+    gate = Gate(api, repository, os.environ.get("REVIEW_GATE_REVIEWER"), os.environ.get("REVIEW_GATE_OWNERS"),
+                os.environ.get(LABELS_VARIABLE))
+    for line in gate.handle(os.environ["GITHUB_EVENT_NAME"], event):
+        print(line)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
