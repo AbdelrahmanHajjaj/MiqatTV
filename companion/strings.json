@@ -2,6 +2,7 @@
   "aboutAutoUpdates":{"en":"Check for updates automatically","ar":"التحقق تلقائيًا من التحديثات"},
   "phone_clock_hour":{"en":"Hour","ar":"الساعة"},
   "phone_online_disclosure":{"en":"Check online sends the coordinates used for these prayer times to AlAdhan.","ar":"يرسل التحقق عبر الإنترنت الإحداثيات المستخدمة لحساب هذه المواقيت إلى AlAdhan."},
+  "phone_clock_system":{"en":"System","ar":"النظام"},
   "phone_clock_minute":{"en":"Minute","ar":"الدقيقة"},
   "phone_fasting":{"en":"Fasting reminders","ar":"تذكيرات الصيام"},
   "phone_fasting_eve":{"en":"Day-before reminder","ar":"التذكير في اليوم السابق"},
