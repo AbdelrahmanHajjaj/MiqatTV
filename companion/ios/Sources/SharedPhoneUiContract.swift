@@ -7,7 +7,7 @@ protocol SharedPhoneUiContract {
     static func bindPrayerHijri() -> PhoneNumberBinding
     static func bindPrayerFacing() -> HiddenPhoneUiBinding<PhoneNumberBinding>
     static func bindPrayerToday() -> PhoneActionBinding
-    static func bindPrayerOnline() -> HiddenPhoneUiBinding<PhoneActionBinding>
+    static func bindPrayerOnline() -> PhoneActionBinding
     static func bindRemindersEnabled() -> PhoneToggleBinding
     static func bindPrayerOffsets() -> PhoneActionBinding
     static func bindRemindersBefore() -> PhoneChoiceBinding
@@ -112,10 +112,6 @@ extension SharedPhoneUiContract {
     static func bindPrayerFacing() -> HiddenPhoneUiBinding<PhoneNumberBinding> {
         HiddenPhoneUiBinding(id: "prayer.facing", state: "os-unsupported",
                              reason: "Phone Qibla follows the handset compass. A fixed room bearing calibrates a stationary TV screen.")
-    }
-    static func bindPrayerOnline() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "prayer.online", state: "unimplemented",
-                             reason: "Standalone phone prayer times are calculated locally. The TV reference comparison has no phone screen.")
     }
     static func bindRemindersPauseMedia() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
         HiddenPhoneUiBinding(id: "reminders.pause-media", state: "os-unsupported",
@@ -356,6 +352,7 @@ enum SharedPhoneUiDefinition {
     static let prayerZone = PhoneUiDefinition(id: "prayer.zone", label: "timeZone")
     static let prayerHijri = PhoneUiDefinition(id: "prayer.hijri", label: "hijriAdjust", storageId: "prayer.hijri-offset")
     static let prayerToday = PhoneUiDefinition(id: "prayer.today", label: "today")
+    static let prayerOnline = PhoneUiDefinition(id: "prayer.online", label: "checkOnline")
     static let remindersEnabled = PhoneUiDefinition(id: "reminders.enabled", label: "scheduledAlerts")
     static let prayerOffsets = PhoneUiDefinition(id: "prayer.offsets", label: "prayerOffsets")
     static let remindersBefore = PhoneUiDefinition(id: "reminders.before", label: "remind",
