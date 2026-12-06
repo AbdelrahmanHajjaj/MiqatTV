@@ -509,7 +509,8 @@ private struct PhoneClockScreen: View {
                             .font(.subheadline)
                         Text(preferences.prayerNames()[Int(next.next)] + " · " + preferences.time(date)).font(.title2)
                     } else {
-                        Text(preferences.text("phone_unavailable")).foregroundStyle(.secondary)
+                        Text(preferences.text("phone_unavailable"))
+                            .foregroundStyle(PhoneAppearance.secondaryArtworkText(preferences))
                     }
                 }
                 .multilineTextAlignment(.center)
@@ -519,8 +520,7 @@ private struct PhoneClockScreen: View {
         }
         .foregroundStyle(ink)
         .background {
-            PhoneBackdrop(preferences: preferences, scene: preferences.showArtwork ? preferences.background : "plain",
-                          shade: 0.76).ignoresSafeArea()
+            PhoneBackdrop(preferences: preferences, scene: preferences.background, shade: 0.76).ignoresSafeArea()
         }
         .navigationTitle(preferences.text("clockScreen"))
     }
