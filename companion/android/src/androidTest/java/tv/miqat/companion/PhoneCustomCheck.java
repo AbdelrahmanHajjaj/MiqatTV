@@ -176,13 +176,10 @@ final class PhoneCustomCheck {
                     && alertUpgrade.changed(Map.of("call.dhuhr.before", "0")).before[2] == 0,
                     "Upgrade or default reminder edits replaced a saved per-prayer lead");
             checkSpokenChannels(c, alertUpgrade);
-            Set<String> layoutFields = Set.of("appearance.countdown", "appearance.position",
-                    "appearance.prayers", "appearance.mihrab-opacity");
             Map<String, String> versionFourteen = new LinkedHashMap<>(alertUpgrade.values);
-            versionFourteen.keySet().removeAll(layoutFields);
+            versionFourteen.keySet().retainAll(alertUpgrade.data.idsAt(15));
             versionFourteen.remove("appearance.lighting");
             versionFourteen.remove("appearance.cycle");
-            versionFourteen.remove("reminders.close");
             versionFourteen.put("reminders.spoken", "true");
             PhoneUiCheck.check(PhoneStore.preferences(c).edit().putString("settings", new JSONObject()
                     .put("version", 14).put("values", new JSONObject(versionFourteen)).toString()).commit(),
@@ -199,7 +196,7 @@ final class PhoneCustomCheck {
                     && savedLighting.number("appearance.cycle") == 15,
                     "Saving lighting or rotation changed settings migrated from version 14");
             Map<String, String> versionFifteen = new LinkedHashMap<>(savedLighting.values);
-            versionFifteen.keySet().removeAll(layoutFields);
+            versionFifteen.keySet().retainAll(savedLighting.data.idsAt(16));
             versionFifteen.remove("reminders.close");
             PhoneUiCheck.check(PhoneStore.preferences(c).edit().putString("settings", new JSONObject()
                     .put("version", 15).put("values", new JSONObject(versionFifteen)).toString()).commit(),
@@ -214,7 +211,9 @@ final class PhoneCustomCheck {
                     && savedClose.number("reminders.close") == 5,
                     "Saving the close timer changed settings migrated from version 15");
             Map<String, String> versionSixteen = new LinkedHashMap<>(savedClose.values);
-            versionSixteen.keySet().removeAll(layoutFields);
+            versionSixteen.keySet().retainAll(savedClose.data.idsAt(17));
+            versionSixteen.keySet().removeAll(Set.of("appearance.countdown", "appearance.position",
+                    "appearance.prayers", "appearance.mihrab-opacity"));
             PhoneUiCheck.check(PhoneStore.preferences(c).edit().putString("settings", new JSONObject()
                     .put("version", 16).put("values", new JSONObject(versionSixteen)).toString()).commit(),
                     "Could not save the close timer schema fixture");
