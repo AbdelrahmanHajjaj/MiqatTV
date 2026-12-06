@@ -34,6 +34,7 @@
 - Open a full-screen clock with the next prayer from Display & controls on Android TV.
 - Choose System under Clock to follow your Android phone or iPhone’s 12- or 24-hour time setting.
 - On Android TV and phones, Reset adjustments clears all six prayer time offsets and keeps your Hijri adjustment and alert settings.
+- Appearance settings on Android phone and iPhone include a shortcut back to Prayer Home.
 
 ## v0.7.21
 
