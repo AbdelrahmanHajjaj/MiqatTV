@@ -1,0 +1,40 @@
+name: Review gate
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, labeled, unlabeled, edited, closed]
+  workflow_run:
+    workflows: ["Review gate trigger"]
+    types: [completed]
+
+permissions: {}
+
+# GitHub keeps one pending run per group and cancels older pending ones, so every run checks the current state,
+# and a merge audit or base change gets a group of its own.
+concurrency:
+  group: >-
+    review-gate-${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number || github.run_id }}-${{
+    (github.event.action == 'closed' || github.event.changes.base) && github.run_id || 'state' }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github/review-gate
+      - run: python3 .github/review-gate/review_gate.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REVIEW_GATE_REVIEWER: ${{ vars.REVIEW_GATE_REVIEWER }}
+          REVIEW_GATE_OWNERS: ${{ vars.REVIEW_GATE_OWNERS }}
+          REVIEW_GATE_LABELS: ${{ vars.REVIEW_GATE_LABELS }}
