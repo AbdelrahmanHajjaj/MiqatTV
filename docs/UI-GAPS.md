@@ -78,12 +78,6 @@ must account for every other ID; this report alone does not prove implementation
 | `appearance.favourites` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
 | `appearance.focus-lighting` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
 
-### Choice values
-
-| Control | Missing values | State | Reason |
-| --- | --- | --- | --- |
-| `appearance.theme` | `custom` | unimplemented | Phone appearance uses bundled themes and has no theme import. |
-
 ## Android phone
 
 | Control | State | Reason |

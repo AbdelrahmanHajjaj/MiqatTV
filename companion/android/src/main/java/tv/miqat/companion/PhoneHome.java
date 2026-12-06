@@ -12,6 +12,7 @@ import tv.miqat.companion.core.PhoneHomePrayer;
 import tv.miqat.companion.core.PhonePrayerSelection;
 import tv.miqat.companion.core.PhonePrayerRules;
 import tv.miqat.core.AppearanceRotation;
+import tv.miqat.core.ThemePalette;
 
 /** Daily prayer rendering and its foreground countdown; no preference or alarm ownership. */
 final class PhoneHome {
@@ -212,6 +213,7 @@ final class PhoneHome {
         panel.setLayoutDirection(a.ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         int padding = a.views.dp(layout.getShowsMihrab() ? 20 : 12);
         panel.setPadding(padding, layout.getShowsMihrab() ? padding * 2 : padding, padding, padding);
+        LinearLayout content = panel;
         if (layout.getShowsMihrab()) {
             ShapeDrawable shape = new ShapeDrawable(new android.graphics.drawable.shapes.Shape() {
                 private final android.graphics.Path path = new android.graphics.Path();
@@ -222,12 +224,19 @@ final class PhoneHome {
             });
             shape.getPaint().setColor(a.surface);
             shape.getPaint().setAntiAlias(true);
-            shape.setAlpha(ui.settings.number("appearance.mihrab-opacity") * 255 / 100);
+            int opacity = ui.settings.number("appearance.mihrab-opacity");
+            shape.setAlpha(opacity * 255 / 100);
             panel.setBackground(shape);
+            if (ui.displayedAppearance.customTheme() && ThemePalette.INSTANCE.mihrabNeedsTextSurface(
+                    a.ground, a.surface, a.ink, a.muted, a.accent, 0xd2, opacity)) {
+                content = a.views.column();
+                content.setBackgroundColor(a.surface);
+                panel.addView(content);
+            }
         } else panel.setBackground(a.views.background(a.surface, 16));
         lane.addView(panel, new LinearLayout.LayoutParams(0, -2, 5));
         if (side < 0) lane.addView(new Space(a), new LinearLayout.LayoutParams(0, 1, 1));
-        nextPrayer(panel, now, true);
+        nextPrayer(content, now, true);
     }
 
     private void verse() throws Exception {
@@ -259,7 +268,7 @@ final class PhoneHome {
         entry.setTag("phone.hijri.event");
         entry.setBackground(new RippleDrawable(
                 ColorStateList.valueOf((a.accent & 0xffffff) | 0x22000000),
-                a.views.background((a.accent & 0xffffff) | 0x10000000, 10), null));
+                a.views.background(ui.displayedAppearance.customTheme() ? a.ground : (a.accent & 0xffffff) | 0x10000000, 10), null));
         entry.setTextSize(12);
         entry.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         entry.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
@@ -373,7 +382,7 @@ final class PhoneHome {
             row.setSelected(occurrence.getUpcoming());
             GradientDrawable shape = a.views.background(android.graphics.Color.TRANSPARENT, 18);
             if (row.isSelected()) {
-                shape.setColor((a.accent & 0xffffff) | 0x16000000);
+                shape.setColor(ui.displayedAppearance.customTheme() ? a.ground : (a.accent & 0xffffff) | 0x16000000);
                 shape.setStroke(a.views.dp(2), a.accent);
             }
             row.setBackground(

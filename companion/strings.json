@@ -1,4 +1,8 @@
 {
+  "phone_theme_edit":{"en":"Edit custom colours","ar":"تعديل الألوان المخصصة"},
+  "phone_theme_import":{"en":"Import theme file","ar":"استيراد ملف سمة"},
+  "phone_theme_file_invalid":{"en":"Choose a valid Miqat theme file with readable colours.","ar":"اختر ملف سمة ميقات صالحًا بألوان واضحة للقراءة."},
+  "phone_theme_colors_invalid":{"en":"Use #RRGGBB colours with enough contrast to read the text.","ar":"استخدم ألوانًا بصيغة ‎#RRGGBB‎ وتباينًا كافيًا لقراءة النص."},
   "phone_adhan_finished":{"en":"Adhan finished","ar":"انتهى الأذان"},
   "phone_test_background":{"en":"Test background notification in 30 seconds","ar":"اختبار إشعار الخلفية بعد ٣٠ ثانية"},
   "phone_before_override":{"en":"Use a custom reminder time","ar":"استخدام وقت تذكير مخصّص"},

@@ -55,6 +55,10 @@ final class WidgetOptions {
         return options;
     }
 
+    String artworkTheme(PhoneStore settings) {
+        return scene.equals("app") || theme.equals("app") ? settings.value("appearance.theme") : theme;
+    }
+
     int height() {
         if (layout.equals("circle")) return CIRCLE_SIZE;
         return layout.equals("day") ? 300 : layout.equals("next") ? 80 : 140;

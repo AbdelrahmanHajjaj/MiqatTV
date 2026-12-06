@@ -26,14 +26,13 @@ final class PhoneBackdrop extends Drawable {
                 @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
             };
 
-    static Drawable selected(android.content.Context context, PhoneStore settings, String selected, String theme)
+    static Drawable selected(android.content.Context context, PhoneStore settings, String scene, String theme)
             throws Exception {
-        String scene = settings.data.background(selected, theme);
-        org.json.JSONObject colors = settings.data.colors(theme);
+        org.json.JSONObject colors = settings.colors(theme);
         if (scene.equals("plain"))
             return new android.graphics.drawable.ColorDrawable(Color.parseColor(colors.getString("lapis-900")));
         org.json.JSONObject art = settings.data.source.getJSONObject("backgroundArt");
-        org.json.JSONArray layers = art.getJSONObject("recipes").getJSONObject(theme).optJSONArray(scene);
+        org.json.JSONArray layers = art.getJSONObject("recipes").getJSONObject(settings.recipeTheme(theme)).optJSONArray(scene);
         if (layers == null) return new PhoneBackdrop(read(context, scene));
         return new Generated(context, colors, scene, layers, art.getJSONArray("daylight"));
     }

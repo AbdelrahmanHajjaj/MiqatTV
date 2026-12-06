@@ -5,6 +5,7 @@ import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 
 import org.json.JSONObject;
+import tv.miqat.core.ThemePalette;
 
 /** Bounded widget background image; foreground text stays native and accessible. */
 final class WidgetBackground {
@@ -15,6 +16,8 @@ final class WidgetBackground {
             PhoneStore settings,
             WidgetOptions options,
             JSONObject colors,
+            String scene,
+            ThemePalette.WidgetContrast contrast,
             int width,
             int height)
             throws Exception {
@@ -44,28 +47,26 @@ final class WidgetBackground {
         else outline.addRoundRect(0, 0, width, height, radius, radius, Path.Direction.CW);
         canvas.clipPath(outline);
         canvas.drawColor(Color.parseColor(colors.getString("lapis-800")));
-        String scene =
-                options.scene.equals("app")
-                        ? settings.data.background(settings.value("appearance.background"), settings.value("appearance.theme"))
-                        : options.scene;
         if (!scene.equals("plain")) {
+            int ground = Color.parseColor(colors.getString("lapis-900"));
+            int artworkShade = contrast == null ? 153 : contrast.getShade();
             try {
                 android.graphics.drawable.Drawable backdrop = PhoneBackdrop.selected(context, settings, scene,
-                        options.theme.equals("app") ? settings.value("appearance.theme") : options.theme);
+                        options.artworkTheme(settings));
                 backdrop.setBounds(0, 0, width, height);
                 backdrop.draw(canvas);
-                int ground = Color.parseColor(colors.getString("lapis-900"));
                 GradientDrawable shade =
                         new GradientDrawable(
                                 GradientDrawable.Orientation.TOP_BOTTOM,
                                 new int[] {
-                                    (ground & 0xffffff) | 0x99000000,
-                                    (ground & 0xffffff) | 0xe5000000
+                                    (ground & 0xffffff) | (artworkShade << 24),
+                                    (ground & 0xffffff) | (Math.max(229, artworkShade) << 24)
                                 });
                 shade.setBounds(0, 0, width, height);
                 shade.draw(canvas);
             } catch (java.io.IOException unavailable) {
                 android.util.Log.w("MiqatWidget", "Widget background unavailable", unavailable);
+                if (contrast != null) canvas.drawColor(ground);
             }
         }
         return image;

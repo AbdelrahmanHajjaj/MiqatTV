@@ -540,7 +540,7 @@ struct TVDetails: View {
             "display.clock": preferences.clock, "display.digits": preferences.digits,
             "display.size": String(preferences.displaySize), "radio.station": preferences.radioStation
         ]
-        phone["appearance.background"] = PhoneAppearance.catalog.resolved(preferences.background, theme: preferences.theme)
+        phone["appearance.background"] = PhoneAppearance.catalog.resolved(preferences.background, preferences: preferences)
         if preferences.locationConfirmed && preferences.custom == nil {
             phone["prayer.location"] = preferences.cityID
         }

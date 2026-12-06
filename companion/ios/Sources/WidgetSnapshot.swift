@@ -33,6 +33,13 @@ struct WidgetSnapshot: Codable {
         let name: String
     }
 
+    struct Contrast: Codable {
+        let shade: Int
+        let minimumOpacity: Int
+        let minimumHighlightOpacity: Int
+        static let opaque = Self(shade: 255, minimumOpacity: 255, minimumHighlightOpacity: 256)
+    }
+
     let days: [Day]
     let names: [String]
     let arabic: Bool
@@ -44,6 +51,9 @@ struct WidgetSnapshot: Codable {
     var scenes: [Scene]?
     var phoneScene: String?
     var phoneTheme: String?
+    var phoneRecipe: String?
+    var plainContrast: Contrast?
+    var sceneContrast: Contrast?
     var phoneArtwork: Data?
     var locationConfirmed: Bool?
     var locationMessage: String?
@@ -107,18 +117,19 @@ struct WidgetSnapshot: Codable {
         case scene(String)
     }
 
-    func artwork(for choice: String?, at date: Date, calendar: Calendar = .current) -> Artwork? {
+    func artwork(for choice: String?, at date: Date, opacityPercent: Int = 100, calendar: Calendar = .current) -> Artwork? {
+        guard opacityPercent > 0 else { return nil }
         if let theme = daylightTheme(for: choice) {
             return .daylight(theme: theme, minute: PhoneClock.localMinute(at: date, calendar: calendar))
         }
-        if choice == "app", phoneScene != nil, let phoneArtwork { return .saved(phoneArtwork) }
-        let id = choice == "app" ? phoneScene : choice
-        guard let id, id != "plain", scenes?.contains(where: { $0.id == id }) == true else { return nil }
-        return .scene(id)
+        guard let id = choice == "app" ? phoneScene : choice, id != "plain" else { return nil }
+        if choice == "app", let phoneArtwork { return .saved(phoneArtwork) }
+        return scenes?.contains(where: { $0.id == id }) == true ? .scene(id) : nil
     }
 
     private func daylightTheme(for choice: String?) -> String? {
-        choice == "app" && phoneScene == "daylight" ? phoneTheme : nil
+        guard choice == "app", phoneScene == "daylight" else { return nil }
+        return phoneRecipe ?? (phoneTheme == "custom" ? "mihrab" : phoneTheme)
     }
 
     func updateDates(from now: Date, until horizon: Date, circle: Bool, scene: String?) -> Set<Date> {
@@ -135,6 +146,22 @@ struct WidgetSnapshot: Codable {
             }
         }
         return updates
+    }
+
+    func contrast(for palette: String?, artwork: Bool) -> Contrast? {
+        if let palette, palettes?.contains(where: { $0.id == palette }) == true { return nil }
+        if let phoneTheme {
+            guard phoneTheme == "custom" else { return nil }
+        } else {
+            guard let palettes else { return nil }
+            let base = palettes.first(where: { $0.id == "mihrab" })?.colors ?? [:]
+            if palettes.contains(where: {
+                $0.colors == colors || base.merging($0.colors) { _, selected in selected } == colors
+            }) {
+                return nil
+            }
+        }
+        return (artwork ? sceneContrast : plainContrast) ?? .opaque
     }
 
     static func opacity(percent: Int) -> Double {

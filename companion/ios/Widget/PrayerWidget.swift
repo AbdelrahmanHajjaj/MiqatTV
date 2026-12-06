@@ -32,6 +32,15 @@ struct PrayerWidgetEntry: TimelineEntry {
 
     var next: (index: Int, time: Date)? { snapshot?.nextPrayer(at: date) }
 
+    var artwork: WidgetSnapshot.Artwork? {
+        snapshot?.artwork(for: options.scene?.id, at: date, opacityPercent: options.opacityPercent)
+    }
+    var contrast: WidgetSnapshot.Contrast? { snapshot?.contrast(for: options.palette?.id, artwork: artwork != nil) }
+    var backdropOpacity: Double {
+        max(WidgetSnapshot.opacity(percent: options.opacityPercent), Double(contrast?.minimumOpacity ?? 0) / 255)
+    }
+    var outlineHighlight: Bool { backdropOpacity < Double(contrast?.minimumHighlightOpacity ?? 0) / 255 }
+
     var message: String {
         let fallback = String(localized: "Open Miqat")
         if snapshot?.needsRefresh(at: date) == true { return snapshot?.refreshMessage ?? fallback }
@@ -92,10 +101,10 @@ struct PrayerWidgetView: View {
         .environment(\.layoutDirection, entry.snapshot?.arabic == true ? .rightToLeft : .leftToRight)
         .environment(\.locale, entry.snapshot?.locale ?? .current)
         .containerBackground(for: .widget) {
-            PrayerWidgetBackdrop(artwork: entry.snapshot?.artwork(for: entry.options.scene?.id, at: entry.date),
+            PrayerWidgetBackdrop(artwork: entry.artwork,
                 phoneColors: entry.snapshot?.colors ?? [:],
                 ground: color("lapis-900", fallback: Color(red: 0.04, green: 0.18, blue: 0.20)),
-                opacity: WidgetSnapshot.opacity(percent: entry.options.opacityPercent))
+                opacity: entry.backdropOpacity, contrast: entry.contrast)
         }
         .widgetURL(URL(string: "miqat://prayer"))
     }
@@ -144,7 +153,13 @@ struct PrayerWidgetView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
-                    .background(index == next.index ? .white.opacity(0.17) : .clear, in: .rect(cornerRadius: 6))
+                    .background(index == next.index && !entry.outlineHighlight ? .white.opacity(0.17) : .clear,
+                                in: .rect(cornerRadius: 6))
+                    .overlay {
+                        if index == next.index && entry.outlineHighlight {
+                            RoundedRectangle(cornerRadius: 6).strokeBorder(color("gold-400", fallback: .yellow), lineWidth: 2)
+                        }
+                    }
                 }
             }
         }

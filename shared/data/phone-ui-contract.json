@@ -1,10 +1,8 @@
 {
-  "version": 17,
+  "version": 18,
   "defaultCity": "cairo",
   "defaultFajrVoice": "chebae_fajr",
-  "choiceGaps": [
-    {"id":"appearance.theme","values":["custom"],"state":"unimplemented","reason":"Phone appearance uses bundled themes and has no theme import."}
-  ],
+  "choiceGaps": [],
   "iosGaps": [
     {"id":"about.check-updates","state":"os-unsupported","reason":"The iPhone app is updated through its Apple distribution channel."},
     {"id":"reminders.pause-media","state":"os-unsupported","reason":"iOS audio sessions can interrupt other audio, while playback commands belong to the app playing the media."}

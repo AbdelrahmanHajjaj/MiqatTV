@@ -230,8 +230,37 @@ final class PhoneCustomCheck {
             PhoneStore savedLayout = PhoneStore.read(c);
             PhoneUiCheck.check(savedLayout.values.entrySet().containsAll(versionSixteen.entrySet())
                     && savedLayout.values.entrySet().containsAll(layoutEdits.entrySet())
-                    && new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == 17,
+                    && new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == savedLayout.data.version,
                     "Saving Home layout changed settings migrated from version 16 or failed to persist the new schema");
+            Map<String, String> versionSeventeen = new LinkedHashMap<>(savedLayout.values);
+            versionSeventeen.keySet().retainAll(savedLayout.data.idsAt(18));
+            versionSeventeen.remove(PhoneTheme.STORAGE);
+            versionSeventeen.put("appearance.preset", "aurora");
+            versionSeventeen.put("appearance.theme", "aurora");
+            versionSeventeen.put("appearance.background", "golden_coast");
+            JSONObject layoutRecord = new JSONObject().put("version", 17).put("values", new JSONObject(versionSeventeen));
+            PhoneUiCheck.check(PhoneStore.preferences(c).edit().putString("settings", layoutRecord.toString()).commit(),
+                    "Could not save the Home layout schema fixture");
+            PhoneStore paletteUpgrade = PhoneStore.read(c);
+            PhoneUiCheck.check(paletteUpgrade.values.entrySet().containsAll(versionSeventeen.entrySet())
+                    && paletteUpgrade.value(PhoneTheme.STORAGE).isEmpty(),
+                    "The palette upgrade lost saved settings or failed to add an empty palette");
+            String palette = new JSONObject().put("version", 1).put("background", "panorama")
+                    .put("colors", new JSONObject().put("gold-400", "#8EDBD2")).toString();
+            Map<String, String> paletteEdits = Map.of("appearance.theme", "custom", PhoneTheme.STORAGE, palette);
+            paletteUpgrade.changed(paletteEdits).save(c);
+            Map<String, String> expected = new LinkedHashMap<>(versionSeventeen);
+            expected.putAll(paletteEdits);
+            PhoneStore savedPalette = PhoneStore.read(c);
+            PhoneUiCheck.check(savedPalette.values.entrySet().containsAll(expected.entrySet())
+                    && savedPalette.recipeTheme(savedPalette.value("appearance.theme")).equals("aurora")
+                    && savedPalette.background().equals("golden_coast")
+                    && savedPalette.colors().getString("gold-400").equals("#8EDBD2")
+                    && new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == savedPalette.data.version,
+                    "Reopening the Custom palette changed settings migrated from version 17");
+            PhoneUiCheck.check(PhoneStore.preferences(c).edit().putString("settings",
+                    layoutRecord.put("version", 18).toString()).commit(), "Could not save the incomplete palette fixture");
+            LanCheck.rejects(() -> PhoneStore.read(c));
             Map<String, String> versionThree = new LinkedHashMap<>(migrated.values);
             versionThree.keySet().retainAll(migrated.data.idsAt(3));
             versionThree.put("reminders.duration", "60");

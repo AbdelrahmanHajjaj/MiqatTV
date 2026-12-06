@@ -3,6 +3,11 @@ package tv.miqat.companion;
 import android.app.Instrumentation;
 import android.content.*;
 import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.view.View;
 import android.widget.*;
 import java.io.*;
@@ -13,6 +18,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.json.JSONObject;
 import tv.miqat.companion.core.PhonePrayerReference;
 import tv.miqat.companion.core.PhonePrayerReport;
+import tv.miqat.core.ThemeContrast;
+import tv.miqat.installer.InstallerPalette;
 
 /** Real bound phone views and persistence; no network or TV is needed. */
 final class PhoneUiCheck {
@@ -113,6 +120,9 @@ final class PhoneUiCheck {
                     a.phoneUi.open("calculation");a.phoneUi.save("prayer.zone","Asia/Tokyo");check(!a.phoneUi.settings.locationReady,"Changed timezone must need confirmation");
                     a.phoneUi.save("prayer.zone","system");a.getWindow().getDecorView().findViewWithTag("phone.location.confirm").performClick();
                     a.phoneUi.open("appearance");a.phoneUi.save("appearance.theme","dusk");check(a.ground==android.graphics.Color.parseColor("#211C32")&&a.color("lapis-700")==android.graphics.Color.parseColor("#403147"),"Phone theme not applied to all surfaces");
+                });
+                customTheme(test, a, capture);
+                on(test,()->{
                     boundControls(a);
                     a.phoneUi.save("appearance.theme", a.phoneUi.data.defaults.get("appearance.theme"));
                     a.tab("prayers");
@@ -746,6 +756,184 @@ final class PhoneUiCheck {
         }
     }
 
+    private static void customTheme(Instrumentation test, MainActivity a, boolean capture) throws Exception {
+        PhoneStore saved = a.phoneUi.settings;
+        try {
+            on(test, () -> openCustomPalette(a));
+            LiveUiCheck.untilUi(test, () -> paletteAccent(a).isLaidOut());
+            capture(test, a, (a.ar ? "ar" : "en") + "-phone-emulator-custom-palette", capture);
+            on(test, () -> checkCustomPalette(a));
+            checkCustomInstallerContrast(test);
+        } finally {
+            on(test, () -> restoreCustomPalette(a, saved));
+        }
+    }
+
+    private static EditText paletteAccent(MainActivity a) {
+        return a.phoneUi.choiceDialog.getWindow().getDecorView().findViewWithTag("theme.colour.gold-400");
+    }
+
+    private static void openCustomPalette(MainActivity a) {
+        check(a.phoneUi.save(Map.of("display.size", a.ar ? "150" : "80"), false), "Could not set theme editor size fixture");
+        a.body.findViewWithTag("phone.appearance.advanced").performClick();
+        View custom = a.body.findViewWithTag("phone.appearance.theme.option.custom");
+        check(custom.getContentDescription().toString().equals(a.ar ? "مخصصة" : "Custom"), "Custom theme label");
+        check(a.body.findViewWithTag("phone.appearance.preset.option.custom") == null, "Custom was offered as a preset");
+        custom.performClick();
+    }
+
+    private static void checkCustomPalette(MainActivity a) {
+        android.app.AlertDialog editor = a.phoneUi.choiceDialog;
+        EditText accent = paletteAccent(a);
+        check(accent.getTextDirection() == View.TEXT_DIRECTION_LTR
+                && accent.getLayoutDirection() == View.LAYOUT_DIRECTION_LTR, "Hex fields remain left to right");
+        accent.setText("#111111");
+        editor.getButton(-1).performClick();
+        check(editor.isShowing(), "Unreadable colours could close the editor");
+        accent.setText("#8EDBD2");
+        editor.getButton(-1).performClick();
+        check(a.body.findViewWithTag("phone.appearance.theme.option.custom").isSelected(), "Custom palette was not staged");
+        View preview = a.body.findViewWithTag("phone.appearance.preview");
+        TextView previewPrayer = preview.findViewWithTag("phone.next.name");
+        check(previewPrayer.getCurrentTextColor() == android.graphics.Color.parseColor("#8EDBD2"),
+                "Theme preview did not show the staged accent");
+        check(a.phoneUi.settings.value(PhoneTheme.STORAGE).isEmpty(), "Done saved a palette without Apply");
+        check(a.phoneUi.back(), "Could not leave the theme editor");
+        a.phoneUi.open("appearance");
+        check(!a.body.findViewWithTag("phone.appearance.apply").isEnabled(), "Back did not discard the custom draft");
+        a.body.findViewWithTag("phone.appearance.advanced").performClick();
+        a.body.findViewWithTag("phone.appearance.theme.option.custom").performClick();
+        editor = a.phoneUi.choiceDialog;
+        EditText restoredAccent = editor.getWindow().getDecorView().findViewWithTag("theme.colour.gold-400");
+        check(!restoredAccent.getText().toString().equals("#8EDBD2"), "Cancelled palette was retained");
+        restoredAccent.setText("#8EDBD2");
+        editor.getButton(-1).performClick();
+        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        check(a.phoneUi.settings.value("appearance.theme").equals("custom")
+                && a.accent == android.graphics.Color.parseColor("#8EDBD2"), "Apply did not set the app palette");
+        a.body.findViewWithTag("phone.appearance.preset.option.aurora").performClick();
+        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        int auroraPattern = backgroundPixels(a.body.findViewWithTag("phone.appearance.background.option.eight_point_stars"));
+        a.body.findViewWithTag("phone.appearance.theme.option.custom").performClick();
+        check(a.phoneUi.choiceDialog == null || !a.phoneUi.choiceDialog.isShowing(), "Saved palette could not be reselected");
+        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        check(a.accent == android.graphics.Color.parseColor("#8EDBD2"), "Switching preset lost the Custom palette");
+        LinearLayout pattern = a.body.findViewWithTag("phone.appearance.background.option.eight_point_stars");
+        check(backgroundPixels(pattern) != auroraPattern, "Pattern still renders the built-in palette after Custom is selected");
+        pattern.performClick();
+        check(a.phoneUi.settings.value("appearance.background").equals("aurora_sky"), "Pattern draft changed the saved Aurora artwork");
+        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        check(a.phoneUi.settings.customTheme() && a.phoneUi.settings.value("appearance.preset").equals("aurora")
+                && a.phoneUi.settings.value("appearance.background").equals("eight_point_stars"),
+                "Applying a pattern lost the Custom palette or its preset");
+        checkCustomPrayerContrast(a);
+    }
+
+    private static void restoreCustomPalette(MainActivity a, PhoneStore saved) {
+        a.phoneUi.open("appearance");
+        check(a.phoneUi.save(Map.of("appearance.theme", saved.value("appearance.theme"),
+                "appearance.preset", saved.value("appearance.preset"),
+                "appearance.background", saved.value("appearance.background"),
+                "display.size", saved.value("display.size"),
+                "appearance.lighting", saved.value("appearance.lighting"),
+                "appearance.cycle", saved.value("appearance.cycle"),
+                "appearance.mihrab-opacity", saved.value("appearance.mihrab-opacity"),
+                PhoneTheme.STORAGE, saved.value(PhoneTheme.STORAGE)), false), "Could not restore the theme fixture");
+        check(a.phoneUi.back(), "Could not close Appearance after restoring its fixture");
+    }
+
+    private static void checkCustomInstallerContrast(Instrumentation test) {
+        SetupActivity setup = (SetupActivity) test.startActivitySync(new Intent(test.getTargetContext(), SetupActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try {
+            on(test, () -> {
+                InstallerPalette palette = setup.createPalette();
+                check(palette.accentLight == palette.accent
+                        && ThemeContrast.INSTANCE.ratio(palette.raised, palette.accentLight) >= 4.5,
+                        "TV setup instructions use a readable Custom accent");
+            });
+        } finally {
+            on(test, setup::finish);
+            test.waitForIdleSync();
+        }
+    }
+
+    private static void checkCustomPrayerContrast(MainActivity a) {
+        String palette = """
+                {"version":1,"surface":"classic","colors":{
+                  "lapis-950":"#767676","lapis-900":"%s","lapis-800":"%s","lapis-700":"#767676",
+                  "plaster-100":"#FFFFFF","mist-400":"#000000","gold-400":"#FFFFFF","gold-200":"#767676"
+                }}
+                """;
+        check(a.phoneUi.save(Map.of(PhoneTheme.STORAGE, String.format(Locale.ROOT, palette, "#767676", "#767676"), "appearance.background", "golden_coast",
+                "appearance.lighting", "100"), false),
+                "Could not save the near-threshold Custom palette");
+        View preview = a.body.findViewWithTag("phone.appearance.preview");
+        GradientDrawable shade = (GradientDrawable) preview.getBackground();
+        for (int color : shade.getColors())
+            check(color == a.ground, "Near-threshold preview text needs the opaque Custom artwork shade");
+        a.onboarding.open();
+        LayerDrawable setup = (LayerDrawable) ((View) a.scroll.getParent()).getBackground();
+        check(((ColorDrawable) setup.getDrawable(1)).getColor() == a.ground,
+                "Set up again needs the same readable Custom artwork shade");
+        a.tab("prayers");
+        LayerDrawable home = (LayerDrawable) ((View) a.scroll.getParent()).getBackground();
+        check(((ColorDrawable) home.getDrawable(1)).getColor() == a.ground,
+                "Ambient lighting must preserve the near-threshold Custom background contrast");
+        try {
+            PhoneSchedule.Day day = a.phoneUi.settings.day(System.currentTimeMillis(), 0);
+            a.body.removeAllViews();
+            a.phoneUi.home.render((long) day.times[0] - 60000);
+        } catch (Exception unavailable) {
+            throw new AssertionError("Could not render the selected Fajr row", unavailable);
+        }
+        View row = a.body.findViewWithTag("phone.prayer.fajr");
+        check(row.isSelected(), "Fajr is the next prayer in the contrast fixture");
+        GradientDrawable fill = (GradientDrawable) ((RippleDrawable) row.getBackground()).getDrawable(0);
+        int background = fill.getColor().getDefaultColor();
+        TextView name = row.findViewWithTag("phone.prayer.fajr.name");
+        TextView time = row.findViewWithTag("phone.prayer.fajr.time");
+        check(Color.alpha(background) == 255
+                && ThemeContrast.INSTANCE.ratio(background, name.getCurrentTextColor()) >= 4.5
+                && ThemeContrast.INSTANCE.ratio(background, time.getCurrentTextColor()) >= 4.5,
+                "The selected prayer name and time need a readable opaque background");
+        check(a.phoneUi.save(Map.of(PhoneTheme.STORAGE, String.format(Locale.ROOT, palette, "#EC0000", "#008900"),
+                "appearance.mihrab-opacity", "50"), false), "Could not save the two-colour mihrab");
+        View content = (View) a.body.findViewWithTag("phone.next.label").getParent();
+        check(content.getBackground() instanceof ColorDrawable && ((ColorDrawable) content.getBackground()).getColor() == a.surface
+                && ((View) content.getParent()).getBackground().getAlpha() == 127,
+                "The translucent mihrab must retain its saved opacity and keep its countdown text readable");
+        check(a.phoneUi.save(Map.of("appearance.cycle", "15"), false), "Could not enable rotation from Custom");
+        try {
+            PhoneStore saved = a.phoneUi.settings;
+            PhoneStore rotated = a.phoneUi.home.displayedAppearance(saved, System.currentTimeMillis() + 16 * 60_000L);
+            a.render();
+            Button homeTab = a.contentRoot.findViewWithTag("nav.prayers");
+            GradientDrawable selected = (GradientDrawable) ((RippleDrawable) homeTab.getBackground()).getDrawable(0);
+            int raised = Color.parseColor(rotated.colors().getString("lapis-700"));
+            int accent = Color.parseColor(rotated.colors().getString("gold-400"));
+            check(homeTab.isSelected() && !rotated.customTheme() && raised != Color.parseColor(saved.colors().getString("lapis-700"))
+                    && selected.getColor().getDefaultColor() == raised && homeTab.getCurrentTextColor() == accent
+                    && ThemeContrast.INSTANCE.ratio(raised, accent) >= 4.5,
+                    "Selected Home navigation must use the rotated palette for its fill and text");
+        } catch (Exception unavailable) {
+            throw new AssertionError("Could not render rotated Home navigation", unavailable);
+        }
+    }
+
+    private static int backgroundPixels(LinearLayout tile) {
+        android.graphics.drawable.Drawable swatch = tile.getChildAt(0).getBackground();
+        android.graphics.Rect previous = new android.graphics.Rect(swatch.getBounds());
+        Bitmap bitmap = Bitmap.createBitmap(240, 135, Bitmap.Config.ARGB_8888);
+        swatch.setBounds(0, 0, 240, 135);
+        swatch.draw(new android.graphics.Canvas(bitmap));
+        swatch.setBounds(previous);
+        int[] pixels = new int[240 * 135];
+        bitmap.getPixels(pixels, 0, 240, 0, 0, 240, 135);
+        bitmap.recycle();
+        return Arrays.hashCode(pixels);
+    }
+
     private static void backgroundChoices(MainActivity a) {
         JSONObject art = a.phoneUi.data.source.optJSONObject("backgroundArt");
         JSONObject labels = art.optJSONObject("labels");
@@ -759,16 +947,7 @@ final class PhoneUiCheck {
                 check(tile.getContentDescription().equals(labels.optJSONObject(id).optString(a.ar ? "ar" : "en")),
                         "Missing localized background " + id);
             if (art.optJSONObject("recipes").optJSONObject("mihrab").has(id) && !id.equals("daylight")) {
-                android.graphics.drawable.Drawable swatch = tile.getChildAt(0).getBackground();
-                android.graphics.Rect previous = new android.graphics.Rect(swatch.getBounds());
-                Bitmap bitmap = Bitmap.createBitmap(240, 135, Bitmap.Config.ARGB_8888);
-                swatch.setBounds(0, 0, 240, 135);
-                swatch.draw(new android.graphics.Canvas(bitmap));
-                swatch.setBounds(previous);
-                int[] pixels = new int[240 * 135];
-                bitmap.getPixels(pixels, 0, 240, 0, 0, 240, 135);
-                bitmap.recycle();
-                check(images.add(Arrays.hashCode(pixels)), "Duplicate rendered background " + id);
+                check(images.add(backgroundPixels(tile)), "Duplicate rendered background " + id);
             }
         }
         a.body.findViewWithTag("phone.appearance.background.option.daylight").performClick();

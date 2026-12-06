@@ -226,24 +226,23 @@ private struct AdhanPlaybackScreen: View {
     @State private var callTitle: String?
 
     var body: some View {
-        let ground = PhoneAppearance.color("lapis-900", preferences: preferences)
         let ink = PhoneAppearance.color("plaster-100", preferences: preferences)
         let accent = PhoneAppearance.color("gold-400", preferences: preferences)
         VStack(spacing: 18) {
             Text(PhoneData.adhanCall).font(.largeTitle)
             if let title = audio.mediaTitle ?? callTitle { Text(title).font(.title).multilineTextAlignment(.center) }
-            if let name = audio.name { Text(name).foregroundStyle(.secondary) }
+            if let name = audio.name { Text(name).foregroundStyle(PhoneAppearance.secondaryArtworkText(preferences)) }
             TimelineView(.periodic(from: .now, by: 0.25)) { context in
                 ProgressView(value: audio.name == nil ? 1 : audio.progress)
                     .onChange(of: context.date) { _, _ in checkClose() }
             }
             if audio.name == nil {
-                Text(preferences.text("phone_adhan_finished")).foregroundStyle(.secondary)
+                Text(preferences.text("phone_adhan_finished")).foregroundStyle(PhoneAppearance.secondaryArtworkText(preferences))
             } else {
                 Button(preferences.text(audio.paused ? "phone_resume" : "phone_pause")) {
                     if audio.playingAdhan == claimID { audio.togglePause() }
                 }
-                    .buttonStyle(.bordered)
+                    .phoneArtworkButton(preferences)
             }
             Button(preferences.text("back")) { confirm = true }
             Button(role: .destructive, action: stopAndClose) {
@@ -262,8 +261,8 @@ private struct AdhanPlaybackScreen: View {
         .foregroundStyle(ink)
         .tint(accent)
         .background {
-            PhoneBackdrop(ground: ground, scene: preferences.showArtwork ? preferences.background : "plain", theme: preferences.theme,
-                          shade: 0.82).ignoresSafeArea()
+            PhoneBackdrop(preferences: preferences, scene: preferences.showArtwork ? preferences.background : "plain",
+                          shade: 0.82, whiteChrome: true).ignoresSafeArea()
         }
         .interactiveDismissDisabled()
         .onAppear {

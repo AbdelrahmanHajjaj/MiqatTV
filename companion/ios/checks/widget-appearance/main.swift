@@ -7,11 +7,36 @@ let oldFile = """
 var snapshot = try JSONDecoder().decode(WidgetSnapshot.self, from: Data(oldFile.utf8))
 precondition(snapshot.palettes == nil)
 precondition(snapshot.colors(for: "app") == snapshot.colors)
+precondition(snapshot.contrast(for: "app", artwork: true) == nil)
+precondition(snapshot.contrast(for: nil, artwork: false) == nil)
 snapshot.palettes = [.init(id: "sand", name: "Sand", colors: ["lapis-900": "#FFEEDD"])]
 let restored = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
 precondition(restored.colors(for: "sand") == ["lapis-900": "#FFEEDD", "gold-400": "#778899"])
 precondition(restored.colors(for: "app") == snapshot.colors)
 precondition(restored.colors(for: "retired") == snapshot.colors)
+precondition(restored.contrast(for: "app", artwork: true)?.shade == 255)
+precondition(restored.contrast(for: nil, artwork: false)?.minimumHighlightOpacity == 256)
+precondition(restored.contrast(for: "sand", artwork: true) == nil)
+let savedColors = snapshot.colors
+snapshot.palettes?.append(.init(id: "mihrab", name: "Mihrab", colors: savedColors))
+precondition(snapshot.contrast(for: nil, artwork: true) == nil)
+let auroraColors = ["lapis-900": "#333355", "gold-400": "#AABBEE"]
+var historicalPreset = WidgetSnapshot(days: snapshot.days, names: snapshot.names, arabic: snapshot.arabic,
+    eastern: snapshot.eastern, clock: snapshot.clock, timezone: snapshot.timezone, colors: auroraColors)
+historicalPreset.palettes = [
+    .init(id: "mihrab", name: "Mihrab", colors: ["lapis-900": "#112233", "gold-400": "#778899", "disabled-text": "#333333"]),
+    .init(id: "aurora", name: "Aurora", colors: auroraColors)
+]
+let restoredPreset = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(historicalPreset))
+precondition(restoredPreset.contrast(for: nil, artwork: true) == nil)
+precondition(restoredPreset.contrast(for: "app", artwork: false) == nil)
+snapshot.phoneTheme = "custom"
+snapshot.plainContrast = .init(shade: 255, minimumOpacity: 185, minimumHighlightOpacity: 204)
+snapshot.sceneContrast = .init(shade: 153, minimumOpacity: 241, minimumHighlightOpacity: 256)
+let custom = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
+precondition(custom.contrast(for: "app", artwork: true)?.minimumOpacity == 241)
+precondition(custom.contrast(for: nil, artwork: false)?.minimumHighlightOpacity == 204)
+precondition(custom.contrast(for: "sand", artwork: false) == nil)
 precondition(WidgetSnapshot.opacity(percent: -1) == 0)
 precondition(WidgetSnapshot.opacity(percent: 41) == 0.41)
 precondition(WidgetSnapshot.opacity(percent: 200) == 1)
@@ -30,6 +55,7 @@ precondition(snapshot.artwork(for: "app", at: first) == nil)
 print("Widget palette and scene selection, old snapshot compatibility and opacity bounds passed.")
 
 let later = first.addingTimeInterval(6 * 3600)
+snapshot.phoneTheme = nil
 snapshot.phoneScene = "daylight"
 snapshot.phoneArtwork = Data([1, 2, 3])
 precondition(snapshot.artwork(for: "app", at: first) == .saved(Data([1, 2, 3])))
@@ -47,6 +73,15 @@ for date in [first, later] {
     precondition(daylight.artwork(for: "plain", at: date) == nil)
 }
 precondition(daylight.updateDates(from: first, until: later, circle: true, scene: "tea_hills") == [first])
+snapshot.phoneTheme = "custom"
+precondition(snapshot.artwork(for: "app", at: first, calendar: local) == .daylight(theme: "mihrab", minute: 330))
+snapshot.phoneRecipe = "aurora"
+let customDaylight = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
+precondition(customDaylight.artwork(for: "app", at: later, calendar: local) == .daylight(theme: "aurora", minute: 690))
+let hiddenDaylight = customDaylight.artwork(for: "app", at: later, opacityPercent: 0, calendar: local)
+precondition(hiddenDaylight == nil)
+precondition(customDaylight.contrast(for: "app", artwork: hiddenDaylight != nil)?.minimumOpacity == 185)
+precondition(customDaylight.contrast(for: "app", artwork: true)?.minimumOpacity == 241)
 snapshot.phoneScene = "halo"
 snapshot.phoneArtwork = Data([3, 2, 1])
 for date in [first, later] {
