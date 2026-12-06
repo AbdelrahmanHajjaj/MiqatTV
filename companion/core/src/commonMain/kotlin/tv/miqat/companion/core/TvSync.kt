@@ -37,7 +37,13 @@ object TvSync {
         val changes = linkedMapOf<String, String>()
         val writing = linkedSetOf<String>()
         val unavailable = linkedSetOf<String>()
-        fun supportedPhoneValue(id: String) = phone[id]?.takeIf { id in current && choices[id]?.contains(it) != false }
+        fun supportedPhoneValue(id: String): String? {
+            val value = phone[id] ?: return null
+            val background = id == "appearance.background"
+            val options = if (background) choices[id].orEmpty() else choices[id]
+            val wireValue = if (background && value == "plain" && "solid" in options.orEmpty()) "solid" else value
+            return wireValue.takeIf { id in current && options?.contains(it) != false }
+        }
         for (category in categories.filter { it in selected }) {
             for (id in fields[category].orEmpty()) {
                 if (id in uploads) continue
