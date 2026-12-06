@@ -17,8 +17,10 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private var cutoff: TimeInterval = 0
     private var artwork: MPMediaItemArtwork?
     private var stopTask: Task<Void, Never>?
-    var onPlayback: (() -> Void)?
+    private var interruptedRadio = false
     private static let logger = Logger(subsystem: "tv.miqat.ios", category: "adhan")
+    var onPlayback: ((Bool) -> Void)?
+    var onPlaybackEnded: (() -> Void)?
 
     nonisolated static var mutedTestFixtureEnabled: Bool {
         #if DEBUG
@@ -32,11 +34,12 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
               mediaTitle: String? = nil, artwork: MPMediaItemArtwork? = nil, test: Bool = false,
               maxSeconds: Int = 0) -> Bool {
         guard selection.level > 0 || test && prayer == nil, self.prayer == nil || prayer != nil else { return false }
-        stop()
+        stop(notifyRadio: false)
         do {
             let next = try AVAudioPlayer(contentsOf: url)
-            guard next.duration >= 0.001, next.duration <= 600 else { return false }
-            onPlayback?()
+            guard next.duration >= 0.001, next.duration <= 600 else { finishRadioInterruption(); return false }
+            interruptedRadio = true
+            onPlayback?(prayer != nil)
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback)
             try session.setActive(true)
@@ -98,7 +101,11 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
             paused = true
         } else {
             do { try AVAudioSession.sharedInstance().setActive(true) }
-            catch { stop(); return }
+            catch {
+                Self.logger.error("Resuming Adhan audio session failed: \(error.localizedDescription, privacy: .private)")
+                stop()
+                return
+            }
             guard player.play() else { stop(); return }
             paused = false
             armCutoff()
@@ -113,7 +120,13 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func stop(previewOnly: Bool = false) {
-        guard let player, !previewOnly || prayer == nil else { return }
+        guard !previewOnly || prayer == nil else { return }
+        stop(notifyRadio: true)
+    }
+
+    private func stop(notifyRadio: Bool) {
+        defer { if notifyRadio { finishRadioInterruption() } }
+        guard let player else { return }
         stopTask?.cancel()
         stopTask = nil
         player.stop()
@@ -125,7 +138,14 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
         prayer = nil
         paused = false
         isTest = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        do { try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        catch { Self.logger.error("Adhan audio session deactivation failed: \(error.localizedDescription, privacy: .private)") }
+    }
+
+    private func finishRadioInterruption() {
+        guard interruptedRadio else { return }
+        interruptedRadio = false
+        onPlaybackEnded?()
     }
 
     private func publishPlayback() {

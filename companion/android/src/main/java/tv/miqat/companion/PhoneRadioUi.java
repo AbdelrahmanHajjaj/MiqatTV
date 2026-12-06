@@ -7,6 +7,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import org.json.JSONObject;
@@ -21,6 +22,7 @@ final class PhoneRadioUi {
     AlertDialog popup;
     private LinearLayout station;
     private Button homePlay, play, stop;
+    private Switch playback;
     private TextView status;
     private String displayedStation;
 
@@ -50,6 +52,9 @@ final class PhoneRadioUi {
         a.views.iconButton(title, "close", a.t("done"), this::dismiss).setTag("radio.close");
         station = a.views.column();
         body.addView(station);
+        String playbackId = PhoneControls.id("radio.playback", Widget.SWITCH);
+        playback = a.views.toggle(body, label(playbackId), PhoneRadio.requested(), this::setPlayback);
+        playback.setTag(playbackId);
         LinearLayout controls = a.views.horizontal(body);
         controls.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         status = a.views.text("", 14, a.muted);
@@ -59,6 +64,9 @@ final class PhoneRadioUi {
         play = a.views.iconButton(controls, "play", label(PhoneControls.id("radio.play", Widget.BUTTON)), this::toggle);
         stop = a.views.iconButton(controls, "stop", label("radio.stop"), PhoneRadio::stop);
         stop.setTag(PhoneControls.id("radio.stop", Widget.BUTTON));
+        String resumeId = PhoneControls.id("radio.resume", Widget.SWITCH);
+        a.views.toggle(body, a.t("phone_radio_resume_after_adhan"), PhoneRadio.resumeAfterAdhan(a),
+                enabled -> PhoneRadio.setResumeAfterAdhan(a, enabled)).setTag(resumeId);
         popup = a.views.dialog().setView(body).create();
         popup.setOnDismissListener(ignored -> {
             popup = null;
@@ -66,6 +74,7 @@ final class PhoneRadioUi {
             play = null;
             stop = null;
             status = null;
+            playback = null;
             displayedStation = null;
         });
         refresh();
@@ -97,6 +106,8 @@ final class PhoneRadioUi {
         }
         String message = PhoneRadio.status();
         status.setText(message.isEmpty() ? "" : a.t(message));
+        playback.setChecked(PhoneRadio.requested());
+        playback.setEnabled(PhoneRadio.requested() || !PhonePlayback.playing());
         play.setTag(action);
         updateIcon(play, playing, description);
         stop.setVisibility(PhoneRadio.hasSession() ? View.VISIBLE : View.GONE);
@@ -135,7 +146,18 @@ final class PhoneRadioUi {
 
     private void toggle() {
         if (PhoneRadio.engaged()) PhoneRadio.pause();
-        else if (!PhoneRadio.notifications(a)) {
+        else playSelected();
+    }
+
+    private void setPlayback(boolean enabled) {
+        if (enabled == PhoneRadio.requested()) return;
+        if (enabled) playSelected();
+        else PhoneRadio.stop();
+        refresh();
+    }
+
+    private void playSelected() {
+        if (!PhoneRadio.notifications(a)) {
             a.startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, a.getPackageName())
                     .putExtra(Settings.EXTRA_CHANNEL_ID, PhoneRadio.CHANNEL));

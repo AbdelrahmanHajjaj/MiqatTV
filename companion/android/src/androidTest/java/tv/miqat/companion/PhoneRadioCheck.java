@@ -16,6 +16,7 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import org.json.JSONObject;
@@ -51,6 +52,7 @@ final class PhoneRadioCheck {
         boolean offline = scenario.equals("offline");
         boolean dismiss = scenario.equals("dismiss");
         boolean artwork = scenario.equals("artwork");
+        boolean checkResume = scenario.equals("fixture") || scenario.equals("alarm-route");
         boolean fixture = offline || dismiss || artwork || scenario.equals("fixture") || scenario.equals("alarm-route");
         if (fixture && !offline && !dismiss)
             check(PhoneAlarms.notifications(c), "Grant prayer notification access before scheduling Adhan");
@@ -62,6 +64,7 @@ final class PhoneRadioCheck {
         String previousStation = prefs.getString(PhoneRadio.STATION_PREFERENCE, null);
         String previousLanguage = prefs.getString("language", null);
         SharedPreferences prayers = PhoneStore.preferences(c);
+        Boolean previousResume = prayers.contains(PhoneRadio.RESUME_PREFERENCE) ? PhoneRadio.resumeAfterAdhan(c) : null;
         boolean seen = prayers.getBoolean("onboarding-seen", false);
         PhoneStore previous = PhoneStore.read(c);
         AtomicBoolean available = new AtomicBoolean(!offline);
@@ -80,7 +83,7 @@ final class PhoneRadioCheck {
                 stream.start();
                 station.put("url", "http://127.0.0.1:" + server.getLocalPort() + "/live.mp3");
             }
-            prayers.edit().putBoolean("onboarding-seen", true).commit();
+            prayers.edit().putBoolean("onboarding-seen", true).remove(PhoneRadio.RESUME_PREFERENCE).commit();
             if (artwork) previous.changed(Map.of("appearance.theme", "mihrab",
                     "appearance.background", "plain")).save(c);
             boolean arabic = scenario.equals("alarm-route");
@@ -96,7 +99,7 @@ final class PhoneRadioCheck {
                         "Radio replaced the prayer Home instead of opening a popup");
                 check(popup(home, "radio.popup").getLayoutDirection() == (arabic ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR),
                         "Radio popup has the wrong language direction");
-                click(home, "radio.play");
+                click(home, checkResume ? "radio.playback" : "radio.play");
             });
             if (offline) {
                 recoverFromFailure(test, c, home, available, respond);
@@ -104,6 +107,8 @@ final class PhoneRadioCheck {
             }
             await(test, () -> PhoneRadio.status().equals("phone_radio_live"), 24000,
                     "Station did not become audible: " + id);
+            on(test, () -> check(((Switch) popup(home, "radio.playback")).isChecked(),
+                    "Live radio does not show the playback switch as on"));
             PhoneUiCheck.capture(test, home, arabic ? "radio-ar" : "radio-en", capture);
             MediaController player = mediaPlayer(test, c);
             if (!fixture) return;
@@ -126,8 +131,8 @@ final class PhoneRadioCheck {
                 await(test, () -> PhoneRadio.status().equals("phone_radio_live"), 15000, "Popup Play did not reconnect");
                 on(test, () -> click(home, "radio.close"));
             }
-            on(test, () -> home.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)));
-            await(test, () -> !home.phoneForeground, 5000, "Radio fixture did not background Miqat");
+            shell(test, "am start -W -a android.settings.SETTINGS");
+            await(test, () -> !home.phoneForeground, 10000, "Radio fixture did not background Miqat");
             if (dismiss) {
                 shell(test, "cmd statusbar expand-settings");
                 AccessibilityNodeInfo control = mediaNode(test, "Pause");
@@ -147,11 +152,21 @@ final class PhoneRadioCheck {
                         "Dismissing the paused media card left a radio session active");
                 return;
             }
-            audioAndAdhan(test, c, previous, arabic);
-            if (arabic) return;
+            audioAndAdhan(test, c, previous, arabic, false, false);
             player.getTransportControls().play();
             await(test, () -> PhoneRadio.status().equals("phone_radio_live"), 15000,
                     "Media Play did not reconnect");
+            on(test, () -> PhoneRadio.setResumeAfterAdhan(c, true));
+            audioAndAdhan(test, c, previous, arabic, true, false);
+            if (arabic) {
+                audioAndAdhan(test, c, previous, true, true, true);
+                return;
+            }
+            String settingsPackage = new Intent(android.provider.Settings.ACTION_SETTINGS)
+                    .resolveActivity(c.getPackageManager()).getPackageName();
+            LiveUiCheck.until(() -> c.getSystemService(PowerManager.class).isInteractive()
+                    && !c.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()
+                    && settingsPackage.equals(PhoneRuntimeCheck.activePackage(test)));
             clickSystemMedia(test, "Pause");
             await(test, () -> PhoneRadio.status().equals("phone_radio_paused"), 5000,
                     "System media Pause did not release playback");
@@ -173,7 +188,10 @@ final class PhoneRadioCheck {
             station.put("url", originalUrl);
             prefs.edit().putString(PhoneRadio.STATION_PREFERENCE, previousStation)
                     .putString("language", previousLanguage).commit();
-            prayers.edit().putBoolean("onboarding-seen", seen).commit();
+            SharedPreferences.Editor restore = prayers.edit().putBoolean("onboarding-seen", seen);
+            if (previousResume == null) restore.remove(PhoneRadio.RESUME_PREFERENCE);
+            else restore.putBoolean(PhoneRadio.RESUME_PREFERENCE, previousResume);
+            restore.commit();
             previous.save(c);
             PhoneAlarms.rebuild(c);
             shell(test, "cmd statusbar collapse");
@@ -233,6 +251,8 @@ final class PhoneRadioCheck {
             respond.countDown();
             await(test, () -> PhoneRadio.status().equals("phone_radio_retrying"), 16000,
                     "Unavailable connection did not enter bounded retry");
+            on(test, () -> check(((Switch) popup(home, "radio.playback")).isChecked(),
+                    "A pending retry did not keep the playback switch on"));
             await(test, () -> PhoneRadio.status().equals("phone_radio_failed"), 85000,
                     "Radio kept retrying an unavailable stream");
             check(reconnects.get() >= 4, "Radio gave up before four automatic reconnects");
@@ -248,6 +268,7 @@ final class PhoneRadioCheck {
                 View quick = home.findViewById(android.R.id.content).findViewWithTag("phone.radio.quick");
                 check("Station unavailable".contentEquals(status.getText())
                                 && popup(home, "radio.pause") == null
+                                && !((Switch) popup(home, "radio.playback")).isChecked()
                                 && quick.isEnabled() && "Play".contentEquals(quick.getContentDescription()),
                         "Radio failure did not restore Play and explain why playback stopped");
             });
@@ -255,16 +276,16 @@ final class PhoneRadioCheck {
             on(test, () -> click(home, "radio.play"));
             await(test, () -> PhoneRadio.status().equals("phone_radio_live"), 15000,
                     "A single Play did not reconnect the failed stream");
-            on(test, () -> click(home, "radio.stop"));
+            on(test, () -> click(home, "radio.playback"));
             await(test, () -> !PhoneRadio.hasSession() && radioNotice(c) == null, 5000,
-                    "Stop left the recovered radio session active");
+                    "Turning playback off left the recovered radio session active");
         } finally {
             media.unregisterCallback(callback);
         }
     }
 
-    private static void audioAndAdhan(Instrumentation test, Context c, PhoneStore previous, boolean alarm)
-            throws Exception {
+    private static void audioAndAdhan(Instrumentation test, Context c, PhoneStore previous, boolean alarm,
+                                      boolean optIn, boolean stopRadio) throws Exception {
         shell(test, "input keyevent KEYCODE_SLEEP");
         await(test, () -> !c.getSystemService(PowerManager.class).isInteractive(), 5000, "Screen stayed on");
         check(radioNotice(c) != null
@@ -289,24 +310,32 @@ final class PhoneRadioCheck {
                 15000, "The scheduled Adhan did not start");
         await(test, () -> PhoneRadio.status().equals("phone_radio_adhan") && !PhoneRadio.engaged(),
                 1000, "Radio was still active during Adhan");
+        check(PhoneRadio.requested() == optIn, "Adhan did not retain only opted-in playback");
         MediaController player = mediaPlayer(test, c);
         check((player.getPlaybackState().getActions() & PlaybackState.ACTION_PLAY) == 0,
                 "The radio media session offered Play during Adhan");
-        shell(test, "input keyevent KEYCODE_WAKEUP");
-        shell(test, "wm dismiss-keyguard");
-        if (alarm) {
+        if (stopRadio) {
             stopMedia(player);
             await(test, () -> !PhoneRadio.hasSession() && PhonePlayback.playing(),
                     5000, "Stop radio did not end the paused session independently of Adhan");
         }
         PhonePlayback.stop(c);
-        await(test, () -> !PhonePlayback.playing() && !PhoneRadio.engaged(), 5000,
-                "Adhan stop did not leave radio paused");
+        if (optIn && !stopRadio) {
+            await(test, () -> !PhonePlayback.playing() && PhoneRadio.status().equals("phone_radio_live"),
+                    15000, "Radio did not resume after Adhan with the screen off");
+        } else {
+            await(test, () -> !PhonePlayback.playing() && !PhoneRadio.requested(), 5000,
+                    "Adhan restarted paused or stopped radio");
+        }
+        shell(test, "input keyevent KEYCODE_WAKEUP");
+        shell(test, "wm dismiss-keyguard");
     }
 
     private static void click(MainActivity a, String tag) {
         View view = popup(a, tag);
-        check(view != null && view.isShown() && view.isEnabled() && view.performClick(), "Missing radio action " + tag);
+        check(view != null && view.isShown() && view.isEnabled(), "Missing radio action " + tag);
+        boolean clicked = view.performClick();
+        check(view instanceof Switch || clicked, "Radio action has no click handler " + tag);
     }
 
     private static View popup(MainActivity a, String tag) {

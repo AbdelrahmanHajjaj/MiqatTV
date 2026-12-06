@@ -45,6 +45,7 @@ final class PhoneUiCheck {
                     check(a.body.getLayoutDirection()==(lang.equals("ar")?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR),"Phone prayer direction");
                 });
                 capture(test,a,lang+"-phone-home",capture);
+                radioControls(test, a);
                 boundAlertPresentation(test, a);
                 String installedVersion = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
                 on(test, () -> {
@@ -1011,6 +1012,29 @@ final class PhoneUiCheck {
                 if (input != null) input.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
             });
         }
+    }
+
+    private static void radioControls(Instrumentation test, MainActivity a) {
+        on(test, () -> {
+            a.getWindow().getDecorView().findViewWithTag("phone.radio.open").performClick();
+            View popup = a.radio.popup.getWindow().getDecorView();
+            Switch playback = popup.findViewWithTag("radio.playback");
+            Switch resume = popup.findViewWithTag("radio.resume");
+            check(playback.isShown() && !playback.isChecked() && !PhoneRadio.hasSession(),
+                    "Opening Radio started a session");
+            check(resume.isShown() && !resume.isChecked() && resume.getText().toString().equals(
+                    a.ar ? "الاستئناف بعد الأذان" : "Resume after Adhan"), "Radio auto-resume must start off");
+            resume.performClick();
+            check(PhoneRadio.resumeAfterAdhan(a) && !PhoneRadio.hasSession(), "Resume preference started or failed to save");
+            a.radio.dismiss();
+        });
+        on(test, () -> {
+            a.getWindow().getDecorView().findViewWithTag("phone.radio.open").performClick();
+            Switch resume = a.radio.popup.getWindow().getDecorView().findViewWithTag("radio.resume");
+            check(resume.isChecked() && !PhoneRadio.hasSession(), "Opening Radio lost the saved preference");
+            resume.performClick();
+            a.radio.dismiss();
+        });
     }
 
     static void on(Instrumentation test,Runnable action){Throwable[] failure={null};test.runOnMainSync(()->{try{action.run();}catch(Throwable error){failure[0]=error;}});if(failure[0]!=null)throw new AssertionError(failure[0]);test.waitForIdleSync();}
