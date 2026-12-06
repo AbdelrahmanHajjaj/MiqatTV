@@ -155,15 +155,15 @@ final class PhoneCustomCheck {
             PhoneUiCheck.check(
                     sunday.changed(edits).eventMode(next) == 3, "Quiet vibration mode not applied");
             PhoneUiCheck.check(
-                    PhoneAlarms.requiredChannels(c, sunday.changed(edits))
-                            .equals(Collections.singleton(PhoneAlarms.VIBRATION)),
+                    PhoneAlarms.requiredNotices(sunday.changed(edits))
+                            .equals(Collections.singleton(new PhoneAlarms.NoticeChannel(PhoneAlarms.VIBRATION))),
                     "All-day quiet hours required unused sound channels");
             edits.clear();
             edits.put("call.fajr.mode", "vibration");
             edits.put("call.fajr.before", "5");
             PhoneUiCheck.check(
-                    PhoneAlarms.requiredChannels(c, sunday.changed(edits))
-                            .equals(Collections.singleton(PhoneAlarms.VIBRATION)),
+                    PhoneAlarms.requiredNotices(sunday.changed(edits))
+                            .equals(Collections.singleton(new PhoneAlarms.NoticeChannel(PhoneAlarms.VIBRATION))),
                     "Vibration reminders required an audible channel");
             Map<String, String> versionThirteen = new LinkedHashMap<>(migrated.values);
             versionThirteen.keySet().retainAll(migrated.data.idsAt(13));
@@ -417,22 +417,79 @@ final class PhoneCustomCheck {
     private static void checkSpokenChannels(Context c, PhoneStore settings) throws Exception {
         Map<String, String> changes = new LinkedHashMap<>(Map.of(
                 "call.dhuhr.enabled", "true", "call.dhuhr.weekdays", "32", "call.dhuhr.mode", "adhan",
-                "call.dhuhr.vibrate", "false", "call.dhuhr.day-5-sound", "inherit", "reminders.volume", "70",
+                "call.dhuhr.after", "0", "call.dhuhr.day-5-sound", "inherit", "reminders.volume", "70",
                 "call.dhuhr.default-audio", "true", "quiet.enabled", "false", "reminders.spoken", "true",
                 "reminders.announce", "true"));
+        changes.put("reminders.enabled", "true");
+        changes.put("prayer.location-ready", "true");
         changes.put("prayer.adhan-dhuhr", "false");
         for (String prayer : new String[] {"fajr", "asr", "maghrib", "isha"})
             changes.put("call." + prayer + ".enabled", "false");
         PhoneAlarms.channels(c);
-        var channels = PhoneAlarms.requiredChannels(c, settings.changed(changes));
-        var manager = c.getSystemService(android.app.NotificationManager.class);
-        for (String clip : new String[] {"before_jumuah", "now_jumuah"}) {
-            String id = "phone-spoken-" + clip;
-            PhoneUiCheck.check(channels.contains(id), "Friday fixture did not select the bundled spoken notice");
-            try (var source = c.getContentResolver().openAssetFileDescriptor(manager.getNotificationChannel(id).getSound(), "r")) {
-                PhoneUiCheck.check(source != null && source.getLength() > 0, "Spoken channel references missing media");
-            }
+        NotificationManager manager = c.getSystemService(NotificationManager.class);
+        for (boolean vibrate : new boolean[] {false, true}) {
+            changes.put("call.dhuhr.vibrate", Boolean.toString(vibrate));
+            PhoneStore friday = settings.changed(changes);
+            String suffix = vibrate ? "-vibrate" : "";
+            var before = new PhoneAlarms.NoticeChannel(
+                    vibrate ? PhoneAlarms.REMINDERS_VIBRATION : PhoneAlarms.REMINDERS, "before_jumuah", 2);
+            var now = new PhoneAlarms.NoticeChannel(
+                    vibrate ? PhoneAlarms.ALERTS_VIBRATION : PhoneAlarms.ALERTS, "now_jumuah", 2);
+            PhoneUiCheck.check(PhoneAlarms.requiredNotices(friday).equals(Set.of(before, now)),
+                    "Friday did not select just the Jumuah reminder and announcement");
+
+            String beforeId = "phone-spoken-before_jumuah" + suffix, nowId = "phone-spoken-now_jumuah" + suffix;
+            NotificationChannel previousBefore = manager.getNotificationChannel(beforeId);
+            NotificationChannel previousNow = manager.getNotificationChannel(nowId);
+            String state = PhoneAlarms.status(c, friday);
+            PhoneUiCheck.check(state.equals(PhoneAlarms.status(c, friday))
+                            && Objects.equals(previousBefore, manager.getNotificationChannel(beforeId))
+                            && Objects.equals(previousNow, manager.getNotificationChannel(nowId)),
+                    "Reading the alert status changed spoken channels");
+            if (previousBefore == null || previousNow == null)
+                PhoneUiCheck.check(state.equals("phone_permission_missing"), "Missing spoken channel reported ready");
+
+            PhoneAlarms.provisionSpokenChannels(c, friday);
+            checkSpokenChannel(c, manager, beforeId, previousBefore, before.base());
+            checkSpokenChannel(c, manager, nowId, previousNow, now.base());
+            if (PhoneAlarms.notifications(c))
+                PhoneUiCheck.check(PhoneAlarms.status(c, friday).equals(PhoneAlarms.exact(c)
+                        ? "phone_alerts_ready" : "phone_alerts_approximate"), "Provisioned Friday alerts reported unavailable");
+
+            NotificationChannel silentBase = new NotificationChannel(before.base(), "Test", NotificationManager.IMPORTANCE_HIGH);
+            silentBase.setSound(null, null);
+            NotificationChannel blockedBase = new NotificationChannel(now.base(), "Test", NotificationManager.IMPORTANCE_NONE);
+            blockedBase.setSound(manager.getNotificationChannel(now.base()).getSound(), null);
+            PhoneUiCheck.check(before.select(Map.of(before.base(), silentBase)).equals(before.base())
+                            && now.select(Map.of(now.base(), blockedBase)).equals(now.base()),
+                    "A spoken notice bypassed a silent or blocked base channel");
         }
-        PhoneUiCheck.check(!channels.contains("phone-spoken-now_dhuhr"), "Friday added a second Dhuhr announcement");
+        NotificationChannel base = new NotificationChannel("test-base", "Test", NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel spoken = new NotificationChannel("test-spoken", "Test", NotificationManager.IMPORTANCE_HIGH);
+        base.setVibrationPattern(new long[] {0, 80, 160, 240});
+        for (boolean vibrate : new boolean[] {true, false}) {
+            base.enableVibration(vibrate);
+            PhoneAlarms.inheritVibration(spoken, base);
+            PhoneUiCheck.check(spoken.shouldVibrate() == vibrate
+                            && Arrays.equals(spoken.getVibrationPattern(), base.getVibrationPattern()),
+                    "New spoken channel did not inherit the base vibration setting and pattern");
+        }
+    }
+
+    private static void checkSpokenChannel(Context c, NotificationManager manager, String id,
+            NotificationChannel previous, String baseId) throws Exception {
+        NotificationChannel spoken = manager.getNotificationChannel(id);
+        PhoneUiCheck.check(spoken != null, "Friday spoken channel was not provisioned");
+        if (previous != null) {
+            PhoneUiCheck.check(previous.equals(spoken), "Provisioning changed an existing spoken channel");
+        } else {
+            NotificationChannel base = manager.getNotificationChannel(baseId);
+            PhoneUiCheck.check(spoken.shouldVibrate() == base.shouldVibrate()
+                            && Arrays.equals(spoken.getVibrationPattern(), base.getVibrationPattern()),
+                    "New Friday spoken channel changed effective base vibration");
+        }
+        try (var source = c.getContentResolver().openAssetFileDescriptor(spoken.getSound(), "r")) {
+            PhoneUiCheck.check(source != null && source.getLength() > 0, "Spoken channel references missing media");
+        }
     }
 }
