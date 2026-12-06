@@ -10,16 +10,16 @@ protocol SharedPhoneUiContract {
     static func bindPrayerOnline() -> PhoneActionBinding
     static func bindRemindersEnabled() -> PhoneToggleBinding
     static func bindPrayerOffsets() -> PhoneActionBinding
-    static func bindRemindersBefore() -> HiddenPhoneUiBinding<PhoneChoiceBinding>
-    static func bindRemindersSpoken() -> HiddenPhoneUiBinding<PhoneToggleBinding>
-    static func bindRemindersAdhan() -> HiddenPhoneUiBinding<PhoneToggleBinding>
+    static func bindRemindersBefore() -> PhoneChoiceBinding
+    static func bindRemindersSpoken() -> PhoneToggleBinding
+    static func bindRemindersAdhan() -> PhoneToggleBinding
     static func bindRemindersPauseMedia() -> HiddenPhoneUiBinding<PhoneToggleBinding>
-    static func bindRemindersAnnounce() -> HiddenPhoneUiBinding<PhoneToggleBinding>
+    static func bindRemindersAnnounce() -> PhoneToggleBinding
     static func bindRemindersVoice() -> PhoneChoiceBinding
     static func bindRemindersFajrVoice() -> PhoneChoiceBinding
     static func bindRemindersVolume() -> PhoneNumberBinding
-    static func bindRemindersClose() -> HiddenPhoneUiBinding<PhoneChoiceBinding>
-    static func bindRemindersPerPrayer() -> HiddenPhoneUiBinding<PhoneActionBinding>
+    static func bindRemindersClose() -> PhoneChoiceBinding
+    static func bindRemindersPerPrayer() -> PhoneActionBinding
     static func bindTestsOpen() -> HiddenPhoneUiBinding<PhoneActionBinding>
     static func bindRadioStation() -> PhoneChoiceBinding
     static func bindRadioPlayback() -> HiddenPhoneUiBinding<PhoneToggleBinding>
@@ -48,8 +48,8 @@ protocol SharedPhoneUiContract {
     static func bindAppearanceBackground() -> PhoneChoiceBinding
     static func bindAppearanceApply() -> PhoneActionBinding
     static func bindAppearanceMihrabOpacity() -> PhoneNumberBinding
-    static func bindAppearanceLighting() -> HiddenPhoneUiBinding<PhoneNumberBinding>
-    static func bindAppearanceCycle() -> HiddenPhoneUiBinding<PhoneChoiceBinding>
+    static func bindAppearanceLighting() -> PhoneNumberBinding
+    static func bindAppearanceCycle() -> PhoneChoiceBinding
     static func bindAppearanceFocusLighting() -> HiddenPhoneUiBinding<PhoneToggleBinding>
     static func bindAppearanceReduceMotion() -> PhoneToggleBinding
     static func bindAppearanceReset() -> PhoneActionBinding
@@ -87,11 +87,11 @@ protocol SharedPhoneUiContract {
     static func bindOffsetsMaghrib() -> PhoneNumberBinding
     static func bindOffsetsIsha() -> PhoneNumberBinding
     static func bindOffsetsReset() -> PhoneActionBinding
-    static func bindPrayerAdhanFajr() -> HiddenPhoneUiBinding<PhoneToggleBinding>
-    static func bindPrayerAdhanDhuhr() -> HiddenPhoneUiBinding<PhoneToggleBinding>
-    static func bindPrayerAdhanAsr() -> HiddenPhoneUiBinding<PhoneToggleBinding>
-    static func bindPrayerAdhanMaghrib() -> HiddenPhoneUiBinding<PhoneToggleBinding>
-    static func bindPrayerAdhanIsha() -> HiddenPhoneUiBinding<PhoneToggleBinding>
+    static func bindPrayerAdhanFajr() -> PhoneToggleBinding
+    static func bindPrayerAdhanDhuhr() -> PhoneToggleBinding
+    static func bindPrayerAdhanAsr() -> PhoneToggleBinding
+    static func bindPrayerAdhanMaghrib() -> PhoneToggleBinding
+    static func bindPrayerAdhanIsha() -> PhoneToggleBinding
     static func bindFavouritesAdd() -> HiddenPhoneUiBinding<PhoneActionBinding>
     static func bindFavouritesRemove() -> HiddenPhoneUiBinding<PhoneActionBinding>
     static func bindFavouritesMoveEarlier() -> HiddenPhoneUiBinding<PhoneActionBinding>
@@ -113,33 +113,9 @@ extension SharedPhoneUiContract {
         HiddenPhoneUiBinding(id: "prayer.facing", state: "os-unsupported",
                              reason: "Phone Qibla follows the handset compass. A fixed room bearing calibrates a stationary TV screen.")
     }
-    static func bindRemindersBefore() -> HiddenPhoneUiBinding<PhoneChoiceBinding> {
-        HiddenPhoneUiBinding(id: "reminders.before", state: "unimplemented",
-                             reason: "The phone offers independent before-prayer minute controls for each prayer.")
-    }
-    static func bindRemindersSpoken() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
-        HiddenPhoneUiBinding(id: "reminders.spoken", state: "unimplemented",
-                             reason: "Phone alerts have no TV spoken reminder or fallback announcement clip.")
-    }
-    static func bindRemindersAdhan() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
-        HiddenPhoneUiBinding(id: "reminders.adhan", state: "unimplemented",
-                             reason: "The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch.")
-    }
     static func bindRemindersPauseMedia() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
         HiddenPhoneUiBinding(id: "reminders.pause-media", state: "os-unsupported",
                              reason: "iOS audio sessions can interrupt other audio, while playback commands belong to the app playing the media.")
-    }
-    static func bindRemindersAnnounce() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
-        HiddenPhoneUiBinding(id: "reminders.announce", state: "unimplemented",
-                             reason: "Phone alerts have no TV spoken reminder or fallback announcement clip.")
-    }
-    static func bindRemindersClose() -> HiddenPhoneUiBinding<PhoneChoiceBinding> {
-        HiddenPhoneUiBinding(id: "reminders.close", state: "unimplemented",
-                             reason: "The phone Adhan screen closes with playback or on user action. It has no TV return-to-input timer.")
-    }
-    static func bindRemindersPerPrayer() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "reminders.per-prayer", state: "unimplemented",
-                             reason: "The phone lists all prayer alert types directly in Settings. It has no separate TV Adhan switches shortcut.")
     }
     static func bindTestsOpen() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "tests.open", state: "unimplemented",
@@ -188,14 +164,6 @@ extension SharedPhoneUiContract {
     static func bindAppearanceFavourites() -> HiddenPhoneUiBinding<PhoneChoiceBinding> {
         HiddenPhoneUiBinding(id: "appearance.favourites", state: "os-unsupported",
                              reason: "The television owns its launcher grid, favourite tiles and installed TV apps.")
-    }
-    static func bindAppearanceLighting() -> HiddenPhoneUiBinding<PhoneNumberBinding> {
-        HiddenPhoneUiBinding(id: "appearance.lighting", state: "unimplemented",
-                             reason: "The phone appearance renderer has no adjustable ambient lighting.")
-    }
-    static func bindAppearanceCycle() -> HiddenPhoneUiBinding<PhoneChoiceBinding> {
-        HiddenPhoneUiBinding(id: "appearance.cycle", state: "unimplemented",
-                             reason: "Phone appearance supports saved selections and has no automatic appearance cycle.")
     }
     static func bindAppearanceFocusLighting() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
         HiddenPhoneUiBinding(id: "appearance.focus-lighting", state: "os-unsupported",
@@ -275,35 +243,15 @@ extension SharedPhoneUiContract {
     }
     static func bindTestsSpoken() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "tests.spoken", state: "unimplemented",
-                             reason: "Phone alerts have no TV spoken reminder or fallback announcement clip to test.")
+                             reason: "Phone test actions cover the scheduled Adhan and short-tone notification only.")
     }
     static func bindTestsAnnouncement() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "tests.announcement", state: "unimplemented",
-                             reason: "Phone alerts have no TV spoken reminder or fallback announcement clip to test.")
+                             reason: "Phone test actions cover the scheduled Adhan and short-tone notification only.")
     }
     static func bindTestsBackground() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "tests.background", state: "unimplemented",
                              reason: "The phone test schedules real OS delivery. It has no separate TV background-launch switch.")
-    }
-    static func bindPrayerAdhanFajr() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
-        HiddenPhoneUiBinding(id: "prayer.adhan-fajr", state: "unimplemented",
-                             reason: "The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch.")
-    }
-    static func bindPrayerAdhanDhuhr() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
-        HiddenPhoneUiBinding(id: "prayer.adhan-dhuhr", state: "unimplemented",
-                             reason: "The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch.")
-    }
-    static func bindPrayerAdhanAsr() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
-        HiddenPhoneUiBinding(id: "prayer.adhan-asr", state: "unimplemented",
-                             reason: "The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch.")
-    }
-    static func bindPrayerAdhanMaghrib() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
-        HiddenPhoneUiBinding(id: "prayer.adhan-maghrib", state: "unimplemented",
-                             reason: "The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch.")
-    }
-    static func bindPrayerAdhanIsha() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
-        HiddenPhoneUiBinding(id: "prayer.adhan-isha", state: "unimplemented",
-                             reason: "The phone selects an alert type per prayer and applies weekday rules. It has no separate TV Adhan bell switch.")
     }
     static func bindFavouritesAdd() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "favourites.add", state: "os-unsupported",
@@ -379,10 +327,18 @@ enum SharedPhoneUiDefinition {
     static let prayerOnline = PhoneUiDefinition(id: "prayer.online", label: "checkOnline")
     static let remindersEnabled = PhoneUiDefinition(id: "reminders.enabled", label: "scheduledAlerts")
     static let prayerOffsets = PhoneUiDefinition(id: "prayer.offsets", label: "prayerOffsets")
+    static let remindersBefore = PhoneUiDefinition(id: "reminders.before", label: "remind",
+        choices: ["5", "10", "15", "20", "30", "0"])
+    static let remindersSpoken = PhoneUiDefinition(id: "reminders.spoken", label: "remindVoiceRow")
+    static let remindersAdhan = PhoneUiDefinition(id: "reminders.adhan", label: "adhanRow")
+    static let remindersAnnounce = PhoneUiDefinition(id: "reminders.announce", label: "announceRow")
     static let remindersVoice = PhoneUiDefinition(id: "reminders.voice", label: "voiceRow")
     static let remindersFajrVoice = PhoneUiDefinition(id: "reminders.fajr-voice", label: "fajrVoiceRow",
         choices: ["almalki", "alarkani", "chebae_fajr", "alhamathani", "alzahrani", "deghreri", "alqatami", "khatba", "menshawy", "refaat", "abdulbasit", "nuyne", "makkah"])
     static let remindersVolume = PhoneUiDefinition(id: "reminders.volume", label: "appVolume")
+    static let remindersClose = PhoneUiDefinition(id: "reminders.close", label: "callCloseRow",
+        choices: ["0", "1", "5", "10"])
+    static let remindersPerPrayer = PhoneUiDefinition(id: "reminders.per-prayer", label: "perPrayerAdhan")
     static let radioStation = PhoneUiDefinition(id: "radio.station", label: "stationRow",
         choices: ["cairo", "nablus", "shabab", "qatar", "qatar2", "jordan", "mishary_alafasi", "abdulbasit_abdulsamad", "mohammed_siddiq_alminshawi", "mahmoud_khalil_alhussary", "maher", "saad_alghamdi", "abdulrahman_alsudaes", "yasser_aldosari", "nasser_alqatami", "mohammad_rashad_alshareef"])
     static let radioPlay = PhoneUiDefinition(id: "radio.play", label: "radioPlay")
@@ -409,6 +365,9 @@ enum SharedPhoneUiDefinition {
         choices: ["miqat_signature", "plain", "dusk_peaks", "golden_coast", "moon_lake", "aurora_sky", "tea_hills", "monsoon", "miqat_quiet"])
     static let appearanceApply = PhoneUiDefinition(id: "appearance.apply", label: "applyAppearance")
     static let appearanceMihrabOpacity = PhoneUiDefinition(id: "appearance.mihrab-opacity", label: "mihrabOpacity")
+    static let appearanceLighting = PhoneUiDefinition(id: "appearance.lighting", label: "lightingRow")
+    static let appearanceCycle = PhoneUiDefinition(id: "appearance.cycle", label: "appearanceCycle",
+        choices: ["0", "15", "30"])
     static let appearanceReduceMotion = PhoneUiDefinition(id: "appearance.reduce-motion", label: "reduceMotion", storageId: "display.reduce-motion")
     static let appearanceReset = PhoneUiDefinition(id: "appearance.reset", label: "homeReset")
     static let appearanceHome = PhoneUiDefinition(id: "appearance.home", label: "home")
@@ -424,6 +383,11 @@ enum SharedPhoneUiDefinition {
     static let offsetsMaghrib = PhoneUiDefinition(id: "offsets.maghrib", label: "prayerNames:4", storageId: "call.maghrib.offset")
     static let offsetsIsha = PhoneUiDefinition(id: "offsets.isha", label: "prayerNames:5", storageId: "call.isha.offset")
     static let offsetsReset = PhoneUiDefinition(id: "offsets.reset", label: "resetOffsets")
+    static let prayerAdhanFajr = PhoneUiDefinition(id: "prayer.adhan-fajr", label: "prayerNames:0")
+    static let prayerAdhanDhuhr = PhoneUiDefinition(id: "prayer.adhan-dhuhr", label: "prayerNames:2")
+    static let prayerAdhanAsr = PhoneUiDefinition(id: "prayer.adhan-asr", label: "prayerNames:3")
+    static let prayerAdhanMaghrib = PhoneUiDefinition(id: "prayer.adhan-maghrib", label: "prayerNames:4")
+    static let prayerAdhanIsha = PhoneUiDefinition(id: "prayer.adhan-isha", label: "prayerNames:5")
 }
 
 enum SharedPhoneAppearanceRow: CaseIterable, Hashable {

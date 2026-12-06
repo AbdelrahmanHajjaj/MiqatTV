@@ -1,4 +1,10 @@
 {
+  "phone_adhan_finished":{"en":"Adhan finished","ar":"انتهى الأذان"},
+  "phone_before_override":{"en":"Use a custom reminder time","ar":"استخدام وقت تذكير مخصّص"},
+  "phone_before_use_default":{"en":"Use default reminder time","ar":"استخدام وقت التذكير الافتراضي"},
+  "phone_full_adhan_help":{"en":"These switches apply to alerts set to play the Adhan.","ar":"تنطبق هذه المفاتيح على التنبيهات المضبوطة لتشغيل الأذان."},
+  "phone_spoken_help":{"en":"Use an Arabic recording for audible reminders.","ar":"استخدام تسجيل بالعربية للتذكيرات المسموعة."},
+  "phone_announce_help":{"en":"Use an Arabic recording for audible prayer alerts without a full Adhan.","ar":"استخدام تسجيل بالعربية لتنبيهات الصلاة المسموعة عند عدم تشغيل الأذان الكامل."},
   "aboutAutoUpdates":{"en":"Check for updates automatically","ar":"التحقق تلقائيًا من التحديثات"},
   "phone_clock_hour":{"en":"Hour","ar":"الساعة"},
   "phone_online_disclosure":{"en":"Check online sends the coordinates used for these prayer times to AlAdhan.","ar":"يرسل التحقق عبر الإنترنت الإحداثيات المستخدمة لحساب هذه المواقيت إلى AlAdhan."},

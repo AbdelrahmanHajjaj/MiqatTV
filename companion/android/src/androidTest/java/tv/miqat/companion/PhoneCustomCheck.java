@@ -155,16 +155,84 @@ final class PhoneCustomCheck {
             PhoneUiCheck.check(
                     sunday.changed(edits).eventMode(next) == 3, "Quiet vibration mode not applied");
             PhoneUiCheck.check(
-                    PhoneAlarms.requiredChannels(sunday.changed(edits))
-                            .equals(Collections.singleton(PhoneAlarms.VIBRATION)),
+                    PhoneAlarms.requiredNotices(sunday.changed(edits))
+                            .equals(Collections.singleton(new PhoneAlarms.NoticeChannel(PhoneAlarms.VIBRATION))),
                     "All-day quiet hours required unused sound channels");
             edits.clear();
             edits.put("call.fajr.mode", "vibration");
             edits.put("call.fajr.before", "5");
             PhoneUiCheck.check(
-                    PhoneAlarms.requiredChannels(sunday.changed(edits))
-                            .equals(Collections.singleton(PhoneAlarms.VIBRATION)),
+                    PhoneAlarms.requiredNotices(sunday.changed(edits))
+                            .equals(Collections.singleton(new PhoneAlarms.NoticeChannel(PhoneAlarms.VIBRATION))),
                     "Vibration reminders required an audible channel");
+            Map<String, String> versionThirteen = new LinkedHashMap<>(migrated.values);
+            versionThirteen.keySet().retainAll(migrated.data.idsAt(13));
+            versionThirteen.put("call.fajr.before", "7");
+            versionThirteen.put("call.dhuhr.before", "0");
+            PhoneStore.preferences(c).edit().putString("settings", new JSONObject()
+                    .put("version", 13).put("values", new JSONObject(versionThirteen)).toString()).commit();
+            PhoneStore alertUpgrade = PhoneStore.read(c).changed(Map.of("reminders.before", "15"));
+            PhoneUiCheck.check(alertUpgrade.before[0] == 7 && alertUpgrade.before[1] == 0 && alertUpgrade.before[2] == 15
+                    && alertUpgrade.changed(Map.of("call.dhuhr.before", "0")).before[2] == 0,
+                    "Upgrade or default reminder edits replaced a saved per-prayer lead");
+            checkSpokenChannels(c, alertUpgrade);
+            Set<String> layoutFields = Set.of("appearance.countdown", "appearance.position",
+                    "appearance.prayers", "appearance.mihrab-opacity");
+            Map<String, String> versionFourteen = new LinkedHashMap<>(alertUpgrade.values);
+            versionFourteen.keySet().removeAll(layoutFields);
+            versionFourteen.remove("appearance.lighting");
+            versionFourteen.remove("appearance.cycle");
+            versionFourteen.remove("reminders.close");
+            versionFourteen.put("reminders.spoken", "true");
+            PhoneUiCheck.check(PhoneStore.preferences(c).edit().putString("settings", new JSONObject()
+                    .put("version", 14).put("values", new JSONObject(versionFourteen)).toString()).commit(),
+                    "Could not save the Prayer alerts schema fixture");
+            PhoneStore lightingUpgrade = PhoneStore.read(c);
+            PhoneUiCheck.check(lightingUpgrade.values.entrySet().containsAll(versionFourteen.entrySet())
+                    && lightingUpgrade.number("appearance.lighting") == 35
+                    && lightingUpgrade.number("appearance.cycle") == 0,
+                    "Lighting upgrade lost saved Prayer alerts or failed to add appearance defaults");
+            lightingUpgrade.changed(Map.of("appearance.lighting", "36", "appearance.cycle", "15")).save(c);
+            PhoneStore savedLighting = PhoneStore.read(c);
+            PhoneUiCheck.check(savedLighting.values.entrySet().containsAll(versionFourteen.entrySet())
+                    && savedLighting.number("appearance.lighting") == 36
+                    && savedLighting.number("appearance.cycle") == 15,
+                    "Saving lighting or rotation changed settings migrated from version 14");
+            Map<String, String> versionFifteen = new LinkedHashMap<>(savedLighting.values);
+            versionFifteen.keySet().removeAll(layoutFields);
+            versionFifteen.remove("reminders.close");
+            PhoneUiCheck.check(PhoneStore.preferences(c).edit().putString("settings", new JSONObject()
+                    .put("version", 15).put("values", new JSONObject(versionFifteen)).toString()).commit(),
+                    "Could not save the lighting schema fixture");
+            PhoneStore closeUpgrade = PhoneStore.read(c);
+            PhoneUiCheck.check(closeUpgrade.values.entrySet().containsAll(versionFifteen.entrySet())
+                    && closeUpgrade.number("reminders.close") == 0,
+                    "The close timer upgrade lost saved appearance or Prayer alerts");
+            closeUpgrade.changed(Map.of("reminders.close", "5")).save(c);
+            PhoneStore savedClose = PhoneStore.read(c);
+            PhoneUiCheck.check(savedClose.values.entrySet().containsAll(versionFifteen.entrySet())
+                    && savedClose.number("reminders.close") == 5,
+                    "Saving the close timer changed settings migrated from version 15");
+            Map<String, String> versionSixteen = new LinkedHashMap<>(savedClose.values);
+            versionSixteen.keySet().removeAll(layoutFields);
+            PhoneUiCheck.check(PhoneStore.preferences(c).edit().putString("settings", new JSONObject()
+                    .put("version", 16).put("values", new JSONObject(versionSixteen)).toString()).commit(),
+                    "Could not save the close timer schema fixture");
+            PhoneStore layoutUpgrade = PhoneStore.read(c);
+            PhoneUiCheck.check(layoutUpgrade.values.entrySet().containsAll(versionSixteen.entrySet())
+                    && layoutUpgrade.value("appearance.countdown").equals("mihrab")
+                    && layoutUpgrade.value("appearance.position").equals("auto")
+                    && layoutUpgrade.value("appearance.prayers").equals("all")
+                    && layoutUpgrade.number("appearance.mihrab-opacity") == 85,
+                    "The Home layout upgrade lost saved settings or failed to add layout defaults");
+            Map<String, String> layoutEdits = Map.of("appearance.countdown", "compact", "appearance.position", "bottom",
+                    "appearance.prayers", "both", "appearance.mihrab-opacity", "70");
+            layoutUpgrade.changed(layoutEdits).save(c);
+            PhoneStore savedLayout = PhoneStore.read(c);
+            PhoneUiCheck.check(savedLayout.values.entrySet().containsAll(versionSixteen.entrySet())
+                    && savedLayout.values.entrySet().containsAll(layoutEdits.entrySet())
+                    && new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == 17,
+                    "Saving Home layout changed settings migrated from version 16 or failed to persist the new schema");
             Map<String, String> versionThree = new LinkedHashMap<>(migrated.values);
             versionThree.keySet().retainAll(migrated.data.idsAt(3));
             versionThree.put("reminders.duration", "60");
@@ -183,7 +251,7 @@ final class PhoneCustomCheck {
             PhoneUiCheck.check(fourth.eventMode(legacyVibration) == 3 && fourth.eventVibrate(legacyVibration),
                     "Legacy vibration-only mode lost haptic output after upgrade");
             fourth.save(c);
-            PhoneUiCheck.check(new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == 13,
+            PhoneUiCheck.check(new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == fourth.data.version,
                     "Updated settings did not persist the new schema");
             Map<String, String> versionFour = new LinkedHashMap<>(fourth.values);
             versionFour.keySet().retainAll(fourth.data.idsAt(4));
@@ -400,6 +468,85 @@ final class PhoneCustomCheck {
             if (files != null) for (File file : files) Files.delete(file.toPath());
             Files.deleteIfExists(audio.toPath());
             Files.delete(directory.toPath());
+        }
+    }
+
+    private static void checkSpokenChannels(Context c, PhoneStore settings) throws Exception {
+        Map<String, String> changes = new LinkedHashMap<>(Map.of(
+                "call.dhuhr.enabled", "true", "call.dhuhr.weekdays", "32", "call.dhuhr.mode", "adhan",
+                "call.dhuhr.after", "0", "call.dhuhr.day-5-sound", "inherit", "reminders.volume", "70",
+                "call.dhuhr.default-audio", "true", "quiet.enabled", "false", "reminders.spoken", "true",
+                "reminders.announce", "true"));
+        changes.put("reminders.enabled", "true");
+        changes.put("prayer.location-ready", "true");
+        changes.put("prayer.adhan-dhuhr", "false");
+        for (String prayer : new String[] {"fajr", "asr", "maghrib", "isha"})
+            changes.put("call." + prayer + ".enabled", "false");
+        PhoneAlarms.channels(c);
+        NotificationManager manager = c.getSystemService(NotificationManager.class);
+        for (boolean vibrate : new boolean[] {false, true}) {
+            changes.put("call.dhuhr.vibrate", Boolean.toString(vibrate));
+            PhoneStore friday = settings.changed(changes);
+            String suffix = vibrate ? "-vibrate" : "";
+            var before = new PhoneAlarms.NoticeChannel(
+                    vibrate ? PhoneAlarms.REMINDERS_VIBRATION : PhoneAlarms.REMINDERS, "before_jumuah", 2);
+            var now = new PhoneAlarms.NoticeChannel(
+                    vibrate ? PhoneAlarms.ALERTS_VIBRATION : PhoneAlarms.ALERTS, "now_jumuah", 2);
+            PhoneUiCheck.check(PhoneAlarms.requiredNotices(friday).equals(Set.of(before, now)),
+                    "Friday did not select just the Jumuah reminder and announcement");
+
+            String beforeId = "phone-spoken-before_jumuah" + suffix, nowId = "phone-spoken-now_jumuah" + suffix;
+            NotificationChannel previousBefore = manager.getNotificationChannel(beforeId);
+            NotificationChannel previousNow = manager.getNotificationChannel(nowId);
+            String state = PhoneAlarms.status(c, friday);
+            PhoneUiCheck.check(state.equals(PhoneAlarms.status(c, friday))
+                            && Objects.equals(previousBefore, manager.getNotificationChannel(beforeId))
+                            && Objects.equals(previousNow, manager.getNotificationChannel(nowId)),
+                    "Reading the alert status changed spoken channels");
+            if (previousBefore == null || previousNow == null)
+                PhoneUiCheck.check(state.equals("phone_permission_missing"), "Missing spoken channel reported ready");
+
+            PhoneAlarms.provisionSpokenChannels(c, friday);
+            checkSpokenChannel(c, manager, beforeId, previousBefore, before.base());
+            checkSpokenChannel(c, manager, nowId, previousNow, now.base());
+            if (PhoneAlarms.notifications(c))
+                PhoneUiCheck.check(PhoneAlarms.status(c, friday).equals(PhoneAlarms.exact(c)
+                        ? "phone_alerts_ready" : "phone_alerts_approximate"), "Provisioned Friday alerts reported unavailable");
+
+            NotificationChannel silentBase = new NotificationChannel(before.base(), "Test", NotificationManager.IMPORTANCE_HIGH);
+            silentBase.setSound(null, null);
+            NotificationChannel blockedBase = new NotificationChannel(now.base(), "Test", NotificationManager.IMPORTANCE_NONE);
+            blockedBase.setSound(manager.getNotificationChannel(now.base()).getSound(), null);
+            PhoneUiCheck.check(before.select(Map.of(before.base(), silentBase)).equals(before.base())
+                            && now.select(Map.of(now.base(), blockedBase)).equals(now.base()),
+                    "A spoken notice bypassed a silent or blocked base channel");
+        }
+        NotificationChannel base = new NotificationChannel("test-base", "Test", NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel spoken = new NotificationChannel("test-spoken", "Test", NotificationManager.IMPORTANCE_HIGH);
+        base.setVibrationPattern(new long[] {0, 80, 160, 240});
+        for (boolean vibrate : new boolean[] {true, false}) {
+            base.enableVibration(vibrate);
+            PhoneAlarms.inheritVibration(spoken, base);
+            PhoneUiCheck.check(spoken.shouldVibrate() == vibrate
+                            && Arrays.equals(spoken.getVibrationPattern(), base.getVibrationPattern()),
+                    "New spoken channel did not inherit the base vibration setting and pattern");
+        }
+    }
+
+    private static void checkSpokenChannel(Context c, NotificationManager manager, String id,
+            NotificationChannel previous, String baseId) throws Exception {
+        NotificationChannel spoken = manager.getNotificationChannel(id);
+        PhoneUiCheck.check(spoken != null, "Friday spoken channel was not provisioned");
+        if (previous != null) {
+            PhoneUiCheck.check(previous.equals(spoken), "Provisioning changed an existing spoken channel");
+        } else {
+            NotificationChannel base = manager.getNotificationChannel(baseId);
+            PhoneUiCheck.check(spoken.shouldVibrate() == base.shouldVibrate()
+                            && Arrays.equals(spoken.getVibrationPattern(), base.getVibrationPattern()),
+                    "New Friday spoken channel changed effective base vibration");
+        }
+        try (var source = c.getContentResolver().openAssetFileDescriptor(spoken.getSound(), "r")) {
+            PhoneUiCheck.check(source != null && source.getLength() > 0, "Spoken channel references missing media");
         }
     }
 }

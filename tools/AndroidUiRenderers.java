@@ -284,6 +284,16 @@ class AndroidUiRenderers {
         Set<String> linkedSections = new HashSet<>();
         if (method("PhoneUi.settingsRow").uses("a.views.navigationRow", "group"))
             for (var call : settings.calls("settingsRow")) linkedSections.add(string(call.getArguments().get(2)));
+        if (linkedSections.contains("audio") && settings.has("audio")) {
+            nativePhone("PhoneUi.audio");
+            for (var link : method("PhoneUi.audio").calls("a.views.navigationRow")) {
+                if (!link.getArguments().get(0).toString().equals("a.body")
+                        || !(link.getArguments().get(link.getArguments().size() - 1) instanceof LambdaExpressionTree action)
+                        || !(action.getBody() instanceof MethodInvocationTree open)
+                        || !open.getMethodSelect().toString().equals("open")) continue;
+                linkedSections.add(string(open.getArguments().get(0)));
+            }
+        }
         for (var branch : settings.conditions) {
             if (!(branch.getThenStatement() instanceof BlockTree block)) continue;
             var statements = block.getStatements();
@@ -329,6 +339,10 @@ class AndroidUiRenderers {
         }
         if (settings.has("appearance.editor")) {
             var appearance = method("PhoneAppearance.editor");
+            for (var call : appearance.calls("a.phoneUi.control"))
+                if (call.getArguments().get(0) instanceof MethodInvocationTree get
+                        && get.getMethodSelect().toString().equals("a.phoneUi.data.controls.get"))
+                    storageRow(string(get.getArguments().get(0)));
             for (var branch : appearance.cases) {
                 if (branch.getExpressions().isEmpty()) continue;
                 Nodes body = nodes(branch);

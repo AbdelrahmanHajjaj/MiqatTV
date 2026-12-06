@@ -38,6 +38,7 @@ final class PhoneUiCheck {
                     check(a.body.getLayoutDirection()==(lang.equals("ar")?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR),"Phone prayer direction");
                 });
                 capture(test,a,lang+"-phone-home",capture);
+                boundAlertPresentation(test, a);
                 String installedVersion = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
                 on(test, () -> {
                     a.tab("tvs");
@@ -516,6 +517,13 @@ final class PhoneUiCheck {
                 "Advanced location must expose the timezone editor");
         a.phoneUi.locationUi.locationDialog.getButton(-2).performClick();
         a.phoneUi.open("audio");
+        check(a.phoneUi.settings.number("reminders.close") == 0, "Older phone settings use After adhan");
+        a.body.findViewWithTag("phone.reminders.close.choices.5").performClick();
+        check(a.phoneUi.settings.number("reminders.close") == 5, "Call screen timer saves from the real row");
+        a.phoneUi.open("calculation");
+        a.phoneUi.open("audio");
+        check(a.body.findViewWithTag("phone.reminders.close.choices.5").isSelected(), "Call screen timer persists across navigation");
+        a.body.findViewWithTag("phone.reminders.close.choices.0").performClick();
         for(String prayer:new String[]{"fajr","dhuhr","asr","maghrib","isha"})
             check(a.body.findViewWithTag("phone.prayer-settings."+prayer)!=null,"Missing prayer settings entry "+prayer);
         for(String id:new String[]{"reminders.full-screen","reminders.volume-keys"})
@@ -557,6 +565,24 @@ final class PhoneUiCheck {
                         && a.phoneUi.settings.value("appearance.position").equals("auto")
                         && a.phoneUi.settings.number("appearance.mihrab-opacity") == 85,
                 "Layout reset restores the phone defaults");
+        a.body.findViewWithTag("phone.appearance.lighting.plus").performClick();
+        check(a.phoneUi.settings.number("appearance.lighting") == 36, "Ambient light saves from its stepper");
+        a.body.findViewWithTag("phone.appearance.cycle.choices.15").performClick();
+        check(a.phoneUi.settings.number("appearance.cycle") == 15, "Appearance interval saves from the real row");
+        try {
+            long now = System.currentTimeMillis();
+            PhoneStore saved = a.phoneUi.settings;
+            PhoneStore start = a.phoneUi.home.displayedAppearance(saved, now);
+            check(start.value("appearance.theme").equals(saved.value("appearance.theme")), "Rotation begins with the saved theme");
+            PhoneStore rotated = a.phoneUi.home.displayedAppearance(saved, now + 15 * 60_000L);
+            check(!rotated.value("appearance.theme").equals(saved.value("appearance.theme"))
+                            && !rotated.value("appearance.background").equals(saved.value("appearance.background"))
+                            && PhoneStore.read(a).values.equals(saved.values), "Rotation changes the Home preview alone");
+        } catch (Exception invalid) {
+            throw new AssertionError("Appearance rotation fixture failed", invalid);
+        }
+        a.body.findViewWithTag("phone.appearance.cycle.choices.0").performClick();
+        a.body.findViewWithTag("phone.appearance.lighting.minus").performClick();
         String savedPreset = a.phoneUi.settings.value("appearance.preset");
         String draftPreset = savedPreset.equals("aurora") ? "mihrab" : "aurora";
         a.body.findViewWithTag("phone.appearance.preset.option."+draftPreset).performClick();
@@ -711,6 +737,51 @@ final class PhoneUiCheck {
     }
 
     static void on(Instrumentation test,Runnable action){Throwable[] failure={null};test.runOnMainSync(()->{try{action.run();}catch(Throwable error){failure[0]=error;}});if(failure[0]!=null)throw new AssertionError(failure[0]);test.waitForIdleSync();}
+
+    private static void boundAlertPresentation(Instrumentation test, MainActivity a) throws Exception {
+        PhoneStore original = PhoneStore.read(a);
+        on(test, () -> {
+            a.tab("phone-settings");
+            a.phoneUi.open("audio");
+            Switch adhan = a.body.findViewWithTag("phone.reminders.adhan.edit");
+            Switch spoken = a.body.findViewWithTag("phone.reminders.spoken.edit");
+            check(adhan.isChecked() && !spoken.isChecked()
+                    && spoken.getText().toString().equals(a.ar ? "تذكير صوتي" : "Spoken reminder"),
+                    "New alert presentation did not preserve shipped defaults");
+            a.body.findViewWithTag("phone.reminders.before.edit").performClick();
+            ListView choices = a.phoneUi.choiceDialog.getWindow().getDecorView().findViewWithTag("phone.choice.list");
+            check(choices.getCount() == 6, "Default lead did not use shared choices");
+            choices.performItemClick(null, 2, 2);
+            check(a.phoneUi.settings.number("reminders.before") == 15
+                    && a.phoneUi.settings.before[0] == (original.value("call.fajr.before-explicit").equals("true")
+                        ? original.before[0] : 15), "Default edit replaced a per-prayer choice");
+            a.body.findViewWithTag("phone.reminders.adhan.edit").performClick();
+            a.body.findViewWithTag("phone.reminders.spoken.edit").performClick();
+            a.body.findViewWithTag("phone.reminders.announce.edit").performClick();
+            check(a.phoneUi.settings.enabled == original.enabled
+                    && a.phoneUi.settings.value("reminders.adhan").equals("false")
+                    && a.phoneUi.settings.value("reminders.spoken").equals("true")
+                    && a.phoneUi.settings.value("reminders.announce").equals("true"),
+                    "Presentation switches overwrote the schedule or each other");
+            a.body.findViewWithTag("phone.reminders.per-prayer").performClick();
+            for (String prayer : new String[] {"fajr", "dhuhr", "asr", "maghrib", "isha"}) {
+                Switch item = a.body.findViewWithTag("phone.prayer.adhan-" + prayer + ".edit");
+                check(item.isChecked() && item.isEnabled(), "Missing independent Adhan switch for " + prayer);
+            }
+            check(a.body.findViewWithTag("phone.prayer.adhan-sunrise.edit") == null, "Sunrise offered an Adhan switch");
+            a.body.findViewWithTag("phone.prayer.adhan-fajr.edit").performClick();
+            check(a.phoneUi.settings.value("prayer.adhan-fajr").equals("false")
+                    && a.phoneUi.settings.value("prayer.adhan-dhuhr").equals("true")
+                    && a.phoneUi.settings.value("call.fajr.mode").equals(original.value("call.fajr.mode"))
+                    && a.phoneUi.settings.value("call.fajr.weekdays").equals(original.value("call.fajr.weekdays")),
+                    "Per-prayer Adhan switch modified another schedule");
+            check(a.phoneUi.save(Map.of("reminders.before", original.value("reminders.before"),
+                    "reminders.adhan", original.value("reminders.adhan"), "reminders.spoken", original.value("reminders.spoken"),
+                    "reminders.announce", original.value("reminders.announce"), "prayer.adhan-fajr",
+                    original.value("prayer.adhan-fajr")), false), "Could not restore alert presentation fixture");
+            a.tab("prayers");
+        });
+    }
     static void check(boolean condition,String message){if(!condition)throw new AssertionError(message);}
     static void capture(Instrumentation test,android.content.Context a,String name,boolean enabled)throws Exception {
         if(!enabled)return;

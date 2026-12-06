@@ -21,11 +21,22 @@ final class PhoneControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindPrayerToday(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindPrayerOnline(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindRemindersEnabled(Toggle control) { return control.switchRow(); }
+    @Override public AndroidUiBinding bindRemindersBefore(Choice control) { return control.list(); }
+    @Override public AndroidUiBinding bindRemindersSpoken(Toggle control) { return control.switchRow(); }
+    @Override public AndroidUiBinding bindRemindersAdhan(Toggle control) { return control.switchRow(); }
+    @Override public AndroidUiBinding bindRemindersAnnounce(Toggle control) { return control.switchRow(); }
+    @Override public AndroidUiBinding bindRemindersPerPrayer(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindPrayerAdhanFajr(Toggle control) { return control.switchRow(); }
+    @Override public AndroidUiBinding bindPrayerAdhanDhuhr(Toggle control) { return control.switchRow(); }
+    @Override public AndroidUiBinding bindPrayerAdhanAsr(Toggle control) { return control.switchRow(); }
+    @Override public AndroidUiBinding bindPrayerAdhanMaghrib(Toggle control) { return control.switchRow(); }
+    @Override public AndroidUiBinding bindPrayerAdhanIsha(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindPrayerOffsets(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindRemindersPauseMedia(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindRemindersVoice(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindRemindersFajrVoice(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindRemindersVolume(NumberControl control) { return control.stepper(); }
+    @Override public AndroidUiBinding bindRemindersClose(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindRadioStation(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindRadioPlay(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindRadioStop(Action control) { return control.button(); }
@@ -43,6 +54,8 @@ final class PhoneControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindAppearancePrayers(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindAppearanceMihrabOpacity(NumberControl control) { return control.stepper(); }
     @Override public AndroidUiBinding bindAppearanceReset(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindAppearanceLighting(NumberControl control) { return control.stepper(); }
+    @Override public AndroidUiBinding bindAppearanceCycle(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindAppearanceReduceMotion(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindAppearanceHome(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindDeviceAbout(Action control) { return control.button(); }

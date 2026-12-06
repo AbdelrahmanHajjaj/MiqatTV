@@ -1,6 +1,7 @@
 package tv.miqat.companion;
 
 import android.graphics.*;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
@@ -86,12 +87,19 @@ final class PhoneAppearance {
     }
 
     void homeBackground(LinearLayout shell, PhoneStore settings) {
-        background(shell, settings);
-        if (!settings.value("appearance.background").equals("plain"))
+        boolean artwork = settings.value("appearance.home-background").equals("true");
+        if (artwork) background(shell, settings);
+        if (artwork && !settings.value("appearance.background").equals("plain"))
             shell.setBackground(new LayerDrawable(new Drawable[] {
                     shell.getBackground(),
                     new android.graphics.drawable.ColorDrawable((a.ground & 0xffffff) | 0xb3000000)
             }));
+        double ambient = tv.miqat.core.AppearanceLighting.INSTANCE.ambient(settings.number("appearance.lighting"),
+                Integer.parseInt(settings.data.defaults.get("appearance.lighting")));
+        if (ambient != 0) {
+            int tint = (ambient > 0 ? a.accent & 0xffffff : 0) | ((int) Math.round(Math.abs(ambient) * 255) << 24);
+            shell.setBackground(new LayerDrawable(new Drawable[] {shell.getBackground(), new ColorDrawable(tint)}));
+        }
     }
 
     void preview(LinearLayout parent, PhoneStore settings) throws Exception {
@@ -194,6 +202,8 @@ final class PhoneAppearance {
         }
         if (!guided) {
             parent.addView(a.views.text(a.t("homeLayout"), 18, a.ink));
+            a.phoneUi.control(a.phoneUi.data.controls.get("appearance.lighting"));
+            a.phoneUi.control(a.phoneUi.data.controls.get("appearance.cycle"));
             java.util.Map<String, String> defaults = new java.util.LinkedHashMap<>();
             for (String id : new String[] {"appearance.countdown", "appearance.position", "appearance.prayers", "appearance.mihrab-opacity"}) {
                 a.phoneUi.control(a.phoneUi.data.controls.get(id));

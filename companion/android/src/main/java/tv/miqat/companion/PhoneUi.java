@@ -33,6 +33,7 @@ final class PhoneUi {
     final MainActivity a;
     PhoneData data;
     PhoneStore settings;
+    PhoneStore displayedAppearance;
     final PhoneLocationUi locationUi;
     AlertDialog choiceDialog;
     final PhoneHome home;
@@ -99,6 +100,8 @@ final class PhoneUi {
         try {
             data = PhoneData.get(a);
             settings = PhoneStore.read(a);
+            displayedAppearance = a.page.equals("prayers")
+                    ? home.displayedAppearance(settings, System.currentTimeMillis()) : settings;
             a.setVolumeControlStream(PhonePlayback.attributes(settings).getVolumeControlStream());
             JSONObject c =
                     a.catalog
@@ -109,7 +112,7 @@ final class PhoneUi {
                                                     && (a.onboarding == null
                                                             || !a.onboarding.style())
                                             ? "mihrab"
-                                            : settings.value("appearance.theme"))
+                                            : displayedAppearance.value("appearance.theme"))
                             .getJSONObject("colors");
             a.ground = Color.parseColor(c.getString("lapis-900"));
             a.surface = Color.parseColor(c.getString("lapis-800"));
@@ -281,6 +284,8 @@ final class PhoneUi {
             a.views.button(a.body, a.t(data.actionLabel(id)), () -> save(reset, false)).setTag("phone." + id);
             return;
         }
+        if (a.section.equals("adhan-prayers"))
+            a.body.addView(a.views.text(a.t("phone_full_adhan_help"), 14, a.muted));
         if (a.section.equals("calculation")) locationUi.locationEditor();
         if (a.section.equals("appearance")) appearance.editor(a.body, false);
         org.json.JSONArray rows = data.source.getJSONObject("contract").getJSONObject("settingsRows").optJSONArray(a.section);
@@ -422,6 +427,16 @@ final class PhoneUi {
 
     private void audio() throws Exception {
         settingsRow(a.body, "clock", "offsets");
+        control(data.controls.get("reminders.before"));
+        control(data.controls.get("reminders.spoken"));
+        a.body.addView(a.views.text(a.t("phone_spoken_help"), 13, a.muted));
+        control(data.controls.get("reminders.adhan"));
+        a.body.addView(a.views.text(a.t("phone_full_adhan_help"), 13, a.muted));
+        String perPrayer = PhoneControls.id("reminders.per-prayer", Widget.BUTTON);
+        a.views.navigationRow(a.body, "bell", a.t(data.actionLabel(perPrayer)), "", () -> open("adhan-prayers"))
+                .setTag("phone." + perPrayer);
+        control(data.controls.get("reminders.announce"));
+        a.body.addView(a.views.text(a.t("phone_announce_help"), 13, a.muted));
         prayerRows();
         a.views.navigationRow(
                 a.body, "bell", a.t("phone_default_audio_title"), "", () -> open("default-audio"));
@@ -429,6 +444,7 @@ final class PhoneUi {
         a.body.addView(a.views.text(a.t("phone_alarm_sound_hint"), 12, a.muted));
         control(data.controls.get("reminders.pause-media"));
         control(data.controls.get("reminders.full-screen"));
+        control(data.controls.get("reminders.close"));
         control(data.controls.get("reminders.volume-keys"));
         if (settings.value("reminders.full-screen").equals("true")
                 && !PhoneAlarms.fullScreenAllowed(a))
@@ -503,7 +519,12 @@ final class PhoneUi {
                     "length-percent"
                 }) {
             int first = a.body.getChildCount();
-            control(data.controls.get(base + suffix));
+            if (suffix.equals("before")) {
+                control(data.controls.get(base + suffix), a.t("phone_before"), Integer.toString(settings.before[prayer]));
+                a.views.button(a.body, a.t("phone_before_use_default"),
+                        () -> save(Map.of(base + "before-explicit", "false"), false))
+                        .setTag("phone." + base + "before.default");
+            } else control(data.controls.get(base + suffix));
             if (Arrays.asList("voice", "default-audio", "volume", "length-percent").contains(suffix)
                     && !settings.value(base + "mode").equals("adhan"))
                 for (int i = first; i < a.body.getChildCount(); i++) {
@@ -527,6 +548,7 @@ final class PhoneUi {
         if (a.section.startsWith("days:") || a.section.startsWith("day:"))
             return a.t("phone_day_overrides");
         if (a.section.equals("default-audio")) return a.t("phone_default_audio_title");
+        if (a.section.equals("adhan-prayers")) return a.t("perPrayerAdhan");
         if (a.section.equals("legacy-quiet")) return a.t("phone_legacy_quiet");
         if (Arrays.asList(PhoneStore.PRAYERS).contains(a.section))
             try {
@@ -593,8 +615,11 @@ final class PhoneUi {
     }
 
     private void control(JSONObject c, String label) throws Exception {
-        String id = c.getString("id"),
-                saved = settings.value(id);
+        control(c, label, settings.value(c.getString("id")));
+    }
+
+    private void control(JSONObject c, String label, String saved) throws Exception {
+        String id = c.getString("id");
         if (id.equals("prayer.background-location")) {
             locationUi.background.control(a.body);
             return;
@@ -948,6 +973,7 @@ final class PhoneUi {
 
     private boolean saveTypedNumber(String id, String next) {
         return settings.value(id).equals(next)
+                        && (!id.endsWith(".before") || settings.value(id + "-explicit").equals("true"))
                 || save(Collections.singletonMap(id, next), id.equals("display.size"), id.equals("display.size"));
     }
 
@@ -1113,7 +1139,7 @@ final class PhoneUi {
     private boolean save(Map<String, String> changes, boolean recreate, boolean redraw) {
         try {
             synchronized (PhoneStore.LOCK) {
-                if (changes.keySet().stream().anyMatch(id -> id.startsWith("prayer."))
+                if (changes.keySet().stream().anyMatch(id -> id.startsWith("prayer.") && !id.startsWith("prayer.adhan-"))
                         && !PhoneBackgroundLocation.cancel(a))
                     throw new java.io.IOException("Could not cancel earlier location request");
                 PhoneStore next = PhoneStore.read(a).changed(changes);
