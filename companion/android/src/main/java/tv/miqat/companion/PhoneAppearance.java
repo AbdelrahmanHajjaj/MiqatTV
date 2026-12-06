@@ -203,6 +203,9 @@ final class PhoneAppearance {
             String reset = PhoneControls.id("appearance.reset", Widget.BUTTON);
             a.views.button(parent, a.t(a.phoneUi.data.actionLabel(reset)), () -> a.phoneUi.save(defaults, false))
                     .setTag("phone." + reset);
+            String home = PhoneControls.id("appearance.home", Widget.BUTTON);
+            a.views.button(parent, a.t(a.phoneUi.data.actionLabel(home)), () -> a.tab("prayers"))
+                    .setTag("phone." + home);
         }
     }
 

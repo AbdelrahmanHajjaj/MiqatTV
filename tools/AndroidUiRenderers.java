@@ -169,7 +169,12 @@ class AndroidUiRenderers {
                         rendered.add(string(action.getArguments().get(0)));
         }
         if (build.has("offsetRows") && tiles) {
-            for (var loop : method("SettingsActivity.offsetRows").indexed) {
+            var offsets = method("SettingsActivity.offsetRows");
+            for (var item : offsets.calls("result.add")) {
+                if (item.getArguments().get(0) instanceof NewClassTree row && row.getIdentifier().toString().equals("Row"))
+                    rendered.add(string(row.getArguments().get(0)));
+            }
+            for (var loop : offsets.indexed) {
                 if (!completePrayerLoop(loop, "t.prayerNames().length") || !(loop.getStatement() instanceof BlockTree block)
                         || block.getStatements().size() != 2 || !(block.getStatements().get(0) instanceof VariableTree prayer)
                         || !prayer.getName().contentEquals("prayer") || !prayer.getInitializer().toString().equals("i")
@@ -304,7 +309,8 @@ class AndroidUiRenderers {
             if (loop.getStatement().toString().equals("control(data.controls.get(id));")) strings(loop.getExpression()).forEach(this::storageRow);
         for (var loop : settings.indexed) {
             if (!completePrayerLoop(loop, "PhoneStore.PRAYERS.length") || !(loop.getStatement() instanceof BlockTree block)
-                    || block.getStatements().size() != 2 || !(block.getStatements().get(0) instanceof VariableTree key)
+                    || block.getStatements().size() != 3 || !block.getStatements().get(2).toString().equals("reset.put(id, \"0\");")
+                    || !(block.getStatements().get(0) instanceof VariableTree key)
                     || !key.getName().contentEquals("id") || !(key.getInitializer() instanceof ConditionalExpressionTree id)
                     || !id.getCondition().toString().equals("i == 1")
                     || !(block.getStatements().get(1) instanceof ExpressionStatementTree statement)

@@ -395,7 +395,7 @@ final class PhoneAlarms {
         String details = eve
                 ? PhoneTime.hijri(settings, (long) event.getPrayerTime(), ar)
                 : String.format(Locale.ROOT, text(c, suhoor ? "phone_suhoor_time" : "phone_iftar_time"),
-                        PhoneTime.at(settings, event.getPrayerTime(), ar));
+                        PhoneTime.at(c, settings, event.getPrayerTime(), ar));
         Notification notice = new Notification.Builder(c, FASTING)
                 .setSmallIcon(R.drawable.companion_icon_mihrab)
                 .setContentTitle(title)
