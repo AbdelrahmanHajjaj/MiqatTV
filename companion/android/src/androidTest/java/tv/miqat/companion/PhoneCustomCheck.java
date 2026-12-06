@@ -176,6 +176,24 @@ final class PhoneCustomCheck {
                     && alertUpgrade.changed(Map.of("call.dhuhr.before", "0")).before[2] == 0,
                     "Upgrade or default reminder edits replaced a saved per-prayer lead");
             checkSpokenChannels(c, alertUpgrade);
+            Map<String, String> versionFourteen = new LinkedHashMap<>(alertUpgrade.values);
+            versionFourteen.remove("appearance.lighting");
+            versionFourteen.remove("appearance.cycle");
+            versionFourteen.put("reminders.spoken", "true");
+            PhoneUiCheck.check(PhoneStore.preferences(c).edit().putString("settings", new JSONObject()
+                    .put("version", 14).put("values", new JSONObject(versionFourteen)).toString()).commit(),
+                    "Could not save the Prayer alerts schema fixture");
+            PhoneStore lightingUpgrade = PhoneStore.read(c);
+            PhoneUiCheck.check(lightingUpgrade.values.entrySet().containsAll(versionFourteen.entrySet())
+                    && lightingUpgrade.number("appearance.lighting") == 35
+                    && lightingUpgrade.number("appearance.cycle") == 0,
+                    "Lighting upgrade lost saved Prayer alerts or failed to add appearance defaults");
+            lightingUpgrade.changed(Map.of("appearance.lighting", "36", "appearance.cycle", "15")).save(c);
+            PhoneStore savedLighting = PhoneStore.read(c);
+            PhoneUiCheck.check(savedLighting.values.entrySet().containsAll(versionFourteen.entrySet())
+                    && savedLighting.number("appearance.lighting") == 36
+                    && savedLighting.number("appearance.cycle") == 15,
+                    "Saving lighting or rotation changed settings migrated from version 14");
             Map<String, String> versionThree = new LinkedHashMap<>(migrated.values);
             versionThree.keySet().retainAll(migrated.data.idsAt(3));
             versionThree.put("reminders.duration", "60");
@@ -194,7 +212,7 @@ final class PhoneCustomCheck {
             PhoneUiCheck.check(fourth.eventMode(legacyVibration) == 3 && fourth.eventVibrate(legacyVibration),
                     "Legacy vibration-only mode lost haptic output after upgrade");
             fourth.save(c);
-            PhoneUiCheck.check(new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == 14,
+            PhoneUiCheck.check(new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == fourth.data.version,
                     "Updated settings did not persist the new schema");
             Map<String, String> versionFour = new LinkedHashMap<>(fourth.values);
             versionFour.keySet().retainAll(fourth.data.idsAt(4));
