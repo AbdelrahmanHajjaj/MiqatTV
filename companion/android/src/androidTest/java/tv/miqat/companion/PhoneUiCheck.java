@@ -472,6 +472,55 @@ final class PhoneUiCheck {
                 .put("timings", times)).toString();
     }
 
+    private static void filteredHome(MainActivity a) {
+        PhoneStore saved = a.phoneUi.settings;
+        try {
+            check(a.phoneUi.save(Map.of("appearance.countdown", "hidden", "appearance.prayers", "next",
+                    "prayer.location", "custom", "prayer.latitude", "81", "prayer.longitude", "0", "prayer.zone", "UTC",
+                    "prayer.method", "EGYPTIAN", "prayer.high-latitude", "middle"), false), "Configure polar Home");
+            a.tab("prayers");
+            long winter = java.time.Instant.parse("2026-01-15T12:00:00Z").toEpochMilli();
+            renderHomeAt(a, winter);
+            TextView unavailable = a.body.findViewWithTag("phone.prayers.unavailable");
+            check(unavailable != null && a.t("phone_unavailable").contentEquals(unavailable.getText())
+                    && a.body.findViewWithTag("phone.home.countdown") == null,
+                    "Next only reports unavailable prayer times with the countdown hidden");
+            long beforeFajr = java.time.Instant.parse("2026-02-23T12:00:00Z").toEpochMilli();
+            check(a.phoneUi.settings.day(beforeFajr, 0).times == null, "Today's polar timetable must be unavailable");
+            renderHomeAt(a, beforeFajr);
+            View fajr = a.body.findViewWithTag("phone.prayer.fajr");
+            TextView fajrTime = a.body.findViewWithTag("phone.prayer.fajr.time");
+            check(fajr != null && fajr.isSelected() && fajrTime != null
+                    && a.phoneUi.time(a.phoneUi.settings.day(beforeFajr, 1).times[0]).contentEquals(fajrTime.getText())
+                    && a.body.findViewWithTag("phone.prayers.unavailable") == null,
+                    "Next only shows tomorrow's known Fajr and its time");
+            check(a.phoneUi.save(Map.of("appearance.prayers", "both"), false), "Show current and next prayers");
+            long afterIsha = java.time.Instant.parse("2026-10-17T23:00:00Z").toEpochMilli();
+            check(a.phoneUi.settings.day(afterIsha, 1).times == null, "Tomorrow's polar timetable must be unavailable");
+            renderHomeAt(a, afterIsha);
+            View isha = a.body.findViewWithTag("phone.prayer.isha");
+            TextView ishaTime = a.body.findViewWithTag("phone.prayer.isha.time");
+            check(isha != null && !isha.isSelected() && ishaTime != null
+                    && a.phoneUi.time(a.phoneUi.settings.day(afterIsha, 0).times[5]).contentEquals(ishaTime.getText())
+                    && a.body.findViewWithTag("phone.prayer.fajr") == null,
+                    "Current and next keeps today's Isha when tomorrow's Fajr is unavailable");
+            check(a.phoneUi.save(Map.of("appearance.prayers", "none"), false), "Hide the prayer list");
+            renderHomeAt(a, winter);
+            check(a.body.findViewWithTag("phone.prayers.unavailable") == null && a.body.findViewWithTag("phone.prayers") == null,
+                    "Hidden prayer list omits the unavailable status");
+        } catch (Exception invalid) {
+            throw new AssertionError("Could not render filtered polar Home", invalid);
+        } finally {
+            check(a.phoneUi.save(saved.values, false), "Restore settings after the filtered Home check");
+            a.phoneUi.open("appearance");
+        }
+    }
+
+    private static void renderHomeAt(MainActivity a, long now) throws Exception {
+        a.body.removeAllViews();
+        a.phoneUi.home.render(now);
+    }
+
     private static void reducedMotion(Instrumentation test, MainActivity a) throws Exception {
         String key = "display.reduce-motion";
         String tag = "phone." + key + ".edit";
@@ -566,6 +615,7 @@ final class PhoneUiCheck {
                         && a.phoneUi.settings.value("appearance.position").equals("auto")
                         && a.phoneUi.settings.number("appearance.mihrab-opacity") == 85,
                 "Layout reset restores the phone defaults");
+        filteredHome(a);
         a.body.findViewWithTag("phone.appearance.lighting.plus").performClick();
         check(a.phoneUi.settings.number("appearance.lighting") == 36, "Ambient light saves from its stepper");
         a.body.findViewWithTag("phone.appearance.cycle.choices.15").performClick();

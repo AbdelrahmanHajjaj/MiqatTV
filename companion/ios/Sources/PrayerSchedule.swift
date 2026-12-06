@@ -88,7 +88,7 @@ final class PrayerSchedule {
             let display = DisplayDay(start: current.start, today: times, tomorrow: tomorrow)
             let starts = Set([current.start] + times.filter { $0 >= current.start && calendar.isDate($0, inSameDayAs: current.start) })
             days[index].transitions = starts.sorted().compactMap { date in
-                guard let next = display.next(at: date) else { return nil }
+                guard let next = display.selection(at: date).next else { return nil }
                 return .init(start: date, nextIndex: Int(next.next), nextTime: Date(timeIntervalSince1970: next.nextTime / 1000))
             }
         }
@@ -130,8 +130,8 @@ final class PrayerSchedule {
         let today: [Date]?
         let tomorrow: [Date]?
 
-        func next(at date: Date) -> PrayerSelection? {
-            PhonePrayerRules.shared.nextPrayer(
+        func selection(at date: Date) -> PhonePrayerSelection {
+            PhonePrayerRules.shared.selection(
                 today: today.map(PrayerSchedule.kotlinTimes), tomorrow: tomorrow.map(PrayerSchedule.kotlinTimes),
                 now: date.timeIntervalSince1970 * 1000
             )

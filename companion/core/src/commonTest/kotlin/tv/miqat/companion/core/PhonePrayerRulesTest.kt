@@ -8,16 +8,46 @@ class PhonePrayerRulesTest {
         val compact = PhoneHomeLayout("compact", "bottom", "both")
         assertTrue(compact.showsCountdown && compact.afterPrayers)
         assertFalse(compact.showsMihrab)
-        assertContentEquals(intArrayOf(5, 0), compact.prayerRows(5, 0))
-        assertContentEquals(intArrayOf(0), compact.prayerRows(-1, 0))
-        assertContentEquals(intArrayOf(2), compact.prayerRows(2, 2))
+        val tomorrow = times.map { it + 86_400_000 }.toDoubleArray()
+        val afterIsha = PhonePrayerRules.selection(times, tomorrow, times.last())
+        val isha = PhoneHomePrayer(5, times[5], false)
+        val fajr = PhoneHomePrayer(0, tomorrow[0], true)
+        assertEquals(listOf(isha, fajr), compact.prayerRows(afterIsha))
+        assertEquals(listOf(PhoneHomePrayer(0, times[0], true)),
+            compact.prayerRows(PhonePrayerRules.selection(times, tomorrow, 0.0)))
+        val samePrayer = PhonePrayerSelection(times, 2, tv.miqat.core.PrayerSelection(2, 2, times[2]))
+        assertEquals(listOf(2), compact.prayerRows(samePrayer)?.map { it.prayer })
         val hidden = PhoneHomeLayout("hidden", "left", "none")
         assertFalse(hidden.showsCountdown)
         assertEquals(-1, hidden.side(rightToLeft = true))
-        assertContentEquals(intArrayOf(), hidden.prayerRows(2, 3))
+        assertEquals(emptyList(), hidden.prayerRows(PhonePrayerRules.selection(null, null, 0.0)))
         val automatic = PhoneHomeLayout("mihrab", "auto", "all")
         assertEquals(-1, automatic.side(rightToLeft = false))
         assertEquals(1, automatic.side(rightToLeft = true))
+        assertEquals(times.mapIndexed { index, time -> PhoneHomePrayer(index, time, false) },
+            automatic.prayerRows(afterIsha))
+    }
+
+    @Test
+    fun filteredHomeShowsEveryKnownOccurrenceWhenAnAdjacentTimetableIsUnavailable() {
+        val tomorrow = times.map { it + 86_400_000 }.toDoubleArray()
+        val fajr = PhoneHomePrayer(0, tomorrow[0], true)
+        val isha = PhoneHomePrayer(5, times.last(), false)
+        fun rows(mode: String, today: DoubleArray?, following: DoubleArray?) =
+            PhoneHomeLayout("hidden", "auto", mode).prayerRows(PhonePrayerRules.selection(today, following, times.last()))
+        assertEquals(listOf(fajr), rows("next", null, tomorrow))
+        assertEquals(listOf(fajr), rows("both", null, tomorrow))
+        assertNull(rows("current", null, tomorrow))
+        assertNull(rows("all", null, tomorrow))
+        assertEquals(listOf(isha), rows("current", times, null))
+        assertEquals(listOf(isha), rows("both", times, null))
+        assertNull(rows("next", times, null))
+        for (mode in listOf("all", "current", "next", "both")) assertNull(rows(mode, null, null))
+        assertEquals(emptyList(), rows("none", null, null))
+        val afterSunrise = PhonePrayerRules.selection(times, tomorrow, times[1])
+        assertEquals(emptyList(), PhoneHomeLayout("hidden", "auto", "current").prayerRows(afterSunrise))
+        val all = PhoneHomeLayout("hidden", "auto", "all").prayerRows(afterSunrise)
+        assertEquals(times.mapIndexed { index, time -> PhoneHomePrayer(index, time, index == 2) }, all)
     }
 
     @Test
