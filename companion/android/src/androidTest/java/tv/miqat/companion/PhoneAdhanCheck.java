@@ -237,6 +237,17 @@ final class PhoneAdhanCheck {
             PhoneStore.read(c).changed(Map.of("reminders.close", "1")).save(c);
             java.lang.reflect.Field deadline = PhoneAdhanScreen.class.getDeclaredField("closeAt");
             deadline.setAccessible(true);
+            PhoneAdhanScreen existing = start(test, c, "screen-notification-reopen");
+            shown[0] = existing;
+            final long originalDeadline = deadline.getLong(existing);
+            Intent originalIntent = existing.getIntent();
+            notice(c).contentIntent.send();
+            await(test, () -> existing.getIntent() != originalIntent && existing.hasWindowFocus(),
+                    5000, "Playback notification did not reuse the visible Adhan screen");
+            check(deadline.getLong(existing) == originalDeadline, "Reopening restarted the fixed timer");
+            gesture(test, existing, 0, 1, false);
+            await(test, () -> !PhonePlayback.playing() && existing.isDestroyed(),
+                    5000, "One Stop should close the reopened presentation");
             for (String lang : new String[] {"en", "ar"}) {
                 language.edit().putString("language", lang).commit();
                 long openedAt = SystemClock.elapsedRealtime();

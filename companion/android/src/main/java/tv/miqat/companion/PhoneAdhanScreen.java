@@ -8,6 +8,7 @@ import android.util.Log;
 import android.view.*;
 import android.widget.*;
 
+import java.util.Objects;
 import org.json.JSONObject;
 import tv.miqat.companion.core.PhonePrayerRules;
 
@@ -26,7 +27,7 @@ public final class PhoneAdhanScreen extends Activity {
     private final Runnable session =
             new Runnable() {
                 public void run() {
-                    boolean playing = current();
+                    boolean playing = current(eventId);
                     String active = PhonePlayback.currentId();
                     if ((!playing && !active.isEmpty()) || PhonePrayerRules.INSTANCE.closeCallScreen(
                             closeAt, SystemClock.elapsedRealtime(), playing)) stopAndClose();
@@ -39,6 +40,7 @@ public final class PhoneAdhanScreen extends Activity {
 
     static Intent intent(Context c, String id, int prayer) {
         return new Intent(c, PhoneAdhanScreen.class)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                 .putExtra("id", id)
                 .putExtra("prayer", prayer)
                 .setData(
@@ -67,7 +69,30 @@ public final class PhoneAdhanScreen extends Activity {
         super.onCreate(saved);
         eventId = getIntent().getStringExtra("id");
         closeAt = saved == null ? 0L : saved.getLong("call-close-at", 0L);
-        if (!current() && (closeAt <= SystemClock.elapsedRealtime() || !PhonePlayback.currentId().isEmpty())) {
+        render();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String nextEvent = intent.getStringExtra("id");
+        if (Objects.equals(eventId, nextEvent)) {
+            setIntent(intent);
+            return;
+        }
+        if (!current(nextEvent)) return;
+        if (closeDialog != null) {
+            closeDialog.dismiss();
+            closeDialog = null;
+        }
+        setIntent(intent);
+        eventId = nextEvent;
+        closeAt = 0L;
+        render();
+    }
+
+    private void render() {
+        if (!current(eventId) && (closeAt <= SystemClock.elapsedRealtime() || !PhonePlayback.currentId().isEmpty())) {
             finish();
             return;
         }
@@ -155,14 +180,14 @@ public final class PhoneAdhanScreen extends Activity {
         return text;
     }
 
-    private boolean current() {
-        return eventId != null
-                && eventId.equals(PhonePlayback.currentId())
+    private static boolean current(String id) {
+        return id != null
+                && id.equals(PhonePlayback.currentId())
                 && PhonePlayback.scheduled();
     }
 
     private void stopAndClose() {
-        if (current()) PhonePlayback.stop(this);
+        if (current(eventId)) PhonePlayback.stop(this);
         finish();
     }
 
@@ -208,7 +233,7 @@ public final class PhoneAdhanScreen extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (content != null) {
+        if (content != null && !isFinishing()) {
             if (closeAt == 0L) closeAt = PhonePrayerRules.INSTANCE.callScreenDeadline(SystemClock.elapsedRealtime(), closeMinutes);
             clock.post(session);
         }
