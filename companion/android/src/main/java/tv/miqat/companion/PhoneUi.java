@@ -39,6 +39,7 @@ final class PhoneUi {
     String pending = "", draft = "";
     final PhoneSound sound;
     final PhoneAppearance appearance;
+    final PhoneOnlinePrayerUi onlinePrayer;
     private final ArrayList<Bundle> history = new ArrayList<>();
 
     PhoneUi(MainActivity a) {
@@ -47,6 +48,7 @@ final class PhoneUi {
         locationUi = new PhoneLocationUi(a, this);
         appearance = new PhoneAppearance(a);
         sound = new PhoneSound(a, this);
+        onlinePrayer = new PhoneOnlinePrayerUi(this);
     }
 
     @SuppressWarnings("deprecation")
@@ -87,6 +89,7 @@ final class PhoneUi {
     }
 
     void stop() {
+        onlinePrayer.clear();
         home.stop();
         locationUi.cancelLocation();
         if (choiceDialog != null) choiceDialog.dismiss();
@@ -157,6 +160,7 @@ final class PhoneUi {
     }
 
     void resetNavigation() {
+        onlinePrayer.clear();
         pending = "";
         history.clear();
         locationUi.cancelLocation();
@@ -164,6 +168,7 @@ final class PhoneUi {
 
     void open(String section) {
         if (a.page.equals("phone-settings") && a.section.equals(section)) return;
+        onlinePrayer.clear();
         PhonePlayback.stopPreview(a);
         int existing = -1;
         for (int i = 0; i < history.size(); i++)
@@ -184,6 +189,7 @@ final class PhoneUi {
     }
 
     boolean back() {
+        onlinePrayer.clear();
         pending = "";
         if (history.isEmpty()) return false;
         Bundle place = history.remove(history.size() - 1);
@@ -252,6 +258,10 @@ final class PhoneUi {
             about();
             return;
         }
+        if (a.section.equals(PhoneOnlinePrayerUi.SECTION)) {
+            onlinePrayer.render();
+            return;
+        }
         if (a.section.equals("audio")) {
             audio();
             return;
@@ -275,6 +285,10 @@ final class PhoneUi {
         if (a.section.equals("calculation")) {
             locationUi.advancedRow();
             locationUi.confirmLocation();
+            String id = PhoneControls.id("prayer.online", Widget.BUTTON);
+            View compare = a.views.navigationRow(a.body, "clock", a.t(data.actionLabel(id)), "", () -> open(PhoneOnlinePrayerUi.SECTION));
+            compare.setTag("phone.prayer.online");
+            compare.setTag(R.id.companion_action, id);
         }
     }
 
@@ -502,6 +516,7 @@ final class PhoneUi {
     }
 
     String sectionTitle() {
+        if (a.section.equals(PhoneOnlinePrayerUi.SECTION)) return onlinePrayer.title();
         if (a.section.equals("health")) return a.t("phone_device_health");
         if (a.section.equals("about")) return a.t(data.actionLabel(PhoneControls.id("device.about", Widget.BUTTON)));
         if (a.section.startsWith("days:") || a.section.startsWith("day:"))
