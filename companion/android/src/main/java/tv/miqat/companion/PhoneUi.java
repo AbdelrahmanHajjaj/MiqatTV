@@ -271,10 +271,14 @@ final class PhoneUi {
             return;
         }
         if (a.section.equals("offsets")) {
+            Map<String, String> reset = new LinkedHashMap<>();
             for (int i = 0; i < PhoneStore.PRAYERS.length; i++) {
                 String id = i == 1 ? "prayer.sunrise-offset" : "call." + PhoneStore.PRAYERS[i] + ".offset";
                 control(data.controls.get(id), data.prayerName(i, a.ar));
+                reset.put(id, "0");
             }
+            String id = PhoneControls.id("offsets.reset", Widget.BUTTON);
+            a.views.button(a.body, a.t(data.actionLabel(id)), () -> save(reset, false)).setTag("phone." + id);
             return;
         }
         if (a.section.equals("calculation")) locationUi.locationEditor();

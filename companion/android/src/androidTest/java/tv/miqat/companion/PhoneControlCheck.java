@@ -1,6 +1,7 @@
 package tv.miqat.companion;
 
 import android.app.Instrumentation;
+import android.widget.Button;
 import android.widget.EditText;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -95,6 +96,7 @@ final class PhoneControlCheck {
                 verify(a, "call.fajr.before", 9);
                 PhoneUiCheck.check(a.getWindow().getDecorView().findViewWithTag("phone.prayer.sunrise-offset.save") == null,
                         "Step controls still require Done");
+                resetOffsets(a);
                 a.back();
                 PhoneUiCheck.check(a.section.equals("audio"), "Back from offsets should return to Prayer alerts");
                 a.phoneUi.open("fajr");
@@ -116,6 +118,29 @@ final class PhoneControlCheck {
             PhoneAlarms.rebuild(a);
             PhoneUiCheck.on(test, a::render);
         }
+    }
+
+    private static void resetOffsets(MainActivity a) {
+        Map<String, String> offsets = new LinkedHashMap<>();
+        for (int i = 0; i < PhoneStore.PRAYERS.length; i++) {
+            String prayer = PhoneStore.PRAYERS[i];
+            String id = i == 1 ? "prayer.sunrise-offset" : "call." + prayer + ".offset";
+            offsets.put(id, Integer.toString(i % 2 == 0 ? i + 2 : -i - 2));
+        }
+        Map<String, String> fixture = new LinkedHashMap<>(offsets);
+        fixture.put("prayer.hijri-offset", "1");
+        PhoneUiCheck.check(a.phoneUi.save(fixture, false), "Save nonzero adjustments for reset");
+        Map<String, String> expected = new LinkedHashMap<>(a.phoneUi.settings.values);
+        offsets.keySet().forEach(id -> expected.put(id, "0"));
+        Button reset = a.body.findViewWithTag("phone.offsets.reset");
+        PhoneUiCheck.check(reset != null && reset.getText().toString().equals(a.t("resetOffsets"))
+                        && reset.performClick(), "Reset adjustments must be available while alerts are off");
+        try {
+            PhoneUiCheck.check(PhoneStore.read(a).values.equals(expected),
+                    "Reset must clear all six offsets and preserve every other saved setting");
+        } catch (Exception invalid) { throw new AssertionError(invalid); }
+        int index = 0;
+        for (String id : offsets.keySet()) preview(a, id, index++, 0);
     }
 
     private static void preview(MainActivity a, String id, int prayer, int minutes) {

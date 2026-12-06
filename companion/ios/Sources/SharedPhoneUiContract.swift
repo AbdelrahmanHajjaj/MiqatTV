@@ -53,7 +53,7 @@ protocol SharedPhoneUiContract {
     static func bindAppearanceFocusLighting() -> HiddenPhoneUiBinding<PhoneToggleBinding>
     static func bindAppearanceReduceMotion() -> PhoneToggleBinding
     static func bindAppearanceReset() -> HiddenPhoneUiBinding<PhoneActionBinding>
-    static func bindAppearanceHome() -> HiddenPhoneUiBinding<PhoneActionBinding>
+    static func bindAppearanceHome() -> PhoneActionBinding
     static func bindNetworkSettings() -> HiddenPhoneUiBinding<PhoneActionBinding>
     static func bindDeviceSettings() -> HiddenPhoneUiBinding<PhoneActionBinding>
     static func bindDeviceHome() -> HiddenPhoneUiBinding<PhoneActionBinding>
@@ -86,7 +86,7 @@ protocol SharedPhoneUiContract {
     static func bindOffsetsAsr() -> PhoneNumberBinding
     static func bindOffsetsMaghrib() -> PhoneNumberBinding
     static func bindOffsetsIsha() -> PhoneNumberBinding
-    static func bindOffsetsReset() -> HiddenPhoneUiBinding<PhoneActionBinding>
+    static func bindOffsetsReset() -> PhoneActionBinding
     static func bindPrayerAdhanFajr() -> HiddenPhoneUiBinding<PhoneToggleBinding>
     static func bindPrayerAdhanDhuhr() -> HiddenPhoneUiBinding<PhoneToggleBinding>
     static func bindPrayerAdhanAsr() -> HiddenPhoneUiBinding<PhoneToggleBinding>
@@ -221,10 +221,6 @@ extension SharedPhoneUiContract {
         HiddenPhoneUiBinding(id: "appearance.reset", state: "unimplemented",
                              reason: "Phone settings have no appearance-only reset action.")
     }
-    static func bindAppearanceHome() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "appearance.home", state: "unimplemented",
-                             reason: "The phone prayer page is available through its navigation, with no separate Home shortcut in Appearance.")
-    }
     static func bindNetworkSettings() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "network.settings", state: "os-unsupported",
                              reason: "The action opens native network settings on the television.")
@@ -308,10 +304,6 @@ extension SharedPhoneUiContract {
     static func bindTestsBackground() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "tests.background", state: "unimplemented",
                              reason: "The phone test schedules real OS delivery. It has no separate TV background-launch switch.")
-    }
-    static func bindOffsetsReset() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "offsets.reset", state: "unimplemented",
-                             reason: "Phone adjustment steppers have no adjustment-only reset action.")
     }
     static func bindPrayerAdhanFajr() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
         HiddenPhoneUiBinding(id: "prayer.adhan-fajr", state: "unimplemented",
@@ -431,6 +423,7 @@ enum SharedPhoneUiDefinition {
         choices: ["miqat_signature", "plain", "dusk_peaks", "golden_coast", "moon_lake", "aurora_sky", "tea_hills", "monsoon", "miqat_quiet"])
     static let appearanceApply = PhoneUiDefinition(id: "appearance.apply", label: "applyAppearance")
     static let appearanceReduceMotion = PhoneUiDefinition(id: "appearance.reduce-motion", label: "reduceMotion", storageId: "display.reduce-motion")
+    static let appearanceHome = PhoneUiDefinition(id: "appearance.home", label: "home")
     static let deviceHealth = PhoneUiDefinition(id: "device.health", label: "serviceHealth")
     static let deviceAbout = PhoneUiDefinition(id: "device.about", label: "aboutMiqat")
     static let aboutChangelog = PhoneUiDefinition(id: "about.changelog", label: "aboutChangelog")
@@ -442,6 +435,7 @@ enum SharedPhoneUiDefinition {
     static let offsetsAsr = PhoneUiDefinition(id: "offsets.asr", label: "prayerNames:3", storageId: "call.asr.offset")
     static let offsetsMaghrib = PhoneUiDefinition(id: "offsets.maghrib", label: "prayerNames:4", storageId: "call.maghrib.offset")
     static let offsetsIsha = PhoneUiDefinition(id: "offsets.isha", label: "prayerNames:5", storageId: "call.isha.offset")
+    static let offsetsReset = PhoneUiDefinition(id: "offsets.reset", label: "resetOffsets")
 }
 
 enum SharedPhoneAppearanceRow: CaseIterable, Hashable {
