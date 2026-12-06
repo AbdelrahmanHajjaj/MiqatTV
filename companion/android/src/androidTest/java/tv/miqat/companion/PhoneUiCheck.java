@@ -684,6 +684,7 @@ final class PhoneUiCheck {
     private static void clockScreen(MainActivity a) {
         String theme = a.phoneUi.settings.value("appearance.theme");
         String draft = theme.equals("aurora") ? "ember" : "aurora";
+        a.body.findViewWithTag("phone.appearance.advanced").performClick();
         a.body.findViewWithTag("phone.appearance.theme.option." + draft).performClick();
         a.body.findViewWithTag("phone.display.open-clock").performClick();
         TextView clockTime = a.body.findViewWithTag("phone.clock.time");
