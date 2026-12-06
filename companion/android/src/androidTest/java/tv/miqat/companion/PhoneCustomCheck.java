@@ -177,6 +177,7 @@ final class PhoneCustomCheck {
                     "Upgrade or default reminder edits replaced a saved per-prayer lead");
             checkSpokenChannels(c, alertUpgrade);
             Map<String, String> versionFourteen = new LinkedHashMap<>(alertUpgrade.values);
+            versionFourteen.keySet().retainAll(alertUpgrade.data.idsAt(15));
             versionFourteen.remove("appearance.lighting");
             versionFourteen.remove("appearance.cycle");
             versionFourteen.put("reminders.spoken", "true");
@@ -195,6 +196,7 @@ final class PhoneCustomCheck {
                     && savedLighting.number("appearance.cycle") == 15,
                     "Saving lighting or rotation changed settings migrated from version 14");
             Map<String, String> versionFifteen = new LinkedHashMap<>(savedLighting.values);
+            versionFifteen.keySet().retainAll(savedLighting.data.idsAt(16));
             versionFifteen.remove("reminders.close");
             PhoneUiCheck.check(PhoneStore.preferences(c).edit().putString("settings", new JSONObject()
                     .put("version", 15).put("values", new JSONObject(versionFifteen)).toString()).commit(),
