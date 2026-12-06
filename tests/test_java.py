@@ -46,6 +46,9 @@ class JavaChecks(unittest.TestCase):
              'for (int i = 0; i < PhoneStore.PRAYERS.length - 1; i++) {'),
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneAppearance.java",
              "appearance.cycle|appearance.cycle|", 'a.phoneUi.control(a.phoneUi.data.controls.get("appearance.cycle"))', ';', ''),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
+             "prayer.online|prayer.online|", 'View compare = a.views.navigationRow(a.body, "clock",', ';',
+             'View compare = new View(a);'),
         ]
         with tempfile.TemporaryDirectory() as temp:
             subprocess.run([shutil.which("javac"), "-d", temp, str(ROOT / "tools/AndroidUiRenderers.java")], check=True)

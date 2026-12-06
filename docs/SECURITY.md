@@ -9,10 +9,12 @@ issue exposes. Keep credentials, Wi-Fi names, addresses and backups out of the r
 ## Network and location
 
 Prayer calculation and city search work offline. Miqat uses the internet only to
-play radio, run the TV's AlAdhan comparison, open the phone's Qibla map, and check
-for or download updates. Map providers receive your IP address and the area you
-view. Background location starts only after you enable it and Android grants
-permission. There are no ads or analytics.
+play radio, run a manual AlAdhan comparison, open the phone's Qibla map, and check
+for or download updates. On phones and TVs, the comparison sends AlAdhan the exact
+coordinates used for prayer calculations after you choose **Check online**. On
+phones these can be detected or manually entered coordinates. Map providers receive
+your IP address and the area you view. Background location starts only after you
+enable it and Android grants permission. There are no ads or analytics.
 
 TV pairing and control use your home network only while Miqat is open on the TV.
 The website has no analytics or live TV connection; its preview saves settings in
