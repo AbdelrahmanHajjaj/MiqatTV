@@ -79,6 +79,10 @@
      "ar": "على أندرويد وآيفون، اختر صلاة لمعاينة الأذان القصير أو الكامل والتذكير الصوتي وإعلان دخول الوقت، أو لجدولة اختبار في الخلفية. على آيفون، يمكنك إلغاء الاختبار المعلّق بعد إعادة فتح ميقات."},
     {"en": "Android phone and iPhone let you choose the Prayer Home countdown, its position, which prayer times appear, and the mihrab opacity. Reset layout restores the default layout.",
      "ar": "تتيح هواتف أندرويد والآيفون اختيار شكل العدّ التنازلي وموضعه ومواقيت الصلاة المعروضة وعتامة المحراب في الصفحة الرئيسية للصلاة، مع إمكانية استعادة التخطيط الافتراضي."},
+    {"en": "On Android and iPhone, the Quran Radio switch starts or stops the selected station. Turn on Resume after Adhan to continue listening after Miqat’s Adhan.",
+     "ar": "في أندرويد وآيفون، يشغّل مفتاح «إذاعة القرآن» المحطة المختارة أو يوقفها. فعّل «الاستئناف بعد الأذان» لمتابعة الاستماع بعد أذان ميقات."},
+    {"en": "On iPhone, you can start another Test Adhan when the previous countdown ends.",
+     "ar": "على الآيفون، يمكنك بدء اختبار أذان آخر عند انتهاء العدّ التنازلي السابق."},
     {"en": "Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable.",
      "ar": "أنشئ سمة مخصصة أو استوردها على هاتف أندرويد أو آيفون، ثم عاينها وطبّقها في إعدادات المظهر. يتكيّف تظليل الخلفية ليبقى النص واضحًا."}
   ],

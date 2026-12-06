@@ -41,8 +41,6 @@ must account for every other ID; this report alone does not prove implementation
 | --- | --- | --- |
 | `device.companion` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `prayer.facing` | os-unsupported | Phone Qibla follows the handset compass. A fixed room bearing calibrates a stationary TV screen. |
-| `radio.playback` | unimplemented | Phone radio has separate Play, Pause and Stop session actions. |
-| `radio.resume` | unimplemented | Phone radio waits for Play after Adhan. |
 | `radio.screen-off` | os-unsupported | Phone radio can continue after the user locks the handset. Miqat cannot switch off its panel. |
 | `display.hide-system-apps` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
 | `display.quick-labels` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |

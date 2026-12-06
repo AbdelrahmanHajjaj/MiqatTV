@@ -248,7 +248,7 @@ class AndroidUiRenderers {
                 if (view instanceof IdentifierTree) view = scope.variables.get(view.toString());
                 if (!factory(view)) continue;
                 for (var arg : call.getArguments()) {
-                    boundIds(arg);
+                    boundIds(arg instanceof IdentifierTree ? scope.variables.get(arg.toString()) : arg);
                     String tag = string(arg);
                     if (tag.startsWith("phone.about.")) rendered.add(tag.substring(6));
                 }
@@ -257,7 +257,7 @@ class AndroidUiRenderers {
     }
 
     private static boolean factory(Tree tree) {
-        return tree instanceof MethodInvocationTree call && Set.of("a.views.button", "a.views.navigationRow", "a.views.iconButton",
+        return tree instanceof MethodInvocationTree call && Set.of("a.views.button", "a.views.navigationRow", "a.views.iconButton", "a.views.toggle",
                 "fieldRow").contains(call.getMethodSelect().toString());
     }
 

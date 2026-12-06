@@ -65,6 +65,7 @@
   "phone_radio_stop":{"en":"Stop radio","ar":"إيقاف الإذاعة"},
   "phone_radio_paused":{"en":"Paused","ar":"متوقفة مؤقتًا"},
   "phone_radio_adhan":{"en":"Paused for Adhan","ar":"متوقفة للأذان"},
+  "phone_radio_resume_after_adhan":{"en":"Resume after Adhan","ar":"الاستئناف بعد الأذان"},
   "phone_radio_connecting":{"en":"Connecting…","ar":"جارٍ الاتصال…"},
   "phone_radio_buffering":{"en":"Buffering…","ar":"جارٍ تحميل البث…"},
   "phone_radio_retrying":{"en":"Signal lost · retrying","ar":"انقطع البث · نعيد المحاولة"},
