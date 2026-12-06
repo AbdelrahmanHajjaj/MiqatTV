@@ -45,6 +45,9 @@ class JavaChecks(unittest.TestCase):
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
              "prayer.adhan-fajr|prayer.adhan-fajr|adhan-prayers", '() -> open("adhan-prayers")', 'adhan-prayers")',
              '() -> open("unreachable-prayers")'),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
+             "tests.adhan-short|tests.adhan-short|audio", '() -> open("tests")', 'tests")',
+             '() -> open("unreachable-tests")'),
         ]
         with tempfile.TemporaryDirectory() as temp:
             subprocess.run([shutil.which("javac"), "-d", temp, str(ROOT / "tools/AndroidUiRenderers.java")], check=True)

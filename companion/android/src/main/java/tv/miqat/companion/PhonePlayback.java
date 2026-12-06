@@ -154,6 +154,13 @@ public final class PhonePlayback extends Service {
         }
         String id = intent.getStringExtra("id");
         if (active == this && Objects.equals(id, eventId)) return START_NOT_STICKY;
+        if (PhoneAlertTest.isPreview(id) && active != null) {
+            if (!PhoneAlertTest.previewing()) {
+                PhoneAlertTest.previewResult(this, "phone_stop_first");
+                MainActivity.refreshTestPreviews();
+            }
+            return START_NOT_STICKY;
+        }
         String testToken = intent.getStringExtra("test-token");
         if (testToken != null) {
             if (!testToken.equals(id) || scheduled() || !PhoneAlertTest.starting(this, id)) {
@@ -200,6 +207,10 @@ public final class PhonePlayback extends Service {
             prayerIndex = prayer;
             prayerTime = intent.getDoubleExtra("prayerTime", System.currentTimeMillis());
             String voice = intent.getStringExtra("voice");
+            String speech = intent.getStringExtra("spoken-test");
+            if (speech != null && (!preview || !PhoneAlertTest.previewing()))
+                throw new IllegalArgumentException("Unexpected spoken recording");
+            int recording = speech == null ? 0 : PhoneAlarms.spokenRecording(speech);
             boolean approved = false;
             for (int i = 0; i < settings.data.voices.length(); i++)
                 approved |= settings.data.voices.getJSONObject(i).getString("id").equals(voice);
@@ -211,8 +222,9 @@ public final class PhonePlayback extends Service {
             if (preview || testing)
                 defaultVoice =
                         intent.getBooleanExtra("default-voice", defaultAudio || defaultVoice);
-            recordingName = settings.data.voiceName(voice, PhoneAlarms.arabic(this));
-            if ("custom".equals(voice)) {
+            recordingName = speech == null ? settings.data.voiceName(voice, PhoneAlarms.arabic(this))
+                    : PhoneAlarms.text(this, speech.startsWith("before_") ? "testSpoken" : "testAnnouncement");
+            if (speech == null && "custom".equals(voice)) {
                 if (customHash.isEmpty())
                     customHash = settings.value("audio.custom." + (defaultVoice ? "default" : PhoneStore.PRAYERS[prayer]));
                 try {
@@ -229,7 +241,7 @@ public final class PhonePlayback extends Service {
             if (preview || testing || !settings.value("reminders.pause-media").equals("true"))
                 startSession(settings);
             startForeground(NOTIFICATION, notification(settings));
-            preparePlayer(prayer, voice, token);
+            preparePlayer(prayer, voice, recording, token);
         } catch (Exception error) {
             Log.e(TAG, "Playback start failed", error);
             failed();
@@ -297,7 +309,7 @@ public final class PhonePlayback extends Service {
         boolean ar = PhoneAlarms.arabic(this);
         return settings.prayerName(prayerIndex, prayerTime, ar)
                 + " \u00b7 "
-                + PhoneTime.at(settings, prayerTime, ar);
+                + PhoneTime.at(this, settings, prayerTime, ar);
     }
 
     private Notification notification(PhoneStore settings) throws Exception {
@@ -439,7 +451,7 @@ public final class PhonePlayback extends Service {
                 .build();
     }
 
-    private void preparePlayer(int prayer, String voice, int token) throws Exception {
+    private void preparePlayer(int prayer, String voice, int recording, int token) throws Exception {
         AudioAttributes attributes = outputAttributes;
         volume = new PhoneVolume(this,attributes);
         audio = getSystemService(AudioManager.class);
@@ -456,7 +468,11 @@ public final class PhonePlayback extends Service {
         player = new MediaPlayer();
         player.setAudioAttributes(attributes);
         player.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK);
-        if ("custom".equals(voice))
+        if (recording != 0) {
+            try (AssetFileDescriptor file = getResources().openRawResourceFd(recording)) {
+                player.setDataSource(file.getFileDescriptor(), file.getStartOffset(), file.getLength());
+            }
+        } else if ("custom".equals(voice))
             player.setDataSource(PhoneAudio.file(this, customHash).getPath());
         else
             try (AssetFileDescriptor file = getAssets().openFd("adhan/" + voice + ".mp3")) {
@@ -497,7 +513,10 @@ public final class PhonePlayback extends Service {
     private void beginOutput(MediaPlayer ready, PhoneStore settings, int prayer, AudioAttributes attributes) {
         try {
             settings = PhoneStore.read(this);
-            if (!PhoneAlarms.notifications(this) || !preview && !allowed(settings, prayer)) {
+            boolean notifications = PhoneAlarms.notifications(this);
+            if (!notifications || !preview && !allowed(settings, prayer)) {
+                if (!notifications && PhoneAlertTest.isPreview(eventId))
+                    PhoneAlertTest.previewResult(this, "phone_permission_missing");
                 stopSelf();
                 return;
             }
@@ -515,7 +534,8 @@ public final class PhonePlayback extends Service {
             publishPlayback();
             progressClock.postDelayed(progressTick,1000);
             MainActivity.showPlayingAdhan();
-            PhoneStore.preferences(this).edit().remove("audio-error").apply();
+            if (!testing && !PhoneAlertTest.isPreview(eventId))
+                PhoneStore.preferences(this).edit().remove("audio-error").apply();
             Vibrator vibrator = getSystemService(Vibrator.class);
             if (!preview && !testing && vibrator != null && vibrator.hasVibrator()
                     && settings.eventVibrate(new tv.miqat.core.ReminderEvent(
@@ -528,12 +548,16 @@ public final class PhonePlayback extends Service {
         }
     }
 
+    private void reportPlaybackError() {
+        if (testing) PhoneAlertTest.finished(this, eventId, "phone_test_failed");
+        else if (PhoneAlertTest.isPreview(eventId)) PhoneAlertTest.previewResult(this, "audio_failed");
+        else PhoneStore.preferences(this).edit().putString("audio-error", "phone_audio_failed").apply();
+    }
+
     private void failed() {
-        PhoneStore.preferences(this).edit().putString("audio-error", "phone_audio_failed").apply();
-        if (testing) {
-            PhoneAlarms.notifyTest(this, true);
-            PhoneAlertTest.finished(this, eventId, "phone_test_failed");
-        } else if (!preview && prayerIndex >= 0)
+        reportPlaybackError();
+        if (testing) PhoneAlarms.notifyTest(this, true);
+        else if (!preview && prayerIndex >= 0)
             PhoneAlarms.notify(
                     this,
                     new tv.miqat.core.ReminderEvent(
@@ -543,10 +567,6 @@ public final class PhonePlayback extends Service {
     }
 
     private void release() {
-        if (testing) {
-            PhoneAlertTest.finished(this, eventId, "phone_test_finished");
-            testing = false;
-        }
         handler.removeCallbacksAndMessages(null);
         progressClock.removeCallbacksAndMessages(null);
         started = false;
@@ -564,7 +584,7 @@ public final class PhonePlayback extends Service {
         }
         if (volume != null) {
             try { volume.release(); }
-            catch (Exception restricted) { Log.w(TAG, "Audio volume restore failed", restricted); PhoneStore.preferences(this).edit().putString("audio-error","phone_audio_failed").apply(); }
+            catch (Exception restricted) { Log.w(TAG, "Audio volume restore failed", restricted); reportPlaybackError(); }
             volume = null;
         }
         if (audio != null && focus != null) audio.abandonAudioFocusRequest(focus);
@@ -577,14 +597,20 @@ public final class PhonePlayback extends Service {
         }
         Vibrator vibrator = getSystemService(Vibrator.class);
         if (vibrator != null) vibrator.cancel();
+        if (testing) {
+            PhoneAlertTest.finished(this, eventId, "phone_test_finished");
+            testing = false;
+        }
     }
 
     @Override
     public void onDestroy() {
+        boolean testPreview = PhoneAlertTest.isPreview(eventId);
         release();
         if (active == this) active = null;
         PhoneRadio.adhanEnded();
         stopForeground(STOP_FOREGROUND_REMOVE);
+        if (testPreview) MainActivity.refreshTestPreviews();
         super.onDestroy();
     }
 }

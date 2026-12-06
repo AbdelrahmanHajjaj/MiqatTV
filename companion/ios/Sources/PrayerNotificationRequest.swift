@@ -11,11 +11,12 @@ struct PrayerNotificationRequest {
     var announcedClip: String? = nil
 
     static let shortSound = UNNotificationSound(named: UNNotificationSoundName(rawValue: "miqat_short_tone.wav"))
+    static func spokenURL(_ clip: String) -> URL? { Bundle.main.url(forResource: clip, withExtension: "wav") }
 
     var date: Date { Date(timeIntervalSince1970: time / 1000) }
     private var soundFile: String? {
         guard audible, let announcedClip,
-              Bundle.main.url(forResource: announcedClip, withExtension: "wav") != nil else { return nil }
+              Self.spokenURL(announcedClip) != nil else { return nil }
         return announcedClip + ".wav"
     }
 

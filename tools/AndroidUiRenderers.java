@@ -289,6 +289,13 @@ class AndroidUiRenderers {
                 linkedSections.add(string(open.getArguments().get(0)));
             }
         }
+        if (linkedSections.contains("tests") && settings.conditions.stream().anyMatch(branch ->
+                branch.getCondition().toString().equals("(a.section.equals(\"tests\"))")
+                        && nodes(branch.getThenStatement()).calls("PhoneTestUi.render").stream()
+                        .anyMatch(call -> call.getArguments().toString().equals("a,a.body,true")))
+                && method("PhoneTestUi.render").calls("renderSamples").stream()
+                .anyMatch(call -> call.getArguments().toString().equals("a,parent")))
+            nativePhone("PhoneTestUi.renderSamples");
         for (var branch : settings.conditions) {
             if (!(branch.getThenStatement() instanceof BlockTree block)) continue;
             var statements = block.getStatements();

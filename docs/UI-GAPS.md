@@ -9,7 +9,6 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `display.open-clock` | unimplemented | Clock exists as a native screensaver; no standalone Settings action. |
 | `device.startup` | os-unsupported | Android selects the Home launcher at startup and restricts independent background launches at boot. |
 | `device.startup-show-input` | os-unsupported | Android TV uses the system Home lifecycle and does not embed inputs at startup. |
 | `device.startup-input` | os-unsupported | Android TV does not have an embedded startup input. |
@@ -41,7 +40,6 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `tests.open` | unimplemented | The phone renders its real scheduled alert tests directly in Settings. It has no separate TV preview menu. |
 | `device.companion` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `prayer.facing` | os-unsupported | Phone Qibla follows the handset compass. A fixed room bearing calibrates a stationary TV screen. |
 | `prayer.online` | unimplemented | Standalone phone prayer times are calculated locally. The TV reference comparison has no phone screen. |
@@ -76,14 +74,8 @@ must account for every other ID; this report alone does not prove implementation
 | `device.remote` | os-unsupported | The actions configure the television remote key mappings. |
 | `device.repair` | os-unsupported | The recovery switch operates the TV launcher accessibility service. |
 | `device.startup` | os-unsupported | The switch controls launcher startup after the television boots. |
-| `tests.prayer` | unimplemented | Phone tests use the configured phone alert. They offer no independent test-prayer picker. |
 | `tests.banner` | os-unsupported | The test renders an overlay over TV input. The phone tests native notification delivery. |
 | `tests.card` | os-unsupported | The test renders an overlay over TV input. The phone tests native notification delivery. |
-| `tests.adhan-short` | unimplemented | Phone tests exercise the saved Adhan configuration. They have no fixed short or forced full TV preview. |
-| `tests.adhan-full` | unimplemented | Phone tests exercise the saved Adhan configuration. They have no fixed short or forced full TV preview. |
-| `tests.spoken` | unimplemented | Phone test actions cover the scheduled Adhan and short-tone notification only. |
-| `tests.announcement` | unimplemented | Phone test actions cover the scheduled Adhan and short-tone notification only. |
-| `tests.background` | unimplemented | The phone test schedules real OS delivery. It has no separate TV background-launch switch. |
 | `offsets.reset` | unimplemented | Phone adjustment steppers have no adjustment-only reset action. |
 | `pairing.open` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `pairing.cancel` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
@@ -107,7 +99,6 @@ must account for every other ID; this report alone does not prove implementation
 | --- | --- | --- | --- |
 | `appearance.theme` | `custom` | unimplemented | Phone appearance uses bundled themes and has no theme import. |
 | `appearance.background` | `theme`, `lattice`, `panorama`, `daylight`, `mountains`, `dunes`, `halo`, `night_sky`, `arches`, `eight_point_stars`, `mashrabiya`, `arabesque`, `star_tiles`, `rosettes`, `octagon_lattice`, `corner_medallions` | unimplemented | Phone backgrounds support solid fill and bundled artwork. TV procedural and pattern backgrounds have no phone renderer. |
-| `display.clock` | `system` | unimplemented | Phone prayer clocks offer explicit 12- and 24-hour formats. Following the OS clock setting is not implemented. |
 
 ## Android phone
 

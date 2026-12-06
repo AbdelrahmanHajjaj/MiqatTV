@@ -64,25 +64,12 @@ struct AlertSettings: View {
                 }
             }
             Section {
-                if notifications.schedulingTest {
-                    ProgressView()
-                    PhoneUi.bindTestsCancel().button(preferences, action: notifications.cancelTest)
-                } else if let date = notifications.testDate {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        let seconds = Int(ceil(date.timeIntervalSince(context.date)))
-                        if seconds > 0 {
-                            Text(preferences.text("phone_test_pending").replacingOccurrences(of: "%s",
-                                with: preferences.displayDigits(String(seconds))))
-                            PhoneUi.bindTestsCancel().button(preferences, action: notifications.cancelTest)
-                        } else {
-                            Text(preferences.text("phone_test_sent"))
-                            testButtons
-                        }
-                    }
-                } else {
+                PhoneUi.bindTestsOpen().link(preferences, systemImage: "bell") {
+                    PhoneTestSettings(preferences: preferences, notifications: notifications)
+                }
+                PhoneTestControls(preferences: preferences, notifications: notifications) {
                     testButtons
                 }
-                if notifications.testFailed { Text(preferences.text("phone_test_failed")).foregroundStyle(.secondary) }
             }
         }
         .navigationTitle(preferences.text("phone_audio"))
@@ -258,17 +245,21 @@ struct PrayerClockPicker: View {
     @State private var minuteWithinHour = 0
 
     var body: some View {
-        let clockFormat = formatter(preferences.clock == "24" ? "HH:mm" : "h:mm a")
+        let clockFormat = formatter(PhoneClock.pattern(preferences.clock))
+        let time = formatted(minute, with: clockFormat)
         Button {
             hour = minute / 60
             minuteWithinHour = minute % 60
             editing = true
         } label: {
-            LabeledContent(preferences.text(label), value: formatted(minute, with: clockFormat))
+            LabeledContent(preferences.text(label), value: time)
         }
+        .accessibilityLabel(preferences.text(label))
+        .accessibilityValue(time)
+        .accessibilityIdentifier(label)
         .sheet(isPresented: $editing) {
             NavigationStack {
-                let hourFormat = formatter(preferences.clock == "24" ? "HH" : "h a")
+                let hourFormat = formatter(PhoneClock.pattern(preferences.clock, hoursOnly: true))
                 HStack(spacing: 0) {
                     Picker(preferences.text("phone_clock_hour"), selection: $hour) {
                         ForEach(0..<24) { value in

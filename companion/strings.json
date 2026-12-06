@@ -1,4 +1,5 @@
 {
+  "phone_test_background":{"en":"Test background notification in 30 seconds","ar":"اختبار إشعار الخلفية بعد ٣٠ ثانية"},
   "phone_before_override":{"en":"Use a custom reminder time","ar":"استخدام وقت تذكير مخصّص"},
   "phone_before_use_default":{"en":"Use default reminder time","ar":"استخدام وقت التذكير الافتراضي"},
   "phone_full_adhan_help":{"en":"These switches apply to alerts set to play the Adhan.","ar":"تنطبق هذه المفاتيح على التنبيهات المضبوطة لتشغيل الأذان."},
@@ -6,6 +7,7 @@
   "phone_announce_help":{"en":"Use an Arabic recording for audible prayer alerts without a full Adhan.","ar":"استخدام تسجيل بالعربية لتنبيهات الصلاة المسموعة عند عدم تشغيل الأذان الكامل."},
   "aboutAutoUpdates":{"en":"Check for updates automatically","ar":"التحقق تلقائيًا من التحديثات"},
   "phone_clock_hour":{"en":"Hour","ar":"الساعة"},
+  "phone_clock_system":{"en":"System","ar":"النظام"},
   "phone_clock_minute":{"en":"Minute","ar":"الدقيقة"},
   "phone_fasting":{"en":"Fasting reminders","ar":"تذكيرات الصيام"},
   "phone_fasting_eve":{"en":"Day-before reminder","ar":"التذكير في اليوم السابق"},

@@ -82,7 +82,8 @@ struct MiqatApp: App {
                 }
                 if phase == .background { adhan.stop(previewOnly: true) }
             }
-            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)
+                .merge(with: NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification))) { _ in
                 refreshAlerts()
             }
             .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
@@ -135,6 +136,7 @@ struct MiqatApp: App {
             return true
         }
         let prefs = store.preferences
+        if request.isTest && adhan.prayer != nil && !adhan.isTest { return false }
         guard notifications.claimAdhan(request, preferences: prefs, schedule: schedule) else { return false }
         let index = request.prayer
         let settings = prefs.prayerAlerts[index]
@@ -148,7 +150,7 @@ struct MiqatApp: App {
         for voice in candidates {
             guard let url = library.url(voice),
                   adhan.play(url: url, name: library.name(voice, preferences: prefs), selection: selection,
-                             prayer: index, mediaTitle: title, artwork: artwork) else { continue }
+                             prayer: index, mediaTitle: title, artwork: artwork, test: request.isTest) else { continue }
             playingAdhan = request.claimID
             if tapped && !setup { showAdhan = true }
             return true
@@ -191,12 +193,14 @@ final class PhoneApplicationDelegate: NSObject, UIApplicationDelegate, UNUserNot
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions {
+        let mutedTest = notification.request.identifier == AdhanNotification.testID && PhoneAdhan.mutedTestFixtureEnabled
+        let fallback: UNNotificationPresentationOptions = mutedTest ? [.banner, .list] : [.banner, .list, .sound]
         guard let request = AdhanNotification(notification.request),
               await center.notificationSettings().soundSetting == .enabled else {
-            return [.banner, .list, .sound]
+            return fallback
         }
         let played = await MainActor.run { self.presentAdhan?(request, false) ?? false }
-        return played ? [.banner, .list] : [.banner, .list, .sound]
+        return played ? [.banner, .list] : fallback
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {

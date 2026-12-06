@@ -52,8 +52,14 @@ public final class MainActivity extends Activity {
     private static java.lang.ref.WeakReference<MainActivity> resumed=new java.lang.ref.WeakReference<>(null);
     private String shownAdhan="";
 
+    static void refreshTestPreviews() {
+        MainActivity a = resumed.get();
+        if (a != null && !a.isFinishing() && a.section.equals("tests")) a.render();
+    }
+
     static void showPlayingAdhan() {
         MainActivity a=resumed.get();
+        if (PhoneAlertTest.previewing()) refreshTestPreviews();
         if(a==null || a.isFinishing() || !PhonePlayback.scheduled() || !PhonePlayback.outputStarted())return;
         try {
             String id=PhonePlayback.currentId();
@@ -846,6 +852,7 @@ public final class MainActivity extends Activity {
             if (page.equals("prayers")
                     || page.equals("phone-settings")
                     || page.equals("onboarding")
+                    || page.equals("widgets")
                     || page.equals("qibla")) render();
             phoneUi.home.start();
             phoneUi.locationUi.refreshTravel();

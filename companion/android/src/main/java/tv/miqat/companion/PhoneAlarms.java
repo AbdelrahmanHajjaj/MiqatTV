@@ -415,7 +415,17 @@ final class PhoneAlarms {
         String name = settings.data.text(kind.equals("before") ? "remindVoiceRow" : "announceRow", ar)
                 + " · " + prayerName + (vibrate ? " · " + text(c, "phone_vibrate") : "");
         NotificationChannel spoken = new NotificationChannel(id, name, existing.getImportance());
-        int recording = switch (clip) {
+        spoken.setSound(new android.net.Uri.Builder().scheme("android.resource").authority(c.getPackageName())
+                .appendPath("raw").appendPath(c.getResources().getResourceEntryName(spokenRecording(clip))).build(),
+                existing.getAudioAttributes());
+        spoken.enableVibration(vibrate);
+        if (vibrate) spoken.setVibrationPattern(new long[] {0, 120, 100, 120});
+        manager.createNotificationChannel(spoken);
+        return id;
+    }
+
+    static int spokenRecording(String clip) {
+        return switch (clip) {
             case "before_fajr" -> R.raw.before_fajr;
             case "before_dhuhr" -> R.raw.before_dhuhr;
             case "before_jumuah" -> R.raw.before_jumuah;
@@ -430,12 +440,6 @@ final class PhoneAlarms {
             case "now_isha" -> R.raw.now_isha;
             default -> throw new IllegalArgumentException("Unknown spoken notice: " + clip);
         };
-        spoken.setSound(new android.net.Uri.Builder().scheme("android.resource").authority(c.getPackageName())
-                .appendPath("raw").appendPath(c.getResources().getResourceEntryName(recording)).build(), existing.getAudioAttributes());
-        spoken.enableVibration(vibrate);
-        if (vibrate) spoken.setVibrationPattern(new long[] {0, 120, 100, 120});
-        manager.createNotificationChannel(spoken);
-        return id;
     }
 
     private static void notifyFasting(Context c, PhoneStore settings, ReminderEvent event) {
@@ -448,7 +452,7 @@ final class PhoneAlarms {
         String details = eve
                 ? PhoneTime.hijri(settings, (long) event.getPrayerTime(), ar)
                 : String.format(Locale.ROOT, text(c, suhoor ? "phone_suhoor_time" : "phone_iftar_time"),
-                        PhoneTime.at(settings, event.getPrayerTime(), ar));
+                        PhoneTime.at(c, settings, event.getPrayerTime(), ar));
         Notification notice = new Notification.Builder(c, FASTING)
                 .setSmallIcon(R.drawable.companion_icon_mihrab)
                 .setContentTitle(title)
