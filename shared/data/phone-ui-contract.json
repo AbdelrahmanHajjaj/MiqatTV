@@ -1,5 +1,5 @@
 {
-  "version": 15,
+  "version": 16,
   "defaultCity": "cairo",
   "defaultFajrVoice": "chebae_fajr",
   "choiceGaps": [
@@ -50,7 +50,7 @@
     {"id":"prayer.adhan-asr","section":"adhan-prayers","default":"true","since":14},
     {"id":"prayer.adhan-maghrib","section":"adhan-prayers","default":"true","since":14},
     {"id":"prayer.adhan-isha","section":"adhan-prayers","default":"true","since":14},
-    {"id":"reminders.close","state":"unimplemented","reason":"The phone Adhan screen closes with playback or on user action. It has no TV return-to-input timer."},
+    {"id":"reminders.close","section":"audio","default":"0","since":16},
     {"id":"radio.playback","state":"unimplemented","reason":"Phone radio has separate Play, Pause and Stop session actions."},
     {"id":"radio.resume","state":"unimplemented","reason":"Phone radio waits for Play after Adhan."},
     {"id":"radio.screen-off","state":"os-unsupported","reason":"Phone radio can continue after the user locks the handset. Miqat cannot switch off its panel."},

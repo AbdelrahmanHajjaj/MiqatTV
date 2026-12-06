@@ -3,6 +3,20 @@ package tv.miqat.companion.core
 import kotlin.test.*
 
 class PhonePrayerRulesTest {
+    @Test
+    fun callScreenClosesWithPlaybackOrAtTheChosenDeadline() {
+        val openedAt = 123_000L
+        val automatic = PhonePrayerRules.callScreenDeadline(openedAt, 0)
+        assertFalse(PhonePrayerRules.closeCallScreen(automatic, openedAt, true))
+        assertTrue(PhonePrayerRules.closeCallScreen(automatic, openedAt, false))
+        for (minutes in listOf(1, 5, 10)) {
+            val fixed = PhonePrayerRules.callScreenDeadline(openedAt, minutes)
+            assertEquals(openedAt + 60_000L * minutes, fixed)
+            assertFalse(PhonePrayerRules.closeCallScreen(fixed, fixed - 1, false))
+            assertTrue(PhonePrayerRules.closeCallScreen(fixed, fixed, true))
+        }
+    }
+
     private val modes = intArrayOf(2, 0, 1, 2, 2, 2)
     private val none = IntArray(6)
     private val times = doubleArrayOf(600000.0, 900000.0, 1200000.0, 1800000.0, 2400000.0, 3000000.0)

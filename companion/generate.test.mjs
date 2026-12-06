@@ -167,7 +167,10 @@ test('new branding settings reach both profiles with canonical scenes and immedi
 
 test('phone alert metadata keeps independent enable, weekday overrides and relative audio bounds',()=>{
  const {contract,cities}=generatePhone();
- assert.equal(contract.version,15);
+ assert.equal(contract.version,16);
+ const close=contract.controls.find(control=>control.id==='reminders.close');
+ assert.equal(close.default,'0');
+ assert.deepEqual(close.choices,['0','1','5','10']);
  const weekStart = contract.controls.find(control => control.id === 'prayer.week-start');
  assert.deepEqual(weekStart.choices, ['6', '7', '1', '2']);
  assert.equal(weekStart.default, '7');

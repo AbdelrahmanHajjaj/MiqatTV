@@ -177,6 +177,7 @@ final class PhoneCustomCheck {
                     "Upgrade or default reminder edits replaced a saved per-prayer lead");
             checkSpokenChannels(c, alertUpgrade);
             Map<String, String> versionFourteen = new LinkedHashMap<>(alertUpgrade.values);
+            versionFourteen.keySet().retainAll(alertUpgrade.data.idsAt(15));
             versionFourteen.remove("appearance.lighting");
             versionFourteen.remove("appearance.cycle");
             versionFourteen.put("reminders.spoken", "true");
@@ -194,6 +195,21 @@ final class PhoneCustomCheck {
                     && savedLighting.number("appearance.lighting") == 36
                     && savedLighting.number("appearance.cycle") == 15,
                     "Saving lighting or rotation changed settings migrated from version 14");
+            Map<String, String> versionFifteen = new LinkedHashMap<>(savedLighting.values);
+            versionFifteen.keySet().retainAll(savedLighting.data.idsAt(16));
+            versionFifteen.remove("reminders.close");
+            PhoneUiCheck.check(PhoneStore.preferences(c).edit().putString("settings", new JSONObject()
+                    .put("version", 15).put("values", new JSONObject(versionFifteen)).toString()).commit(),
+                    "Could not save the lighting schema fixture");
+            PhoneStore closeUpgrade = PhoneStore.read(c);
+            PhoneUiCheck.check(closeUpgrade.values.entrySet().containsAll(versionFifteen.entrySet())
+                    && closeUpgrade.number("reminders.close") == 0,
+                    "The close timer upgrade lost saved appearance or Prayer alerts");
+            closeUpgrade.changed(Map.of("reminders.close", "5")).save(c);
+            PhoneStore savedClose = PhoneStore.read(c);
+            PhoneUiCheck.check(savedClose.values.entrySet().containsAll(versionFifteen.entrySet())
+                    && savedClose.number("reminders.close") == 5,
+                    "Saving the close timer changed settings migrated from version 15");
             Map<String, String> versionThree = new LinkedHashMap<>(migrated.values);
             versionThree.keySet().retainAll(migrated.data.idsAt(3));
             versionThree.put("reminders.duration", "60");

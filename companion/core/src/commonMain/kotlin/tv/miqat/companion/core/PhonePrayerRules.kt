@@ -130,4 +130,10 @@ object PhonePrayerRules {
         require(time.isFinite() && now.isFinite())
         return now >= time && now - time < LATE_WINDOW_MS
     }
+
+    fun callScreenDeadline(openedAtMillis: Long, minutes: Int): Long =
+        if (minutes > 0) openedAtMillis + minutes * 60_000L else 0L
+
+    fun closeCallScreen(deadline: Long, nowMillis: Long, playing: Boolean): Boolean =
+        if (deadline > 0) nowMillis >= deadline else !playing
 }
