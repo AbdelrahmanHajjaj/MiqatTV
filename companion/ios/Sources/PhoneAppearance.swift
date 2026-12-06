@@ -86,6 +86,12 @@ struct PhoneAppearance: Decodable {
             : AnyShapeStyle(HierarchicalShapeStyle.secondary)
     }
 
+    static func ambient(_ preferences: PhonePreferences) -> Color {
+        let level = AppearanceLighting.shared.ambient(saved: Int32(preferences.lighting),
+                                                       preset: Int32(PhonePreferences.defaultLighting))
+        return (level > 0 ? color("gold-400", preferences: preferences) : .black).opacity(abs(level))
+    }
+
     static func themeNames(_ preferences: PhonePreferences) -> [String] {
         PhoneData.list("themeNames", arabic: preferences.arabic)
     }
@@ -158,10 +164,15 @@ struct PhoneBackdrop: View {
     var portrait = true
     var maxPixelSize = 1600
     var whiteChrome = false
+    var ambientLighting = false
+
+    private var lit: Bool {
+        ambientLighting && preferences.lighting != PhonePreferences.defaultLighting
+    }
 
     var body: some View {
         let resolved = PhoneAppearance.catalog.resolved(scene, preferences: preferences)
-        let opacity = shade == 0 || resolved == "plain" ? shade
+        let opacity = shade == 0 || (resolved == "plain" && !lit) ? shade
             : PhoneAppearance.artworkShade(shade, preferences: preferences, whiteChrome: whiteChrome)
         Group {
             if resolved == "daylight" && opacity < 1 {
@@ -184,11 +195,13 @@ struct PhoneBackdrop: View {
                         portrait: portrait, maxPixelSize: maxPixelSize, date: date) {
                     Image(uiImage: image).resizable().scaledToFill()
                         .frame(width: frame.size.width, height: frame.size.height).clipped()
-                    ground.opacity(opacity)
                 }
+                if lit && preferences.theme == "custom" { PhoneAppearance.ambient(preferences) }
+                if resolved != "plain" || (lit && preferences.theme == "custom") { ground.opacity(opacity) }
+                if lit && preferences.theme != "custom" { PhoneAppearance.ambient(preferences) }
             }
         }
-        if preferences.theme == "custom" && opacity < 1 && resolved != "plain" {
+        if preferences.theme == "custom" && opacity < 1 && (resolved != "plain" || lit) {
             layers.drawingGroup(opaque: true, colorMode: .nonLinear)
         } else {
             layers

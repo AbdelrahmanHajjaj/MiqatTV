@@ -222,7 +222,7 @@ final class PhoneData {
         for (JSONObject c : controls.values())
             if (c.optInt("since", 1) > version) ids.remove(c.optString("id"));
         if (version < 2) ids.removeIf(id -> id.startsWith("audio.custom."));
-        if (version < 14) ids.remove(PhoneTheme.STORAGE);
+        if (version < 18) ids.remove(PhoneTheme.STORAGE);
         return ids;
     }
 

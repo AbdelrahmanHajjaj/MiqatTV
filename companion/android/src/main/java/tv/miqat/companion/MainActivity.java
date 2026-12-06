@@ -468,11 +468,10 @@ public final class MainActivity extends Activity {
         shell.setBackgroundColor(ground);
         boolean stylePage = page.equals("phone-settings") && section.equals("appearance");
         if (!stylePage && !(page.equals("onboarding") && onboarding.style())) phoneUi.appearance.leaveEditor();
-        boolean homeBackground = page.equals("prayers")
-                && phoneUi.settings.value("appearance.home-background").equals("true");
+        boolean homeBackground = page.equals("prayers") && phoneUi.settings != null;
         if (page.equals("onboarding")) onboarding.background(shell);
         else if (stylePage) phoneUi.appearance.background(shell, phoneUi.settings);
-        else if (homeBackground) phoneUi.appearance.homeBackground(shell, phoneUi.settings);
+        else if (homeBackground) phoneUi.appearance.homeBackground(shell, phoneUi.displayedAppearance);
         shell.setLayoutDirection(ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         LinearLayout heading = views.column();
         shell.addView(heading, new LinearLayout.LayoutParams(-1, -2));

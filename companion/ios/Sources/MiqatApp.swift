@@ -1,6 +1,7 @@
 import AVFoundation
 import Combine
 import CoreLocation
+import MiqatKit
 import SwiftUI
 import UserNotifications
 
@@ -229,6 +230,7 @@ struct PrayerHome: View {
         case qibla
     }
 
+    @Environment(\.scenePhase) private var appearanceScene
     @Environment(\.accessibilityReduceMotion) private var systemReducesMotion
     @EnvironmentObject private var audio: PhoneAdhan
     @EnvironmentObject private var radio: QuranRadio
@@ -240,12 +242,26 @@ struct PrayerHome: View {
     @StateObject private var location = PhoneLocation()
     @State private var showPlayback = false
     @State private var showRadio = false
+    @State private var visible = false
+    @State private var rotationBase = [String]()
+    @State private var rotatedTheme: String?
+    @State private var rotatedBackground: String?
+    @State private var rotationDeadline = 0.0
 
-    private var ground: Color { PhoneAppearance.color("lapis-900", preferences: preferences) }
-    private var ink: Color { PhoneAppearance.color("plaster-100", preferences: preferences) }
-    private var accent: Color { PhoneAppearance.color("gold-400", preferences: preferences) }
-    private var secondaryText: AnyShapeStyle { PhoneAppearance.secondaryArtworkText(preferences) }
-    private var scene: String { preferences.showArtwork ? preferences.background : "plain" }
+    private var appearance: PhonePreferences {
+        guard !preview, preferences.appearanceCycle > 0,
+              rotationBase == [preferences.theme, preferences.background, String(preferences.appearanceCycle)],
+              let rotatedTheme, let rotatedBackground else { return preferences }
+        var result = preferences
+        result.theme = rotatedTheme
+        result.background = rotatedBackground
+        return result
+    }
+    private var ground: Color { PhoneAppearance.color("lapis-900", preferences: appearance) }
+    private var ink: Color { PhoneAppearance.color("plaster-100", preferences: appearance) }
+    private var accent: Color { PhoneAppearance.color("gold-400", preferences: appearance) }
+    private var secondaryText: AnyShapeStyle { PhoneAppearance.secondaryArtworkText(appearance) }
+    private var scene: String { preferences.showArtwork ? appearance.background : "plain" }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -259,7 +275,7 @@ struct PrayerHome: View {
                         Button(action: resumeSetup) {
                             Label(preferences.text("setup_resume"), systemImage: "gearshape")
                         }
-                        .phoneArtworkButton(preferences)
+                        .phoneArtworkButton(appearance)
                     }
                     VStack(alignment: .leading, spacing: 16) {
                         Text(preferences.text("phone_greeting")).font(.title2.weight(.semibold))
@@ -271,7 +287,7 @@ struct PrayerHome: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(24)
                     .background {
-                        PhoneBackdrop(preferences: preferences, scene: scene, shade: 0.74, portrait: false)
+                        PhoneBackdrop(preferences: appearance, scene: scene, shade: 0.74, portrait: false)
                     }
                     .clipShape(.rect(cornerRadius: 24))
                     VStack(alignment: .leading, spacing: 10) {
@@ -307,10 +323,10 @@ struct PrayerHome: View {
                                 .foregroundStyle(accent)
                         }
                         .padding()
-                        .background(PhoneAppearance.color("lapis-800", preferences: preferences), in: .rect(cornerRadius: 16))
+                        .background(PhoneAppearance.color("lapis-800", preferences: appearance), in: .rect(cornerRadius: 16))
                     }
                     if let times = day.today {
-                        PrayerTimesList(preferences: preferences, times: times,
+                        PrayerTimesList(preferences: appearance, times: times,
                                         next: tomorrow ? nil : next.map { Int($0.next) },
                                         editable: !preview)
                     } else {
@@ -347,8 +363,10 @@ struct PrayerHome: View {
                 .frame(maxWidth: .infinity)
             }
             .background {
-                PhoneBackdrop(preferences: preferences, scene: scene, shade: 0.82, whiteChrome: true).ignoresSafeArea()
+                PhoneBackdrop(preferences: appearance, scene: scene, shade: 0.82, whiteChrome: true, ambientLighting: true)
+                    .ignoresSafeArea()
             }
+            .onChange(of: context.date) { _, date in updateAppearance(at: date) }
         }
         .navigationTitle(preferences.text(preview ? "appearancePreview" : "phone_home"))
         .navigationDestination(for: Destination.self) { destination in
@@ -375,7 +393,8 @@ struct PrayerHome: View {
         .onChange(of: preferences.locationConfirmed) { _, confirmed in
             if !confirmed { location.cancel() }
         }
-        .onDisappear { location.cancel() }
+        .onAppear { visible = true }
+        .onDisappear { visible = false; location.cancel() }
         .toolbar {
             if !preview {
                 NavigationLink(value: Destination.qibla) {
@@ -394,6 +413,37 @@ struct PrayerHome: View {
                 }
             }
         }
+    }
+
+    private func updateAppearance(at date: Date) {
+        guard visible, appearanceScene == .active, !preview else { return }
+        let minutes = Int32(preferences.appearanceCycle)
+        let base = [preferences.theme, preferences.background, String(minutes)]
+        if rotationBase != base {
+            rotationBase = base
+            rotatedTheme = preferences.theme
+            rotatedBackground = preferences.background
+            rotationDeadline = 0
+        }
+        let rule = AppearanceRotation.shared
+        let now = date.timeIntervalSince1970 * 1_000
+        if rule.needsStart(now: now, at: rotationDeadline, value: minutes) {
+            rotationDeadline = rule.next(now: now, value: minutes)
+        } else if rule.due(now: now, at: rotationDeadline, value: minutes) {
+            rotatedTheme = nextAppearance(PhoneUi.bindAppearanceTheme().choices.filter { $0 != "custom" },
+                                          current: rotatedTheme ?? preferences.theme)
+            rotatedBackground = nextAppearance(PhoneUi.bindAppearanceBackground().choices.filter { $0 != "theme" },
+                                                current: rotatedBackground ?? preferences.background)
+            rotationDeadline = rule.next(now: now, value: minutes)
+        }
+    }
+
+    private func nextAppearance(_ options: [String], current: String) -> String {
+        guard options.count > 1 else { return current }
+        let rule = AppearanceRotation.shared
+        let count = Int32(options.count), index = Int32(options.firstIndex(of: current) ?? -1)
+        let draw = Int32.random(in: 0..<rule.candidateCount(count: count, current: index))
+        return options[Int(rule.pick(count: count, current: index, draw: draw))]
     }
 
     private func dateLabels(_ date: Date) -> some View {

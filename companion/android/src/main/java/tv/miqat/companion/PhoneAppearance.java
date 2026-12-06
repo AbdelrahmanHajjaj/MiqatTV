@@ -74,22 +74,34 @@ final class PhoneAppearance {
 
     private void background(LinearLayout shell, PhoneStore settings, boolean home) {
         try {
-            String id = settings.background();
-            if (id.equals("plain")) {
-                shell.setBackgroundColor(a.ground);
-                return;
-            }
+            boolean showArt = !home || settings.value("appearance.home-background").equals("true");
+            String id = showArt ? settings.background() : "plain";
+            boolean artwork = !id.equals("plain");
             boolean custom = settings.customTheme();
-            int shade = custom
-                    ? PhoneTheme.artworkShade(settings.colors(), a.ground, home ? 0xd2 : 0x66)
-                    : (a.ground & 0xffffff) | 0x66000000;
-            Drawable scene = new LayerDrawable(new Drawable[] {PhoneBackdrop.selected(a, settings, id, settings.value("appearance.theme")), new ColorDrawable(shade)});
-            if (home && !custom)
-                scene = new LayerDrawable(new Drawable[] {scene, new ColorDrawable((a.ground & 0xffffff) | 0xb3000000)});
+            Drawable scene = new ColorDrawable(a.ground);
+            if (artwork) {
+                scene = PhoneBackdrop.selected(a, settings, id, settings.value("appearance.theme"));
+                if (!custom) {
+                    scene = overlay(scene, (a.ground & 0xffffff) | 0x66000000);
+                    if (home) scene = overlay(scene, (a.ground & 0xffffff) | 0xb3000000);
+                }
+            }
+            double ambient = home ? tv.miqat.core.AppearanceLighting.INSTANCE.ambient(settings.number("appearance.lighting"),
+                    Integer.parseInt(settings.data.defaults.get("appearance.lighting"))) : 0;
+            if (ambient != 0) {
+                int tint = (ambient > 0 ? a.accent & 0xffffff : 0) | ((int) Math.round(Math.abs(ambient) * 255) << 24);
+                scene = overlay(scene, tint);
+            }
+            if (custom && (artwork || ambient != 0))
+                scene = overlay(scene, PhoneTheme.artworkShade(settings.colors(), a.ground, home ? 0xd2 : 0x66));
             shell.setBackground(scene);
         } catch (Exception unavailable) {
             android.util.Log.w("MiqatStyle", "Background unavailable", unavailable);
         }
+    }
+
+    private static Drawable overlay(Drawable scene, int color) {
+        return new LayerDrawable(new Drawable[] {scene, new ColorDrawable(color)});
     }
 
     void preview(LinearLayout parent, PhoneStore settings) throws Exception {
@@ -206,6 +218,8 @@ final class PhoneAppearance {
         }
         if (!guided) {
             parent.addView(a.views.text(a.t("homeLayout"), 18, a.ink));
+            a.phoneUi.control(a.phoneUi.data.controls.get("appearance.lighting"));
+            a.phoneUi.control(a.phoneUi.data.controls.get("appearance.cycle"));
             a.phoneUi.control(a.phoneUi.data.controls.get("appearance.home-background"));
             String home = PhoneControls.id("appearance.home", Widget.BUTTON);
             a.views.button(parent, a.t(a.phoneUi.data.actionLabel(home)), () -> a.tab("prayers"))

@@ -234,7 +234,7 @@ struct PhoneAppearanceEditor: View {
                     .frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
                     .padding(.horizontal, 16)
                     .background {
-                        PhoneBackdrop(preferences: preview, scene: preview.background, shade: 0.74, portrait: false)
+                        PhoneBackdrop(preferences: preview, scene: preview.background, shade: 0.74, portrait: false, ambientLighting: true)
                     }
                     .clipShape(.rect(cornerRadius: 16))
             }
@@ -262,6 +262,27 @@ struct PhoneAppearanceEditor: View {
                 }
             }
             Section(preferences.text("homeLayout")) {
+                if finish == nil {
+                    let light = PhoneUi.bindAppearanceLighting()
+                    light.stepper(value: $preferences.lighting) {
+                        LabeledContent(light.definition.title(preferences),
+                                       value: preferences.displayDigits("\(preferences.lighting)%"))
+                    }
+                    let cycle = PhoneUi.bindAppearanceCycle()
+                    let labels = PhoneData.list("appearanceCycleChoices", arabic: preferences.arabic)
+                    VStack(alignment: .leading) {
+                        Text(cycle.title(preferences)).accessibilityHidden(true)
+                        cycle.picker(preferences, selection: $preferences.appearanceCycle) {
+                            ForEach(cycle.choices.indices, id: \.self) { index in
+                                if let minutes = Int(cycle.choices[index]) {
+                                    Text(preferences.displayDigits(labels[index])).tag(minutes)
+                                }
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityLabel(cycle.title(preferences))
+                    }
+                }
                 DisplaySettings(preferences: $preferences)
                 if let openHome {
                     PhoneUi.bindAppearanceHome().button(preferences) {

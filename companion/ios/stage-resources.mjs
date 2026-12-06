@@ -1,7 +1,8 @@
-import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { generate, generatePhone, shortTone } from '../generate.mjs';
 import { uiChoices } from '../../tools/ui-contract.mjs';
 import { renderIOSSharedUi } from '../../tools/ui-enforcement-ios.mjs';
@@ -72,13 +73,38 @@ writeFileSync(join(destination, 'miqat_short_tone.wav'), shortTone());
 mkdirSync(join(destination, 'Adhan'), { recursive: true });
 const checksums = new Map(readFileSync(join(root, 'shared/media/SHA256SUMS'), 'utf8').trim().split(/\r?\n/)
   .map(line => line.trim().split(/\s+/).reverse()));
-for (const { id } of voices) {
-  const path = 'shared/media/adhan/' + id + '.mp3';
+function approvedAudio(path) {
   const bytes = readFileSync(join(root, path));
   if (createHash('sha256').update(bytes).digest('hex') !== checksums.get(path)) {
-    throw new Error('Unapproved Adhan audio: ' + path);
+    throw new Error('Unapproved audio: ' + path);
   }
-  writeFileSync(join(destination, 'Adhan', id + '.mp3'), bytes);
+  return bytes;
+}
+for (const { id } of voices) {
+  writeFileSync(join(destination, 'Adhan', id + '.mp3'), approvedAudio('shared/media/adhan/' + id + '.mp3'));
+}
+const announcements = [...checksums.keys()].filter(path => path.startsWith('shared/media/announce/'));
+if (announcements.length !== 12) throw new Error('Incomplete spoken notice recordings');
+for (const path of announcements) {
+  approvedAudio(path);
+  if (process.platform !== 'darwin') continue;
+  const target = join(destination, path.split('/').at(-1).replace(/\.mp3$/, '.wav'));
+  rmSync(target, { force: true });
+  execFileSync('/usr/bin/afconvert', ['-f', 'WAVE', '-d', 'LEI16', join(root, path), target]);
+  const wav = readFileSync(target);
+  let bytesPerSecond = 0;
+  let audioBytes = 0;
+  for (let offset = 12; offset + 8 <= wav.length;) {
+    const type = wav.toString('ascii', offset, offset + 4);
+    const size = wav.readUInt32LE(offset + 4);
+    if (offset + 8 + size > wav.length) break;
+    if (type === 'fmt ' && size >= 16 && wav.readUInt16LE(offset + 8) === 1)
+      bytesPerSecond = wav.readUInt32LE(offset + 16);
+    if (type === 'data') audioBytes = size;
+    offset += 8 + size + (size % 2);
+  }
+  if (!bytesPerSecond || !audioBytes || audioBytes >= 30 * bytesPerSecond)
+    throw new Error('Spoken notice requires PCM audio under 30 seconds: ' + path);
 }
 copyFileSync(join(root, 'LICENSE'), join(destination, 'Notices/Miqat.txt'));
 copyFileSync(join(root, 'docs/CLEANYOURTV-LICENSE.txt'), join(destination, 'Notices/CleanYourTV-MIT.txt'));
