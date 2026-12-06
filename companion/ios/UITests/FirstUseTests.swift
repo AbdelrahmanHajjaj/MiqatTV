@@ -556,18 +556,18 @@ final class FirstUseTests: XCTestCase {
         XCTAssertEqual(resume.label, arabic ? "الاستئناف بعد الأذان" : "Resume after Adhan")
         XCTAssertFalse(status.exists)
         setSwitch(playback, enabled: true, arabic: arabic)
-        waitForRadioStatus(status, arabic ? "على الهواء" : "On air")
+        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: "radio")
         tap(app.buttons["radio.pause"])
         XCTAssertEqual(playback.value as? String, "0")
         XCTAssertTrue(stop.exists)
         tap(app.buttons["radio.play"])
-        waitForRadioStatus(status, arabic ? "على الهواء" : "On air")
+        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: "radio")
         setSwitch(playback, enabled: false, arabic: arabic)
         XCTAssertFalse(status.exists)
         XCTAssertFalse(stop.exists)
         setSwitch(resume, enabled: true, arabic: arabic)
         tap(app.buttons["radio.play"])
-        waitForRadioStatus(status, arabic ? "على الهواء" : "On air")
+        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: "radio")
         app.terminate()
         app.launch()
         tap(open)
@@ -587,19 +587,19 @@ final class FirstUseTests: XCTestCase {
         for enabled in [false, true] {
             if enabled { setSwitch(resume, enabled: true, arabic: false) }
             tap(play)
-            waitForRadioStatus(status, "On air")
+            waitForRadioStatus(status, "On air", owner: "radio")
             startTestAdhanWithRadioOpen(app)
-            waitForRadioStatus(status, "Paused for Adhan")
-            waitForRadioStatus(status, enabled ? "On air" : "Paused")
+            waitForRadioStatus(status, "Paused for Adhan", owner: "adhan")
+            waitForRadioStatus(status, enabled ? "On air" : "Paused", owner: enabled ? "radio" : "none")
             XCTAssertEqual(playback.value as? String, enabled ? "1" : "0")
         }
         tap(app.buttons["radio.stop"])
         XCTAssertFalse(status.exists)
 
         tap(play)
-        waitForRadioStatus(status, "On air")
+        waitForRadioStatus(status, "On air", owner: "radio")
         startTestAdhanWithRadioOpen(app)
-        waitForRadioStatus(status, "Paused for Adhan")
+        waitForRadioStatus(status, "Paused for Adhan", owner: "adhan")
         setSwitch(playback, enabled: false, arabic: false)
         let adhanFinished = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: play)
         XCTAssertEqual(XCTWaiter.wait(for: [adhanFinished], timeout: 15), .completed)
@@ -621,10 +621,11 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func waitForRadioStatus(_ status: XCUIElement, _ label: String) {
-        let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: status)
+    private func waitForRadioStatus(_ status: XCUIElement, _ label: String, owner: String) {
+        let matching = NSPredicate(format: "label == %@ AND value == %@", label, owner)
+        let expected = XCTNSPredicateExpectation(predicate: matching, object: status)
         let result = XCTWaiter.wait(for: [expected], timeout: 15)
-        XCTAssertEqual(result, .completed, "Expected radio status '\(label)', found '\(status.exists ? status.label : "missing")'")
+        XCTAssertEqual(result, .completed, "Expected '\(label)' and Now Playing owner '\(owner)', found '\(status.debugDescription)'")
     }
 
     @MainActor

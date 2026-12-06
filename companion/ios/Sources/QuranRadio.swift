@@ -49,6 +49,17 @@ final class QuranRadio: ObservableObject {
     var requested: Bool { wantsPlay || adhanResume.pending }
     var hasSession: Bool { status != nil }
 
+    var fixtureMediaOwner: String {
+        #if DEBUG
+        if Self.fixtureEnabled {
+            if PhoneRemotePlayback.shared.fixtureOwns(.radio) { return "radio" }
+            if PhoneRemotePlayback.shared.fixtureOwns(.adhan) { return "adhan" }
+            return "none"
+        }
+        #endif
+        return ""
+    }
+
     func play(station: RadioStation, preferences: PhonePreferences) {
         adhanResume.cancel()
         self.station = station
@@ -103,13 +114,21 @@ final class QuranRadio: ObservableObject {
         closeStream()
         guard let station, station.url.scheme == "https" else { stop(); return }
         status = message
+        #if DEBUG
+        let url: URL
         if Self.fixtureEnabled {
-            timeout = Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(700))
-                if !Task.isCancelled { self?.status = "phone_radio_live" }
+            guard let recording = Bundle.main.url(forResource: "almalki", withExtension: "mp3", subdirectory: "Adhan") else {
+                Self.logger.error("Missing bundled radio fixture recording")
+                status = "phone_radio_failed"
+                return
             }
-            return
+            url = recording
+        } else {
+            url = station.url
         }
+        #else
+        let url = station.url
+        #endif
         let session = AVAudioSession.sharedInstance()
         do {
             try session.setCategory(.playback)
@@ -119,8 +138,9 @@ final class QuranRadio: ObservableObject {
             status = "phone_radio_failed"
             return
         }
-        let item = AVPlayerItem(url: station.url)
+        let item = AVPlayerItem(url: url)
         let source = AVPlayer(playerItem: item)
+        source.isMuted = Self.fixtureEnabled
         player = source
         itemWatch = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             guard item.status == .failed else { return }
@@ -252,6 +272,7 @@ struct RadioSettings: View {
                 if let status = radio.status {
                     Text(preferences.text(status)).foregroundStyle(.secondary)
                         .accessibilityIdentifier("radio.status")
+                        .accessibilityValue(radio.fixtureMediaOwner)
                 }
                 Group {
                     if radio.wantsPlay {

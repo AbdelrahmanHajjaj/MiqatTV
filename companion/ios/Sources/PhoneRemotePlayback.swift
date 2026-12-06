@@ -39,6 +39,12 @@ final class PhoneRemotePlayback {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = information
     }
 
+    #if DEBUG
+    func fixtureOwns(_ source: Source) -> Bool {
+        owner == source && targets.count == 4 && MPNowPlayingInfoCenter.default().nowPlayingInfo != nil
+    }
+    #endif
+
     func end(_ source: Source) {
         guard owner == source else { return }
         owner = nil
