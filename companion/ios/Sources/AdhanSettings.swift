@@ -206,10 +206,24 @@ struct AdhanVoicePicker: View {
 }
 
 struct AdhanPlayback: View {
+    @EnvironmentObject private var audio: PhoneAdhan
+    let preferences: PhonePreferences
+
+    var body: some View {
+        if let claimID = audio.playingAdhan {
+            AdhanPlaybackScreen(preferences: preferences, claimID: claimID).id(claimID)
+        }
+    }
+}
+
+private struct AdhanPlaybackScreen: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var audio: PhoneAdhan
     let preferences: PhonePreferences
+    let claimID: String
     @State private var confirm = false
+    @State private var deadline: Int64 = 0
+    @State private var callTitle: String?
 
     var body: some View {
         let ground = PhoneAppearance.color("lapis-900", preferences: preferences)
@@ -217,11 +231,20 @@ struct AdhanPlayback: View {
         let accent = PhoneAppearance.color("gold-400", preferences: preferences)
         VStack(spacing: 18) {
             Text(PhoneData.adhanCall).font(.largeTitle)
-            if let title = audio.mediaTitle { Text(title).font(.title).multilineTextAlignment(.center) }
+            if let title = audio.mediaTitle ?? callTitle { Text(title).font(.title).multilineTextAlignment(.center) }
             if let name = audio.name { Text(name).foregroundStyle(.secondary) }
-            TimelineView(.periodic(from: .now, by: 0.25)) { _ in ProgressView(value: audio.progress) }
-            Button(preferences.text(audio.paused ? "phone_resume" : "phone_pause")) { audio.togglePause() }
-                .buttonStyle(.bordered)
+            TimelineView(.periodic(from: .now, by: 0.25)) { context in
+                ProgressView(value: audio.name == nil ? 1 : audio.progress)
+                    .onChange(of: context.date) { _, _ in checkClose() }
+            }
+            if audio.name == nil {
+                Text(preferences.text("phone_adhan_finished")).foregroundStyle(.secondary)
+            } else {
+                Button(preferences.text(audio.paused ? "phone_resume" : "phone_pause")) {
+                    if audio.playingAdhan == claimID { audio.togglePause() }
+                }
+                    .buttonStyle(.bordered)
+            }
             Button(preferences.text("back")) { confirm = true }
             Button(role: .destructive, action: stopAndClose) {
                 Label(preferences.text("phone_swipe_stop"), systemImage: "chevron.up")
@@ -243,15 +266,28 @@ struct AdhanPlayback: View {
                           shade: 0.82).ignoresSafeArea()
         }
         .interactiveDismissDisabled()
-        .onChange(of: audio.name) { _, name in if name == nil { dismiss() } }
+        .onAppear {
+            callTitle = audio.mediaTitle
+            if deadline == 0 {
+                deadline = PhonePrayerRules.shared.callScreenDeadline(openedAtMillis: elapsed, minutes: Int32(preferences.callClose))
+            }
+        }
+        .onChange(of: audio.name) { _, _ in checkClose() }
         .alert(preferences.text("phone_stop_close"), isPresented: $confirm) {
             Button(preferences.text("phone_stop"), role: .destructive, action: stopAndClose)
             Button(preferences.text("phone_keep_playing"), role: .cancel) {}
         }
     }
 
+    private var elapsed: Int64 { Int64(ProcessInfo.processInfo.systemUptime * 1_000) }
+
+    private func checkClose() {
+        if PhonePrayerRules.shared.closeCallScreen(deadline: deadline, nowMillis: elapsed, playing: audio.name != nil) {
+            stopAndClose()
+        }
+    }
+
     private func stopAndClose() {
-        audio.stop()
-        dismiss()
+        if audio.stop(ownedBy: claimID) { dismiss() }
     }
 }
