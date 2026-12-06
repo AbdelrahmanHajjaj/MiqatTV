@@ -12,6 +12,22 @@ const root = resolve(here, '../..');
 const destination = process.argv[2];
 if (!destination) throw new Error('Missing iOS resource destination');
 
+const { backgroundArt, voices, contract } = generatePhone('ios');
+const { daylight, recipes, ...art } = backgroundArt;
+const widgetOnly = process.argv[3] === '--widget';
+const stagedRecipes = widgetOnly ? Object.fromEntries(Object.entries(recipes)
+  .map(([theme, scenes]) => [theme, {daylight: scenes.daylight}])) : recipes;
+mkdirSync(destination, {recursive: true});
+writeFileSync(join(destination, 'phone-background-recipes.json'), JSON.stringify({daylight, recipes: stagedRecipes}));
+if (widgetOnly) {
+  mkdirSync(join(destination, 'masks'), {recursive: true});
+  const masks = new Set(Object.values(stagedRecipes).flatMap(scenes => scenes.daylight.map(layer => layer.mask)));
+  for (const mask of masks) {
+    copyFileSync(join(root, 'shared/design/phone/masks', mask + '.png'), join(destination, 'masks', mask + '.png'));
+  }
+  process.exit(0);
+}
+
 const generatedContract = readFileSync(join(here, 'Sources/SharedPhoneUiContract.swift'), 'utf8').replaceAll('\r\n', '\n');
 const definitions = JSON.parse(readFileSync(join(root, 'shared/data/ui-contract.json'), 'utf8'));
 const phoneProfile = JSON.parse(readFileSync(join(root, 'shared/data/phone-ui-contract.json'), 'utf8'));
@@ -34,18 +50,21 @@ for (const name of ['changelog', 'credits']) {
 copyFileSync(join(root, 'tools/setup-steps.txt'), join(destination, 'android-setup-steps.txt'));
 copyFileSync(join(root, 'tools/clean-catalog.tsv'), join(destination, 'android-clean-catalog.tsv'));
 const { themes, profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage } = generate();
-const { backgrounds, voices, contract } = generatePhone('ios');
 writeFileSync(join(destination, 'phone-ui-contract.json'), JSON.stringify(contract));
 const options = id => contract.controls.find(control => control.id === id).choices;
 writeFileSync(join(destination, 'phone-appearance.json'), JSON.stringify({
-  themes, backgrounds, themeOrder: options('appearance.preset'),
+  themes, backgroundArt: art, themeOrder: options('appearance.preset'),
 }));
 writeFileSync(join(destination, 'tv-profiles.json'), JSON.stringify({ profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage }));
 copyFileSync(join(root, 'companion/protocol/lan.json'), join(destination, 'lan.json'));
 copyFileSync(join(root, 'shared/design/mihrab.json'), join(destination, 'mihrab.json'));
 copyFileSync(join(root, 'companion/qr.js'), join(destination, 'PairingQr.js'));
-for (const id of backgrounds.filter(id => id !== 'plain')) {
+for (const id of backgroundArt.scenes) {
   copyFileSync(join(root, 'shared/design/assets/backgrounds', id + '.jpg'), join(destination, id + '.jpg'));
+}
+cpSync(join(root, 'shared/design/phone/masks'), join(destination, 'masks'), {recursive: true});
+for (const id of backgroundArt.patterns) {
+  copyFileSync(join(root, 'platforms/android-tv/src/main/res/drawable-nodpi', 'bg_' + id + '.png'), join(destination, 'masks', id + '.png'));
 }
 copyFileSync(join(root, 'shared/design/phone/portrait/miqat_signature.png'), join(destination, 'miqat_signature.png'));
 writeFileSync(join(destination, 'miqat_short_tone.wav'), shortTone());

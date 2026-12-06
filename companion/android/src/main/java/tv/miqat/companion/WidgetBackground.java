@@ -46,11 +46,12 @@ final class WidgetBackground {
         canvas.drawColor(Color.parseColor(colors.getString("lapis-800")));
         String scene =
                 options.scene.equals("app")
-                        ? settings.value("appearance.background")
+                        ? settings.data.background(settings.value("appearance.background"), settings.value("appearance.theme"))
                         : options.scene;
         if (!scene.equals("plain")) {
             try {
-                PhoneBackdrop backdrop = new PhoneBackdrop(PhoneBackdrop.read(context, scene));
+                android.graphics.drawable.Drawable backdrop = PhoneBackdrop.selected(context, settings, scene,
+                        options.theme.equals("app") ? settings.value("appearance.theme") : options.theme);
                 backdrop.setBounds(0, 0, width, height);
                 backdrop.draw(canvas);
                 int ground = Color.parseColor(colors.getString("lapis-900"));
