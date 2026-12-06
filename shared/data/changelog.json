@@ -83,8 +83,8 @@
      "ar": "في أندرويد وآيفون، يشغّل مفتاح «إذاعة القرآن» المحطة المختارة أو يوقفها. فعّل «الاستئناف بعد الأذان» لمتابعة الاستماع بعد أذان ميقات."},
     {"en": "On iPhone, you can start another Test Adhan when the previous countdown ends.",
      "ar": "على الآيفون، يمكنك بدء اختبار أذان آخر عند انتهاء العدّ التنازلي السابق."},
-    {"en": "Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable.",
-     "ar": "أنشئ سمة مخصصة أو استوردها على هاتف أندرويد أو آيفون، ثم عاينها وطبّقها في إعدادات المظهر. يتكيّف تظليل الخلفية ليبقى النص واضحًا."}
+    {"en": "Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable. Android Radio artwork follows the saved theme and background.",
+     "ar": "أنشئ سمة مخصصة أو استوردها على هاتف أندرويد أو آيفون، ثم عاينها وطبّقها في إعدادات المظهر. يتكيّف تظليل الخلفية ليبقى النص واضحًا. يتبع غلاف إذاعة القرآن على أندرويد السمة والخلفية المحفوظتين."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},
