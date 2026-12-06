@@ -122,6 +122,7 @@ final class FirstUseTests: XCTestCase {
         tap(app.buttons["المظهر والعرض"])
         checkAppearanceHome(in: app, arabic: true)
         tap(settings)
+        checkAppearanceRotation(in: app, arabic: true)
         tap(app.navigationBars["المظهر والعرض"].buttons.firstMatch)
         checkDeviceHealth(in: app, arabic: true, located: false, alerts: false, permission: "لم يُطلب الإذن")
         tap(app.buttons["تنبيهات الصلاة"])
@@ -328,6 +329,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertFalse(applyTheme.isEnabled, "Apply saves the preview")
         checkAppearanceHome(in: app, arabic: false)
         tap(settings)
+        checkAppearanceRotation(in: app, arabic: false)
         tap(appearance.buttons.firstMatch)
         checkSystemClock(in: app)
         tap(fasting)
@@ -749,6 +751,31 @@ final class FirstUseTests: XCTestCase {
     private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), file: file, line: line)
         element.tap()
+    }
+
+    @MainActor
+    private func checkAppearanceRotation(in app: XCUIApplication, arabic: Bool) {
+        let light = app.descendants(matching: .any)["appearance.lighting"].firstMatch
+        XCTAssertTrue(light.waitForExistence(timeout: 10))
+        let cycle = app.descendants(matching: .any).matching(identifier: "appearance.cycle").firstMatch
+        let minutes = cycle.buttons[arabic ? "كل ١٥ دقيقة" : "Every 15 minutes"]
+        let x = arabic ? 0.075 : 0.925
+        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.41))
+        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.62))
+        func isVisible() -> Bool { minutes.exists && minutes.isHittable }
+        for _ in 0..<10 where !isVisible() {
+            lower.press(forDuration: 0.1, thenDragTo: upper, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        for _ in 0..<10 where !isVisible() {
+            upper.press(forDuration: 0.1, thenDragTo: lower, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        XCTAssertTrue(isVisible(), app.debugDescription)
+        XCTAssertEqual(cycle.label, arabic ? "تغيير المظهر عشوائيًا" : "Random appearance")
+        tap(minutes)
+        XCTAssertTrue(minutes.isSelected)
+        let off = cycle.buttons[arabic ? "إيقاف" : "Off"]
+        tap(off)
+        XCTAssertTrue(off.isSelected)
     }
 
     @MainActor
