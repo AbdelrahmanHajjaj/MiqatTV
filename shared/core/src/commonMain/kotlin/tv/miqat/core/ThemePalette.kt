@@ -52,6 +52,9 @@ object ThemePalette {
     fun artworkOpacity(ground: Int, ink: Int, muted: Int, accent: Int, minimum: Int): Int =
         ThemeContrast.artworkOpacity(ground, intArrayOf(ink, muted, accent), minimum).coerceAtMost(255)
 
+    fun surfaceOpacity(ground: Int, panel: Int, ink: Int, muted: Int, accent: Int, shade: Int, requested: Int): Int =
+        ThemeContrast.surfaceOpacity(ground, panel, intArrayOf(ink, muted, accent), shade.coerceIn(0, 255), requested)
+
     @Ignore
     class WidgetContrast(val shade: Int, val minimumOpacity: Int, val minimumHighlightOpacity: Int)
 

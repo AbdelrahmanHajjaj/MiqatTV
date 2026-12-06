@@ -349,6 +349,61 @@ const server = http.createServer((req, res) => {
       await page.keyboard.press('Escape'); await down('carousel'); await down('appearance-apply'); await page.keyboard.press('Enter');
       assert.match(await page.locator('#notice').innerText(), /contrast/);
       assert.deepEqual(await saved(), baseline);
+      async function showPalette(lang, colors, settings) {
+        await page.evaluate(({lang, colors, settings}) => {
+          const customPalette = Object.fromEntries(window.MiqatData.paletteRoles.map(role =>
+            [role, colors[role] || (role.startsWith('lapis-') ? colors.ground : colors.ink)]));
+          localStorage.setItem('fixture', JSON.stringify({input: 'HDMI_1', prefs: window.Miqat.prefs({
+            lang, theme: 'custom', customPalette, background: 'plain', reduceMotion: true, ...settings,
+          })}));
+        }, {lang, colors, settings});
+        await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
+        await page.locator('[data-action=home]').click();
+      }
+      async function contrastAt(label, xFraction) {
+        const sample = await label.evaluate((el, position) => {
+          const box = el.getBoundingClientRect();
+          const ink = getComputedStyle(el).color;
+          el.style.color = 'transparent';
+          return {x: Math.round(box.left + box.width * position), y: Math.round(box.top + box.height / 2), ink};
+        }, xFraction);
+        const pixel = await page.screenshot({clip: {x: sample.x, y: sample.y, width: 1, height: 1}});
+        const ratio = await page.evaluate(async ({png, ink}) => {
+          const image = new Image();
+          image.src = 'data:image/png;base64,' + png;
+          await image.decode();
+          const context = document.createElement('canvas').getContext('2d');
+          context.drawImage(image, 0, 0);
+          const rgb = (channels) => (channels[0] << 16) | (channels[1] << 8) | channels[2];
+          return window['tv.miqat:core'].tv.miqat.core.ThemeContrast.ratio(
+            rgb(context.getImageData(0, 0, 1, 1).data), rgb(ink.match(/\d+/g).map(Number)));
+        }, {png: pixel.toString('base64'), ink: sample.ink});
+        await label.evaluate(el => el.style.removeProperty('color'));
+        return ratio;
+      }
+      const contrast = [];
+      for (const lang of ['ar', 'en']) {
+        for (const [background, lighting] of [['plain', -1], ['eight_point_stars', 100]]) {
+          await showPalette(lang, {ground: '#000000', ink: '#FFFFFF', 'mist-400': '#757575'}, {
+            background, lighting, focusLighting: true,
+          });
+          await page.locator('.home-apps [data-value="com.webos.app.browser"]').focus();
+          assert.match(await page.locator('.home-focus-light').evaluate(el => getComputedStyle(el).backgroundColor), /rgba\(255, 255, 255, 0\./);
+          contrast.push([lang + ' ' + background + ' with focus lighting',
+            await contrastAt(page.locator('.home-actions > .eyebrow'), lang === 'ar' ? .98 : .02)]);
+        }
+        await showPalette(lang, {ground: '#000000', ink: '#FFFFFF', 'gold-400': '#757575'}, {});
+        await page.locator('[data-action=settings]').click();
+        await page.locator('[data-action=section][data-value=display]').click();
+        const clock = page.locator('[data-ui="display.clock"]');
+        await clock.focus();
+        contrast.push([lang + ' focused clock choice', await contrastAt(clock.locator('.segment:not(.selected)').first(), .5)]);
+
+        await showPalette(lang, {ground: '#008900', ink: '#000000', 'lapis-800': '#EE0000'}, {mihrabOpacity: 50});
+        contrast.push([lang + ' 50% mihrab', await contrastAt(page.locator('.home .arch .eyebrow'), .5)]);
+        contrast.push([lang + ' next prayer', await contrastAt(page.locator('.home-prayers .prayer.next .prayer-label'), .5)]);
+      }
+      assert.deepEqual(contrast.filter(([, ratio]) => ratio < 4.5), [], 'Custom surface text must keep a 4.5:1 ratio');
       console.log('PASS: LG TV local palette remote editing, readable colours, apply/reload/cancel, English and Arabic at 80/100/150%.');
     }
     const radioPlaybackOnly = process.argv.includes('--radio-playback');

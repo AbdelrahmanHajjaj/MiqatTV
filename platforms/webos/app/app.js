@@ -17,6 +17,7 @@
   var appearanceRotation = window['tv.miqat:core'].tv.miqat.core.AppearanceRotation;
   var appearanceLighting = window['tv.miqat:core'].tv.miqat.core.AppearanceLighting;
   var appFocusLighting = window['tv.miqat:core'].tv.miqat.core.AppFocusLighting;
+  var themePalette = window['tv.miqat:core'].tv.miqat.core.ThemePalette;
   var appearanceDraft = null, appearanceAdvanced = false;
   var paletteDraft = null, paletteEditor = false, paletteRole = 0, appliedPaletteKey = '';
   var themeStyle = window.MiqatThemeStyle, themeTemplate = window.MiqatThemeTemplate;
@@ -502,7 +503,7 @@
       prefs.preset || (prefs.theme !== 'custom' && backgroundMode(prefs.theme, prefs.background) === D.presetBackgrounds[prefs.theme] ? prefs.theme : 'mihrab'), prefs.theme, prefs.background);
   }
   function backgroundMode(theme, background) { return background === 'theme' ? D.presetBackgrounds[theme] : background; }
-  function backgroundImage(theme, mode, now, complete, colors) {
+  function backgroundImage(theme, mode, now, complete, colors, home) {
     var image = '';
     if (D.scenes.indexOf(mode) >= 0) { image = 'url("backgrounds/' + mode + '.jpg")'; }
     else if (D.patterns.indexOf(mode) >= 0) { image = 'url("' + patternImage(theme, colors, mode) + '")'; }
@@ -518,19 +519,25 @@
       if (light && light.opacity) {
         image = gradient(tintColor(parseInt(light.color.slice(1), 16), light.opacity)) + (image ? ',' + image : '');
       }
-      if (!image) { return ''; }
-      function rgb(key) { return parseInt(colors[key].slice(1), 16); }
-      var ground = rgb('lapis-900');
-      var shade = window['tv.miqat:core'].tv.miqat.core.ThemePalette.artworkOpacity(ground, rgb('plaster-100'), rgb('mist-400'), rgb('gold-400'), 0);
-      return gradient(tintColor(ground, shade / 255)) + ',' + image;
+      return image && !home ? gradient(customShade(colors)) + ',' + image : image;
     }
     return D.scenes.indexOf(mode) >= 0 ? gradient('rgba(0,0,0,.2)') + ',' + image : image;
   }
   function gradient(color) { return 'linear-gradient(' + color + ',' + color + ')'; }
   function tintColor(rgb, alpha) { return 'rgba(' + [rgb >>> 16, (rgb >>> 8) & 255, rgb & 255, alpha].join(',') + ')'; }
-  function backgroundAttributes(theme, mode, now, complete, colors) {
+  function rgbColor(color) { return parseInt(color.slice(1), 16); }
+  function artworkShade(colors) {
+    return themePalette.artworkOpacity(rgbColor(colors['lapis-900']), rgbColor(colors['plaster-100']),
+      rgbColor(colors['mist-400']), rgbColor(colors['gold-400']), 0);
+  }
+  function customShade(colors) { return tintColor(rgbColor(colors['lapis-900']), artworkShade(colors) / 255); }
+  function customSurfaceOpacity(colors, panel, desired) {
+    return themePalette.surfaceOpacity(rgbColor(colors['lapis-900']), rgbColor(panel), rgbColor(colors['plaster-100']),
+      rgbColor(colors['mist-400']), rgbColor(colors['gold-400']), artworkShade(colors), Math.round(desired * 255)) / 255;
+  }
+  function backgroundAttributes(theme, mode, now, complete, colors, home) {
     colors = colors || colorsFor(theme, prefs.customPalette);
-    var image = backgroundImage(theme, mode, now, complete, colors);
+    var image = backgroundImage(theme, mode, now, complete, colors, home);
     var style = 'background-color:' + colors['lapis-900'] + ';' +
       (image ? 'background-image:' + image + ';' + (complete ? 'background-size:100% 100%;' : '') : '');
     return ' style="' + escape(style) + '"' + (mode === 'daylight' ? ' data-daylight-theme="' + theme + '"' +
@@ -834,7 +841,8 @@
     // Old WebKit clips later controls when the preview SVG uses an image or pattern paint server.
     var background = backgroundAttributes(p.theme, mode, new Date(), true, c);
     if (mihrab) {
-      svg += '<path transform="translate(' + archX + ' 124) scale(' + archWidth / D.homeMihrab.width + ' 1)" d="' + D.mihrab.outer + '" fill="' + surface.archFill + '" fill-opacity="' + (p.mihrabOpacity / 100) + '" stroke="' + surface.archEdge + '" stroke-width="' + surface.archStroke + '"/>' +
+      var archOpacity = p.theme === 'custom' ? customSurfaceOpacity(c, surface.archFill, p.mihrabOpacity / 100) : p.mihrabOpacity / 100;
+      svg += '<path transform="translate(' + archX + ' 124) scale(' + archWidth / D.homeMihrab.width + ' 1)" d="' + D.mihrab.outer + '" fill="' + surface.archFill + '" fill-opacity="' + archOpacity + '" stroke="' + surface.archEdge + '" stroke-width="' + surface.archStroke + '"/>' +
         '<text x="' + (archX + archWidth / 2) + '" y="570" text-anchor="middle" font-size="76" fill="' + c['gold-400'] + '">' + escape(s('nextPrayer')) + '</text>';
     } else if (compact) { svg += rect(96, p.homeBar === 'bottom' ? 916 : p.quickLabels ? 342 : 242, 1728, 100, c['lapis-800'], c['gold-400']); }
     svg += '<text x="' + (rtl ? x + width : x) + '" y="150" text-anchor="' + (rtl ? 'end' : 'start') + '" direction="ltr" font-size="88" fill="' + c['plaster-100'] + '">' + digits(clock(new Date())) + '</text>';
@@ -930,8 +938,10 @@
     if (document.getElementById('theme-style').getAttribute('href') !== sheet) { document.getElementById('theme-style').setAttribute('href', sheet); }
     var paletteKey = look.theme === 'custom' ? themeKey() : '';
     if (paletteKey !== appliedPaletteKey) {
+      var custom = prefs.customPalette;
       document.getElementById('custom-theme-style').textContent = paletteKey ? themeStyle.stylesheet(themeTemplate.css, themeTemplate.tokens,
-        prefs.customPalette, prefs.customPalette, surfaceFor('custom', prefs.customPalette)) : '';
+        custom, custom, surfaceFor('custom', custom), {nextPrayerOpacity: customSurfaceOpacity(custom, custom['lapis-800'],
+          themeTemplate.tokens.surface['next-prayer-opacity'].$value)}) : '';
       appliedPaletteKey = paletteKey;
     }
     stage.setAttribute('data-layout', prefs.homeLayout); stage.setAttribute('data-side', prefs.archSide);
@@ -947,13 +957,17 @@
         html = '<section class="bar ' + prefs.dockPosition + '" aria-label="' + escape(inputName() + ' · ' + city[language()]) + '"><div class="dock-prayers" data-prayers>' + prayers(now) + '</div>' + dockActions() + '</section>';
       } else if (view === 'home') {
         var favourites = favouriteLayout(prefs);
-        var backgroundStyle = (look.theme === 'custom' || D.proceduralBackgrounds.indexOf(background) >= 0) ? backgroundAttributes(look.theme, background, now, true) : '';
-        var light = ambientLighting(prefs, look.theme, background);
-        html = '<section class="page home"' + backgroundStyle + '>' + (look.theme !== 'custom' && light ? '<div class="home-ambient" aria-hidden="true" style="background-color:' + light.color +
+        var customHome = look.theme === 'custom', homeColors = colorsFor(look.theme, prefs.customPalette);
+        var backgroundStyle = (customHome || D.proceduralBackgrounds.indexOf(background) >= 0) ? backgroundAttributes(look.theme, background, now, true, homeColors, true) : '';
+        var light = ambientLighting(prefs, look.theme, background, homeColors);
+        var archFill = surfaceFor(look.theme, homeColors).archFill, opacity = prefs.mihrabOpacity / 100;
+        if (customHome) { opacity = customSurfaceOpacity(homeColors, archFill, opacity); }
+        html = '<section class="page home"' + backgroundStyle + '>' + (!customHome && light ? '<div class="home-ambient" aria-hidden="true" style="background-color:' + light.color +
           ';opacity:' + light.opacity + '"></div>' : '') +
           (prefs.focusLighting ? '<div class="home-focus-light" aria-hidden="true"></div>' : '') +
+          (customHome ? '<div class="home-shade" aria-hidden="true" style="background-color:' + customShade(homeColors) + '"></div>' : '') +
           '<div class="arch"><svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
-          '<path class="outer" style="fill:' + surfaceFor(look.theme, colorsFor(look.theme, prefs.customPalette)).archFill + ';fill-opacity:' + prefs.mihrabOpacity / 100 + '" d="' + D.mihrab.outer + '"/>' +
+          '<path class="outer" style="fill:' + archFill + ';fill-opacity:' + opacity + '" d="' + D.mihrab.outer + '"/>' +
           '<path class="inner" d="' + D.mihrab.inner + '"/></svg>' +
           '<div class="verse" lang="ar" dir="rtl">' + D.sacred.prayerVerse.map(escape).join('<br>') + '</div>' +
           '<div class="arch-info"><div class="card-metadata"><div class="card-hijri" data-hijri></div><p class="city-name">' + escape(city[language()]) + '</p></div><p class="eyebrow">' + s('nextPrayer') +
@@ -1216,7 +1230,7 @@
         if (element.getAttribute('data-daylight-minute') !== minute) {
           var theme = element.getAttribute('data-daylight-theme');
           var colors = colorsFor(theme, view === 'settings' ? paletteDraft || prefs.customPalette : prefs.customPalette);
-          element.style.backgroundImage = backgroundImage(theme, 'daylight', now, element.hasAttribute('data-daylight-full'), colors);
+          element.style.backgroundImage = backgroundImage(theme, 'daylight', now, element.hasAttribute('data-daylight-full'), colors, view === 'home');
           element.setAttribute('data-daylight-minute', minute);
         }
       }

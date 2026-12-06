@@ -33,7 +33,7 @@
 - On Android TV, choose a prayer to preview its reminder banner, card, spoken reminders or Adhan. You can also schedule a test for 30 seconds later and cancel it. Stop on a paired phone ends only the Adhan preview started from the phone. A scheduled Adhan closes any active Adhan preview.
 - Open a full-screen clock with the next prayer from Display & controls on Android TV.
 - Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable.
-- On LG TVs, choose Custom in Appearance to edit palette colours with the remote. Apply theme saves the colours and background on the TV.
+- On LG TVs, choose Custom in Appearance to edit palette colours with the remote. Apply theme saves the colours and background while keeping text readable.
 
 ## v0.7.21
 

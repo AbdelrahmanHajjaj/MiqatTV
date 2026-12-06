@@ -19,7 +19,7 @@
       archStroke: name === 'classic' ? parseFloat(tokens.surface['arch-stroke'].$value) : treatment.stroke ? parseFloat(treatment.stroke.$value) : 0,
       archEdge: name === 'cinema' || name === 'soft' ? panel : edge};
   }
-  function stylesheet(template, tokens, colors, palette, treatment) {
+  function stylesheet(template, tokens, colors, palette, treatment, custom) {
     var css = template.replace(/\{\{([\w.-]+)\}\}/g, function (_, key) {
       var isColor = key.indexOf('color.') === 0;
       if (isColor && colors[key.slice(6)]) { return colors[key.slice(6)]; }
@@ -43,12 +43,14 @@
       var radius = pair[0] === '.prayer' ? treatment.prayerRadius + 'px' : treatment.radius === null ? tokens.radius[pair[1]].$value : treatment.radius + 'px';
       styled.push(pair[0] + ' { border-radius:' + radius + '; }');
     });
+    var nextPrayerOpacity = custom ? custom.nextPrayerOpacity : tokens.surface['next-prayer-opacity'].$value;
     styled.push('.home-prayers .prayer.current,.day-row.current { background:' + treatment.fill + ';color:' + palette['mist-400'] + '; }',
-      '.home-prayers .prayer.next { background:rgba(' + rgb(treatment.archFill).join(',') + ',' + tokens.surface['next-prayer-opacity'].$value + ');color:' + accent + '; }',
+      '.home-prayers .prayer.next { background:rgba(' + rgb(treatment.archFill).join(',') + ',' + nextPrayerOpacity + ');color:' + accent + '; }',
       '.prayer.next,.day-row.next { border:' + tokens.border['next-prayer'].width.$value + ' solid ' + accent + '; }',
       '.settings-rows button:focus,.app-tile:focus { background:' + accent + ';color:' + palette['lapis-900'] + ';border-color:transparent; }',
       '.arch-shape { fill:' + treatment.fill + ';stroke:' + treatment.archEdge + ';stroke-width:' + treatment.archStroke + '; }',
       '.arch-shape .inner { display:' + (treatment.name === 'classic' || treatment.name === 'frame' ? 'block' : 'none') + '; }');
+    if (custom) { styled.push('.settings-rows button:focus .segments { background:' + accent + '; }'); }
     if (treatment.name === 'blocks') { styled.push('.settings-rows button,.app-tile,.prayer,.day-row { border-bottom:' + tokens.surface.blocks.stripe.$value + ' solid ' + accent + '; }'); }
     if (treatment.name !== 'classic' && treatment.name !== 'frame') { styled.push('.home .prayer-name,.home .countdown { font-family:Alexandria,sans-serif;font-weight:600; }[data-layout=mihrab] .home .countdown { font-size:' + 102 * tokens.surface['modern-countdown-scale'].$value + 'px; }'); }
     return css + '\n' + styled.join('\n');

@@ -61,8 +61,8 @@
      "ar": "افتح شاشة الساعة بملء الشاشة مع موعد الصلاة القادمة من قسم «العرض والتحكم» على تلفاز أندرويد."},
     {"en": "Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable.",
      "ar": "أنشئ سمة مخصصة أو استوردها على هاتف أندرويد أو آيفون، ثم عاينها وطبّقها في إعدادات المظهر. يتكيّف تظليل الخلفية ليبقى النص واضحًا."},
-    {"en": "On LG TVs, choose Custom in Appearance to edit palette colours with the remote. Apply theme saves the colours and background on the TV.",
-     "ar": "على تلفاز LG، اختر «مخصص» في إعدادات المظهر لتعديل الألوان بجهاز التحكم. يحفظ «تطبيق السمة» الألوان والخلفية على التلفاز."}
+    {"en": "On LG TVs, choose Custom in Appearance to edit palette colours with the remote. Apply theme saves the colours and background while keeping text readable.",
+     "ar": "على تلفاز LG، اختر «مخصص» في إعدادات المظهر لتعديل الألوان بجهاز التحكم. يحفظ «تطبيق السمة» الألوان والخلفية مع إبقاء النص واضحًا."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},
