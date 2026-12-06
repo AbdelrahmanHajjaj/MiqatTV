@@ -99,13 +99,16 @@ final class PrayerSchedule {
             return .init(id: id, name: names.indices.contains(index) ? names[index] : id, colors: theme.colors)
         }
         let colors = appearance.themes[preferences.theme]?.colors ?? appearance.themes["mihrab"]?.colors ?? [:]
-        let scenes = appearance.backgrounds.filter { $0 != "plain" }.map { id in
+        let scenes = appearance.backgroundArt.scenes.map { id in
             WidgetSnapshot.Scene(id: id, name: PhoneAppearance.backgroundName(id, preferences: preferences))
         }
+        let phoneScene = appearance.resolved(preferences.background, theme: preferences.theme)
+        let phoneArtwork = appearance.backgroundArt.recipes[preferences.theme]?[phoneScene] == nil ? nil :
+            PhoneBackgroundImage.artwork(phoneScene, theme: preferences.theme, portrait: false, maxPixelSize: 480)?.pngData()
         let snapshot = WidgetSnapshot(days: days, names: preferences.prayerNames(), arabic: preferences.arabic,
             eastern: preferences.digits == "eastern" || (preferences.digits == "auto" && preferences.arabic),
             clock: preferences.clock, timezone: preferences.zone.identifier, colors: colors, palettes: palettes,
-            scenes: scenes, phoneScene: preferences.background, locationConfirmed: preferences.locationConfirmed,
+            scenes: scenes, phoneScene: phoneScene, phoneArtwork: phoneArtwork, locationConfirmed: preferences.locationConfirmed,
             locationMessage: preferences.text("phone_location_needed"), unavailableMessage: preferences.text("phone_unavailable"),
             refreshMessage: preferences.text("widget_refresh_times"))
         do {

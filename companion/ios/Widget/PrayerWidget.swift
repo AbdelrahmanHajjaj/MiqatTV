@@ -101,6 +101,7 @@ struct PrayerWidgetView: View {
         .environment(\.locale, entry.snapshot?.locale ?? .current)
         .containerBackground(for: .widget) {
             PrayerWidgetBackdrop(sceneID: entry.snapshot?.sceneID(for: entry.options.scene?.id),
+                phoneArtwork: entry.options.scene?.id == "app" ? entry.snapshot?.phoneArtwork : nil,
                 ground: color("lapis-900", fallback: Color(red: 0.04, green: 0.18, blue: 0.20)),
                 opacity: WidgetSnapshot.opacity(percent: entry.options.opacityPercent))
         }

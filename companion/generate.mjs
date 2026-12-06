@@ -4,6 +4,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {resolvePhoneUi, uiChoices, validateUiContract} from '../tools/ui-contract.mjs';
 import {renderAndroidBindings} from '../tools/ui-enforcement-android.mjs';
+import {backgroundLayers, daylightAt} from '../shared/design/background-art.mjs';
 import {vectorIcon} from './icons.mjs';
 import {validateStations} from '../tools/catalogs.mjs';
 
@@ -33,7 +34,26 @@ export function generatePhone(platform = 'android') {
     }
   }
   const cities=read('shared/data/cities.json'),voices=read('shared/data/voices.json');
-  const backgrounds=['plain',...read('shared/design/appearance.json').scenes],text=phoneText(read('shared/data/strings.json'), controls);
+  const design = read('shared/design/appearance.json');
+  const backgrounds = contract.controls.find(control => control.id === 'appearance.background').choices;
+  const tokens = read('shared/design/mihrab/tokens.json');
+  const names = read('shared/data/strings.json').backgroundNames;
+  const patternOpacity = tokens.background['pattern-opacity'].$value;
+  const latticeOpacity = Number(tokens.color['pattern-line'].$value.match(/,([\d.]+)\)$/)[1]);
+  const backgroundArt = {scenes: design.scenes, patterns: design.patterns, defaultScene: design.defaultBackground,
+    labels: Object.fromEntries(['theme', ...design.proceduralBackgrounds, ...design.patterns, ...design.scenes].map((id, index) => [id === 'solid' ? 'plain' : id, {en: names.en[index], ar: names.ar[index]}]))};
+  backgroundArt.daylight = Array.from({length: 24 * 60}, (_, minute) => Number(daylightAt(minute / 60).toFixed(5)));
+  backgroundArt.recipes = Object.fromEntries(read('shared/design/themes.json').filter(id => id !== 'custom').map(id => {
+    const lighting = id === 'mihrab' ? 35 : read('shared/design/assets/themes/' + id + '.json').lighting ?? 35;
+    const recipes = Object.fromEntries([...design.proceduralBackgrounds.filter(mode => mode !== 'solid'), ...design.patterns].map(mode => {
+      const opacity = design.patterns.includes(mode) ? (Math.round(255 * patternOpacity) + Math.floor(lighting / 6)) / 255 : null;
+      const layers = backgroundLayers(mode, lighting, opacity, latticeOpacity);
+      if (mode !== 'lattice') layers.unshift({mask: 'base', role: 'lapis-900', opacity: 1});
+      return [mode, layers];
+    }));
+    return [id, recipes];
+  }));
+  const text=phoneText(read('shared/data/strings.json'), controls);
   const choices={methods:read('shared/data/methods.json').map(x=>x.id),voices:[...voices.map(x=>x.id),'custom'],
     prayerVoices:['inherit',...voices.map(x=>x.id),'custom'],timezones:['system'],themes:read('shared/design/themes.json').filter(x=>x!=='custom'),backgrounds};
   if(contract.version!==13||!cities.some(c=>c.id===contract.defaultCity)||!voices.some(v=>v.id===contract.defaultFajrVoice))throw Error('Invalid phone catalog version/location');
@@ -71,7 +91,7 @@ export function generatePhone(platform = 'android') {
   }
   const stations=read('shared/data/stations.json');
   validateStations(stations);
-  return {contract,cities,voices,stations,backgrounds,hijriEvents,prayerVerse:read('shared/data/sacred-text.json').prayerVerse};
+  return {contract,cities,voices,stations,backgrounds,backgroundArt,hijriEvents,prayerVerse:read('shared/data/sacred-text.json').prayerVerse};
 }
 function phoneText(strings, controls) {
   const sharedLabels = new Set(controls.filter(control => control.shared).map(control => control.label));
@@ -244,6 +264,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const profile=read('shared/data/phone-ui-contract.json');
   writeAndroidBindings('companion/android', [...profile.shared.filter(binding => binding.state), ...profile.androidGaps]);
   writeFileSync(new URL('phone.json',output),JSON.stringify(phone));
+  const masks = new URL('masks/', output);
+  mkdirSync(masks, {recursive: true});
+  for (const id of phone.backgroundArt.patterns) {
+    writeFileSync(new URL(id + '.png', masks), readFileSync(new URL('platforms/android-tv/src/main/res/drawable-nodpi/bg_' + id + '.png', root)));
+  }
   const res = new URL('android/build/generated/companion-res/',import.meta.url);
   mkdirSync(new URL('drawable/',res),{recursive:true});
   mkdirSync(new URL('values/',res),{recursive:true});
