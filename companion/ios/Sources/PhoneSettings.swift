@@ -265,6 +265,7 @@ struct PhoneAppearanceEditor: View {
                         .pickerStyle(.segmented)
                         .accessibilityLabel(cycle.title(preferences))
                     }
+                    HomeLayoutSettings(preferences: $preferences)
                 }
                 DisplaySettings(preferences: $preferences)
                 if finish == nil {
@@ -382,7 +383,7 @@ private struct PhoneClockScreen: View {
                         .accessibilityIdentifier("phone.clock.time")
                     Text(preferences.hijriDate(timeline.date))
                         .accessibilityIdentifier("phone.clock.hijri")
-                    if let next = schedule.current(at: timeline.date, prefs: preferences).next(at: timeline.date) {
+                    if let next = schedule.current(at: timeline.date, prefs: preferences).selection(at: timeline.date).next {
                         let date = Date(timeIntervalSince1970: next.nextTime / 1000)
                         let calendar = PrayerSchedule.civilCalendar(preferences)
                         let tomorrow = calendar.startOfDay(for: date) > calendar.startOfDay(for: timeline.date)
@@ -404,6 +405,41 @@ private struct PhoneClockScreen: View {
                           theme: preferences.theme, shade: 0.76).ignoresSafeArea()
         }
         .navigationTitle(preferences.text("clockScreen"))
+    }
+}
+
+private struct HomeLayoutSettings: View {
+    @Binding var preferences: PhonePreferences
+
+    var body: some View {
+        layoutChoice(PhoneUi.bindAppearanceCountdown(), $preferences.homeCountdown, labels("homeCountdowns"))
+        layoutChoice(PhoneUi.bindAppearancePosition(), $preferences.homePosition, labels("homeSides") + labels("homeBars"))
+        layoutChoice(PhoneUi.bindAppearancePrayers(), $preferences.homePrayers, labels("homePrayerModes"))
+        let opacity = PhoneUi.bindAppearanceMihrabOpacity()
+        opacity.stepper(value: $preferences.mihrabOpacity) {
+            LabeledContent(opacity.definition.title(preferences),
+                           value: preferences.displayDigits("\(preferences.mihrabOpacity)%"))
+        }
+        PhoneUi.bindAppearanceReset().button(preferences) { preferences.resetHomeLayout() }
+    }
+
+    private func labels(_ id: String) -> [String] { PhoneData.list(id, arabic: preferences.arabic) }
+
+    private func layoutChoice(_ control: PhoneChoiceBinding, _ value: Binding<String>, _ names: [String]) -> some View {
+        VStack(alignment: .leading) {
+            Text(control.title(preferences)).accessibilityHidden(true)
+            ScrollView(.horizontal) {
+                control.picker(preferences, selection: value) {
+                    ForEach(control.choices.indices, id: \.self) { index in
+                        Text(names[index]).tag(control.choices[index])
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityLabel(control.title(preferences))
+                .fixedSize(horizontal: true, vertical: false)
+            }
+            .scrollIndicators(.hidden)
+        }
     }
 }
 

@@ -189,7 +189,15 @@ final class PhoneAppearance {
             parent.addView(a.views.text(a.t("homeLayout"), 18, a.ink));
             a.phoneUi.control(a.phoneUi.data.controls.get("appearance.lighting"));
             a.phoneUi.control(a.phoneUi.data.controls.get("appearance.cycle"));
+            java.util.Map<String, String> defaults = new java.util.LinkedHashMap<>();
+            for (String id : new String[] {"appearance.countdown", "appearance.position", "appearance.prayers", "appearance.mihrab-opacity"}) {
+                a.phoneUi.control(a.phoneUi.data.controls.get(id));
+                defaults.put(id, a.phoneUi.data.defaults.get(id));
+            }
             a.phoneUi.control(a.phoneUi.data.controls.get("appearance.home-background"));
+            String reset = PhoneControls.id("appearance.reset", Widget.BUTTON);
+            a.views.button(parent, a.t(a.phoneUi.data.actionLabel(reset)), () -> a.phoneUi.save(defaults, false))
+                    .setTag("phone." + reset);
             String clock = PhoneControls.id("display.open-clock", Widget.BUTTON);
             a.views.navigationRow(parent, "clock", a.t(a.phoneUi.data.actionLabel(clock)), "",
                     () -> a.phoneUi.open("clock")).setTag("phone." + clock);

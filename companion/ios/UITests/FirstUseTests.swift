@@ -124,6 +124,7 @@ final class FirstUseTests: XCTestCase {
         checkAppearanceHome(in: app, arabic: true)
         tap(settings)
         checkAppearanceRotation(in: app, arabic: true)
+        checkHomeLayout(in: app, arabic: true)
         tap(app.navigationBars["المظهر والعرض"].buttons.firstMatch)
         tap(app.buttons["المظهر والعرض"])
         checkClockScreen(in: app, arabic: true)
@@ -338,6 +339,7 @@ final class FirstUseTests: XCTestCase {
         checkAppearanceHome(in: app, arabic: false)
         tap(settings)
         checkAppearanceRotation(in: app, arabic: false)
+        checkHomeLayout(in: app, arabic: false)
         tap(appearance.buttons.firstMatch)
         tap(app.buttons["Appearance & display"])
         checkClockScreen(in: app, arabic: false)
@@ -989,6 +991,56 @@ final class FirstUseTests: XCTestCase {
         reveal(unavailable ? app.staticTexts[missing] : prayer, in: app)
         tap(app.navigationBars[title].buttons.firstMatch)
         return height
+    }
+
+    @MainActor
+    private func checkHomeLayout(in app: XCUIApplication, arabic: Bool) {
+        func revealLayoutControl(_ element: XCUIElement, forward: Bool = true) {
+            let x = arabic ? 0.07 : 0.93
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: forward ? 0.66 : 0.42))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: forward ? 0.42 : 0.66))
+            for _ in 0..<10 {
+                if element.exists && element.isHittable { return }
+                from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.15)
+            }
+            XCTAssertTrue(element.exists && element.isHittable, app.debugDescription)
+        }
+        XCTAssertTrue(app.navigationBars[arabic ? "المظهر والعرض" : "Appearance & display"].waitForExistence(timeout: 10))
+        let countdown = app.segmentedControls["appearance.countdown"]
+        let hidden = countdown.buttons[arabic ? "مخفي" : "Hidden"]
+        revealLayoutControl(hidden)
+        XCTAssertEqual(countdown.label, arabic ? "العد التنازلي للصلاة" : "Prayer countdown")
+        tap(hidden)
+        XCTAssertTrue(hidden.isSelected)
+        let position = app.segmentedControls["appearance.position"]
+        let left = position.buttons[arabic ? "يسار" : "Left"]
+        revealLayoutControl(left)
+        XCTAssertEqual(position.label, arabic ? "موضع العد التنازلي" : "Countdown position")
+        tap(left)
+        XCTAssertTrue(left.isSelected)
+        let information = app.segmentedControls["appearance.prayers"]
+        let next = information.buttons[arabic ? "القادمة فقط" : "Next only"]
+        revealLayoutControl(next)
+        XCTAssertEqual(information.label, arabic ? "معلومات الصلاة" : "Prayer information")
+        tap(next)
+        XCTAssertTrue(next.isSelected)
+        let opacity = app.steppers["appearance.mihrab-opacity"]
+        let increase = opacity.buttons["appearance.mihrab-opacity-Increment"]
+        revealLayoutControl(increase)
+        XCTAssertEqual(opacity.value as? String, arabic ? "٨٥" : "85")
+        tap(increase)
+        XCTAssertEqual(opacity.value as? String, arabic ? "٩٠" : "90")
+        tap(app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"])
+        XCTAssertFalse(app.descendants(matching: .any)["phone.home.countdown"].firstMatch.exists)
+        tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
+        let reset = app.buttons["appearance.reset"]
+        revealLayoutControl(reset)
+        tap(reset)
+        revealLayoutControl(increase, forward: false)
+        XCTAssertEqual(opacity.value as? String, arabic ? "٨٥" : "85")
+        let mihrab = countdown.buttons[arabic ? "محراب" : "Mihrab"]
+        revealLayoutControl(mihrab, forward: false)
+        XCTAssertTrue(mihrab.isSelected)
     }
 
     @MainActor

@@ -4,6 +4,61 @@ import kotlin.test.*
 
 class PhonePrayerRulesTest {
     @Test
+    fun homeLayoutKeepsPrayerOrderAndAcceptsTheNextCivilDay() {
+        val compact = PhoneHomeLayout("compact", "bottom", "both")
+        assertTrue(compact.showsCountdown && compact.afterPrayers)
+        assertFalse(compact.showsMihrab)
+        val tomorrow = times.map { it + 86_400_000 }.toDoubleArray()
+        val afterIsha = PhonePrayerRules.selection(times, tomorrow, times.last())
+        val isha = PhoneHomePrayer(5, times[5], false)
+        val fajr = PhoneHomePrayer(0, tomorrow[0], true)
+        assertEquals(listOf(isha, fajr), compact.prayerRows(afterIsha))
+        assertEquals(listOf(PhoneHomePrayer(0, times[0], true)),
+            compact.prayerRows(PhonePrayerRules.selection(times, tomorrow, 0.0)))
+        val samePrayer = PhonePrayerSelection(times, 2, tv.miqat.core.PrayerSelection(2, 2, times[2]))
+        assertEquals(listOf(2), compact.prayerRows(samePrayer)?.map { it.prayer })
+        val hidden = PhoneHomeLayout("hidden", "left", "none")
+        assertFalse(hidden.showsCountdown)
+        assertEquals(-1, hidden.side(rightToLeft = true))
+        assertEquals(emptyList(), hidden.prayerRows(PhonePrayerRules.selection(null, null, 0.0)))
+        val automatic = PhoneHomeLayout("mihrab", "auto", "all")
+        assertEquals(-1, automatic.side(rightToLeft = false))
+        assertEquals(1, automatic.side(rightToLeft = true))
+        assertEquals(times.mapIndexed { index, time -> PhoneHomePrayer(index, time, false) },
+            automatic.prayerRows(afterIsha))
+    }
+
+    @Test
+    fun filteredHomeShowsEveryKnownOccurrenceWhenAnAdjacentTimetableIsUnavailable() {
+        val tomorrow = times.map { it + 86_400_000 }.toDoubleArray()
+        val fajr = PhoneHomePrayer(0, tomorrow[0], true)
+        val isha = PhoneHomePrayer(5, times.last(), false)
+        fun rows(mode: String, today: DoubleArray?, following: DoubleArray?) =
+            PhoneHomeLayout("hidden", "auto", mode).prayerRows(PhonePrayerRules.selection(today, following, times.last()))
+        assertEquals(listOf(fajr), rows("next", null, tomorrow))
+        assertEquals(listOf(fajr), rows("both", null, tomorrow))
+        assertNull(rows("current", null, tomorrow))
+        assertNull(rows("all", null, tomorrow))
+        assertEquals(listOf(isha), rows("current", times, null))
+        assertEquals(listOf(isha), rows("both", times, null))
+        assertNull(rows("next", times, null))
+        for (mode in listOf("all", "current", "next", "both")) assertNull(rows(mode, null, null))
+        assertEquals(emptyList(), rows("none", null, null))
+        val beforeSunrise = PhonePrayerRules.selection(times, tomorrow, times[1] - 1)
+        val afterSunrise = PhonePrayerRules.selection(times, tomorrow, times[1])
+        for (mode in listOf("current", "both")) {
+            val layout = PhoneHomeLayout("hidden", "auto", mode)
+            assertEquals(times[1].toLong(), layout.nextRowRefreshAt(beforeSunrise))
+            assertEquals(0L, layout.nextRowRefreshAt(afterSunrise))
+        }
+        for (mode in listOf("all", "next", "none"))
+            assertEquals(0L, PhoneHomeLayout("hidden", "auto", mode).nextRowRefreshAt(beforeSunrise))
+        assertEquals(emptyList(), PhoneHomeLayout("hidden", "auto", "current").prayerRows(afterSunrise))
+        val all = PhoneHomeLayout("hidden", "auto", "all").prayerRows(afterSunrise)
+        assertEquals(times.mapIndexed { index, time -> PhoneHomePrayer(index, time, index == 2) }, all)
+    }
+
+    @Test
     fun callScreenClosesWithPlaybackOrAtTheChosenDeadline() {
         val openedAt = 123_000L
         val automatic = PhonePrayerRules.callScreenDeadline(openedAt, 0)

@@ -108,7 +108,7 @@ struct TVAppearancePreview: View {
     }
 }
 
-private struct TVMihrab: Decodable {
+struct TVMihrab: Decodable {
     let width: CGFloat
     let height: CGFloat
     let outer: String

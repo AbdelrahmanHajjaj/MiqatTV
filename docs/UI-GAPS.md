@@ -77,13 +77,8 @@ must account for every other ID; this report alone does not prove implementation
 | `pairing.approve` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `pairing.reject` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `pairing.revoke` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
-| `appearance.countdown` | unimplemented | The standalone phone prayer page has no TV countdown layout picker. |
-| `appearance.position` | unimplemented | The phone prayer page uses a responsive portrait layout and has no TV edge-position editor. |
-| `appearance.prayers` | unimplemented | Phone prayer presentation has its own grid and timetable, with no TV prayer-list mode editor. |
 | `appearance.favourites` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
-| `appearance.mihrab-opacity` | unimplemented | The phone prayer page has no independent mihrab opacity editor. |
 | `appearance.focus-lighting` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
-| `appearance.reset` | unimplemented | Phone settings have no appearance-only reset action. |
 
 ### Choice values
 
