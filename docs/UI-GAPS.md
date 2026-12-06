@@ -42,7 +42,6 @@ must account for every other ID; this report alone does not prove implementation
 | `tests.open` | unimplemented | The phone renders its real scheduled alert tests directly in Settings. It has no separate TV preview menu. |
 | `device.companion` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `prayer.facing` | os-unsupported | Phone Qibla follows the handset compass. A fixed room bearing calibrates a stationary TV screen. |
-| `prayer.online` | unimplemented | Standalone phone prayer times are calculated locally. The TV reference comparison has no phone screen. |
 | `reminders.close` | unimplemented | The phone Adhan screen closes with playback or on user action. It has no TV return-to-input timer. |
 | `radio.screen-off` | os-unsupported | Phone radio can continue after the user locks the handset. Miqat cannot switch off its panel. |
 | `display.hide-system-apps` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |

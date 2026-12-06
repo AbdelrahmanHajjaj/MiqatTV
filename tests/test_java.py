@@ -52,6 +52,9 @@ class JavaChecks(unittest.TestCase):
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneRadioUi.java",
              "radio.resume|radio.resume|", 'a.views.toggle(body, a.t("phone_radio_resume_after_adhan"),',
              '.setTag(resumeId);', ''),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
+             "prayer.online|prayer.online|", 'View compare = a.views.navigationRow(a.body, "clock",', ';',
+             'View compare = new View(a);'),
         ]
         with tempfile.TemporaryDirectory() as temp:
             subprocess.run([shutil.which("javac"), "-d", temp, str(ROOT / "tools/AndroidUiRenderers.java")], check=True)

@@ -241,6 +241,11 @@ struct LocationSettings: View {
                 hijri.stepper(value: $preferences.hijriOffset) {
                     Text(hijri.definition.title(preferences) + " · " + preferences.displayDigits(String(preferences.hijriOffset)))
                 }
+                if !setup {
+                    PhoneUi.bindPrayerOnline().link(preferences, systemImage: "clock") {
+                        PhoneOnlinePrayer(preferences: preferences, schedule: schedule)
+                    }
+                }
             }
         }
         .navigationTitle(preferences.text(setup ? "setup_essentials" : "phone_location_title"))

@@ -126,6 +126,7 @@ enum PhoneUi: SharedPhoneUiContract {
 
     static func bindPrayerHijri() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.prayerHijri) }
     static func bindPrayerToday() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.prayerToday) }
+    static func bindPrayerOnline() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.prayerOnline) }
     static func bindRemindersEnabled() -> PhoneToggleBinding {
         PhoneToggleBinding(definition: SharedPhoneUiDefinition.remindersEnabled)
     }

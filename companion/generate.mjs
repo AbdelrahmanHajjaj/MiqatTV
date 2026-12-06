@@ -76,7 +76,8 @@ export function generatePhone(platform = 'android') {
 function phoneText(strings, controls) {
   const sharedLabels = new Set(controls.filter(control => control.shared).map(control => control.label));
   const text = {...read('companion/strings.json'), ...Object.fromEntries(Object.entries(strings).filter(([key]) =>
-    sharedLabels.has(key) || key.startsWith('about') || ['jumuah', 'appearancePresets', 'homeLayout', 'cityDefaultMethod'].includes(key)))};
+    sharedLabels.has(key) || key.startsWith('about') || key.startsWith('online') ||
+    ['jumuah', 'appearancePresets', 'homeLayout', 'cityDefaultMethod'].includes(key)))};
   for (const label of sharedLabels) {
     const [key, index] = label.split(':');
     if (index !== undefined) text[label] = {ar: strings[key].ar[index], en: strings[key].en[index]};
