@@ -90,7 +90,7 @@
     {"id":"tests.spoken","state":"unimplemented","reason":"Phone alerts have no TV spoken reminder or fallback announcement clip to test."},
     {"id":"tests.announcement","state":"unimplemented","reason":"Phone alerts have no TV spoken reminder or fallback announcement clip to test."},
     {"id":"tests.background","state":"unimplemented","reason":"The phone test schedules real OS delivery. It has no separate TV background-launch switch."},
-    {"id":"offsets.reset","state":"unimplemented","reason":"Phone adjustment steppers have no adjustment-only reset action."},
+    {"id":"offsets.reset","section":"offsets"},
     {"id":"pairing.open","state":"os-unsupported","reason":"The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client."},
     {"id":"pairing.cancel","state":"os-unsupported","reason":"The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client."},
     {"id":"pairing.approve","state":"os-unsupported","reason":"The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client."},

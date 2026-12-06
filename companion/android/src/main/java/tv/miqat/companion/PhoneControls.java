@@ -51,4 +51,5 @@ final class PhoneControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindOffsetsAsr(NumberControl control) { return control.stepper(); }
     @Override public AndroidUiBinding bindOffsetsMaghrib(NumberControl control) { return control.stepper(); }
     @Override public AndroidUiBinding bindOffsetsIsha(NumberControl control) { return control.stepper(); }
+    @Override public AndroidUiBinding bindOffsetsReset(Action control) { return control.button(); }
 }

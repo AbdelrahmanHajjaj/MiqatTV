@@ -13,7 +13,6 @@ must account for every other ID; this report alone does not prove implementation
 | `device.startup-show-input` | os-unsupported | Android TV uses the system Home lifecycle and does not embed inputs at startup. |
 | `device.startup-input` | os-unsupported | Android TV does not have an embedded startup input. |
 | `device.exit-input` | os-unsupported | The Android shell is system HOME, not an app over an embedded LG input. |
-| `offsets.reset` | unimplemented | Each prayer has a stepper; no Reset adjustments action. |
 | `adhan.quiet-input` | os-unsupported | Android TV does not own the playing app or HDMI decoder. The adhan uses native audio focus. |
 
 ## LG webOS
@@ -93,7 +92,6 @@ must account for every other ID; this report alone does not prove implementation
 | `tests.spoken` | unimplemented | Phone alerts have no TV spoken reminder or fallback announcement clip to test. |
 | `tests.announcement` | unimplemented | Phone alerts have no TV spoken reminder or fallback announcement clip to test. |
 | `tests.background` | unimplemented | The phone test schedules real OS delivery. It has no separate TV background-launch switch. |
-| `offsets.reset` | unimplemented | Phone adjustment steppers have no adjustment-only reset action. |
 | `pairing.open` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `pairing.cancel` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `pairing.approve` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |

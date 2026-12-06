@@ -91,6 +91,7 @@ final class TvControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindOffsetsAsr(NumberControl control) { return control.stepper(); }
     @Override public AndroidUiBinding bindOffsetsMaghrib(NumberControl control) { return control.stepper(); }
     @Override public AndroidUiBinding bindOffsetsIsha(NumberControl control) { return control.stepper(); }
+    @Override public AndroidUiBinding bindOffsetsReset(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindPrayerAdhanFajr(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindPrayerAdhanDhuhr(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindPrayerAdhanAsr(Toggle control) { return control.switchRow(); }
