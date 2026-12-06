@@ -82,19 +82,41 @@ final class FirstUseTests: XCTestCase {
         XCTAssertEqual(pair.frame.midY, setupTV.frame.midY, accuracy: 2)
         XCTAssertGreaterThan(pair.frame.midX, setupTV.frame.midX)
 
+        tap(prayer)
+        reveal(confirmLocation, in: app)
+        tap(confirmLocation)
+        let confirm = app.buttons["miqat.location.confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+
         tap(settings)
         tap(app.buttons["المظهر والعرض"])
+        checkAppearanceHome(in: app, arabic: true)
+        tap(settings)
         checkClockScreen(in: app, arabic: true)
         tap(app.navigationBars["المظهر والعرض"].buttons.firstMatch)
         checkDeviceHealth(in: app, arabic: true, located: false, alerts: false, permission: "لم يُطلب الإذن")
         tap(app.buttons["تنبيهات الصلاة"])
         let alerts = scheduledAlerts(in: app, arabic: true)
         XCTAssertEqual(alerts.value as? String, "0")
+        let offsets = app.buttons["تعديل مواقيت الصلاة بالدقائق"]
+        reveal(offsets, in: app)
+        tap(offsets)
+        checkResetOffsets(in: app, arabic: true)
+        tap(app.navigationBars["تعديل مواقيت الصلاة بالدقائق"].buttons.firstMatch)
+        XCTAssertEqual(alerts.value as? String, "0")
+        tap(app.navigationBars["تنبيهات الصلاة"].buttons.firstMatch)
+        tap(app.buttons["المظهر والعرض"])
+        let clockSystem = app.segmentedControls.buttons["النظام"]
+        reveal(clockSystem, in: app)
+        tap(clockSystem)
+        XCTAssertTrue(clockSystem.isSelected)
+        XCTAssertGreaterThan(clockSystem.frame.midX, app.segmentedControls.buttons["٢٤"].frame.midX)
+        tap(app.navigationBars["المظهر والعرض"].buttons.firstMatch)
 
         tap(prayer)
+        reveal(confirmLocation, in: app)
         tap(confirmLocation)
-        let confirm = app.buttons["miqat.location.confirm"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "Location opens again after the Home shortcut")
 
         cityDefault(in: app, label: "حسب المدينة", select: true)
         let custom = app.buttons["إحداثيات مخصّصة"]
@@ -275,8 +297,11 @@ final class FirstUseTests: XCTestCase {
         reveal(applyTheme, in: app)
         tap(applyTheme)
         XCTAssertFalse(applyTheme.isEnabled, "Apply saves the preview")
+        checkAppearanceHome(in: app, arabic: false)
+        tap(settings)
         checkClockScreen(in: app, arabic: false)
         tap(appearance.buttons.firstMatch)
+        checkSystemClock(in: app)
         tap(fasting)
         reveal(fastingDays, in: app)
         XCTAssertEqual(fastingDays.value as? String, "0")
@@ -348,6 +373,49 @@ final class FirstUseTests: XCTestCase {
         tap(settings)
         tap(app.navigationBars["Fasting reminders"].buttons.firstMatch)
         checkUnavailableClock(in: app, arabic: false)
+    }
+
+    @MainActor
+    private func checkSystemClock(in app: XCUIApplication) {
+        let appearance = app.navigationBars["Appearance & display"]
+        let clockSystem = app.segmentedControls.buttons["System"]
+        let twelveHours = app.segmentedControls.buttons["12"]
+        let twentyFourHours = app.segmentedControls.buttons["24"]
+        let cycle = Locale.autoupdatingCurrent.hourCycle
+        let uses24Hours = cycle == .zeroToTwentyThree || cycle == .oneToTwentyFour
+
+        tap(app.buttons["Appearance & display"])
+        reveal(clockSystem, in: app)
+        XCTAssertTrue(twelveHours.isSelected, "The default clock remains 12-hour")
+        tap(uses24Hours ? twelveHours : twentyFourHours)
+        tap(appearance.buttons.firstMatch)
+
+        tap(app.buttons["Prayer alerts"])
+        let quiet = app.switches["Use quiet hours"]
+        reveal(quiet, in: app)
+        quiet.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let quietStart = app.buttons["phone_quiet_start"]
+        reveal(quietStart, in: app)
+        XCTAssertEqual((quietStart.value as? String)?.split(whereSeparator: \.isWhitespace).joined(separator: " "),
+                       uses24Hours ? "10:00 PM" : "22:00")
+        tap(app.navigationBars["Prayer alerts"].buttons.firstMatch)
+
+        tap(app.buttons["Appearance & display"])
+        reveal(clockSystem, in: app)
+        tap(clockSystem)
+        app.terminate()
+        app.launch()
+        tap(app.tabBars.buttons["Settings"])
+        tap(app.buttons["Appearance & display"])
+        reveal(clockSystem, in: app)
+        XCTAssertTrue(clockSystem.isSelected, "The System choice survives a relaunch")
+        tap(appearance.buttons.firstMatch)
+
+        tap(app.buttons["Prayer alerts"])
+        reveal(quietStart, in: app)
+        XCTAssertEqual((quietStart.value as? String)?.split(whereSeparator: \.isWhitespace).joined(separator: " "),
+                       uses24Hours ? "22:00" : "10:00 PM")
+        tap(app.navigationBars["Prayer alerts"].buttons.firstMatch)
     }
 
     @MainActor
@@ -433,8 +501,41 @@ final class FirstUseTests: XCTestCase {
         tap(offsets)
         let page = app.navigationBars["Prayer time offsets"]
         XCTAssertTrue(page.waitForExistence(timeout: 10))
+        if !allow { checkResetOffsets(in: app) }
         tap(page.buttons.firstMatch)
         XCTAssertTrue(app.navigationBars["Prayer alerts"].waitForExistence(timeout: 10))
+        XCTAssertEqual(alerts.value as? String, allow ? "1" : "0")
+    }
+
+    @MainActor
+    private func checkResetOffsets(in app: XCUIApplication, arabic: Bool = false) {
+        let fajr = app.textFields.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+            "offsets.fajr", arabic ? "الفجر" : "Fajr")).firstMatch
+        let sunrise = app.textFields.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+            "offsets.sunrise", arabic ? "الشروق" : "Sunrise")).firstMatch
+        let zero = arabic ? "٠" : "0"
+        replace(fajr, with: "3\n")
+        replace(sunrise, with: "-2\n")
+        XCTAssertEqual(fajr.value as? String, arabic ? "٣" : "3")
+        XCTAssertEqual(sunrise.value as? String, arabic ? "-٢" : "-2")
+
+        let reset = app.buttons["offsets.reset"]
+        reveal(reset, in: app)
+        XCTAssertEqual(reset.label, arabic ? "إعادة الدقائق إلى الصفر" : "Reset adjustments")
+        tap(reset)
+        app.swipeDown()
+        XCTAssertEqual(fajr.value as? String, zero)
+        XCTAssertEqual(sunrise.value as? String, zero)
+
+        app.terminate()
+        app.launch()
+        tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
+        tap(app.buttons[arabic ? "تنبيهات الصلاة" : "Prayer alerts"])
+        let offsets = app.buttons[arabic ? "تعديل مواقيت الصلاة بالدقائق" : "Prayer time offsets"]
+        reveal(offsets, in: app)
+        tap(offsets)
+        XCTAssertEqual(fajr.value as? String, zero)
+        XCTAssertEqual(sunrise.value as? String, zero)
     }
 
     @MainActor
@@ -616,6 +717,28 @@ final class FirstUseTests: XCTestCase {
         reveal(unavailable ? app.staticTexts[missing] : prayer, in: app)
         tap(app.navigationBars[title].buttons.firstMatch)
         return height
+    }
+
+    @MainActor
+    private func checkAppearanceHome(in app: XCUIApplication, arabic: Bool) {
+        let apply = app.buttons["appearance.apply"]
+        let aurora = app.buttons["appearance.preset.aurora"]
+        reveal(aurora, in: app)
+        let candidate = aurora.isSelected ? app.buttons["appearance.preset.mihrab"] : aurora
+        tap(candidate)
+        reveal(apply, in: app)
+        XCTAssertTrue(apply.isEnabled, "The fixture leaves a draft unapplied")
+        let home = app.buttons["appearance.home"]
+        reveal(home, in: app)
+        XCTAssertEqual(home.label, arabic ? "الرئيسية" : "Home")
+        tap(home)
+        XCTAssertTrue(app.navigationBars[arabic ? "الصلاة" : "Prayer"].waitForExistence(timeout: 10))
+        let prayer = app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"]
+        XCTAssertTrue(prayer.isSelected)
+        tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
+        reveal(apply, in: app)
+        XCTAssertFalse(apply.isEnabled, "Home discarded the unapplied draft")
+        tap(prayer)
     }
 
     @MainActor

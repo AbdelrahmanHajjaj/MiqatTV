@@ -39,6 +39,7 @@ final class PhoneControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindAppearanceBackground(Choice control) { return control.carousel(); }
     @Override public AndroidUiBinding bindAppearanceApply(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindAppearanceReduceMotion(Toggle control) { return control.switchRow(); }
+    @Override public AndroidUiBinding bindAppearanceHome(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindDeviceAbout(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindDeviceHealth(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindAboutCheckUpdates(Action control) { return control.button(); }
@@ -51,4 +52,5 @@ final class PhoneControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindOffsetsAsr(NumberControl control) { return control.stepper(); }
     @Override public AndroidUiBinding bindOffsetsMaghrib(NumberControl control) { return control.stepper(); }
     @Override public AndroidUiBinding bindOffsetsIsha(NumberControl control) { return control.stepper(); }
+    @Override public AndroidUiBinding bindOffsetsReset(Action control) { return control.button(); }
 }

@@ -198,6 +198,9 @@ final class PhoneAppearance {
             String clock = PhoneControls.id("display.open-clock", Widget.BUTTON);
             a.views.navigationRow(parent, "clock", a.t(a.phoneUi.data.actionLabel(clock)), "",
                     () -> a.phoneUi.open("clock")).setTag("phone." + clock);
+            String home = PhoneControls.id("appearance.home", Widget.BUTTON);
+            a.views.button(parent, a.t(a.phoneUi.data.actionLabel(home)), () -> a.tab("prayers"))
+                    .setTag("phone." + home);
         }
     }
 
