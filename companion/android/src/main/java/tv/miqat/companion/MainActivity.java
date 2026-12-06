@@ -73,6 +73,7 @@ public final class MainActivity extends Activity {
     String renderedLocation = "";
     Toast toast;
     Typeface regular, heading;
+    private JSONObject colors;
     int ground, surface, accent, ink, muted;
 
     @Override
@@ -117,13 +118,7 @@ public final class MainActivity extends Activity {
                                             .equals("ar");
             regular = getResources().getFont(R.font.alexandria_regular);
             heading = getResources().getFont(ar ? R.font.amiri_bold : R.font.marcellus_regular);
-            ground = color("lapis-900");
-            surface = color("lapis-800");
-            accent = color("gold-400");
-            ink = color("plaster-100");
-            muted = color("mist-400");
-            getWindow().setStatusBarColor(ground);
-            getWindow().setNavigationBarColor(ground);
+            setPalette(catalog.data.getJSONObject("colors"));
             for (int i = 0; i < tvs.length; i++) {
                 tvs[i] =
                         catalog.demo(
@@ -267,10 +262,18 @@ public final class MainActivity extends Activity {
         return catalog.label(catalog.data.optJSONObject("text").optJSONObject(key), ar);
     }
 
+    void setPalette(JSONObject palette) {
+        colors = palette;
+        ground = color("lapis-900");
+        surface = color("lapis-800");
+        accent = color("gold-400");
+        ink = color("plaster-100");
+        muted = color("mist-400");
+        getWindow().setStatusBarColor(ground);
+        getWindow().setNavigationBarColor(ground);
+    }
+
     int color(String key) {
-        JSONObject colors = catalog.data.optJSONObject("colors");
-        if (phoneUi != null && phoneUi.settings != null)
-            colors = phoneUi.settings.colors();
         return Color.parseColor(colors.optString(key));
     }
 

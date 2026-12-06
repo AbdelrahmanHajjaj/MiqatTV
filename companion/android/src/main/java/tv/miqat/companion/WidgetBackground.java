@@ -52,7 +52,7 @@ final class WidgetBackground {
             int artworkShade = contrast == null ? 153 : contrast.getShade();
             try {
                 android.graphics.drawable.Drawable backdrop = PhoneBackdrop.selected(context, settings, scene,
-                        options.theme.equals("app") ? settings.value("appearance.theme") : options.theme);
+                        options.artworkTheme(settings));
                 backdrop.setBounds(0, 0, width, height);
                 backdrop.draw(canvas);
                 GradientDrawable shade =

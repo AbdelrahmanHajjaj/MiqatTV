@@ -113,8 +113,8 @@ final class WidgetRenderer {
         accent = Color.parseColor(colors.getString("gold-400"));
         boolean custom = options.theme.equals("app") && settings.customTheme();
         if (options.opacity == 0) scene = "plain";
-        else if (options.scene.equals("app")) scene = settings.background();
-        else scene = settings.background(options.scene, options.theme.equals("app") ? settings.value("appearance.theme") : options.theme);
+        else scene = settings.background(options.scene.equals("app") ? settings.value("appearance.background") : options.scene,
+                options.artworkTheme(settings));
         int opacity = options.opacity * 255 / 100;
         if (custom) {
             boolean plain = scene.equals("plain");

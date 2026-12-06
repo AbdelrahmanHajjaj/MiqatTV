@@ -705,6 +705,7 @@ final class PhoneUiCheck {
                 "appearance.background", saved.value("appearance.background"),
                 "display.size", saved.value("display.size"),
                 "appearance.lighting", saved.value("appearance.lighting"),
+                "appearance.cycle", saved.value("appearance.cycle"),
                 "appearance.mihrab-opacity", saved.value("appearance.mihrab-opacity"),
                 PhoneTheme.STORAGE, saved.value(PhoneTheme.STORAGE)), false), "Could not restore the theme fixture");
         check(a.phoneUi.back(), "Could not close Appearance after restoring its fixture");
@@ -771,6 +772,22 @@ final class PhoneUiCheck {
         check(content.getBackground() instanceof ColorDrawable && ((ColorDrawable) content.getBackground()).getColor() == a.surface
                 && ((View) content.getParent()).getBackground().getAlpha() == 127,
                 "The translucent mihrab must retain its saved opacity and keep its countdown text readable");
+        check(a.phoneUi.save(Map.of("appearance.cycle", "15"), false), "Could not enable rotation from Custom");
+        try {
+            PhoneStore saved = a.phoneUi.settings;
+            PhoneStore rotated = a.phoneUi.home.displayedAppearance(saved, System.currentTimeMillis() + 16 * 60_000L);
+            a.render();
+            Button homeTab = a.contentRoot.findViewWithTag("nav.prayers");
+            GradientDrawable selected = (GradientDrawable) ((RippleDrawable) homeTab.getBackground()).getDrawable(0);
+            int raised = Color.parseColor(rotated.colors().getString("lapis-700"));
+            int accent = Color.parseColor(rotated.colors().getString("gold-400"));
+            check(homeTab.isSelected() && !rotated.customTheme() && raised != Color.parseColor(saved.colors().getString("lapis-700"))
+                    && selected.getColor().getDefaultColor() == raised && homeTab.getCurrentTextColor() == accent
+                    && ThemeContrast.INSTANCE.ratio(raised, accent) >= 4.5,
+                    "Selected Home navigation must use the rotated palette for its fill and text");
+        } catch (Exception unavailable) {
+            throw new AssertionError("Could not render rotated Home navigation", unavailable);
+        }
     }
 
     private static int backgroundPixels(LinearLayout tile) {
