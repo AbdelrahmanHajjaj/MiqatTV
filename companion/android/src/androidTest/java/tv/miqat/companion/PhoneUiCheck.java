@@ -504,23 +504,26 @@ final class PhoneUiCheck {
                     && a.phoneUi.time(a.phoneUi.settings.day(afterIsha, 0).times[5]).contentEquals(ishaTime.getText())
                     && a.body.findViewWithTag("phone.prayer.fajr") == null,
                     "Current and next keeps today's Isha when tomorrow's Fajr is unavailable");
-            long sunrise = (long) Math.ceil(a.phoneUi.settings.day(afterIsha, 0).times[1]);
-            renderHomeAt(a, sunrise - 1);
-            check(a.body.findViewWithTag("phone.prayer.fajr") != null
-                    && !a.phoneUi.home.prayerTransitionDue(sunrise - 1)
-                    && a.phoneUi.home.prayerTransitionDue(sunrise),
-                    "The foreground refresh must pick up the end of Fajr at sunrise");
-            renderHomeAt(a, sunrise);
-            check(a.body.findViewWithTag("phone.prayer.fajr") == null
-                    && a.body.findViewWithTag("phone.prayer.dhuhr") != null
-                    && !a.phoneUi.home.prayerTransitionDue(sunrise),
-                    "Sunrise clears the current Fajr row and keeps the next Dhuhr row");
             check(a.phoneUi.save(Map.of("appearance.prayers", "none"), false), "Hide the prayer list");
             renderHomeAt(a, winter);
             check(a.body.findViewWithTag("phone.prayers.unavailable") == null && a.body.findViewWithTag("phone.prayers") == null,
                     "Hidden prayer list omits the unavailable status");
+
+            check(a.phoneUi.save(Map.of("prayer.location", "cairo", "prayer.latitude", "30.0444",
+                    "prayer.longitude", "31.2357", "prayer.zone", "Africa/Cairo", "prayer.asr", "shafi",
+                    "appearance.prayers", "both"), false), "Configure Cairo for the Sunrise transition");
+            long cairoNoon = java.time.Instant.parse("2026-10-17T09:00:00Z").toEpochMilli();
+            long sunrise = (long) Math.ceil(a.phoneUi.settings.day(cairoNoon, 0).times[1]);
+            renderHomeAt(a, sunrise - 1);
+            check(a.body.findViewWithTag("phone.prayer.fajr") != null, "Fajr must be current just before Sunrise");
+            check(!a.phoneUi.home.prayerTransitionDue(sunrise - 1), "The foreground refresh fired before Sunrise");
+            check(a.phoneUi.home.prayerTransitionDue(sunrise), "The foreground refresh must be due at Sunrise");
+            renderHomeAt(a, sunrise);
+            check(a.body.findViewWithTag("phone.prayer.fajr") == null, "Sunrise must clear the current Fajr row");
+            check(a.body.findViewWithTag("phone.prayer.dhuhr") != null, "Sunrise must keep the next Dhuhr row");
+            check(!a.phoneUi.home.prayerTransitionDue(sunrise), "Rendering at Sunrise must consume the refresh");
         } catch (Exception invalid) {
-            throw new AssertionError("Could not render filtered polar Home", invalid);
+            throw new AssertionError("Could not render filtered Home", invalid);
         } finally {
             check(a.phoneUi.save(saved.values, false), "Restore settings after the filtered Home check");
             a.phoneUi.open("appearance");
