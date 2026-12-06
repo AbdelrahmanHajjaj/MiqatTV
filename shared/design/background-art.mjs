@@ -14,7 +14,7 @@ export function backgroundLayers(mode, lighting, patternOpacity, latticeOpacity)
   else if (mode === 'halo') layers.push(layer('halo', 'gold-400', light * .45));
   else {
     if (mode === 'night_sky') layers.push(layer('stars', 'plaster-100', .24 + light * .18));
-    if (['panorama', 'daylight', 'night_sky'].includes(mode)) layers.push(layer('panorama', 'lapis-950', 1));
+    if (['panorama', 'daylight', 'night_sky'].indexOf(mode) >= 0) layers.push(layer('panorama', 'lapis-950', 1));
     if (mode === 'mountains' || mode === 'dunes') layers.push(layer(mode, 'lapis-950', 1));
   }
   return layers;
