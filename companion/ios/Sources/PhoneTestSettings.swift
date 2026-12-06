@@ -34,7 +34,7 @@ struct PhoneTestSettings: View {
                     }
                 }
                 if failed {
-                    Text(preferences.text("phone_test_failed")).foregroundStyle(.secondary)
+                    Text(preferences.text("audio_failed")).foregroundStyle(.secondary)
                         .accessibilityIdentifier("phone.test.preview-failed")
                 }
             }

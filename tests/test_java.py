@@ -34,6 +34,8 @@ class JavaChecks(unittest.TestCase):
              "offsets.isha|offsets.isha|", 'for (int i = 0; i < t.prayerNames().length; i++) {', '{',
              'for (int i = 0; i < t.prayerNames().length - 1; i++) {'),
             ("tv", "platforms/android-tv/src/main/java/tv/miqat/home", "SettingsActivity.java",
+             "offsets.reset|offsets.reset|", 'result.add(new Row("offsets.reset")', '});', ''),
+            ("tv", "platforms/android-tv/src/main/java/tv/miqat/home", "SettingsActivity.java",
              "tests.card|tests.card|", '            testAction("tests.card", ', 'this::showTestCard),\n', ''),
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
              "device.about|device.about|", 'a.views.navigationRow(support, "book"', '.setTag("phone.section.about");', ''),

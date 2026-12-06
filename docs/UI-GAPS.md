@@ -13,7 +13,6 @@ must account for every other ID; this report alone does not prove implementation
 | `device.startup-show-input` | os-unsupported | Android TV uses the system Home lifecycle and does not embed inputs at startup. |
 | `device.startup-input` | os-unsupported | Android TV does not have an embedded startup input. |
 | `device.exit-input` | os-unsupported | The Android shell is system HOME, not an app over an embedded LG input. |
-| `offsets.reset` | unimplemented | Each prayer has a stepper; no Reset adjustments action. |
 | `adhan.quiet-input` | os-unsupported | Android TV does not own the playing app or HDMI decoder. The adhan uses native audio focus. |
 
 ## LG webOS
@@ -76,7 +75,6 @@ must account for every other ID; this report alone does not prove implementation
 | `device.startup` | os-unsupported | The switch controls launcher startup after the television boots. |
 | `tests.banner` | os-unsupported | The test renders an overlay over TV input. The phone tests native notification delivery. |
 | `tests.card` | os-unsupported | The test renders an overlay over TV input. The phone tests native notification delivery. |
-| `offsets.reset` | unimplemented | Phone adjustment steppers have no adjustment-only reset action. |
 | `pairing.open` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `pairing.cancel` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
 | `pairing.approve` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
@@ -91,7 +89,6 @@ must account for every other ID; this report alone does not prove implementation
 | `appearance.cycle` | unimplemented | Phone appearance supports saved selections and has no automatic appearance cycle. |
 | `appearance.focus-lighting` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
 | `appearance.reset` | unimplemented | Phone settings have no appearance-only reset action. |
-| `appearance.home` | unimplemented | The phone prayer page is available through its navigation, with no separate Home shortcut in Appearance. |
 
 ### Choice values
 

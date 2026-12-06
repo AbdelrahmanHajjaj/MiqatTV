@@ -450,6 +450,17 @@ final class PhoneUiCheck {
             String id=control.optString("id");
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing appearance control "+id);
         }
+        String savedPreset = a.phoneUi.settings.value("appearance.preset");
+        String draftPreset = savedPreset.equals("aurora") ? "mihrab" : "aurora";
+        a.body.findViewWithTag("phone.appearance.preset.option."+draftPreset).performClick();
+        check(a.body.findViewWithTag("phone.appearance.apply").isEnabled(), "Fixture has an unsaved Appearance draft");
+        android.widget.Button home = a.body.findViewWithTag("phone.appearance.home");
+        check(home != null && a.t("home").contentEquals(home.getText()), "Localized Appearance Home action");
+        home.performClick();
+        check(a.page.equals("prayers") && a.section.isEmpty(), "Appearance Home opens the phone Prayer tab");
+        check(savedPreset.equals(a.phoneUi.settings.value("appearance.preset")), "Home did not save the draft");
+        a.phoneUi.open("appearance");
+        check(!a.body.findViewWithTag("phone.appearance.apply").isEnabled(), "Returning to Appearance discards the draft");
         for(String prayer:new String[]{"fajr","dhuhr","asr","maghrib","isha"}) {
             a.phoneUi.open(prayer);String prefix="phone.call."+prayer+".";
             check(a.body.findViewWithTag(prefix+"enabled.edit") instanceof Switch,"Missing prayer enable switch "+prayer);
