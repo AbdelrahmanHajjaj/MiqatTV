@@ -7,6 +7,8 @@ let oldFile = """
 var snapshot = try JSONDecoder().decode(WidgetSnapshot.self, from: Data(oldFile.utf8))
 precondition(snapshot.palettes == nil)
 precondition(snapshot.colors(for: "app") == snapshot.colors)
+precondition(snapshot.contrast(for: "app", artwork: true) == nil)
+precondition(snapshot.contrast(for: nil, artwork: false) == nil)
 snapshot.palettes = [.init(id: "sand", name: "Sand", colors: ["lapis-900": "#FFEEDD"])]
 let restored = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
 precondition(restored.colors(for: "sand") == ["lapis-900": "#FFEEDD", "gold-400": "#778899"])
