@@ -1,5 +1,4 @@
 import SwiftUI
-import ImageIO
 import MiqatKit
 import OSLog
 import UIKit
@@ -12,8 +11,14 @@ struct PhoneAppearance: Decodable {
         let surface: String?
     }
 
+    struct BackgroundArt: Decodable {
+        let scenes: [String]
+        let defaultScene: String
+        let labels: [String: [String: String]]
+    }
+
+    let backgroundArt: BackgroundArt
     let themes: [String: Theme]
-    let backgrounds: [String]
     let themeOrder: [String]
     let themeKeys: [String]
     let themeSurfaces: [String]
@@ -53,10 +58,7 @@ struct PhoneAppearance: Decodable {
     }
 
     static func color(_ hex: String?) -> Color? {
-        guard let value = rgb(hex) else { return nil }
-        return Color(red: Double((value >> 16) & 255) / 255,
-                     green: Double((value >> 8) & 255) / 255,
-                     blue: Double(value & 255) / 255)
+        Color(phoneHex: hex)
     }
 
     private static func rgb(_ hex: String?) -> Int32? {
@@ -97,10 +99,17 @@ struct PhoneAppearance: Decodable {
 
     static func backgroundName(_ id: String, preferences: PhonePreferences) -> String {
         if id == "plain" { return preferences.arabic ? "بلا خلفية" : "Plain" }
-        let names = PhoneData.list("backgroundNames", arabic: preferences.arabic)
-        guard let index = catalog.backgrounds.firstIndex(of: id), index > 0,
-              names.count >= catalog.backgrounds.count - 1 else { return id }
-        return names[names.count - (catalog.backgrounds.count - index)]
+        return catalog.backgroundArt.labels[id]?[preferences.arabic ? "ar" : "en"] ?? id
+    }
+
+    func recipeTheme(_ preferences: PhonePreferences) -> String {
+        PhoneBackground.shared.recipeTheme(theme: preferences.theme, preset: preferences.appearancePreset)
+    }
+
+    func resolved(_ scene: String, preferences: PhonePreferences) -> String {
+        let custom = preferences.theme == "custom" ? preferences.customTheme?.draft?.background : nil
+        return PhoneBackground.shared.resolve(selected: scene, preset: custom ?? themes[recipeTheme(preferences)]?.background,
+                                              defaultScene: backgroundArt.defaultScene)
     }
 }
 
@@ -143,74 +152,61 @@ struct PhoneCustomTheme: Codable, Equatable {
 }
 
 struct PhoneBackdrop: View {
-    let ground: Color
+    let preferences: PhonePreferences
     let scene: String
     let shade: Double
-    let portrait: Bool
-    let maxPixelSize: Int
-    private let custom: Bool
-    private static let images = NSCache<NSString, UIImage>()
-
-    init(ground: Color, scene: String, shade: Double, portrait: Bool = true, maxPixelSize: Int = 1600,
-         custom: Bool = false) {
-        self.ground = ground
-        self.scene = scene
-        self.shade = shade
-        self.portrait = portrait
-        self.maxPixelSize = maxPixelSize
-        self.custom = custom
-    }
-
-    init(preferences: PhonePreferences, scene: String, shade: Double, portrait: Bool = true, whiteChrome: Bool = false) {
-        self.init(ground: PhoneAppearance.color("lapis-900", preferences: preferences), scene: scene,
-                  shade: scene == "plain" ? shade
-                      : PhoneAppearance.artworkShade(shade, preferences: preferences, whiteChrome: whiteChrome),
-                  portrait: portrait, custom: preferences.theme == "custom")
-    }
+    var portrait = true
+    var maxPixelSize = 1600
+    var whiteChrome = false
 
     var body: some View {
+        let resolved = PhoneAppearance.catalog.resolved(scene, preferences: preferences)
+        let opacity = shade == 0 || resolved == "plain" ? shade
+            : PhoneAppearance.artworkShade(shade, preferences: preferences, whiteChrome: whiteChrome)
         Group {
-            if custom && shade < 1 && scene != "plain" {
-                backdrop.drawingGroup(opaque: true, colorMode: .nonLinear)
+            if resolved == "daylight" && opacity < 1 {
+                TimelineView(.everyMinute) { time in backdrop(resolved, opacity: opacity, date: time.date) }
             } else {
-                backdrop
+                backdrop(resolved, opacity: opacity, date: .now)
             }
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
     }
 
-    private var backdrop: some View {
-        GeometryReader { frame in
+    @ViewBuilder
+    private func backdrop(_ resolved: String, opacity: Double, date: Date) -> some View {
+        let ground = PhoneAppearance.color("lapis-900", preferences: preferences)
+        let layers = GeometryReader { frame in
             ZStack {
                 ground
-                if shade < 1, let image = artwork() {
+                if opacity < 1, let image = PhoneBackgroundImage.artwork(resolved, preferences: preferences,
+                        portrait: portrait, maxPixelSize: maxPixelSize, date: date) {
                     Image(uiImage: image).resizable().scaledToFill()
-                        .frame(width: frame.size.width, height: frame.size.height)
-                        .clipped()
-                    ground.opacity(shade)
+                        .frame(width: frame.size.width, height: frame.size.height).clipped()
+                    ground.opacity(opacity)
                 }
             }
         }
+        if preferences.theme == "custom" && opacity < 1 && resolved != "plain" {
+            layers.drawingGroup(opaque: true, colorMode: .nonLinear)
+        } else {
+            layers
+        }
     }
+}
 
-    private func artwork() -> UIImage? {
-        guard scene != "plain", PhoneAppearance.catalog.backgrounds.contains(scene) else { return nil }
+extension PhoneBackgroundImage {
+    static func artwork(_ scene: String, preferences: PhonePreferences, portrait: Bool, maxPixelSize: Int,
+                        date: Date = .now) -> UIImage? {
+        let recipe = PhoneAppearance.catalog.recipeTheme(preferences)
+        if let image = composite(scene, theme: recipe, colors: PhoneAppearance.colors(preferences), maxPixelSize: maxPixelSize,
+                                 minute: scene == "daylight" ? PhoneClock.localMinute(at: date) : 0) {
+            return image
+        }
+        guard PhoneAppearance.catalog.backgroundArt.scenes.contains(scene) else { return nil }
         let ext = scene == "miqat_signature" && portrait ? "png" : "jpg"
-        let key = "\(scene).\(ext):\(maxPixelSize)" as NSString
-        if let cached = Self.images.object(forKey: key) { return cached }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
-        ]
-        guard let url = Bundle.main.url(forResource: scene, withExtension: ext),
-              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        let result = UIImage(cgImage: image)
-        Self.images.totalCostLimit = 32 * 1024 * 1024
-        Self.images.setObject(result, forKey: key, cost: image.bytesPerRow * image.height)
-        return result
+        return thumbnail(scene, ext: ext, maxPixelSize: maxPixelSize)
     }
 }
 

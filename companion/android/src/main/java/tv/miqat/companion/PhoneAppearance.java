@@ -25,8 +25,6 @@ import tv.miqat.ui.AndroidUiBinding.Widget;
 final class PhoneAppearance {
     static final int IMPORT_THEME = 80;
     private final MainActivity a;
-    private String artworkId = "";
-    private PhoneBackdrop.Artwork artwork;
 
     PhoneAppearance(MainActivity activity) {
         a = activity;
@@ -40,15 +38,9 @@ final class PhoneAppearance {
         JSONObject palette = settings.colors();
         int ground = Color.parseColor(palette.getString("lapis-900")),
                 surface = Color.parseColor(palette.getString("lapis-800"));
-        String id = settings.value("appearance.background");
+        String id = settings.background();
         if (a.page.equals("prayers") && settings.value("appearance.home-background").equals("false"))
             id = "plain";
-        if (!id.equals("plain")) {
-            if (!id.equals(artworkId)) {
-                artwork = PhoneBackdrop.read(a, id);
-                artworkId = id;
-            }
-        }
         LinearLayout content = a.views.column();
         content.setPadding(a.views.dp(20), a.views.dp(20), a.views.dp(20), a.views.dp(20));
         boolean custom = settings.customTheme();
@@ -67,7 +59,7 @@ final class PhoneAppearance {
         frame.setBackground(
                 id.equals("plain")
                         ? shape
-                        : new LayerDrawable(new Drawable[] {shape, new PhoneBackdrop(artwork)}));
+                        : new LayerDrawable(new Drawable[] {shape, PhoneBackdrop.selected(a, settings, id, settings.value("appearance.theme"))}));
         frame.setClipToOutline(true);
         return content;
     }
@@ -82,20 +74,16 @@ final class PhoneAppearance {
 
     private void background(LinearLayout shell, PhoneStore settings, boolean home) {
         try {
-            String id = settings.value("appearance.background");
+            String id = settings.background();
             if (id.equals("plain")) {
                 shell.setBackgroundColor(a.ground);
                 return;
-            }
-            if (!id.equals(artworkId)) {
-                artwork = PhoneBackdrop.read(a, id);
-                artworkId = id;
             }
             boolean custom = settings.customTheme();
             int shade = custom
                     ? PhoneTheme.artworkShade(settings.colors(), a.ground, home ? 0xd2 : 0x66)
                     : (a.ground & 0xffffff) | 0x66000000;
-            Drawable scene = new LayerDrawable(new Drawable[] {new PhoneBackdrop(artwork), new ColorDrawable(shade)});
+            Drawable scene = new LayerDrawable(new Drawable[] {PhoneBackdrop.selected(a, settings, id, settings.value("appearance.theme")), new ColorDrawable(shade)});
             if (home && !custom)
                 scene = new LayerDrawable(new Drawable[] {scene, new ColorDrawable((a.ground & 0xffffff) | 0xb3000000)});
             shell.setBackground(scene);
@@ -147,11 +135,8 @@ final class PhoneAppearance {
 
     private String presetBackground(String theme) {
         JSONObject palette = a.catalog.data.optJSONObject("themes").optJSONObject(theme);
-        String background = palette == null ? "miqat_signature" : palette.optString("background", "miqat_signature");
-        org.json.JSONArray supported = a.phoneUi.data.source.optJSONArray("backgrounds");
-        for (int i = 0; i < supported.length(); i++)
-            if (background.equals(supported.optString(i))) return background;
-        return "plain";
+        return tv.miqat.core.PhoneBackground.INSTANCE.resolve("theme", palette == null ? null : palette.optString("background", null),
+                a.phoneUi.data.source.optJSONObject("backgroundArt").optString("defaultScene"));
     }
 
     void editor(LinearLayout parent, boolean guided) throws Exception {
@@ -355,6 +340,13 @@ final class PhoneAppearance {
                       PhoneStore base, java.util.function.Consumer<String> changed) throws Exception {
         java.util.List<String> options =
                 new java.util.ArrayList<>(a.phoneUi.data.options(a.phoneUi.data.controls.get(id)));
+        if (matchApp && id.equals("appearance.background")) {
+            java.util.Set<String> bundled = new java.util.HashSet<>();
+            bundled.add("plain");
+            org.json.JSONArray scenes = a.phoneUi.data.source.getJSONObject("backgroundArt").getJSONArray("scenes");
+            for (int i = 0; i < scenes.length(); i++) bundled.add(scenes.getString(i));
+            options.retainAll(bundled);
+        }
         if (matchApp) {
             options.remove("custom");
             options.add(0, "app");
@@ -370,7 +362,7 @@ final class PhoneAppearance {
             boolean preset = id.equals("appearance.preset");
             PhoneStore candidate = option.equals("app") || option.equals("custom") && base.value(PhoneTheme.STORAGE).isEmpty()
                     ? base : base.changed(preset
-                    ? java.util.Map.of("appearance.theme", option, "appearance.background", presetBackground(option))
+                    ? java.util.Map.of("appearance.preset", option, "appearance.theme", option, "appearance.background", presetBackground(option))
                     : java.util.Collections.singletonMap(id, option));
             LinearLayout tile = a.views.column();
             LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(a.views.dp(100), -2);

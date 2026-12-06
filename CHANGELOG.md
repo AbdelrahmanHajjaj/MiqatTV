@@ -37,6 +37,7 @@
 - On Android TV and phones, Reset adjustments clears all six prayer time offsets and keeps your Hijri adjustment and alert settings.
 - Appearance settings on Android phone and iPhone include a shortcut back to Prayer Home.
 - Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable.
+- On Android and iPhone, choose from 16 more backgrounds, including geometric patterns, the current theme’s artwork and Daylight, which follows your phone’s clock.
 
 ## v0.7.21
 

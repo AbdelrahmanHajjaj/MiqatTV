@@ -499,14 +499,21 @@ final class WidgetHostCheck {
         for (String role : new String[] {"lapis-950", "lapis-900", "lapis-800", "lapis-700"})
             colors.put(role, "#767676");
         colors.put("plaster-100", "#FFFFFF").put("mist-400", "#000000").put("gold-400", "#FFFFFF");
-        String palette = new org.json.JSONObject().put("version", 1).put("colors", colors).toString();
+        String palette = new org.json.JSONObject().put("version", 1).put("colors", colors).put("background", "daylight").toString();
         java.util.Map<String, String> changes = new java.util.HashMap<>();
         changes.put("appearance.theme", "custom");
+        changes.put("appearance.preset", "aurora");
+        changes.put("appearance.background", "theme");
         changes.put(PhoneTheme.STORAGE, palette);
-        settings.changed(changes).save(a);
+        PhoneStore custom = settings.changed(changes);
+        PhoneUiCheck.check(custom.background().equals("daylight") && custom.recipeTheme("custom").equals("aurora"),
+                "Imported Daylight uses the retained preset recipe");
+        PhoneUiCheck.check(custom.changed(java.util.Map.of("appearance.background", "plain")).background().equals("plain"),
+                "Explicit plain overrides the imported background");
+        custom.save(a);
         try {
             WidgetOptions options = new WidgetOptions();
-            for (String scene : new String[] {"plain", "miqat_signature"}) {
+            for (String scene : new String[] {"plain", "miqat_signature", "app"}) {
                 options.scene = scene;
                 for (int opacity : new int[] {0, 42, 100}) {
                     options.opacity = opacity;

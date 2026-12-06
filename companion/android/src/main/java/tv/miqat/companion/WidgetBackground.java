@@ -13,6 +13,7 @@ final class WidgetBackground {
 
     static Bitmap create(
             Context context,
+            PhoneStore settings,
             WidgetOptions options,
             JSONObject colors,
             String scene,
@@ -50,7 +51,8 @@ final class WidgetBackground {
             int ground = Color.parseColor(colors.getString("lapis-900"));
             int artworkShade = contrast == null ? 153 : contrast.getShade();
             try {
-                PhoneBackdrop backdrop = new PhoneBackdrop(PhoneBackdrop.read(context, scene));
+                android.graphics.drawable.Drawable backdrop = PhoneBackdrop.selected(context, settings, scene,
+                        options.theme.equals("app") ? settings.value("appearance.theme") : options.theme);
                 backdrop.setBounds(0, 0, width, height);
                 backdrop.draw(canvas);
                 GradientDrawable shade =

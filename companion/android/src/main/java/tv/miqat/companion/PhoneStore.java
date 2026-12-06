@@ -24,13 +24,16 @@ final class PhoneStore {
     final boolean enabled, locationReady;
     final int volume, duration;
     private final JSONObject customColors, activeColors;
+    private final String customBackground;
 
     private PhoneStore(PhoneData data, Map<String, String> values, String previousCity) throws Exception {
         data.validate(values);
         this.data = data;
         this.values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
         String palette = value(PhoneTheme.STORAGE);
-        customColors = palette.isEmpty() ? null : PhoneTheme.colors(data, PhoneTheme.decode(palette));
+        JSONObject document = palette.isEmpty() ? null : PhoneTheme.decode(palette);
+        customColors = document == null ? null : PhoneTheme.colors(data, document);
+        customBackground = document == null ? null : document.optString("background", null);
         if (value("appearance.theme").equals("custom") && customColors == null)
             throw new IllegalArgumentException("Missing custom palette");
         activeColors = colors(value("appearance.theme"));
@@ -155,6 +158,18 @@ final class PhoneStore {
         String value = values.get(id);
         if (value == null) throw new IllegalArgumentException("Unknown phone setting: " + id);
         return value;
+    }
+
+    String recipeTheme(String theme) {
+        return tv.miqat.core.PhoneBackground.INSTANCE.recipeTheme(theme, value("appearance.preset"));
+    }
+
+    String background() throws JSONException {
+        return background(value("appearance.background"), value("appearance.theme"));
+    }
+
+    String background(String selected, String theme) throws JSONException {
+        return data.background(selected, recipeTheme(theme), theme.equals("custom") ? customBackground : null);
     }
 
     JSONObject colors() {

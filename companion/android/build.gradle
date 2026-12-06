@@ -67,6 +67,8 @@ def generateCompanion = tasks.register('generateCompanion', Exec) {
     inputs.dir file('../../shared/design')
     inputs.file file('../../shared/design/mihrab/tokens.json')
     inputs.files file('../../platforms/android-tv/src/androidTest/assets/ui-gaps.json'), file('../../platforms/android-tv/src/androidTest/assets/ui-choice-gaps.json'), file('../../platforms/webos/ui-gaps.json'), file('../../platforms/webos/ui-choice-gaps.json')
+    inputs.files fileTree('../../platforms/android-tv/src/main/res/drawable-nodpi') { include 'bg_*.png' }
+    outputs.dir layout.buildDirectory.dir('generated/companion/masks')
     outputs.dir layout.buildDirectory.dir('generated/shared-ui')
     outputs.file layout.buildDirectory.file('generated/companion/catalog.json')
     outputs.file layout.buildDirectory.file('generated/companion/phone.json')

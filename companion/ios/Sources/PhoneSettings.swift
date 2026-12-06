@@ -204,8 +204,9 @@ struct PhoneAppearanceEditor: View {
     }
 
     private func presetBackground(_ id: String) -> String {
-        let background = PhoneAppearance.catalog.themes[id]?.background ?? "miqat_signature"
-        return PhoneAppearance.catalog.backgrounds.contains(background) ? background : "plain"
+        let catalog = PhoneAppearance.catalog
+        return PhoneBackground.shared.resolve(selected: "theme", preset: catalog.themes[id]?.background,
+                                              defaultScene: catalog.backgroundArt.defaultScene)
     }
 
     private func appearance(_ selection: AppearanceDraft) -> PhonePreferences {
@@ -221,6 +222,7 @@ struct PhoneAppearanceEditor: View {
         let ground = PhoneAppearance.color("lapis-900", preferences: preferences)
         let current = selection
         let preview = appearance(current)
+        let previewGround = PhoneAppearance.color("lapis-900", preferences: preview)
         let ink = PhoneAppearance.color("plaster-100", preferences: preview)
         Form {
             NavigationLink {
@@ -240,11 +242,11 @@ struct PhoneAppearanceEditor: View {
                 ForEach(SharedPhoneAppearanceRow.allCases, id: \.self) { row in
                     switch row {
                     case .appearancePresets:
-                        presetRail(current: current, ground: ground)
+                        presetRail(current: current)
                     case .appearanceAdvanced:
                         PhoneUi.bindAppearanceAdvanced().disclosure(preferences, expanded: $advanced) {
                             ForEach(SharedPhoneCustomizeRow.allCases, id: \.self) { item in
-                                customizeRail(item, current: current, ground: ground)
+                                customizeRail(item, current: current, ground: previewGround)
                             }
                         }
                     case .appearanceApply:
@@ -296,7 +298,7 @@ struct PhoneAppearanceEditor: View {
         .onDisappear { importTask?.cancel() }
     }
 
-    private func presetRail(current: AppearanceDraft, ground: Color) -> some View {
+    private func presetRail(current: AppearanceDraft) -> some View {
         rail(PhoneUi.bindAppearancePresets(), itemKind: "preset",
              selected: current.matchesPreset(presetBackground: presetBackground(current.preset)) ? current.preset : nil,
              anchor: current.preset,
@@ -305,8 +307,8 @@ struct PhoneAppearanceEditor: View {
                  importTask?.cancel()
                  draft = current.pickPreset(id: id, background: presetBackground(id))
              }) { id in
-            PhoneBackdrop(ground: PhoneAppearance.color(PhoneAppearance.catalog.themes[id]?.colors["lapis-900"]) ?? ground,
-                          scene: presetBackground(id), shade: 0, portrait: false, maxPixelSize: 240)
+            let preset = current.pickPreset(id: id, background: presetBackground(id))
+            PhoneBackdrop(preferences: appearance(preset), scene: preset.background, shade: 0, portrait: false, maxPixelSize: 240)
         }
     }
 
@@ -350,7 +352,7 @@ struct PhoneAppearanceEditor: View {
                      importTask?.cancel()
                      draft = current.pickBackground(id: id)
                  }) { id in
-                PhoneBackdrop(ground: ground, scene: id, shade: 0, portrait: false, maxPixelSize: 240)
+                PhoneBackdrop(preferences: appearance(current), scene: id, shade: 0, portrait: false, maxPixelSize: 240)
             }
         }
     }

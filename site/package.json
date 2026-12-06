@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Miqat phone, TV companion and TV product website, interactive TV preview and shared token generator",
   "scripts": {
-    "test": "npm run gen && node ../tools/catalogs.test.mjs && node ../tools/validate-shared.test.mjs && node scripts/test.mjs",
+    "test": "npm run gen && node scripts/patterns.mjs --check && node ../tools/catalogs.test.mjs && node ../tools/validate-shared.test.mjs && node scripts/test.mjs",
     "test:browser": "node scripts/test-pairing-browser.cjs",
     "gen": "node ../tools/catalogs.mjs && node ../shared/core/build-js.cjs && node scripts/tokens.mjs && node scripts/extract.mjs",
     "dev": "npm run gen && astro dev",

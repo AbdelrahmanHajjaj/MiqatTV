@@ -106,12 +106,6 @@ must account for every other ID; this report alone does not prove implementation
 | `appearance.focus-lighting` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
 | `appearance.reset` | unimplemented | Phone settings have no appearance-only reset action. |
 
-### Choice values
-
-| Control | Missing values | State | Reason |
-| --- | --- | --- | --- |
-| `appearance.background` | `theme`, `lattice`, `panorama`, `daylight`, `mountains`, `dunes`, `halo`, `night_sky`, `arches`, `eight_point_stars`, `mashrabiya`, `arabesque`, `star_tiles`, `rosettes`, `octagon_lattice`, `corner_medallions` | unimplemented | Phone backgrounds support solid fill and bundled artwork. TV procedural and pattern backgrounds have no phone renderer. |
-
 ## Android phone
 
 | Control | State | Reason |

@@ -546,6 +546,7 @@ final class PhoneUiCheck {
             String id=control.optString("id");
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing appearance control "+id);
         }
+        backgroundChoices(a);
         String savedPreset = a.phoneUi.settings.value("appearance.preset");
         String draftPreset = savedPreset.equals("aurora") ? "mihrab" : "aurora";
         a.body.findViewWithTag("phone.appearance.preset.option."+draftPreset).performClick();
@@ -634,10 +635,19 @@ final class PhoneUiCheck {
                 && a.accent == android.graphics.Color.parseColor("#8EDBD2"), "Apply did not set the app palette");
         a.body.findViewWithTag("phone.appearance.preset.option.aurora").performClick();
         a.body.findViewWithTag("phone.appearance.apply").performClick();
+        int auroraPattern = backgroundPixels(a.body.findViewWithTag("phone.appearance.background.option.eight_point_stars"));
         a.body.findViewWithTag("phone.appearance.theme.option.custom").performClick();
         check(a.phoneUi.choiceDialog == null || !a.phoneUi.choiceDialog.isShowing(), "Saved palette could not be reselected");
         a.body.findViewWithTag("phone.appearance.apply").performClick();
         check(a.accent == android.graphics.Color.parseColor("#8EDBD2"), "Switching preset lost the Custom palette");
+        LinearLayout pattern = a.body.findViewWithTag("phone.appearance.background.option.eight_point_stars");
+        check(backgroundPixels(pattern) != auroraPattern, "Pattern still renders the built-in palette after Custom is selected");
+        pattern.performClick();
+        check(a.phoneUi.settings.value("appearance.background").equals("aurora_sky"), "Pattern draft changed the saved Aurora artwork");
+        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        check(a.phoneUi.settings.customTheme() && a.phoneUi.settings.value("appearance.preset").equals("aurora")
+                && a.phoneUi.settings.value("appearance.background").equals("eight_point_stars"),
+                "Applying a pattern lost the Custom palette or its preset");
         checkCustomPrayerContrast(a);
     }
 
@@ -702,6 +712,43 @@ final class PhoneUiCheck {
                 && ThemeContrast.INSTANCE.ratio(background, name.getCurrentTextColor()) >= 4.5
                 && ThemeContrast.INSTANCE.ratio(background, time.getCurrentTextColor()) >= 4.5,
                 "The selected prayer name and time need a readable opaque background");
+    }
+
+    private static int backgroundPixels(LinearLayout tile) {
+        android.graphics.drawable.Drawable swatch = tile.getChildAt(0).getBackground();
+        android.graphics.Rect previous = new android.graphics.Rect(swatch.getBounds());
+        Bitmap bitmap = Bitmap.createBitmap(240, 135, Bitmap.Config.ARGB_8888);
+        swatch.setBounds(0, 0, 240, 135);
+        swatch.draw(new android.graphics.Canvas(bitmap));
+        swatch.setBounds(previous);
+        int[] pixels = new int[240 * 135];
+        bitmap.getPixels(pixels, 0, 240, 0, 0, 240, 135);
+        bitmap.recycle();
+        return Arrays.hashCode(pixels);
+    }
+
+    private static void backgroundChoices(MainActivity a) {
+        JSONObject art = a.phoneUi.data.source.optJSONObject("backgroundArt");
+        JSONObject labels = art.optJSONObject("labels");
+        String original = a.phoneUi.settings.value("appearance.background");
+        Set<Integer> images = new HashSet<>();
+        for (Iterator<String> ids = labels.keys(); ids.hasNext();) {
+            String id = ids.next();
+            LinearLayout tile = a.body.findViewWithTag("phone.appearance.background.option." + id);
+            check(tile != null, "Missing background tile " + id);
+            if (!id.equals("plain"))
+                check(tile.getContentDescription().equals(labels.optJSONObject(id).optString(a.ar ? "ar" : "en")),
+                        "Missing localized background " + id);
+            if (art.optJSONObject("recipes").optJSONObject("mihrab").has(id) && !id.equals("daylight")) {
+                check(images.add(backgroundPixels(tile)), "Duplicate rendered background " + id);
+            }
+        }
+        a.body.findViewWithTag("phone.appearance.background.option.daylight").performClick();
+        check(a.phoneUi.settings.value("appearance.background").equals(original), "Preview saved before Apply");
+        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        check(a.phoneUi.settings.value("appearance.background").equals("daylight"), "Daylight did not persist");
+        a.body.findViewWithTag("phone.appearance.background.option." + original).performClick();
+        a.body.findViewWithTag("phone.appearance.apply").performClick();
     }
 
     private static void dayOverrides(MainActivity a) {

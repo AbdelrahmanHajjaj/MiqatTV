@@ -116,6 +116,13 @@ final class PhoneData {
                 .optString(prayer);
     }
 
+    String background(String selected, String recipe, String customBackground) throws JSONException {
+        JSONObject preset = catalog.data.getJSONObject("themes").getJSONObject(recipe);
+        return tv.miqat.core.PhoneBackground.INSTANCE.resolve(selected,
+                customBackground != null ? customBackground : preset.optString("background", null),
+                source.getJSONObject("backgroundArt").getString("defaultScene"));
+    }
+
     JSONObject colors(String theme) throws JSONException {
         return catalog.data.getJSONObject("themes").getJSONObject(theme).getJSONObject("colors");
     }

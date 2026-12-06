@@ -51,8 +51,10 @@ struct WidgetSnapshot: Codable {
     var scenes: [Scene]?
     var phoneScene: String?
     var phoneTheme: String?
+    var phoneRecipe: String?
     var plainContrast: Contrast?
     var sceneContrast: Contrast?
+    var phoneArtwork: Data?
     var locationConfirmed: Bool?
     var locationMessage: String?
     var unavailableMessage: String?
@@ -109,10 +111,41 @@ struct WidgetSnapshot: Codable {
         return colors.merging(palette.colors) { _, selected in selected }
     }
 
-    func sceneID(for choice: String?) -> String? {
-        let id = choice == "app" ? phoneScene : choice
-        guard let id, id != "plain", scenes?.contains(where: { $0.id == id }) == true else { return nil }
-        return id
+    enum Artwork: Equatable {
+        case daylight(theme: String, minute: Int)
+        case saved(Data)
+        case scene(String)
+    }
+
+    func artwork(for choice: String?, at date: Date, opacityPercent: Int = 100, calendar: Calendar = .current) -> Artwork? {
+        guard opacityPercent > 0 else { return nil }
+        if let theme = daylightTheme(for: choice) {
+            return .daylight(theme: theme, minute: PhoneClock.localMinute(at: date, calendar: calendar))
+        }
+        guard let id = choice == "app" ? phoneScene : choice, id != "plain" else { return nil }
+        if choice == "app", let phoneArtwork { return .saved(phoneArtwork) }
+        return scenes?.contains(where: { $0.id == id }) == true ? .scene(id) : nil
+    }
+
+    private func daylightTheme(for choice: String?) -> String? {
+        guard choice == "app", phoneScene == "daylight" else { return nil }
+        return phoneRecipe ?? (phoneTheme == "custom" ? "mihrab" : phoneTheme)
+    }
+
+    func updateDates(from now: Date, until horizon: Date, circle: Bool, scene: String?) -> Set<Date> {
+        var updates = Set([now])
+        for day in days {
+            for time in [day.start] + (day.times ?? []) where time > now && time <= horizon { updates.insert(time) }
+        }
+        let daylight = daylightTheme(for: scene) != nil
+        if daylight || (circle && locationConfirmed == true) {
+            var time = now.addingTimeInterval(1800)
+            while time <= horizon {
+                if daylight || nextPrayer(at: time) != nil { updates.insert(time) }
+                time = time.addingTimeInterval(1800)
+            }
+        }
+        return updates
     }
 
     func contrast(for palette: String?, artwork: Bool) -> Contrast? {

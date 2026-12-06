@@ -39,20 +39,55 @@ precondition(custom.contrast(for: "sand", artwork: false) == nil)
 precondition(WidgetSnapshot.opacity(percent: -1) == 0)
 precondition(WidgetSnapshot.opacity(percent: 41) == 0.41)
 precondition(WidgetSnapshot.opacity(percent: 200) == 1)
-precondition(restored.sceneID(for: "app") == nil)
+let first = ISO8601DateFormatter().date(from: "2026-03-07T00:00:00Z")!
+precondition(restored.artwork(for: "app", at: first) == nil)
 snapshot.scenes = [.init(id: "tea_hills", name: "Tea hills"), .init(id: "miqat_quiet", name: "Miqat Quiet")]
 snapshot.phoneScene = "tea_hills"
 let withScenes = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
-precondition(withScenes.sceneID(for: nil) == nil)
-precondition(withScenes.sceneID(for: "plain") == nil)
-precondition(withScenes.sceneID(for: "app") == "tea_hills")
-precondition(withScenes.sceneID(for: "miqat_quiet") == "miqat_quiet")
-precondition(withScenes.sceneID(for: "retired_scene") == nil)
+precondition(withScenes.artwork(for: nil, at: first) == nil)
+precondition(withScenes.artwork(for: "plain", at: first) == nil)
+precondition(withScenes.artwork(for: "app", at: first) == .scene("tea_hills"))
+precondition(withScenes.artwork(for: "miqat_quiet", at: first) == .scene("miqat_quiet"))
+precondition(withScenes.artwork(for: "retired_scene", at: first) == nil)
 snapshot.phoneScene = "plain"
-precondition(snapshot.sceneID(for: "app") == nil)
+precondition(snapshot.artwork(for: "app", at: first) == nil)
 print("Widget palette and scene selection, old snapshot compatibility and opacity bounds passed.")
 
-let first = ISO8601DateFormatter().date(from: "2026-03-07T00:00:00Z")!
+let later = first.addingTimeInterval(6 * 3600)
+snapshot.phoneTheme = nil
+snapshot.phoneScene = "daylight"
+snapshot.phoneArtwork = Data([1, 2, 3])
+precondition(snapshot.artwork(for: "app", at: first) == .saved(Data([1, 2, 3])))
+snapshot.phoneTheme = "sand"
+snapshot.phoneArtwork = nil
+var local = Calendar(identifier: .gregorian)
+local.timeZone = TimeZone(secondsFromGMT: 5 * 3600 + 1800)!
+let daylight = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
+precondition(daylight.artwork(for: "app", at: first, calendar: local) == .daylight(theme: "sand", minute: 330))
+precondition(daylight.artwork(for: "app", at: later, calendar: local) == .daylight(theme: "sand", minute: 690))
+precondition(daylight.updateDates(from: first, until: later, circle: false, scene: "app")
+    == Set((0...12).map { first.addingTimeInterval(Double($0) * 1800) }))
+for date in [first, later] {
+    precondition(daylight.artwork(for: "tea_hills", at: date) == .scene("tea_hills"))
+    precondition(daylight.artwork(for: "plain", at: date) == nil)
+}
+precondition(daylight.updateDates(from: first, until: later, circle: true, scene: "tea_hills") == [first])
+snapshot.phoneTheme = "custom"
+precondition(snapshot.artwork(for: "app", at: first, calendar: local) == .daylight(theme: "mihrab", minute: 330))
+snapshot.phoneRecipe = "aurora"
+let customDaylight = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
+precondition(customDaylight.artwork(for: "app", at: later, calendar: local) == .daylight(theme: "aurora", minute: 690))
+let hiddenDaylight = customDaylight.artwork(for: "app", at: later, opacityPercent: 0, calendar: local)
+precondition(hiddenDaylight == nil)
+precondition(customDaylight.contrast(for: "app", artwork: hiddenDaylight != nil)?.minimumOpacity == 185)
+precondition(customDaylight.contrast(for: "app", artwork: true)?.minimumOpacity == 241)
+snapshot.phoneScene = "halo"
+snapshot.phoneArtwork = Data([3, 2, 1])
+for date in [first, later] {
+    precondition(snapshot.artwork(for: "app", at: date) == .saved(Data([3, 2, 1])))
+}
+print("One unconfirmed snapshot follows device-local Daylight across timeline entries and preserves static artwork.")
+
 let tomorrow = first.addingTimeInterval(86400)
 let unavailable = tomorrow.addingTimeInterval(86400)
 let hours: [TimeInterval] = [5, 6, 12, 15, 18, 20]

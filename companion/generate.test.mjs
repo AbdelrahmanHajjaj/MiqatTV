@@ -33,6 +33,30 @@ test('both phone render contracts offer Custom only in the staged theme carousel
     assert.equal(themeGlassOpacity, surface.glass.opacity.$value);
   }
 });
+test('phone carousels name and render every background with offline assets in each theme', () => {
+  const phone = generatePhone();
+  const art = phone.backgroundArt;
+  assert.deepEqual(generatePhone('ios').backgroundArt, art);
+  assert.equal(phone.backgrounds.length, 25);
+  for (const id of phone.backgrounds) {
+    assert.ok(art.labels[id].en && art.labels[id].ar);
+    if (id === 'theme' || id === 'plain' || art.scenes.includes(id)) continue;
+    for (const theme of Object.keys(art.recipes)) {
+      const layers = art.recipes[theme][id];
+      assert.ok(layers.length > 0, theme + '/' + id);
+      for (const layer of layers) {
+        assert.ok(Number.isFinite(layer.opacity) && layer.opacity >= 0 && layer.opacity <= 1);
+        const path = art.patterns.includes(layer.mask)
+          ? '../platforms/android-tv/src/main/res/drawable-nodpi/bg_' + layer.mask + '.png'
+          : '../shared/design/phone/masks/' + layer.mask + '.png';
+        assert.equal(readFileSync(new URL(path, import.meta.url)).toString('ascii', 1, 4), 'PNG');
+      }
+    }
+  }
+  assert.equal(art.daylight.length, 24 * 60);
+  assert.ok(art.daylight[0] < art.daylight[540] && art.daylight[540] < art.daylight[720]);
+  assert.equal(art.daylight[0], art.daylight[1439]);
+});
 test('native icons reuse canonical geometry, preserve filled dots and reject active SVG',()=>{
   const icons=JSON.parse(readFileSync(new URL('../shared/design/icons.json',import.meta.url)));
   for(const svg of Object.values(icons)){const vector=vectorIcon(svg);assert.match(vector,/viewportWidth="24"/);assert.match(vector,/android:pathData=/);}
@@ -298,7 +322,7 @@ test('iPhone renderer checks require reachable SwiftUI controls and complete gro
   }
   rejects(settings.replace(about, '') + '\nstruct UnusedAbout: View { var body: some View {\n' +
     about + '\n} }', /Missing iPhone SwiftUI renderers: .*device\.about/);
-  rejects(settings.replace('presetRail(current: current, ground: ground)', 'EmptyView()'),
+  rejects(settings.replace('presetRail(current: current)', 'EmptyView()'),
     /Missing iPhone SwiftUI renderers: .*appearance\.presets/);
   rejects(settings.replace('SharedPhoneAppearanceRow.allCases, id:', 'SharedPhoneAppearanceRow.allCases.dropLast(), id:'),
     /Missing iPhone SwiftUI renderers: .*appearance\.apply/);
@@ -306,15 +330,15 @@ test('iPhone renderer checks require reachable SwiftUI controls and complete gro
     /Missing iPhone SwiftUI renderers: .*appearance\.background/);
   rejects(settings.replace('ForEach(PhoneUi.offsets.indices, id:', 'ForEach(PhoneUi.offsets.indices.prefix(5), id:'),
     /Missing iPhone SwiftUI renderers: .*offsets\.isha/);
-  rejects(settings.replace('presetRail(current: current, ground: ground)',
-    'if row != .appearancePresets { presetRail(current: current, ground: ground) }'),
+  rejects(settings.replace('presetRail(current: current)',
+    'if row != .appearancePresets { presetRail(current: current) }'),
     /Missing iPhone SwiftUI renderers: .*appearance\.presets/);
   const offsetRow = settings.match(/PhoneUi\.offsets\[index\]\.control\.minute\([^\n]*\r?\n[^\n]*/)[0];
   rejects(settings.replace(offsetRow, 'if prayer != 5 {\n' + offsetRow + '\n}'),
     /Missing iPhone SwiftUI renderers: .*offsets\.isha/);
   rejects(settings.replace(offsetRow, 'switch prayer {\ncase 5: EmptyView()\ndefault:\n' + offsetRow + '\n}'),
     /Missing iPhone SwiftUI renderers: .*offsets\.isha/);
-  const presets = 'presetRail(current: current, ground: ground)';
+  const presets = 'presetRail(current: current)';
   rejects(settings.replace(presets, 'switch row {\ncase .appearancePresets: EmptyView()\ndefault: ' + presets + '\n}'),
     /Missing iPhone SwiftUI renderers: .*appearance\.presets/);
   rejects(settings.replace('case .appearancePresets:\n                        ' + presets,

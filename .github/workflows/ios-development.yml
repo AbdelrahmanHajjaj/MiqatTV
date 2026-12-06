@@ -99,7 +99,7 @@ jobs:
       - name: Check widget appearance snapshots
         if: matrix.sdk == 'iphonesimulator'
         run: |
-          swiftc companion/ios/Sources/WidgetSnapshot.swift companion/ios/checks/widget-appearance/main.swift \
+          swiftc companion/ios/Sources/PhoneClock.swift companion/ios/Sources/WidgetSnapshot.swift companion/ios/checks/widget-appearance/main.swift \
             -o "$RUNNER_TEMP/widget-appearance-check"
           "$RUNNER_TEMP/widget-appearance-check"
       - name: Check Adhan notification payloads
@@ -178,6 +178,15 @@ jobs:
           test -f "$app/Notices/OpenSSL.txt"
           test -f "$app/Notices/BoringSSL.txt"
           test -f "$app/Adhan/chebae_fajr.mp3"
+          jq -se '.[0] as $app | .[1] as $widget |
+            ($app.daylight | length) == 1440 and $widget.daylight == $app.daylight and
+            ($app.recipes | length) > 0 and $widget.recipes == ($app.recipes | map_values({daylight}))' \
+            "$app/phone-background-recipes.json" "$widget/phone-background-recipes.json"
+          jq -r '[.recipes[].daylight[].mask] | unique[]' "$widget/phone-background-recipes.json" |
+            while IFS= read -r mask; do
+              cmp "shared/design/phone/masks/$mask.png" "$widget/masks/$mask.png"
+              cmp "$app/masks/$mask.png" "$widget/masks/$mask.png"
+            done
           for scene in shared/design/assets/backgrounds/*.jpg; do
             cmp "$scene" "$widget/backgrounds/${scene##*/}"
           done

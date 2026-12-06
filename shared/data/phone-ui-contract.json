@@ -2,9 +2,7 @@
   "version": 14,
   "defaultCity": "cairo",
   "defaultFajrVoice": "chebae_fajr",
-  "choiceGaps": [
-    {"id":"appearance.background","values":["theme","lattice","panorama","daylight","mountains","dunes","halo","night_sky","arches","eight_point_stars","mashrabiya","arabesque","star_tiles","rosettes","octagon_lattice","corner_medallions"],"state":"unimplemented","reason":"Phone backgrounds support solid fill and bundled artwork. TV procedural and pattern backgrounds have no phone renderer."}
-  ],
+  "choiceGaps": [],
   "iosGaps": [
     {"id":"about.check-updates","state":"os-unsupported","reason":"The iPhone app is updated through its Apple distribution channel."},
     {"id":"reminders.pause-media","state":"os-unsupported","reason":"iOS audio sessions can interrupt other audio, while playback commands belong to the app playing the media."}
