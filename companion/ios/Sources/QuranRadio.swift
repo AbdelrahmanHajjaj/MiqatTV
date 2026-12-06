@@ -86,10 +86,10 @@ final class QuranRadio: ObservableObject {
         let wasPlaying = wantsPlay
         self.preferences = preferences
         adhanResume.interrupt(engaged: wasPlaying, adhan: adhan, enabled: preferences.radioResume)
+        PhoneRemotePlayback.shared.end(.radio)
         guard wasPlaying else { return }
         closeStream()
         status = "phone_radio_adhan"
-        PhoneRemotePlayback.shared.end(.radio)
     }
 
     func adhanEnded(_ preferences: PhonePreferences) {

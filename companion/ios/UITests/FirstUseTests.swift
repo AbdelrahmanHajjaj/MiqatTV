@@ -592,6 +592,20 @@ final class FirstUseTests: XCTestCase {
         let resume = app.switches["radio.resume"]
         let play = app.buttons["radio.play"]
         let status = app.staticTexts["radio.status"]
+
+        tap(play)
+        waitForRadioStatus(status, "On air", owner: "radio")
+        tap(app.buttons["radio.pause"])
+        waitForRadioStatus(status, "Paused", owner: "radio")
+        openPhoneTestsFromRadio(app)
+        let localPreview = app.buttons["tests.adhan-full"]
+        reveal(localPreview, in: app)
+        tap(localPreview)
+        XCTAssertTrue(app.staticTexts["phone.test.playing"].waitForExistence(timeout: 8))
+        tap(app.tabBars.buttons["Prayer"])
+        tap(app.buttons["phone.radio.open"])
+        waitForRadioStatus(status, "Paused", owner: "none")
+
         for enabled in [false, true] {
             if enabled { setSwitch(resume, enabled: true, arabic: false) }
             tap(play)
@@ -616,6 +630,18 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     private func startTestAdhanWithRadioOpen(_ app: XCUIApplication) {
+        openPhoneTestsFromRadio(app)
+        let background = app.buttons["tests.background"]
+        reveal(background, in: app)
+        tap(background)
+        let countdown = app.staticTexts["phone.test.countdown"]
+        XCTAssertTrue(countdown.waitForExistence(timeout: 5), "Test Adhan did not start a countdown")
+        tap(app.tabBars.buttons["Prayer"])
+        tap(app.buttons["phone.radio.open"])
+    }
+
+    @MainActor
+    private func openPhoneTestsFromRadio(_ app: XCUIApplication) {
         tap(app.navigationBars.buttons["Done"])
         tap(app.tabBars.buttons["Settings"])
         let alerts = app.buttons["Prayer alerts"]
@@ -625,13 +651,6 @@ final class FirstUseTests: XCTestCase {
             reveal(entry, in: app)
             tap(entry)
         }
-        let background = app.buttons["tests.background"]
-        reveal(background, in: app)
-        tap(background)
-        let countdown = app.staticTexts["phone.test.countdown"]
-        XCTAssertTrue(countdown.waitForExistence(timeout: 5), "Test Adhan did not start a countdown")
-        tap(app.tabBars.buttons["Prayer"])
-        tap(app.buttons["phone.radio.open"])
     }
 
     @MainActor
