@@ -122,6 +122,10 @@ struct PhonePreferences: Codable, Equatable {
     var displaySize = 100
     var reduceMotion = false
     var showArtwork = true
+    private var savedHomeCountdown: String?
+    private var savedHomePosition: String?
+    private var savedHomePrayers: String?
+    private var savedMihrabOpacity: Int?
     private var savedLighting: Int?
     private var savedAppearanceCycle: Int?
     var setupStarted = false
@@ -158,6 +162,31 @@ struct PhonePreferences: Codable, Equatable {
         get { savedRadioResume ?? PhoneRadioResume.companion.defaultEnabled }
         set { savedRadioResume = newValue }
     }
+    var homeCountdown: String {
+        get { savedHomeCountdown ?? PhoneData.defaults[SharedPhoneUiDefinition.appearanceCountdown.storageId] ?? "mihrab" }
+        set { savedHomeCountdown = newValue }
+    }
+    var homePosition: String {
+        get { savedHomePosition ?? PhoneData.defaults[SharedPhoneUiDefinition.appearancePosition.storageId] ?? "auto" }
+        set { savedHomePosition = newValue }
+    }
+    var homePrayers: String {
+        get { savedHomePrayers ?? PhoneData.defaults[SharedPhoneUiDefinition.appearancePrayers.storageId] ?? "all" }
+        set { savedHomePrayers = newValue }
+    }
+    var mihrabOpacity: Int {
+        get { savedMihrabOpacity ?? Int(PhoneData.defaults[SharedPhoneUiDefinition.appearanceMihrabOpacity.storageId] ?? "") ?? 85 }
+        set { savedMihrabOpacity = newValue }
+    }
+    var homeLayout: PhoneHomeLayout { PhoneHomeLayout(countdown: homeCountdown, position: homePosition, prayers: homePrayers) }
+
+    mutating func resetHomeLayout() {
+        savedHomeCountdown = nil
+        savedHomePosition = nil
+        savedHomePrayers = nil
+        savedMihrabOpacity = nil
+    }
+
     static var defaultLighting: Int {
         Int(PhoneData.defaults[SharedPhoneUiDefinition.appearanceLighting.storageId] ?? "") ?? 35
     }
@@ -196,6 +225,10 @@ struct PhonePreferences: Codable, Equatable {
     var valid: Bool {
         coordinates.valid && offsets.count == 6 && offsets.allSatisfy { (-30...30).contains($0) }
             && (-2...2).contains(hijriOffset) && ["middle", "seventh", "angle"].contains(highLatitude)
+            && PhoneUi.bindAppearanceCountdown().choices.contains(homeCountdown)
+            && PhoneUi.bindAppearancePosition().choices.contains(homePosition)
+            && PhoneUi.bindAppearancePrayers().choices.contains(homePrayers)
+            && Int(UiContract.shared.mihrabOpacity(value: Double(mihrabOpacity))) == mihrabOpacity
             && Int(AppearanceLighting.shared.resolve(saved: Int32(clamping: lighting), preset: -1)) == lighting
             && lighting >= 0 && PhoneUi.bindAppearanceCycle().choices.contains(String(appearanceCycle))
             && prayerAlerts.count == 6 && prayerAlerts.allSatisfy(\.valid)

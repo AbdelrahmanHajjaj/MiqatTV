@@ -45,6 +45,8 @@ class JavaChecks(unittest.TestCase):
              "offsets.isha|call.isha.offset|offsets", 'for (int i = 0; i < PhoneStore.PRAYERS.length; i++) {', '{',
              'for (int i = 0; i < PhoneStore.PRAYERS.length - 1; i++) {'),
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneAppearance.java",
+             "appearance.prayers|appearance.prayers|", ', "appearance.prayers"', '"appearance.prayers"', ''),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneAppearance.java",
              "appearance.cycle|appearance.cycle|", 'a.phoneUi.control(a.phoneUi.data.controls.get("appearance.cycle"))', ';', ''),
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
              "prayer.adhan-fajr|prayer.adhan-fajr|adhan-prayers", '() -> open("adhan-prayers")', 'adhan-prayers")',

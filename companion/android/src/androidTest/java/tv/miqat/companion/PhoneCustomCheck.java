@@ -210,6 +210,28 @@ final class PhoneCustomCheck {
             PhoneUiCheck.check(savedClose.values.entrySet().containsAll(versionFifteen.entrySet())
                     && savedClose.number("reminders.close") == 5,
                     "Saving the close timer changed settings migrated from version 15");
+            Map<String, String> versionSixteen = new LinkedHashMap<>(savedClose.values);
+            versionSixteen.keySet().retainAll(savedClose.data.idsAt(17));
+            versionSixteen.keySet().removeAll(Set.of("appearance.countdown", "appearance.position",
+                    "appearance.prayers", "appearance.mihrab-opacity"));
+            PhoneUiCheck.check(PhoneStore.preferences(c).edit().putString("settings", new JSONObject()
+                    .put("version", 16).put("values", new JSONObject(versionSixteen)).toString()).commit(),
+                    "Could not save the close timer schema fixture");
+            PhoneStore layoutUpgrade = PhoneStore.read(c);
+            PhoneUiCheck.check(layoutUpgrade.values.entrySet().containsAll(versionSixteen.entrySet())
+                    && layoutUpgrade.value("appearance.countdown").equals("mihrab")
+                    && layoutUpgrade.value("appearance.position").equals("auto")
+                    && layoutUpgrade.value("appearance.prayers").equals("all")
+                    && layoutUpgrade.number("appearance.mihrab-opacity") == 85,
+                    "The Home layout upgrade lost saved settings or failed to add layout defaults");
+            Map<String, String> layoutEdits = Map.of("appearance.countdown", "compact", "appearance.position", "bottom",
+                    "appearance.prayers", "both", "appearance.mihrab-opacity", "70");
+            layoutUpgrade.changed(layoutEdits).save(c);
+            PhoneStore savedLayout = PhoneStore.read(c);
+            PhoneUiCheck.check(savedLayout.values.entrySet().containsAll(versionSixteen.entrySet())
+                    && savedLayout.values.entrySet().containsAll(layoutEdits.entrySet())
+                    && new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == 17,
+                    "Saving Home layout changed settings migrated from version 16 or failed to persist the new schema");
             Map<String, String> versionThree = new LinkedHashMap<>(migrated.values);
             versionThree.keySet().retainAll(migrated.data.idsAt(3));
             versionThree.put("reminders.duration", "60");
