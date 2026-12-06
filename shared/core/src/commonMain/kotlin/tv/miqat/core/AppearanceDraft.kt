@@ -26,6 +26,13 @@ object AppearanceCarousel {
 
 @JsExport
 object PhoneBackground {
+    private val presets = UiContract.choices("appearance.presets").toSet()
+
+    fun recipeTheme(theme: String, preset: String?): String {
+        val candidate = if (theme == "custom") preset else theme
+        return if (candidate != null && candidate in presets) candidate else "mihrab"
+    }
+
     fun resolve(selected: String, preset: String?, defaultScene: String): String {
         val scene = if (selected == "theme") preset ?: defaultScene else selected
         return if (scene == "solid") "plain" else scene

@@ -103,24 +103,8 @@ final class PhoneUi {
             displayedAppearance = a.page.equals("prayers")
                     ? home.displayedAppearance(settings, System.currentTimeMillis()) : settings;
             a.setVolumeControlStream(PhonePlayback.attributes(settings).getVolumeControlStream());
-            JSONObject c =
-                    a.catalog
-                            .data
-                            .getJSONObject("themes")
-                            .getJSONObject(
-                                    a.page.equals("onboarding")
-                                                    && (a.onboarding == null
-                                                            || !a.onboarding.style())
-                                            ? "mihrab"
-                                            : displayedAppearance.value("appearance.theme"))
-                            .getJSONObject("colors");
-            a.ground = Color.parseColor(c.getString("lapis-900"));
-            a.surface = Color.parseColor(c.getString("lapis-800"));
-            a.accent = Color.parseColor(c.getString("gold-400"));
-            a.ink = Color.parseColor(c.getString("plaster-100"));
-            a.muted = Color.parseColor(c.getString("mist-400"));
-            a.getWindow().setStatusBarColor(a.ground);
-            a.getWindow().setNavigationBarColor(a.ground);
+            a.setPalette(a.page.equals("onboarding") && (a.onboarding == null || !a.onboarding.style())
+                    ? settings.colors("mihrab") : displayedAppearance.colors());
         } catch (Exception invalid) {
             Log.w(TAG, "Settings unavailable", invalid);
             settings = null;
@@ -584,6 +568,7 @@ final class PhoneUi {
         }
         if (id.endsWith(".volume") || id.equals("display.size")) return digits(value) + "%";
         if (value.equals("custom")) {
+            if (id.equals("appearance.theme")) return a.catalog.value("android", id, value, a.ar);
             if (id.endsWith(".voice")) {
                 try { return PhoneAudio.name(a, settings, id); }
                 catch (Exception unavailable) { Log.w(TAG, "Custom label unavailable", unavailable); return a.t("phone_custom"); }

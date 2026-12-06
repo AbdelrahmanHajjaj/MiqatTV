@@ -48,7 +48,7 @@ object TvSync {
             for (id in fields[category].orEmpty()) {
                 if (id in uploads) continue
                 val value = supportedPhoneValue(id)
-                if (value == null) {
+                if (value == null || (id == "appearance.theme" && value == "custom")) {
                     unavailable += category
                 } else if (current[id] != value || id in customSlots) {
                     changes[id] = value

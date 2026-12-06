@@ -98,17 +98,29 @@ final class PrayerSchedule {
             guard let theme = appearance.themes[id] else { return nil }
             return .init(id: id, name: names.indices.contains(index) ? names[index] : id, colors: theme.colors)
         }
-        let colors = appearance.themes[preferences.theme]?.colors ?? appearance.themes["mihrab"]?.colors ?? [:]
+        let colors = PhoneAppearance.colors(preferences)
+        func widgetContrast(_ minimumShade: Int32) -> WidgetSnapshot.Contrast? {
+            guard preferences.theme == "custom" else { return nil }
+            func value(_ role: String) -> Int32? { colors[role].flatMap { Int32($0.dropFirst(), radix: 16) } }
+            guard let ground = value("lapis-900"), let ink = value("plaster-100"), let muted = value("mist-400"),
+                  let accent = value("gold-400") else { return .opaque }
+            let contrast = ThemePalette.shared.widgetContrast(ground: ground, ink: ink, muted: muted, accent: accent,
+                minimumShade: minimumShade, highlight: 0xFFFFFF, highlightAlpha: 44)
+            return .init(shade: Int(contrast.shade), minimumOpacity: Int(contrast.minimumOpacity),
+                         minimumHighlightOpacity: Int(contrast.minimumHighlightOpacity))
+        }
         let scenes = appearance.backgroundArt.scenes.map { id in
             WidgetSnapshot.Scene(id: id, name: PhoneAppearance.backgroundName(id, preferences: preferences))
         }
-        let phoneScene = appearance.resolved(preferences.background, theme: preferences.theme)
+        let recipe = appearance.recipeTheme(preferences)
+        let phoneScene = appearance.resolved(preferences.background, preferences: preferences)
         let phoneArtwork = phoneScene == "daylight" ? nil : PhoneBackgroundImage.composite(phoneScene,
-            theme: preferences.theme, colors: colors, maxPixelSize: 480, minute: 0)?.pngData()
+            theme: recipe, colors: colors, maxPixelSize: 480, minute: 0)?.pngData()
         let snapshot = WidgetSnapshot(days: days, names: preferences.prayerNames(), arabic: preferences.arabic,
             eastern: preferences.digits == "eastern" || (preferences.digits == "auto" && preferences.arabic),
             clock: preferences.clock, timezone: preferences.zone.identifier, colors: colors, palettes: palettes,
-            scenes: scenes, phoneScene: phoneScene, phoneTheme: preferences.theme, phoneArtwork: phoneArtwork,
+            scenes: scenes, phoneScene: phoneScene, phoneTheme: preferences.theme, phoneRecipe: recipe,
+            plainContrast: widgetContrast(255), sceneContrast: widgetContrast(153), phoneArtwork: phoneArtwork,
             locationConfirmed: preferences.locationConfirmed,
             locationMessage: preferences.text("phone_location_needed"), unavailableMessage: preferences.text("phone_unavailable"),
             refreshMessage: preferences.text("widget_refresh_times"))

@@ -71,8 +71,9 @@ APK is under 25,000,000 bytes.
 
 ## Custom themes
 
-Android TV imports a local JSON theme over ADB; the phone and LG have no theme
-import. Copy a preset from `shared/design/assets/themes/`, edit it and run:
+Miqat Phone edits or imports a custom palette under **Appearance & display → Customize**.
+The phone keeps its separate background choice. Android TV imports a local JSON
+theme over ADB. Copy a preset from `shared/design/assets/themes/`, edit it and run:
 
 ```powershell
 python -S -B tools/device.py --tv 192.168.1.50:5555 theme my-theme.json
@@ -103,6 +104,7 @@ be opaque `#RRGGBB`. `surface` defaults to `classic`, `background` must be a kno
 background ID and `lighting` is 0–100. Unknown fields, files over 16 KiB and text
 below 4.5:1 contrast on any surface colour (or, for glass, on the panel over white)
 are rejected before saving. Choose a built-in theme to leave the custom one.
+On phones, the four dark surface colours also need 4.5:1 contrast with white system controls.
 
 ## Prayer icons
 

@@ -125,8 +125,7 @@ final class TvSyncUi {
             for (String id : new String[] {"prayer.asr", "reminders.voice",
                     "reminders.volume", "appearance.theme",
                     "display.clock", "display.digits", "display.size"}) phoneValues.put(id, phone.value(id));
-            phoneValues.put("appearance.background", phone.data.background(
-                    phone.value("appearance.background"), phone.value("appearance.theme")));
+            phoneValues.put("appearance.background", phone.background());
             phoneValues.put("prayer.hijri", phone.value("prayer.hijri-offset"));
             phoneValues.put("appearance.reduce-motion", phone.value("display.reduce-motion"));
             phoneValues.put("reminders.adhan", Boolean.toString(phone.enabled));

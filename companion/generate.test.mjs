@@ -22,6 +22,17 @@ test('phone controls retain independent defaults, real canonical locations/voice
   assert.ok(phone.contract.perPrayer.some(c=>c.suffix==='after'));
   assert.ok(phone.backgrounds.includes(phone.contract.controls.find(c=>c.id==='appearance.background').default));
 });
+test('both phone render contracts offer Custom only in the staged theme carousel', () => {
+  const {surface} = JSON.parse(readFileSync(new URL('../shared/design/mihrab/tokens.json', import.meta.url)));
+  for (const platform of ['android', 'ios']) {
+    const {contract, themeGlassOpacity} = generatePhone(platform);
+    const control = id => contract.controls.find(item => item.id === id);
+    assert.equal(control('appearance.theme').save, 'apply');
+    assert.ok(control('appearance.theme').choices.includes('custom'));
+    assert.ok(!control('appearance.preset').choices.includes('custom'));
+    assert.equal(themeGlassOpacity, surface.glass.opacity.$value);
+  }
+});
 test('phone carousels name and render every background with offline assets in each theme', () => {
   const phone = generatePhone();
   const art = phone.backgroundArt;
@@ -191,7 +202,7 @@ test('new branding settings reach both profiles with canonical scenes and immedi
 
 test('phone alert metadata keeps independent enable, weekday overrides and relative audio bounds',()=>{
  const {contract,cities}=generatePhone();
- assert.equal(contract.version,17);
+ assert.equal(contract.version,18);
  const close=contract.controls.find(control=>control.id==='reminders.close');
  assert.equal(close.default,'0');
  assert.deepEqual(close.choices,['0','1','5','10']);
@@ -359,7 +370,7 @@ test('iPhone renderer checks require reachable SwiftUI controls and complete gro
   }
   rejects(settings.replace(about, '') + '\nstruct UnusedAbout: View { var body: some View {\n' +
     about + '\n} }', /Missing iPhone SwiftUI renderers: .*device\.about/);
-  rejects(settings.replace('presetRail(current: current, ground: ground)', 'EmptyView()'),
+  rejects(settings.replace('presetRail(current: current)', 'EmptyView()'),
     /Missing iPhone SwiftUI renderers: .*appearance\.presets/);
   rejects(settings.replace('SharedPhoneAppearanceRow.allCases, id:', 'SharedPhoneAppearanceRow.allCases.dropLast(), id:'),
     /Missing iPhone SwiftUI renderers: .*appearance\.apply/);
@@ -367,15 +378,15 @@ test('iPhone renderer checks require reachable SwiftUI controls and complete gro
     /Missing iPhone SwiftUI renderers: .*appearance\.background/);
   rejects(settings.replace('ForEach(PhoneUi.offsets.indices, id:', 'ForEach(PhoneUi.offsets.indices.prefix(5), id:'),
     /Missing iPhone SwiftUI renderers: .*offsets\.isha/);
-  rejects(settings.replace('presetRail(current: current, ground: ground)',
-    'if row != .appearancePresets { presetRail(current: current, ground: ground) }'),
+  rejects(settings.replace('presetRail(current: current)',
+    'if row != .appearancePresets { presetRail(current: current) }'),
     /Missing iPhone SwiftUI renderers: .*appearance\.presets/);
   const offsetRow = settings.match(/PhoneUi\.offsets\[index\]\.control\.minute\([^\n]*\r?\n[^\n]*/)[0];
   rejects(settings.replace(offsetRow, 'if prayer != 5 {\n' + offsetRow + '\n}'),
     /Missing iPhone SwiftUI renderers: .*offsets\.isha/);
   rejects(settings.replace(offsetRow, 'switch prayer {\ncase 5: EmptyView()\ndefault:\n' + offsetRow + '\n}'),
     /Missing iPhone SwiftUI renderers: .*offsets\.isha/);
-  const presets = 'presetRail(current: current, ground: ground)';
+  const presets = 'presetRail(current: current)';
   rejects(settings.replace(presets, 'switch row {\ncase .appearancePresets: EmptyView()\ndefault: ' + presets + '\n}'),
     /Missing iPhone SwiftUI renderers: .*appearance\.presets/);
   rejects(settings.replace('case .appearancePresets:\n                        ' + presets,

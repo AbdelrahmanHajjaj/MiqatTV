@@ -781,58 +781,31 @@ final class TvSettingsUi {
         if (palette == null) palette = new JSONObject();
         final JSONObject draft = palette;
         final JSONObject result = theme;
-        JSONArray keys = a.catalog.data.optJSONArray("themeKeys");
-        for (int i = 0; i < keys.length(); i++) {
-            String key = keys.optString(i);
-            EditText field = new EditText(a);
-            field.setImeOptions(
-                    field.getImeOptions()
-                            | android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
-            field.setId(View.generateViewId());
-            field.setSingleLine(true);
-            field.setTextDirection(View.TEXT_DIRECTION_LTR);
-            JSONObject selectedTheme =
-                    a.catalog
-                            .data
-                            .optJSONObject("themes")
-                            .optJSONObject(values().get("appearance.theme"));
-            String fallback =
-                    selectedTheme != null
-                            ? selectedTheme
-                                    .optJSONObject("colors")
-                                    .optString(
-                                            key,
-                                            a.catalog.data.optJSONObject("colors").optString(key))
-                            : a.catalog.data.optJSONObject("colors").optString(key);
-            field.setText(draft.optString(key, fallback));
-            try {
-                draft.put(key, field.getText().toString());
-            } catch (Exception e) {
-                throw new IllegalStateException(e);
-            }
-            TextView label = a.views.text(a.t(key), 14, a.muted);
-            label.setLabelFor(field.getId());
-            parent.addView(label);
-            parent.addView(field);
-            field.addTextChangedListener(
-                    MainActivity.watcher(value -> {
-                        try {
-                            draft.put(key, value);
-                            result.put("version", 1);
-                            result.put("colors", draft);
-                            pendingValue = result.toString();
-                        } catch (Exception e) {
-                            throw new IllegalStateException(e);
-                        }
-                    }));
-        }
+        List<String> keys = new ArrayList<>();
+        JSONArray roles = a.catalog.data.optJSONArray("themeKeys");
+        JSONObject selected = a.catalog.data.optJSONObject("themes").optJSONObject(values().get("appearance.theme"));
+        JSONObject base = a.catalog.data.optJSONObject("colors");
         try {
+            for (int i = 0; i < roles.length(); i++) {
+                String key = roles.optString(i);
+                keys.add(key);
+                if (!draft.has(key)) draft.put(key, selected == null ? base.optString(key) :
+                        selected.optJSONObject("colors").optString(key, base.optString(key)));
+            }
             result.put("version", 1);
             result.put("colors", draft);
             pendingValue = result.toString();
-        } catch (Exception error) {
+        } catch (org.json.JSONException error) {
             throw new IllegalStateException(error);
         }
+        ThemeColorFields.add(a, parent, keys, draft, (key, value) -> {
+            try {
+                draft.put(key, value);
+                pendingValue = result.toString();
+            } catch (org.json.JSONException error) {
+                throw new IllegalStateException(error);
+            }
+        });
     }
 
     void redirectEditor(LinearLayout parent) {

@@ -348,8 +348,7 @@ public final class PhonePlayback extends Service {
                         .setContentText(recordingName)
                         .setColor(
                                 android.graphics.Color.parseColor(
-                                        settings.data
-                                                .colors(settings.value("appearance.theme"))
+                                        settings.colors()
                                                 .getString("gold-400")))
                         .setContentIntent(open)
                         .setDeleteIntent(command(STOP, 42501))

@@ -1,5 +1,7 @@
 import MiqatKit
+import OSLog
 import SwiftUI
+import UniformTypeIdentifiers
 import UserNotifications
 
 struct PhoneSettings: View {
@@ -185,6 +187,16 @@ struct PhoneAppearanceEditor: View {
     var openHome: (() -> Void)?
     @State private var draft: AppearanceDraft?
     @State private var advanced = false
+    @State private var paletteDraft: PhoneCustomTheme?
+    @State private var paletteEditor: PaletteEditor?
+    @State private var importingPalette = false
+    @State private var importFailed = false
+    @State private var importTask: Task<Void, Never>?
+
+    private struct PaletteEditor: Identifiable {
+        let id = UUID()
+        let draft: TVThemeDraft
+    }
 
     private var selection: AppearanceDraft {
         draft ?? AppearanceDraft(preset: preferences.appearancePreset ?? "mihrab",
@@ -192,7 +204,9 @@ struct PhoneAppearanceEditor: View {
     }
 
     private func presetBackground(_ id: String) -> String {
-        PhoneAppearance.catalog.resolved("theme", theme: id)
+        let catalog = PhoneAppearance.catalog
+        return PhoneBackground.shared.resolve(selected: "theme", preset: catalog.themes[id]?.background,
+                                              defaultScene: catalog.backgroundArt.defaultScene)
     }
 
     private func appearance(_ selection: AppearanceDraft) -> PhonePreferences {
@@ -200,6 +214,7 @@ struct PhoneAppearanceEditor: View {
         result.appearancePreset = selection.preset
         result.theme = selection.theme
         result.background = selection.background
+        if let paletteDraft { result.customTheme = paletteDraft }
         return result
     }
 
@@ -219,9 +234,7 @@ struct PhoneAppearanceEditor: View {
                     .frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
                     .padding(.horizontal, 16)
                     .background {
-                        PhoneBackdrop(ground: previewGround,
-                                      scene: preview.background, theme: preview.theme, shade: 0.74, portrait: false)
-                            .overlay(PhoneAppearance.ambient(preview))
+                        PhoneBackdrop(preferences: preview, scene: preview.background, shade: 0.74, portrait: false, ambientLighting: true)
                     }
                     .clipShape(.rect(cornerRadius: 16))
             }
@@ -229,7 +242,7 @@ struct PhoneAppearanceEditor: View {
                 ForEach(SharedPhoneAppearanceRow.allCases, id: \.self) { row in
                     switch row {
                     case .appearancePresets:
-                        presetRail(current: current, ground: ground)
+                        presetRail(current: current)
                     case .appearanceAdvanced:
                         PhoneUi.bindAppearanceAdvanced().disclosure(preferences, expanded: $advanced) {
                             ForEach(SharedPhoneCustomizeRow.allCases, id: \.self) { item in
@@ -238,8 +251,12 @@ struct PhoneAppearanceEditor: View {
                         }
                     case .appearanceApply:
                         PhoneUi.bindAppearanceApply().button(preferences) {
+                            importTask?.cancel()
                             preferences = preview
-                            draft = nil
+                            if preferences == preview {
+                                draft = nil
+                                paletteDraft = nil
+                            }
                         }.disabled(draft == nil)
                     }
                 }
@@ -270,7 +287,12 @@ struct PhoneAppearanceEditor: View {
                 DisplaySettings(preferences: $preferences)
                 if let openHome {
                     PhoneUi.bindAppearanceHome().button(preferences) {
+                        importTask?.cancel()
+                        importTask = nil
+                        importingPalette = false
+                        importFailed = false
                         draft = nil
+                        paletteDraft = nil
                         advanced = false
                         openHome()
                     }
@@ -279,21 +301,41 @@ struct PhoneAppearanceEditor: View {
             if let finish { Button(preferences.text("setup_finish"), action: finish) }
         }
         .scrollContentBackground(.hidden)
-        .background { PhoneBackdrop(ground: ground, scene: preferences.background, theme: preferences.theme, shade: 0.76).ignoresSafeArea() }
+        .background {
+            PhoneBackdrop(preferences: preferences, scene: preferences.background, shade: 0.76, whiteChrome: true)
+                .ignoresSafeArea()
+        }
         .navigationTitle(preferences.text(finish == nil ? "phone_appearance" : "setup_appearance"))
         .toolbarBackground(ground, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
+        .sheet(item: $paletteEditor) { editor in
+            PhoneThemeEditor(preferences: preferences, draft: editor.draft) { stage($0) }
+        }
+        .fileImporter(isPresented: $importingPalette, allowedContentTypes: [.json]) { result in
+            switch result {
+            case .success(let url): importPalette(url)
+            case .failure(let error as CocoaError) where error.code == .userCancelled: return
+            case .failure(let error):
+                Logger(subsystem: "tv.miqat.ios", category: "Appearance")
+                    .error("Theme picker failed: \(error.localizedDescription, privacy: .private)")
+                importFailed = true
+            }
+        }
+        .onDisappear { importTask?.cancel() }
     }
 
-    private func presetRail(current: AppearanceDraft, ground: Color) -> some View {
+    private func presetRail(current: AppearanceDraft) -> some View {
         rail(PhoneUi.bindAppearancePresets(), itemKind: "preset",
              selected: current.matchesPreset(presetBackground: presetBackground(current.preset)) ? current.preset : nil,
              anchor: current.preset,
              name: { PhoneAppearance.themeName($0, preferences: preferences) },
-             change: { draft = current.pickPreset(id: $0, background: presetBackground($0)) }) { id in
-            PhoneBackdrop(ground: PhoneAppearance.color(PhoneAppearance.catalog.themes[id]?.colors["lapis-900"]) ?? ground,
-                          scene: presetBackground(id), theme: id, shade: 0, portrait: false, maxPixelSize: 240)
+             change: { id in
+                 importTask?.cancel()
+                 draft = current.pickPreset(id: id, background: presetBackground(id))
+             }) { id in
+            let preset = current.pickPreset(id: id, background: presetBackground(id))
+            PhoneBackdrop(preferences: appearance(preset), scene: preset.background, shade: 0, portrait: false, maxPixelSize: 240)
         }
     }
 
@@ -301,22 +343,99 @@ struct PhoneAppearanceEditor: View {
     private func customizeRail(_ row: SharedPhoneCustomizeRow, current: AppearanceDraft, ground: Color) -> some View {
         switch row {
         case .appearanceTheme:
+            let preview = appearance(current)
             rail(PhoneUi.bindAppearanceTheme(), itemKind: "theme", selected: current.theme, anchor: current.theme,
                  name: { PhoneAppearance.themeName($0, preferences: preferences) },
-                 change: { draft = current.pickTheme(id: $0, resolvedBackground: current.background) }) { id in
-                let colors = PhoneAppearance.catalog.themes[id]?.colors
+                 change: { id in
+                     importTask?.cancel()
+                     if id == "custom", preview.customTheme == nil { editPalette(preview) }
+                     else { draft = current.pickTheme(id: id, resolvedBackground: current.background) }
+                 }) { id in
+                let colors = id == "custom" ? preview.customTheme?.draft?.colors
+                    ?? PhoneAppearance.colors(preview) : PhoneAppearance.catalog.themes[id]?.colors
                 HStack(spacing: 0) {
                     ForEach(["lapis-900", "lapis-800", "gold-400", "plaster-100"], id: \.self) { role in
-                        PhoneAppearance.color(colors?[role]) ?? ground
+                        PhoneAppearance.color(colors?[role] ?? PhoneAppearance.catalog.themes["mihrab"]?.colors[role]) ?? ground
                     }
                 }
+            }
+            if current.theme == "custom" {
+                Button(preferences.text("phone_theme_edit")) { editPalette(preview) }
+                    .accessibilityIdentifier("appearance.theme.edit")
+            }
+            Button(preferences.text("phone_theme_import")) {
+                importTask?.cancel()
+                importFailed = false
+                importingPalette = true
+            }.accessibilityIdentifier("appearance.theme.import")
+            if importFailed {
+                Text(preferences.text("phone_theme_file_invalid")).foregroundStyle(.secondary)
             }
         case .appearanceBackground:
             rail(PhoneUi.bindAppearanceBackground(), itemKind: "background", selected: current.background,
                  anchor: current.background,
                  name: { PhoneAppearance.backgroundName($0, preferences: preferences) },
-                 change: { draft = current.pickBackground(id: $0) }) { id in
-                PhoneBackdrop(ground: ground, scene: id, theme: current.theme, shade: 0, portrait: false, maxPixelSize: 240)
+                 change: { id in
+                     importTask?.cancel()
+                     draft = current.pickBackground(id: id)
+                 }) { id in
+                PhoneBackdrop(preferences: appearance(current), scene: id, shade: 0, portrait: false, maxPixelSize: 240)
+            }
+        }
+    }
+
+    private func editPalette(_ preview: PhonePreferences) {
+        importTask?.cancel()
+        var start = preview.customTheme?.draft ?? TVThemeDraft(version: 1)
+        var source = preview
+        if source.customTheme != nil { source.theme = "custom" }
+        let colors = PhoneAppearance.colors(source)
+        start.colors = colors.filter { PhoneAppearance.catalog.themeKeys.contains($0.key) }
+        paletteEditor = PaletteEditor(draft: start)
+    }
+
+    private func stage(_ palette: PhoneCustomTheme) {
+        let current = selection
+        paletteDraft = palette
+        draft = current.pickTheme(id: "custom", resolvedBackground: current.background)
+        importFailed = false
+    }
+
+    private func importPalette(_ url: URL) {
+        importTask?.cancel()
+        let maximum = Int(ThemePalette.shared.importLimit())
+        importTask = Task {
+            do {
+                let data = try await Task.detached(priority: .userInitiated) {
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    let file = try FileHandle(forReadingFrom: url)
+                    defer {
+                        do { try file.close() }
+                        catch {
+                            Logger(subsystem: "tv.miqat.ios", category: "Appearance")
+                                .error("Theme file close failed: \(error.localizedDescription, privacy: .private)")
+                        }
+                    }
+                    var data = Data()
+                    while let chunk = try file.read(upToCount: maximum - data.count + 1), !chunk.isEmpty {
+                        data.append(chunk)
+                        guard data.count <= maximum else { throw CocoaError(.fileReadTooLarge) }
+                    }
+                    return data
+                }.value
+                guard !Task.isCancelled else { return }
+                guard !data.isEmpty, let input = String(data: data, encoding: .utf8),
+                      let theme = PhoneAppearance.readTheme(input),
+                      let accepted = PhoneAppearance.acceptTheme(theme) else {
+                    importFailed = true
+                    return
+                }
+                stage(accepted)
+            } catch {
+                Logger(subsystem: "tv.miqat.ios", category: "Appearance")
+                    .error("Theme import failed: \(error.localizedDescription, privacy: .private)")
+                if !Task.isCancelled { importFailed = true }
             }
         }
     }
@@ -358,6 +477,38 @@ struct PhoneAppearanceEditor: View {
             .scrollIndicators(.hidden)
             .onAppear { reader.scrollTo(anchor, anchor: .center) }
         }.accessibilityElement(children: .contain))
+    }
+}
+
+private struct PhoneThemeEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    let preferences: PhonePreferences
+    @State var draft: TVThemeDraft
+    let stage: (PhoneCustomTheme) -> Void
+
+    var body: some View {
+        let accepted = PhoneAppearance.acceptTheme(draft)
+        NavigationStack {
+            Form {
+                ThemeColorFields(preferences: preferences, keys: PhoneAppearance.catalog.themeKeys, colors: $draft.colors)
+                if accepted == nil {
+                    Text(preferences.text("phone_theme_colors_invalid")).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle(preferences.text("phone_theme_edit"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(preferences.text("cancel")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(preferences.text("done")) {
+                        if let accepted { stage(accepted); dismiss() }
+                    }
+                    .disabled(accepted == nil)
+                    .accessibilityIdentifier("appearance.theme.done")
+                }
+            }
+        }
     }
 }
 

@@ -216,6 +216,19 @@ final class PhoneRadioCheck {
         await(test, () -> artwork(player) != null && !forest.sameAs(artwork(player)), 5000,
                 "Changing only the background did not refresh the active media session");
         if (capture) captureSystemMedia(test, c, "radio-forest-tea-hills");
+        Bitmap forestPhoto = artwork(player);
+        String palette = new JSONObject().put("version", 1)
+                .put("colors", new JSONObject().put("gold-400", "#8EDBD2")).toString();
+        on(test, () -> check(home.phoneUi.save(Map.of("appearance.theme", "custom", "appearance.preset", "mihrab",
+                "appearance.background", "eight_point_stars", PhoneTheme.STORAGE, palette), false),
+                "Could not apply Custom with the Mihrab artwork recipe"));
+        await(test, () -> artwork(player) != null && !forestPhoto.sameAs(artwork(player)), 5000,
+                "Applying Custom did not refresh the active media session");
+        Bitmap customMihrab = artwork(player);
+        on(test, () -> check(home.phoneUi.save(Map.of("appearance.preset", "carbon"), false),
+                "Could not change the preset behind the saved Custom palette"));
+        await(test, () -> artwork(player) != null && !customMihrab.sameAs(artwork(player)), 5000,
+                "Changing only the Custom artwork recipe did not refresh the active media session");
         check(player.getSessionToken().equals(mediaPlayer(test, c).getSessionToken())
                         && player.getPlaybackState().getState() == PlaybackState.STATE_PLAYING,
                 "Artwork refresh interrupted the playing session");

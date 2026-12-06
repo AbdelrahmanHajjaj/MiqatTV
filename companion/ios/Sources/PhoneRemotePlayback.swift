@@ -55,8 +55,8 @@ final class PhoneRemotePlayback {
     }
 
     static func artwork(_ preferences: PhonePreferences) -> MPMediaItemArtwork? {
-        let scene = PhoneAppearance.catalog.resolved(preferences.background, theme: preferences.theme)
-        guard preferences.showArtwork, let image = PhoneBackgroundImage.artwork(scene, theme: preferences.theme,
+        let scene = PhoneAppearance.catalog.resolved(preferences.background, preferences: preferences)
+        guard preferences.showArtwork, let image = PhoneBackgroundImage.artwork(scene, preferences: preferences,
             portrait: true, maxPixelSize: 1600) else { return nil }
         return MPMediaItemArtwork(boundsSize: image.size) { _ in image }
     }
