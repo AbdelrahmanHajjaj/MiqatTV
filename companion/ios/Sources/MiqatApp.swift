@@ -61,7 +61,7 @@ struct MiqatApp: App {
             }
             .onAppear {
                 if store.loadIfNeeded(), !store.preferences.setupStarted { setup = true }
-                delegate.presentAdhan = presentAdhan
+                delegate.handleAdhan = handleAdhan
                 adhan.onPlayback = { radio.pause(forAdhan: true) }
                 if scenePhase == .active { delegate.presentPendingAdhan() }
             }
@@ -136,13 +136,14 @@ struct MiqatApp: App {
         if prefs != store.preferences { store.save(prefs) }
     }
 
-    private func presentAdhan(_ request: AdhanNotification, tapped: Bool) -> Bool {
+    private func handleAdhan(_ request: AdhanNotification, tapped: Bool) -> Bool {
         if tapped { tab = "prayer" }
         if adhan.playingAdhan == request.claimID && adhan.prayer != nil {
             if tapped && !setup { showAdhan = true }
             return true
         }
         let prefs = store.preferences
+        if request.isTest && adhan.prayer != nil && !adhan.isTest { return true }
         guard notifications.claimAdhan(request, preferences: prefs, schedule: schedule) else { return false }
         let index = request.prayer
         let settings = prefs.prayerAlerts[index]
@@ -156,7 +157,8 @@ struct MiqatApp: App {
         for voice in candidates {
             guard let url = library.url(voice),
                   adhan.play(url: url, name: library.name(voice, preferences: prefs), selection: selection,
-                             prayer: index, claimID: request.claimID, mediaTitle: title, artwork: artwork) else { continue }
+                             prayer: index, claimID: request.claimID, mediaTitle: title, artwork: artwork,
+                             test: request.isTest) else { continue }
             if tapped && !setup { showAdhan = true }
             return true
         }
@@ -166,7 +168,7 @@ struct MiqatApp: App {
 
 @MainActor
 final class PhoneApplicationDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-    var presentAdhan: ((AdhanNotification, Bool) -> Bool)?
+    var handleAdhan: ((AdhanNotification, Bool) -> Bool)?
     private var pendingAdhan: AdhanNotification?
     private var travelPreferences: AnyCancellable?
     let travel = TravelLocation()
@@ -198,12 +200,14 @@ final class PhoneApplicationDelegate: NSObject, UIApplicationDelegate, UNUserNot
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions {
+        let mutedTest = notification.request.identifier == AdhanNotification.testID && PhoneAdhan.mutedTestFixtureEnabled
+        let fallback: UNNotificationPresentationOptions = mutedTest ? [.banner, .list] : [.banner, .list, .sound]
         guard let request = AdhanNotification(notification.request),
               await center.notificationSettings().soundSetting == .enabled else {
-            return [.banner, .list, .sound]
+            return fallback
         }
-        let played = await MainActor.run { self.presentAdhan?(request, false) ?? false }
-        return played ? [.banner, .list] : [.banner, .list, .sound]
+        let handled = await MainActor.run { self.handleAdhan?(request, false) ?? false }
+        return handled ? [.banner, .list] : fallback
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
@@ -217,9 +221,9 @@ final class PhoneApplicationDelegate: NSObject, UIApplicationDelegate, UNUserNot
     }
 
     func presentPendingAdhan() {
-        guard let presentAdhan, let pendingAdhan else { return }
+        guard let handleAdhan, let pendingAdhan else { return }
         self.pendingAdhan = nil
-        _ = presentAdhan(pendingAdhan, true)
+        _ = handleAdhan(pendingAdhan, true)
     }
 }
 

@@ -73,6 +73,8 @@ final class PrayerNotifications: ObservableObject {
     private let center = UNUserNotificationCenter.current()
     private var pending: (id: UUID, work: Task<Bool, Never>)?
     private var testCancelled = false
+    private var mayRestoreTest = true
+    private var testPrayer: Int?
     private static let schedulePrefix = "miqat.schedule."
 
     var permission: UNAuthorizationStatus { authorization ?? .notDetermined }
@@ -105,7 +107,9 @@ final class PrayerNotifications: ObservableObject {
     }
 
     func cancelTest() {
+        mayRestoreTest = false
         testCancelled = true
+        testPrayer = nil
         testDate = nil
         testFailed = false
         removeTestNotifications()
@@ -116,15 +120,18 @@ final class PrayerNotifications: ObservableObject {
         center.removeDeliveredNotifications(withIdentifiers: [AdhanNotification.testID])
     }
 
-    func startTest(preferences: PhonePreferences, adhan: Bool) {
-        guard !schedulingTest, testDate.map({ $0 <= .now }) != false else { return }
+    func startTest(preferences: PhonePreferences, adhan: Bool,
+                   prayer: Int = Int(PhoneTestPreview.companion.defaultPrayer)) {
+        guard PhoneTestPreview.companion.isPrayer(index: Int32(clamping: prayer)),
+              !schedulingTest, testDate.map({ $0 <= .now }) != false else { return }
         cancelTest()
         testCancelled = false
+        testPrayer = adhan ? prayer : nil
         schedulingTest = true
-        Task { await scheduleTest(preferences: preferences, adhan: adhan) }
+        Task { await scheduleTest(preferences: preferences, adhan: adhan, prayer: prayer) }
     }
 
-    private func scheduleTest(preferences: PhonePreferences, adhan: Bool) async {
+    private func scheduleTest(preferences: PhonePreferences, adhan: Bool, prayer: Int) async {
         defer { schedulingTest = false }
         guard !testCancelled else { return }
         let allowed = await authorize()
@@ -135,10 +142,10 @@ final class PrayerNotifications: ObservableObject {
         let when = Date.now.addingTimeInterval(30)
         let content = UNMutableNotificationContent()
         content.title = preferences.text(adhan ? "phone_test_adhan" : "phone_test_notification")
-        content.sound = PrayerNotificationRequest.shortSound
+        content.sound = PhoneAdhan.mutedTestFixtureEnabled ? nil : PrayerNotificationRequest.shortSound
+        content.userInfo["adhanTime"] = when.timeIntervalSince1970 * 1000
         if adhan && audible {
-            content.userInfo["adhanPrayer"] = 2
-            content.userInfo["adhanTime"] = when.timeIntervalSince1970 * 1000
+            content.userInfo["adhanPrayer"] = prayer
         }
         do {
             try await center.add(UNNotificationRequest(identifier: AdhanNotification.testID, content: content,
@@ -155,8 +162,10 @@ final class PrayerNotifications: ObservableObject {
         let rules = PhonePrayerRules.shared
         guard rules.due(time: request.time, now: now.timeIntervalSince1970 * 1000) else { return false }
         if request.isTest {
-            guard request.prayer == 2, !testCancelled, !schedulingTest,
-                  testDate.map({ $0.timeIntervalSince1970 * 1000 == request.time }) != false else { return false }
+            guard PhoneTestPreview.companion.isPrayer(index: Int32(request.prayer)), !testCancelled, !schedulingTest,
+                  testPrayer.map({ $0 == request.prayer }) != false,
+                  testDate.map({ abs($0.timeIntervalSince1970 * 1000 - request.time) < 0.5 }) != false else { return false }
+            mayRestoreTest = false
         } else {
             guard preferences.locationConfirmed, preferences.alertsEnabled, preferences.valid else { return false }
             let start = Date(timeIntervalSince1970: request.time / 1000 - 1)
@@ -172,6 +181,16 @@ final class PrayerNotifications: ObservableObject {
     private func reconcile(preferences: PhonePreferences, schedule: PrayerSchedule) async -> Bool {
         let permissions = await center.notificationSettings()
         let existing = await center.pendingNotificationRequests()
+        if !Task.isCancelled, mayRestoreTest,
+           let request = existing.first(where: { $0.identifier == AdhanNotification.testID }),
+           let trigger = request.trigger as? UNTimeIntervalNotificationTrigger, !trigger.repeats {
+            let delivery = (request.content.userInfo["adhanTime"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
+            if let deadline = delivery ?? trigger.nextTriggerDate(), deadline > .now {
+                testPrayer = AdhanNotification(request)?.prayer
+                testDate = deadline
+                mayRestoreTest = false
+            }
+        }
         let previousBefore = PhoneStore.shared.readScheduledBeforeReminders()
         let hasWidget: Bool
         if preferences.locationConfirmed && !Task.isCancelled {
