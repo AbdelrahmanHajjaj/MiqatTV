@@ -114,7 +114,7 @@ final class WidgetSmallCheck {
             }
             PhoneUiCheck.on(test,()->{
                 View accessible=WidgetRenderer.create(c,new WidgetOptions(),40,40,now).apply(c,new FrameLayout(shown));
-                String full=PhoneTime.at(settings,settings.day(now,0).times[4],PhoneAlarms.arabic(c));
+                String full=PhoneTime.at(c,settings,settings.day(now,0).times[4],PhoneAlarms.arabic(c));
                 PhoneUiCheck.check(accessible.getContentDescription().toString().contains(full),"One-cell accessibility lost the full prayer time");
             });
             PhoneUiCheck.check(PhoneAlarms.exact(c), "Enable exact timing for the live ring check");
@@ -160,7 +160,7 @@ final class WidgetSmallCheck {
             ImageView icon = view.findViewById(R.id.widget_next_icon);
             TextView label = view.findViewById(R.id.widget_next_label);
             PhoneUiCheck.check(time.getText().toString().equals(
-                            PhoneTime.at(settings, settings.day(now, 0).times[4], language.equals("ar"))),
+                            PhoneTime.at(c, settings, settings.day(now, 0).times[4], language.equals("ar"))),
                     "Circle must show the next prayer's scheduled time");
             PhoneUiCheck.check(label.getTextSize() >= time.getTextSize()
                             && countdown.getTop() >= time.getBottom() && countdown.getTextSize() < time.getTextSize(),
