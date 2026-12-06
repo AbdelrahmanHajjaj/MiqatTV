@@ -87,7 +87,10 @@ struct HijriMonth: View {
                         }
                     }
                     if let times = schedule.day(at: selected, prefs: preferences) {
-                        PrayerTimesList(preferences: preferences, times: times)
+                        let rows = times.enumerated().map { index, date in
+                            PhoneHomePrayer(prayer: Int32(index), time: date.timeIntervalSince1970 * 1000, upcoming: false)
+                        }
+                        PrayerTimesList(preferences: preferences, rows: rows)
                     } else {
                         Text(preferences.text("phone_unavailable"))
                     }

@@ -5,6 +5,8 @@ import tv.miqat.core.PrayerRules
 import tv.miqat.core.PrayerSelection
 import tv.miqat.core.ReminderEvent
 
+class PhonePrayerSelection(val today: DoubleArray?, val current: Int, val next: PrayerSelection?)
+
 /** Phone policy only; shells supply astronomy, civil days, clocks and durable claims. */
 object PhonePrayerRules {
     const val LATE_WINDOW_MS = 120000.0
@@ -70,12 +72,15 @@ object PhonePrayerRules {
         return next
     }
 
-    fun nextPrayer(today: DoubleArray?, tomorrow: DoubleArray?, now: Double): PrayerSelection? {
+    fun selection(today: DoubleArray?, tomorrow: DoubleArray?, now: Double): PhonePrayerSelection {
         require(now.isFinite())
-        val times = today ?: tomorrow ?: return null
-        val next = PrayerRules.select(times, tomorrow?.get(0) ?: now, now)
-        return next.takeIf { it.nextTime > now }
+        val times = today ?: tomorrow ?: return PhonePrayerSelection(null, -1, null)
+        val selected = PrayerRules.select(times, tomorrow?.get(0) ?: now, now)
+        return PhonePrayerSelection(today, if (today == null) -1 else selected.current, selected.takeIf { it.nextTime > now })
     }
+
+    fun nextPrayer(today: DoubleArray?, tomorrow: DoubleArray?, now: Double): PrayerSelection? =
+        selection(today, tomorrow, now).next
 
     /** Batch of future events for shells that hand off a bounded schedule to the OS. */
     fun futureDayEvents(times: DoubleArray, now: Double, modes: IntArray, before: IntArray,

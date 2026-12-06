@@ -267,12 +267,12 @@ struct PrayerHome: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let day = schedule.current(at: context.date, prefs: preferences)
-            let next = day.next(at: context.date)
+            let selection = day.selection(at: context.date)
+            let next = selection.next
             let nextDate = next.map { Date(timeIntervalSince1970: $0.nextTime / 1000) }
             let tomorrow = nextDate.map { PrayerSchedule.civilCalendar(preferences).startOfDay(for: $0) > day.start } ?? false
             let layout = preferences.homeLayout
-            let visible = layout.prayerRows(current: next?.current ?? -1, next: next?.next ?? -1)
-            let rows = (0..<visible.size).map { Int(visible.get(index: $0)) }
+            let rows = layout.prayerRows(selection: selection)
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     if let resumeSetup, !preferences.setupFinished {
@@ -313,16 +313,11 @@ struct PrayerHome: View {
                     if !layout.afterPrayers {
                         countdown(layout, next: next, date: nextDate, now: context.date, tomorrow: tomorrow)
                     }
-                    if !rows.isEmpty {
-                        if let times = day.today {
-                            let useNextDate = tomorrow && rows.count < times.count && next?.current != next?.next
-                            PrayerTimesList(preferences: appearance, times: times,
-                                            next: !tomorrow || useNextDate ? next.map { Int($0.next) } : nil,
-                                            editable: !preview,
-                                            indices: rows, nextStamp: useNextDate ? nextDate : nil)
-                        } else {
-                            Text(preferences.text("phone_unavailable")).foregroundStyle(secondaryText)
-                        }
+                    if let rows {
+                        if !rows.isEmpty { PrayerTimesList(preferences: appearance, rows: rows, editable: !preview) }
+                    } else {
+                        Text(preferences.text("phone_unavailable")).foregroundStyle(secondaryText)
+                            .accessibilityIdentifier("phone.prayers.unavailable")
                     }
                     if layout.afterPrayers {
                         countdown(layout, next: next, date: nextDate, now: context.date, tomorrow: tomorrow)
@@ -530,28 +525,25 @@ struct PrayerHome: View {
 
 struct PrayerTimesList: View {
     let preferences: PhonePreferences
-    let times: [Date]
-    var next: Int?
+    let rows: [PhoneHomePrayer]
     var editable = false
-    var indices: [Int]?
-    var nextStamp: Date?
     private let icons = ["sunrise", "sun.horizon", "sun.max", "sun.min", "sunset", "moon.stars"]
 
     var body: some View {
         let names = preferences.prayerNames()
         VStack(spacing: 0) {
-            let rows = indices ?? Array(times.indices)
-            ForEach(rows, id: \.self) { index in
+            ForEach(rows, id: \.prayer) { occurrence in
+                let index = Int(occurrence.prayer)
                 if editable, index != 1 {
                     NavigationLink(value: PrayerHome.Destination.prayerAlert(index)) {
-                        row(index, name: names[index], navigates: true)
+                        row(occurrence, name: names[index], navigates: true)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("miqat.prayer.\(index)")
                 } else {
-                    row(index, name: names[index], navigates: false)
+                    row(occurrence, name: names[index], navigates: false)
                 }
-                if index != rows.last { Divider() }
+                if occurrence.prayer != rows.last?.prayer { Divider() }
             }
         }
         .background(PhoneAppearance.color("lapis-800", preferences: preferences), in: .rect(cornerRadius: 16))
@@ -563,20 +555,20 @@ struct PrayerTimesList: View {
         }
     }
 
-    private func row(_ index: Int, name: String, navigates: Bool) -> some View {
+    private func row(_ occurrence: PhoneHomePrayer, name: String, navigates: Bool) -> some View {
         HStack {
-            Label(name, systemImage: icons[index])
+            Label(name, systemImage: icons[Int(occurrence.prayer)])
             Spacer()
-            Text(preferences.time(index == next ? nextStamp ?? times[index] : times[index])).monospacedDigit()
+            Text(preferences.time(Date(timeIntervalSince1970: occurrence.time / 1000))).monospacedDigit()
             if navigates {
                 Image(systemName: "chevron.forward").font(.caption).accessibilityHidden(true)
             }
         }
-        .fontWeight(index == next ? .semibold : .regular)
-        .foregroundStyle(PhoneAppearance.color(index == next ? "gold-400" : "plaster-100", preferences: preferences))
+        .fontWeight(occurrence.upcoming ? .semibold : .regular)
+        .foregroundStyle(PhoneAppearance.color(occurrence.upcoming ? "gold-400" : "plaster-100", preferences: preferences))
         .padding(12)
         .contentShape(Rectangle())
-        .background(index == next ? PhoneAppearance.color("lapis-700", preferences: preferences) : .clear)
+        .background(occurrence.upcoming ? PhoneAppearance.color("lapis-700", preferences: preferences) : .clear)
     }
 }
 

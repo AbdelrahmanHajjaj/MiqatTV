@@ -8,9 +8,10 @@ import android.widget.*;
 
 import java.util.*;
 import tv.miqat.companion.core.PhoneHomeLayout;
+import tv.miqat.companion.core.PhoneHomePrayer;
+import tv.miqat.companion.core.PhonePrayerSelection;
 import tv.miqat.companion.core.PhonePrayerRules;
 import tv.miqat.core.AppearanceRotation;
-import tv.miqat.core.PrayerSelection;
 import tv.miqat.core.ThemePalette;
 
 /** Daily prayer rendering and its foreground countdown; no preference or alarm ownership. */
@@ -152,8 +153,8 @@ final class PhoneHome {
         hero.setClipToPadding(false);
         cardMetadata(hero, day);
         PhoneSchedule.Day tomorrow = ui.settings.day(now, 1);
-        PrayerSelection selection = PhonePrayerRules.INSTANCE.nextPrayer(day.times, tomorrow.times, now);
-        if (selection != null) nextTime = (long) selection.getNextTime();
+        PhonePrayerSelection selection = PhonePrayerRules.INSTANCE.selection(day.times, tomorrow.times, now);
+        if (selection.getNext() != null) nextTime = (long) selection.getNext().getNextTime();
         eventLine(hero, now);
         playback=new PlaybackWave(a);
         LinearLayout.LayoutParams waveSize=new LinearLayout.LayoutParams(-1,a.views.dp(48));
@@ -163,7 +164,7 @@ final class PhoneHome {
         PhoneHomeLayout layout = new PhoneHomeLayout(ui.settings.value("appearance.countdown"),
                 ui.settings.value("appearance.position"), ui.settings.value("appearance.prayers"));
         if (layout.getShowsCountdown() && !layout.getAfterPrayers()) renderCountdown(layout, now);
-        renderTimes(day, tomorrow, selection, layout);
+        renderTimes(layout.prayerRows(selection));
         if (layout.getShowsCountdown() && layout.getAfterPrayers()) renderCountdown(layout, now);
         destinations();
     }
@@ -321,25 +322,22 @@ final class PhoneHome {
         PhoneCalendar.show(a, ui, stamp);
     }
 
-    private void renderTimes(PhoneSchedule.Day day, PhoneSchedule.Day tomorrow, PrayerSelection selection, PhoneHomeLayout layout)
-            throws Exception {
-        int current = selection == null ? -1 : selection.getCurrent();
-        int next = selection == null ? -1 : selection.getNext();
-        int[] rows = layout.prayerRows(current, next);
-        if (rows.length == 0) return;
-        if (day.times == null) {
-            a.body.addView(a.views.text(a.t("phone_unavailable"), 16, a.ink));
+    private void renderTimes(List<PhoneHomePrayer> rows) throws Exception {
+        if (rows == null) {
+            TextView unavailable = a.views.text(a.t("phone_unavailable"), 16, a.ink);
+            unavailable.setTag("phone.prayers.unavailable");
+            a.body.addView(unavailable);
             return;
         }
+        if (rows.isEmpty()) return;
         LinearLayout prayers = a.views.column();
         prayers.setBackground(a.views.background(a.surface, 20));
         prayers.setTag("phone.prayers");
         a.body.addView(prayers, new LinearLayout.LayoutParams(-1, -2));
-        boolean tomorrowNext = selection != null && selection.getNextTime() >= tomorrow.start;
-        for (int rowIndex = 0; rowIndex < rows.length; rowIndex++) {
-            final int prayer = rows[rowIndex], i = prayer;
-            boolean upcoming = next == i && (!tomorrowNext || rows.length < PhoneStore.PRAYERS.length && current != next);
-            double prayerTime = upcoming ? selection.getNextTime() : day.times[i];
+        for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
+            PhoneHomePrayer occurrence = rows.get(rowIndex);
+            int i = occurrence.getPrayer();
+            double prayerTime = occurrence.getTime();
             String name = ui.settings.prayerName(i, prayerTime, a.ar), at = ui.time(prayerTime);
             boolean editable = i != 1;
             LinearLayout row = a.views.horizontal(prayers);
@@ -347,7 +345,7 @@ final class PhoneHome {
             row.setMinimumHeight(a.views.dp(52));
             row.setPadding(a.views.dp(12), a.views.dp(8), a.views.dp(12), a.views.dp(8));
             row.setTag("phone.prayer." + PhoneStore.PRAYERS[i]);
-            row.setSelected(upcoming);
+            row.setSelected(occurrence.getUpcoming());
             GradientDrawable shape = a.views.background(android.graphics.Color.TRANSPARENT, 18);
             if (row.isSelected()) {
                 shape.setColor(ui.displayedAppearance.customTheme() ? a.ground : (a.accent & 0xffffff) | 0x16000000);
@@ -387,7 +385,7 @@ final class PhoneHome {
                         new LinearLayout.LayoutParams(a.views.dp(18), a.views.dp(18));
                 arrowSize.setMarginStart(a.views.dp(10));
                 row.addView(chevron, arrowSize);
-                row.setOnClickListener(v -> ui.open(PhoneStore.PRAYERS[prayer]));
+                row.setOnClickListener(v -> ui.open(PhoneStore.PRAYERS[i]));
             }
             String mode =
                     !editable
@@ -401,7 +399,7 @@ final class PhoneHome {
             row.setFocusable(editable);
             row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
             row.setContentDescription(name + ", " + at + (mode.isEmpty() ? "" : ", " + mode));
-            if (rowIndex < rows.length - 1) {
+            if (rowIndex < rows.size() - 1) {
                 View separator = new View(a);
                 separator.setBackgroundColor((a.muted & 0xffffff) | 0x22000000);
                 separator.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
