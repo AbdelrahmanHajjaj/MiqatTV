@@ -152,6 +152,8 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindAppearanceTheme() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearanceTheme) }
     static func bindAppearanceBackground() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearanceBackground) }
     static func bindAppearanceApply() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.appearanceApply) }
+    static func bindAppearanceLighting() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.appearanceLighting) }
+    static func bindAppearanceCycle() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearanceCycle) }
     static func bindAppearanceReduceMotion() -> PhoneToggleBinding {
         PhoneToggleBinding(definition: SharedPhoneUiDefinition.appearanceReduceMotion, value: \.reduceMotion)
     }
