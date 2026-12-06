@@ -61,6 +61,10 @@
      "ar": "افتح شاشة الساعة بملء الشاشة مع موعد الصلاة القادمة من قسم «العرض والتحكم» على تلفاز أندرويد."},
     {"en": "Choose System under Clock to follow your Android phone or iPhone’s 12- or 24-hour time setting.",
      "ar": "اختر «النظام» ضمن «الساعة» لاتباع إعداد الوقت بنظام 12 أو 24 ساعة على هاتف أندرويد أو الآيفون."},
+    {"en": "On Android TV and phones, Reset adjustments clears all six prayer time offsets and keeps your Hijri adjustment and alert settings.",
+     "ar": "يعيد خيار «إعادة الدقائق إلى الصفر» على تلفاز أندرويد والهواتف تعديلات مواقيت الصلاة الستة إلى الصفر، ويحفظ تعديل التاريخ الهجري وإعدادات التنبيهات."},
+    {"en": "Appearance settings on Android phone and iPhone include a shortcut back to Prayer Home.",
+     "ar": "تتضمن إعدادات المظهر على هواتف أندرويد والآيفون اختصارًا للعودة إلى الصفحة الرئيسية للصلاة."},
     {"en": "Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable.",
      "ar": "أنشئ سمة مخصصة أو استوردها على هاتف أندرويد أو آيفون، ثم عاينها وطبّقها في إعدادات المظهر. يتكيّف تظليل الخلفية ليبقى النص واضحًا."}
   ],
