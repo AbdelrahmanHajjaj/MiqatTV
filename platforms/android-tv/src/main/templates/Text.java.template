@@ -252,6 +252,7 @@ final class Text {
     String clockRow() { {{STRINGS:clockRow}} }
     String clockHelp() { {{STRINGS:clockHelp}} }
     String[] clocks() { {{STRINGS:clocks}} }
+    String tvClockFallback() { {{STRINGS:tvClockFallback}} }
     String networkRow() { {{STRINGS:networkRow}} }
     String networkHelp() { {{STRINGS:networkHelp}} }
     String deviceRow() { {{STRINGS:deviceRow}} }
@@ -364,6 +365,10 @@ final class Text {
     String appearancePreview() { {{STRINGS:appearancePreview}} }
     String sectionAppearance() { {{STRINGS:sectionAppearance}} }
     String[] themeNames() { {{STRINGS:themeNames}} }
+    String paletteColour() { {{STRINGS:paletteColour}} }
+    String paletteRed() { {{STRINGS:paletteRed}} }
+    String paletteGreen() { {{STRINGS:paletteGreen}} }
+    String paletteBlue() { {{STRINGS:paletteBlue}} }
     String homeLayout() { {{STRINGS:homeLayout}} }
     String homeCountdown() { {{STRINGS:homeCountdown}} }
     String[] homeCountdowns() { {{STRINGS:homeCountdowns}} }

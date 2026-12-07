@@ -253,6 +253,7 @@ final class Text {
     String clockRow() { return ar ? "الساعة" : "Clock"; }
     String clockHelp() { return ar ? "«التلفاز» يتبع إعداد الوقت في التلفاز" : "“TV” follows the TV's time setting"; }
     String[] clocks() { return ar ? new String[] {"التلفاز", "12 س", "24 س"} : new String[] {"TV", "12 h", "24 h"}; }
+    String tvClockFallback() { return ar ? "التلفاز · ١٢ ساعة افتراضيًا" : "TV · 12 h fallback"; }
     String networkRow() { return ar ? "إعدادات الشبكة في التلفاز" : "TV network settings"; }
     String networkHelp() { return ar ? "واي فاي وإيثرنت" : "Wi-Fi and Ethernet"; }
     String deviceRow() { return ar ? "إعدادات التلفاز" : "TV settings"; }
@@ -365,6 +366,10 @@ final class Text {
     String appearancePreview() { return ar ? "معاينة الرئيسية" : "Home preview"; }
     String sectionAppearance() { return ar ? "الرئيسية والمظهر" : "Home & appearance"; }
     String[] themeNames() { return ar ? new String[] {"ميقات", "الشفق القطبي", "جمر", "تلال الشاي", "بحيرة القمر", "وردي", "الساحل الذهبي", "أمطار موسمية", "زجاج", "صقيع", "سينما", "كربون", "نيون", "مخطط", "إشارة", "أركيد", "قمم الغسق", "واحة", "نحاس أصفر", "فسيفساء", "مخصصة"} : new String[] {"Miqat", "Aurora sky", "Ember", "Tea hills", "Moon lake", "Rose", "Golden coast", "Monsoon", "Glass", "Frost", "Cinema", "Carbon", "Neon", "Blueprint", "Signal", "Arcade", "Dusk peaks", "Oasis", "Brass", "Mosaic", "Custom"}; }
+    String paletteColour() { return ar ? "اللون" : "Colour"; }
+    String paletteRed() { return ar ? "أحمر" : "Red"; }
+    String paletteGreen() { return ar ? "أخضر" : "Green"; }
+    String paletteBlue() { return ar ? "أزرق" : "Blue"; }
     String homeLayout() { return ar ? "تخطيط الرئيسية" : "Home layout"; }
     String homeCountdown() { return ar ? "العد التنازلي للصلاة" : "Prayer countdown"; }
     String[] homeCountdowns() { return ar ? new String[] {"محراب", "شريط مدمج", "مخفي"} : new String[] {"Mihrab", "Compact bar", "Hidden"}; }

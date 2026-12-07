@@ -65,10 +65,11 @@
   function escape(value) { return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
   function digits(value) { return prefs.digits === 'eastern' || prefs.digits === 'auto' && language() === 'ar' ? String(value).replace(/[0-9]/g, function (n) { return '٠١٢٣٤٥٦٧٨٩'.charAt(Number(n)); }) : String(value); }
   function button(action, label, value, className, accessibleLabel, control, choiceValues, checked, expanded) {
-    var binding = control && {id: control.id, kind: control.kind, values: choiceValues};
+    var binding = control && control.id && {id: control.id, kind: control.kind, values: choiceValues};
     return '<button data-action="' + action + '" data-value="' + escape(value === undefined ? '' : value) + '" class="' + (className || '') + '"' +
       (binding ? ' data-ui="' + binding.id + '" data-ui-kind="' + binding.kind + '"' : '') +
       (binding && binding.values ? ' data-ui-values="' + escape(JSON.stringify(binding.values)) + '"' : '') +
+      (control && control.parent ? ' data-ui-parent="' + control.parent + '"' : '') +
       (typeof checked === 'boolean' ? ' role="switch" aria-checked="' + checked + '"' : '') +
       (typeof expanded === 'boolean' ? ' aria-expanded="' + expanded + '"' : '') +
       (accessibleLabel ? ' aria-label="' + escape(accessibleLabel) + '" title="' + escape(accessibleLabel) + '"' : '') + '>' + label + '</button>';
@@ -667,12 +668,15 @@
   }
 
   function paletteRows() {
-    var html = button('palette-edit', escape(s('phone_theme_edit')) + '<span class="value">' + (paletteEditor ? '−' : '+') + '</span>', '', '', '', null, null, null, paletteEditor);
+    var group = {parent: uiContract.bind('appearance.theme', 'choice').id};
+    var html = button('palette-edit', escape(s('phone_theme_edit')) + '<span class="value">' + (paletteEditor ? '−' : '+') + '</span>', '', '', '', group, null, null, paletteEditor);
     if (!paletteEditor) { return html; }
     var role = D.paletteRoles[paletteRole], color = previewAppearance().customPalette[role];
-    html += button('palette-role', '<span class="row-label">' + t('اللون', 'Colour') + '</span>' + stepper(escape(s(role)), 'auto'));
-    [t('أحمر', 'Red'), t('أخضر', 'Green'), t('أزرق', 'Blue')].forEach(function (label, index) {
-      html += button('palette-channel-' + index, '<span class="row-label">' + label + '</span>' + stepper(digits(parseInt(color.slice(1 + index * 2, 3 + index * 2), 16)), 'ltr'));
+    html += button('palette-role', '<span class="row-label">' + escape(s('paletteColour')) + '</span>' +
+      stepper(escape(s(role)), 'auto'), '', '', '', group);
+    ['paletteRed', 'paletteGreen', 'paletteBlue'].forEach(function (label, index) {
+      html += button('palette-channel-' + index, '<span class="row-label">' + escape(s(label)) + '</span>' +
+        stepper(digits(parseInt(color.slice(1 + index * 2, 3 + index * 2), 16)), 'ltr'), '', '', '', group);
     });
     return html;
   }
@@ -1315,7 +1319,7 @@
       remind: [[0, t('متوقف', 'Off')], [5, '5'], [10, '10'], [15, '15'], [20, '20'], [30, '30']],
       callClose: [[0, t('عند نهاية الصوت', 'When audio ends')], [1, t('دقيقة', '1 minute')], [5, t('٥ دقائق', '5 minutes')], [10, t('١٠ دقائق', '10 minutes')]],
       digits: [['auto', t('حسب اللغة', 'Follow language')], ['western', '0123'], ['eastern', '٠١٢٣']],
-      clock: [['system', systemFormats.fallback ? t('التلفاز · ١٢ ساعة افتراضيًا', 'TV · 12 h fallback') : s('clocks')[0]],
+      clock: [['system', systemFormats.fallback ? s('tvClockFallback') : s('clocks')[0]],
         ['12', t('١٢ ساعة', '12-hour')], ['24', t('٢٤ ساعة', '24-hour')]],
       dockPosition: [['top', t('أعلى', 'Top')], ['bottom', t('أسفل', 'Bottom')]],
       dockAutoHide: [[0, t('يدويًا', 'Manually')], [10, '10'], [20, '20'], [30, '30']],

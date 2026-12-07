@@ -317,7 +317,19 @@ const server = http.createServer((req, res) => {
         await page.evaluate(({lang,uiScale}) => localStorage.setItem('fixture', JSON.stringify({input:'HDMI_1',
           prefs:window.Miqat.prefs({lang,uiScale,theme:'mosaic',background:'plain'})})), {lang,uiScale});
         await open(lang); await page.keyboard.press(next);
+        const themeControl = page.locator('[data-ui="appearance.theme"]');
+        assert.equal(await themeControl.count(), 1);
+        assert.equal(await themeControl.getAttribute('data-ui-kind'), 'choice');
+        const palette = page.locator('[data-ui-parent="appearance.theme"]');
+        const paletteActions = () => palette.evaluateAll(items => items.map(item => item.getAttribute('data-action')));
+        assert.deepEqual(await paletteActions(), ['palette-edit']);
         await down('palette-edit'); await page.keyboard.press('Enter'); await down('palette-role');
+        assert.deepEqual(await paletteActions(),
+          ['palette-edit', 'palette-role', 'palette-channel-0', 'palette-channel-1', 'palette-channel-2']);
+        assert.equal(await page.locator('[data-ui-parent="appearance.theme"][data-ui]').count(), 0);
+        assert.equal(await themeControl.count(), 1);
+        assert.deepEqual(await palette.locator('.row-label').allTextContents(),
+          ['paletteColour', 'paletteRed', 'paletteGreen', 'paletteBlue'].map(key => strings[key][lang]));
         const roles = await page.evaluate(() => window.MiqatData.paletteRoles);
         for (const [i,role] of roles.entries()) {
           if (i) await page.keyboard.press(next);
@@ -669,8 +681,8 @@ const server = http.createServer((req, res) => {
       await assertClock(true);
       await page.locator('.home-quick [data-action=settings]').click();
       await display();
-      assert.match(await page.locator('[data-ui="display.clock"] .segment.selected').textContent(),
-        other === 'ar' ? /افتراضيًا/ : /fallback/);
+      assert.equal(await page.locator('[data-ui="display.clock"] .segment.selected').textContent(),
+        strings.tvClockFallback[other]);
       await fits('[data-ui="display.clock"] .segments');
       await selectInlineChoice('language', lang);
       await selectInlineChoice('clock', '24');
