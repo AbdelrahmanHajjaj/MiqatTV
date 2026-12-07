@@ -15,7 +15,13 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.widget.*;
 import com.google.zxing.MultiFormatReader;
+import java.io.IOException;
 import java.util.*;
+import org.json.JSONException;
+import org.json.JSONObject;
+import tv.miqat.companion.lan.Json;
+import tv.miqat.companion.lan.Pairing;
+import tv.miqat.companion.lan.PairingQr;
 import tv.miqat.companion.qr.QrScan;
 
 /** Camera frames are decoded locally, never photographed, saved or uploaded. */
@@ -107,14 +113,26 @@ public final class ScanActivity extends Activity implements SurfaceHolder.Callba
         }catch(Exception failure){Log.e(TAG,"Camera unavailable",failure);release();if(active)unavailable();}
     }
     static boolean recognizesQr(String code){
-        if(code==null||code.length()>4096)return false;
-        if(code.startsWith("MIQ3:")){try{tv.miqat.companion.lan.PairingQr.decode(code);return true;}catch(IllegalArgumentException invalid){Log.w(TAG,"Pairing code invalid: "+invalid.getClass().getSimpleName());return false;}}
-        if(!code.trim().startsWith("{"))return false;
-        try{
-            org.json.JSONObject value=tv.miqat.companion.lan.Json.read(code);Object version=value.opt("version");
-            if(!(version instanceof Number)||!(value.getDouble("version")==1||value.getDouble("version")==2))return false;
-            return value.optString("type").equals("miqat-tv-pair")&&value.optString("url").startsWith("https://")&&value.optString("pin").matches("[0-9a-f]{64}")&&tv.miqat.companion.lan.Pairing.tokenShape(value.optString("token"))&&(value.getInt("version")==2||value.has("certificate"));
-        }catch(Exception invalid){Log.w(TAG,"QR payload invalid: "+invalid.getClass().getSimpleName());return false;}
+        if (code == null || code.length() > 4096) return false;
+        try {
+            if (PairingQr.isCompact(code)) {
+                PairingQr.decode(code);
+                return true;
+            }
+            if (!code.trim().startsWith("{")) return false;
+            JSONObject value = Json.read(code);
+            Object version = value.opt("version");
+            if (!(version instanceof Number) || !(value.getDouble("version") == 1 || value.getDouble("version") == 2))
+                return false;
+            return value.optString("type").equals("miqat-tv-pair")
+                    && value.optString("url").startsWith("https://")
+                    && value.optString("pin").matches("[0-9a-f]{64}")
+                    && Pairing.tokenShape(value.optString("token"))
+                    && (value.getInt("version") == 2 || value.has("certificate"));
+        } catch (IOException | JSONException | IllegalArgumentException | IllegalStateException invalid) {
+            Log.w(TAG, "Pairing code invalid", PhoneFailure.redact(invalid));
+            return false;
+        }
     }
     private static final class Guide extends android.view.View {
         final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);

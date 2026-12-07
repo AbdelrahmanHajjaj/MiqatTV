@@ -3,6 +3,7 @@ package tv.miqat.companion.lan;
 import android.util.JsonReader;
 import android.util.JsonToken;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 import java.io.IOException;
 import java.io.StringReader;
@@ -15,14 +16,14 @@ import java.util.Set;
 /** Android's JSONObject constructor accepts duplicate keys and non-JSON syntax. Network input must not. */
 public final class Json {
     private Json() {}
-    public static JSONObject read(String text)throws Exception {
+    public static JSONObject read(String text)throws IOException,JSONException {
         try(JsonReader reader=new JsonReader(new StringReader(text))) {
             reader.setLenient(false);Object value=read(reader,0);
             if(!(value instanceof JSONObject) || reader.peek()!=JsonToken.END_DOCUMENT)throw new IOException("JSON object required");
             return (JSONObject)value;
         }
     }
-    private static Object read(JsonReader r,int depth)throws Exception {
+    private static Object read(JsonReader r,int depth)throws IOException,JSONException {
         if(depth>16)throw new IOException("JSON too deep");
         switch(r.peek()) {
             case BEGIN_OBJECT:
@@ -46,12 +47,12 @@ public final class Json {
             default:throw new IOException("Invalid JSON value");
         }
     }
-    public static void keys(JSONObject object,String... allowed)throws Exception {
+    public static void keys(JSONObject object,String... allowed)throws IOException {
         Set<String> keys=new HashSet<>(Arrays.asList(allowed));
         for(Iterator<String> it=object.keys();it.hasNext();)if(!keys.contains(it.next()))throw new IOException("Unknown JSON field");
     }
-    public static String string(JSONObject object,String key)throws Exception {
+    public static String string(JSONObject object,String key)throws IOException,JSONException {
         Object value=object.get(key);if(!(value instanceof String))throw new IOException("Expected string");return (String)value;
     }
-    public static JSONObject object(String key,Object value)throws Exception {return new JSONObject().put(key,value);}
+    public static JSONObject object(String key,Object value)throws JSONException {return new JSONObject().put(key,value);}
 }

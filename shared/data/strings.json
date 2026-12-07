@@ -1216,6 +1216,8 @@
   "pairingEmpty":{"ar":"لا توجد هواتف مقترنة","en":"No paired phones"},
   "pairingForeground":{"ar":"يبقى الاتصال متاحاً أثناء فتح التطبيق","en":"Connection is available while the app is open"},
   "pairingFailed":{"ar":"تعذّر حفظ التغيير. حاول مجدداً.","en":"Could not save the change. Try again."},
+  "pairProtocolUpdate":{"ar":"حدّث ميقات على تلفازك","en":"Update Miqat on your TV"},
+  "pairPhoneProtocolUpdate":{"ar":"حدّث ميقات على هاتفك","en":"Update Miqat on your phone"},
   "onlineAdvisory": {
     "ar": "مقارنة استرشادية. الحساب المحلي يتضمن تعديلاتك المحفوظة؛ مواقيت AlAdhan لا تتضمنها. قد يختلف التقريب أو العرف المحلي.",
     "en": "Advisory comparison. Calculated times include your saved offsets; AlAdhan values do not. Rounding and local conventions may differ."

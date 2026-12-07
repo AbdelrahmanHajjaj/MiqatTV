@@ -14,7 +14,7 @@ struct TVPackageView: View {
     private let setup: TVPackagePlatform?
     private let managedTV: PairedTV?
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var lg = LGSetup()
+    @StateObject private var lg: LGSetup
     @StateObject private var android: AndroidTVSetup
     @State private var platform: TVPackagePlatform
     @State private var channel = TVPackageChannel.production
@@ -43,6 +43,7 @@ struct TVPackageView: View {
         self.preferences = preferences
         self.setup = managedTV == nil ? setup : .android
         self.managedTV = managedTV
+        _lg = StateObject(wrappedValue: LGSetup(address: host))
         _android = StateObject(wrappedValue: AndroidTVSetup(address: managedTV?.endpoint.url.host ?? host,
                                                            port: port, wireless: wireless, pairingPort: pairingPort))
         _platform = State(initialValue: managedTV == nil ? setup ?? .android : .android)
@@ -136,7 +137,10 @@ struct TVPackageView: View {
                 manageVerified = true
                 android.reconnectCleanup()
             } catch {
-                if !Task.isCancelled { status = "tv_adb_cleanup_reconnect" }
+                if !Task.isCancelled {
+                    TVConnection.reportFailure(error, action: "Paired TV management")
+                    status = TVConnectionError.message(for: error, fallback: "tv_adb_cleanup_reconnect")
+                }
             }
         }
         .onChange(of: platform) { _, _ in clearPackage() }

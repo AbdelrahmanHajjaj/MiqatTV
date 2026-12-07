@@ -32,24 +32,48 @@ window, 16 phones, body and timeout bounds) are in
 1. The TV opens a pairing window and shows a QR code with endpoint, pin and a
    one-time token. Closing or expiring the window invalidates pending requests.
 2. The phone validates the QR code, connects to the pinned certificate and sends
-   its name and a random nonce. The TV allows one pending request.
+   its name and a random nonce. The TV allows one pending request. Rotating an
+   Android phone keeps the current request and nonce.
 3. Both show the same short code; the TV remote approves or rejects.
 4. The approved phone fetches its credential, then acknowledges completion, which
    ends the exchange.
 
-Endpoints: `/v1/info`, `/v1/pair`, `/v1/pair-status`, `/v1/pair-complete`,
-`/v1/settings`, `/v1/remote`, `/v1/command`, and on Android TV only
-`/v1/adhan-default` and `/v1/adhan-fajr`. There is no update-install endpoint.
+## Protocol version
 
-## QR schema 3
+The companion protocol is independent of the app release. A phone update keeps
+saved TV identities and credentials. The phone authenticates to the paired TV and
+reads `GET /v1/info` to determine the wire version.
 
-`MIQ3:` followed by 107 Base45 characters (QR alphanumeric mode). The decoded
-71-byte frame is: schema byte `3`, four IPv4 octets, a two-byte big-endian port,
-the 32-byte certificate pin and the 32-byte pairing token. Wrong lengths,
-alphabets, overflowing groups and zero ports are rejected, and normal address
-checks run before any network I/O. JSON schemas 1 and 2 with type
-`miqat-tv-pair` are still accepted. [Base45](https://www.rfc-editor.org/rfc/rfc9285.html)
-is an encoding, not encryption.
+Current phones and TVs use protocol 2. Requests advertise `Miqat-Protocol: 2`.
+Authorized replies include the TV's version in the same header. Discovery uses
+`GET /v1/info`, `GET /v1/settings` and `GET /v1/remote`. Pairing uses `/v2/pair`,
+`/v2/pair-status` and `/v2/pair-complete`. Current writes use `/v2/settings`
+and `/v2/command`. Android TV accepts recordings at `/v2/adhan-default` and
+`/v2/adhan-fajr`.
+
+For an already paired protocol 1 TV, the complete authenticated identity reply
+must declare protocol 1 and match the saved TV platform. Older TVs omit the
+version header. The phone can then read `GET /v1/remote` and send an advertised,
+recognized action to `POST /v1/command`. An unsuccessful command is never
+replayed on a different protocol. Settings sync and recording uploads require
+protocol 2.
+
+An authenticated incompatible request receives HTTP 409 with
+`{"error":"protocol-mismatch"}`. The phone shows which device needs an update.
+Open the saved TV's update action to use the Android debugging or LG Developer
+Mode installation flow. Those flows require their own TV authorization. Fresh
+pairing uses the current QR format. If the TV refuses the credential, the iPhone
+stops recording uploads and clears cached remote controls.
+
+## QR schema 4
+
+`MIQ4:` followed by 108 Base45 alphanumeric characters contains a 72-byte frame.
+It holds schema byte `4`, four IPv4 octets, a two-byte big-endian port, the
+32-byte certificate pin, the 32-byte pairing token and one protocol version byte.
+The scanner rejects wrong lengths, alphabets, overflowing groups and zero ports.
+It checks the address before network I/O. The phone recognizes `MIQ3:` and
+legacy JSON `miqat-tv-pair` codes to direct the user to update their TV.
+[Base45](https://www.rfc-editor.org/rfc/rfc9285.html) encodes the frame.
 
 Both TVs render the code with error correction H, a 49×49 module symbol, a
 five-module quiet zone and the Miqat centre mark, coloured from the active theme.
@@ -67,15 +91,24 @@ Unrelated settings are preserved. Writes that would discard an open local editor
 draft are rejected. LG local saves merge against their baseline so they cannot
 overwrite a newer phone edit.
 
+LG settings snapshots may include a top-level `systemClock` field with `"12"` or
+`"24"` after the TV reports its resolved format. The preview uses this field when
+the saved `display.clock` choice is `system`. If the field is unavailable or
+invalid, the preview uses 24-hour time. Edits still use `display.clock` and its
+saved choice.
+
+When LG offers Custom, the phone can select the palette saved on the TV. While
+Custom is selected, LG includes the validated colors as a top-level
+`customPalette` object for the phone preview. The saved theme choice stays in
+`values` as `appearance.theme`, and palette edits stay on the TV.
+
 Failures keep the phone's draft. After an uncertain write, the phone re-reads the
 TV before another edit and never replays blindly.
 
 **Sync settings** sends the selected shared settings. Syncing a city alone also
-sends the TV's current method and Asr school, carrying any fixed method and the
-Asr school into the new city. On Android TV, when both values match the current
-TV values, the city changes and the edit omits the Hijri adjustment, a TV using
-City default follows the new city's recommendation. Including a Hijri adjustment
-applies the supplied calculation method as a fixed choice.
+sends the TV's current method choice and Asr school. A fixed method stays fixed
+and City default follows the new city's recommendation. Calculation sync sends
+the phone's method choice, including City default when selected.
 
 Android TV can accept custom Adhan audio: one fixed-length upload per request to
 the general or Fajr slot. The phone is authorized before the body is read, and the
@@ -85,7 +118,7 @@ are never retried automatically.
 ## Remote commands
 
 `GET /v1/remote` returns the offered actions, discovered inputs and media state.
-`POST /v1/command` accepts only `{id,value}` with an ID from `lan.json`
+`POST /v2/command` accepts only `{id,value}` with an ID from `lan.json`
 (`device.home`, `device.inputs`, `device.exit-input`, `radio.play`, `radio.stop`,
 `tests.adhan-short`, `tests.cancel`). It cannot approve pairing or run OS commands
 or arbitrary intents.

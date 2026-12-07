@@ -1,11 +1,40 @@
 import CryptoKit
 import Foundation
 import JavaScriptCore
+import MiqatKit
+import OSLog
 import Security
 
-enum TVConnectionError: Error { case invalid, unconfirmed, credentialStorage, remoteUnavailable }
+enum TVConnectionError: Error, Equatable {
+    case invalid, unconfirmed, credentialStorage, remoteUnavailable, denied, unconfirmedProtocol
+    case protocolMismatch(peer: Int32)
+
+    var mismatchedPeer: Int32? {
+        if case let .protocolMismatch(peer) = self { return peer }
+        return nil
+    }
+
+    static func updateMessage(peer: Int32) -> String {
+        CompanionProtocol.shared.updateMessage(local: Int32(TVProtocol.current.version), peer: peer, localIsPhone: true)
+    }
+
+    static func isUpdateMessage(_ message: String?) -> Bool {
+        message == "pairProtocolUpdate" || message == "pairPhoneProtocolUpdate"
+    }
+
+    static func message(for error: Error, fallback: String) -> String {
+        guard let peer = (error as? Self)?.mismatchedPeer else { return fallback }
+        return updateMessage(peer: peer)
+    }
+
+    static func invalidatesAccess(_ error: Error) -> Bool {
+        let failure = error as? Self
+        return failure?.mismatchedPeer != nil || failure == .unconfirmedProtocol || failure == .denied
+    }
+}
 
 struct TVProtocol: Decodable {
+    let version: Int
     let port: Int
     let timeoutMillis: Int
     let pairWindowMillis: Int
@@ -43,17 +72,25 @@ struct TVEndpoint: Codable, Equatable {
 struct TVPairQR: Decodable {
     private let type: String
     private let version: Int
+    private let advertisedProtocolVersion: Int?
     let url: URL
     let pin: String
     let token: String
     let certificate: String?
 
+    private enum CodingKeys: String, CodingKey {
+        case type, version, url, pin, token, certificate
+        case advertisedProtocolVersion = "protocolVersion"
+    }
+
     var endpoint: TVEndpoint { .init(url: url, pin: pin) }
+    var protocolVersion: Int { advertisedProtocolVersion ?? 1 }
 
     static func decode(_ code: String) throws -> Self {
         guard code.utf8.count <= TVProtocol.current.maxQrBytes else { throw TVConnectionError.invalid }
         var data = Data(code.utf8)
-        if code.hasPrefix("MIQ3:") {
+        let compactVersion: Int? = code.hasPrefix("MIQ4:") ? 4 : code.hasPrefix("MIQ3:") ? 3 : nil
+        if compactVersion != nil {
             let js = JSContext()!
             js.evaluateScript(String(decoding: PhoneData.resource("PairingQr", "js"), as: UTF8.self))
             guard let decoded = js.objectForKeyedSubscript("PairingQr")?
@@ -62,10 +99,12 @@ struct TVPairQR: Decodable {
         }
         let pair = try JSONDecoder().decode(Self.self, from: data)
         let fields = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?.keys.sorted()
-        let expected = (["type", "version", "url", "pin", "token"] + (pair.version == 1 ? ["certificate"] : [])).sorted()
-        guard fields == expected else { throw TVConnectionError.invalid }
-        guard pair.type == "miqat-tv-pair", [1, 2, 3].contains(pair.version),
-              (pair.version == 3) == code.hasPrefix("MIQ3:"),
+        var expected = ["type", "version", "url", "pin", "token"]
+        if pair.version == 1 { expected.append("certificate") }
+        if compactVersion != nil { expected.append("protocolVersion") }
+        guard fields == expected.sorted() else { throw TVConnectionError.invalid }
+        guard pair.type == "miqat-tv-pair",
+              compactVersion.map({ pair.version == $0 }) ?? [1, 2].contains(pair.version),
               pair.endpoint.valid, tokenShape(pair.token) else { throw TVConnectionError.invalid }
         if pair.version == 1 {
             guard let certificate = pair.certificate, certificate.utf8.count <= 4096,
@@ -128,6 +167,7 @@ enum TVKeychain {
 }
 
 final class TVConnection: NSObject, URLSessionTaskDelegate {
+    private static let logger = Logger(subsystem: "tv.miqat.ios", category: "Companion LAN")
     private let endpoint: TVEndpoint
     private var session: URLSession?
     @MainActor private var recordingProgress: [ObjectIdentifier: (Int) -> Void] = [:]
@@ -157,27 +197,68 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
         session = nil
     }
 
-    @MainActor func remote(credential: String) async throws -> TVRemoteState {
+    private enum RemoteExchange: Equatable {
+        case identity
+        case actions(version: Int32)
+    }
+
+    @MainActor func remote(for tv: PairedTV) async throws -> TVRemoteInventory {
+        guard !tv.pending, tv.endpoint == endpoint else { throw TVConnectionError.invalid }
+        let identity = try await exchange("info", as: TVIdentity.self, credential: tv.credential,
+                                          remoteExchange: .identity)
+        let version = identity.remoteVersion(savedProfile: tv.profile, local: Int32(TVProtocol.current.version))
+        guard version != CompanionProtocol.shared.NO_VERSION else { throw TVConnectionError.unconfirmedProtocol }
+        let state: TVRemoteState
         do {
-            let state = try await request("remote", as: TVRemoteState.self, credential: credential)
-            guard state.valid(allowed: TVProtocol.current.commands) else { throw TVConnectionError.invalid }
-            return state
+            state = try await exchange("remote", as: TVRemoteState.self, credential: tv.credential,
+                                       remoteExchange: .actions(version: version))
         } catch TVConnectionError.remoteUnavailable {
-            return .unavailable
+            Self.reportFailure(TVConnectionError.remoteUnavailable, action: "Paired TV remote inventory")
+            return TVRemoteInventory(version: version, state: .unavailable)
         }
+        guard let supported = state.supported(allowed: TVProtocol.current.commands) else { throw TVConnectionError.invalid }
+        return TVRemoteInventory(version: version, state: supported)
+    }
+
+    @MainActor func command(_ id: String, value: String, on tv: PairedTV) async throws -> TVRemoteState.Result {
+        let inventory = try await remote(for: tv)
+        guard inventory.state.permits(id, value: value, fresh: true, allowed: TVProtocol.current.commands)
+        else { return TVRemoteState.Result(status: .unavailable) }
+        return try await exchange("command", as: TVRemoteState.Result.self,
+                                  body: ["id": id, "value": value], credential: tv.credential,
+                                  remoteExchange: .actions(version: inventory.version))
     }
 
     @MainActor func request<Result: Decodable>(_ path: String, as: Result.Type, body: [String: Any]? = nil,
                                     credential: String? = nil, recording: URL? = nil,
                                     progress: ((Int) -> Void)? = nil) async throws -> Result {
-        let audioPath = path == "adhan-default" || path == "adhan-fajr"
-        guard let session,
-              recording == nil ? ["pair", "pair-status", "pair-complete", "info", "remote", "command", "settings"].contains(path)
-                  : audioPath && body == nil && credential != nil else {
-            throw TVConnectionError.invalid
+        try await exchange(path, as: Result.self, body: body, credential: credential, recording: recording,
+                           progress: progress, remoteExchange: nil)
+    }
+
+    @MainActor private func exchange<Result: Decodable>(_ path: String, as: Result.Type, body: [String: Any]? = nil,
+                                    credential: String? = nil, recording: URL? = nil,
+                                    progress: ((Int) -> Void)? = nil, remoteExchange: RemoteExchange?) async throws -> Result {
+        let read = body == nil && recording == nil
+        let jsonPost = body != nil && recording == nil
+        let permitted = switch path {
+        case "info", "remote": read && credential != nil
+        case "settings": recording == nil && credential != nil
+        case "pair", "pair-status": jsonPost && credential == nil
+        case "pair-complete": jsonPost && credential != nil
+        case "command": jsonPost && credential != nil && remoteExchange != nil
+        case "adhan-default", "adhan-fajr": body == nil && recording != nil && credential != nil
+        default: false
         }
-        var request = URLRequest(url: endpoint.url.appending(path: "v1", directoryHint: .isDirectory)
+        guard permitted, let session else { throw TVConnectionError.invalid }
+        try Task.checkCancellation()
+        let local = TVProtocol.current.version
+        let versions = CompanionProtocol.shared
+        let wireVersion: Int32 = if case let .actions(version)? = remoteExchange { version } else { Int32(local) }
+        let route = read ? versions.LEGACY_VERSION : wireVersion
+        var request = URLRequest(url: endpoint.url.appending(path: "v\(route)", directoryHint: .isDirectory)
             .appending(path: path, directoryHint: .notDirectory))
+        request.setValue(String(wireVersion), forHTTPHeaderField: versions.HEADER)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let credential {
             let tokens = credential.split(separator: ".")
@@ -209,20 +290,95 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
                 connection.invalidateAndCancel()
             }
         }
+        try Task.checkCancellation()
         let (bytes, response) = try await connection.bytes(for: request)
-        if path == "remote", body == nil, (response as? HTTPURLResponse)?.statusCode == 404 {
-            throw TVConnectionError.remoteUnavailable
-        }
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-              http.mimeType == "application/json", http.expectedContentLength <= Int64(TVProtocol.current.maxResponseBytes) else {
+        guard let http = response as? HTTPURLResponse else { throw TVConnectionError.unconfirmed }
+        if http.statusCode == 403 { throw TVConnectionError.denied }
+        if recording != nil, http.statusCode == 400 || http.statusCode == 500 {
             throw TVConnectionError.unconfirmed
         }
-        var result = Data()
-        for try await byte in bytes {
-            guard result.count < TVProtocol.current.maxResponseBytes else { throw TVConnectionError.invalid }
-            result.append(byte)
+        let declared = http.value(forHTTPHeaderField: versions.HEADER)
+        let match = versions.response(local: wireVersion, declared: declared, legacyIdentity: versions.NO_VERSION)
+        let protocolRefusal = http.statusCode == Int(versions.MISMATCH_STATUS)
+        let legacyRead = read && http.statusCode == 200 && declared == nil
+        let legacyIdentity = remoteExchange == .identity && http.statusCode == 200
+            && (declared == nil || match.advertised == versions.LEGACY_VERSION)
+        let legacyAction = remoteExchange == .actions(version: versions.LEGACY_VERSION) && http.statusCode == 200
+        guard protocolRefusal ? match.mismatch : (match.accepted || legacyRead || legacyIdentity || (legacyAction && declared == nil)) else {
+            throw TVConnectionError.unconfirmedProtocol
         }
-        return try JSONDecoder().decode(Result.self, from: result)
+        if path == "remote", http.statusCode == 404 { throw TVConnectionError.remoteUnavailable }
+        let responseLimit = TVProtocol.current.maxResponseBytes
+        let expectedLength = http.expectedContentLength
+        let requiresCompleteLength = protocolRefusal || legacyRead || legacyIdentity || legacyAction || recording != nil
+        guard protocolRefusal || http.statusCode == 200, http.mimeType == "application/json",
+              expectedLength <= Int64(responseLimit), !requiresCompleteLength || expectedLength > 0 else {
+            throw requiresCompleteLength ? TVConnectionError.unconfirmedProtocol : TVConnectionError.unconfirmed
+        }
+        do {
+            var result = Data()
+            for try await byte in bytes {
+                guard result.count < responseLimit else { throw TVConnectionError.invalid }
+                result.append(byte)
+            }
+            try Task.checkCancellation()
+            guard !requiresCompleteLength || Int64(result.count) == expectedLength else {
+                throw TVConnectionError.unconfirmedProtocol
+            }
+            let decoder = JSONDecoder()
+            if protocolRefusal {
+                guard try decoder.decode([String: String].self, from: result) == ["error": versions.MISMATCH_ERROR] else {
+                    throw TVConnectionError.unconfirmedProtocol
+                }
+                throw TVConnectionError.protocolMismatch(peer: match.advertised)
+            }
+            if remoteExchange == .identity {
+                let decoded = try decoder.decode(Result.self, from: result)
+                guard let identity = decoded as? TVIdentity,
+                      identity.valid(for: legacyIdentity ? Int(versions.LEGACY_VERSION) : local)
+                else { throw TVConnectionError.unconfirmedProtocol }
+                return decoded
+            }
+            if legacyRead && !legacyAction {
+                guard let credential else { throw TVConnectionError.unconfirmedProtocol }
+                try await confirmLegacyIdentity(path: path, data: result, credential: credential,
+                                                legacyVersion: versions.LEGACY_VERSION)
+                throw TVConnectionError.unconfirmedProtocol
+            }
+            return try decoder.decode(Result.self, from: result)
+        } catch let error where requiresCompleteLength && !TVConnectionError.invalidatesAccess(error) {
+            try Task.checkCancellation()
+            Self.reportFailure(error, action: "TV protocol reply")
+            throw TVConnectionError.unconfirmedProtocol
+        }
+    }
+
+    @MainActor private func confirmLegacyIdentity(path: String, data: Data, credential: String,
+                                                  legacyVersion: Int32) async throws {
+        let decoder = JSONDecoder()
+        switch path {
+        case "info":
+            let identity = try decoder.decode(TVIdentity.self, from: data)
+            guard identity.valid(for: Int(legacyVersion)) else { throw TVConnectionError.unconfirmedProtocol }
+            throw TVConnectionError.protocolMismatch(peer: legacyVersion)
+        case "settings":
+            let state = try decoder.decode(TVSettingsState.self, from: data)
+            guard state.systemLanguage != nil else {
+                throw TVConnectionError.unconfirmedProtocol
+            }
+        case "remote":
+            let state = try decoder.decode(TVRemoteState.self, from: data)
+            guard state.supported(allowed: TVProtocol.current.commands) != nil else { throw TVConnectionError.unconfirmedProtocol }
+        default:
+            throw TVConnectionError.unconfirmedProtocol
+        }
+        _ = try await request("info", as: TVIdentity.self, credential: credential)
+    }
+
+    static func reportFailure(_ error: Error, action: String) {
+        let failure = error as NSError
+        let stack = Thread.callStackSymbols.joined(separator: "\n")
+        logger.warning("\(action, privacy: .public) failed (\(failure.domain, privacy: .private):\(failure.code)); \(stack, privacy: .private)")
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,

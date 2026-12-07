@@ -399,7 +399,7 @@ var companion = require('./companion-session')(service, {
         media: media ? {kind: media.kind, state: media.event === 'progress' ? 'playing' : media.event} : {kind: '', state: 'idle'}});
     }});
   },
-  info: function () { return {protocol: 1, profile: 'lg', name: 'LG TV', version: require('./package.json').version,
+  info: function () { return {protocol: require('./companion-lan.json').version, profile: 'lg', name: 'LG TV', version: require('./package.json').version,
     systemLanguage: systemFormats ? systemFormats.language : ''}; },
   apply: function (expected, changes, callback) {
     var state = read(); companionSnapshot();

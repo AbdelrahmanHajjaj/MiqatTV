@@ -199,14 +199,19 @@ public final class MainActivity extends Activity {
             settingsUi.resumeEdit();
             for (LanTv tv : lanTvs)
                 io.execute(() -> {
-                    tv.connect();
+                    try {
+                        tv.connect();
+                    } catch (LanTv.ProtocolMismatch mismatch) {
+                        Log.i(TAG, "Saved TV requires a companion protocol update", mismatch);
+                    }
                     runOnUiThread(() -> {
                         if (!isDestroyed() && !networkBusy) {
                             if (page.equals("overview")
                                     && real() == tv
                                     && tv.online
                                     && tv.remote.length() == 0) remoteUi.readRemote();
-                            else if (page.equals("tvs") || page.equals("overview")) render();
+                            else if (page.equals("tvs") || page.equals("overview")
+                                    || real() == tv && page.equals("settings") && tv.protocolMismatch()) render();
                         }
                     });
                 });
@@ -318,6 +323,10 @@ public final class MainActivity extends Activity {
     }
 
     <T> void network(Callable<T> task, Consumer<T> done, Runnable failed) {
+        network(task, done, error -> failed.run());
+    }
+
+    <T> void network(Callable<T> task, Consumer<T> done, Consumer<Exception> failed) {
         if (networkBusy) return;
         networkBusy = true;
         final int generation = ++networkGeneration;
@@ -334,13 +343,14 @@ public final class MainActivity extends Activity {
                             done.accept(result);
                         });
                     } catch (Exception error) {
-                        Log.w(TAG, "Network task failed", error);
+                        if (LanTv.isProtocolMismatch(error)) Log.i(TAG, "TV companion protocol differs", error);
+                        else Log.w(TAG, "Network task failed", error);
                         runOnUiThread(() -> {
                             if (isDestroyed() || generation != networkGeneration) return;
                             networkTask = null;
                             networkBusy = false;
                             networkMessage = "working";
-                            failed.run();
+                            failed.accept(error);
                         });
                     }
                 });

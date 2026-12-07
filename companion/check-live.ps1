@@ -45,19 +45,43 @@ try {
         Start-Sleep -Milliseconds 200
     } while ($true)
     $raw = Invoke-FixtureAdb -CommandArgs @('-s',$Tv,'exec-out','run-as','tv.miqat.home','cat','files/companion-host-qr.json')
-    $qr = ($raw -join "`n") | ConvertFrom-Json
-    if ($qr.type -ne 'miqat-tv-pair' -or $qr.version -ne 3) { throw 'Unexpected TV fixture QR.' }
-    # Emulator NAT needs a local bridge; certificate, pin, token and both apps stay real.
-    $qr.url = "https://10.0.2.2:$port"
-    $fixtureQr = Join-Path $evidence 'bridge-qr.json'
-    $qr | ConvertTo-Json -Compress -Depth 8 | Set-Content $fixtureQr -Encoding utf8NoBOM
-    & node -e "const fs=require('fs'),codec=require('./companion/qr');const file=process.argv[1];fs.writeFileSync(file,codec.encode(JSON.parse(fs.readFileSync(file,'utf8'))))" $fixtureQr
-    if ($LASTEXITCODE -ne 0) { throw 'Compact fixture QR encoding failed.' }
-    Invoke-FixtureAdb -CommandArgs @('-s',$Tv,'forward',"tcp:$port","tcp:$port") | Out-Null
-    $bridge = $true
-    Invoke-FixtureAdb -CommandArgs @('-s',$Phone,'push',$fixtureQr,'/data/local/tmp/companion-live-qr.json') | Out-Null
-    Invoke-FixtureAdb -CommandArgs @('-s',$Phone,'shell','run-as','tv.miqat.companion','cp','/data/local/tmp/companion-live-qr.json','files/companion-live-qr.json') | Out-Null
-    $job = Start-Process -FilePath $Adb -ArgumentList @('-P',$ServerPort,'-s',$Phone,'shell','am','instrument','-w','-e','suite','live','tv.miqat.companion.test/tv.miqat.companion.CompanionCheck') -WindowStyle Hidden -RedirectStandardOutput $phoneLog -RedirectStandardError (Join-Path $evidence 'phone-two-emulator.stderr.txt') -PassThru
+    $prepareQr = @'
+const fs = require('node:fs');
+const path = require('node:path');
+try {
+  const companion = process.argv[1];
+  const config = require(path.join(companion, 'protocol', 'lan.json'));
+  const codec = require(path.join(companion, 'qr.js'));
+  const original = codec.decode(fs.readFileSync(0, 'utf8').replace(/[\r\n]+$/, ''));
+  const source = new URL(original.url);
+  const [first, second] = source.hostname.split('.').map(Number);
+  const privateAddress = first === 10 || (first === 172 && second >= 16 && second <= 31)
+    || (first === 192 && second === 168);
+  if (original.version !== config.qrVersion || original.protocolVersion !== config.version
+      || Number(source.port) !== config.port || !privateAddress) throw new Error();
+  const url = 'https://10.0.2.2:' + config.port;
+  const encoded = codec.encode({...original, url});
+  const bridged = codec.decode(encoded);
+  if (bridged.url !== url || ['type', 'version', 'protocolVersion', 'pin', 'token']
+      .some(field => bridged[field] !== original[field])) throw new Error();
+  fs.writeFileSync(process.argv[2], encoded, {flag: 'wx', mode: 0o600});
+} catch {
+  process.stderr.write('Unexpected TV fixture QR.\n');
+  process.exitCode = 1;
+}
+'@
+    $fixtureQr = Join-Path $evidence ('bridge-qr-' + [guid]::NewGuid().ToString('N') + '.json')
+    try {
+        ($raw -join [Environment]::NewLine) | & node -e $prepareQr $PSScriptRoot $fixtureQr
+        if ($LASTEXITCODE -ne 0) { throw 'Compact fixture QR encoding failed.' }
+        Invoke-FixtureAdb -CommandArgs @('-s',$Tv,'forward','--no-rebind',"tcp:$port","tcp:$port") | Out-Null
+        $bridge = $true
+        Invoke-FixtureAdb -CommandArgs @('-s',$Phone,'push',$fixtureQr,'/data/local/tmp/companion-live-qr.json') | Out-Null
+        Invoke-FixtureAdb -CommandArgs @('-s',$Phone,'shell','run-as','tv.miqat.companion','cp','/data/local/tmp/companion-live-qr.json','files/companion-live-qr.json') | Out-Null
+    } finally {
+        if (Test-Path -LiteralPath $fixtureQr -PathType Leaf) { Remove-Item -LiteralPath $fixtureQr -Force }
+    }
+    $job = Start-Process -FilePath $Adb -ArgumentList @('-P',$ServerPort,'-s',$Phone,'shell','am','instrument','-w','-r','-e','suite','live','tv.miqat.companion.test/tv.miqat.companion.CompanionCheck') -WindowStyle Hidden -RedirectStandardOutput $phoneLog -RedirectStandardError (Join-Path $evidence 'phone-two-emulator.stderr.txt') -PassThru
     $end = (Get-Date).AddSeconds(120)
     while (!$job.HasExited -and (Get-Date) -lt $end) {
         if ($bridge -and (Test-PhoneMarker 'companion-ui-offline-ready')) {
@@ -69,14 +93,24 @@ try {
         $job.Refresh()
     }
     if (!$job.HasExited) { throw 'Phone integration exceeded its bounded test window.' }
-    if ((Get-Content -Raw $phoneLog) -notmatch 'PASS: phone UI paired') { throw "Phone integration failed; inspect $phoneLog" }
-} finally {
-    if ($tvHost) {
-        Invoke-FixtureAdb -CommandArgs @('-s',$Tv,'shell','run-as','tv.miqat.home','touch','files/companion-host-stop') | Out-Null
-        if (!$tvHost.WaitForExit(30000)) { throw 'TV host did not stop; its own 180-second bound remains active.' }
+    $phoneResult = Get-Content -LiteralPath $phoneLog -Raw
+    if ($phoneResult -notmatch 'PASS: phone UI paired' -or $phoneResult -notmatch 'INSTRUMENTATION_CODE: -1') {
+        throw "Phone integration failed. Inspect $phoneLog"
     }
-    if ($bridge) { Invoke-FixtureAdb -CommandArgs @('-s',$Tv,'forward','--remove',"tcp:$port") | Out-Null }
-    Invoke-FixtureAdb -CommandArgs @('-s',$Phone,'shell','rm','-f','/data/local/tmp/companion-live-qr.json') | Out-Null
+} finally {
+    try {
+        if ($tvHost) {
+            Invoke-FixtureAdb -CommandArgs @('-s',$Tv,'shell','run-as','tv.miqat.home','touch','files/companion-host-stop') | Out-Null
+            if (!$tvHost.WaitForExit(30000)) { throw 'TV host did not stop within its cleanup window.' }
+        }
+    } finally {
+        try {
+            if ($bridge) { Invoke-FixtureAdb -CommandArgs @('-s',$Tv,'forward','--remove',"tcp:$port") | Out-Null }
+        } finally {
+            Invoke-FixtureAdb -CommandArgs @('-s',$Phone,'shell','rm','-f','/data/local/tmp/companion-live-qr.json') | Out-Null
+            Invoke-FixtureAdb -CommandArgs @('-s',$Phone,'shell','run-as','tv.miqat.companion','rm','-f','files/companion-live-qr.json') | Out-Null
+        }
+    }
 }
 if ((Get-Content -Raw $hostLog) -notmatch 'INSTRUMENTATION_CODE: -1') { throw "TV fixture cleanup failed; inspect $hostLog" }
 Write-Output 'PASS: real phone/TV apps in two owned emulators; injected approval, local bridge cut, credentials and preferences cleaned up.'

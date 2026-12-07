@@ -97,7 +97,7 @@ final class LiveUiCheck {
         android.content.Context context=test.getTargetContext();Phones store=new Phones(context);check(store.read().isEmpty(),"Fresh companion emulator trust required");
         File qrFile=new File(context.getFilesDir(),"companion-live-qr.json"),ready=new File(context.getFilesDir(),"companion-ui-offline-ready"),go=new File(context.getFilesDir(),"companion-ui-offline-go");
         check(!ready.exists()&&!go.exists(),"No stale bridge phase may be reused");
-        String qr=new String(Files.readAllBytes(qrFile.toPath()),StandardCharsets.UTF_8);String pin=qr.startsWith("MIQ3:")?PairingQr.decode(qr).pin:Json.string(Json.read(qr),"pin");
+        String qr=new String(Files.readAllBytes(qrFile.toPath()),StandardCharsets.UTF_8);String pin=PairingQr.isCompact(qr)?PairingQr.decode(qr).pin:Json.string(Json.read(qr),"pin");
         MainActivity[] current={null};String previous=context.getSharedPreferences("companion",0).getString("language","system");
         String previousName=context.getSharedPreferences("companion",0).getString("phone-name",null);
         try {
@@ -124,7 +124,7 @@ final class LiveUiCheck {
             untilUi(test,()->!a.networkBusy&&a.settingsUi.snapshot.getValues().get("display.size").equals("110"));
             check(verifier.call("GET","/v1/settings",null,phone.credential()).body.getJSONObject("values").getString("display.size").equals("110"),"Phone saved to real TV preference adapter");
             if (expectedProfile.equals("android")) {
-                check(initial.getString("prayer.location").equals("cairo") && initial.getString("prayer.method").equals("EGYPTIAN")
+                check(initial.getString("prayer.location").equals("cairo") && initial.getString("prayer.method").equals("city-default")
                         && initial.getString("prayer.asr").equals("hanafi") && initial.getString("prayer.hijri").equals("0"),
                         "Android TV host starts with Cairo calculation settings");
                 PhoneStore savedPhone = PhoneStore.read(context);
@@ -141,13 +141,13 @@ final class LiveUiCheck {
                     click(test, a, "tv.sync.now");
                     untilUi(test, () -> !a.networkBusy && "makkah".equals(a.settingsUi.snapshot.getValues().get("prayer.location")));
                     JSONObject synced = verifier.call("GET","/v1/settings",null,phone.credential()).body.getJSONObject("values");
-                    check(synced.getString("prayer.method").equals("UMM_AL_QURA") && synced.getString("prayer.asr").equals("hanafi"),
-                            "Location-only sync follows the new city method and keeps the selected TV Asr school");
-                    JSONObject reset = verifier.call("POST", "/v1/settings", new JSONObject().put("expected", synced)
+                    check(synced.getString("prayer.method").equals("city-default") && synced.getString("prayer.asr").equals("hanafi"),
+                            "Location-only sync keeps City default and the selected TV Asr school");
+                    JSONObject reset = verifier.call("POST", "/v2/settings", new JSONObject().put("expected", synced)
                             .put("changes", Json.object("prayer.location", "cairo").put("prayer.asr", "hanafi")), phone.credential()).body;
                     JSONObject cairo = reset.getJSONObject("values");
                     check(reset.getString("status").equals("saved") && cairo.getString("prayer.location").equals("cairo")
-                            && cairo.getString("prayer.method").equals("EGYPTIAN") && cairo.getString("prayer.asr").equals("hanafi")
+                            && cairo.getString("prayer.method").equals("city-default") && cairo.getString("prayer.asr").equals("hanafi")
                             && cairo.getString("prayer.hijri").equals("0"), "Restore the Cairo TV calculation settings");
 
                     makkah.changed(Map.of("prayer.method", "EGYPTIAN", "prayer.asr", "hanafi", "prayer.hijri-offset", "0")).save(context);

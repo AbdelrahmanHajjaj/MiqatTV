@@ -15,6 +15,7 @@ function fixture(supported=true) {
     module:moduleFixture,Buffer,process:{hrtime:()=>[100,0]},
     setTimeout(callback){const id=++token;timers.set(id,callback);return id;},clearTimeout(id){timers.delete(id);},
     require(name){
+      if(name==='./Miqat-core')return require('./build/service/Miqat-core');
       if(name==='./companion-server')return {supported:()=>supported,privateAddress:address=>address==='192.168.1.5',
         listen(identity,pairing,settings,changed,host,config,ready){assert.equal(host,'192.168.1.5');const listener={pairing,settings,changed,ready,close(done){closed++;if(done)done();}};listeners.push(listener);return listener;}};
       if(name==='os')return {networkInterfaces:()=>({eth0:[{family:'IPv4',address:'192.168.1.5',internal:false}]})};
@@ -42,6 +43,12 @@ assert.equal(env.storeReads,0);assert.equal(env.activities.length,0,'untrusted c
 const updates=env.subscribe('foreground-a');env.activities.shift()({activityId:1});assert.equal(env.storeReads,1);assert.equal(updates.at(-1).companion.listening,false);
 assert.equal(env.command('foreground-a','open')[0].returnValue,false,'pairing page required');
 const listener=env.open('foreground-a');const qr=updates.at(-1).companion.qr;assert.equal(qr.url,'https://192.168.1.5:'+config.port);
+assert.equal(qr.protocolVersion,config.version);
+const foreground=updates.length;
+listener.settings.protocolMismatch('pairPhoneProtocolUpdate');
+assert.equal(updates.length,foreground+1);assert.equal(updates.at(-1).protocolUpdate,'pairPhoneProtocolUpdate');
+assert.equal(updates.at(-1).companion.pending,null);assert.equal(updates.at(-1).current,undefined);
+listener.changed();assert.equal(updates.at(-1).protocolUpdate,undefined,'ordinary updates never replay the notice');
 assert.equal(env.send('companionLeave',{session:'foreground-a'},{sender:'other.app'})[0].returnValue,false);assert.equal(env.closed,0);
 const nonce=pairingModule.token();listener.pairing.request(qr.token,'Home phone',nonce,100000);listener.changed();
 assert.equal(updates.at(-1).companion.pending.code,pairingModule.code(qr.token,nonce));
@@ -52,6 +59,8 @@ const grant=listener.pairing.poll(qr.token,nonce,100000);assert.equal(listener.p
 listener.pairing.finish(grant.id,grant.secret,100000);listener.changed();assert.equal(updates.at(-1).companion.qr,null);
 assert.equal(updates.at(-1).companion.phones[0].name,'Home phone');assert.equal(env.timers.size,0,'completion clears the expiring window');
 const second=env.subscribe('foreground-b');let result;
+listener.settings.protocolMismatch('pairProtocolUpdate');assert.equal(second.at(-1).protocolUpdate,'pairProtocolUpdate');
+assert.equal(updates.at(-1).protocolUpdate,'pairProtocolUpdate');assert.equal(env.writes,0);
 listener.settings.apply({}, {},(error,value)=>result=value);assert.equal(result.status,'busy');assert.equal(env.writes,0);
 env.ui('foreground-a',false,false);env.ui('foreground-b',false,false);listener.settings.apply({}, {},(error,value)=>result=value);
 assert.equal(result.status,'saved');assert.equal(env.writes,1);assert.equal(second.at(-1).current.prefs.volume,1);
@@ -61,6 +70,7 @@ env.ui('foreground-b');assert.equal(env.command('foreground-b','revoke',{id:gran
 env.ui('foreground-a');env.command('foreground-a','open');assert.equal(updates.at(-1).companion.ownsPairing,true);
 env.ui('foreground-a',false,false);assert.equal(second.at(-1).companion.open,false,'leaving the owning page cancels the pending window for other sessions');
 env.cancel('foreground-b');assert.equal(env.closed,0);env.cancel('foreground-a');assert.equal(env.closed,1);assert.equal(env.completed.length,1);
+const inactive=updates.length+second.length;listener.settings.protocolMismatch('pairProtocolUpdate');assert.equal(updates.length+second.length,inactive);
 const legacy=fixture(false);const unsupported=legacy.subscribe('old-tv');assert.equal(unsupported.at(-1).companion.supported,false);assert.equal(legacy.storeReads,0);assert.equal(legacy.activities.length,0);legacy.cancel('old-tv');
 const early=fixture();early.subscribe('early');early.cancel('early');early.activities.shift()({activityId:2});assert.equal(early.storeReads,0);assert.equal(early.completed.length,1);
 const generating=fixture();generating.subscribe('keygen');generating.activities.shift()({activityId:3});generating.ui('keygen');generating.command('keygen','open');

@@ -1,6 +1,7 @@
 'use strict';
 var tls = require('tls'), crypto = require('crypto');
 var wire = require('./companion-wire');
+var protocol = require('./Miqat-core').tv.miqat.core.CompanionProtocol;
 function options() {
   if (typeof tls.createSecureContext === 'function') {
     if (!tls.TLSSocket || typeof tls.TLSSocket.prototype.disableRenegotiation !== 'function') { throw new Error('Unsupported TLS'); }
@@ -38,50 +39,76 @@ function listen(identity, pairing, settings, changed, host, config, ready, loopb
   var server = tls.createServer(selected, function (socket) {
     if (closed || !privateAddress(socket.remoteAddress, loopback)) { socket.destroy(); return; }
     if (typeof socket.disableRenegotiation === 'function') { socket.disableRenegotiation(); }
-    var input = wire.buffer(''), done = false;
+    var input = wire.buffer(''), done = false, negotiated = false;
     function respond(status, body) {
       if (done || socket.destroyed) { return; } done = true;
       var text;
       try { text = JSON.stringify(body); } catch (error) { console.error('Companion response encoding failed', error && error.message); status = 500; text = '{"error":"unavailable"}'; }
       if (typeof text !== 'string' || Buffer.byteLength(text) > config.maxResponseBytes) { status = 500; text = '{"error":"unavailable"}'; }
       socket.end('HTTP/1.1 ' + status + ' Response\r\nContent-Type: application/json\r\nContent-Length: ' + Buffer.byteLength(text) +
-        '\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n' + text);
+        '\r\nConnection: close\r\nCache-Control: no-store\r\n' +
+        (status === protocol.MISMATCH_STATUS || status === 200 && negotiated ? protocol.HEADER + ': ' + config.version + '\r\n' : '') + '\r\n' + text);
     }
     function result(error, value) { respond(error ? 500 : 200, error ? {error: 'unavailable'} : value); }
+    function authorized(verify) {
+      try { verify(); return true; }
+      catch (error) { console.error('Companion request denied', error && error.message, error && error.stack); respond(403, {error: 'denied'}); return false; }
+    }
+    function versionAccepted(request) {
+      var declared = request.headers[protocol.HEADER.toLowerCase()];
+      var match = protocol.request(config.version, request.version, declared === undefined ? null : declared, request.method === 'GET');
+      if (match.accepted) { negotiated = true; return true; }
+      if (match.mismatch) {
+        respond(protocol.MISMATCH_STATUS, {error: protocol.MISMATCH_ERROR});
+        settings.protocolMismatch(protocol.updateMessage(config.version, match.advertised, false));
+      } else { respond(400, {error: 'invalid'}); }
+      return false;
+    }
     function route(request) {
-      var body = request.method === 'POST' ? wire.json(request.body, config.maxBodyBytes) : Object.create(null);
+      var post = request.method === 'POST', operation = request.operation;
+      var body = post ? wire.json(request.body, config.maxBodyBytes) : Object.create(null);
       var time = process.hrtime(), now = time[0] * 1000 + time[1] / 1000000;
-      if (request.method === 'POST' && (request.path === '/v1/pair' || request.path === '/v1/pair-status')) {
-        wire.keys(body, request.path === '/v1/pair' ? ['token', 'name', 'nonce'] : ['token', 'nonce']);
-        var token = wire.string(body, 'token'), nonce = wire.string(body, 'nonce'), response;
-        try {
-          if (request.path === '/v1/pair') {
-            var pending = pairing.request(token, wire.string(body, 'name'), nonce, now); changed(); response = {state: 'pending', code: pending.code};
-          } else {
-            var grant = pairing.poll(token, nonce, now); response = grant ? {state: 'approved', id: grant.id, secret: grant.secret} : {state: 'pending'};
-          }
-        } catch (denied) { console.error('Companion request denied', denied && denied.message); respond(403, {error: 'denied'}); return; }
-        respond(200, response); return;
+      if (post && operation === 'pair') {
+        wire.keys(body, ['token', 'name', 'nonce']);
+        var token = wire.string(body, 'token'), nonce = wire.string(body, 'nonce'), name = wire.string(body, 'name');
+        if (!authorized(function () { pairing.verifyRequest(token, name, nonce, now); }) || !versionAccepted(request)) { return; }
+        var pending = pairing.request(token, name, nonce, now); changed();
+        respond(200, {state: 'pending', code: pending.code}); return;
+      }
+      if (post && operation === 'pair-status') {
+        wire.keys(body, ['token', 'nonce']);
+        var candidate = wire.string(body, 'token'), waiting = wire.string(body, 'nonce');
+        if (!authorized(function () { pairing.verifyPoll(candidate, waiting, now); }) || !versionAccepted(request)) { return; }
+        var grant = pairing.poll(candidate, waiting, now);
+        respond(200, grant ? {state: 'approved', id: grant.id, secret: grant.secret} : {state: 'pending'}); return;
       }
       var authorization = request.headers.authorization || '';
       if (!/^Bearer [A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43}$/.test(authorization)) { respond(403, {error: 'denied'}); return; }
       var id = authorization.slice(7, 50), secret = authorization.slice(51);
-      if (request.path === '/v1/pair-complete' && request.method === 'POST') {
-        wire.keys(body, []); pairing.finish(id, secret, now); changed(); respond(200, {state: 'paired'}); return;
+      if (post && operation === 'pair-complete') {
+        wire.keys(body, []);
+        if (!authorized(function () { pairing.verifyGrant(id, secret, now); }) || !versionAccepted(request)) { return; }
+        pairing.finish(id, secret, now); changed(); respond(200, {state: 'paired'}); return;
       }
       if (!pairing.authenticate(id, secret)) { respond(403, {error: 'denied'}); return; }
-      if (request.path === '/v1/info' && request.method === 'GET') { settings.info(result); }
-      else if (request.path === '/v1/remote' && request.method === 'GET' && typeof settings.remote === 'function') { settings.remote(result); }
-      else if (request.path === '/v1/command' && request.method === 'POST' && typeof settings.command === 'function') {
+      if (operation !== 'settings' && (post ? operation !== 'command' || typeof settings.command !== 'function' :
+        operation !== 'info' && (operation !== 'remote' || typeof settings.remote !== 'function'))) { respond(404, {error: 'unknown'}); return; }
+      if (post && operation === 'command') {
         wire.keys(body, ['id', 'value']);
         var command = wire.string(body, 'id'), value = wire.string(body, 'value');
-        if (config.commands.indexOf(command) < 0 || value.length > 2048) { throw new Error('Unsupported command'); }
-        settings.command(command, value, result);
+        if (config.commands.indexOf(command) < 0 || !protocol.acceptsCommandValue(command, value)) { throw new Error('Unsupported command'); }
       }
-      else if (request.path === '/v1/settings' && request.method === 'GET') { settings.read(result); }
-      else if (request.path === '/v1/settings' && request.method === 'POST') {
-        wire.keys(body, ['expected', 'changes']); settings.apply(body.expected, body.changes, result);
-      } else { respond(404, {error: 'unknown'}); }
+      if (post && operation === 'settings') {
+        wire.keys(body, ['expected', 'changes']);
+        wire.requireObject(body.expected);
+        wire.requireObject(body.changes);
+      }
+      if (!versionAccepted(request)) { return; }
+      if (operation === 'info') { settings.info(result); }
+      else if (operation === 'remote') { settings.remote(result); }
+      else if (operation === 'command') { settings.command(command, value, result); }
+      else if (post) { settings.apply(body.expected, body.changes, result); }
+      else { settings.read(result); }
     }
     socket.on('data', function (chunk) {
       if (done) { return; }

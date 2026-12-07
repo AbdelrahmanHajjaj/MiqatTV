@@ -34,6 +34,9 @@ final class TvSyncUi {
     }
 
     void render(LanTv tv) {
+        String update = tv.protocolUpdateMessage();
+        if (update != null)
+            a.body.addView(a.views.text(a.t(update), 14, a.accent));
         String key = "sync-categories-" + tv.key;
         Set<String> selected = new LinkedHashSet<>(a.prefs().getStringSet(key,
                 new LinkedHashSet<>(TvSync.INSTANCE.getDefaults())));
@@ -70,13 +73,13 @@ final class TvSyncUi {
                 if (enabled) selected.add(category);
                 else selected.remove(category);
                 a.prefs().edit().putStringSet(key, new LinkedHashSet<>(selected)).apply();
-                now.setEnabled(!selected.isEmpty() && !a.networkBusy);
+                now.setEnabled(!selected.isEmpty() && !a.networkBusy && !tv.protocolMismatch());
             });
             toggle.setPaddingRelative(a.views.dp(16), a.views.dp(6), a.views.dp(16), a.views.dp(6));
             toggle.setSwitchPadding(a.views.dp(12));
             toggle.setTag("tv.sync." + category);
         }
-        now.setEnabled(!selected.isEmpty() && !a.networkBusy);
+        now.setEnabled(!selected.isEmpty() && !a.networkBusy && !tv.protocolMismatch());
         now.setTag("tv.sync.now");
     }
 
@@ -111,7 +114,7 @@ final class TvSyncUi {
     }
 
     private void syncPhone(LanTv tv, List<String> categories) {
-        if (a.real() != tv || a.networkBusy) return;
+        if (a.real() != tv || a.networkBusy || tv.protocolMismatch()) return;
         Map<String, String> phoneValues = new LinkedHashMap<>();
         Map<String, java.io.File> recordings = new LinkedHashMap<>();
         Set<String> expectedRecordings = new LinkedHashSet<>();
@@ -121,7 +124,7 @@ final class TvSyncUi {
             String city = PhoneStore.detectedCityId(location);
             if (phone.locationReady && !city.equals("custom") && !city.equals("detected"))
                 phoneValues.put("prayer.location", city);
-            phoneValues.put("prayer.method", phone.effectiveMethod.name());
+            phoneValues.put("prayer.method", phone.value("prayer.method"));
             for (String id : new String[] {"prayer.asr", "reminders.voice",
                     "reminders.volume", "appearance.theme",
                     "display.clock", "display.digits", "display.size"}) phoneValues.put(id, phone.value(id));
@@ -189,9 +192,10 @@ final class TvSyncUi {
             runningSync = null;
             a.settingsUi.snapshot = saved;
             a.render();
-        }, () -> {
+        }, error -> {
             if (a.real() != tv) return;
-            progress.failUnfinished(tv.needsRefresh ? "read_failed" : "tv_sync_failed");
+            progress.failUnfinished(LanTv.protocolUpdateMessage(error,
+                    tv.needsRefresh ? "read_failed" : "tv_sync_failed"));
             syncProgress(tv, progress);
             runningSync = null;
             a.render();
@@ -217,8 +221,11 @@ final class TvSyncUi {
                     copied = true;
                     failed.remove(id);
                 }
+            } catch (LanTv.ProtocolMismatch mismatch) {
+                throw mismatch;
             } catch (Exception failure) {
                 if (Thread.currentThread().isInterrupted()) throw failure;
+                Log.w(TAG, "TV recording sync failed", failure);
             }
         }
         progress.recordingsFinished(tv.customAdhanSync, new ArrayList<>(expected), new ArrayList<>(failed));

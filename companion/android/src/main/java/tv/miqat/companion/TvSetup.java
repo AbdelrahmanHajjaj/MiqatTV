@@ -66,6 +66,19 @@ final class TvSetup {
         source();
     }
 
+    void openPlatform(String id) {
+        if (!platform.equals(id)) {
+            channel = "production";
+            local = false;
+        }
+        platform = id;
+        step = 1;
+        if (id.equals("lg")) {
+            a.lgSetup = new LgSetup(a, channel, local);
+            a.navigate("lg-setup");
+        } else a.navigate("tv-setup");
+    }
+
     private void platforms() {
         JSONArray platforms = a.catalog.data.optJSONArray("setupPlatforms");
         for (int i = 0; i < platforms.length(); i++) {
@@ -78,18 +91,7 @@ final class TvSetup {
                             "tv",
                             a.catalog.label(item, a.ar),
                             "",
-                            () -> {
-                                if (!platform.equals(id)) {
-                                    channel = "production";
-                                    local = false;
-                                }
-                                platform = id;
-                                step = 1;
-                                if (id.equals("lg")) {
-                                    a.lgSetup = new LgSetup(a, channel, local);
-                                    a.navigate("lg-setup");
-                                } else a.render();
-                            });
+                            () -> openPlatform(id));
             row.setTag("setup.platform." + id);
             row.setContentDescription(a.catalog.label(item, a.ar));
         }

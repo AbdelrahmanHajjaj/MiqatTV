@@ -1,8 +1,8 @@
 // Local native LG endpoint + explicitly selected owned Android emulator. No TV/camera/remote evidence.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {execFileSync,spawn}=require('node:child_process');
-const server=require('../platforms/webos/service/companion-server');
-const {Pairing}=require('../platforms/webos/service/companion-pairing');
+const server=require('../platforms/webos/build/service/companion-server');
+const {Pairing}=require('../platforms/webos/build/service/companion-pairing');
 const identities=require('../platforms/webos/build/service/companion-identity');
 const adapter=require('../platforms/webos/build/service/companion-settings'),core=require('../platforms/webos/build/service/core');
 const config=require('./protocol/lan.json'),phone=process.argv[2]||'127.0.0.1:5581',adbPort=Number(process.argv[3]||15037);
@@ -27,7 +27,8 @@ const now=()=>{const t=process.hrtime();return t[0]*1000+t[1]/1e6;};
   const pairing=new Pairing({read:()=>saved,write(value){saved=value;}},config);
   const identity=await new Promise((resolve,reject)=>identities.load({read:()=>null,write(){}},(error,value)=>error?reject(error):resolve(value)));
   const settings={
-    info(done){done(null,{protocol:1,profile:'lg',name:'LG local integration fixture',version:'test',systemLanguage:''});},
+    info(done){done(null,{protocol:config.version,profile:'lg',name:'LG local integration fixture',version:'test',systemLanguage:''});},
+    protocolMismatch(){},
     read(done){reads++;done(null,adapter.snapshot(state));},
     apply(expected,changes,done){
       const edit=adapter.patch(state,expected,changes);
@@ -45,7 +46,7 @@ const now=()=>{const t=process.hrtime();return t[0]*1000+t[1]/1e6;};
         const pending=pairing.state(now()).pending;
         if(pending&&pending.name==='Companion integration fixture'&&!pairing.state(now()).approved)pairing.approve(pending.nonce,now());
       },'127.0.0.1',config,error=>error?reject(error):resolve(),true);});
-      qr={type:'miqat-tv-pair',version:config.qrVersion,pin:identity.pin,token:pairing.open(now())};
+      qr={type:'miqat-tv-pair',version:config.qrVersion,protocolVersion:config.version,pin:identity.pin,token:pairing.open(now())};
     }
     qr.url='https://10.0.2.2:'+config.port;
     fs.writeFileSync(qrFile,require('./qr').encode(qr),{flag:'wx',mode:0o600});

@@ -12,6 +12,25 @@ struct TVThemeDraft: Encodable, Equatable {
     var surface: String?
     private static let logger = Logger(subsystem: "tv.miqat.ios", category: "Appearance")
 
+    struct PreviewPalette: Decodable {
+        let colors: [String: String]?
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            do {
+                colors = try container.decode([String: String].self)
+            } catch let error as DecodingError {
+                let stack = Thread.callStackSymbols.joined(separator: "\n")
+                TVThemeDraft.logger.warning("TV preview palette could not be decoded: \(String(describing: error), privacy: .private)\n\(stack, privacy: .private)")
+                colors = nil
+            }
+        }
+    }
+
+    static func opensEditor(palette: String?, editingAvailable: Bool) -> Bool {
+        editingAvailable && (palette?.isEmpty ?? true)
+    }
+
     static func read(_ value: String) -> Self? {
         if value.isEmpty {
             return Self(version: 1, colors: nil, background: nil, lighting: nil, surface: nil)

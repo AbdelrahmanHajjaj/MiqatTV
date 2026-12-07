@@ -4,14 +4,6 @@ import Security
 import SwiftUI
 import VisionKit
 
-struct TVIdentity: Decodable {
-    let protocolVersion: Int
-    let profile: String
-    let name: String
-    private enum CodingKeys: String, CodingKey { case protocolVersion = "protocol", profile, name }
-    var valid: Bool { protocolVersion == 1 && ["android", "lg"].contains(profile) && !name.isEmpty && name.utf8.count <= 256 }
-}
-
 @MainActor
 final class PairedTVs: ObservableObject {
     @Published private(set) var records: [PairedTV] = []
@@ -147,7 +139,18 @@ struct TVPairing: View {
 
     private func begin(_ input: String) {
         guard task == nil, let name = validName, !store.inaccessible else { return }
-        guard let qr = try? TVPairQR.decode(input) else { failure = "invalid_qr"; return }
+        let qr: TVPairQR
+        do {
+            qr = try TVPairQR.decode(input)
+        } catch {
+            TVConnection.reportFailure(error, action: "TV pairing QR decoding")
+            failure = "invalid_qr"
+            return
+        }
+        guard qr.protocolVersion == TVProtocol.current.version else {
+            failure = TVConnectionError.updateMessage(peer: Int32(qr.protocolVersion))
+            return
+        }
         failure = nil
         savedPhoneName = name
         code = ""
@@ -157,7 +160,10 @@ struct TVPairing: View {
                 try await pair(qr, name: name)
                 dismiss()
             } catch {
-                if !Task.isCancelled { failure = "pair_failed" }
+                if !Task.isCancelled {
+                    TVConnection.reportFailure(error, action: "TV pairing")
+                    failure = TVConnectionError.message(for: error, fallback: "pair_failed")
+                }
             }
         }
     }
@@ -175,11 +181,17 @@ struct TVPairing: View {
         if let saved = store.records.first(where: { $0.id == pair.pin }) {
             let repaired = PairedTV(endpoint: pair.endpoint, clientID: saved.clientID, secret: saved.secret,
                                    name: saved.name, profile: saved.profile, pending: saved.pending)
-            let existing = try? await verify(repaired, link: link)
-            if var verified = existing {
+            let verified: PairedTV?
+            do {
+                verified = try await verify(repaired, link: link)
+            } catch TVConnectionError.denied {
+                TVConnection.reportFailure(TVConnectionError.denied, action: "Saved TV credential")
+                verified = nil
+            }
+            if var confirmed = verified {
                 try Task.checkCancellation()
-                if !saved.pending { verified.name = saved.name }
-                try store.save(verified)
+                if !saved.pending { confirmed.name = saved.name }
+                try store.save(confirmed)
                 return
             }
         }
@@ -217,12 +229,26 @@ struct TVPairing: View {
     }
 
     private func verify(_ record: PairedTV, link: TVConnection) async throws -> PairedTV {
+        var acknowledgementDenied = false
         if record.pending {
-            _ = try? await link.request("pair-complete", as: PairResponse.self, body: [:], credential: record.credential)
+            do {
+                _ = try await link.request("pair-complete", as: PairResponse.self, body: [:], credential: record.credential)
+            } catch {
+                if (error as? TVConnectionError)?.mismatchedPeer != nil { throw error }
+                try Task.checkCancellation()
+                acknowledgementDenied = (error as? TVConnectionError) == .denied
+                TVConnection.reportFailure(error, action: "TV pairing acknowledgement")
+            }
         }
         try Task.checkCancellation()
-        let identity = try await link.request("info", as: TVIdentity.self, credential: record.credential)
-        guard identity.valid else { throw TVConnectionError.unconfirmed }
+        let identity: TVIdentity
+        do {
+            identity = try await link.request("info", as: TVIdentity.self, credential: record.credential)
+        } catch TVConnectionError.denied where record.pending && !acknowledgementDenied {
+            TVConnection.reportFailure(TVConnectionError.denied, action: "Pending TV identity")
+            throw TVConnectionError.unconfirmed
+        }
+        guard identity.valid(for: TVProtocol.current.version) else { throw TVConnectionError.unconfirmed }
         var confirmed = record
         confirmed.pending = false
         confirmed.name = identity.name

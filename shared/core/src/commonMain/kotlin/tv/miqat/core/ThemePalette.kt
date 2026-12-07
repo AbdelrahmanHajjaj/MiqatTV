@@ -12,6 +12,10 @@ object ThemePalette {
         return readable(roles.zip(values).toMap(), "classic", 1f)
     }
 
+    @Ignore
+    fun completePalette(roles: List<String>, colors: Map<String, String>): Boolean =
+        colors.keys == roles.toSet() && colors.values.all(::validColor) && readable(colors, "classic", 1f)
+
     fun importLimit(): Int = 16_384
 
     private val groundRoles = listOf("lapis-950", "lapis-900", "lapis-800", "lapis-700")

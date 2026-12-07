@@ -375,7 +375,7 @@ function phoneText(strings, controls) {
   const sharedLabels = new Set(controls.filter(control => control.shared).map(control => control.label));
   const text = {...read('companion/strings.json'), ...Object.fromEntries(Object.entries(strings).filter(([key]) =>
     sharedLabels.has(key) || key.startsWith('about') || key.startsWith('online') ||
-    ['jumuah', 'appearancePresets', 'homeLayout', 'cityDefaultMethod'].includes(key)))};
+    ['jumuah', 'appearancePresets', 'homeLayout', 'cityDefaultMethod', 'pairProtocolUpdate', 'pairPhoneProtocolUpdate'].includes(key)))};
   for (const label of sharedLabels) {
     const [key, index] = label.split(':');
     if (index !== undefined) text[label] = {ar: strings[key].ar[index], en: strings[key].en[index]};
@@ -383,7 +383,7 @@ function phoneText(strings, controls) {
   return text;
 }
 
-export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) {
+export function generate(platforms = ['android','lg']) {
   const controls = read('shared/data/ui-contract.json'), strings = read('shared/data/strings.json');
   const contract = read('companion/contract.json');
   validateUiContract(controls, strings);
@@ -450,23 +450,11 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     const gaps = read(gapPath + 'ui-gaps.json'), choiceGaps = read(gapPath + 'ui-choice-gaps.json');
     const unsupported = new Set(gaps.map(x=>x.id));
     const localAppearance = id => ['appearance.advanced', 'appearance.apply', 'appearance.presets'].includes(id);
-    // Older version-1 clients reject unknown IDs even when a control is unavailable.
-    const entries = all.filter(c => !wireOnly || c.id !== 'reminders.pause-media').map(c=>{
+    const entries = all.map(c=>{
       const onDevice = c.id === 'reminders.pause-media' || platform === 'lg' && c.section === 'favourites' && c.kind === 'action';
       const localPlayback = platform === 'lg' && c.id === 'radio.playback';
       const missing = choiceGaps.find(x=>x.id===c.id)?.values || [];
       let options = c.options.filter(x=>!missing.includes(x.value));
-      if (platform === 'lg' && c.id === 'appearance.theme') options = options.filter(x => x.value !== 'custom');
-      // Older LG pairing clients validate the complete list of options against their bundled profile.
-      if (platform === 'lg' && ['display.language', 'display.clock'].includes(c.id)) options = options.filter(x => x.value !== 'system');
-      // Android v1 clients require a concrete calculation method for the nearby prayer comparison.
-      if (platform === 'android' && c.id === 'prayer.method') options = options.filter(x => x.value !== 'city-default');
-      // Paired v1 Android phones reject the entire settings response if it offers a new digit option.
-      if (platform === 'android' && c.id === 'display.digits') options = options.filter(x => x.value !== 'auto');
-      if (platform === 'lg' && c.id === 'appearance.background') {
-        const local = ['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky'];
-        options = options.filter(option => !local.includes(option.value));
-      }
       // The phone exposes the two independently persisted positions as separate editors.
       if(c.id==='appearance.position')options=options.filter(x=>!['top','bottom'].includes(x.value));
       let def = defaults[c.id];
@@ -538,11 +526,11 @@ if (invoked && process.argv[2] === '--record-android-saved-choices') {
   if(process.argv[2]==='--android-tv') {
     writeAndroidBindings('platforms/android-tv', read('platforms/android-tv/src/androidTest/assets/ui-gaps.json'));
     const output=new URL('platforms/android-tv/build/generated/companion/',root);mkdirSync(output,{recursive:true});
-    writeFileSync(new URL('catalog.json',output),JSON.stringify(generate(['android'], {wireOnly:true})));process.exit(0);
+    writeFileSync(new URL('catalog.json',output),JSON.stringify(generate(['android'])));process.exit(0);
   }
   if(process.argv[2]==='--lg-tv') {
     const output=new URL('platforms/webos/build/service/',root);mkdirSync(output,{recursive:true});
-    writeFileSync(new URL('companion-catalog.json',output),JSON.stringify(generate(['lg'], {wireOnly:true}).profiles.lg));process.exit(0);
+    writeFileSync(new URL('companion-catalog.json',output),JSON.stringify(generate(['lg']).profiles.lg));process.exit(0);
   }
   const output = new URL('android/build/generated/companion/',import.meta.url);
   mkdirSync(output,{recursive:true});

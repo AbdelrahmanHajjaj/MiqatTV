@@ -14,7 +14,7 @@ final class LGSetup: ObservableObject {
     }
 
     private static let lastAddress = "lg-installation-address"
-    @Published var address = UserDefaults.standard.string(forKey: LGSetup.lastAddress) ?? ""
+    @Published var address: String
     @Published var passphrase = ""
     @Published var remember = false
     @Published var approval: Candidate?
@@ -28,6 +28,10 @@ final class LGSetup: ObservableObject {
     @Published private(set) var fraction: Double?
     private var client: LGSSH?
     private var task: Task<Void, Never>?
+
+    init(address: String = "") {
+        self.address = address.isEmpty ? UserDefaults.standard.string(forKey: Self.lastAddress) ?? "" : address
+    }
 
     var busy: Bool { stage != nil }
 

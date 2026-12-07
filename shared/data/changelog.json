@@ -5,6 +5,8 @@
      "ar": "يرفض تلفاز أندرويد استيراد ملفات السمات التي تحتوي على حقول مكررة."},
     {"en": "Phones confirm a saved Custom TV theme after reconnecting when the save reply is lost.",
      "ar": "يتأكد الهاتف من حفظ السمة المخصّصة للتلفاز بعد إعادة الاتصال إذا فُقد ردّ الحفظ."},
+    {"en": "After updating your phone, keep using the remote for a previously paired TV. Open the TV update option for settings that need a newer version.",
+     "ar": "بعد تحديث هاتفك، يمكنك متابعة التحكّم بالتلفاز المقترن سابقًا. افتح خيار تحديث التلفاز لاستخدام الإعدادات التي تتطلب إصدارًا أحدث."},
     {"en": "On Android 12 and later, updates from About on Miqat Phone and Android TV install without Android’s confirmation screen.",
      "ar": "على أندرويد 12 وما بعده، تُثبَّت التحديثات من «عن ميقات» على هاتف ميقات وتلفاز أندرويد دون شاشة التأكيد في أندرويد."},
     {"en": "On Android TV, Arabic Changelog and Credits paragraphs read from right to left.",

@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const acorn = require('acorn');
 const validateUi = require('./ui-validator');
 const samplePairingCode = fs.readFileSync(path.join(__dirname, '../../companion/android-shared/src/test/resources/qr-vectors.tsv'), 'utf8')
-  .split('\n', 1)[0].trim().split('\t')[3];
+  .split('\n', 1)[0].trim().split('\t').at(-1);
 
 function attributes(tag) {
   const attrs = new Map();

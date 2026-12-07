@@ -3,13 +3,23 @@ package tv.miqat.companion;
 import android.content.Context;
 import android.os.SystemClock;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import tv.miqat.companion.lan.*;
+import tv.miqat.core.CompanionProtocol;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 
 /**
  * Real loopback TLS on the owned emulator; fixture settings and direct approval are not TV
@@ -36,6 +46,59 @@ final class LanCheck {
             return;
         }
         throw new AssertionError("Accepted invalid input");
+    }
+
+    private static void expectMismatch(int peerVersion, Task task) throws Exception {
+        try {
+            task.run();
+        } catch (LanClient.ProtocolMismatch mismatch) {
+            check(mismatch.peerVersion == peerVersion);
+            String update = peerVersion == 1 ? "pairProtocolUpdate" : "pairPhoneProtocolUpdate";
+            check(update.equals(LanTv.protocolUpdateMessage(mismatch, "pair_failed")));
+            return;
+        }
+        throw new AssertionError("Expected a typed protocol mismatch");
+    }
+
+    private static void expectUnconfirmed(Task task) throws Exception {
+        try {
+            task.run();
+        } catch (java.io.IOException error) {
+            if (!"Invalid TV protocol response".equals(error.getMessage())) throw error;
+            return;
+        }
+        throw new AssertionError("Accepted an unconfirmed TV protocol");
+    }
+
+    private static void rawReply(LanClient client, LanConfig config, String methodAndPath,
+            String headers, JSONObject body, int status, boolean mismatched) throws Exception {
+        java.lang.reflect.Field field = LanClient.class.getDeclaredField("factory");
+        field.setAccessible(true);
+        SSLSocketFactory factory = (SSLSocketFactory) field.get(client);
+        try (SSLSocket socket = (SSLSocket) factory.createSocket("127.0.0.1", config.port)) {
+            socket.setSoTimeout(config.timeoutMillis);
+            byte[] json = body == null ? new byte[0] : body.toString().getBytes(StandardCharsets.UTF_8);
+            String framing = body == null ? "" : "Content-Type: application/json\r\nContent-Length: " + json.length + "\r\n";
+            socket.getOutputStream().write((methodAndPath + " HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                    + headers + framing + "\r\n").getBytes(StandardCharsets.US_ASCII));
+            socket.getOutputStream().write(json);
+            socket.getOutputStream().flush();
+            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            java.io.InputStream input = socket.getInputStream();
+            byte[] buffer = new byte[512];
+            for (int n; (n = input.read(buffer)) != -1;) {
+                check(bytes.size() + n <= config.maxResponseBytes);
+                bytes.write(buffer, 0, n);
+            }
+            String reply = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
+            int separator = reply.indexOf("\r\n\r\n");
+            check(separator > 0 && reply.startsWith("HTTP/1.1 " + status + " "));
+            String responseHeader = reply.substring(0, separator);
+            check(responseHeader.contains("\r\n" + CompanionProtocol.HEADER + ": " + config.version) == mismatched);
+            JSONObject result = Json.read(reply.substring(separator + 4));
+            check(mismatched == CompanionProtocol.MISMATCH_ERROR.equals(result.opt("error")));
+            if (mismatched) check(result.length() == 1);
+        }
     }
 
     @SuppressWarnings("try")
@@ -98,6 +161,18 @@ final class LanCheck {
         AtomicReference<String> activeTheme = new AtomicReference<>();
         AtomicReference<String> storedTheme = new AtomicReference<>(STORED_THEME);
         boolean[] uncertain = {false}, dropAck = {false}, dropCommand = {false}, dropThemeReply = {false};
+        AtomicInteger fixtureVersion = new AtomicInteger(config.version);
+        java.lang.reflect.Constructor<TlsServer.Response> versionedResponse = TlsServer.Response.class
+                .getDeclaredConstructor(int.class, String.class, int.class);
+        versionedResponse.setAccessible(true);
+        List<Integer> incompatible = java.util.Collections.synchronizedList(new ArrayList<>());
+        AtomicReference<String> lgTheme = new AtomicReference<>();
+        AtomicReference<Object> lgClock = new AtomicReference<>("12");
+        AtomicReference<JSONObject> lgPalette = new AtomicReference<>();
+        Catalog lgCatalog = new Catalog(context);
+        org.json.JSONArray lgControls = new org.json.JSONArray()
+                .put(lgCatalog.control("lg", "appearance.theme"))
+                .put(lgCatalog.control("lg", "display.clock"));
         org.json.JSONArray controls =
                 new org.json.JSONArray()
                         .put(
@@ -121,8 +196,8 @@ final class LanCheck {
                         new PairingRoutes.Settings() {
                             public JSONObject info() throws Exception {
                                 return new JSONObject()
-                                        .put("protocol", 1)
-                                        .put("profile", "android")
+                                        .put("protocol", config.version)
+                                        .put("profile", lgTheme.get() == null ? "android" : "lg")
                                         .put("name", "Fixture TV")
                                         .put("systemLanguage", "en");
                             }
@@ -133,6 +208,12 @@ final class LanCheck {
                             }
 
                             private JSONObject snapshot() throws Exception {
+                                String lgSelection = lgTheme.get();
+                                if (lgSelection != null) return new JSONObject()
+                                        .put("values", Json.object("appearance.theme", lgSelection).put("display.clock", "system"))
+                                        .put("controls", lgControls).put("profile", "lg").put("systemLanguage", "en")
+                                        .put("systemClock", lgClock.get())
+                                        .put("customPalette", lgSelection.equals("custom") ? lgPalette.get() : null);
                                 JSONObject values = Json.object("display.size", setting[0]);
                                 org.json.JSONArray offered = controls;
                                 String theme = activeTheme.get();
@@ -173,6 +254,15 @@ final class LanCheck {
 
                             public JSONObject apply(JSONObject expected, JSONObject changes)
                                     throws Exception {
+                                if (lgTheme.get() != null) {
+                                    if (expected.length() != 2 || changes.length() != 1
+                                            || !Json.string(expected, "display.clock").equals("system")
+                                            || !Json.string(expected, "appearance.theme").equals(lgTheme.get())
+                                            || !Json.string(changes, "appearance.theme").equals("custom"))
+                                        throw new IllegalArgumentException("Unexpected LG theme edit");
+                                    lgTheme.set("custom");
+                                    return snapshot().put("status", "saved").put("conflicts", new org.json.JSONArray());
+                                }
                                 if (rejectSync.get()) {
                                     syncStarted.countDown();
                                     if (!syncRelease.await(5, java.util.concurrent.TimeUnit.SECONDS))
@@ -198,31 +288,63 @@ final class LanCheck {
                                             "Fixture lost reply after applying");
                                 return snapshot().put("status", "saved").put("conflicts", new org.json.JSONArray());
                             }
-                        });
+                        }, config, incompatible::add);
         String url = "https://127.0.0.1:" + config.port;
         LanClient client =
                 new LanClient(
                         new Endpoint(url, identity.pin, config.port, true),
                         config,
                         identity.encodedCertificate());
-        List<String> requests = new ArrayList<>();
+        List<String> requests = Collections.synchronizedList(new ArrayList<>());
+        AtomicReference<HeldPairReply> pairingRotation = new AtomicReference<>();
+        AtomicReference<String> pairedBearer = new AtomicReference<>();
+        Map<String, TlsServer.Response> legacyReplies = Collections.synchronizedMap(new java.util.HashMap<>());
         try (TlsServer server =
                         new TlsServer(
                                 identity,
                                 config,
                                 request -> {
-                                    requests.add(request.path);
+                                    requests.add(request.method + " " + request.path);
+                                    int peerVersion = fixtureVersion.get();
+                                    if (peerVersion == CompanionProtocol.LEGACY_VERSION
+                                            && "1".equals(request.headers.get("miqat-protocol"))) {
+                                        String bearer = pairedBearer.get();
+                                        if (bearer == null || !bearer.equals(request.headers.get("authorization")))
+                                            return new TlsServer.Response(403, "{\"error\":\"denied\"}");
+                                        if (request.method.equals("GET") && request.path.equals("/v1/remote"))
+                                            return new TlsServer.Response(200, "{\"commands\":[\"device.home\",\"future.action\"],\"inputs\":[]}");
+                                        if (request.method.equals("POST") && request.path.equals("/v1/command")) {
+                                            JSONObject command = Json.read(request.body);
+                                            check("device.home".equals(command.getString("id")) && command.getString("value").isEmpty());
+                                            commands[0]++;
+                                            return new TlsServer.Response(200, "{\"status\":\"accepted\"}");
+                                        }
+                                    }
+                                    if (peerVersion != config.version && request.method.equals("POST"))
+                                        return new TlsServer.Response(400, "{\"error\":\"invalid\"}");
                                     TlsServer.Response response = routes.handle(request);
-                                    if (dropAck[0] && request.path.equals("/v1/pair-complete")) {
+                                    HeldPairReply held = pairingRotation.get();
+                                    if (held != null) held.observe(request, response);
+                                    if (peerVersion == CompanionProtocol.LEGACY_VERSION && response.status == 200) {
+                                        TlsServer.Response override = legacyReplies.get(request.path);
+                                        if (override != null) return override;
+                                        JSONObject body = Json.read(response.json);
+                                        if (request.action.equals("info")) body.put("protocol", peerVersion);
+                                        return new TlsServer.Response(200, body.toString());
+                                    }
+                                    if (peerVersion > config.version && response.status == 200)
+                                        return versionedResponse.newInstance(CompanionProtocol.MISMATCH_STATUS,
+                                                Json.object("error", CompanionProtocol.MISMATCH_ERROR).toString(), peerVersion);
+                                    if (dropAck[0] && request.path.equals("/v2/pair-complete")) {
                                         dropAck[0] = false;
                                         return null;
                                     } // Deliberately close after persisting the acknowledgement.
-                                    if (dropCommand[0] && request.path.equals("/v1/command")) {
+                                    if (dropCommand[0] && request.path.equals("/v2/command")) {
                                         dropCommand[0] = false;
                                         return null;
                                     }
                                     if (dropThemeReply[0] && request.method.equals("POST")
-                                            && request.path.equals("/v1/settings")) {
+                                            && request.path.equals("/v2/settings")) {
                                         dropThemeReply[0] = false;
                                         return null;
                                     }
@@ -234,7 +356,7 @@ final class LanCheck {
             check(
                     client.call(
                                                     "POST",
-                                                    "/v1/command",
+                                                    "/v2/command",
                                                     Json.object("id", "device.home")
                                                             .put("value", ""),
                                                     null)
@@ -252,25 +374,41 @@ final class LanCheck {
                             .put("token", token)
                             .put("name", "هاتف تجريبي")
                             .put("nonce", nonce);
-            LanClient.Result result = client.call("POST", "/v1/pair", request, null);
+            String oldPair = "POST /v1/pair";
+            rawReply(client, config, oldPair, "",
+                    new JSONObject(request.toString()).put("token", pairing.token()), 403, false);
+            rawReply(client, config, "POST /v2/pair", "Miqat-Protocol: 02\r\n", request, 400, false);
+            rawReply(client, config, oldPair, "",
+                    new JSONObject(request.toString()).put("name", "bad\nname"), 400, false);
+            check(incompatible.isEmpty());
+            rawReply(client, config, oldPair, "", request, 409, true);
+            check(incompatible.equals(Arrays.asList(1)) && pairing.pending(SystemClock.elapsedRealtime()) == null);
+            rejects(() -> client.call("POST", "/v1/pair", request, null));
+            LanClient.Result result = client.call("POST", "/v2/pair", request, null);
             check(
                     result.status == 200
                             && result.body.getString("code").equals(Pairing.code(token, nonce)));
             JSONObject poll = new JSONObject().put("token", token).put("nonce", nonce);
             check(
-                    client.call("POST", "/v1/pair-status", poll, null)
+                    client.call("POST", "/v2/pair-status", poll, null)
                             .body
                             .getString("state")
                             .equals("pending"));
             pairing.approve(nonce, SystemClock.elapsedRealtime());
-            result = client.call("POST", "/v1/pair-status", poll, null);
+            result = client.call("POST", "/v2/pair-status", poll, null);
             check(result.status == 200);
             String id = result.body.getString("id"),
                     secret = result.body.getString("secret"),
                     credential = id + "." + secret;
+            String bearer = "Authorization: Bearer " + credential + "\r\n";
+            rawReply(client, config, "POST /v1/pair-status", "",
+                    new JSONObject(poll.toString()).put("nonce", pairing.token()), 403, false);
+            rawReply(client, config, "POST /v1/pair-status", "", poll, 409, true);
+            rawReply(client, config, "POST /v1/pair-complete", bearer, new JSONObject(), 409, true);
+            check(incompatible.equals(Arrays.asList(1, 1, 1)) && pairing.clients().isEmpty());
             check(client.call("GET", "/v1/settings", null, credential).status == 403);
             check(
-                    client.call("POST", "/v1/pair-complete", new JSONObject(), credential).status
+                    client.call("POST", "/v2/pair-complete", new JSONObject(), credential).status
                             == 200);
             check(
                     client.call("GET", "/v1/info", null, credential)
@@ -287,7 +425,7 @@ final class LanCheck {
             check(
                     client.call(
                                     "POST",
-                                    "/v1/command",
+                                    "/v2/command",
                                     Json.object("id", "device.home").put("value", ""),
                                     credential)
                             .body
@@ -296,7 +434,7 @@ final class LanCheck {
             check(
                     client.call(
                                             "POST",
-                                            "/v1/command",
+                                            "/v2/command",
                                             Json.object("id", "pairing.approve").put("value", ""),
                                             credential)
                                     .status
@@ -312,25 +450,85 @@ final class LanCheck {
                     new JSONObject()
                             .put("expected", Json.object("display.size", "100"))
                             .put("changes", Json.object("display.size", "110"));
+            rawReply(client, config, "GET /v1/settings", "", null, 403, false);
+            rawReply(client, config, "GET /v1/settings", bearer, null, 409, true);
+            rawReply(client, config, "POST /v1/settings", bearer, edit, 409, true);
+            rawReply(client, config, "POST /v3/settings", bearer + "Miqat-Protocol: 3\r\n", edit, 409, true);
+            rawReply(client, config, "POST /v1/adhan-default",
+                    bearer + "Content-Type: application/octet-stream\r\nContent-Length: 128\r\n", null, 409, true);
+            check(incompatible.equals(Arrays.asList(1, 1, 1, 1, 1, 3, 1)) && reads[0] == 1 && writes[0] == 0);
             check(
-                    client.call("POST", "/v1/settings", edit, credential)
+                    client.call("POST", "/v2/settings", edit, credential)
                             .body
                             .getString("status")
                             .equals("saved"));
             check(
-                    client.call("POST", "/v1/settings", edit, credential)
+                    client.call("POST", "/v2/settings", edit, credential)
                             .body
                             .getString("status")
                             .equals("conflict"));
             check(reads[0] == 1 && writes[0] == 1 && setting[0].equals("110"));
-            check(client.call("POST", "/v1/approve", new JSONObject(), credential).status == 404);
+            check(client.call("POST", "/v2/approve", new JSONObject(), credential).status == 404);
+            requests.clear();
+            check(client.call("GET", "/v1/settings", null, credential).status == 200);
+            check(requests.equals(Collections.singletonList("GET /v1/settings")));
+            fixtureVersion.set(CompanionProtocol.LEGACY_VERSION);
+            try {
+                for (String path : new String[]{"/v1/info", "/v1/settings", "/v1/remote"}) {
+                    requests.clear();
+                    expectMismatch(1, () -> client.call("GET", path, null, credential));
+                    check(requests.equals(path.equals("/v1/info") ? Collections.singletonList("GET /v1/info")
+                            : Arrays.asList("GET " + path, "GET /v1/info")));
+                }
+                legacyReplies.put("/v1/info", new TlsServer.Response(200,
+                        Json.object("protocol", config.version).put("profile", "android").put("name", "Fixture TV").toString()));
+                requests.clear();
+                expectUnconfirmed(() -> client.call("GET", "/v1/settings", null, credential));
+                check(requests.equals(Arrays.asList("GET /v1/settings", "GET /v1/info")));
+                legacyReplies.put("/v1/info", new TlsServer.Response(403, "{\"error\":\"denied\"}"));
+                requests.clear();
+                expectUnconfirmed(() -> client.call("GET", "/v1/remote", null, credential));
+                check(requests.equals(Arrays.asList("GET /v1/remote", "GET /v1/info")));
+                legacyReplies.put("/v1/settings", new TlsServer.Response(200,
+                        "{\"profile\":\"android\",\"systemLanguage\":\"en\",\"controls\":[0],\"values\":{}}"));
+                legacyReplies.put("/v1/remote", new TlsServer.Response(200, "{\"commands\":[0],\"inputs\":[]}"));
+                for (String path : Arrays.asList("/v1/settings", "/v1/remote")) {
+                    requests.clear();
+                    expectUnconfirmed(() -> client.call("GET", path, null, credential));
+                    check(requests.equals(Collections.singletonList("GET " + path)));
+                }
+                requests.clear();
+                check(client.call("POST", "/v2/settings", edit, credential).status == 400 && writes[0] == 1);
+                check(client.call("GET", "/v1/info", null, null).status == 403);
+                check(requests.equals(Arrays.asList("POST /v2/settings", "GET /v1/info")));
+            } finally {
+                legacyReplies.clear();
+                fixtureVersion.set(config.version);
+            }
             check(
                     client.call("GET", "/v1/settings", null, id + "." + pairing.token()).status
                             == 403);
             pairing.revoke(id);
             check(client.call("GET", "/v1/settings", null, credential).status == 403);
-            check(client.call("POST", "/v1/pair-status", poll, null).status == 403);
+            check(client.call("POST", "/v2/pair-status", poll, null).status == 403);
             fixture.verify(identity, url, pairing);
+            String recoverWindow = pairing.open(SystemClock.elapsedRealtime()), recoverNonce = pairing.token();
+            pairing.request(recoverWindow, "Stored pending grant fixture", recoverNonce, SystemClock.elapsedRealtime());
+            pairing.approve(recoverNonce, SystemClock.elapsedRealtime());
+            Pairing.Grant recoverGrant = pairing.poll(recoverWindow, recoverNonce, SystemClock.elapsedRealtime());
+            Phones.Phone uncommitted = new Phones.Phone(url, identity.pin, identity.encodedCertificate(),
+                    recoverGrant.id, recoverGrant.secret, "TV", "", true);
+            fixture.store.put(uncommitted);
+            check(!pairing.authenticate(recoverGrant.id, recoverGrant.secret));
+            requests.clear();
+            LanTv recovered = new LanTv(context, fixture.store, uncommitted, new Catalog(context));
+            check(recovered.connect() && !recovered.phone.pending && fixture.store.read().size() == 1);
+            check(requests.equals(Arrays.asList("POST /v2/pair-complete", "GET /v1/info")));
+            check(pairing.clients().size() == 1 && pairing.authenticate(recoverGrant.id, recoverGrant.secret));
+            pairing.revoke(recoverGrant.id);
+            fixture.store.remove(recovered.phone);
+            String rotationQr = PairingQr.encode(url, identity.pin, pairing.open(SystemClock.elapsedRealtime()), config.version);
+            checkPairingRotation(test, fixture, pairing, rotationQr, requests, pairingRotation);
             String window = pairing.open(SystemClock.elapsedRealtime());
             String qr =
                     new JSONObject()
@@ -345,9 +543,18 @@ final class LanCheck {
             JSONObject oldCompact = new JSONObject(qr).put("version", 2);
             oldCompact.remove("certificate");
             check(ScanActivity.recognizesQr(oldCompact.toString()));
-            new PairRequest(oldCompact.toString(), context, fixture.store);
-            String compact = PairingQr.encode(url, identity.pin, window);
-            check(compact.length() == 112 && compact.length() < qr.length() / 2);
+            int requestsBeforeScan = requests.size();
+            PairRequest oldAdvertisement = new PairRequest(oldCompact.toString(), context, fixture.store);
+            expectMismatch(1, () -> oldAdvertisement.request("Legacy advertisement fixture"));
+            expectMismatch(1, oldAdvertisement::reconnect);
+            PairRequest futureAdvertisement = new PairRequest(
+                    PairingQr.encode(url, identity.pin, window, 3), context, fixture.store);
+            expectMismatch(3, () -> futureAdvertisement.request("Future advertisement fixture"));
+            expectMismatch(3, futureAdvertisement::reconnect);
+            check(requests.size() == requestsBeforeScan && oldAdvertisement.client == null
+                    && futureAdvertisement.client == null);
+            String compact = PairingQr.encode(url, identity.pin, window, config.version);
+            check(compact.length() == 113 && compact.length() < qr.length() / 2);
             checkQrFrames(compact);
             checkStyledQr(context, compact);
             check(ScanActivity.recognizesQr(compact) && ScanActivity.recognizesQr(qr));
@@ -357,7 +564,8 @@ final class LanCheck {
             int beforeBootstrapReads = reads[0], beforeBootstrapWrites = writes[0];
             PairRequest compactRequest = new PairRequest(compact, context, fixture.store);
             check(
-                    compactRequest.client == null
+                    compactRequest.protocolVersion == config.version
+                            && compactRequest.client == null
                             && compactRequest.reconnect() == null
                             && compactRequest.client == null);
             check(reads[0] == beforeBootstrapReads && writes[0] == beforeBootstrapWrites);
@@ -365,7 +573,7 @@ final class LanCheck {
                     LanClient.certificate(
                             new Endpoint(url, Pairing.hash("wrong-identity"), config.port, true),
                             config));
-            new PairRequest(qr, context, fixture.store);
+            expectMismatch(1, new PairRequest(qr, context, fixture.store)::requireCompatible);
             PairRequest phoneRequest = compactRequest;
             check(phoneRequest.reconnect() == null);
             phoneRequest.request("Phone fixture");
@@ -382,21 +590,31 @@ final class LanCheck {
             check(
                     requests.equals(
                             java.util.Arrays.asList(
-                                    "/v1/pair-status", "/v1/pair-complete", "/v1/info")));
+                                    "POST /v2/pair-status", "POST /v2/pair-complete", "GET /v1/info")));
             check(fixture.store.read().size() == 1);
             Phones.Phone pending = fixture.store.read().get(0);
             check(pairing.authenticate(pending.id, pending.secret));
             LanTv adapter = new LanTv(context, fixture.store, pending, new Catalog(context));
             int writesBefore = writes[0];
+            requests.clear();
             check(
                     adapter.connect()
                             && !adapter.phone.pending
                             && writes[0] == writesBefore
                             && adapter.needsRefresh);
+            check(requests.equals(Collections.singletonList("GET /v1/info")));
             setting[0] = "100";
             adapter.read();
             check(!adapter.needsRefresh);
             JSONObject modern = new JSONObject(adapter.cache());
+            check(modern.getInt("protocolVersion") == config.version);
+            JSONObject unversioned = new JSONObject(modern.toString());
+            unversioned.remove("protocolVersion");
+            adapter.restore(unversioned.toString());
+            check(!adapter.cached().getValues().isEmpty() && adapter.snapshotProtocol() == 0);
+            rejects(() -> adapter.apply(adapter.cached().getValues(),
+                    java.util.Collections.singletonMap("display.size", "110")));
+            check(writes[0] == writesBefore && new JSONObject(adapter.cache()).getInt("protocolVersion") == 0);
             JSONObject retired = new JSONObject(modern.toString());
             JSONObject voice =
                     new JSONObject(
@@ -421,6 +639,41 @@ final class LanCheck {
             adapter.read();
 
             adapter.readRemote();
+            pairedBearer.set("Bearer " + adapter.phone.credential());
+            fixtureVersion.set(CompanionProtocol.LEGACY_VERSION);
+            try {
+                try {
+                    adapter.read();
+                    throw new AssertionError("Legacy settings became editable");
+                } catch (LanTv.ProtocolMismatch mismatch) {
+                    check(adapter.protocolMismatch() && adapter.needsRefresh && adapter.remoteUncertain
+                            && !adapter.online && adapter.remote.length() == 0);
+                    check("pairProtocolUpdate".equals(adapter.protocolUpdateMessage()));
+                }
+                rejects(() -> adapter.apply(adapter.cached().getValues(),
+                        java.util.Collections.singletonMap("display.size", "110")));
+                rejects(() -> adapter.command("tests.cancel", ""));
+                requests.clear();
+                LanTv upgradedPhone = new LanTv(context, fixture.store, fixture.store.read().get(0), catalog);
+                check(upgradedPhone.connect() && upgradedPhone.online && upgradedPhone.phone.id.equals(pending.id));
+                JSONObject previousRemote = upgradedPhone.readRemote();
+                check(previousRemote.getJSONArray("commands").length() == 1);
+                upgradedPhone.verifyIdentity();
+                check("accepted".equals(upgradedPhone.command("device.home", "").getString("status")));
+                rejects(() -> upgradedPhone.command("future.action", ""));
+                rejects(() -> upgradedPhone.command("radio.play", ""));
+                rejects(() -> upgradedPhone.apply(upgradedPhone.cached().getValues(), Collections.singletonMap("display.size", "110")));
+                check(requests.equals(Arrays.asList("GET /v1/info", "GET /v1/info", "GET /v1/remote",
+                        "GET /v1/info", "POST /v1/command")));
+                check(writes[0] == writesBefore && fixture.store.read().get(0).id.equals(pending.id));
+            } finally {
+                fixtureVersion.set(config.version);
+            }
+            check(adapter.connect() && !adapter.protocolMismatch() && adapter.needsRefresh);
+            adapter.read();
+            adapter.readRemote();
+            checkMismatchUi(test, fixture, adapter.phone, config.version, fixtureVersion, requests);
+            check(writes[0] == writesBefore);
             check(adapter.command("device.home", "").getString("status").equals("accepted"));
             dropCommand[0] = true;
             check(adapter.command("device.home", "").getString("status").equals("uncertain"));
@@ -514,6 +767,8 @@ final class LanCheck {
                 LiveUiCheck.untilUi(test, () -> !activity.remoteUi.remoteLoading);
                 checkSyncTimeline(test, activity, setting, uncertain, rejectSync, syncStarted, syncRelease, capture);
                 checkThemeRecovery(test, activity, activeTheme, storedTheme, writes);
+                checkLgCustomTheme(test, activity, lgTheme, lgClock, lgPalette,
+                        Catalog.specs(lgControls).get(0).getOptions());
                 test.runOnMainSync(() -> activity.tvListUi.forgetTv(activity.real()));
                 LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.lanTvs.isEmpty());
                 check(fixture.store.read().isEmpty());
@@ -572,6 +827,194 @@ final class LanCheck {
         PhoneUiCheck.check(writes[0] == before + 1, "Refreshing a theme edit must not replay the write");
     }
 
+    private static final class HeldPairReply {
+        final java.util.concurrent.CountDownLatch accepted = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch polled = new java.util.concurrent.CountDownLatch(1);
+        final AtomicReference<String> firstPollNonce = new AtomicReference<>();
+
+        void observe(Http.Request request, TlsServer.Response response) throws Exception {
+            if (response.status != 200) return;
+            if (request.path.equals("/v2/pair")) {
+                accepted.countDown();
+                if (!release.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                    throw new java.io.IOException("Pair response was not released after recreation");
+            } else if (request.path.equals("/v2/pair-status")) {
+                firstPollNonce.compareAndSet(null, Json.string(Json.read(request.body), "nonce"));
+                polled.countDown();
+            }
+        }
+    }
+
+    private static void checkPairingRotation(android.app.Instrumentation test, PhoneFixture fixture, Pairing pairing,
+            String qr, List<String> requests, AtomicReference<HeldPairReply> heldReply) throws Exception {
+        check(new Phones(test.getTargetContext()).read().isEmpty() && fixture.store.read().isEmpty());
+        MainActivity original = LiveUiCheck.launch(test);
+        MainActivity current = original;
+        HeldPairReply exchange = new HeldPairReply();
+        requests.clear();
+        heldReply.set(exchange);
+        try {
+            PhoneUiCheck.on(test, () -> {
+                original.phones = fixture.store;
+                original.pairingUi.beginPairing(qr);
+            });
+            PhoneUiCheck.check(exchange.accepted.await(6, java.util.concurrent.TimeUnit.SECONDS),
+                    "TV did not accept the original pair request");
+            Pairing.Pending pending = pairing.pending(SystemClock.elapsedRealtime());
+            check(pending != null && requests.equals(Collections.singletonList("POST /v2/pair"))
+                    && pairing.clients().isEmpty());
+            android.app.Instrumentation.ActivityMonitor monitor = test.addMonitor(MainActivity.class.getName(), null, false);
+            try {
+                test.runOnMainSync(original::recreate);
+                MainActivity next = (MainActivity) test.waitForMonitorWithTimeout(monitor, 3500);
+                PhoneUiCheck.check(next != null && next != original, "Pairing Activity did not recreate");
+                current = next;
+                PhoneUiCheck.on(test, () -> {
+                    next.phones = fixture.store;
+                    PhoneUiCheck.check(original.isDestroyed() && next.networkBusy && next.page.equals("pair")
+                                    && next.pairingUi.pairState.equals("requesting")
+                                    && next.body.findViewWithTag("pair.progress") != null,
+                            "Recreated Activity lost the pending pair request");
+                });
+                check(requests.equals(Collections.singletonList("POST /v2/pair")));
+                exchange.release.countDown();
+                LiveUiCheck.untilUi(test, () -> next.pairingUi.pairState.equals("waiting") && !next.networkBusy
+                        && next.body.findViewWithTag("pair.code") instanceof android.widget.TextView code
+                        && pending.code.contentEquals(code.getText()));
+                PhoneUiCheck.check(exchange.polled.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                                && pending.nonce.equals(exchange.firstPollNonce.get()) && pairing.clients().isEmpty()
+                                && fixture.store.read().isEmpty(),
+                        "Polling after recreation did not retain the accepted request nonce and wait for approval");
+                pairing.approve(pending.nonce, SystemClock.elapsedRealtime());
+                LiveUiCheck.untilUi(test, () -> next.page.equals("overview") && !next.networkBusy && next.real() != null);
+                List<Phones.Phone> stored = fixture.store.read();
+                check(stored.size() == 1 && !stored.get(0).pending
+                        && pairing.clients().size() == 1 && pairing.authenticate(stored.get(0).id, stored.get(0).secret));
+                synchronized (requests) {
+                    check(Collections.frequency(requests, "POST /v2/pair") == 1
+                            && Collections.frequency(requests, "POST /v2/pair-complete") == 1
+                            && !requests.contains("POST /v1/pair"));
+                }
+            } finally {
+                test.removeMonitor(monitor);
+            }
+        } finally {
+            exchange.release.countDown();
+            heldReply.set(null);
+            pairing.close();
+            MainActivity activity = current;
+            PhoneUiCheck.on(test, activity::finish);
+            check(activity.io.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS));
+            for (Pairing.Client client : pairing.clients()) pairing.revoke(client.id);
+            for (Phones.Phone phone : fixture.store.read()) fixture.store.remove(phone);
+        }
+    }
+
+    private static void checkMismatchUi(android.app.Instrumentation test, PhoneFixture fixture,
+            Phones.Phone phone, int currentVersion, AtomicInteger fixtureVersion, List<String> requests) throws Exception {
+        Context context = test.getTargetContext();
+        PhoneUiCheck.check(new Phones(context).read().isEmpty(), "Mismatch UI requires an unused emulator phone vault");
+        android.content.SharedPreferences prefs = context.getSharedPreferences("companion", 0);
+        String cacheKey = "cache-tv-" + phone.pin;
+        String savedLanguage = prefs.getString("language", null), savedCache = prefs.getString(cacheKey, null);
+        try {
+            for (String language : new String[]{"en", "ar"}) {
+                check(prefs.edit().putString("language", language).commit());
+                MainActivity activity = LiveUiCheck.launch(test);
+                try {
+                    PhoneUiCheck.on(test, () -> {
+                        activity.phones = fixture.store;
+                        activity.lanTvs.clear();
+                        try {
+                            activity.addPhone(phone);
+                        } catch (Exception failure) {
+                            throw new IllegalStateException("Could not attach fixture TV", failure);
+                        }
+                        activity.selected = 2;
+                    });
+                    for (int peerVersion : new int[]{CompanionProtocol.LEGACY_VERSION, currentVersion + 1}) {
+                        fixtureVersion.set(currentVersion);
+                        PhoneUiCheck.on(test, () -> {
+                            activity.page = "settings";
+                            activity.section = "display";
+                            activity.settingsUi.readSettings();
+                        });
+                        LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.settingsUi.editable());
+                        PhoneUiCheck.on(test, () -> {
+                            android.view.View size = activity.body.findViewWithTag("display.size.plus");
+                            PhoneUiCheck.check(size != null && size.isEnabled(), "Current TV settings start editable");
+                        });
+                        Map<String, ?> beforePrefs = prefs.getAll();
+                        byte[] beforeCredentials = Files.readAllBytes(fixture.file.toPath());
+                        int firstRequest = requests.size();
+                        boolean arabic = language.equals("ar");
+                        String update = peerVersion < currentVersion
+                                ? (arabic ? "حدّث ميقات على تلفازك" : "Update Miqat on your TV")
+                                : (arabic ? "حدّث ميقات على هاتفك" : "Update Miqat on your phone");
+                        fixtureVersion.set(peerVersion);
+                        PhoneUiCheck.on(test, activity.settingsUi::readSettings);
+                        LiveUiCheck.untilUi(test, () -> !activity.networkBusy && hasText(activity.body, update));
+                        PhoneUiCheck.on(test, () -> {
+                            android.view.View size = activity.body.findViewWithTag("display.size.plus");
+                            PhoneUiCheck.check(activity.body.getLayoutDirection() == (arabic
+                                    ? android.view.View.LAYOUT_DIRECTION_RTL : android.view.View.LAYOUT_DIRECTION_LTR),
+                                    "Mismatch settings keep the chosen layout direction");
+                            PhoneUiCheck.check(!activity.settingsUi.editable() && size != null && !size.isEnabled(),
+                                    "Mismatch keeps cached settings read-only");
+                            activity.tab("overview");
+                        });
+                        boolean compatibleRemote = peerVersion == CompanionProtocol.LEGACY_VERSION;
+                        LiveUiCheck.untilUi(test, () -> !activity.remoteUi.remoteLoading
+                                && (compatibleRemote ? activity.remoteUi.commandOffered("device.home") : hasText(activity.body, update)));
+                        PhoneUiCheck.on(test, () -> {
+                            PhoneUiCheck.check(activity.body.findViewWithTag("tv.updates") != null,
+                                    "The paired TV retains its update action");
+                            if (compatibleRemote) {
+                                android.view.View home = activity.body.findViewWithTag("device.home");
+                                PhoneUiCheck.check(home != null && home.isEnabled() && !activity.remoteUi.commandOffered("radio.play"),
+                                        "The old TV enables its advertised Home action");
+                            } else {
+                                for (String tag : new String[]{"device.home", "device.inputs", "radio.stop", "tests.cancel"})
+                                    PhoneUiCheck.check(activity.body.findViewWithTag(tag) == null,
+                                            "Unknown protocol hides remote control " + tag);
+                            }
+                        });
+                        synchronized (requests) {
+                            PhoneUiCheck.check(firstRequest < requests.size()
+                                            && requests.subList(firstRequest, requests.size()).stream()
+                                                    .allMatch(request -> request.startsWith("GET /v1/")),
+                                    "Mismatch uses read-only discovery");
+                        }
+                        PhoneUiCheck.check(beforePrefs.equals(prefs.getAll())
+                                        && Arrays.equals(beforeCredentials, Files.readAllBytes(fixture.file.toPath())),
+                                "Mismatch keeps phone preferences and encrypted credentials unchanged");
+                        String host = java.net.URI.create(phone.url).getHost();
+                        String lastHost = activity.getSharedPreferences("SetupActivity", Context.MODE_PRIVATE).getString("last_tv", "");
+                        PhoneUiCheck.check(!tv.miqat.installer.PairedAndroidUpdate.remembered(activity, host, lastHost),
+                                "Update navigation requires the fixture TV to have no saved installation connection");
+                        PhoneUiCheck.on(test, () -> {
+                            activity.body.findViewWithTag("tv.updates").performClick();
+                            android.view.View setup = activity.body.findViewWithTag("tv.update.setup");
+                            PhoneUiCheck.check(setup != null && setup.performClick() && activity.page.equals("tv-setup")
+                                            && activity.body.findViewWithTag("setup.instruction.1") != null,
+                                    "The paired TV update action reaches Android setup without compatible sync");
+                        });
+                    }
+                } finally {
+                    fixtureVersion.set(currentVersion);
+                    test.runOnMainSync(activity::finish);
+                    check(activity.io.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS));
+                }
+            }
+        } finally {
+            check(prefs.edit().putString("language", savedLanguage).putString(cacheKey, savedCache).commit());
+        }
+        android.os.Bundle result = new android.os.Bundle();
+        result.putString("stream", "PASS: English and Arabic paired TV updates, compatible remote actions and read-only incompatible settings\n");
+        test.sendStatus(0, result);
+    }
+
     private static void checkSyncTimeline(android.app.Instrumentation test, MainActivity activity,
             String[] setting, boolean[] uncertain, java.util.concurrent.atomic.AtomicBoolean rejectSync,
             java.util.concurrent.CountDownLatch started, java.util.concurrent.CountDownLatch release,
@@ -596,19 +1039,19 @@ final class LanCheck {
             rejectSync.set(true);
             LiveUiCheck.click(test, activity, "tv.sync.now");
             check(started.await(4, java.util.concurrent.TimeUnit.SECONDS));
-            LiveUiCheck.untilUi(test, () -> hasSyncNote(activity.body, activity.t("tv_sync_writing")));
+            LiveUiCheck.untilUi(test, () -> hasText(activity.body, activity.t("tv_sync_writing")));
             PhoneUiCheck.on(test, () -> {
                 android.widget.TextView percent = activity.body.findViewWithTag("tv.sync.percent");
                 check(!percent.getText().toString().equals(activity.phoneUi.digits("100%")));
                 android.view.View title = activity.body.findViewWithTag("tv.sync.progress-title");
                 PhoneUiCheck.check(title.getWidth() >= activity.views.dp(80),
                         "Overall progress left no room for its heading");
-                check(hasSyncNote(activity.body, activity.t("tv_sync_unavailable")));
+                check(hasText(activity.body, activity.t("tv_sync_unavailable")));
             });
             PhoneUiCheck.capture(test, activity, "sync-active", capture);
             release.countDown();
             LiveUiCheck.untilUi(test, () -> !activity.networkBusy);
-            PhoneUiCheck.on(test, () -> check(hasSyncNote(activity.body, activity.t("tv_sync_tv_busy"))));
+            PhoneUiCheck.on(test, () -> check(hasText(activity.body, activity.t("tv_sync_tv_busy"))));
             PhoneUiCheck.capture(test, activity, "sync-failure", capture);
             check(setting[0].equals("100"));
             rejectSync.set(false);
@@ -617,7 +1060,7 @@ final class LanCheck {
             PhoneUiCheck.on(test, () -> {
                 android.widget.TextView percent = activity.body.findViewWithTag("tv.sync.percent");
                 check(percent.getText().toString().equals(activity.phoneUi.digits("100%")));
-                check(hasSyncNote(activity.body, activity.t("tv_sync_partial_item")));
+                check(hasText(activity.body, activity.t("tv_sync_partial_item")));
             });
             check(setting[0].equals("110"));
             PhoneUiCheck.capture(test, activity, "sync-result", capture);
@@ -630,17 +1073,97 @@ final class LanCheck {
         }
     }
 
-    private static boolean hasSyncNote(android.view.View view, String note) {
+    private static boolean hasText(android.view.View view, String note) {
         if (view instanceof android.widget.TextView text && note.contentEquals(text.getText())) return true;
         if (view instanceof android.view.ViewGroup group)
             for (int i = 0; i < group.getChildCount(); i++)
-                if (hasSyncNote(group.getChildAt(i), note)) return true;
+                if (hasText(group.getChildAt(i), note)) return true;
         return false;
+    }
+
+    private static void checkLgCustomTheme(android.app.Instrumentation test, MainActivity activity,
+            AtomicReference<String> lgTheme, AtomicReference<Object> lgClock, AtomicReference<JSONObject> lgPalette,
+            List<String> choices) throws Exception {
+        int custom = choices.indexOf("custom");
+        check(custom >= 0 && choices.size() > 1);
+        String original = choices.get(custom == 0 ? 1 : custom - 1);
+        lgTheme.set(original);
+        PhoneUiCheck.on(test, () -> {
+            activity.page = "settings";
+            activity.section = "appearance";
+            activity.settingsUi.readSettings();
+        });
+        LiveUiCheck.untilUi(test, () -> activity.settingsUi.editable() && activity.real().phone.profile.equals("lg")
+                && original.equals(activity.settingsUi.snapshot.getValues().get("appearance.theme"))
+                && lgPreviewClock(activity, "12", true));
+        JSONObject base = activity.catalog.data.getJSONObject("colors");
+        JSONArray roles = activity.catalog.data.getJSONArray("themeKeys");
+        JSONObject palette = new JSONObject();
+        for (int i = 0; i < roles.length(); i++) {
+            String role = roles.getString(i);
+            palette.put(role, base.getString(role));
+        }
+        String savedGround = "#112237";
+        palette.put("lapis-900", savedGround);
+        int customGround = android.graphics.Color.parseColor(savedGround);
+        int baseGround = android.graphics.Color.parseColor(base.getString("lapis-900"));
+        check(customGround != baseGround);
+        lgPalette.set(palette);
+        lgClock.set("24");
+        LiveUiCheck.click(test, activity, "appearance.theme." + (custom == 0 ? "previous" : "next"));
+        LiveUiCheck.untilUi(test, () -> activity.settingsUi.editable()
+                && "custom".equals(activity.settingsUi.snapshot.getValues().get("appearance.theme"))
+                && lgPreviewClock(activity, "24", false) && lgPreviewGround(activity, customGround));
+        PhoneUiCheck.on(test, () -> check(activity.settingsUi.editor == null && !activity.settingsUi.hasPending()
+                && !activity.settingsUi.snapshot.getValues().containsKey("appearance.custom-theme")
+                && !activity.settingsUi.snapshot.getValues().containsKey("customPalette")));
+        check("custom".equals(lgTheme.get()));
+        PhoneUiCheck.on(test, () -> activity.settingsUi.readSettings());
+        LiveUiCheck.untilUi(test, () -> activity.settingsUi.editable() && lgPreviewGround(activity, customGround));
+
+        LanTv restored = new LanTv(activity, activity.phones, activity.real().phone, activity.catalog);
+        String cached = activity.real().cache();
+        restored.restore(cached);
+        check("24".equals(restored.systemClock) && "system".equals(restored.cached().getValues().get("display.clock")));
+        check(restored.customPalette != null && savedGround.equals(restored.customPalette.getString("lapis-900")));
+        JSONObject older = Json.read(cached);
+        older.remove("protocolVersion");
+        restored.restore(older.toString());
+        check(restored.snapshotProtocol() == 0 && restored.systemClock == null && restored.customPalette == null);
+        for (Object unavailable : new Object[] {12, null}) {
+            lgClock.set(unavailable);
+            lgPalette.set(unavailable == null ? null : new JSONObject(palette.toString()).put("lapis-900", "#FFFFFF"));
+            PhoneUiCheck.on(test, () -> activity.settingsUi.readSettings());
+            LiveUiCheck.untilUi(test, () -> activity.settingsUi.editable() && lgPreviewClock(activity, null, false)
+                    && activity.real().customPalette == null && lgPreviewGround(activity, baseGround));
+        }
+    }
+
+    private static boolean lgPreviewGround(MainActivity activity, int expected) {
+        HomePreview preview = activity.body.findViewWithTag("appearance-preview");
+        if (preview == null || preview.getWidth() <= 0 || preview.getHeight() <= 0) return false;
+        android.graphics.Bitmap pixel = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888);
+        try {
+            android.graphics.Canvas canvas = new android.graphics.Canvas(pixel);
+            canvas.translate(-preview.getWidth() / 20f, -preview.getHeight() / 12f);
+            preview.draw(canvas);
+            return pixel.getPixel(0, 0) == expected;
+        } finally {
+            pixel.recycle();
+        }
+    }
+
+    private static boolean lgPreviewClock(MainActivity activity, String format, boolean twelveHour) {
+        HomePreview preview = activity.body.findViewWithTag("appearance-preview");
+        return preview != null && preview.isShown() && preview.twelveHourClock == twelveHour
+                && java.util.Objects.equals(activity.real().systemClock, format)
+                && "system".equals(activity.settingsUi.snapshot.getValues().get("display.clock"));
     }
 
     static void checkStyledQr(Context context, String actualQr) throws Exception {
         List<String> samples = new ArrayList<>();
         samples.add(actualQr);
+        int protocolVersion = PairingQr.decode(actualQr).protocolVersion;
         for (int i = 0; i < 8; i++) {
             byte[] pin =
                     java.security.MessageDigest.getInstance("SHA-256")
@@ -658,7 +1181,8 @@ final class LanCheck {
                             hex.toString(),
                             java.util.Base64.getUrlEncoder()
                                     .withoutPadding()
-                                    .encodeToString(token)));
+                                    .encodeToString(token),
+                            protocolVersion));
         }
         JSONObject themes = new Catalog(context).data.getJSONObject("themes");
         for (String qr : samples)

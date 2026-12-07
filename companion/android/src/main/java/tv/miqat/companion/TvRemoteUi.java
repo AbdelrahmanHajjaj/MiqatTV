@@ -101,7 +101,6 @@ final class TvRemoteUi {
         a.render();
         a.io.execute(() -> {
             try {
-                if (!target.online && !target.connect()) throw new java.io.IOException();
                 target.readRemote();
                 a.runOnUiThread(() -> {
                     if (a.isDestroyed() || generation != remoteGeneration) return;
@@ -109,13 +108,15 @@ final class TvRemoteUi {
                     if (a.real() == target && a.page.equals("overview")) a.render();
                 });
             } catch (Exception unavailable) {
-                Log.w(TAG, "TV remote unavailable", unavailable);
+                boolean mismatch = LanTv.isProtocolMismatch(unavailable);
+                if (mismatch) Log.i(TAG, "TV remote requires a companion protocol update", unavailable);
+                else Log.w(TAG, "TV remote unavailable", unavailable);
                 a.runOnUiThread(() -> {
                     if (a.isDestroyed() || generation != remoteGeneration) return;
                     remoteLoading = false;
                     if (a.real() == target && a.page.equals("overview")) {
                         a.render();
-                        a.notice("remote_failed");
+                        if (!mismatch) a.notice("remote_failed");
                     }
                 });
             }
@@ -175,16 +176,18 @@ final class TvRemoteUi {
             return;
         }
         LanTv target = a.real();
+        if (target.protocolMismatch()) return;
         a.networkMessage = "sending_command";
         a.network(
                 () -> {
                     boolean stopping = id.equals("radio.stop") || id.equals("tests.cancel");
-                    if (stopping && !target.online && !target.connect())
-                        throw new java.io.IOException();
+                    if (stopping && !target.online) target.readRemote();
                     JSONObject result = target.command(id, value);
                     if (result.optString("status").equals("accepted"))
                         try {
                             target.readRemote();
+                        } catch (LanTv.ProtocolMismatch mismatch) {
+                            throw mismatch;
                         } catch (Exception disconnected) {
                             android.util.Log.w("MiqatRemote", "TV state not refreshed after a command", disconnected);
                         }
@@ -202,9 +205,9 @@ final class TvRemoteUi {
                                                     ? "remote_uncertain"
                                                     : "unavailable");
                 },
-                () -> {
+                error -> {
                     a.render();
-                    a.notice("remote_uncertain");
+                    if (!LanTv.isProtocolMismatch(error)) a.notice("remote_uncertain");
                 });
     }
 
@@ -221,6 +224,11 @@ final class TvRemoteUi {
     }
 
     void renderRemote() {
+        String update = a.real() == null ? null : a.real().protocolUpdateMessage();
+        if (update != null) {
+            a.body.addView(a.views.text(a.t(update), 14, a.accent));
+            return;
+        }
         JSONObject state = remoteData();
         JSONArray offered = state.optJSONArray("commands");
         if (a.real() != null && a.real().remoteUncertain)

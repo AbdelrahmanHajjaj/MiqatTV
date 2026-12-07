@@ -64,6 +64,12 @@ final class TvUpdates {
         progress.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
         if (a.networkBusy) a.body.addView(progress);
         a.views.button(a.body, a.t("aboutCheckUpdates"), this::check).setTag("tv.update.check");
+        if ("tv_update_android_setup".equals(status) || "tv_update_lg_setup".equals(status)
+                || "tv_update_android_failed".equals(status) || "tv_update_lg_failed".equals(status)) {
+            LanTv target = a.real();
+            if (target != null) a.views.button(a.body, a.t("tv_setup"), () -> a.tvSetup.openPlatform(target.phone.profile))
+                    .setTag("tv.update.setup");
+        }
         Check checked = result;
         if (checked != null && checked.available() != null) {
             a.views.button(a.body, a.t("aboutInstallUpdate"), () -> confirm(checked))
@@ -185,7 +191,8 @@ final class TvUpdates {
 
     private static void verify(LanTv target, String host) throws Exception {
         requireActive();
-        if (!target.connect() || !host.equals(URI.create(target.phone.url).getHost()))
+        target.verifyIdentity();
+        if (!host.equals(URI.create(target.phone.url).getHost()))
             throw new IOException("Could not authenticate the paired TV");
         requireActive();
     }

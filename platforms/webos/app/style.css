@@ -150,6 +150,7 @@ button:disabled { color: {{color.disabled-text}}; }
 .picker .actions { text-align: center; }
 #notice { position: absolute; left: 220px; right: 220px; text-align: center; background: {{color.lapis-900}}; padding: 24px 36px; border: 2px solid {{color.gold-400}}; border-radius: 14px; display: none; }
 #notice { top: 64px; z-index: 5; }
+#notice.pairing-update { top: auto; bottom: 64px; }
 .error { color: {{color.gold-400}}; }
 .bar.bottom { top: auto; bottom: 0; }
 .settings-sidebar { position: absolute; top: 0; bottom: 0; left: 0; width: {{layout.settings.sidebar-width}}; background: {{color.lapis-950}}; }

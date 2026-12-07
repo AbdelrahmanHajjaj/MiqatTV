@@ -7,6 +7,10 @@ func changes(_ draft: TVThemeDraft) -> [String: String]? {
 let existing = """
 {"version":1,"background":"solid","lighting":20,"surface":"glass","colors":{"gold-400":"#123ABC"}}
 """
+precondition(!TVThemeDraft.opensEditor(palette: nil, editingAvailable: false))
+precondition(!TVThemeDraft.opensEditor(palette: "", editingAvailable: false))
+precondition(TVThemeDraft.opensEditor(palette: "", editingAvailable: true))
+precondition(!TVThemeDraft.opensEditor(palette: existing, editingAvailable: true))
 let original = TVThemeDraft.read(existing)!
 var draft = original
 draft.colors?["gold-400"] = "#DEF123"
@@ -37,6 +41,25 @@ draft = saved
 draft.lighting = 101
 precondition(changes(draft) == nil)
 print("TV theme edits preserve supported fields and select the custom theme together.")
+
+struct PreviewPaletteSnapshot: Decodable {
+    let values: [String: String]
+    let customPalette: TVThemeDraft.PreviewPalette?
+}
+
+let paletteReply = #"{"values":{"appearance.theme":"custom"},"customPalette":{"lapis-900":"#112237"}}"#
+let previewPalette = try JSONDecoder().decode(PreviewPaletteSnapshot.self, from: Data(paletteReply.utf8))
+precondition(previewPalette.values == ["appearance.theme": "custom"])
+precondition(previewPalette.customPalette?.colors == ["lapis-900": "#112237"])
+for malformed in [#"{"lapis-900":12}"#, "[]", "null"] {
+    let reply = "{\"values\":{\"appearance.theme\":\"custom\"},\"customPalette\":\(malformed)}"
+    let snapshot = try JSONDecoder().decode(PreviewPaletteSnapshot.self, from: Data(reply.utf8))
+    precondition(snapshot.values == ["appearance.theme": "custom"] && snapshot.customPalette?.colors == nil)
+}
+let absent = try JSONDecoder().decode(PreviewPaletteSnapshot.self,
+    from: Data(#"{"values":{"appearance.theme":"custom"}}"#.utf8))
+precondition(absent.customPalette == nil)
+print("Read-only TV preview colors decode separately from editable values and tolerate malformed or absent metadata.")
 
 let padded = existing + String(repeating: " ", count: 9000)
 precondition(TVThemeDraft.read(padded) == nil)
@@ -107,10 +130,47 @@ layout = TVPreviewLayout(values: values, systemLanguage: nil)
 precondition(layout.countdown == .hidden && layout.prayerIndices.isEmpty)
 print("TV preview follows countdown placement, prayer selection, TV language and display settings.")
 
+struct ClockSnapshot: Decodable {
+    let systemClock: TVPreviewLayout.SystemClock?
+}
+let clockFixtures: [(String, String?)] = [
+    (#"{"systemClock":"12"}"#, "12"), (#"{"systemClock":"24"}"#, "24"),
+    (#"{"systemClock":"unknown"}"#, nil), (#"{"systemClock":12}"#, nil),
+    (#"{"systemClock":null}"#, nil), ("{}", nil),
+]
+for (metadata, expectedFormat) in clockFixtures {
+    let snapshot = try JSONDecoder().decode(ClockSnapshot.self, from: Data(metadata.utf8))
+    precondition(snapshot.systemClock?.value == expectedFormat)
+}
+values["display.clock"] = "system"
+precondition(!TVPreviewLayout(values: values, systemLanguage: nil).twelveHourClock)
+precondition(TVPreviewLayout(values: values, systemLanguage: nil, twelveHourClock: true).twelveHourClock)
+precondition(!TVPreviewLayout(values: values, systemLanguage: nil, twelveHourClock: false).twelveHourClock)
+print("TV preview accepts the resolved clock and ignores missing or invalid optional clock metadata.")
+
 let allowed = ["device.home", "device.inputs", "radio.play", "radio.stop", "tests.cancel"]
+for profile in ["android", "lg"] {
+    let saved = TVIdentity(protocolVersion: 1, profile: profile, name: "Living room")
+    precondition(saved.remoteVersion(savedProfile: profile, local: 2) == 1)
+    let otherProfile = profile == "android" ? "lg" : "android"
+    precondition(saved.remoteVersion(savedProfile: otherProfile, local: 2) == 0)
+    precondition(TVIdentity(protocolVersion: 2, profile: profile, name: "TV")
+        .remoteVersion(savedProfile: profile, local: 2) == 2)
+    precondition(TVIdentity(protocolVersion: 3, profile: profile, name: "TV")
+        .remoteVersion(savedProfile: profile, local: 2) == 0)
+    precondition(TVIdentity(protocolVersion: 1, profile: profile, name: " ")
+        .remoteVersion(savedProfile: profile, local: 2) == 0)
+}
 let inventory = [TVRemoteState.Input(value: "HDMI_1", label: "HDMI 1")]
 let remote = TVRemoteState(commands: allowed, inputs: inventory, media: .init(kind: "radio", state: "loading"))
-precondition(remote.valid(allowed: allowed))
+let olderTV = TVRemoteInventory(version: 1, state: remote)
+precondition(olderTV.permits("device.inputs", value: "HDMI_1", fresh: true, local: 2, allowed: allowed))
+precondition(!olderTV.permits("device.inputs", value: "unlisted", fresh: true, local: 2, allowed: allowed))
+precondition(!olderTV.permits("radio.stop", value: "", fresh: false, local: 2, allowed: allowed))
+precondition(!olderTV.permits("tests.cancel", value: "", fresh: false, local: 2, allowed: allowed))
+precondition(TVRemoteInventory(version: 2, state: remote).permits("radio.stop", value: "",
+                                                                 fresh: false, local: 2, allowed: allowed))
+precondition(remote.supported(allowed: allowed)?.commands == allowed)
 precondition(remote.permits("device.inputs", value: "HDMI_1", fresh: true, allowed: allowed))
 precondition(!remote.permits("device.inputs", value: "unlisted", fresh: true, allowed: allowed))
 precondition(!remote.permits("device.home", value: "HDMI_1", fresh: true, allowed: allowed))
@@ -119,8 +179,17 @@ precondition(!remote.permits("radio.play", fresh: false, allowed: allowed))
 precondition(remote.permits("radio.stop", fresh: false, allowed: allowed))
 precondition(remote.permits("tests.cancel", fresh: false, allowed: allowed))
 precondition(!TVRemoteState.unavailable.permits("radio.stop", fresh: false, allowed: allowed))
-precondition(!TVRemoteState(commands: ["future.command"], inputs: [], media: nil).valid(allowed: allowed))
-precondition(!TVRemoteState(commands: allowed, inputs: inventory + inventory, media: nil).valid(allowed: allowed))
+let additive = TVRemoteState(commands: ["device.home", "future.command"], inputs: [], media: nil)
+    .supported(allowed: allowed)!
+precondition(additive.commands == ["device.home"])
+precondition(additive.permits("device.home", fresh: true, allowed: allowed))
+precondition(!additive.permits("future.command", fresh: true, allowed: allowed))
+precondition(TVRemoteState(commands: ["future.command"], inputs: [], media: nil)
+    .supported(allowed: allowed)?.commands.isEmpty == true)
+precondition(TVRemoteState(commands: ["device.home", "bad command"], inputs: [], media: nil).supported(allowed: allowed) == nil)
+precondition(TVRemoteState(commands: ["future.command", "future.command"], inputs: [], media: nil)
+    .supported(allowed: allowed) == nil)
+precondition(TVRemoteState(commands: allowed, inputs: inventory + inventory, media: nil).supported(allowed: allowed) == nil)
 precondition(remote.statusKey(for: "radio") == "loading_controls" && remote.statusKey(for: "adhan") == nil)
 print("TV Remote validates capabilities and inputs and keeps only offered Stop actions available after uncertainty.")
 

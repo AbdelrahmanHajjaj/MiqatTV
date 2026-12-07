@@ -981,10 +981,10 @@ test('every canonical control has bilingual phone metadata and an explicit actio
 test('profiles preserve real differences without treating missing shortcuts as missing functionality',()=>{
   assert.deepEqual(Object.keys(generate(['lg']).profiles),['lg']);
   assert.deepEqual(generate(['lg']).profiles.lg,data.profiles.lg);
-  const sharedBackgrounds = generate(['lg'], {wireOnly:true}).profiles.lg.find(control => control.id === 'appearance.background');
-  assert.ok(sharedBackgrounds.options.some(option => option.value === sharedBackgrounds.default));
-  assert.ok(sharedBackgrounds.options.every(option => !['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky'].includes(option.value)));
   const item=(profile,id)=>data.profiles[profile].find(x=>x.id===id);
+  const sharedBackgrounds = item('lg', 'appearance.background');
+  assert.ok(sharedBackgrounds.options.some(option => option.value === sharedBackgrounds.default));
+  assert.deepEqual(sharedBackgrounds.options, item('android', 'appearance.background').options);
   assert.equal(item('lg','radio.playback').available,false);
   assert.equal(item('lg','radio.play').available,true);
   assert.equal(item('lg','radio.stop').available,true);
@@ -993,16 +993,14 @@ test('profiles preserve real differences without treating missing shortcuts as m
   assert.equal(androidZone.default,'system');
   assert.deepEqual(androidZone.options,item('lg','prayer.zone').options);
   assert.deepEqual(androidZone.options.map(o=>o.value),['system',...Array.from({length:105},(_,i)=>String(-720+i*15))]);
-  const alerts=generate(['android'],{wireOnly:true}).profiles.android.find(c=>c.id==='reminders.enabled');
+  const alerts=item('android','reminders.enabled');
   assert.equal(alerts.kind,'toggle');
   assert.equal(alerts.available,true);
   assert.equal(alerts.default,'true');
-  assert.deepEqual(item('android','display.digits').options.map(x=>x.value),['western','eastern']);
-  assert.deepEqual(generate(['android'],{wireOnly:true}).profiles.android.find(c=>c.id==='display.digits').options,
-    item('android','display.digits').options);
+  assert.deepEqual(item('android','display.digits').options.map(x=>x.value),['auto','western','eastern']);
   const methods=JSON.parse(readFileSync(new URL('../shared/data/methods.json',import.meta.url))).map(method=>method.id);
-  for (const profile of [data,generate(['android'],{wireOnly:true})]) {
-    assert.deepEqual(profile.profiles.android.find(c=>c.id==='prayer.method').options.map(o=>o.value),methods);
+  for (const profile of ['android', 'lg']) {
+    assert.deepEqual(item(profile,'prayer.method').options.map(o=>o.value),['city-default', ...methods]);
   }
   const timeout = item('android','display.bar-timeout');
   assert.equal(timeout.available,true);
@@ -1023,14 +1021,14 @@ test('profiles preserve real differences without treating missing shortcuts as m
   }
   assert.equal(item('lg','adhan.quiet-input').route,'tv-step');
   assert.equal(data.commands.includes('adhan.quiet-input'),false);
-  assert.equal(item('lg','appearance.theme').options.some(x=>x.value==='custom'),false);
+  assert.equal(item('lg','appearance.theme').options.some(x=>x.value==='custom'),true);
   assert.equal(item('lg','appearance.favourites').available,true);
   assert.equal(item('android','favourites.add').available,true);
   for (const control of data.profiles.lg.filter(control => control.section === 'favourites')) {
     assert.equal(control.available,false,control.id + ' belongs to the TV app menu');
   }
-  assert.deepEqual(item('lg','display.language').options.map(x=>x.value), ['ar','en']);
-  assert.deepEqual(item('lg','display.clock').options.map(x=>x.value), ['12','24']);
+  assert.deepEqual(item('lg','display.language').options.map(x=>x.value), ['system','ar','en']);
+  assert.deepEqual(item('lg','display.clock').options.map(x=>x.value), ['system','12','24']);
   assert.equal(item('android','display.language').options[0].value, 'system');
   assert.equal(item('android','display.clock').options[0].value, 'system');
   for (const profile of ['android', 'lg']) {

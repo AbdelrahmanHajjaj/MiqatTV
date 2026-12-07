@@ -437,6 +437,8 @@ final class Text {
     String pairingEmpty() { return ar ? "لا توجد هواتف مقترنة" : "No paired phones"; }
     String pairingForeground() { return ar ? "يبقى الاتصال متاحاً أثناء فتح التطبيق" : "Connection is available while the app is open"; }
     String pairingFailed() { return ar ? "تعذّر حفظ التغيير. حاول مجدداً." : "Could not save the change. Try again."; }
+    String pairProtocolUpdate() { return ar ? "حدّث ميقات على تلفازك" : "Update Miqat on your TV"; }
+    String pairPhoneProtocolUpdate() { return ar ? "حدّث ميقات على هاتفك" : "Update Miqat on your phone"; }
     String onlineAdvisory() { return ar ? "مقارنة استرشادية. الحساب المحلي يتضمن تعديلاتك المحفوظة؛ مواقيت AlAdhan لا تتضمنها. قد يختلف التقريب أو العرف المحلي." : "Advisory comparison. Calculated times include your saved offsets; AlAdhan values do not. Rounding and local conventions may differ."; }
     String onlineContext(String place, PrayerMethod method, Madhab school, String date, String zone) {
         return place + sep() + methodName(method) + sep() + school(school) + sep() + d(date) + sep() + zone;

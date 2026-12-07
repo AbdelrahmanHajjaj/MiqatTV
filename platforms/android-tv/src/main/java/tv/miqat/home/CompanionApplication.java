@@ -3,19 +3,26 @@ package tv.miqat.home;
 import android.app.Activity;
 import android.app.Application;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.net.ConnectivityManager;
 import android.net.LinkAddress;
 import android.net.LinkProperties;
 import android.util.Log;
+import android.widget.Toast;
 import tv.miqat.companion.lan.*;
+import tv.miqat.core.CompanionProtocol;
 import java.net.Inet4Address;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Foreground activities own LAN availability; no service, wake lock or scheduler is added. */
 public final class CompanionApplication extends Application implements Application.ActivityLifecycleCallbacks {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final Handler main=new Handler(Looper.getMainLooper());
     private final Object serverLock=new Object();
     volatile boolean foreground,failed;
     volatile Exception failure;
@@ -30,6 +37,9 @@ public final class CompanionApplication extends Application implements Applicati
     private CompanionSettings settings;
     private Activity resumed;
     private int started;
+    static final long PROTOCOL_NOTICE_COOLDOWN_MS=10_000;
+    private final Map<String,Long> protocolNotices=new HashMap<>();
+    private Toast protocolNotice;
 
     @Override public void onCreate() {
         super.onCreate();registerActivityLifecycleCallbacks(this);
@@ -45,7 +55,7 @@ public final class CompanionApplication extends Application implements Applicati
         if(identity==null)identity=new TlsIdentity();
         if(settings==null)settings=new CompanionSettings(this);
         if(!foreground)return;
-        PairingRoutes routes=new PairingRoutes(pairing,settings);
+        PairingRoutes routes=new PairingRoutes(pairing,settings,config,this::phoneProtocolMismatch);
         synchronized(serverLock) {
             if(foreground && server==null)server=new TlsServer(identity,config,request->{
                 if(!foreground)throw new SecurityException();return routes.handle(request);
@@ -55,8 +65,32 @@ public final class CompanionApplication extends Application implements Applicati
     private void closeServer(){synchronized(serverLock){if(server!=null){server.close();server=null;}}}
     boolean listening(){return server!=null;}
     private void unavailable(Exception error){failure=error;failed=true;}
+    private void phoneProtocolMismatch(int peerVersion) {
+        long request=generation;
+        main.post(()->{
+            if(!foreground||request!=generation||!(resumed instanceof Screen))return;
+            String update=CompanionProtocol.INSTANCE.updateMessage(config.version,peerVersion,false);
+            if(!claimProtocolNotice(protocolNotices,update,SystemClock.elapsedRealtime()))return;
+            if(protocolNotice!=null)protocolNotice.cancel();
+            Text text=Screen.loadText(resumed);
+            String message="pairProtocolUpdate".equals(update)?text.pairProtocolUpdate():text.pairPhoneProtocolUpdate();
+            protocolNotice=Toast.makeText(resumed,message,Toast.LENGTH_SHORT);
+            protocolNotice.show();
+        });
+    }
+    static boolean claimProtocolNotice(Map<String,Long> notices,String update,long now) {
+        Long lastShown=notices.get(update);
+        if(lastShown!=null&&now-lastShown<PROTOCOL_NOTICE_COOLDOWN_MS)return false;
+        notices.put(update,now);
+        return true;
+    }
+    private void resetProtocolNotice() {
+        protocolNotices.clear();
+        if(protocolNotice!=null){protocolNotice.cancel();protocolNotice=null;}
+    }
     void open() {
         long request=++generation;failed=false;
+        main.post(()->{if(request==generation)resetProtocolNotice();});
         worker.execute(()->{
             try{initialize();refresh();if(request==generation && foreground && pairingPage && server!=null)token=pairing.open(SystemClock.elapsedRealtime());}
             catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}
@@ -84,7 +118,7 @@ public final class CompanionApplication extends Application implements Applicati
     }
     @Override public void onActivityStopped(Activity activity){
         if(pairingPages.remove(activity)&&pairingPages.isEmpty()){pairingPage=false;cancel();}
-        if(--started==0){foreground=false;generation++;token="";if(pairing!=null)pairing.close();closeServer();}
+        if(--started==0){foreground=false;generation++;token="";resetProtocolNotice();if(pairing!=null)pairing.close();closeServer();}
     }
     @Override public void onActivityResumed(Activity activity){resumed=activity;}
     @Override public void onActivityPaused(Activity activity){if(resumed==activity)resumed=null;}

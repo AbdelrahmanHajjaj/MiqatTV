@@ -166,9 +166,11 @@ final class InstallationCheck {
                                     && phone.page.equals("pair")
                                     && phone.hasWindowFocus(),
                     "Completed setup must open ordinary pairing");
-            CompanionCheck.check(
-                    phone.pairingUi.pairing == null,
-                    "Setup must not automatically approve a phone");
+            test.runOnMainSync(() -> {
+                View scan = phone.body.findViewWithTag("pair.scan");
+                CompanionCheck.check(phone.pairingUi.pairState.isEmpty() && scan != null && scan.isEnabled(),
+                        "Setup must not automatically approve a phone");
+            });
             test.runOnMainSync(phone::finish);
             test.waitForIdleSync();
         } finally {

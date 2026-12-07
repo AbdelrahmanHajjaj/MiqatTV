@@ -1,52 +1,113 @@
 package tv.miqat.companion;
 
 import android.content.res.ColorStateList;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.*;
 import android.widget.*;
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.security.GeneralSecurityException;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONException;
+import tv.miqat.companion.lan.LanClient;
 
 /** Foreground approval journey and polling; transport/credential storage remain separate. */
 final class PairingUi {
     private static final String TAG = "MiqatPairingUi";
     private final MainActivity a;
-    PairRequest pairing;
+    private Session session;
     String pairState = "", pairCode = "";
-    private final android.os.Handler polling =
-            new android.os.Handler(android.os.Looper.getMainLooper());
-    private int pairGeneration;
+    private final Handler polling = new Handler(Looper.getMainLooper());
     private boolean offerSync;
 
     PairingUi(MainActivity activity) {
         a = activity;
     }
 
+    private record Retained(Session session, String state, boolean offerSync) {}
+    private record Result(Phones.Phone phone, Exception failure) {}
+
     private static final class Session {
         final PairRequest request;
-        final String state;
-        final boolean offerSync;
+        private final Handler replies = new Handler(Looper.getMainLooper());
+        private final ExecutorService io = Executors.newSingleThreadExecutor();
+        PairingUi attached;
+        private Result ready;
+        private boolean closed, running;
 
-        Session(PairRequest request, String state, boolean offerSync) {
+        Session(PairRequest request, PairingUi attached) {
             this.request = request;
-            this.state = state;
-            this.offerSync = offerSync;
+            this.attached = attached;
+        }
+
+        void submit(Callable<Phones.Phone> exchange) {
+            if (closed || running) return;
+            running = true;
+            io.execute(() -> {
+                Result result;
+                try {
+                    result = new Result(exchange.call(), null);
+                } catch (Exception failure) {
+                    if (LanTv.isProtocolMismatch(failure))
+                        Log.i(TAG, "TV companion protocol differs during pairing", failure);
+                    else Log.w(TAG, "Pairing exchange failed", PhoneFailure.redact(failure));
+                    result = new Result(null, failure);
+                }
+                Result reply = result;
+                replies.post(() -> {
+                    running = false;
+                    if (closed) return;
+                    ready = reply;
+                    deliver();
+                });
+            });
+        }
+
+        void deliver() {
+            if (attached == null || ready == null) return;
+            Result reply = ready;
+            ready = null;
+            attached.completed(this, reply);
+        }
+
+        void close() {
+            closed = true;
+            attached = null;
+            ready = null;
+            io.shutdownNow();
         }
     }
 
     Object retain() {
-        return pairing == null && !offerSync ? null : new Session(pairing, pairState, offerSync);
+        if (session == null && !offerSync) return null;
+        Retained retained = new Retained(session, pairState, offerSync);
+        if (session != null) {
+            pause();
+            session.attached = null;
+            session = null;
+        }
+        return retained;
     }
 
     void resume(Object retained) {
-        if (!(retained instanceof Session) || !a.page.equals("pair")) return;
-        Session session = (Session) retained;
-        offerSync = session.offerSync;
-        pairing = session.request;
-        if (pairing == null) return;
-        pairState = session.state;
-        pairCode = pairing.code;
-        if (pairState.equals("requesting"))
-            a.getWindow().getDecorView().post(() -> requestPairing(pairing));
-        else a.render();
+        if (!(retained instanceof Retained saved)) return;
+        if (!a.page.equals("pair")) {
+            if (saved.session() != null) saved.session().close();
+            return;
+        }
+        offerSync = saved.offerSync();
+        session = saved.session();
+        if (session == null) return;
+        pairState = saved.state();
+        pairCode = session.request.code;
+        if (pairState.equals("requesting")) requestBusy(true);
+        a.render();
+        session.attached = this;
+        session.deliver();
     }
 
     void pause() {
@@ -158,83 +219,78 @@ final class PairingUi {
 
     void beginPairing(String qr) {
         cancelPairing();
+        if (a.networkBusy) return;
         a.page = "pair";
         try {
-            pairing = new PairRequest(qr, a, a.phones);
-            requestPairing(pairing);
-        } catch (Exception invalid) {
-            Log.w(TAG, "Pairing code invalid: " + invalid.getClass().getSimpleName());
+            PairRequest request = new PairRequest(qr, a, a.phones);
+            request.requireCompatible();
+            requestPairing(request);
+        } catch (LanClient.ProtocolMismatch mismatch) {
+            Log.i(TAG, "Scanned pairing code advertises a different protocol", mismatch);
+            a.render();
+            a.notice(LanTv.protocolUpdateMessage(mismatch, "pair_failed"));
+        } catch (IOException | JSONException | URISyntaxException | GeneralSecurityException
+                | IllegalArgumentException | IllegalStateException invalid) {
+            Log.w(TAG, "Pairing code invalid", PhoneFailure.redact(invalid));
             a.render();
             a.notice("invalid_qr");
         }
     }
 
-    void requestPairing(PairRequest request) {
-        if (request == null) return;
-        final int generation = pairGeneration;
+    private void requestPairing(PairRequest request) {
+        session = new Session(request, this);
         pairState = "requesting";
-        a.networkMessage = "pair_connecting";
+        requestBusy(true);
+        a.render();
         String name = a.prefs().getString("phone-name", android.os.Build.MODEL);
-        if (name.length() > 64) name = name.substring(0, 64);
-        final String phoneName = name;
-        a.network(
-                () -> {
-                    Phones.Phone known = request.reconnect();
-                    if (known == null) request.request(phoneName);
-                    return known;
-                },
-                known -> {
-                    if (generation != pairGeneration) {
-                        a.render();
-                        return;
-                    }
-                    if (known != null) {
-                        paired(known);
-                        return;
-                    }
-                    pairState = "waiting";
-                    pairCode = request.code;
-                    a.render();
-                    schedulePoll();
-                },
-                () -> {
-                    if (generation == pairGeneration) {
-                        cancelPairing();
-                        a.render();
-                        a.notice("pair_failed");
-                    } else a.render();
-                });
+        String phoneName = name.substring(0, Math.min(64, name.length()));
+        session.submit(() -> {
+            Phones.Phone known = request.reconnect();
+            if (known == null) request.request(phoneName);
+            return known;
+        });
+    }
+
+    private void requestBusy(boolean busy) {
+        a.networkBusy = busy;
+        a.networkMessage = busy ? "pair_connecting" : "working";
+    }
+
+    private void completed(Session finished, Result result) {
+        if (session != finished || a.isDestroyed()) return;
+        if (!a.page.equals("pair")) {
+            cancelPairing();
+            return;
+        }
+        boolean initial = pairState.equals("requesting");
+        if (initial) requestBusy(false);
+        if (result.failure() != null) {
+            cancelPairing();
+            a.render();
+            a.notice(LanTv.protocolUpdateMessage(result.failure(), "pair_failed"));
+            return;
+        }
+        if (result.phone() != null) {
+            paired(result.phone());
+            return;
+        }
+        if (initial) {
+            pairState = "waiting";
+            pairCode = finished.request.code;
+            a.render();
+        }
+        schedulePoll();
     }
 
     void schedulePoll() {
-        if (!a.phoneForeground
-                || !a.page.equals("pair")
-                || !pairState.equals("waiting")
-                || pairing == null) return;
-        final int generation = pairGeneration;
-        PairRequest request = pairing;
+        Session waiting = session;
+        if (!a.phoneForeground || !a.page.equals("pair") || !pairState.equals("waiting")
+                || waiting == null || waiting.running) return;
         polling.removeCallbacksAndMessages(null);
-        polling.postDelayed(
-                () ->
-                        a.io.execute(() -> {
-                            try {
-                                Phones.Phone phone = request.poll();
-                                a.runOnUiThread(() -> {
-                                    if (a.isDestroyed() || generation != pairGeneration) return;
-                                    if (phone != null) paired(phone);
-                                    else schedulePoll();
-                                });
-                            } catch (Exception closed) {
-                                Log.w(TAG, "Pairing session closed", closed);
-                                a.runOnUiThread(() -> {
-                                    if (a.isDestroyed() || generation != pairGeneration) return;
-                                    cancelPairing();
-                                    a.render();
-                                    a.notice("pair_failed");
-                                });
-                            }
-                        }),
-                1500);
+        polling.postDelayed(() -> {
+            if (session == waiting && a.phoneForeground && a.page.equals("pair"))
+                waiting.submit(waiting.request::poll);
+        }, 1500);
     }
 
     void paired(Phones.Phone phone) {
@@ -263,10 +319,12 @@ final class PairingUi {
 
     void cancelPairing() {
         offerSync = false;
-        if (pairState.equals("requesting") && a.networkBusy) a.cancelNetwork();
-        pairGeneration++;
-        polling.removeCallbacksAndMessages(null);
-        pairing = null;
+        if (session != null) {
+            if (pairState.equals("requesting")) requestBusy(false);
+            session.close();
+            session = null;
+        }
+        pause();
         pairState = "";
         pairCode = "";
     }

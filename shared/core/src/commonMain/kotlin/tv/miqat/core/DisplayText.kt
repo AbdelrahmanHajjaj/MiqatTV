@@ -23,6 +23,9 @@ object DisplayText {
         else -> throw IllegalArgumentException("Unknown clock choice")
     }
 
+    fun previewTwelveHourClock(choice: String?, systemClock: String?): Boolean =
+        choice == "12" || choice == "system" && clock("system", systemClock.orEmpty(), "24") == "12"
+
     fun digitChoice(saved: String): String = when (saved) {
         "", "auto" -> "auto"
         "eastern" -> "eastern"

@@ -17,11 +17,16 @@ public final class PairingCheck {
         String w=p.open(100),nonce=p.token(),other=p.token();
         denied(()->p.request(other,"Phone",nonce,101));
         denied(()->p.request(w,"Phone\nspoof",nonce,101));
+        p.checkRequest(w,"هاتف",nonce,101);
+        check(p.pending(101)==null&&store.saved.isEmpty());
+        denied(()->p.checkRequest(w,"Phone\nspoof",nonce,101));
         Pairing.Pending pending=p.request(w,"هاتف",nonce,101);
         check(pending==p.request(w,"هاتف",nonce,102));check(pending.code.equals(Pairing.code(w,nonce)));
         check(p.poll(w,nonce,103)==null);denied(()->p.poll(w,other,103));
         denied(()->p.request(w,"Other phone",other,104));denied(()->p.approve(other,105));
         p.approve(nonce,106);Pairing.Grant grant=p.poll(w,nonce,107);
+        p.checkGrant(grant.id,grant.secret,107);
+        denied(()->p.checkGrant(grant.id,other,107));
         check(!p.authenticate(grant.id,grant.secret));check(store.saved.isEmpty());
         denied(()->p.finish(grant.id,other,108));
         store.fail=true;try{p.finish(grant.id,grant.secret,109);throw new AssertionError();}catch(Exception disk){check(disk.getMessage().equals("disk"));}
