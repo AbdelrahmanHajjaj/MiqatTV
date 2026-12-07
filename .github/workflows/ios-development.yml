@@ -240,6 +240,8 @@ jobs:
                 xcrun simctl erase "$device"
                 boot_and_install
               fi
+              xcrun simctl install "$device" "state/ios-build/Build/Products/Debug-iphonesimulator/MiqatFixtureHost.app"
+              xcrun simctl privacy "$device" revoke location tv.miqat.ios.fixture
               if [ "$scenario" = testQiblaWithSimulatedCairoLocation ]; then
                 xcrun simctl privacy "$device" grant location "$bundle"
               else
