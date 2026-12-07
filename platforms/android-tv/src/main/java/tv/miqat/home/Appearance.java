@@ -70,9 +70,9 @@ final class Appearance {
         if (!AppearanceCycle.due(now, at, minutes)) return false;
         load(c);
         Random random = new Random();
-        int theme = AppearanceCycle.pick(PRESETS.length - 1, Arrays.asList(PRESETS).indexOf(prefs.getString("theme", "mihrab")), random);
-        int background = AppearanceCycle.pick(ThemeSpec.BACKGROUNDS.length, Arrays.asList(ThemeSpec.BACKGROUNDS).indexOf(current.mode), random);
-        prefs.edit().putString("theme", PRESETS[theme]).putString("background", ThemeSpec.BACKGROUNDS[background])
+        var selected = AppearanceCycle.choose(PRESETS, ThemeSpec.BACKGROUNDS,
+            prefs.getString("theme", "mihrab"), current.mode, random);
+        prefs.edit().putString("theme", selected.getTheme()).putString("background", selected.getBackground())
             .putLong("appearance_cycle_at", AppearanceCycle.next(now, minutes)).apply();
         return true;
     }

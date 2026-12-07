@@ -24,6 +24,7 @@ if (read('platforms/webos/ui-validator.js') !== uiValidator) {
 }
 execFileSync(process.execPath, [path.join(root, 'tools/prepare-adhans.mjs'), '--check'], { stdio: 'inherit' });
 execFileSync(process.execPath, [path.join(root, 'shared/core/build-js.cjs')], { stdio: 'inherit' });
+const {AppearanceLighting} = require('../../shared/core').tv.miqat.core;
 const outputs = ['app', 'service'].map(part => path.join(out, part));
 for (const directory of [out, ...outputs]) {
   if (fs.existsSync(directory) && fs.realpathSync(directory) !== directory) throw new Error('Build output must stay inside the project');
@@ -123,7 +124,7 @@ for (const theme of data.themes) {
   const preset = theme === 'mihrab' ? {background: appearance.defaultBackground} : json('shared/design/assets/themes/' + theme + '.json');
   const colors = preset.colors || {};
   data.presetBackgrounds[theme] = preset.background === 'solid' ? 'plain' : preset.background;
-  data.presetLighting[theme] = preset.lighting ?? 35;
+  data.presetLighting[theme] = preset.lighting ?? AppearanceLighting.DEFAULT;
   data.palettes[theme] = {};
   for (const key of appearance.colors) {
     data.palettes[theme][key] = colors[key] || tokens.color[key].$value;
@@ -164,7 +165,7 @@ for (const theme of data.themes) {
   const scenes = data.scenes.map(id => '[data-pattern=' + id + '] .home { background-image:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),url("backgrounds/' + id + '.jpg");background-size:1920px 1080px; }').join('\n');
   const patterns = data.patterns.map(name => {
     const filename = theme + '-' + name + '.svg';
-    const svg = themeStyle.pattern(patternTemplates[name], c['gold-400'], preset.lighting ?? 35, tokens);
+    const svg = themeStyle.pattern(patternTemplates[name], c['gold-400'], data.presetLighting[theme], tokens);
     write(path.join(out, 'app/patterns', filename), svg);
     return '[data-pattern=' + name + '] .home { background-image: url("patterns/' + filename + '"); background-size:' + tokens.background['max-width'].$value + ' ' + tokens.background['max-height'].$value + '; }';
   }).join('\n');

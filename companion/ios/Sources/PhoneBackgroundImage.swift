@@ -22,6 +22,8 @@ enum PhoneBackgroundImage {
 
     private struct Catalog: Decodable {
         let daylight: [Double]
+        let groundRoles: [String: String]
+        let recipeAliases: [String: String]
         let recipes: [String: [String: [Layer]]]
     }
 
@@ -44,6 +46,8 @@ enum PhoneBackgroundImage {
             return nil
         }
     }()
+    static var recipeAliases: [String: String] { catalog?.recipeAliases ?? [:] }
+
     private static let images: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
         let isExtension = Bundle.main.bundleURL.pathExtension == "appex"
@@ -53,8 +57,7 @@ enum PhoneBackgroundImage {
 
     static func composite(_ scene: String, theme: String, colors palette: [String: String],
                           maxPixelSize: Int, minute: Int) -> UIImage? {
-        guard let catalog, let layers = catalog.recipes[theme]?[scene] else { return nil }
-        let ground = scene == "lattice" ? "lapis-900" : "lapis-950"
+        guard let catalog, let layers = catalog.recipes[theme]?[scene], let ground = catalog.groundRoles[scene] else { return nil }
         let colors = ([ground] + layers.map(\.role)).map { palette[$0] ?? "" }.joined(separator: ",")
         let width = min(maxPixelSize, 960)
         let key = "\(scene):\(theme):\(width):\(minute):\(colors)" as NSString

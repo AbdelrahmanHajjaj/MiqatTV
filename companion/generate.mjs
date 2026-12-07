@@ -43,9 +43,15 @@ export function generatePhone(platform = 'android') {
   const backgroundArt = {scenes: design.scenes, patterns: design.patterns, defaultScene: design.defaultBackground,
     labels: Object.fromEntries(['theme', ...design.proceduralBackgrounds, ...design.patterns, ...design.scenes].map((id, index) => [id === 'solid' ? 'plain' : id, {en: names.en[index], ar: names.ar[index]}]))};
   backgroundArt.daylight = Array.from({length: 24 * 60}, (_, minute) => Number(daylightAt(minute / 60).toFixed(5)));
-  backgroundArt.recipes = Object.fromEntries(read('shared/design/themes.json').filter(id => id !== 'custom').map(id => {
+  const presetControl = contract.controls.find(control => control.id === 'appearance.preset');
+  const themes = contract.controls.find(control => control.id === 'appearance.theme').choices;
+  const recipeScenes = [...design.proceduralBackgrounds.filter(mode => mode !== 'solid'), ...design.patterns];
+  backgroundArt.recipeAliases = Object.fromEntries(themes.filter(theme => !presetControl.choices.includes(theme))
+    .map(theme => [theme, presetControl.default]));
+  backgroundArt.groundRoles = Object.fromEntries(recipeScenes.map(mode => [mode, mode === 'lattice' ? 'lapis-900' : 'lapis-950']));
+  backgroundArt.recipes = Object.fromEntries(presetControl.choices.map(id => {
     const lighting = id === 'mihrab' ? 35 : read('shared/design/assets/themes/' + id + '.json').lighting ?? 35;
-    const recipes = Object.fromEntries([...design.proceduralBackgrounds.filter(mode => mode !== 'solid'), ...design.patterns].map(mode => {
+    const recipes = Object.fromEntries(recipeScenes.map(mode => {
       const opacity = design.patterns.includes(mode) ? (Math.round(255 * patternOpacity) + Math.floor(lighting / 6)) / 255 : null;
       const layers = backgroundLayers(mode, lighting, opacity, latticeOpacity);
       if (mode !== 'lattice') layers.unshift({mask: 'base', role: 'lapis-900', opacity: 1});

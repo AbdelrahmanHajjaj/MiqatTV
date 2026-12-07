@@ -60,10 +60,11 @@ struct WidgetSnapshot: Codable {
     var unavailableMessage: String?
     var refreshMessage: String?
 
-    static func load() -> Self? {
-        guard let url = file, let data = try? Data(contentsOf: url),
-              let snapshot = try? JSONDecoder().decode(Self.self, from: data),
-              snapshot.names.count == 6, snapshot.days.allSatisfy({ $0.times.map { $0.count == 6 } ?? true }) else { return nil }
+    static func decode(_ data: Data, recipeAliases: @autoclosure () -> [String: String]) throws -> Self {
+        var snapshot = try JSONDecoder().decode(Self.self, from: data)
+        if snapshot.phoneScene == "daylight", snapshot.phoneRecipe == nil, let theme = snapshot.phoneTheme {
+            snapshot.phoneRecipe = recipeAliases()[theme] ?? theme
+        }
         return snapshot
     }
 
@@ -129,7 +130,7 @@ struct WidgetSnapshot: Codable {
 
     private func daylightTheme(for choice: String?) -> String? {
         guard choice == "app", phoneScene == "daylight" else { return nil }
-        return phoneRecipe ?? (phoneTheme == "custom" ? "mihrab" : phoneTheme)
+        return phoneRecipe
     }
 
     func updateDates(from now: Date, until horizon: Date, circle: Bool, scene: String?) -> Set<Date> {

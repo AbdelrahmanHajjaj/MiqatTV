@@ -37,10 +37,12 @@ test('phone carousels name and render every background with offline assets in ea
   const phone = generatePhone();
   const art = phone.backgroundArt;
   assert.deepEqual(generatePhone('ios').backgroundArt, art);
+  assert.deepEqual(art.recipeAliases, {custom: 'mihrab'});
   assert.equal(phone.backgrounds.length, 25);
   for (const id of phone.backgrounds) {
     assert.ok(art.labels[id].en && art.labels[id].ar);
     if (id === 'theme' || id === 'plain' || art.scenes.includes(id)) continue;
+    assert.equal(art.groundRoles[id], id === 'lattice' ? 'lapis-900' : 'lapis-950');
     for (const theme of Object.keys(art.recipes)) {
       const layers = art.recipes[theme][id];
       assert.ok(layers.length > 0, theme + '/' + id);

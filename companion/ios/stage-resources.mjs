@@ -15,12 +15,12 @@ const destination = process.argv[2];
 if (!destination) throw new Error('Missing iOS resource destination');
 
 const { backgroundArt, voices, contract, themeGlassOpacity } = generatePhone('ios');
-const { daylight, recipes, ...art } = backgroundArt;
+const { daylight, recipes, recipeAliases, groundRoles, ...art } = backgroundArt;
 const widgetOnly = process.argv[3] === '--widget';
 const stagedRecipes = widgetOnly ? Object.fromEntries(Object.entries(recipes)
   .map(([theme, scenes]) => [theme, {daylight: scenes.daylight}])) : recipes;
 mkdirSync(destination, {recursive: true});
-writeFileSync(join(destination, 'phone-background-recipes.json'), JSON.stringify({daylight, recipes: stagedRecipes}));
+writeFileSync(join(destination, 'phone-background-recipes.json'), JSON.stringify({daylight, recipeAliases, groundRoles, recipes: stagedRecipes}));
 if (widgetOnly) {
   mkdirSync(join(destination, 'masks'), {recursive: true});
   const masks = new Set(Object.values(stagedRecipes).flatMap(scenes => scenes.daylight.map(layer => layer.mask)));

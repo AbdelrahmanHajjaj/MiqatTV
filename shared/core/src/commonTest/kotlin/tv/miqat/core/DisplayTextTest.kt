@@ -24,6 +24,14 @@ class DisplayTextTest {
         assertEquals("12", DisplayText.clock("12", "24", "24"))
     }
 
+    @Test fun normalizesSavedTvDigitChoicesIncludingLegacyValues() {
+        assertEquals("auto", DisplayText.digitChoice(""))
+        assertEquals("auto", DisplayText.digitChoice("auto"))
+        assertEquals("eastern", DisplayText.digitChoice("eastern"))
+        assertEquals("western", DisplayText.digitChoice("western"))
+        assertEquals("western", DisplayText.digitChoice("retired"))
+    }
+
     @Test fun automaticDigitsFollowLanguageAndExplicitDigitsStayFixed() {
         for (arabic in listOf(false, true)) {
             assertEquals(arabic, DisplayText.easternDigits("auto", arabic))

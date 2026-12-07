@@ -23,6 +23,12 @@ object DisplayText {
         else -> throw IllegalArgumentException("Unknown clock choice")
     }
 
+    fun digitChoice(saved: String): String = when (saved) {
+        "", "auto" -> "auto"
+        "eastern" -> "eastern"
+        else -> "western"
+    }
+
     fun easternDigits(mode: String, arabic: Boolean): Boolean = mode == "eastern" || mode == "auto" && arabic
 
     fun digits(value: String, eastern: Boolean): String = buildString(value.length) {
