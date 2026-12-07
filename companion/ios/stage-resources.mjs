@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { generate, generatePhone, shortTone } from '../generate.mjs';
+import { validateCredits } from '../../tools/catalogs.mjs';
 import { uiChoices } from '../../tools/ui-contract.mjs';
 import { renderIOSSharedUi } from '../../tools/ui-enforcement-ios.mjs';
 import { readIOSSwiftSources, validateIOSRenderedUi } from '../../tools/validate-ios-rendered-ui.mjs';
@@ -45,9 +46,9 @@ for (const name of [
   copyFileSync(join(root, 'shared/data', name + '.json'), join(destination, name + '.json'));
 }
 copyFileSync(join(root, 'companion/strings.json'), join(destination, 'phone-strings.json'));
-for (const name of ['changelog', 'credits']) {
-  copyFileSync(join(root, 'companion/android-shared/src/main/assets', name + '.json'), join(destination, name + '.json'));
-}
+copyFileSync(join(root, 'companion/android-shared/src/main/assets/changelog.json'), join(destination, 'changelog.json'));
+const credits = JSON.parse(readFileSync(join(root, 'shared/data/credits.json'), 'utf8'));
+writeFileSync(join(destination, 'credits.json'), validateCredits(credits));
 copyFileSync(join(root, 'tools/setup-steps.txt'), join(destination, 'android-setup-steps.txt'));
 copyFileSync(join(root, 'tools/clean-catalog.tsv'), join(destination, 'android-clean-catalog.tsv'));
 const { themes, profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage } = generate();
@@ -66,7 +67,7 @@ for (const id of backgroundArt.scenes) {
 }
 cpSync(join(root, 'shared/design/phone/masks'), join(destination, 'masks'), {recursive: true});
 for (const id of backgroundArt.patterns) {
-  copyFileSync(join(root, 'platforms/android-tv/src/main/res/drawable-nodpi', 'bg_' + id + '.png'), join(destination, 'masks', id + '.png'));
+  copyFileSync(join(root, 'shared/design/mihrab/patterns', id + '.png'), join(destination, 'masks', id + '.png'));
 }
 copyFileSync(join(root, 'shared/design/phone/portrait/miqat_signature.png'), join(destination, 'miqat_signature.png'));
 writeFileSync(join(destination, 'miqat_short_tone.wav'), shortTone());
