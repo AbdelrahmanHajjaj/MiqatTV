@@ -152,7 +152,8 @@ struct DisplaySettings: View {
             }.pickerStyle(.segmented)
         }
         let digits = PhoneUi.bindDisplayDigits()
-        let digitLabels = ["auto": preferences.arabic ? "حسب اللغة" : "Follow language", "western": "123", "eastern": "١٢٣"]
+        let followLanguage = PhoneData.list("homeSides", arabic: preferences.arabic).first ?? "auto"
+        let digitLabels = ["auto": followLanguage, "western": "123", "eastern": "١٢٣"]
         VStack(alignment: .leading) {
             Text(digits.title(preferences)).accessibilityHidden(true)
             digits.picker(preferences, selection: $preferences.digits) {

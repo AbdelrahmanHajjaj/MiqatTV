@@ -214,6 +214,7 @@
   "phone_adhan_title":{"en":"%s · prayer time","ar":"%s · حان وقت الصلاة"},
   "phone_audio_failed":{"en":"Adhan playback could not start. Check audio and notification settings; the missed recording will not restart automatically.","ar":"تعذّر بدء تشغيل الأذان. راجع إعدادات الصوت والإشعارات؛ لن يُعاد تشغيل التسجيل الفائت تلقائيًا."},
   "phone_plain":{"en":"Plain background","ar":"خلفية بسيطة"},
+  "phone_plain_short":{"en":"Plain","ar":"بلا خلفية"},
   "lg-setup":{"en":"Set up LG TV","ar":"إعداد تلفاز LG"},
   "lg_phase":{"en":"Step %1$d of 4 · %2$s","ar":"الخطوة %1$d من ٤ · %2$s"},
   "lg_phase_prepare":{"en":"Developer Mode","ar":"وضع المطوّر"},

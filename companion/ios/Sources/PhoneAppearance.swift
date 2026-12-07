@@ -114,7 +114,7 @@ struct PhoneAppearance: Decodable {
     }
 
     static func backgroundName(_ id: String, preferences: PhonePreferences) -> String {
-        if id == "plain" { return preferences.arabic ? "بلا خلفية" : "Plain" }
+        if id == "plain" { return preferences.text("phone_plain_short") }
         return catalog.backgroundArt.labels[id]?[preferences.arabic ? "ar" : "en"] ?? id
     }
 
