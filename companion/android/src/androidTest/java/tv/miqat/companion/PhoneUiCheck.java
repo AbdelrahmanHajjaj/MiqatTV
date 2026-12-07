@@ -4,11 +4,13 @@ import android.app.Instrumentation;
 import android.content.*;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.*;
 import java.io.*;
 import java.util.*;
@@ -20,6 +22,7 @@ import tv.miqat.companion.core.PhonePrayerReference;
 import tv.miqat.companion.core.PhonePrayerReport;
 import tv.miqat.core.ThemeContrast;
 import tv.miqat.installer.InstallerPalette;
+import tv.miqat.ui.AndroidUiBinding.Widget;
 
 /** Real bound phone views and persistence; no network or TV is needed. */
 final class PhoneUiCheck {
@@ -38,6 +41,7 @@ final class PhoneUiCheck {
             for(String lang:new String[]{"en","ar"}) {
                 context.getSharedPreferences("companion",0).edit().putString("language",lang).commit();
                 MainActivity a=LiveUiCheck.launch(test);current[0]=a;
+                PhoneUiCoverage coverage = PhoneUiCoverage.settings(a);
                 on(test,()->{
                     check(a.page.equals("prayers"),"Standalone prayer must be the default");
                     check(a.body.findViewWithTag("phone.countdown")!=null,"Calculated next prayer missing");
@@ -47,7 +51,7 @@ final class PhoneUiCheck {
                 });
                 capture(test,a,lang+"-phone-home",capture);
                 radioControls(test, a);
-                boundAlertPresentation(test, a);
+                boundAlertPresentation(test, a, coverage);
                 String installedVersion = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
                 on(test, () -> {
                     a.tab("tvs");
@@ -58,8 +62,40 @@ final class PhoneUiCheck {
                     a.body.findViewWithTag("tv.demo.toggle").performClick();
                     check(a.body.findViewWithTag("tv.demo.0") == null, "Turning demos off hides demo TVs");
                     a.tab("phone-settings");
-                    deviceHealth(a, prefs, lang);
+                    coverage.collect(a);
+                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.about", "device.invalid-test-action",
+                            () -> coverage.collect(a), "Unknown explicit native phone action device.invalid-test-action");
+                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.about", "about.changelog",
+                            () -> coverage.collect(a), "Conflicting native phone bindings device.about and about.changelog");
+                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.about", "about.github",
+                            () -> coverage.collect(a), "Conflicting native phone bindings device.about and about.github");
+                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.about.github", "device.about",
+                            () -> coverage.collect(a), "Conflicting native phone bindings about.github and device.about");
+                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.about.github", null,
+                            () -> coverage.collect(a), "Native phone control about.github is misplaced on phone-settings");
+                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.about", null,
+                            () -> coverage.collect(a), "Duplicate native phone control device.about in " + lang);
+                    ViewGroup navigation = a.findViewById(android.R.id.content).findViewWithTag("navigation");
+                    check(navigation != null && navigation.isAttachedToWindow() && navigation.isShown(),
+                            "Settings navigation is missing outside the scroll body");
+                    PhoneUiCoverage.checkRejectedBinding(navigation, "phone.section.about", null,
+                            () -> coverage.collect(a), "Duplicate native phone control device.about in " + lang);
+                    PhoneUiCoverage.checkRejectedBinding(navigation, "phone.section.abotu", null,
+                            () -> coverage.collect(a), "Unknown native phone binding section.abotu");
+                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.abotu", null,
+                            () -> coverage.collect(a), "Unknown native phone binding section.abotu");
+                    deviceHealth(a, prefs, lang, coverage);
                     a.body.findViewWithTag("phone.section.about").performClick();
+                    coverage.collect(a);
+                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.about.changelgo", null,
+                            () -> coverage.collect(a), "Unknown native phone binding about.changelgo");
+                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.abotu.changelog", null,
+                            () -> coverage.collect(a), "Unknown native phone binding abotu.changelog");
+                    String duplicateGithub = "Duplicate native phone control about.github in " + lang;
+                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.about.github", null,
+                            () -> coverage.collect(a), duplicateGithub);
+                    PhoneUiCoverage.checkRejectedBinding(a.body, null, "about.github",
+                            () -> coverage.collect(a), duplicateGithub);
                     TextView version = a.body.findViewWithTag("phone.about.version");
                     check(version.getText().toString().contains(installedVersion), "About must show the installed phone version");
                     check(a.body.findViewWithTag("phone.about.github").isEnabled(), "GitHub feedback must be available");
@@ -83,15 +119,18 @@ final class PhoneUiCheck {
                     a.tab("prayers");
                 });
                 cityMethod(test, a);
-                PhoneCalendarCheck.run(test,a);
+                PhoneCalendarCheck.run(test, a, coverage);
                 if(test instanceof CompanionCheck && ((CompanionCheck)test).mapNetwork) PhoneCalendarCheck.mapNetwork(test,a,capture);
                 on(test,()->{
                     a.phoneUi.open("permissions");Switch enabled=a.body.findViewWithTag("phone.reminders.enabled.edit");
                     if(!a.phoneUi.settings.locationReady){enabled.performClick();check(a.section.equals("calculation")&&!a.phoneUi.settings.enabled,"Alerts require location confirmation");}
                     a.phoneUi.open("calculation");if(!a.phoneUi.settings.locationReady)a.getWindow().getDecorView().findViewWithTag("phone.location.confirm").performClick();check(a.phoneUi.settings.locationReady,"Location confirmation not saved");check(a.getWindow().getDecorView().findViewWithTag("phone.location.confirm")==null,"Confirmed location retains a redundant confirmation");
-                    advancedLocationDraft(a);
+                });
+                advancedLocationDraft(test, a);
+                alertSwitchRoundTrips(test, a, prefs, coverage);
+                on(test, () -> {
                     a.tab("phone-settings");
-                    deviceHealth(a, prefs, lang);
+                    deviceHealth(a, prefs, lang, coverage);
                     a.phoneUi.open("default-audio");
                     EditText visibleNumber = a.body.findViewWithTag("phone.reminders.volume.input");
                     check(visibleNumber != null && !visibleNumber.isFocusable()
@@ -110,6 +149,9 @@ final class PhoneUiCheck {
                     number.setText("35");
                     number.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
                     a.phoneUi.open("fajr");a.phoneUi.save("call.fajr.mode","adhan");check(!a.body.findViewWithTag("phone.call.fajr.volume.edit").isEnabled(),"Inherited audio must not expose an active override");
+                    View fajrVoice = a.body.findViewWithTag("phone.call.fajr.voice.edit");
+                    check(fajrVoice != null && fajrVoice.isEnabled(), "Fajr Adhan must offer its recording editor");
+                    coverage.collect(a);
                     check(!a.body.findViewWithTag("phone.call.fajr.length-percent.edit").isEnabled()
                             && a.body.findViewWithTag("phone.length.preview").isEnabled()
                             && a.body.findViewWithTag("phone.length.stop").isEnabled(),
@@ -123,8 +165,10 @@ final class PhoneUiCheck {
                     a.phoneUi.open("appearance");a.phoneUi.save("appearance.theme","dusk");check(a.ground==android.graphics.Color.parseColor("#211C32")&&a.color("lapis-700")==android.graphics.Color.parseColor("#403147"),"Phone theme not applied to all surfaces");
                 });
                 customTheme(test, a, capture);
+                calculationControls(test, a, coverage);
+                checkFajrStepperTrack(test, a, coverage);
                 on(test,()->{
-                    boundControls(a);
+                    boundControls(a, coverage);
                     a.phoneUi.save("appearance.theme", a.phoneUi.data.defaults.get("appearance.theme"));
                     a.tab("prayers");
                     try {
@@ -172,7 +216,7 @@ final class PhoneUiCheck {
                     a.tab("phone-settings");check(a.section.isEmpty(),"Phone settings root tab did not return from its child page");
                     check(a.body.findViewWithTag("phone.section.widgets")!=null,"Widget customization needs a settings entry");
                 });
-                PhoneControlCheck.check(test,a);
+                PhoneControlCheck.check(test, a, coverage);
                 onlineComparison(test, a);
                 clockFormat(test, a);
                 PhonePolishCheck.run(test,a,lang,capture);
@@ -181,7 +225,7 @@ final class PhoneUiCheck {
                 on(test,()->a.tab("phone-settings"));
                 capture(test,a,lang+"-phone-settings",capture);
                 on(test,()->a.phoneUi.open("audio"));capture(test,a,lang+"-phone-audio",capture);
-                testControls(test,a,lang,capture);
+                testControls(test, a, lang, capture, coverage);
                 on(test,()->{a.phoneUi.open("default-audio");a.body.findViewWithTag("phone.reminders.voice.edit").performClick();});capture(test,a,lang+"-phone-voice-sheet",capture);
                 on(test, () -> check(a.phoneUi.choiceDialog.getWindow().getDecorView()
                                 .findViewWithTag("phone.voice.import").getVisibility() == View.VISIBLE,
@@ -216,6 +260,7 @@ final class PhoneUiCheck {
                 on(test,()->a.phoneUi.open("calculation"));capture(test,a,lang+"-phone-location",capture);
                 on(test,()->{a.phoneUi.open("fajr");a.tab("prayers");});capture(test,a,lang+"-phone-themed",capture);
                 keyboardFooter(test,a,lang,capture);
+                coverage.verify();
                 on(test,a::finish);test.waitForIdleSync();current[0]=null;
             }
             check(PhoneStore.read(context).volume==35&&PhoneStore.read(context).modes[0]==1,"Phone settings did not survive reopening");
@@ -255,7 +300,7 @@ final class PhoneUiCheck {
         }
     }
 
-    private static void deviceHealth(MainActivity a, SharedPreferences prefs, String language) {
+    private static void deviceHealth(MainActivity a, SharedPreferences prefs, String language, PhoneUiCoverage coverage) {
         Map<String, ?> saved = prefs.getAll();
         View entry = a.body.findViewWithTag("device.health");
         check(entry != null && entry.performClick() && a.section.equals("health"), "Device health route missing");
@@ -268,6 +313,9 @@ final class PhoneUiCheck {
                 "Location setup action does not match prayer location state");
         Switch alerts = a.body.findViewWithTag("phone.reminders.enabled.edit");
         check(alerts != null && alerts.isChecked() == settings.enabled, "Device health alert switch is stale");
+        check(coverage.collect(a).contains("reminders.enabled"), "Device health alert switch is missing from coverage");
+        PhoneUiCoverage.checkRejectedBinding(a.body, "phone.reminders.enabled", null,
+                () -> coverage.collect(a), "Duplicate native phone control reminders.enabled in " + language);
         TextView status = a.body.findViewWithTag("phone.health.alerts");
         check(status != null && status.getText().toString().equals(a.t(PhoneAlarms.status(a, settings))),
                 "Device health alert delivery status is stale");
@@ -287,22 +335,109 @@ final class PhoneUiCheck {
                 "Reading Device health changed preferences or lost the Settings section");
     }
 
+    private static void alertSwitchRoundTrips(Instrumentation test, MainActivity a, SharedPreferences prefs,
+            PhoneUiCoverage coverage) throws Exception {
+        String optIn = "onboarding-enable-with-permission";
+        PhoneStore original = PhoneStore.read(a);
+        Map<String, String> fixture = new LinkedHashMap<>(Map.of("call.fajr.offset", "3", "call.fajr.weekdays", "62"));
+        for (String prayer : PhoneStore.PRAYERS) {
+            if (!prayer.equals("sunrise")) fixture.put("call." + prayer + ".enabled", "false");
+        }
+        Map<String, String> restoredSettings = new LinkedHashMap<>();
+        for (String key : fixture.keySet()) restoredSettings.put(key, original.value(key));
+        restoredSettings.put("reminders.enabled", original.value("reminders.enabled"));
+        Boolean originalOptIn = prefs.contains(optIn) ? prefs.getBoolean(optIn, false) : null;
+        try {
+            on(test, () -> check(a.phoneUi.save(fixture, false), "Could not prepare the Prayer alerts fixture"));
+            check(PhoneStore.read(a).values.entrySet().containsAll(fixture.entrySet()),
+                    "Prayer alerts fixture did not save the expected settings");
+            alertSwitchRoundTrip(test, a, coverage, "health", "device.health");
+            alertSwitchRoundTrip(test, a, coverage, "permissions", "phone.section.permissions");
+        } finally {
+            on(test, () -> {
+                boolean restored = a.phoneUi.save(restoredSettings, false);
+                SharedPreferences.Editor editor = prefs.edit();
+                if (originalOptIn == null) editor.remove(optIn);
+                else editor.putBoolean(optIn, originalOptIn);
+                check(editor.commit() && restored, "Could not restore Prayer alerts settings");
+            });
+        }
+    }
+
+    private static void alertSwitchRoundTrip(Instrumentation test, MainActivity a, PhoneUiCoverage coverage,
+            String section, String entryTag) throws Exception {
+        PhoneStore before = PhoneStore.read(a);
+        check(before.locationReady, "Prayer alerts test requires a confirmed location on " + section);
+        SharedPreferences prefs = PhoneStore.preferences(a);
+        check(!before.anyAlerts() && !prefs.contains("next-event"), "Fixture has an enabled prayer alert or a saved next-event key on " + section);
+        Switch[] opened = new Switch[1];
+        on(test, () -> opened[0] = openAlertSwitch(a, coverage, section, entryTag));
+        Map<String, String> expected = new LinkedHashMap<>(before.values);
+        for (boolean enabled : new boolean[] {!before.enabled, before.enabled}) {
+            on(test, () -> {
+                check(opened[0].isChecked() != enabled, "Prayer alerts switch started with the wrong value on " + section);
+                opened[0].performClick();
+            });
+            PhoneStore after = PhoneStore.read(a);
+            expected.put("reminders.enabled", Boolean.toString(enabled));
+            check(after.values.equals(expected), "Prayer alerts should save only reminders.enabled=" + enabled + " on " + section);
+            check(!after.anyAlerts() && !prefs.contains("next-event"),
+                    "Prayer alerts switch enabled a prayer alert or wrote the next-event key on " + section);
+            on(test, () -> {
+                opened[0] = openAlertSwitch(a, coverage, section, entryTag);
+                check(opened[0].isChecked() == enabled,
+                        "Prayer alerts switch lost its saved value " + enabled + " after reopening " + section);
+            });
+        }
+    }
+
+    private static Switch openAlertSwitch(MainActivity a, PhoneUiCoverage coverage, String section, String entryTag) {
+        a.tab("phone-settings");
+        View entry = a.body.findViewWithTag(entryTag);
+        check(entry != null && entry.performClick() && a.page.equals("phone-settings") && a.section.equals(section),
+                "Could not open Prayer alerts settings on " + section);
+        Switch alerts = a.body.findViewWithTag("phone.reminders.enabled.edit");
+        check(alerts != null && alerts.isAttachedToWindow() && alerts.isShown() && alerts.isEnabled() && alerts.isClickable()
+                        && coverage.collect(a).contains("reminders.enabled"),
+                "Prayer alerts switch is unavailable on " + section);
+        return alerts;
+    }
+
     private static void healthStatus(MainActivity a, String id, String label, String value) {
         TextView row = a.body.findViewWithTag("phone.health." + id);
         check(row != null && row.getText().toString().equals(a.t(label) + " · " + a.t(value)),
                 "Device health status is stale: " + id);
     }
 
-    private static void testControls(Instrumentation test, MainActivity a, String lang, boolean capture) throws Exception {
+    private static void testControls(Instrumentation test, MainActivity a, String lang, boolean capture,
+            PhoneUiCoverage coverage) throws Exception {
         check(!PhoneAlertTest.pending(a), "Finish an earlier test before this UI fixture");
         String saved = PhoneStore.preferences(a).getString("settings", null);
         try {
             on(test, () -> {
                 View action = a.body.findViewWithTag("phone.test.adhan");
-                check(action != null && a.body.findViewWithTag("phone.test.notification") != null,
-                        "Phone alert tests are missing");
+                View notification = a.body.findViewWithTag("phone.test.notification");
+                check(action != null && PhoneUiCoverage.matchesEditor(notification, Widget.BUTTON, true)
+                                && "tests.phone-notification".equals(notification.getTag(R.id.companion_action)),
+                        "Phone alert test actions are missing or disabled");
                 check(action.getTag(R.id.companion_action).equals("tests.phone-adhan"),
                         "Phone test is not bound to its canonical action");
+                ViewGroup parent = (ViewGroup) notification.getParent();
+                int index = parent.indexOfChild(notification);
+                ViewGroup.LayoutParams layout = notification.getLayoutParams();
+                TextView labelOnly = new TextView(a);
+                labelOnly.setText(a.t("phone_test_notification"));
+                labelOnly.setTag(notification.getTag());
+                labelOnly.setTag(R.id.companion_action, notification.getTag(R.id.companion_action));
+                parent.removeViewAt(index);
+                try {
+                    parent.addView(labelOnly, index, layout);
+                    PhoneUiCoverage.checkRejected(() -> coverage.collect(a),
+                            "Native phone notification test is missing its enabled action in " + lang);
+                } finally {
+                    parent.removeView(labelOnly);
+                    parent.addView(notification, index, layout);
+                }
                 action.requestRectangleOnScreen(new android.graphics.Rect(0,0,action.getWidth(),action.getHeight()),true);
                 action.performClick();
                 check(!PhonePlayback.playing(), "Phone test skipped its grace period");
@@ -323,44 +458,68 @@ final class PhoneUiCheck {
                         && java.util.Objects.equals(saved,PhoneStore.preferences(a).getString("settings",null)),
                 "Phone test controls changed settings or retained a cancelled test");
     }
-    private static void advancedLocationDraft(MainActivity a) {
+    private static void advancedLocationDraft(Instrumentation test, MainActivity a) throws Exception {
         Map<String,String> original = new LinkedHashMap<>(a.phoneUi.settings.values);
-        a.phoneUi.locationUi.advanced();
-        android.app.AlertDialog advanced = a.phoneUi.locationUi.locationDialog;
-        View window = advanced.getWindow().getDecorView();
-        EditText latitude = window.findViewWithTag("phone_latitude");
-        EditText longitude = window.findViewWithTag("phone_longitude");
-        latitude.setText("51.5"); longitude.setText("-0.12");
-        window.findViewWithTag("phone.location.zone").performClick();
-        a.phoneUi.choiceDialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
-        check(advanced.isShowing() && latitude.getText().toString().equals("51.5"),
-                "Cancelling timezone discarded the coordinate draft");
-        window.findViewWithTag("phone.location.zone").performClick();
-        chooseOption(a, "Europe/London");
-        check(advanced.isShowing() && a.phoneUi.settings.values.equals(original)
-                        && longitude.getText().toString().equals("-0.12"),
-                "Choosing timezone saved early or discarded coordinates");
-        advanced.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
-        check(a.phoneUi.settings.values.equals(original), "Advanced Cancel changed location/timezone");
-        a.phoneUi.locationUi.advanced();
-        advanced = a.phoneUi.locationUi.locationDialog;
-        window = advanced.getWindow().getDecorView();
-        latitude = window.findViewWithTag("phone_latitude");
-        longitude = window.findViewWithTag("phone_longitude");
-        latitude.setText("91"); longitude.setText("-0.12");
-        window.findViewWithTag("phone.location.zone").performClick();
-        chooseOption(a, "Europe/London");
-        advanced.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
-        check(advanced.isShowing() && a.phoneUi.settings.values.equals(original),
-                "Invalid coordinates partially saved the timezone draft");
-        latitude.setText("51.5");
-        advanced.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
-        check(a.phoneUi.settings.latitude == 51.5 && a.phoneUi.settings.longitude == -0.12
-                        && a.phoneUi.settings.value("prayer.zone").equals("Europe/London")
-                        && !a.phoneUi.settings.locationReady,
-                "Advanced Apply did not save coordinates and timezone together");
-        check(a.phoneUi.save(original, false), "Could not restore location draft fixture");
+        openAdvancedLocation(test, a);
+        on(test, () -> {
+            android.app.AlertDialog advanced = a.phoneUi.locationUi.locationDialog;
+            View window = advanced.getWindow().getDecorView();
+            EditText latitude = window.findViewWithTag("phone_latitude");
+            EditText longitude = window.findViewWithTag("phone_longitude");
+            latitude.setText("51.5"); longitude.setText("-0.12");
+            openTimeZone(window);
+            a.phoneUi.choiceDialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
+            check(advanced.isShowing() && latitude.getText().toString().equals("51.5"),
+                    "Cancelling timezone discarded the coordinate draft");
+            openTimeZone(window);
+            chooseOption(a, "Europe/London");
+            check(advanced.isShowing() && a.phoneUi.settings.values.equals(original)
+                            && longitude.getText().toString().equals("-0.12"),
+                    "Choosing timezone saved early or discarded coordinates");
+            advanced.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
+            check(a.phoneUi.settings.values.equals(original), "Advanced Cancel changed location/timezone");
+        });
+        openAdvancedLocation(test, a);
+        on(test, () -> {
+            android.app.AlertDialog advanced = a.phoneUi.locationUi.locationDialog;
+            View window = advanced.getWindow().getDecorView();
+            EditText latitude = window.findViewWithTag("phone_latitude");
+            EditText longitude = window.findViewWithTag("phone_longitude");
+            latitude.setText("91"); longitude.setText("-0.12");
+            openTimeZone(window);
+            chooseOption(a, "Europe/London");
+            advanced.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+            check(advanced.isShowing() && a.phoneUi.settings.values.equals(original),
+                    "Invalid coordinates partially saved the timezone draft");
+            latitude.setText("51.5");
+            advanced.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+            check(a.phoneUi.settings.latitude == 51.5 && a.phoneUi.settings.longitude == -0.12
+                            && a.phoneUi.settings.value("prayer.zone").equals("Europe/London")
+                            && !a.phoneUi.settings.locationReady,
+                    "Advanced Apply did not save coordinates and timezone together");
+            check(a.phoneUi.save(original, false), "Could not restore location draft fixture");
+        });
     }
+
+    private static void openAdvancedLocation(Instrumentation test, MainActivity a) throws Exception {
+        on(test, () -> {
+            View open = a.body.findViewWithTag("phone.location.advanced");
+            check(open != null && open.isEnabled() && open.performClick(), "Advanced location did not open");
+        });
+        LiveUiCheck.untilUi(test, () -> {
+            var dialog = a.phoneUi.locationUi.locationDialog;
+            if (dialog == null) return false;
+            View window = dialog.getWindow().getDecorView();
+            return window.isAttachedToWindow() && window.isShown();
+        });
+    }
+
+    private static void openTimeZone(View window) {
+        View zone = window.findViewWithTag("phone.location.zone");
+        check(PhoneUiCoverage.matchesEditor(zone, Widget.LIST, true) && zone.performClick(),
+                "Advanced location must open the enabled time-zone editor");
+    }
+
     private static void cityMethod(Instrumentation test, MainActivity a) throws Exception {
         PhoneStore original = PhoneStore.read(a);
         PhoneUi ui = a.phoneUi;
@@ -608,20 +767,192 @@ final class PhoneUiCheck {
         }
     }
 
-    private static void boundControls(MainActivity a) {
-        a.phoneUi.open("calculation");
-        for(String tag:new String[]{"phone.country","phone.city","phone.location.detect","phone.location.advanced"})
-            check(a.getWindow().getDecorView().findViewWithTag(tag)!=null,"Missing labeled location control "+tag);
-        for(JSONObject control:a.phoneUi.data.controls.values())
-            if(control.optString("section").equals("calculation")
-                    && !control.optString("id").equals("prayer.zone")
-                    && !control.optString("id").equals("prayer.travel-refresh"))
-                check(a.body.findViewWithTag("phone."+control.optString("id"))!=null,"Missing calculation control "+control.optString("id"));
-        a.body.findViewWithTag("phone.location.advanced").performClick();
-        check(a.phoneUi.locationUi.locationDialog.getWindow().getDecorView()
-                        .findViewWithTag("phone.location.zone") != null,
-                "Advanced location must expose the timezone editor");
-        a.phoneUi.locationUi.locationDialog.getButton(-2).performClick();
+    private static void calculationControls(Instrumentation test, MainActivity a, PhoneUiCoverage coverage) throws Exception {
+        on(test, () -> {
+            a.phoneUi.open("calculation");
+            for(String tag:new String[]{"phone.country","phone.city","phone.location.detect","phone.location.advanced"})
+                check(a.getWindow().getDecorView().findViewWithTag(tag)!=null,"Missing labeled location control "+tag);
+            for(JSONObject control:a.phoneUi.data.controls.values())
+                if(control.optString("section").equals("calculation")
+                        && !control.optString("id").equals("prayer.zone")
+                        && !control.optString("id").equals("prayer.travel-refresh"))
+                    check(a.body.findViewWithTag("phone."+control.optString("id"))!=null,"Missing calculation control "+control.optString("id"));
+            coverage.collect(a);
+            View toolbarBack = a.findViewById(android.R.id.content).findViewWithTag("navigation.back");
+            check(toolbarBack != null && toolbarBack.isShown(), "Calculation toolbar is unavailable");
+            PhoneUiCoverage.checkRejectedBinding((ViewGroup) toolbarBack.getParent(), "phone.city", null,
+                    () -> coverage.collect(a), "Unknown native phone binding city");
+            PhoneUiCoverage.checkRejectedBinding((ViewGroup) toolbarBack.getParent(), "phone.section.about", null,
+                    () -> coverage.collect(a), "Native phone control device.about is misplaced on calculation");
+            View asr = a.body.findViewWithTag("phone.prayer.asr");
+            RadioGroup choices = asr.findViewWithTag("phone.prayer.asr.choices");
+            check(choices != null && choices.getChildCount() > 0, "Asr has no native segmented editor");
+            RadioGroup misplaced = new RadioGroup(a);
+            misplaced.setTag(choices.getTag());
+            RadioButton option = new RadioButton(a);
+            option.setTag(choices.getChildAt(0).getTag());
+            option.setClickable(true);
+            misplaced.addView(option);
+            PhoneUiCoverage.checkRejectedChild((ViewGroup) asr.getParent(), misplaced,
+                    () -> coverage.collect(a), "Unknown native phone binding prayer.asr.choices");
+            rejectChangedChoices(a, coverage, choices.getChildAt(choices.getChildCount() - 1),
+                    choices.getTag() + ".unexpected", "prayer.asr");
+        });
+        selectHanafi(test, a);
+        openAdvancedLocation(test, a);
+        on(test, () -> {
+            View dialog = a.phoneUi.locationUi.locationDialog.getWindow().getDecorView();
+            View zone = dialog.findViewWithTag("phone.location.zone");
+            check(zone != null && zone.isEnabled(), "Advanced location must expose an enabled time-zone editor");
+            try {
+                zone.setEnabled(false);
+                check(!coverage.collect(dialog, "advanced-location").contains("prayer.zone"),
+                        "Disabled time-zone editor received coverage");
+            } finally {
+                zone.setEnabled(true);
+            }
+            check(coverage.collect(dialog, "advanced-location").contains("prayer.zone"),
+                    "Restored time-zone editor did not receive coverage");
+            a.phoneUi.locationUi.locationDialog.getButton(-2).performClick();
+        });
+    }
+
+    private static void selectHanafi(Instrumentation test, MainActivity a) throws Exception {
+        String id = "prayer.asr";
+        String groupTag = "phone.prayer.asr.choices";
+        String original = PhoneStore.read(a).value(id);
+        String label = a.catalog.value("android", id, "hanafi", a.ar);
+        try {
+            on(test, () -> {
+                if (!original.equals("shafi"))
+                    check(a.phoneUi.save(Map.of(id, "shafi"), false), "Could not prepare the Shafi selection");
+                RadioGroup group = a.body.findViewWithTag(groupTag);
+                RadioButton hanafi = group.findViewWithTag(groupTag + ".hanafi");
+                check(hanafi != null && hanafi.getParent() == group && hanafi.isAttachedToWindow() && hanafi.isShown()
+                                && hanafi.isEnabled() && !hanafi.isChecked() && label.contentEquals(hanafi.getText())
+                                && hanafi.performClick(), "Could not select the localized Hanafi option");
+            });
+            check("hanafi".equals(PhoneStore.read(a).value(id)), "Selecting Hanafi did not save the Hanafi Asr school");
+            on(test, () -> {
+                a.tab("phone-settings");
+                check(a.body.findViewWithTag("phone.section.calculation").performClick(), "Could not reopen Calculation");
+                RadioGroup group = a.body.findViewWithTag(groupTag);
+                RadioButton hanafi = group.findViewWithTag(groupTag + ".hanafi");
+                RadioButton shafi = group.findViewWithTag(groupTag + ".shafi");
+                check(hanafi != null && hanafi.isShown() && hanafi.isChecked() && hanafi.isSelected()
+                                && group.getCheckedRadioButtonId() == hanafi.getId() && shafi != null
+                                && !shafi.isChecked() && !shafi.isSelected(), "Calculation did not reopen with Hanafi selected");
+            });
+        } finally {
+            on(test, () -> check(a.phoneUi.save(Map.of(id, original), false), "Could not restore the original Asr school"));
+        }
+    }
+
+    private static void rejectChangedChoices(MainActivity a, PhoneUiCoverage coverage, View choice, String wrongTag, String id) {
+        check(choice != null, "Missing native phone choice fixture for " + id);
+        ViewGroup options = (ViewGroup) choice.getParent();
+        int position = options.indexOfChild(choice);
+        ViewGroup.LayoutParams layout = choice.getLayoutParams();
+        String failure = "Native phone choice IDs differ for " + id;
+        options.removeViewAt(position);
+        try {
+            PhoneUiCoverage.checkRejected(() -> coverage.collect(a), failure);
+        } finally {
+            options.addView(choice, position, layout);
+        }
+        Object previousTag = choice.getTag();
+        choice.setTag(wrongTag);
+        try {
+            PhoneUiCoverage.checkRejected(() -> coverage.collect(a), failure);
+        } finally {
+            choice.setTag(previousTag);
+        }
+    }
+
+    private static void checkFajrStepperTrack(Instrumentation test, MainActivity a, PhoneUiCoverage coverage)
+            throws Exception {
+        String id = "call.fajr.offset";
+        String original = PhoneStore.read(a).value(id);
+        try {
+            on(test, () -> {
+                a.phoneUi.open("fajr");
+                check(a.phoneUi.save(Map.of(id, "0"), false), "Could not prepare the Fajr offset");
+                check(coverage.collect(a).contains("offsets.fajr"), "Fajr offset stepper is unavailable");
+            });
+            tapFajrOffsetEditor(test, a, "fajr");
+            check(PhoneStore.read(a).value(id).equals("0"), "Opening the Fajr offset editor changed the saved offset");
+            on(test, () -> {
+                check(a.phoneUi.save(Map.of(id, "0"), false), "Could not reset the Fajr offset editor");
+                View track = a.body.findViewWithTag("phone." + id + ".edit");
+                Button plus = a.body.findViewWithTag("phone." + id + ".plus");
+                check(track != null && plus != null && plus.isEnabled(), "Fajr offset action fixture is unavailable");
+                track.setOnClickListener(ignored -> {
+                    check(plus.performClick(), "Could not activate the real Fajr offset Plus");
+                    View rebuilt = a.body.findViewWithTag("phone." + id + ".edit");
+                    check(rebuilt != null && rebuilt != track && rebuilt.performClick(),
+                            "Could not open the Fajr offset editor after the test Plus action");
+                });
+                PhoneUiCoverage.checkRejected(() -> openFajrOffsetEditor(a, id),
+                        "Fajr offset track must only open its numeric editor");
+            });
+            check(PhoneStore.read(a).value(id).equals("1"), "Test Plus action did not change the saved Fajr offset");
+        } finally {
+            on(test, () -> check(a.phoneUi.save(Map.of(id, original), false), "Could not restore the original Fajr offset"));
+        }
+    }
+
+    static void tapFajrOffsetEditor(Instrumentation test, MainActivity a, String section) throws Exception {
+        String id = "call.fajr.offset";
+        String tag = "phone." + id;
+        String saved = PhoneStore.read(a).value(id);
+        Rect visible = new Rect();
+        LiveUiCheck.untilUi(test, () -> {
+            View track = a.body.findViewWithTag(tag + ".edit");
+            EditText input = a.body.findViewWithTag(tag + ".input");
+            if (!section.equals(a.section) || track == null || input == null || input.getParent() != track
+                    || !input.isShown() || !input.isEnabled() || input.isFocusable() || !input.isLaidOut()) return false;
+            input.requestRectangleOnScreen(new Rect(0, 0, input.getWidth(), input.getHeight()), true);
+            if (!input.getGlobalVisibleRect(visible)) return false;
+            int[] location = new int[2];
+            input.getRootView().getLocationOnScreen(location);
+            visible.offset(location[0], location[1]);
+            Rect window = new Rect();
+            input.getWindowVisibleDisplayFrame(window);
+            check(window.contains(visible.centerX(), visible.centerY()),
+                    "Fajr offset tap " + visible + " is outside the window " + window);
+            return true;
+        });
+        PhoneRuntimeCheck.shell(test, "input tap " + visible.centerX() + " " + visible.centerY());
+        LiveUiCheck.untilUi(test, () -> {
+            EditText editor = a.body.findViewWithTag(tag + ".input");
+            return section.equals(a.section) && editor != null && editor.isShown()
+                    && editor.isEnabled() && editor.isFocused() && a.getCurrentFocus() == editor;
+        });
+        check(saved.equals(PhoneStore.read(a).value(id)), "Touching the Fajr offset editor changed its saved value");
+        on(test, () -> {
+            EditText editor = a.body.findViewWithTag(tag + ".input");
+            editor.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+            openFajrOffsetEditor(a, id);
+        });
+    }
+
+    private static void openFajrOffsetEditor(MainActivity a, String id) {
+        String section = a.section;
+        String tag = "phone." + id;
+        View track = a.body.findViewWithTag(tag + ".edit");
+        EditText input = a.body.findViewWithTag(tag + ".input");
+        String offset = a.phoneUi.settings.value(id);
+        check(input != null && !input.isFocusable() && track != null && track.isAttachedToWindow()
+                        && track.isShown() && track.isEnabled() && track.performClick(),
+                "Could not tap the Fajr offset track");
+        EditText editor = a.body.findViewWithTag(tag + ".input");
+        check(section.equals(a.section) && editor != null && editor.isAttachedToWindow() && editor.isShown()
+                        && editor.isEnabled() && editor.isFocusableInTouchMode() && editor.isFocusable()
+                        && offset.equals(a.phoneUi.settings.value(id)),
+                "Fajr offset track must only open its numeric editor");
+    }
+
+    private static void boundControls(MainActivity a, PhoneUiCoverage coverage) {
         a.phoneUi.open("audio");
         check(a.phoneUi.settings.number("reminders.close") == 0, "Older phone settings use After adhan");
         a.body.findViewWithTag("phone.reminders.close.choices.5").performClick();
@@ -644,12 +975,26 @@ final class PhoneUiCheck {
         a.phoneUi.open("default-audio");
         for(String id:new String[]{"reminders.voice","reminders.volume","reminders.length-percent"})
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing default audio control "+id);
+        coverage.collect(a);
         a.phoneUi.open("appearance");
         a.body.findViewWithTag("phone.appearance.advanced").performClick();
         for(JSONObject control:a.phoneUi.data.controls.values()) if(control.optString("section").equals("appearance")) {
             String id=control.optString("id");
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing appearance control "+id);
         }
+        coverage.collect(a);
+        View forest = a.body.findViewWithTag("phone.appearance.theme.option.forest");
+        rejectChangedChoices(a, coverage, forest,
+                "phone.appearance.theme.option.unexpected", "appearance.theme");
+        LinearLayout duplicate = new LinearLayout(a);
+        duplicate.setContentDescription(forest.getContentDescription());
+        duplicate.setOnClickListener(ignored -> forest.performClick());
+        PhoneUiCoverage.checkRejectedChild((ViewGroup) forest.getParent(), duplicate,
+                () -> coverage.collect(a), "Native phone choice IDs differ for appearance.theme");
+        String nested = "Nested native phone carousel action for appearance.theme";
+        PhoneUiCoverage.checkRejectedChild((ViewGroup) forest, duplicate, () -> coverage.collect(a), nested);
+        duplicate.setTag(forest.getTag());
+        PhoneUiCoverage.checkRejectedChild((ViewGroup) forest, duplicate, () -> coverage.collect(a), nested);
         backgroundChoices(a);
         a.body.findViewWithTag("phone.appearance.countdown.choices.hidden").performClick();
         a.body.findViewWithTag("phone.appearance.prayers.choices.none").performClick();
@@ -696,6 +1041,7 @@ final class PhoneUiCheck {
         String draftPreset = savedPreset.equals("aurora") ? "mihrab" : "aurora";
         a.body.findViewWithTag("phone.appearance.preset.option."+draftPreset).performClick();
         check(a.body.findViewWithTag("phone.appearance.apply").isEnabled(), "Fixture has an unsaved Appearance draft");
+        coverage.collect(a);
         android.widget.Button home = a.body.findViewWithTag("phone.appearance.home");
         check(home != null && a.t("home").contentEquals(home.getText()), "Localized Appearance Home action");
         home.performClick();
@@ -720,7 +1066,10 @@ final class PhoneUiCheck {
             a.body.findViewWithTag(prefix+"enabled.edit").performClick();
         }
         a.phoneUi.open("permissions");
-        check(a.body.findViewWithTag("phone.reminders.enabled.edit")!=null,"Existing global opt-out lost its settings control");
+        Switch alerts = a.body.findViewWithTag("phone.reminders.enabled.edit");
+        check(a.page.equals("phone-settings") && a.section.equals("permissions") && alerts != null
+                        && alerts.isEnabled() && coverage.collect(a).contains("reminders.enabled"),
+                "Permissions is missing its enabled Prayer alerts switch");
     }
 
     private static void clockScreen(MainActivity a) {
@@ -1136,16 +1485,89 @@ final class PhoneUiCheck {
 
     static void on(Instrumentation test,Runnable action){Throwable[] failure={null};test.runOnMainSync(()->{try{action.run();}catch(Throwable error){failure[0]=error;}});if(failure[0]!=null)throw new AssertionError(failure[0]);test.waitForIdleSync();}
 
-    private static void boundAlertPresentation(Instrumentation test, MainActivity a) throws Exception {
+    private static void boundAlertPresentation(Instrumentation test, MainActivity a, PhoneUiCoverage coverage) throws Exception {
         PhoneStore original = PhoneStore.read(a);
         on(test, () -> {
             a.tab("phone-settings");
             a.phoneUi.open("audio");
+            coverage.collect(a);
+            PhoneUiCoverage.checkRejectedBinding(a.body, null, "scan-pairing-code", () -> coverage.collect(a),
+                    "Unknown explicit native phone action scan-pairing-code");
+            LinearLayout extraRow = new LinearLayout(a);
+            extraRow.setTag("phone.reminders.full-screen");
+            Switch extraSwitch = new Switch(a);
+            extraSwitch.setTag("phone.reminders.full-screen.edit");
+            extraRow.addView(extraSwitch);
+            String language = a.ar ? "ar" : "en";
+            PhoneUiCoverage.checkRejectedChild(a.body, extraRow, () -> coverage.collect(a),
+                    "Duplicate native phone control reminders.full-screen in " + language);
+            extraRow.removeView(extraSwitch);
+            PhoneUiCoverage.checkRejectedChild(a.body.findViewWithTag("phone.reminders.full-screen"), extraSwitch,
+                    () -> coverage.collect(a), "Duplicate native phone control reminders.full-screen.edit in " + language);
+            Switch volumeKeys = a.body.findViewWithTag("phone.reminders.volume-keys.edit");
+            ViewGroup volumeKeysRow = (ViewGroup) volumeKeys.getParent();
+            int switchIndex = volumeKeysRow.indexOfChild(volumeKeys);
+            ViewGroup.LayoutParams switchLayout = volumeKeys.getLayoutParams();
+            TextView labelOnly = new TextView(a);
+            labelOnly.setText(volumeKeys.getText());
+            labelOnly.setTag(volumeKeys.getTag());
+            volumeKeysRow.removeViewAt(switchIndex);
+            try {
+                volumeKeysRow.addView(labelOnly, switchIndex, switchLayout);
+                PhoneUiCoverage.checkRejected(() -> coverage.collect(a),
+                        "Native phone control reminders.volume-keys is missing its SWITCH editor in " + language);
+            } finally {
+                volumeKeysRow.removeView(labelOnly);
+                volumeKeysRow.addView(volumeKeys, switchIndex, switchLayout);
+            }
             Switch adhan = a.body.findViewWithTag("phone.reminders.adhan.edit");
             Switch spoken = a.body.findViewWithTag("phone.reminders.spoken.edit");
             check(adhan.isChecked() && !spoken.isChecked()
                     && spoken.getText().toString().equals(a.ar ? "تذكير صوتي" : "Spoken reminder"),
                     "New alert presentation did not preserve shipped defaults");
+            Switch pauseMedia = a.body.findViewWithTag("phone.reminders.pause-media.edit");
+            boolean savedPauseMedia = original.value("reminders.pause-media").equals("true");
+            check(pauseMedia != null && pauseMedia.isEnabled() && pauseMedia.isChecked() == savedPauseMedia,
+                    "Pause media switch does not reflect the saved setting");
+            Object originalAction = pauseMedia.getTag(R.id.companion_action);
+            pauseMedia.setTag(R.id.companion_action, "reminders.enabled");
+            try {
+                PhoneUiCoverage.checkRejected(() -> coverage.collect(a),
+                        "Conflicting native phone bindings reminders.pause-media and reminders.enabled");
+            } finally {
+                pauseMedia.setTag(R.id.companion_action, originalAction);
+            }
+            var pauseRow = (ViewGroup) pauseMedia.getParent();
+            PhoneUiCoverage.checkRejectedBinding(pauseRow, "phone.reminders.pause-media.plus", "reminders.pause-media",
+                    () -> coverage.collect(a), "Unknown native phone binding reminders.pause-media.plus");
+            for (String tag : List.of("phone.reminders.pause-media.edit", "reminders.pause-media.edit")) {
+                Switch duplicate = new Switch(a);
+                duplicate.setTag(tag);
+                PhoneUiCoverage.checkRejectedChild(pauseRow, duplicate, () -> coverage.collect(a),
+                        "Duplicate native phone editor phone.reminders.pause-media.edit");
+            }
+            Switch untagged = new Switch(a);
+            untagged.setEnabled(false);
+            PhoneUiCoverage.checkRejectedChild(pauseRow, untagged, () -> coverage.collect(a),
+                    "Duplicate native phone switch editor phone.reminders.pause-media");
+            untagged.setEnabled(true);
+            untagged.setText(pauseMedia.getText());
+            untagged.setChecked(pauseMedia.isChecked());
+            String unboundSwitch = "Untagged native phone action on audio: Switch";
+            PhoneUiCoverage.checkRejectedChild((ViewGroup) pauseRow.getParent(), untagged, () -> coverage.collect(a), unboundSwitch);
+            PhoneUiCoverage.checkRejectedChild((ViewGroup) a.scroll.getParent(), untagged, () -> coverage.collect(a), unboundSwitch);
+            LinearLayout mistyped = new LinearLayout(a);
+            mistyped.setTag("phone.reminders.pause-meida");
+            mistyped.addView(new Switch(a));
+            PhoneUiCoverage.checkRejectedChild(a.body, mistyped, () -> coverage.collect(a),
+                    "Unknown native phone binding reminders.pause-meida");
+            mistyped.setTag(a.body.getTag());
+            PhoneUiCoverage.checkRejectedChild(a.body, mistyped, () -> coverage.collect(a),
+                    "Unknown native phone binding " + a.body.getTag());
+        });
+        volumeKeysRoundTrip(test, a);
+        toggleAlertPresentation(test, a, "reminders.pause-media");
+        on(test, () -> {
             a.body.findViewWithTag("phone.reminders.before.edit").performClick();
             ListView choices = a.phoneUi.choiceDialog.getWindow().getDecorView().findViewWithTag("phone.choice.list");
             check(choices.getCount() == 6, "Default lead did not use shared choices");
@@ -1153,38 +1575,131 @@ final class PhoneUiCheck {
             check(a.phoneUi.settings.number("reminders.before") == 15
                     && a.phoneUi.settings.before[0] == (original.value("call.fajr.before-explicit").equals("true")
                         ? original.before[0] : 15), "Default edit replaced a per-prayer choice");
-            a.body.findViewWithTag("phone.reminders.adhan.edit").performClick();
-            a.body.findViewWithTag("phone.reminders.spoken.edit").performClick();
-            a.body.findViewWithTag("phone.reminders.announce.edit").performClick();
+        });
+        toggleAlertPresentation(test, a, "reminders.adhan");
+        toggleAlertPresentation(test, a, "reminders.spoken");
+        toggleAlertPresentation(test, a, "reminders.announce");
+        on(test, () -> {
             check(a.phoneUi.settings.enabled == original.enabled
                     && a.phoneUi.settings.value("reminders.adhan").equals("false")
                     && a.phoneUi.settings.value("reminders.spoken").equals("true")
                     && a.phoneUi.settings.value("reminders.announce").equals("true"),
                     "Presentation switches overwrote the schedule or each other");
             a.body.findViewWithTag("phone.reminders.per-prayer").performClick();
-            for (String prayer : new String[] {"fajr", "dhuhr", "asr", "maghrib", "isha"}) {
-                Switch item = a.body.findViewWithTag("phone.prayer.adhan-" + prayer + ".edit");
-                check(item.isChecked() && item.isEnabled(), "Missing independent Adhan switch for " + prayer);
-            }
+            coverage.collect(a);
             check(a.body.findViewWithTag("phone.prayer.adhan-sunrise.edit") == null, "Sunrise offered an Adhan switch");
-            a.body.findViewWithTag("phone.prayer.adhan-fajr.edit").performClick();
-            check(a.phoneUi.settings.value("prayer.adhan-fajr").equals("false")
-                    && a.phoneUi.settings.value("prayer.adhan-dhuhr").equals("true")
-                    && a.phoneUi.settings.value("call.fajr.mode").equals(original.value("call.fajr.mode"))
-                    && a.phoneUi.settings.value("call.fajr.weekdays").equals(original.value("call.fajr.weekdays")),
-                    "Per-prayer Adhan switch modified another schedule");
+        });
+        List<String> prayers = List.of("fajr", "dhuhr", "asr", "maghrib", "isha");
+        Map<String, String> baseline = PhoneStore.read(a).values;
+        for (String prayer : prayers) {
+            String key = "prayer.adhan-" + prayer;
+            String tag = "phone." + key + ".edit";
+            on(test, () -> {
+                Switch item = a.body.findViewWithTag(tag);
+                check(item != null && item.isShown() && item.isEnabled() && item.isChecked()
+                                && baseline.get(key).equals("true"), "Missing enabled Adhan switch for " + prayer);
+                item.performClick();
+            });
+            Map<String, String> expected = new LinkedHashMap<>(baseline);
+            expected.put(key, "false");
+            check(PhoneStore.read(a).values.equals(expected), "Turning off " + key + " did not save it independently");
+            on(test, () -> {
+                a.getWindow().getDecorView().findViewWithTag("navigation.back").performClick();
+                a.body.findViewWithTag("phone.reminders.per-prayer").performClick();
+                for (String name : prayers) {
+                    Switch reopened = a.body.findViewWithTag("phone.prayer.adhan-" + name + ".edit");
+                    check(reopened != null && reopened.isShown() && reopened.isEnabled()
+                                    && reopened.isChecked() == !name.equals(prayer),
+                            "Reopened " + name + " switch did not reflect the saved change to " + prayer);
+                }
+                a.body.findViewWithTag(tag).performClick();
+            });
+            check(PhoneStore.read(a).values.equals(baseline), "Turning on " + key + " did not restore it independently");
+        }
+        on(test, () -> {
             check(a.phoneUi.save(Map.of("reminders.before", original.value("reminders.before"),
                     "reminders.adhan", original.value("reminders.adhan"), "reminders.spoken", original.value("reminders.spoken"),
-                    "reminders.announce", original.value("reminders.announce"), "prayer.adhan-fajr",
-                    original.value("prayer.adhan-fajr")), false), "Could not restore alert presentation fixture");
+                    "reminders.announce", original.value("reminders.announce"),
+                    "reminders.pause-media", original.value("reminders.pause-media")), false),
+                    "Could not restore alert presentation fixture");
             a.tab("prayers");
         });
     }
+
+    private static void volumeKeysRoundTrip(Instrumentation test, MainActivity a) throws Exception {
+        String key = "reminders.volume-keys";
+        String tag = "phone." + key + ".edit";
+        Map<String, String> original = PhoneStore.read(a).values;
+        boolean checked = original.get(key).equals("true");
+        try {
+            on(test, () -> {
+                Switch item = a.body.findViewWithTag(tag);
+                check(item != null && item.isShown() && item.isEnabled() && item.isChecked() == checked,
+                        "Volume keys switch does not reflect the saved setting");
+                item.setOnCheckedChangeListener(null);
+                item.performClick();
+                check(item.isChecked() != checked, "Callback-free Volume keys fixture did not toggle");
+            });
+            check(PhoneStore.read(a).values.equals(original), "Callback-free Volume keys changed saved settings");
+            reopenAudioVolumeKeys(test, a, tag, checked);
+
+            Map<String, String> updated = toggleAlertPresentation(test, a, key);
+            reopenAudioVolumeKeys(test, a, tag, !checked);
+            check(PhoneStore.read(a).values.equals(updated), "Reopening Audio changed the saved Volume keys state");
+            toggleAlertPresentation(test, a, key);
+            check(PhoneStore.read(a).values.equals(original), "Volume keys did not restore the original saved settings");
+        } finally {
+            String originalValue = original.get(key);
+            if (!PhoneStore.read(a).value(key).equals(originalValue))
+                on(test, () -> check(a.phoneUi.save(Map.of(key, originalValue), false),
+                        "Could not restore the Volume keys fixture"));
+        }
+    }
+
+    private static void reopenAudioVolumeKeys(Instrumentation test, MainActivity a, String tag, boolean checked) {
+        on(test, () -> {
+            View back = a.getWindow().getDecorView().findViewWithTag("navigation.back");
+            check(back != null && back.performClick() && a.page.equals("phone-settings") && a.section.isEmpty(),
+                    "Could not close Audio");
+            View audio = a.body.findViewWithTag("phone.section.audio");
+            check(audio != null && audio.performClick() && a.section.equals("audio"), "Could not reopen Audio");
+            Switch reopened = a.body.findViewWithTag(tag);
+            check(reopened != null && reopened.isShown() && reopened.isEnabled() && reopened.isChecked() == checked,
+                    "Reopened Volume keys switch does not reflect the saved setting");
+        });
+    }
+
+    private static Map<String, String> toggleAlertPresentation(Instrumentation test, MainActivity a, String key)
+            throws Exception {
+        Map<String, String> expected = new LinkedHashMap<>(PhoneStore.read(a).values);
+        boolean checked = expected.get(key).equals("true");
+        on(test, () -> {
+            Switch item = a.body.findViewWithTag("phone." + key + ".edit");
+            check(item != null && item.isAttachedToWindow() && item.isShown() && item.isEnabled()
+                            && item.isClickable() && item.isChecked() == checked,
+                    "Alert presentation switch does not reflect the saved setting: " + key);
+            item.performClick();
+        });
+        expected.put(key, Boolean.toString(!checked));
+        check(PhoneStore.read(a).values.equals(expected), "Changing " + key + " did not save it independently");
+        return expected;
+    }
+
     static void check(boolean condition,String message){if(!condition)throw new AssertionError(message);}
     static void capture(Instrumentation test,android.content.Context a,String name,boolean enabled)throws Exception {
         if(!enabled)return;
         if(a instanceof MainActivity)on(test,()->{MainActivity activity=(MainActivity)a;if(activity.toast!=null)activity.toast.cancel();});
         android.os.SystemClock.sleep(500);Bitmap screenshot=test.getUiAutomation().takeScreenshot();check(screenshot!=null,"Screenshot unavailable");
-        try(FileOutputStream file=new FileOutputStream(new File(a.getExternalFilesDir(null),name+".png"))){screenshot.compress(Bitmap.CompressFormat.PNG,100,file);}finally{screenshot.recycle();}
+        try {
+            saveCapture(a, name, screenshot);
+        } finally {
+            screenshot.recycle();
+        }
+    }
+
+    static void saveCapture(Context context, String name, Bitmap screenshot) throws IOException {
+        try (FileOutputStream file = new FileOutputStream(new File(context.getExternalFilesDir(null), name + ".png"))) {
+            check(screenshot.compress(Bitmap.CompressFormat.PNG, 100, file), "Could not save screenshot " + name);
+        }
     }
 }

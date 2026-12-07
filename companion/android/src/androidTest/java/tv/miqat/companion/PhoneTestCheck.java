@@ -3,10 +3,14 @@ package tv.miqat.companion;
 import android.app.*;
 import android.content.*;
 import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ListView;
 import android.widget.TextView;
 import org.json.JSONObject;
 import tv.miqat.companion.core.PhoneTestPreview;
+import tv.miqat.core.UiContract;
+import tv.miqat.ui.AndroidUiBinding.Widget;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 
@@ -14,7 +18,12 @@ import java.util.function.BooleanSupplier;
 final class PhoneTestCheck {
     private static final long FULL_PREVIEW_OBSERVATION_MS = 12_500;
     private static final long QUEUED_PREVIEW_OBSERVATION_MS = 1_000;
+    private static final long NOTIFICATION_REPLAY_OBSERVATION_MS = 2_000;
+    private static final long MAX_CLOCK_SAMPLE_SPAN_MS = 5;
     private static final long OBSERVATION_TIMEOUT_MARGIN_MS = 2_000;
+    private static final String REAL_SCHEDULE_FIXTURE =
+            "{\"id\":\"real-schedule\",\"kind\":\"call\",\"prayer\":0,\"time\":1,\"prayerTime\":1}";
+    private static final String REAL_CLAIMS_FIXTURE = "[\"real-claim\"]";
 
     private static android.service.notification.StatusBarNotification notice(Context c) {
         return Arrays.stream(c.getSystemService(NotificationManager.class).getActiveNotifications())
@@ -45,8 +54,7 @@ final class PhoneTestCheck {
             String savedSettings=prefs.getString("settings","");
             selectedTestPreviews(test, app);
             CompanionCheck.check(savedSettings.equals(prefs.getString("settings","")), "Local tests changed the prayer settings");
-            prefs.edit().putString("next-event","{\"fixture\":\"real-schedule\"}").putString("handled","[\"real-claim\"]").commit();
-            String schedule=prefs.getString("next-event",""),claims=prefs.getString("handled","");
+            seedRealPrayerState(prefs);
             CompanionCheck.check(PhoneAlertTest.scheduleFixture(c,true,12).equals("phone_test_pending"),"Disabled prayer flags must not block an explicit test");
             JSONObject cancelled=new JSONObject(prefs.getString("test-event",""));
             CompanionCheck.check(cancelled.getLong("due")-cancelled.getLong("created")==30000
@@ -70,17 +78,8 @@ final class PhoneTestCheck {
             JSONObject stale=new JSONObject(prefs.getString("test-event",""));
             CompanionCheck.check(PhoneAlertTest.claim(c,stale.getString("id"),stale.getLong("due")+PhoneAlertTest.EXPIRY_MS)==null,
                     "Expired test remained deliverable");
-            PhoneAlertTest.cancel(c);
-            CompanionCheck.check(PhoneAlertTest.schedule(c,false).equals("phone_test_pending"),"Notification test did not arm normally");
-            JSONObject notification=new JSONObject(prefs.getString("test-event",""));
-            PhoneAlertTest.fire(c,notification.getString("id"));
-            CompanionCheck.check(notice(c)==null&&PhoneAlertTest.pending(c),"Early test callback delivered a notification");
-            PhoneRuntimeCheck.await(test,()->notice(c)!=null,45000,"Actual thirty-second notification test did not arrive");
-            CompanionCheck.check(SystemClock.elapsedRealtime()-notification.getLong("created")>=30000,"OS notification test fired before its grace period");
-            long posted=notice(c).getPostTime();PhoneAlertTest.fire(c,notification.getString("id"));
-            CompanionCheck.check(notice(c).getPostTime()==posted,"Duplicate test callback reposted its notification");
-            CompanionCheck.check(savedSettings.equals(prefs.getString("settings",""))&&schedule.equals(prefs.getString("next-event",""))
-                    && claims.equals(prefs.getString("handled","")),"Explicit tests modified real prayer state");
+            CompanionCheck.check(savedSettings.equals(prefs.getString("settings",""))
+                    && realPrayerStatePreserved(prefs),"Explicit tests modified real prayer state");
             PhoneAlertTest.cancel(c);
             prefs.edit().putString("audio-error", "fixture-live-audio-error").commit();
             CompanionCheck.check(PhoneAlertTest.scheduleFixture(c,true,12).equals("phone_test_pending"),"Adhan test did not arm normally");
@@ -104,7 +103,7 @@ final class PhoneTestCheck {
             CompanionCheck.check("fixture-live-audio-error".equals(prefs.getString("audio-error", "")),
                     "Finishing a successful scheduled test cleared the live Adhan error");
             CompanionCheck.check(savedSettings.equals(prefs.getString("settings",""))&&Objects.equals(afterRebuild,prefs.getString("next-event",null))
-                    && claims.equals(prefs.getString("handled","")),"Adhan test mutated schedule state or enable flags");
+                    && REAL_CLAIMS_FIXTURE.equals(prefs.getString("handled", null)),"Adhan test mutated schedule state or enable flags");
         } finally {
             PhoneAlertTest.cancel(c);PhonePlayback.stop(c);
             PhoneRuntimeCheck.await(test,()->!PhonePlayback.playing(),5000,"Test cleanup retained playback");
@@ -128,37 +127,44 @@ final class PhoneTestCheck {
         }
     }
 
+    private static void seedRealPrayerState(SharedPreferences prefs) {
+        CompanionCheck.check(prefs.edit().putString("next-event", REAL_SCHEDULE_FIXTURE)
+                .putString("handled", REAL_CLAIMS_FIXTURE).commit(), "Could not seed real prayer state");
+    }
+
+    private static boolean realPrayerStatePreserved(SharedPreferences prefs) {
+        return REAL_SCHEDULE_FIXTURE.equals(prefs.getString("next-event", null))
+                && REAL_CLAIMS_FIXTURE.equals(prefs.getString("handled", null));
+    }
+
     private static void selectedTestPreviews(Instrumentation test, SharedPreferences app) throws Exception {
         for (String language : new String[] {"en", "ar"}) {
             app.edit().putString("language", language).remove("tests.prayer").commit();
             MainActivity activity = LiveUiCheck.launch(test);
+            PhoneUiCoverage coverage = PhoneUiCoverage.tests(activity);
             try {
                 PhoneUiCheck.on(test, () -> {
                     activity.tab("phone-settings");
                     activity.phoneUi.open("audio");
-                    activity.body.findViewWithTag("tests.open").performClick();
                     CompanionCheck.check(activity.ar == language.equals("ar"), "Test preview language not applied");
+                });
+                checkNotificationTest(test, activity, language.equals("en"));
+                PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("tests.open").performClick());
+                PhoneUiCheck.on(test, () -> {
+                    coverage.collect(activity);
+                    ViewGroup prayer = activity.body.findViewWithTag("tests.prayer");
+                    CompanionCheck.check(prayer != null && prayer.hasOnClickListeners(),
+                            "Test prayer row does not open the picker");
+                    PhoneUiCoverage.checkRejectedBinding(prayer, "tests.prayer.edit", null,
+                            () -> coverage.collect(activity), "Duplicate native phone list editor tests.prayer");
                 });
                 if (language.equals("en")) {
                     previewServiceAdmission(test, activity);
                     leaveQueuedPreview(test, activity, activity::back);
                     leaveQueuedPreview(test, activity, () -> activity.tab("prayers"));
                 }
-                PhoneUiCheck.on(test, () -> {
-                    activity.body.findViewWithTag("tests.prayer").performClick();
-                    ListView prayers = activity.phoneUi.choiceDialog.getWindow().getDecorView().findViewWithTag("phone.choice.list");
-                    CompanionCheck.check(prayers.getCount() == 5, "Test prayer included sunrise");
-                    prayers.performItemClick(null, 0, 0);
-                    CompanionCheck.check(app.getInt("tests.prayer", -1) == 0, "Test picker did not select Fajr");
-                    activity.body.findViewWithTag("tests.background").performClick();
-                    CompanionCheck.check(PhoneAlertTest.pending(activity), "Background test did not arm");
-                });
-                JSONObject background = new JSONObject(PhoneStore.preferences(activity).getString("test-event", ""));
-                CompanionCheck.check(background.getInt("prayer") == 0
-                        && background.getLong("due") - background.getLong("created") == 30000,
-                        "Background preview lost its selected prayer or grace period");
-                if (language.equals("en")) selectedBackgroundDelivery(test, activity, background);
-                else PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("phone.test.cancel").performClick());
+                selectFajrPreview(test, activity, language.equals("ar"));
+                checkBackgroundPreview(test, activity, app, coverage, language.equals("ar"));
                 LiveUiCheck.untilUi(test, () -> activity.body.findViewWithTag("tests.adhan-short") != null);
                 PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("tests.adhan-short").performClick());
                 PhoneRuntimeCheck.await(test, PhonePlayback::outputStarted, 5000, "Local short sample did not start");
@@ -186,6 +192,94 @@ final class PhoneTestCheck {
         }
     }
 
+    private static void checkNotificationTest(Instrumentation test, MainActivity activity, boolean deliver) throws Exception {
+        SharedPreferences prefs = PhoneStore.preferences(activity);
+        String previousSchedule = prefs.getString("next-event", null);
+        String previousClaims = prefs.getString("handled", null);
+        String previousSettings = prefs.getString("settings", null);
+        try {
+            PhoneUiCheck.on(test, () -> {
+                seedRealPrayerState(prefs);
+                View action = activity.body.findViewWithTag("phone.test.notification");
+                CompanionCheck.check(PhoneUiCoverage.matchesEditor(action, Widget.BUTTON, true)
+                                && "tests.phone-notification".equals(action.getTag(R.id.companion_action))
+                                && action.performClick(),
+                        "Could not activate the enabled notification test row");
+                CompanionCheck.check(PhoneAlertTest.pending(activity), "Notification test row did not arm");
+            });
+            JSONObject notification = new JSONObject(prefs.getString("test-event", ""));
+            String id = notification.getString("id");
+            long dueElapsed = notification.getLong("due");
+            long earliestPostTime = earliestWallDeadline(dueElapsed);
+            CompanionCheck.check("notification".equals(notification.getString("mode")) && !notification.has("prayer")
+                            && dueElapsed - notification.getLong("created") == PhoneAlertTest.GRACE_MS,
+                    "Notification test row armed the wrong test or grace period");
+            PhoneAlertTest.fire(activity, id);
+            CompanionCheck.check(SystemClock.elapsedRealtime() < dueElapsed, "Test callback was not invoked during the grace period");
+            CompanionCheck.check(notice(activity) == null && PhoneAlertTest.pending(activity) && !PhonePlayback.playing(),
+                    "Early notification test callback produced output");
+            if (deliver) checkPublishedNotification(test, activity, id, earliestPostTime);
+            CompanionCheck.check(Objects.equals(previousSettings, prefs.getString("settings", null))
+                            && realPrayerStatePreserved(prefs),
+                    "Notification test changed real prayer state");
+        } finally {
+            PhoneAlertTest.cancel(activity);
+            CompanionCheck.check(prefs.edit().putString("next-event", previousSchedule)
+                    .putString("handled", previousClaims).commit(), "Could not restore real prayer state");
+        }
+    }
+
+    private static long earliestWallDeadline(long dueElapsed) throws Exception {
+        long[] deadline = new long[1];
+        LiveUiCheck.until(() -> {
+            long before = SystemClock.elapsedRealtime();
+            long wall = System.currentTimeMillis();
+            long after = SystemClock.elapsedRealtime();
+            if (after - before > MAX_CLOCK_SAMPLE_SPAN_MS) return false;
+            deadline[0] = wall + (dueElapsed - after);
+            return true;
+        }, () -> "Could not sample the notification deadline clocks within " + MAX_CLOCK_SAMPLE_SPAN_MS + " ms");
+        return deadline[0];
+    }
+
+    private static void checkPublishedNotification(Instrumentation test, MainActivity activity, String id,
+            long earliestPostTime) throws Exception {
+        String title = activity.t("phone_test_notification");
+        PhoneRuntimeCheck.await(test, () -> notice(activity) != null, 45000,
+                "Actual thirty-second notification test did not reach Android");
+        try {
+            PhoneRuntimeCheck.shell(test, "cmd statusbar expand-notifications");
+            LiveUiCheck.until(() -> notificationVisible(test, title),
+                    () -> "SystemUI did not publish the actual thirty-second notification");
+            var posted = notice(activity);
+            CompanionCheck.check(posted != null && title.contentEquals(
+                            posted.getNotification().extras.getString(Notification.EXTRA_TITLE, "")),
+                    "OS notification test posted the wrong notification");
+            CompanionCheck.check(posted.getPostTime() >= earliestPostTime,
+                    "OS notification test posted at " + posted.getPostTime() + " before its deadline " + earliestPostTime);
+            PhoneAlertTest.fire(activity, id);
+            long replayAt = SystemClock.uptimeMillis();
+            LiveUiCheck.until(() -> {
+                var current = notice(activity);
+                CompanionCheck.check(current != null && current.getKey().equals(posted.getKey())
+                                && current.getPostTime() == posted.getPostTime() && notificationVisible(test, title),
+                        "Duplicate test callback replaced or removed its published notification");
+                return SystemClock.uptimeMillis() - replayAt >= NOTIFICATION_REPLAY_OBSERVATION_MS;
+            }, () -> "Could not observe the published notification after replay");
+        } finally {
+            PhoneRuntimeCheck.shell(test, "cmd statusbar collapse");
+        }
+        LiveUiCheck.untilUi(test, activity::hasWindowFocus);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static boolean notificationVisible(Instrumentation test, String title) {
+        var node = PhonePresentationCheck.notificationText(test, title);
+        if (node == null) return false;
+        node.recycle();
+        return true;
+    }
+
     private static void leaveQueuedPreview(Instrumentation test, MainActivity activity, Runnable leave) throws Exception {
         PhoneUiCheck.on(test, () -> {
             activity.body.findViewWithTag("tests.adhan-short").performClick();
@@ -208,8 +302,82 @@ final class PhoneTestCheck {
         PhoneRuntimeCheck.await(test, () -> {
             violated[0] = !condition.getAsBoolean();
             return violated[0] || SystemClock.uptimeMillis() - start >= duration;
-        }, duration + OBSERVATION_TIMEOUT_MARGIN_MS, "Timed out observing preview state");
+        }, duration + OBSERVATION_TIMEOUT_MARGIN_MS, "Timed out observing state: " + failure);
         CompanionCheck.check(!violated[0], failure);
+    }
+
+    private static void selectFajrPreview(Instrumentation test, MainActivity activity, boolean arabic)
+            throws Exception {
+        String[] expected = UiContract.INSTANCE.choices("tests.prayer");
+        var names = new Catalog(test.getTargetContext()).data.getJSONObject("prayerNames").getJSONArray(arabic ? "ar" : "en");
+        ListView[] picker = new ListView[1];
+        PhoneUiCheck.on(test, () -> {
+            CompanionCheck.check(activity.body.findViewWithTag("tests.prayer").performClick(),
+                    "Test prayer picker did not open");
+            picker[0] = activity.phoneUi.choiceDialog.getWindow().getDecorView().findViewWithTag("phone.choice.list");
+            CompanionCheck.check(picker[0] != null && picker[0].getCount() == expected.length,
+                    "Test prayer picker does not match the shared choice count");
+        });
+        ListView choices = picker[0];
+        PhoneUiCoverage.showChoiceRow(test, choices, 0);
+        PhoneUiCheck.on(test, () -> {
+            choices.setEnabled(false);
+            try {
+                PhoneUiCoverage.checkRejected(() -> PhoneUiCoverage.choiceRow(choices, 0),
+                        "Native choice list is disabled");
+            } finally {
+                choices.setEnabled(true);
+            }
+        });
+        for (int index = 0; index < expected.length; index++) {
+            int position = index;
+            String id = expected[position];
+            String name = names.getString(Integer.parseInt(id));
+            PhoneUiCoverage.showChoiceRow(test, choices, position);
+            PhoneUiCheck.on(test, () -> {
+                CompanionCheck.check(choices.getItemAtPosition(position) instanceof Choices.Option option
+                                && id.equals(option.value), "Wrong test prayer choice at " + position + ": expected " + id);
+                CompanionCheck.check(PhoneUiCoverage.choiceRow(choices, position) instanceof TextView label
+                                && label.isEnabled() && choices.getAdapter().isEnabled(position)
+                                && name.contentEquals(label.getText()),
+                        "Test prayer picker did not render an enabled localized choice for " + id);
+            });
+        }
+        int fajr = Arrays.asList(expected).indexOf("0");
+        CompanionCheck.check(fajr >= 0, "Shared test prayers do not include Fajr");
+        PhoneUiCoverage.showChoiceRow(test, choices, fajr);
+        PhoneUiCheck.on(test, () -> CompanionCheck.check(
+                choices.performItemClick(PhoneUiCoverage.choiceRow(choices, fajr), fajr, choices.getItemIdAtPosition(fajr)),
+                "Could not select Fajr from the test prayer picker"));
+        LiveUiCheck.untilUi(test, () -> activity.phoneUi.choiceDialog == null);
+    }
+
+    private static void checkBackgroundPreview(Instrumentation test, MainActivity activity, SharedPreferences app,
+                                               PhoneUiCoverage coverage, boolean arabic) throws Exception {
+        SharedPreferences prefs = PhoneStore.preferences(activity);
+        String previousSchedule = prefs.getString("next-event", null);
+        String previousClaims = prefs.getString("handled", null);
+        try {
+            PhoneUiCheck.on(test, () -> {
+                CompanionCheck.check(app.getInt("tests.prayer", -1) == 0, "Test picker did not select Fajr");
+                seedRealPrayerState(prefs);
+                activity.body.findViewWithTag("tests.background").performClick();
+                CompanionCheck.check(PhoneAlertTest.pending(activity), "Background test did not arm");
+                CompanionCheck.check(realPrayerStatePreserved(prefs), "Arming the Background test changed real prayer state");
+            });
+            PhoneUiCheck.on(test, () -> coverage.collect(activity));
+            coverage.verify();
+            JSONObject background = new JSONObject(prefs.getString("test-event", ""));
+            CompanionCheck.check(background.getInt("prayer") == 0
+                    && background.getLong("due") - background.getLong("created") == 30000,
+                    "Background preview lost its selected prayer or grace period");
+            if (arabic) PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("phone.test.cancel").performClick());
+            else selectedBackgroundDelivery(test, activity, background);
+            CompanionCheck.check(realPrayerStatePreserved(prefs), "Finishing the Background test changed real prayer state");
+        } finally {
+            CompanionCheck.check(prefs.edit().putString("next-event", previousSchedule)
+                    .putString("handled", previousClaims).commit(), "Could not restore real prayer state");
+        }
     }
 
     private static void selectedBackgroundDelivery(Instrumentation test, MainActivity activity, JSONObject background)
