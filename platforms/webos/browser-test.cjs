@@ -1128,10 +1128,20 @@ const server = http.createServer((req, res) => {
     }
     const favouritesOnly = process.argv.includes('--favourites');
     async function holdFavourite(tile) {
-      await tile.focus();
-      await page.keyboard.down('Enter');
-      try { await page.locator('.favourites-page').waitFor(); }
-      finally { await page.keyboard.up('Enter'); }
+      const holdMs = 600;
+      const menu = page.locator('.favourites-page');
+      await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
+      try {
+        await tile.focus();
+        await page.keyboard.down('Enter');
+        await page.clock.runFor(holdMs - 1);
+        assert.equal(await menu.count(), 0, 'The favourites menu stays closed before the OK hold threshold');
+        await page.clock.runFor(1);
+        await menu.waitFor({state:'visible', timeout:2000});
+      } finally {
+        await page.keyboard.up('Enter');
+        await page.clock.resume();
+      }
     }
     async function checkFavourites(lang, uiScale) {
       const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('fixture')));
