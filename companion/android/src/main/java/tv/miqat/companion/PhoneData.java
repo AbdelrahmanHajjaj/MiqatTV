@@ -244,6 +244,6 @@ final class PhoneData {
                 throw new IllegalArgumentException("Invalid custom audio identity");
         String place = values.get("prayer.location");
         if (!place.equals("custom") && !place.equals("detected"))
-            city(place.startsWith("detected:") ? place.substring(9) : place);
+            city(PhoneStore.detectedCityId(place));
     }
 }

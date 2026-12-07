@@ -53,7 +53,7 @@ final class PhoneLocationUi {
 
     private JSONObject currentCity() throws Exception {
         String id = ui.settings.value("prayer.location");
-        return ui.data.city(id.startsWith("detected:") ? id.substring(9) : id);
+        return ui.data.city(PhoneStore.detectedCityId(id));
     }
 
     boolean countryMatches() {
@@ -356,7 +356,7 @@ final class PhoneLocationUi {
                         Map<String, String> values = new LinkedHashMap<>();
                         values.put(
                                 "prayer.location",
-                                city == null ? "detected" : "detected:" + city.getString("id"));
+                                city == null ? "detected" : PhoneStore.DETECTED_CITY_PREFIX + city.getString("id"));
                         values.put("prayer.latitude", Double.toString(fix.getLatitude()));
                         values.put("prayer.longitude", Double.toString(fix.getLongitude()));
                         synchronized (PhoneStore.LOCK) {
@@ -429,7 +429,7 @@ final class PhoneLocationUi {
             Map<String, String> changes = new LinkedHashMap<>();
             changes.put(
                     "prayer.location",
-                    city == null ? "detected" : "detected:" + city.getString("id"));
+                    city == null ? "detected" : PhoneStore.DETECTED_CITY_PREFIX + city.getString("id"));
             changes.put("prayer.latitude", Double.toString(fix.getLatitude()));
             changes.put("prayer.longitude", Double.toString(fix.getLongitude()));
             changes.put("prayer.zone", "system");

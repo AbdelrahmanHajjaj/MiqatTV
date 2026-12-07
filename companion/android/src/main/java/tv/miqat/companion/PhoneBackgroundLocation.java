@@ -129,7 +129,7 @@ final class PhoneBackgroundLocation {
                 if (!current.value(key).equals(requested.value(key))) return false;
             JSONObject city = current.data.nearest(fix.getLatitude(), fix.getLongitude());
             Map<String, String> changes = new LinkedHashMap<>();
-            changes.put("prayer.location", city == null ? "detected" : "detected:" + city.getString("id"));
+            changes.put("prayer.location", city == null ? "detected" : PhoneStore.DETECTED_CITY_PREFIX + city.getString("id"));
             changes.put("prayer.latitude", Double.toString(fix.getLatitude()));
             changes.put("prayer.longitude", Double.toString(fix.getLongitude()));
             current.changed(changes).save(context);

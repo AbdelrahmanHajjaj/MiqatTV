@@ -15,6 +15,7 @@ import java.util.*;
 final class PhoneStore {
     static final String[] PRAYERS = {"fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"};
     static final Object LOCK = new Object();
+    static final String DETECTED_CITY_PREFIX = "detected:";
     final Map<String, String> values;
     final PhoneData data;
     private final String methodCity;
@@ -40,7 +41,7 @@ final class PhoneStore {
         String location = value("prayer.location");
         if (location.equals("custom")) methodCity = previousCity;
         else if (location.equals("detected")) methodCity = data.defaults.get("prayer.location");
-        else methodCity = location.startsWith("detected:") ? location.substring(9) : location;
+        else methodCity = detectedCityId(location);
         String cityMethod = data.city(methodCity).getString("method");
         effectiveMethod = PrayerMethod.valueOf(PrayerRules.INSTANCE.effectiveMethod(value("prayer.method"), cityMethod));
         latitude = Double.parseDouble(value("prayer.latitude"));
@@ -69,6 +70,10 @@ final class PhoneStore {
     static SharedPreferences preferences(Context c) {
         return c.createDeviceProtectedStorageContext()
                 .getSharedPreferences("phone-prayer", Context.MODE_PRIVATE);
+    }
+
+    static String detectedCityId(String location) {
+        return location.startsWith(DETECTED_CITY_PREFIX) ? location.substring(DETECTED_CITY_PREFIX.length()) : location;
     }
 
     /** The app language choice; before unlock, the copy PhoneAlarms mirrors to device-protected storage. */
@@ -190,7 +195,7 @@ final class PhoneStore {
     }
 
     JSONObject colors(String theme) throws JSONException {
-        return theme.equals("custom") && customColors != null ? customColors : data.colors(theme.equals("custom") ? "mihrab" : theme);
+        return theme.equals("custom") ? Objects.requireNonNull(customColors, "Missing custom palette") : data.colors(theme);
     }
 
     int number(String id) {
@@ -338,8 +343,8 @@ final class PhoneStore {
         String id = value("prayer.location");
         if (id.equals("custom")) return data.text("phone_custom_location", ar);
         if (id.equals("detected")) return data.text("phone_current_location", ar);
-        boolean detected = id.startsWith("detected:");
-        JSONObject city = data.city(detected ? id.substring(9) : id);
+        boolean detected = id.startsWith(DETECTED_CITY_PREFIX);
+        JSONObject city = data.city(detectedCityId(id));
         String name = city.getString(ar ? "ar" : "en");
         // shortcut: catalog centers estimate city membership until offline boundaries are available.
         if (detected && tv.miqat.core.LocationRules.INSTANCE.distanceKm(

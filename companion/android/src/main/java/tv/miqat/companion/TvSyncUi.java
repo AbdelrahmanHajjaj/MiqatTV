@@ -118,7 +118,7 @@ final class TvSyncUi {
         try {
             PhoneStore phone = PhoneStore.read(a);
             String location = phone.value("prayer.location");
-            String city = location.startsWith("detected:") ? location.substring(9) : location;
+            String city = PhoneStore.detectedCityId(location);
             if (phone.locationReady && !city.equals("custom") && !city.equals("detected"))
                 phoneValues.put("prayer.location", city);
             phoneValues.put("prayer.method", phone.effectiveMethod.name());
