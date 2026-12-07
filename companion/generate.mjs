@@ -2,11 +2,13 @@ import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {resolvePhoneUi, uiChoices, validateUiContract} from '../tools/ui-contract.mjs';
+import {androidPrayerModeValues, effectivePhoneGaps, isUiNumberDefault, minutePickerLabels, phoneChoiceSourceValues, phoneGapStates, readUiStorageSchema, resolvePhoneUi, resolveUiNumberBounds, uiChoices, validateAndroidAppearanceChoices, validateAndroidVoiceChoices, validateMinutePickerLabels, validateUiContract} from '../tools/ui-contract.mjs';
 import {renderAndroidBindings} from '../tools/ui-enforcement-android.mjs';
 import {backgroundLayers, daylightAt} from '../shared/design/background-art.mjs';
 import {vectorIcon} from './icons.mjs';
 import {validateStations} from '../tools/catalogs.mjs';
+import {indexedText} from '../tools/strings.mjs';
+import {androidPhoneChoiceMigrationsPath, isPhoneSettingsVersion, validateAndroidPhoneChoiceMigrations} from '../tools/android-phone-choice-migrations.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = path => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
@@ -23,9 +25,12 @@ export function shortTone() {
   }
   return buffer;
 }
-export function generatePhone(platform = 'android') {
+export function generatePhone(platform = 'android', profile = read('shared/data/phone-ui-contract.json'), androidChoiceMigrations) {
   const controls=read('shared/data/ui-contract.json');
-  const contract=resolvePhoneUi(controls,read('shared/data/phone-ui-contract.json'),platform);
+  const storageSchema = readUiStorageSchema(read);
+  const contract=resolvePhoneUi(controls,profile,platform);
+  const strings = read('shared/data/strings.json');
+  validateMinutePickerLabels(contract.controls, strings);
   if (platform === 'android') {
     contract.settingsRows = {};
     for (const control of contract.controls) {
@@ -37,7 +42,7 @@ export function generatePhone(platform = 'android') {
   const design = read('shared/design/appearance.json');
   const backgrounds = contract.controls.find(control => control.id === 'appearance.background').choices;
   const tokens = read('shared/design/mihrab/tokens.json');
-  const names = read('shared/data/strings.json').backgroundNames;
+  const names = strings.backgroundNames;
   const patternOpacity = tokens.background['pattern-opacity'].$value;
   const latticeOpacity = Number(tokens.color['pattern-line'].$value.match(/,([\d.]+)\)$/)[1]);
   const backgroundArt = {scenes: design.scenes, patterns: design.patterns, defaultScene: design.defaultBackground,
@@ -59,10 +64,13 @@ export function generatePhone(platform = 'android') {
     }));
     return [id, recipes];
   }));
-  const text=phoneText(read('shared/data/strings.json'), controls);
-  const choices={methods:read('shared/data/methods.json').map(x=>x.id),voices:[...voices.map(x=>x.id),'custom'],
-    prayerVoices:['inherit',...voices.map(x=>x.id),'custom'],timezones:['system'],themes:read('shared/design/themes.json').filter(x=>x!=='custom'),backgrounds};
-  if(contract.version!==18||!cities.some(c=>c.id===contract.defaultCity)||!voices.some(v=>v.id===contract.defaultFajrVoice))throw Error('Invalid phone catalog version/location');
+  const text=phoneText(strings, controls);
+  const voiceIds = voices.map(voice => voice.id);
+  const bundledThemes = read('shared/design/themes.json');
+  const appearanceChoices = {themes: bundledThemes, backgrounds: Object.keys(backgroundArt.labels)};
+  const choices={methods:read('shared/data/methods.json').map(x=>x.id),voices:phoneChoiceSourceValues('voices', voiceIds),
+    prayerVoices:phoneChoiceSourceValues('prayerVoices', voiceIds),timezones:phoneChoiceSourceValues('timezones'),themes:bundledThemes.filter(x=>x!=='custom'),backgrounds};
+  if(!isPhoneSettingsVersion(contract.version)||!cities.some(c=>c.id===contract.defaultCity)||!voices.some(v=>v.id===contract.defaultFajrVoice))throw Error('Invalid phone catalog version/location');
   const ids=new Set();
   for(const control of [...contract.controls,...contract.perPrayer]) {
     const id=control.id??control.suffix;
@@ -71,11 +79,20 @@ export function generatePhone(platform = 'android') {
     if(!Number.isInteger(control.since??1)||(control.since??1)<1||(control.since??1)>contract.version)throw Error('Invalid phone control version: '+id);
     if(control.save!==undefined&&(control.save!=='apply'||control.section!=='appearance'||control.kind!=='choice'))throw Error('Invalid phone save rule: '+id);
     if(control.kind==='number') {
-      if(!/^-?\d+$/.test(control.default)||(!control.range&&(![control.minimum,control.maximum,control.step].every(Number.isInteger)||control.step<1||control.minimum>control.maximum||
-         +control.default<control.minimum||+control.default>control.maximum||(+control.default-control.minimum)%control.step)))throw Error('Invalid phone numeric control: '+id);
+      const bounds = control.semanticId === undefined ? [control.minimum, control.maximum, control.step]
+        : resolveUiNumberBounds(controls.find(definition => definition.id === control.semanticId), storageSchema);
+      if (!isUiNumberDefault(control.default, bounds)) throw Error('Invalid phone numeric control: ' + id);
     } else if(control.kind==='choice') {
       const options=Array.isArray(control.choices)?control.choices:choices[control.choices];
       if(!options||!options.includes(control.default)||new Set(options).size!==options.length)throw Error('Invalid phone choices: '+id);
+      const allowed = platform === 'android' ? androidPrayerModeValues(control.suffix, storageSchema) : undefined;
+      const unsupported = allowed && options.filter(value => !allowed.includes(value));
+      if (unsupported?.length) throw Error('Invalid Android prayer mode: ' + id + ' (' + unsupported.join(', ') + ')');
+      const perPrayerVoice = control.suffix === 'voice';
+      if (platform === 'android' && (id === 'reminders.voice' || perPrayerVoice))
+        validateAndroidVoiceChoices(id, options, voiceIds, perPrayerVoice);
+      if (platform === 'android')
+        validateAndroidAppearanceChoices(control.semanticId ?? id, options, appearanceChoices);
     } else if(control.kind!=='toggle'||!['true','false'].includes(control.default))throw Error('Invalid phone control kind: '+id);
   }
   for(const action of contract.actions??[]) {
@@ -98,7 +115,12 @@ export function generatePhone(platform = 'android') {
   const stations=read('shared/data/stations.json');
   validateStations(stations);
   const themeGlassOpacity=tokens.surface.glass.opacity.$value;
-  return {contract,cities,voices,stations,backgrounds,backgroundArt,themeGlassOpacity,hijriEvents,prayerVerse:read('shared/data/sacred-text.json').prayerVerse};
+  const phone = {contract,cities,voices,stations,backgrounds,backgroundArt,themeGlassOpacity,hijriEvents,prayerVerse:read('shared/data/sacred-text.json').prayerVerse};
+  if (platform === 'android')
+    phone.choiceMigrations = validateAndroidPhoneChoiceMigrations(
+      androidChoiceMigrations === undefined ? read(androidPhoneChoiceMigrationsPath) : androidChoiceMigrations,
+      contract.version);
+  return phone;
 }
 function phoneText(strings, controls) {
   const sharedLabels = new Set(controls.filter(control => control.shared).map(control => control.label));
@@ -107,7 +129,10 @@ function phoneText(strings, controls) {
     ['jumuah', 'appearancePresets', 'homeLayout', 'cityDefaultMethod'].includes(key)))};
   for (const label of sharedLabels) {
     const [key, index] = label.split(':');
-    if (index !== undefined) text[label] = {ar: strings[key].ar[index], en: strings[key].en[index]};
+    if (index !== undefined) {
+      const source = indexedText(strings[key]);
+      text[label] = {ar: source.ar[index], en: source.en[index]};
+    }
   }
   return text;
 }
@@ -119,7 +144,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
   const pair = (ar, en) => ({ar, en});
   const label = key => {
     const [name, index] = key.split(':');
-    const source = strings[name];
+    const source = indexedText(strings[name]);
     if (!source) throw new Error('Unknown label: ' + key);
     return pair(index === undefined ? source.ar : source.ar[Number(index)], index === undefined ? source.en : source.en[Number(index)]);
   };
@@ -127,9 +152,9 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
   const cities = read('shared/data/cities.json'), methods = read('shared/data/methods.json');
   const voices = read('shared/data/voices.json'), stations = read('shared/data/stations.json');
   const themes = read('shared/design/themes.json');
-  const choiceArrays = {'prayer.asr':'asrSchools','reminders.before':'remindChoices','reminders.close':'callCloseChoices',
+  const choiceArrays = {'prayer.asr':'asrSchools',
     'radio.screen-off':'radioDarkChoices','display.clock':'clocks','display.bar-mode':'dockModes','display.bar-position':'dockPositions',
-    'appearance.countdown':'homeCountdowns','appearance.prayers':'homePrayerModes','appearance.favourites':'homeLayouts','appearance.cycle':'appearanceCycleChoices'};
+    'appearance.countdown':'homeCountdowns','appearance.prayers':'homePrayerModes','appearance.favourites':'homeLayouts'};
   function option(c, value, index) {
     let item;
     if (c.choices === 'cities') { item = cities.find(x => x.id === value); return pair(item.ar + ' · ' + item.countryAr, item.en + ' · ' + item.countryEn); }
@@ -142,6 +167,10 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     if (c.choices === 'backgrounds') {
       const a=read('shared/design/appearance.json');
       return indexed('backgroundNames', ['theme',...a.proceduralBackgrounds,...a.patterns,...a.scenes].indexOf(value));
+    }
+    if (Object.hasOwn(minutePickerLabels, c.id)) {
+      const {ar, en} = strings[minutePickerLabels[c.id]].choices.find(choice => choice.value === value);
+      return pair(ar, en);
     }
     if (choiceArrays[c.id]) return indexed(choiceArrays[c.id], index);
     if (c.id === 'appearance.position') return index < 3 ? indexed('homeSides', index) : indexed('homeBars', index - 3);
@@ -230,10 +259,10 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
   return {version:1,setupPlatforms:read('shared/data/tv-platforms.json'),commands,profiles,demoSystemLanguage:'ar',sections,colors,themeKeys:read('shared/design/appearance.json').colors,themeSurfaces:read('shared/design/appearance.json').surfaces,themes:themeData,appOptions,prayerNames:strings.prayerNames,text:phoneText(strings,controls), cities:cities.map(c=>({id:c.id,method:c.method,asr:c.hanafi?'hanafi':'shafi'}))};
 }
 
-function writeAndroidBindings(project, gaps) {
+function writeAndroidBindings(project, gaps, states) {
   const directory = new URL(project + '/build/generated/shared-ui/tv/miqat/ui/', root);
   mkdirSync(directory, {recursive: true});
-  for (const [name, source] of renderAndroidBindings(read('shared/data/ui-contract.json'), gaps))
+  for (const [name, source] of renderAndroidBindings(read('shared/data/ui-contract.json'), gaps, states))
     writeFileSync(new URL(name, directory), source);
 }
 
@@ -243,17 +272,18 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (!tv && process.argv[3] !== 'phone') throw new Error('Expected tv or phone');
     const profile = read('shared/data/phone-ui-contract.json');
     const gaps = tv ? read('platforms/android-tv/src/androidTest/assets/ui-gaps.json') :
-      [...profile.shared.filter(binding => binding.state), ...profile.androidGaps];
+      effectivePhoneGaps(profile, 'android');
     const visible = read('shared/data/ui-contract.json').filter(c => c.shared && !gaps.some(g => g.id === c.id));
-    const config = tv ? null : generatePhone().contract;
+    const config = tv ? null : generatePhone('android', profile).contract;
     const rows = visible.map(({id}) => {
       const c = config?.controls.find(control => control.semanticId === id);
       const automatic = c && config.settingsRows[c.section]?.includes(c.id);
       return [id, c?.id ?? id, automatic ? c.section : ''].join('|');
     });
     const source = tv ? 'platforms/android-tv/src/main/java/tv/miqat/home' : 'companion/android/src/main/java/tv/miqat/companion';
+    const prayerArgs = tv ? [] : [readUiStorageSchema(read).prayers.join(',')];
     const check = spawnSync('java', [fileURLToPath(new URL('tools/AndroidUiRenderers.java', root)), tv ? 'tv' : 'phone',
-      fileURLToPath(new URL(source, root)), ...rows], {stdio: 'inherit'});
+      fileURLToPath(new URL(source, root)), ...prayerArgs, ...rows], {stdio: 'inherit'});
     if (check.error) throw check.error;
     process.exit(check.status ?? 1);
   }
@@ -269,9 +299,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const output = new URL('android/build/generated/companion/',import.meta.url);
   mkdirSync(output,{recursive:true});
   writeFileSync(new URL('catalog.json',output),JSON.stringify(generate()));
-  const phone=generatePhone();
   const profile=read('shared/data/phone-ui-contract.json');
-  writeAndroidBindings('companion/android', [...profile.shared.filter(binding => binding.state), ...profile.androidGaps]);
+  const phone=generatePhone('android', profile);
+  writeAndroidBindings('companion/android', effectivePhoneGaps(profile, 'android'), phoneGapStates);
   writeFileSync(new URL('phone.json',output),JSON.stringify(phone));
   const masks = new URL('masks/', output);
   mkdirSync(masks, {recursive: true});

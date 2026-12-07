@@ -8,18 +8,42 @@ export function validateSacredText(text) {
   }
 }
 
+export function isChoiceTextList(entry) {
+  const choices = entry?.choices;
+  return Object.keys(entry ?? {}).join(',') === 'choices' && Array.isArray(choices) && choices.length > 0 &&
+    choices.every(choice => choice && Object.keys(choice).sort().join(',') === 'ar,en,value' &&
+      typeof choice.value === 'string' && /^-?\d+$/.test(choice.value) &&
+      [choice.ar, choice.en].every(label => typeof label === 'string' && label.trim())) &&
+    new Set(choices.map(choice => choice.value)).size === choices.length;
+}
+
+export function indexedText(entry) {
+  if (!entry?.choices) return entry;
+  const {choices} = entry;
+  return {values: choices.map(choice => choice.value), ar: choices.map(choice => choice.ar), en: choices.map(choice => choice.en)};
+}
+
+export function indexedStrings(strings) {
+  return Object.fromEntries(Object.entries(strings).map(([key, entry]) => [key, indexedText(entry)]));
+}
+
 export function validateStrings(strings) {
   if (!strings || typeof strings !== 'object' || Array.isArray(strings) || !Object.keys(strings).length) throw new Error('Missing text catalog');
   for (const [key, entry] of Object.entries(strings)) {
-    if (!/^[a-z][a-zA-Z0-9]*$/.test(key) || !entry || typeof entry !== 'object' ||
-        Object.keys(entry).some(key => !['ar', 'en', 'd'].includes(key)) ||
-        entry.d !== undefined && typeof entry.d !== 'boolean') throw new Error('Invalid text entry: ' + key);
-    const array = Array.isArray(entry.ar);
-    if (array !== Array.isArray(entry.en) || array && (!entry.ar.length || entry.ar.length !== entry.en.length || entry.d)) throw new Error('Invalid text list: ' + key);
-    const values = array ? [...entry.ar, ...entry.en] : [entry.ar, entry.en];
+    if (!/^[a-z][a-zA-Z0-9]*$/.test(key) || !entry || typeof entry !== 'object')
+      throw new Error('Invalid text entry: ' + key);
+    const choiceList = Object.hasOwn(entry, 'choices');
+    if (choiceList ? !isChoiceTextList(entry)
+      : Object.keys(entry).some(field => !['ar', 'en', 'd'].includes(field)) ||
+        entry.d !== undefined && typeof entry.d !== 'boolean')
+      throw new Error('Invalid text entry: ' + key);
+    const {ar, en, d} = indexedText(entry);
+    const array = Array.isArray(ar);
+    if (array !== Array.isArray(en) || array && (!ar.length || ar.length !== en.length || d)) throw new Error('Invalid text list: ' + key);
+    const values = array ? [...ar, ...en] : [ar, en];
     if (values.some(value => typeof value !== 'string' || !value.length || /[\u0000-\u0008\u000b-\u001f]/.test(value) ||
         /[{}]/.test(value.replace(token, '')) || array && params(value).length)) throw new Error('Invalid text value: ' + key);
-    if (!array && JSON.stringify([...new Set(params(entry.ar))].sort()) !== JSON.stringify([...new Set(params(entry.en))].sort())) {
+    if (!array && JSON.stringify([...new Set(params(ar))].sort()) !== JSON.stringify([...new Set(params(en))].sort())) {
       throw new Error('Mismatched text parameters: ' + key);
     }
   }
@@ -69,7 +93,7 @@ export function renderText(strings, template, format) {
     seen.add(key);
     const signature = template.slice(template.lastIndexOf('\n', at) + 1, at);
     const names = /\(([^)]*)\)/.exec(signature)?.[1].split(',').map(param => param.trim().split(/\s+/).pop()) ?? [];
-    const entry = strings[key];
+    const entry = indexedText(strings[key]);
     if (typeof entry.ar === 'string' && params(entry.ar).some(name => !names.includes(name))) throw new Error('Undeclared text parameter: ' + key);
     const part = value => entry.d ? 'd(' + expression(value) + ')' : expression(value);
     return 'return ar ? ' + part(entry.ar) + ' : ' + part(entry.en) + ';';

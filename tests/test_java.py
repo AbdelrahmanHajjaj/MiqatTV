@@ -1,5 +1,6 @@
 """Run pure Java guards without an Android runtime or a TV."""
 from pathlib import Path
+import json
 import os
 import shutil
 import subprocess
@@ -24,6 +25,8 @@ def adhan_sources():
 
 class JavaChecks(unittest.TestCase):
     def test_android_build_requires_rendered_settings_rows(self):
+        prayers = json.loads((ROOT / "shared/data/ui-storage-schema.json").read_text(encoding="utf-8"))["prayers"]
+        disconnected_prayers = "{" + ", ".join(map(json.dumps, prayers)) + "};"
         cases = [
             ("tv", "platforms/android-tv/src/main/java/tv/miqat/home", "SettingsActivity.java",
              "device.about|device.about|", ',\n                new Row("device.about")', '\n                }', ''),
@@ -44,6 +47,8 @@ class JavaChecks(unittest.TestCase):
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneUi.java",
              "offsets.isha|call.isha.offset|offsets", 'for (int i = 0; i < PhoneStore.PRAYERS.length; i++) {', '{',
              'for (int i = 0; i < PhoneStore.PRAYERS.length - 1; i++) {'),
+            ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneStore.java",
+             "offsets.isha|call.isha.offset|offsets", "UiContract.INSTANCE.prayerIds()", ";", disconnected_prayers),
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneAppearance.java",
              "appearance.prayers|appearance.prayers|", ', "appearance.prayers"', '"appearance.prayers"', ''),
             ("phone", "companion/android/src/main/java/tv/miqat/companion", "PhoneAppearance.java",
@@ -69,7 +74,10 @@ class JavaChecks(unittest.TestCase):
                 with self.subTest(shell=shell, entry=entry):
                     source = Path(temp) / str(index)
                     shutil.copytree(ROOT / directory, source)
-                    command = [shutil.which("java"), "-cp", temp, "AndroidUiRenderers", shell, str(source), entry]
+                    command = [shutil.which("java"), "-cp", temp, "AndroidUiRenderers", shell, str(source)]
+                    if shell == "phone":
+                        command.append(",".join(prayers))
+                    command.append(entry)
                     subprocess.run(command, check=True, capture_output=True)
                     target = source / filename
                     original = target.read_text(encoding="utf-8")
@@ -120,7 +128,6 @@ class JavaChecks(unittest.TestCase):
             subprocess.run([shutil.which("java"), "-cp", output + os.pathsep + runtime, "tv.miqat.home.HomeLayoutCheck"], check=True, capture_output=True)
 
     def test_prayer_vectors_cover_each_prayer_in_order(self):
-        import json
         import re
         import xml.etree.ElementTree as ET
         ns = "{http://schemas.android.com/apk/res/android}"

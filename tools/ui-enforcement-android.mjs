@@ -3,9 +3,9 @@ import {sharedUiMethodName, validateUiGaps} from './ui-contract.mjs';
 const types = {choice: 'Choice', toggle: 'Toggle', number: 'NumberControl', action: 'Action'};
 const header = 'package tv.miqat.ui;\n\nimport tv.miqat.ui.AndroidUiBinding.*;\n\n';
 
-export function renderAndroidBindings(controls, gaps) {
+export function renderAndroidBindings(controls, gaps, states) {
   const shared = controls.filter(control => control.shared);
-  validateUiGaps(gaps, shared);
+  validateUiGaps(gaps, shared, states);
   const methods = shared.map(({id, kind}) =>
     '    AndroidUiBinding ' + sharedUiMethodName(id) + '(' + types[kind] + ' control);');
   const cases = shared.map(({id, kind}) =>

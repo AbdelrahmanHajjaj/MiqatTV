@@ -75,6 +75,22 @@ class SettingsTest {
         assertFailsWith<IllegalArgumentException> { list.validate("a,a") }
         assertFailsWith<IllegalArgumentException> { list.validate("c") }
     }
+    @Test fun numericStepsClampAtIntMaximum() {
+        val high = Int.MAX_VALUE
+        val setting = SettingSpec("offset", "number", "", emptyList(), high - 10, high, 5)
+        assertEquals(high.toString(), setting.adjust(high.toString(), 1))
+        assertEquals((high - 5).toString(), setting.adjust(high.toString(), -1))
+        assertEquals(high.toString(), setting.adjust((high - 5).toString(), 1))
+    }
+
+    @Test fun numericStepsClampAtIntMinimum() {
+        val low = Int.MIN_VALUE
+        val setting = SettingSpec("offset", "number", "", emptyList(), low, low + 10, 5)
+        assertEquals(low.toString(), setting.adjust(low.toString(), -1))
+        assertEquals((low + 5).toString(), setting.adjust(low.toString(), 1))
+        assertEquals(low.toString(), setting.adjust((low + 5).toString(), -1))
+    }
+
     @Test fun mihrabOpacityUsesPortableBoundsAndFivePercentSteps() {
         val opacity = SettingSpec("appearance.mihrab-opacity", "number", "appearance", emptyList(), 50, 100, 5)
         opacity.validate("50"); opacity.validate("100")
@@ -133,5 +149,60 @@ class SettingsTest {
         val clear = TvSettingEdits.changesFor(palette, "")
         assertEquals(clear, TvSettingEdits.remaining(clear, emptyMap(), limit))
         assertTrue(TvSettingEdits.remaining(clear, mapOf(palette to ""), limit).isEmpty())
+    }
+
+    @Test fun androidSavedChoicesUpgradeOncePerVersionAndOnlyForSavedKeys() {
+        val mode = "call.fajr.mode"
+        val unrelated = "call.dhuhr.mode"
+        val saved = mapOf(mode to "old", unrelated to "old")
+        val migrations = listOf(
+            AndroidPhoneChoiceMigration(17, mode, "old", "middle"),
+            AndroidPhoneChoiceMigration(17, mode, "middle", "early"),
+            AndroidPhoneChoiceMigration(17, "call.isha.mode", "old", "adhan"),
+            AndroidPhoneChoiceMigration(18, mode, "middle", "adhan"),
+        )
+        fun apply(version: Int, values: Map<String, String> = saved) =
+            AndroidPhoneChoiceMigrations.apply(version, 18, values, migrations)
+        assertEquals(mapOf(mode to "adhan", unrelated to "old"), apply(16))
+        assertEquals(mapOf(mode to "early", unrelated to "old"), apply(16, saved + (mode to "middle")))
+        assertEquals(mapOf(mode to "adhan", unrelated to "old"), apply(17, saved + (mode to "middle")))
+        assertEquals(saved, apply(17))
+        assertEquals(saved, apply(18))
+        assertEquals("old", saved[mode])
+    }
+
+    @Test fun androidSavedChoiceMigrationRejectsInvalidHistory() {
+        val mode = "call.fajr.mode"
+        val valid = AndroidPhoneChoiceMigration(17, mode, "old", "middle")
+        val invalid = listOf(
+            listOf(valid, AndroidPhoneChoiceMigration(17, mode, "old", "adhan")),
+            listOf(valid, AndroidPhoneChoiceMigration(16, mode, "middle", "adhan")),
+            listOf(AndroidPhoneChoiceMigration(19, mode, "old", "adhan")),
+            listOf(AndroidPhoneChoiceMigration(1, mode, "old", "adhan")),
+            listOf(AndroidPhoneChoiceMigration(17, "invalid", "old", "adhan")),
+            listOf(AndroidPhoneChoiceMigration(17, mode, "old", "old")),
+        )
+        for (migrations in invalid) {
+            assertFailsWith<IllegalArgumentException> {
+                AndroidPhoneChoiceMigrations.apply(16, 18, mapOf(mode to "old"), migrations)
+            }
+        }
+    }
+
+    @Test fun androidSavedChoicesMigrateTheNormalizedLegacyVoice() {
+        val saved = mapOf(
+            "reminders.voice" to "alafasy",
+            "call.fajr.voice" to "alafasy",
+            "call.dhuhr.voice" to "inherit",
+        )
+        val migrations = listOf(AndroidPhoneChoiceMigration(19, "reminders.voice", "almalki", "alarkani"))
+        assertEquals(
+            mapOf("reminders.voice" to "alarkani", "call.fajr.voice" to "chebae_fajr", "call.dhuhr.voice" to "inherit"),
+            AndroidPhoneChoiceMigrations.apply(1, 19, saved, migrations),
+        )
+        assertEquals(
+            mapOf("reminders.voice" to "almalki", "call.fajr.voice" to "chebae_fajr", "call.dhuhr.voice" to "inherit"),
+            AndroidPhoneChoiceMigrations.apply(18, 18, saved, emptyList()),
+        )
     }
 }

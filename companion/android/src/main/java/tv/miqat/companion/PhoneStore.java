@@ -5,16 +5,18 @@ import android.content.SharedPreferences;
 
 import org.json.*;
 
+import tv.miqat.companion.core.AndroidPhoneChoiceMigrations;
 import tv.miqat.companion.core.PhonePrayerRules;
 import tv.miqat.core.PrayerRules;
 import tv.miqat.core.ThemeDocument;
+import tv.miqat.core.UiContract;
 
 import java.io.IOException;
 import java.util.*;
 
 /** Independent local phone settings. No TV credentials or cached TV settings enter this store. */
 final class PhoneStore {
-    static final String[] PRAYERS = {"fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"};
+    static final String[] PRAYERS = UiContract.INSTANCE.prayerIds();
     static final Object LOCK = new Object();
     static final String DETECTED_CITY_PREFIX = "detected:";
     final Map<String, String> values;
@@ -55,9 +57,7 @@ final class PhoneStore {
         for (int i = 0; i < 6; i++)
             if (i != 1) {
                 String key = "call." + PRAYERS[i] + ".";
-                modes[i] =
-                        Arrays.asList("off", "notification", "adhan", "vibration", "silent")
-                                .indexOf(value(key + "mode"));
+                modes[i] = UiContract.INSTANCE.prayerMode(value(key + "mode"));
                 before[i] = PhonePrayerRules.INSTANCE.beforeMinutes(number(key + "before"),
                         value(key + "before-explicit").equals("true"), number("reminders.before"));
                 after[i] = number(key + "after");
@@ -99,7 +99,7 @@ final class PhoneStore {
         }
     }
 
-    private static PhoneStore parse(PhoneData data, String stored) throws Exception {
+    static PhoneStore parse(PhoneData data, String stored) throws Exception {
         JSONObject record = new JSONObject(stored);
         Object schema = record.get("version");
         if (!(schema instanceof Integer))
@@ -120,9 +120,10 @@ final class PhoneStore {
             if (!(value instanceof String)) throw new IOException("Invalid phone setting type");
             values.put(key, (String) value);
         }
+        if (version < data.version && !values.keySet().equals(data.idsAt(version)))
+            throw new IOException("Invalid older phone fields");
+        values.putAll(AndroidPhoneChoiceMigrations.INSTANCE.apply(version, data.version, values, data.choiceMigrations));
         if (version < data.version) {
-            if (!values.keySet().equals(data.idsAt(version)))
-                throw new IOException("Invalid older phone fields");
             Map<String, String> merged = new LinkedHashMap<>(data.defaults);
             merged.putAll(values);
             if (version < 14)
@@ -133,10 +134,6 @@ final class PhoneStore {
                 }
             values = merged;
         }
-        for (Map.Entry<String, String> entry : values.entrySet())
-            if (entry.getKey().endsWith(".voice") && entry.getValue().equals("alafasy"))
-                entry.setValue(
-                        entry.getKey().equals("call.fajr.voice") ? "chebae_fajr" : "almalki");
         String custom = values.get(PhoneTheme.STORAGE);
         if (custom != null && !custom.isEmpty()) {
             try {
@@ -259,8 +256,7 @@ final class PhoneStore {
     int effectiveMode(int prayer, int weekday) {
         String override = value("call." + PRAYERS[prayer] + ".day-" + weekday + "-sound");
         return PhonePrayerRules.INSTANCE.effectiveMode(modes[prayer], prayerEnabled(prayer),
-                override.equals("inherit") ? -1
-                        : Arrays.asList("off", "notification", "adhan", "vibration", "silent").indexOf(override));
+                UiContract.INSTANCE.prayerMode(override));
     }
 
     boolean vibrateOnDay(int prayer, int weekday) {

@@ -258,6 +258,7 @@ final class PhoneCustomCheck {
                     && savedPalette.colors().getString("gold-400").equals("#8EDBD2")
                     && new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == savedPalette.data.version,
                     "Reopening the Custom palette changed settings migrated from version 17");
+            checkRetiredChoice(c);
             PhoneUiCheck.check(PhoneStore.preferences(c).edit().putString("settings",
                     layoutRecord.put("version", 18).toString()).commit(), "Could not save the incomplete palette fixture");
             LanCheck.rejects(() -> PhoneStore.read(c));
@@ -497,6 +498,87 @@ final class PhoneCustomCheck {
             Files.deleteIfExists(audio.toPath());
             Files.delete(directory.toPath());
         }
+    }
+
+    private static void checkRetiredChoice(Context c) throws Exception {
+        Catalog catalog = new Catalog(c);
+        catalog.data.put("themes", new JSONObject().put("fixture-theme", new JSONObject().put("colors", new JSONObject())));
+        JSONObject earlierChoice = new JSONObject("""
+                {"version":18,"id":"fixture.choice","from":"original","to":"retired"}
+                """);
+        JSONObject retiredChoice = new JSONObject("""
+                {"version":19,"id":"fixture.choice","from":"retired","to":"replacement"}
+                """);
+        JSONObject retiredVoice = new JSONObject("""
+                {"version":19,"id":"reminders.voice","from":"almalki","to":"alarkani"}
+                """);
+        PhoneData before = choiceMigrationFixture(catalog, 18, "retired", "almalki", earlierChoice);
+        Map<String, String> saved = new LinkedHashMap<>(before.defaults);
+        saved.keySet().retainAll(before.idsAt(17));
+        saved.put("fixture.choice", "original");
+        saved.put("reminders.voice", "alafasy");
+        saved.put("call.fajr.voice", "alafasy");
+        saved.put("reminders.volume", "35");
+        String record = new JSONObject().put("version", 17).put("values", new JSONObject(saved)).toString();
+        PhoneStore previous = PhoneStore.parse(before, record);
+        PhoneUiCheck.check(previous.value("fixture.choice").equals("retired")
+                        && previous.value("reminders.voice").equals("almalki")
+                        && previous.value("call.fajr.voice").equals("chebae_fajr"),
+                "Pre-retirement fixture did not load the earlier migration and legacy voices");
+
+        PhoneData withoutChoice = choiceMigrationFixture(catalog, 19, "replacement", "alarkani", earlierChoice, retiredVoice);
+        LanCheck.rejects(() -> PhoneStore.parse(withoutChoice, record));
+        PhoneData withoutVoice = choiceMigrationFixture(catalog, 19, "replacement", "alarkani", earlierChoice, retiredChoice);
+        LanCheck.rejects(() -> PhoneStore.parse(withoutVoice, record));
+        PhoneData target = choiceMigrationFixture(catalog, 19, "replacement", "alarkani",
+                earlierChoice, retiredChoice, retiredVoice);
+        Map<String, String> expected = new LinkedHashMap<>(saved);
+        expected.put("fixture.choice", "replacement");
+        expected.put("reminders.voice", "alarkani");
+        expected.put("call.fajr.voice", "chebae_fajr");
+        expected.put(PhoneTheme.STORAGE, "");
+        PhoneUiCheck.check(PhoneStore.parse(target, record).values.equals(expected),
+                "Retired Android choice migration changed other values or lost the legacy palette default");
+    }
+
+    private static PhoneData choiceMigrationFixture(Catalog catalog, int version, String option, String voice,
+                                                    JSONObject... history) throws Exception {
+        JSONObject source = new JSONObject("""
+                {
+                  "cities":[{"id":"fixture-city","lat":0,"lng":0,"method":"EGYPTIAN"}],
+                  "stations":[],
+                  "themeGlassOpacity":0.5,
+                  "contract":{
+                    "defaultCity":"fixture-city",
+                    "defaultFajrVoice":"chebae_fajr",
+                    "controls":[
+                      {"id":"appearance.theme","kind":"choice","default":"fixture-theme","choices":["fixture-theme"]},
+                      {"id":"prayer.method","kind":"choice","default":"city-default","choices":["city-default"]},
+                      {"id":"prayer.sunrise-offset","kind":"number","default":"0","minimum":-30,"maximum":30},
+                      {"id":"reminders.enabled","kind":"toggle","default":"false"},
+                      {"id":"reminders.before","kind":"choice","default":"0","choices":["0"],"since":14},
+                      {"id":"reminders.volume","kind":"number","default":"70","minimum":0,"maximum":100,"step":5},
+                      {"id":"reminders.duration","kind":"number","default":"0","minimum":0,"maximum":600,"step":30}
+                    ],
+                    "perPrayer":[
+                      {"suffix":"mode","kind":"choice","default":"off","choices":["off"]},
+                      {"suffix":"voice","kind":"choice","default":"inherit","choices":"prayerVoices"},
+                      {"suffix":"before","kind":"number","default":"0","minimum":0,"maximum":60},
+                      {"suffix":"before-explicit","kind":"toggle","default":"false","since":14},
+                      {"suffix":"after","kind":"number","default":"0","minimum":0,"maximum":60},
+                      {"suffix":"offset","kind":"number","default":"0","minimum":-30,"maximum":30}
+                    ]
+                  }
+                }
+                """);
+        source.getJSONObject("contract").put("version", version).getJSONArray("controls")
+                .put(new JSONObject().put("id", "fixture.choice").put("kind", "choice").put("default", "kept")
+                        .put("choices", new JSONArray(List.of("kept", option))))
+                .put(new JSONObject().put("id", "reminders.voice").put("kind", "choice").put("default", voice)
+                        .put("choices", "voices"));
+        source.put("voices", new JSONArray().put(new JSONObject().put("id", voice))
+                .put(new JSONObject().put("id", "chebae_fajr")));
+        return new PhoneData(catalog, source.put("choiceMigrations", new JSONArray(Arrays.asList(history))));
     }
 
     private static void checkSpokenChannels(Context c, PhoneStore settings) throws Exception {

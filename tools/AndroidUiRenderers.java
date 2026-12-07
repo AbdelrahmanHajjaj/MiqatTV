@@ -17,14 +17,16 @@ class AndroidUiRenderers {
 
     public static void main(String[] args) throws IOException {
         AndroidUiRenderers check = new AndroidUiRenderers();
-        for (int i = 2; i < args.length; i++) {
+        boolean tv = args[0].equals("tv");
+        List<String> canonicalPrayers = tv ? List.of() : List.of(args[2].split(",", -1));
+        for (int i = tv ? 2 : 3; i < args.length; i++) {
             String[] entry = args[i].split("\\|", -1);
             check.storage.put(entry[0], entry[1]);
             check.sections.put(entry[0], entry[2]);
         }
-        boolean tv = args[0].equals("tv");
         check.read(Path.of(args[1]), tv ? List.of("SettingsActivity", "AboutActivity", "AllAppsActivity", "PrayerDayActivity", "PairingActivity") :
-                List.of("PhoneUi", "PhoneStore", "PhoneAppearance", "PhoneCalendar", "PhoneRadioUi", "PhoneTestUi", "PhoneLocationUi", "MainActivity"));
+                List.of("PhoneUi", "PhoneStore", "PhoneAppearance", "PhoneCalendar", "PhoneRadioUi", "PhoneTestUi", "PhoneLocationUi", "MainActivity"),
+                canonicalPrayers);
         if (tv) check.tv(); else check.phone();
         Set<String> missing = new TreeSet<>(check.storage.keySet());
         missing.removeAll(check.rendered);
@@ -32,7 +34,7 @@ class AndroidUiRenderers {
         System.out.println("Verified Android " + args[0] + " renderer sites for " + check.storage.size() + " supported shared controls");
     }
 
-    private void read(Path root, List<String> classes) throws IOException {
+    private void read(Path root, List<String> classes, List<String> canonicalPrayers) throws IOException {
         var compiler = ToolProvider.getSystemJavaCompiler();
         try (var files = compiler.getStandardFileManager(null, Locale.ROOT, StandardCharsets.UTF_8)) {
             var sources = files.getJavaFileObjectsFromPaths(classes.stream().map(name -> root.resolve(name + ".java")).toList());
@@ -42,8 +44,9 @@ class AndroidUiRenderers {
                 for (var member : type.getMembers()) {
                     if (member instanceof MethodTree method && method.getBody() != null)
                         methods.computeIfAbsent(type.getSimpleName() + "." + method.getName(), unused -> new ArrayList<>()).add(method.getBody());
-                    if (type.getSimpleName().contentEquals("PhoneStore") && member instanceof VariableTree field && field.getName().contentEquals("PRAYERS"))
-                        prayers = strings(field.getInitializer());
+                    if (type.getSimpleName().contentEquals("PhoneStore") && member instanceof VariableTree field
+                            && field.getName().contentEquals("PRAYERS") && usesGeneratedPrayerIds(field, unit))
+                        prayers = canonicalPrayers;
                     if (type.getSimpleName().contentEquals("PrayerDayActivity") && member instanceof VariableTree field
                             && field.getName().contentEquals("ROWS") && field.getInitializer() instanceof LiteralTree literal
                             && literal.getValue() instanceof Integer count)
@@ -51,6 +54,14 @@ class AndroidUiRenderers {
                 }
             }
         }
+    }
+
+    private static boolean usesGeneratedPrayerIds(VariableTree field, CompilationUnitTree unit) {
+        if (!(field.getInitializer() instanceof MethodInvocationTree call) || !call.getArguments().isEmpty()) return false;
+        String method = call.getMethodSelect().toString();
+        return method.equals("tv.miqat.core.UiContract.INSTANCE.prayerIds")
+                || method.equals("UiContract.INSTANCE.prayerIds") && unit.getImports().stream()
+                        .anyMatch(entry -> !entry.isStatic() && entry.getQualifiedIdentifier().toString().equals("tv.miqat.core.UiContract"));
     }
 
     private static class Nodes extends TreeScanner<Void, Void> {
@@ -334,10 +345,11 @@ class AndroidUiRenderers {
                     || !(statement.getExpression() instanceof MethodInvocationTree call)
                     || !call.getMethodSelect().toString().equals("control")
                     || !call.getArguments().get(0).toString().equals("data.controls.get(id)")) continue;
-            if (prayers.equals(List.of("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"))) {
+            if (prayers.size() == 6 && "sunrise".equals(prayers.get(1)) && new HashSet<>(prayers).size() == prayers.size()) {
                 storageRow(string(id.getTrueExpression()));
                 if (id.getFalseExpression().toString().equals("\"call.\" + PhoneStore.PRAYERS[i] + \".offset\""))
-                    for (String prayer : prayers) storageRow("call." + prayer + ".offset");
+                    for (String prayer : prayers)
+                        if (!prayer.equals("sunrise")) storageRow("call." + prayer + ".offset");
             }
         }
         if (settings.has("prayerEditor")) for (var loop : method("PhoneUi.prayerEditor").loops) {

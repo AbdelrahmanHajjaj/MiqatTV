@@ -73,6 +73,7 @@ class CiChecks(unittest.TestCase):
             (["companion/android/src/main/java/tv/miqat/companion/PhoneHome.java"], {"companion"}),
             (["companion/android-shared/check.mjs"], set(JOBS) - {"core"}),
             (["shared/core/rules.kt"], set(JOBS)),
+            (["shared/data/ui-gap-approvals.json"], set(JOBS)),
             (["shared/media/adhan/test.mp3"], set(JOBS)),
             (["tools/catalogs.mjs"], set(JOBS)),
             ([".github/workflows/validate.yml"], set(JOBS)),

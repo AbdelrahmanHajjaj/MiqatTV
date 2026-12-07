@@ -253,7 +253,7 @@ struct PhoneAppearanceEditor: View {
                     case .appearanceApply:
                         PhoneUi.bindAppearanceApply().button(preferences) {
                             importTask?.cancel()
-                            preferences = preview
+                            self.preferences = preview
                             if preferences == preview {
                                 draft = nil
                                 paletteDraft = nil
@@ -270,13 +270,14 @@ struct PhoneAppearanceEditor: View {
                                        value: preferences.displayDigits("\(preferences.lighting)%"))
                     }
                     let cycle = PhoneUi.bindAppearanceCycle()
-                    let labels = PhoneData.list("appearanceCycleChoices", arabic: preferences.arabic)
                     VStack(alignment: .leading) {
                         Text(cycle.title(preferences)).accessibilityHidden(true)
                         cycle.picker(preferences, selection: $preferences.appearanceCycle) {
-                            ForEach(cycle.choices.indices, id: \.self) { index in
-                                if let minutes = Int(cycle.choices[index]) {
-                                    Text(preferences.displayDigits(labels[index])).tag(minutes)
+                            ForEach(cycle.choices, id: \.self) { value in
+                                if let minutes = Int(value) {
+                                    let label = PhoneData.choiceLabel("appearanceCycleChoices", value: value,
+                                                                      arabic: preferences.arabic)
+                                    Text(preferences.displayDigits(label)).tag(minutes)
                                 }
                             }
                         }

@@ -76,6 +76,8 @@ dependencies {
 tasks.withType(JavaCompile).configureEach { dependsOn(unpackAdhan) }
 def generateCompanion = tasks.register('generateCompanion', Exec) {
     inputs.files(file('../generate.mjs'), file('../icons.mjs'), file('../contract.json'), file('../strings.json'), file('../protocol/lan.json'), file('../../tools/ui-contract.mjs'), file('../../tools/ui-enforcement-android.mjs'))
+    inputs.file file('../../tools/strings.mjs')
+    inputs.file(file('../../tools/android-phone-choice-migrations.mjs'))
     inputs.dir file('../../shared/data')
     inputs.dir file('../../shared/design')
     inputs.file file('../../shared/design/mihrab/tokens.json')
@@ -94,6 +96,7 @@ def checkCompanionMedia = tasks.register('checkCompanionMedia', Exec) {
 }
 def checkSharedUiRows = tasks.register('checkSharedUiRows', Exec) {
     inputs.files file('../../tools/AndroidUiRenderers.java'), file('../../companion/generate.mjs'), file('../../tools/ui-contract.mjs')
+    inputs.file(file('../../tools/android-phone-choice-migrations.mjs'))
     inputs.dir file('../../shared/data')
     inputs.files fileTree('src/main/java/tv/miqat/companion') { include '*.java' }
     commandLine 'node', file('../../companion/generate.mjs'), '--check-android-rows', 'phone'

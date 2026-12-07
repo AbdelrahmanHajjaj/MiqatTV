@@ -4,6 +4,7 @@ import android.content.Context;
 
 import org.json.*;
 
+import tv.miqat.companion.core.AndroidPhoneChoiceMigration;
 import tv.miqat.companion.core.SettingSpec;
 
 import java.io.*;
@@ -18,6 +19,7 @@ final class PhoneData {
     final int version;
     final LinkedHashMap<String, JSONObject> controls = new LinkedHashMap<>();
     final LinkedHashMap<String, String> defaults = new LinkedHashMap<>();
+    final List<AndroidPhoneChoiceMigration> choiceMigrations;
     final List<String> themeKeys, themeSurfaces;
     final float themeGlassOpacity;
     private final Catalog catalog;
@@ -26,13 +28,12 @@ final class PhoneData {
         PhoneData value = cached;
         if (value != null) return value;
         synchronized (PhoneData.class) {
-            if (cached == null) cached = new PhoneData(context);
+            if (cached == null) cached = new PhoneData(new Catalog(context), readAsset(context));
             return cached;
         }
     }
 
-    private PhoneData(Context context) throws Exception {
-        catalog = new Catalog(context);
+    private static JSONObject readAsset(Context context) throws IOException, JSONException {
         try (InputStream in = context.getAssets().open("phone.json")) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] b = new byte[8192];
@@ -41,8 +42,13 @@ final class PhoneData {
                 if (out.size() + n > 1048576) throw new IOException("Phone metadata too large");
                 out.write(b, 0, n);
             }
-            source = new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+            return new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
         }
+    }
+
+    PhoneData(Catalog catalog, JSONObject source) throws Exception {
+        this.catalog = catalog;
+        this.source = source;
         cities = source.getJSONArray("cities");
         voices = source.getJSONArray("voices");
         stations = source.getJSONArray("stations");
@@ -51,6 +57,14 @@ final class PhoneData {
         themeGlassOpacity = (float) source.getDouble("themeGlassOpacity");
         JSONObject contract = source.getJSONObject("contract");
         version = contract.getInt("version");
+        JSONArray migrations = source.getJSONArray("choiceMigrations");
+        List<AndroidPhoneChoiceMigration> rules = new ArrayList<>();
+        for (int i = 0; i < migrations.length(); i++) {
+            JSONObject rule = migrations.getJSONObject(i);
+            rules.add(new AndroidPhoneChoiceMigration(rule.getInt("version"), rule.getString("id"),
+                    rule.getString("from"), rule.getString("to")));
+        }
+        choiceMigrations = List.copyOf(rules);
         JSONArray general = contract.getJSONArray("controls");
         for (int i = 0; i < general.length(); i++) add(general.getJSONObject(i));
         JSONArray perPrayer = contract.getJSONArray("perPrayer");

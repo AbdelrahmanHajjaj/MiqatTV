@@ -119,6 +119,15 @@ console.log('PASS: canonical catalog validation and complete Java city/region/ra
 
 const strings = JSON.parse(readFileSync(new URL('../shared/data/strings.json', import.meta.url)));
 validateStrings(strings);
+const reminderChoices = strings.remindChoices.choices;
+const reminderMarker = '    String[] remindChoices() { {{STRINGS:remindChoices}} }';
+assert.match(renderText({remindChoices: {choices: reminderChoices}}, reminderMarker),
+  /new String\[\] \{"5 min", "10 min", "15 min", "20 min", "30 min", "Off"\}/);
+for (const invalid of [
+  {choices: reminderChoices, en: reminderChoices.map(choice => choice.en).reverse()},
+  {choices: [reminderChoices[0], reminderChoices[0]]},
+  {choices: [{value: '5', en: '5 min'}]},
+]) assert.throws(() => validateStrings({remindChoices: invalid}), /Invalid text entry: remindChoices/);
 for (const invalid of [null, [], {}, {bad: null}, {bad: {ar: '', en: 'English'}},
   {bad: {ar: 'Arabic', en: 2}}, {bad: {ar: 'Arabic', en: 'English', d: 1}},
   {bad: {ar: 'Arabic', en: 'English', unknown: true}}, {bad: {ar: ['Arabic'], en: []}},

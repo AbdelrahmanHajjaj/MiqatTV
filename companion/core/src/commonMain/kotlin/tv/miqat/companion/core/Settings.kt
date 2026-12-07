@@ -33,7 +33,8 @@ class SettingSpec(
     fun adjust(value: String, direction: Int): String {
         require(kind == "number" && direction in -1..1)
         validate(value)
-        return (value.toInt() + direction * step).coerceIn(minimum, maximum).toString()
+        val next = value.toLong() + direction * step.toLong()
+        return next.coerceIn(minimum.toLong(), maximum.toLong()).toString()
     }
 }
 

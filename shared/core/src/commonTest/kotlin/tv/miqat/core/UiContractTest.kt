@@ -26,6 +26,10 @@ class UiContractTest {
     }
     @Test fun mihrabOpacityKeepsUserBoundsAndRecommendedDefault() {
         assertEquals(85, UiContract.MIHRAB_OPACITY_DEFAULT)
+        assertContentEquals(
+            UiCatalog.controls.single { it.id == "appearance.mihrab-opacity" }.bounds,
+            intArrayOf(UiContract.MIHRAB_OPACITY_MIN, UiContract.MIHRAB_OPACITY_MAX, UiContract.MIHRAB_OPACITY_STEP),
+        )
         assertEquals(50, UiContract.minimum("appearance.mihrab-opacity"))
         assertEquals(100, UiContract.maximum("appearance.mihrab-opacity"))
         for (value in 50..100 step 5) assertEquals(value, UiContract.mihrabOpacity(value.toDouble()))
@@ -48,6 +52,10 @@ class UiContractTest {
     }
 
     @Test fun fivePrayerControlsExcludeSunriseAndKeepTheirIndexes() {
+        val prayerIds = UiContract.prayerIds()
+        assertContentEquals(arrayOf("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"), prayerIds)
+        prayerIds[1] = "changed"
+        assertEquals("sunrise", UiContract.prayerIds()[1])
         for (prayer in listOf(0, 2, 3, 4, 5)) {
             val control = UiContract.bind(UiContract.prayerAdhanId(prayer.toDouble()), "toggle")
             assertEquals("prayerNames:$prayer", control.labelKey)
@@ -57,6 +65,14 @@ class UiContractTest {
         for (index in listOf(1.0, -1.0, 6.0, 0.5, Double.NaN)) {
             assertFailsWith<IllegalArgumentException> { UiContract.prayerAdhanId(index) }
         }
+    }
+
+    @Test fun prayerAlertModesKeepTheirStableIndexes() {
+        listOf("off", "notification", "adhan", "vibration", "silent").forEachIndexed { index, id ->
+            assertEquals(index, UiContract.prayerMode(id))
+        }
+        assertEquals(-1, UiContract.prayerMode("inherit"))
+        assertEquals(-1, UiContract.prayerMode("unknown"))
     }
 
     @Test fun choiceValuesAreSemanticAndCoverageAccountsForExplicitGaps() {
@@ -91,12 +107,13 @@ class UiContractTest {
     }
 
     @Test fun allNumericEditorsShareStepsBoundsAndDraftAdjustment() {
-        for (control in UiContract.controls().filter { it.kind == "number" }) {
+        for (control in UiCatalog.controls.filter { it.kind == "number" }) {
             val id = control.id
             val low = UiContract.minimum(id)
             val high = UiContract.maximum(id)
             val step = when (id) { "display.size" -> 10; "reminders.volume", "prayer.facing", "appearance.mihrab-opacity" -> 5; else -> 1 }
             assertEquals(step, UiContract.numberStep(id))
+            assertContentEquals(control.bounds, intArrayOf(low, high, UiContract.numberStep(id)), id)
             assertEquals(if (id == "prayer.facing") "bearing" else "inline", UiContract.numberEditor(id))
             assertEquals(low, UiContract.adjustNumber(id, low.toDouble(), -1.0))
             assertEquals(high, UiContract.adjustNumber(id, high.toDouble(), 1.0))

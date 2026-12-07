@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { renderText, validateSacredText } from './strings.mjs';
 import { appChangelog, renderChangelog } from './changelog.mjs';
 import { validateIcons, validatePrayerIcons, validateAppearance } from './design.mjs';
-import { resolvePhoneUi, validateUiContract, validateUiGaps, validateUiChoiceGaps, renderUiCatalog, renderUiGaps } from './ui-contract.mjs';
+import { phoneGapReport, resolvePhoneUi, validateUiContract, validateUiGaps, validateUiChoiceGaps, renderUiCatalog, renderUiGaps } from './ui-contract.mjs';
+import { checkGapApprovals, readGapCatalog } from './ui-gap-approvals.mjs';
 import { renderIOSSharedUi } from './ui-enforcement-ios.mjs';
 import { renderWebosUiValidator } from './ui-enforcement-webos.mjs';
 
@@ -152,22 +153,22 @@ function generate() {
   const changelog = JSON.parse(read('shared/data/changelog.json'));
   const credits = validateCredits(JSON.parse(read('shared/data/credits.json')));
   const strings = JSON.parse(read('shared/data/strings.json'));
-  const ui = JSON.parse(read('shared/data/ui-contract.json'));
+  const gapCatalog = readGapCatalog(path => JSON.parse(read(path)));
+  const {controls: ui, phone, androidTv, webos} = gapCatalog;
   validateUiContract(ui, strings);
-  const webosGaps = JSON.parse(read('platforms/webos/ui-gaps.json'));
-  const webosChoiceGaps = JSON.parse(read('platforms/webos/ui-choice-gaps.json'));
+  const [webosGaps, webosChoiceGaps] = webos;
   const profiles = [
-    ['Android TV', JSON.parse(read('platforms/android-tv/src/androidTest/assets/ui-gaps.json')), JSON.parse(read('platforms/android-tv/src/androidTest/assets/ui-choice-gaps.json'))],
-    ['LG webOS', webosGaps, webosChoiceGaps],
+    ['Android TV', ...androidTv],
+    ['LG webOS', ...webos],
   ];
   for (const [, gaps, choices] of profiles) {
     validateUiGaps(gaps, ui);
     validateUiChoiceGaps(choices, ui, gaps);
   }
-  const phone = JSON.parse(read('shared/data/phone-ui-contract.json'));
   resolvePhoneUi(ui, phone);
-  profiles.push(['Phone', phone.shared.filter(binding => binding.state), phone.choiceGaps]);
-  profiles.push(['Android phone', phone.androidGaps], ['iPhone', phone.iosGaps]);
+  resolvePhoneUi(ui, phone, 'ios');
+  profiles.push(...phoneGapReport(phone));
+  if (args[0] === '--check') checkGapApprovals(root, gapCatalog);
   validateCatalog(cities, regions);
   validateStations(stations);
   validateVoices(voices);
