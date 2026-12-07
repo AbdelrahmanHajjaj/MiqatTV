@@ -8,9 +8,14 @@ import android.widget.TextView;
 import org.json.JSONObject;
 import tv.miqat.companion.core.PhoneTestPreview;
 import java.util.*;
+import java.util.function.BooleanSupplier;
 
 /** Actual thirty-second AlarmManager checks on an owned muted emulator; no TV or real schedule edits. */
 final class PhoneTestCheck {
+    private static final long FULL_PREVIEW_OBSERVATION_MS = 12_500;
+    private static final long QUEUED_PREVIEW_OBSERVATION_MS = 1_000;
+    private static final long OBSERVATION_TIMEOUT_MARGIN_MS = 2_000;
+
     private static android.service.notification.StatusBarNotification notice(Context c) {
         return Arrays.stream(c.getSystemService(NotificationManager.class).getActiveNotifications())
                 .filter(n->n.getId()==PhoneAlertTest.NOTICE).findFirst().orElse(null);
@@ -164,8 +169,8 @@ final class PhoneTestCheck {
                 LiveUiCheck.untilUi(test, () -> activity.body.findViewWithTag("tests.adhan-full") != null);
                 PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("tests.adhan-full").performClick());
                 PhoneRuntimeCheck.await(test, PhonePlayback::outputStarted, 5000, "Local full sample did not start");
-                SystemClock.sleep(12500);
-                CompanionCheck.check(PhoneAlertTest.previewing(), "Full sample inherited the twelve-second cap");
+                assertRemains(test, FULL_PREVIEW_OBSERVATION_MS, PhoneAlertTest::previewing,
+                        "Full sample inherited the twelve-second cap");
                 PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("phone.test.cancel").performClick());
                 PhoneRuntimeCheck.await(test, () -> !PhoneAlertTest.previewing(), 5000, "Cancel kept the full sample playing");
                 for (String id : new String[] {"tests.spoken", "tests.announcement"}) {
@@ -188,13 +193,23 @@ final class PhoneTestCheck {
             leave.run();
         });
         test.waitForIdleSync();
-        SystemClock.sleep(1000);
-        CompanionCheck.check(!PhonePlayback.playing(), "A queued preview played after leaving Test Alerts");
+        assertRemains(test, QUEUED_PREVIEW_OBSERVATION_MS, () -> !PhonePlayback.playing(),
+                "A queued preview played after leaving Test Alerts");
         PhoneUiCheck.on(test, () -> {
             activity.tab("phone-settings");
             activity.phoneUi.open("audio");
             activity.body.findViewWithTag("tests.open").performClick();
         });
+    }
+
+    private static void assertRemains(Instrumentation test, long duration, BooleanSupplier condition, String failure) {
+        long start = SystemClock.uptimeMillis();
+        boolean[] violated = {false};
+        PhoneRuntimeCheck.await(test, () -> {
+            violated[0] = !condition.getAsBoolean();
+            return violated[0] || SystemClock.uptimeMillis() - start >= duration;
+        }, duration + OBSERVATION_TIMEOUT_MARGIN_MS, "Timed out observing preview state");
+        CompanionCheck.check(!violated[0], failure);
     }
 
     private static void selectedBackgroundDelivery(Instrumentation test, MainActivity activity, JSONObject background)
