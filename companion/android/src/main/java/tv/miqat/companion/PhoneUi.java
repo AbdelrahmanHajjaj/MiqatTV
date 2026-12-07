@@ -142,7 +142,7 @@ final class PhoneUi {
         return PhoneTime.at(a, settings, stamp, a.ar);
     }
 
-    String location() throws Exception {
+    String location() throws JSONException {
         return settings.locationLabel(locale(), a.ar);
     }
 
@@ -562,7 +562,7 @@ final class PhoneUi {
         return a.t("phone_" + (a.section.isEmpty() ? "settings" : a.section));
     }
 
-    String value(String id, String value) throws Exception {
+    String value(String id, String value) throws JSONException {
         if (id.equals("prayer.method") && value.equals(tv.miqat.core.PrayerRules.CITY_DEFAULT_METHOD)) return a.t("cityDefaultMethod");
         if (id.equals("prayer.week-start"))
             return new java.text.DateFormatSymbols(locale()).getWeekdays()[Integer.parseInt(value)];

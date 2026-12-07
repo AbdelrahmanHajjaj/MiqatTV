@@ -92,7 +92,8 @@ final class PhoneStore {
             try {
                 return parse(data, stored);
             } catch (org.json.JSONException | NumberFormatException invalid) {
-                throw new IOException("Phone settings invalid: " + invalid.getClass().getSimpleName());
+                throw new IOException("Phone settings invalid: " + invalid.getClass().getSimpleName(),
+                        PhoneFailure.redact(invalid));
             }
         }
     }
@@ -140,7 +141,7 @@ final class PhoneStore {
             try {
                 PhoneTheme.colors(data, PhoneTheme.decode(custom));
             } catch (IOException | JSONException | IllegalStateException | NumberFormatException invalid) {
-                android.util.Log.w("MiqatStyle", "Ignoring invalid saved phone palette: " + invalid.getClass().getSimpleName());
+                android.util.Log.w("MiqatStyle", "Ignoring invalid saved phone palette", PhoneFailure.redact(invalid));
                 values.put(PhoneTheme.STORAGE, "");
             }
         }
@@ -339,7 +340,7 @@ final class PhoneStore {
         return data.prayerName(prayer, ar);
     }
 
-    String locationLabel(Locale locale, boolean ar) throws Exception {
+    String locationLabel(Locale locale, boolean ar) throws JSONException {
         String id = value("prayer.location");
         if (id.equals("custom")) return data.text("phone_custom_location", ar);
         if (id.equals("detected")) return data.text("phone_current_location", ar);

@@ -269,7 +269,7 @@ final class PhoneAppearance {
             for (String key : preview.data.themeKeys) colors.put(key, source.getString(key));
             theme.put("colors", colors);
         } catch (IOException | JSONException invalid) {
-            android.util.Log.w("MiqatStyle", "Custom palette editor unavailable", invalid);
+            android.util.Log.w("MiqatStyle", "Custom palette editor unavailable", PhoneFailure.redact(invalid));
             a.notice("phone_theme_file_invalid");
             return;
         }
@@ -338,7 +338,7 @@ final class PhoneAppearance {
                         stagePalette(selection(a.phoneUi.settings), theme.toString());
                 });
             } catch (IOException | JSONException | IllegalStateException | NumberFormatException | SecurityException invalid) {
-                android.util.Log.w("MiqatStyle", "Custom palette import failed: " + invalid.getClass().getSimpleName());
+                android.util.Log.w("MiqatStyle", "Custom palette import failed", PhoneFailure.redact(invalid));
                 a.runOnUiThread(() -> {
                     if (!a.isDestroyed() && revision == importRevision) a.notice("phone_theme_file_invalid");
                 });

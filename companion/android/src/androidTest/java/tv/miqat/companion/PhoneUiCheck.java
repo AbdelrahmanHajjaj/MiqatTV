@@ -34,6 +34,7 @@ final class PhoneUiCheck {
         try {
             companion.edit().remove("show-demo").commit();
             PhoneAlarms.cancel(context);prefs.edit().clear().putBoolean("onboarding-seen",true).commit();
+            malformedSavedSettings(context, prefs);
             for(String lang:new String[]{"en","ar"}) {
                 context.getSharedPreferences("companion",0).edit().putString("language",lang).commit();
                 MainActivity a=LiveUiCheck.launch(test);current[0]=a;
@@ -227,6 +228,33 @@ final class PhoneUiCheck {
             else companion.edit().putBoolean("show-demo", originalDemo).commit();
         }
     }
+    private static void malformedSavedSettings(Context context, SharedPreferences prefs) throws Exception {
+        String marker = "synthetic-phone-settings-marker";
+        synchronized (PhoneStore.LOCK) {
+            String saved = prefs.getString("settings", null);
+            try {
+                check(prefs.edit().putString("settings", "{\"fixture\":\"" + marker + "\"").commit(),
+                        "Could not save malformed settings fixture");
+                PhoneStore.read(context);
+                throw new AssertionError("Malformed saved settings were accepted");
+            } catch (IOException failure) {
+                Throwable source = failure.getCause();
+                check(source != null && org.json.JSONException.class.getName().equals(source.getMessage()),
+                        "Saved settings failure lost the redacted JSON exception type");
+                check(Arrays.stream(source.getStackTrace()).anyMatch(frame ->
+                                frame.getClassName().equals(JSONObject.class.getName()) && frame.getMethodName().equals("<init>")),
+                        "Saved settings failure lost the JSON parser stack");
+                check(source.getCause() == null && source.getSuppressed().length == 0 && failure.getSuppressed().length == 0,
+                        "Saved settings failure retained unexpected nested errors");
+                StringWriter trace = new StringWriter();
+                failure.printStackTrace(new PrintWriter(trace));
+                check(!trace.toString().contains(marker), "Saved settings failure exposed the fixture in its diagnostic");
+            } finally {
+                check(prefs.edit().putString("settings", saved).commit(), "Could not restore saved settings fixture");
+            }
+        }
+    }
+
     private static void deviceHealth(MainActivity a, SharedPreferences prefs, String language) {
         Map<String, ?> saved = prefs.getAll();
         View entry = a.body.findViewWithTag("device.health");

@@ -127,7 +127,7 @@ final class PhoneData {
         return catalog.data.getJSONObject("themes").getJSONObject(theme).getJSONObject("colors");
     }
 
-    String voiceName(String id, boolean ar) throws Exception {
+    String voiceName(String id, boolean ar) throws JSONException {
         if (id.equals("custom")) return text("phone_custom", ar);
         for (int i = 0; i < voices.length(); i++) {
             JSONObject voice = voices.getJSONObject(i);
@@ -136,7 +136,7 @@ final class PhoneData {
         throw new IllegalArgumentException("Unknown adhan voice");
     }
 
-    JSONObject city(String id) throws Exception {
+    JSONObject city(String id) throws JSONException {
         for (int i = 0; i < cities.length(); i++)
             if (cities.getJSONObject(i).getString("id").equals(id)) return cities.getJSONObject(i);
         throw new IllegalArgumentException("Unknown city");
