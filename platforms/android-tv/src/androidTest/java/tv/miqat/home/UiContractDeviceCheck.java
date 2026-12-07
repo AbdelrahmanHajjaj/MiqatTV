@@ -1542,6 +1542,7 @@ final class UiContractDeviceCheck {
             UiControl control = row.contract;
             check(found.add(control.getId()), "Duplicate real binding: " + control.getId());
             check(control.getSection().equals(section), "Wrong control section: " + control.getId());
+            check(view.isAttachedToWindow() && view.isShown(), "Contract row must be visible: " + control.getId());
             check(view.isFocusable(), "Contract row must be focusable: " + control.getId());
             if (control.getKind().equals("choice")) {
                 Collections.addAll(offered.computeIfAbsent(control.getId(), id -> new LinkedHashSet<>()), row.keys());
