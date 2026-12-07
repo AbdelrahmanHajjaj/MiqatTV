@@ -411,11 +411,14 @@ final class PhoneUiCheck {
             on(test, () -> {
                 check(a.phoneUi.save(Map.of("prayer.location", "cairo", "prayer.latitude", "30.0444",
                         "prayer.longitude", "31.2357", "prayer.method", "city-default",
-                        "prayer.asr", "shafi", "prayer.high-latitude", "middle", "prayer.location-ready", "true"), false),
+                        "prayer.asr", "shafi", "prayer.high-latitude", "seventh", "prayer.location-ready", "true"), false),
                         "Could not prepare the fixed comparison location");
                 a.phoneUi.onlinePrayer.requestFactory = snapshot -> {
-                    check("5".equals(android.net.Uri.parse(snapshot.getUrl()).getQueryParameter("method")),
+                    android.net.Uri url = android.net.Uri.parse(snapshot.getUrl());
+                    check("5".equals(url.getQueryParameter("method")),
                             "City default must request Cairo's Egyptian method from AlAdhan");
+                    check("2".equals(url.getQueryParameter("latitudeAdjustmentMethod")),
+                            "Comparison must request the selected one-seventh latitude adjustment");
                     int attempt = attempts.incrementAndGet();
                     return new PhoneReferenceRequest(snapshot) {
                         @Override PhonePrayerReport load() throws IOException, org.json.JSONException {
@@ -480,7 +483,7 @@ final class PhoneUiCheck {
                 .put("date", new JSONObject().put("gregorian", new JSONObject().put("date", date)))
                 .put("meta", new JSONObject().put("latitude", 30.0444).put("longitude", 31.2357)
                         .put("method", new JSONObject().put("id", 5)).put("school", "STANDARD")
-                        .put("latitudeAdjustmentMethod", "MIDDLE_OF_THE_NIGHT").put("timezone", "Africa/Cairo"))
+                        .put("latitudeAdjustmentMethod", "ONE_SEVENTH").put("timezone", "Africa/Cairo"))
                 .put("timings", times)).toString();
     }
 

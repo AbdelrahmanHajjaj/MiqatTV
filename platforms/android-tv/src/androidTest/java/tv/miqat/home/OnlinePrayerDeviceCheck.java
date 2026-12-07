@@ -35,6 +35,7 @@ import java.util.concurrent.TimeUnit;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONObject;
 import tv.miqat.core.PrayerComparison;
+import tv.miqat.prayer.AndroidPrayerReference;
 
 /** Real Android JSON/time/views; fake HTTPS for negative cases, optional real TLS separately. */
 @SuppressWarnings("deprecation")
@@ -129,6 +130,7 @@ final class OnlinePrayerDeviceCheck {
             if (kind.equals("tls")) bad.failure = true;
             rejects(() -> fake(bad).load()); check(bad.disconnected, "Close after " + kind);
         }
+        responseValidation();
         Fake before = new Fake(fixture().toString()); OnlinePrayer cancelled = fake(before); cancelled.cancel();
         rejects(cancelled::load); check(!before.opened, "Cancellation before load sends no request");
         Fake blocked = new Fake(""); blocked.block = true; OnlinePrayer pending = fake(blocked);
@@ -141,6 +143,22 @@ final class OnlinePrayerDeviceCheck {
         long start = SystemClock.elapsedRealtime(); rejects(() -> fake(expired).load());
         long elapsed = SystemClock.elapsedRealtime() - start;
         check(expired.disconnected && elapsed >= 11500 && elapsed < 20000, "One-shot absolute deadline aborts blocked body");
+    }
+
+    private static void responseValidation() throws Exception {
+        String json = fixture().put("ignored", "malformed").toString();
+        Fake tvLength = new Fake(json), phoneLength = new Fake(json);
+        tvLength.contentLength = phoneLength.contentLength = 32769;
+        check(fake(tvLength).load().reference.length == 6, "TV uses the streamed byte limit");
+        AndroidPrayerReference phoneWithLength = new AndroidPrayerReference(AndroidPrayerReference.ResponsePolicy.PHONE);
+        rejects(() -> phoneWithLength.load(() -> phoneLength, request()::parse));
+
+        Fake tvUtf8 = new Fake(json), phoneUtf8 = new Fake(json);
+        int marker = json.lastIndexOf("\"malformed\"") + 1;
+        tvUtf8.bytes[marker] = phoneUtf8.bytes[marker] = (byte) 0xff;
+        check(fake(tvUtf8).load().reference.length == 6, "TV uses replacement UTF-8 decoding");
+        AndroidPrayerReference phoneWithInvalidUtf8 = new AndroidPrayerReference(AndroidPrayerReference.ResponsePolicy.PHONE);
+        rejects(() -> phoneWithInvalidUtf8.load(() -> phoneUtf8, request()::parse));
     }
 
     private static OnlinePrayer fake(Fake connection) {
@@ -384,12 +402,13 @@ final class OnlinePrayerDeviceCheck {
     }
 
     private static final class Fake extends HttpsURLConnection {
-        final byte[] bytes; int status = 200; String type = "application/json";
+        final byte[] bytes; int status = 200; String type = "application/json"; long contentLength = -1;
         boolean opened, failure, block; volatile boolean disconnected;
         final CountDownLatch reading = new CountDownLatch(1), closed = new CountDownLatch(1);
         Fake(String body) throws Exception { super(new URL("https://api.aladhan.com/")); bytes = body.getBytes("UTF-8"); }
         @Override public int getResponseCode() throws IOException { if (failure) throw new javax.net.ssl.SSLHandshakeException("Fixture certificate failure"); return status; }
         @Override public String getContentType() { return type; }
+        @Override public long getContentLengthLong() { return contentLength; }
         @Override public InputStream getInputStream() {
             if (!block) return new ByteArrayInputStream(bytes);
             return new InputStream() { @Override public int read() throws IOException {
