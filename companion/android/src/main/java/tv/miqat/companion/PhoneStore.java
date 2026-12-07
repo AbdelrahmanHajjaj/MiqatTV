@@ -27,7 +27,7 @@ final class PhoneStore {
     private final JSONObject customColors, activeColors;
     private final String customBackground;
 
-    private PhoneStore(PhoneData data, Map<String, String> values, String previousCity) throws Exception {
+    private PhoneStore(PhoneData data, Map<String, String> values, String previousCity) throws IOException, JSONException {
         data.validate(values);
         this.data = data;
         this.values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
@@ -83,7 +83,7 @@ final class PhoneStore {
                 : preferences(c).getString("language-mode", "system");
     }
 
-    static PhoneStore read(Context context) throws Exception {
+    static PhoneStore read(Context context) throws IOException, JSONException {
         synchronized (LOCK) {
             PhoneData data = PhoneData.get(context);
             String stored = preferences(context).getString("settings", null);
@@ -97,7 +97,7 @@ final class PhoneStore {
         }
     }
 
-    private static PhoneStore parse(PhoneData data, String stored) throws Exception {
+    private static PhoneStore parse(PhoneData data, String stored) throws IOException, JSONException {
         JSONObject record = new JSONObject(stored);
         Object schema = record.get("version");
         if (!(schema instanceof Integer))

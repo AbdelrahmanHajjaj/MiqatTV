@@ -78,7 +78,7 @@ final class PhoneAlarms {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    static void channels(Context c) throws Exception {
+    static void channels(Context c) {
         NotificationManager manager = c.getSystemService(NotificationManager.class);
         for (String id : new String[] {ALERTS, REMINDERS, ALERTS_VIBRATION, REMINDERS_VIBRATION, FASTING}) {
             boolean vibrate = id.equals(ALERTS_VIBRATION) || id.equals(REMINDERS_VIBRATION);

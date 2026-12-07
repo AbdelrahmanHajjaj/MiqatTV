@@ -22,7 +22,7 @@ final class PhoneData {
     final float themeGlassOpacity;
     private final Catalog catalog;
 
-    static PhoneData get(Context context) throws Exception {
+    static PhoneData get(Context context) throws IOException, JSONException {
         PhoneData value = cached;
         if (value != null) return value;
         synchronized (PhoneData.class) {
@@ -31,7 +31,7 @@ final class PhoneData {
         }
     }
 
-    private PhoneData(Context context) throws Exception {
+    private PhoneData(Context context) throws IOException, JSONException {
         catalog = new Catalog(context);
         try (InputStream in = context.getAssets().open("phone.json")) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -97,7 +97,7 @@ final class PhoneData {
         throw new IllegalArgumentException("Missing phone action " + id);
     }
 
-    private void add(JSONObject c) throws Exception {
+    private void add(JSONObject c) throws IOException, JSONException {
         String id = c.getString("id");
         if (controls.put(id, c) != null) throw new IOException("Duplicate phone control");
         if (c.getString("kind").equals("number") && c.optInt("step", 1) < 1)
@@ -136,7 +136,7 @@ final class PhoneData {
         throw new IllegalArgumentException("Unknown adhan voice");
     }
 
-    JSONObject city(String id) throws Exception {
+    JSONObject city(String id) throws JSONException {
         for (int i = 0; i < cities.length(); i++)
             if (cities.getJSONObject(i).getString("id").equals(id)) return cities.getJSONObject(i);
         throw new IllegalArgumentException("Unknown city");
@@ -158,7 +158,7 @@ final class PhoneData {
         return best;
     }
 
-    List<String> options(JSONObject c) throws Exception {
+    List<String> options(JSONObject c) throws JSONException {
         Object definition = c.opt("choices");
         List<String> values = new ArrayList<>();
         if (definition instanceof JSONArray) {
@@ -204,7 +204,7 @@ final class PhoneData {
         return values;
     }
 
-    SettingSpec spec(JSONObject c) throws Exception {
+    SettingSpec spec(JSONObject c) throws JSONException {
         String semanticId = c.getString("kind").equals("number") ? c.optString("semanticId") : "";
         tv.miqat.core.UiContract ui = tv.miqat.core.UiContract.INSTANCE;
         return new SettingSpec(
@@ -226,7 +226,7 @@ final class PhoneData {
         return ids;
     }
 
-    void validate(Map<String, String> values) throws Exception {
+    void validate(Map<String, String> values) throws JSONException {
         if (!values.keySet().equals(defaults.keySet()))
             throw new IllegalArgumentException("Invalid phone setting IDs");
         for (JSONObject c : controls.values()) {
