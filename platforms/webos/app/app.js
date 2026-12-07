@@ -48,6 +48,7 @@
   var onlineId = null, onlineSerial = 0, onlineData = null, onlineError = false;
   var appearanceKeys = A.appearanceKeys;
   var sections = ['prayer', 'reminders', 'radio', 'display', 'appearance', 'network', 'device', 'tests'];
+  var SYSTEM_FORMAT_TIMEOUT_MS = 6000, APP_HOLD_MS = 600;
   var aboutScroll = 0, aboutText = 'changelog', aboutUpdate = null;
   var firstSettingsRow = '[class~=settings-rows] button:not(:disabled):not([tabindex="-1"])';
   function sectionName(id) { return {
@@ -228,7 +229,7 @@
     systemFormatBridge = bridge;
     systemFormatTimer = setTimeout(function () {
       if (systemFormatBridge === bridge && !document.hidden && !document.webkitHidden) { apply({}); }
-    }, 6000);
+    }, SYSTEM_FORMAT_TIMEOUT_MS);
     bridge.onservicecallback = function (raw) {
       if (systemFormatBridge !== bridge || document.hidden || document.webkitHidden) { return; }
       clearTimeout(systemFormatTimer);
@@ -253,8 +254,7 @@
       prefs.clock === 'system' && previous.clock !== systemFormats.clock ||
       view === 'settings' && section === 'display' && previous.fallback !== systemFormats.fallback;
     if (!redraw || view === 'input') { report(); return false; }
-    var active = document.activeElement, action = active && active.getAttribute('data-action');
-    render(action && '[data-action=' + JSON.stringify(action) + '][data-value=' + JSON.stringify(active.getAttribute('data-value')) + ']');
+    render(focusRestoreSelector());
     return true;
   }
   function report(name) {
@@ -296,8 +296,7 @@
       clearTimeout(companionTimer); companionSession = reply.session;
       var oldNonce = companion.pending && companion.pending.nonce, previous = JSON.stringify(companion); companion = reply.companion;
       if (companion.starting || companion.open) { pairingMessage = ''; }
-      var focused = document.activeElement, action = focused && focused.getAttribute('data-action');
-      var focus = action && '[data-action=' + JSON.stringify(action) + '][data-value=' + JSON.stringify(focused.getAttribute('data-value')) + ']';
+      var focus = focusRestoreSelector();
       var refresh = false, conflict = reply.currentUnavailable;
       if (conflict) { notify(s('pairingFailed')); }
       if (reply.current) {
@@ -520,7 +519,7 @@
     if (theme === 'custom') {
       var light = ambientLighting(prefs, theme, mode, colors);
       if (light && light.opacity) {
-        image = gradient(tintColor(parseInt(light.color.slice(1), 16), light.opacity)) + (image ? ',' + image : '');
+        image = gradient(tintColor(rgbColor(light.color), light.opacity)) + (image ? ',' + image : '');
       }
       return image && !home ? gradient(customShade(colors)) + ',' + image : image;
     }
@@ -581,9 +580,7 @@
     if (!app) { light.style.backgroundColor = 'transparent'; return; }
     var theme = homeAppearance().theme, tint = app.tint || colorsFor(theme, prefs.customPalette)['gold-400'];
     var strength = appearanceLighting.focusStrength(prefs.lighting, D.presetLighting[theme], D.presetLighting.mihrab);
-    var rgb = parseInt(tint.slice(1), 16);
-    light.style.backgroundColor = 'rgba(' + (rgb >>> 16) + ',' + (rgb >>> 8 & 255) + ',' + (rgb & 255) + ',' +
-      appFocusLighting.alpha(strength) / 255 + ')';
+    light.style.backgroundColor = tintColor(rgbColor(tint), appFocusLighting.alpha(strength) / 255);
   }
   function rotatingHome() {
     return view === 'home' && loaded && !busy && !document.hidden && !document.webkitHidden &&
@@ -616,8 +613,7 @@
         home.at = appearanceRotation.next(now, minutes);
         home.theme = rotationChoice(D.themes, home.theme);
         home.background = rotationChoice(D.backgrounds.filter(function (id) { return id !== 'theme'; }), home.background);
-        var active = document.activeElement, action = active && active.getAttribute('data-action');
-        render(action && '[data-action=' + JSON.stringify(action) + '][data-value=' + JSON.stringify(active.getAttribute('data-value')) + ']');
+        render(focusRestoreSelector());
         return;
       }
     }
@@ -902,8 +898,8 @@
       (settingsConflict ? settingsConflictMarkup() : '<p class="footnote">' + escape(s('roomTip')) + '</p><p class="room-keys" dir="ltr">' + escape(s('roomKeys')) + '</p>' +
         button('room-confirm', t('حفظ', 'Save'))) + '</div></div></section>';
   }
-  function adjustRoomBearing(key) {
-    roomDraft.facing = qiblaRules.adjustFacing(roomDraft.facing, key === 38 || key === 39 ? 1 : -1, key === 38 || key === 40);
+  function adjustRoomBearing(direction, snapToOctant) {
+    roomDraft.facing = qiblaRules.adjustFacing(roomDraft.facing, direction, snapToOctant);
     var relative = roomAngle(A.qibla(prefs), roomDraft.facing);
     screen.querySelector('.room-value').textContent = bearingLabel(roomDraft.facing);
     if (relative !== null) {
@@ -1068,6 +1064,10 @@
     el.focus();
     screen.scrollLeft = screen.scrollTop = 0;
     overlay.scrollLeft = overlay.scrollTop = 0;
+  }
+  function focusRestoreSelector() {
+    var element = document.activeElement, action = element && element.getAttribute('data-action');
+    return action && '[data-action=' + JSON.stringify(action) + '][data-value=' + JSON.stringify(element.getAttribute('data-value')) + ']';
   }
   function mihrabWidth(p) {
     var factor = window['tv.miqat:core'].tv.miqat.core.UiScale.percent(p.uiScale) / 100;
@@ -2028,31 +2028,30 @@
       parent = parent.parentNode;
     }
   }, true);
-  function move(key) {
+  function move(horizontal, vertical, logicalHorizontal) {
     var current = document.activeElement;
-    if (view === 'about-text' && (key === 38 || key === 40)) {
+    if (view === 'about-text' && vertical) {
       var text = screen.querySelector('.about-text');
-      text.scrollTop += (key === 40 ? 1 : -1) * Math.round(text.clientHeight * 0.6);
+      text.scrollTop += vertical * Math.round(text.clientHeight * 0.6);
       return;
     }
-    if (view === 'pairing' && (key === 38 || key === 40)) {
+    if (view === 'pairing' && vertical) {
       var column = Array.prototype.filter.call(screen.querySelectorAll('[data-action=pairing-back], .pairing-controls button'), function (button) {
         return !button.disabled && button.getAttribute('tabindex') !== '-1';
       });
-      var index = column.indexOf(current), next = index < 0 ? 0 : Math.max(0, Math.min(column.length - 1, index + (key === 40 ? 1 : -1)));
+      var index = column.indexOf(current), next = index < 0 ? 0 : Math.max(0, Math.min(column.length - 1, index + vertical));
       if (column[next]) { focusControl(column[next]); }
       return;
     }
     if (view === 'home' || view === 'apps') {
-      var dx = key === 37 ? -1 : key === 39 ? 1 : 0, dy = key === 38 ? -1 : key === 40 ? 1 : 0;
-      if (language() === 'ar') { dx = -dx; }
       if (view === 'apps') {
         var from = current && current.getAttribute('data-app-focus');
-        var appTarget = allAppsNavigation.move(from === null ? allAppsNavigation.NONE : Number(from), appNodes.length, 0, dx, dy);
+        var appTarget = allAppsNavigation.move(from === null ? allAppsNavigation.NONE : Number(from), appNodes.length, 0, logicalHorizontal, vertical);
         if (appNodes[appTarget]) { focusControl(appNodes[appTarget]); }
         return;
       }
-      var target = homeNavigation.move(homeNodes.indexOf(current), homeAppCount, 0, favouriteLayout(prefs).columns, lastHomeApp, dx, dy, !!homeNodes[homeNavigation.WATCH_INPUT]);
+      var target = homeNavigation.move(homeNodes.indexOf(current), homeAppCount, 0, favouriteLayout(prefs).columns,
+        lastHomeApp, logicalHorizontal, vertical, !!homeNodes[homeNavigation.WATCH_INPUT]);
       if (homeNodes[target] && !homeNodes[target].disabled) { focusControl(homeNodes[target]); }
       return;
     }
@@ -2063,8 +2062,8 @@
     for (var i = 0; i < items.length; i++) {
       if (items[i] === current || items[i].disabled || items[i].getAttribute('tabindex') === '-1') { continue; }
       var rect = items[i].getBoundingClientRect(), dx = (rect.left + rect.right) / 2 - x, dy = (rect.top + rect.bottom) / 2 - y;
-      var primary = key === 37 ? -dx : key === 39 ? dx : key === 38 ? -dy : dy;
-      var secondary = key === 37 || key === 39 ? Math.abs(dy) : Math.abs(dx);
+      var primary = horizontal ? horizontal * dx : vertical * dy;
+      var secondary = Math.abs(horizontal ? dy : dx);
       if (primary > 1 && secondary < primary * 2 && primary + secondary * 3 < score) { score = primary + secondary * 3; best = items[i]; }
     }
     if (best) { focusControl(best); }
@@ -2074,22 +2073,25 @@
     if ([13, 27, 37, 38, 39, 40, 461, 413].indexOf(key) < 0) { return; }
     event.preventDefault();
     if (busy && !overlay.firstChild) { return; }
+    var horizontal = key === 37 ? -1 : key === 39 ? 1 : 0;
+    var vertical = key === 38 ? -1 : key === 40 ? 1 : 0;
+    var logicalHorizontal = language() === 'ar' ? -horizontal : horizontal;
     if (key !== 13 && pressedApp) { cancelAppHold(); }
     armDock();
     if (key === 413) { if (media) { radioBeforeCall = false; stopAudio('stopped', true); } return; }
     if (overlay.firstChild) {
       if (key === 461 || key === 27) { activate('dismiss-alert'); }
       else if (key === 13) { var focusedOverlay = document.activeElement; if (focusedOverlay && overlay.contains(focusedOverlay) && focusedOverlay.tagName === 'BUTTON') { focusedOverlay.click(); } }
-      else if (key === 38 || key === 40) {
+      else if (vertical) {
         var overlayButtons = Array.prototype.filter.call(overlay.querySelectorAll('button'), function (button) { return button.offsetWidth > 0; });
-        var index = overlayButtons.indexOf(document.activeElement) + (key === 38 ? -1 : 1);
+        var index = overlayButtons.indexOf(document.activeElement) + vertical;
         if (overlayButtons.length) { focusControl(overlayButtons[Math.max(0, Math.min(index, overlayButtons.length - 1))]); }
       }
       return;
     }
     if (view === 'room-bearing') {
       if (key === 27 || key === 461) { activate('room-cancel'); return; }
-      if (!settingsConflict && key >= 37 && key <= 40) { adjustRoomBearing(key); return; }
+      if (!settingsConflict && (horizontal || vertical)) { adjustRoomBearing(vertical ? -vertical : horizontal, !!vertical); return; }
     }
     var inlineKey = document.activeElement && document.activeElement.getAttribute('data-action');
     if (key === 13 && pressedApp) { return; }
@@ -2100,14 +2102,14 @@
         if (view === 'apps' && document.activeElement === pressedApp) {
           activate('favourites-menu', pressedApp.getAttribute('data-value'));
         }
-      }, 600);
+      }, APP_HOLD_MS);
       return;
     }
-    if (view === 'favourites' && (key === 37 || key === 39)) { return; }
-    if (view === 'settings' && inlineKey === 'section' && (key === 38 || key === 40)) {
+    if (view === 'favourites' && horizontal) { return; }
+    if (view === 'settings' && inlineKey === 'section' && vertical) {
       if (!event.repeat && sidebarKey !== key) {
         sidebarKey = key;
-        var nextSection = sections.indexOf(section) + (key === 40 ? 1 : -1);
+        var nextSection = sections.indexOf(section) + vertical;
         if (nextSection < 0) { focusControl(screen.querySelector('[data-action=settings-back]')); }
         else if (nextSection < sections.length) {
           focusControl(screen.querySelector('[data-action=section][data-value=' + sections[nextSection] + ']'));
@@ -2115,11 +2117,11 @@
       }
       return;
     }
-    if (view === 'settings' && inlineKey && (inlineControl(inlineKey) || paletteStep(inlineKey)) && (key === 37 || key === 39)) {
-      changeInlineNumber(inlineKey, (key === 37) !== (language() === 'ar') ? -1 : 1); return;
+    if (view === 'settings' && horizontal && inlineKey && (inlineControl(inlineKey) || paletteStep(inlineKey))) {
+      changeInlineNumber(inlineKey, logicalHorizontal); return;
     }
-    if (view === 'settings' && document.activeElement && document.activeElement.getAttribute('data-action') === 'carousel' && (key === 37 || key === 39)) {
-      changeAppearance(document.activeElement.getAttribute('data-value'), (key === 37) !== (language() === 'ar') ? -1 : 1); return;
+    if (view === 'settings' && horizontal && inlineKey === 'carousel') {
+      changeAppearance(document.activeElement.getAttribute('data-value'), logicalHorizontal); return;
     }
     if (key === 461 || key === 27) {
       if (voicePreview) { stopAudio('stopped', true); }
@@ -2143,7 +2145,7 @@
     }
     else if (view === 'input') { show('bar'); }
     else if (key === 13) { if (document.activeElement && document.activeElement.tagName === 'BUTTON') { document.activeElement.click(); } }
-    else { move(key); }
+    else { move(horizontal, vertical, logicalHorizontal); }
   });
   video.addEventListener('error', function () {
     if (media && media.kind === 'adhan' && video.firstChild) { hideAdhanInput(); }
