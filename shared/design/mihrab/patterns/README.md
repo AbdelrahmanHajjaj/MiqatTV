@@ -14,7 +14,9 @@ npm run patterns
 npm run build
 ```
 
-`patterns` uses Sharp (installed with Astro) to write
+`patterns` uses Sharp (installed with Astro) to write the iPhone mask at
+`shared/design/mihrab/patterns/<id>.png` and the Android TV mask at
 `platforms/android-tv/src/main/res/drawable-nodpi/bg_<id>.png`. Commit each SVG
-with its PNG. `tests/test_java.py` checks that each SVG keeps an 8-unit margin in
-its 480×270 view box and each PNG is 1920×1080 and under 200,000 bytes.
+and both generated PNGs. `tests/test_java.py` checks that each SVG keeps an
+8-unit margin in its 480×270 view box and each Android TV PNG is 1920×1080 and
+under 200,000 bytes.
