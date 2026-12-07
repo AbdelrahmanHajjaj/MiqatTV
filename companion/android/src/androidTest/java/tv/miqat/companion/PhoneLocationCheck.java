@@ -6,10 +6,16 @@ import android.location.Location;
 import android.os.SystemClock;
 import java.util.*;
 import tv.miqat.companion.core.PhonePrayerRules;
+import tv.miqat.core.LocationRules;
 
 /** Native framework-mock network/GPS fixtures on an explicitly owned emulator; no physical GPS claim. */
 @SuppressWarnings("deprecation")
 final class PhoneLocationCheck {
+    private static final double LONDON_LATITUDE = 51.5074;
+    private static final double LONDON_LONGITUDE = -0.1278;
+    private static final double NEAR_LONDON_LATITUDE = 51.60;
+    private static final double EXACT_LABEL_DISTANCE_KM = 5;
+
     static void denied(Instrumentation test){
         Context c=test.getTargetContext();PhoneUiCheck.check(!PhoneLocation.allowed(c),"Deny foreground location permissions before this fixture");
         String[] error={""};PhoneLocation locator=new PhoneLocation(c);
@@ -20,7 +26,7 @@ final class PhoneLocationCheck {
         Context c=test.getTargetContext();long refresh=PhoneStore.preferences(c).getLong("location-refresh",0);PhoneStore original=PhoneStore.read(c);String language=c.getSharedPreferences("companion",0).getString("language","system");MainActivity[] current={null};
         SharedPreferences preferences=PhoneStore.preferences(c);boolean hadSeen=preferences.contains("onboarding-seen"),seen=preferences.getBoolean("onboarding-seen",false);
         PhoneUiCheck.check(PhoneLocation.allowed(c),"Grant foreground location and the test-only mock-location app-op on the owned emulator");
-        Location stale=new Location("fixture");stale.setLatitude(51.5074);stale.setLongitude(-0.1278);stale.setAccuracy(3000);stale.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos()-121000000000L);
+        Location stale=new Location("fixture");stale.setLatitude(LONDON_LATITUDE);stale.setLongitude(LONDON_LONGITUDE);stale.setAccuracy(3000);stale.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos()-121000000000L);
         PhoneUiCheck.check(!PhoneLocation.usable(stale,SystemClock.elapsedRealtimeNanos()),"Stale fix accepted");
         stale.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());PhoneUiCheck.check(PhoneLocation.usable(stale,SystemClock.elapsedRealtimeNanos()),"Approximate fix rejected");
         android.location.LocationManager manager=c.getSystemService(android.location.LocationManager.class);String mockProvider="";
@@ -34,7 +40,7 @@ final class PhoneLocationCheck {
             manager.addTestProvider(provider,false,false,false,false,true,true,true,android.location.Criteria.POWER_LOW,
                     approximate?android.location.Criteria.ACCURACY_COARSE:android.location.Criteria.ACCURACY_FINE);
             mockProvider=provider;manager.setTestProviderEnabled(provider,true);
-            Location fixture=new Location(provider);fixture.setLatitude(51.5074);fixture.setLongitude(-0.1278);
+            Location fixture=new Location(provider);fixture.setLatitude(LONDON_LATITUDE);fixture.setLongitude(LONDON_LONGITUDE);
             fixture.setAccuracy(approximate?3000:1);fixture.setTime(System.currentTimeMillis());
             fixture.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());manager.setTestProviderLocation(provider,fixture);
             for(String lang:new String[]{"en","ar"}) {
@@ -54,13 +60,27 @@ final class PhoneLocationCheck {
                 PhoneUiCheck.on(test,()->{
                     PhoneUiCheck.check(a.getWindow().getDecorView().findViewWithTag("phone.location.confirm")!=null,
                             "Detected coordinates must remain reviewable before confirmation");
-                    double fixtureDistance=tv.miqat.core.LocationRules.INSTANCE.distanceKm(51.5074,-0.1278,a.phoneUi.settings.latitude,a.phoneUi.settings.longitude);
+                    double fixtureDistance=LocationRules.INSTANCE.distanceKm(LONDON_LATITUDE,LONDON_LONGITUDE,a.phoneUi.settings.latitude,a.phoneUi.settings.longitude);
                     PhoneUiCheck.check(fixtureDistance<20,"Expected injected London fixture; provider returned "
                             +a.phoneUi.settings.latitude+","+a.phoneUi.settings.longitude+" ("+fixtureDistance+" km away)");
                     PhoneUiCheck.check(!a.phoneUi.locationUi.selectedCountry.isEmpty(),"Detected London location did not fill the country field");
                     a.getWindow().getDecorView().findViewWithTag("phone.location.confirm").performClick();
                 });
                 LiveUiCheck.untilUi(test,()->a.phoneUi.settings.locationReady);
+                PhoneStore saved = PhoneStore.read(c);
+                PhoneUiCheck.check(saved.locationReady && saved.value("prayer.location").equals("detected:london"),
+                        "Confirmed London detection lost its saved city identifier");
+                boolean arabic = lang.equals("ar");
+                Locale locale = Locale.forLanguageTag(lang);
+                String city = arabic ? "لندن" : "London";
+                double distance = LocationRules.INSTANCE.distanceKm(
+                        LONDON_LATITUDE, LONDON_LONGITUDE, saved.latitude, saved.longitude);
+                String expected = approximate && distance > EXACT_LABEL_DISTANCE_KM
+                        ? String.format(locale, saved.data.text("phone_near_city", arabic), city)
+                        : city;
+                String actual = saved.locationLabel(locale, arabic);
+                PhoneUiCheck.check(actual.equals(expected),
+                        "Saved location label at " + distance + " km: expected " + expected + ", got " + actual);
                 PhoneUiCheck.on(test,()->{
                     PhoneUiCheck.check(a.phoneUi.settings.locationReady&&a.phoneUi.settings.value("prayer.location").startsWith("detected"),"Detected location was not confirmed/persisted");
                     PhoneUiCheck.check(a.getWindow().getDecorView().findViewWithTag("phone.location.confirm")==null,
@@ -110,6 +130,15 @@ final class PhoneLocationCheck {
                             "Unmapped location did not finish with one confirmation");
                 });
                 PhoneUiCheck.on(test,a::finish);LiveUiCheck.untilUi(test,a::isDestroyed);current[0]=null;
+                if (!approximate) {
+                    saved.changed(Map.of("prayer.latitude", Double.toString(NEAR_LONDON_LATITUDE))).save(c);
+                    PhoneStore nearby = PhoneStore.read(c);
+                    PhoneUiCheck.check(nearby.locationReady && nearby.value("prayer.location").equals("detected:london"),
+                            "Nearby London location lost its saved city identifier");
+                    String nearLabel = String.format(locale, saved.data.text("phone_near_city", arabic), city);
+                    PhoneUiCheck.check(nearby.locationLabel(locale, arabic).equals(nearLabel),
+                            "Saved coordinates outside London did not retain the localized near-city label");
+                }
             }
             if(!approximate){
                 Map<String,String> travel=new LinkedHashMap<>();travel.put("prayer.travel-refresh","true");travel.put("prayer.location-ready","true");travel.put("prayer.location","custom");travel.put("prayer.latitude","0");travel.put("prayer.longitude","0");travel.put("prayer.zone","Asia/Tokyo");travel.put("prayer.method","KARACHI");travel.put("call.fajr.offset","7");original.changed(travel).save(c);
@@ -119,7 +148,7 @@ final class PhoneLocationCheck {
                 LiveUiCheck.untilUi(test,()->a.phoneUi.settings.value("prayer.location").startsWith("detected"));
                 PhoneUiCheck.check(a.phoneUi.locationUi.locationDialog==null&&!a.phoneUi.locationUi.locator.running,"Opt-in refresh did not release provider");
                 PhoneStore updated=PhoneStore.read(c);PhoneUiCheck.check(updated.value("prayer.method").equals("KARACHI")&&updated.offsets[0]==7&&updated.zone().getID().equals("Asia/Tokyo")&&updated.locationReady,"Travel refresh lost calibration/fixed timezone");
-                PhoneUiCheck.check(tv.miqat.core.LocationRules.INSTANCE.distanceKm(51.5074,-0.1278,updated.latitude,updated.longitude)<20,"Travel refresh ignored fixture location");
+                PhoneUiCheck.check(LocationRules.INSTANCE.distanceKm(LONDON_LATITUDE,LONDON_LONGITUDE,updated.latitude,updated.longitude)<20,"Travel refresh ignored fixture location");
                 PhoneUiCheck.on(test,a::finish);LiveUiCheck.untilUi(test,a::isDestroyed);current[0]=null;
             }
         }finally{if(!mockProvider.isEmpty())manager.removeTestProvider(mockProvider);if(current[0]!=null)PhoneUiCheck.on(test,current[0]::finish);original.save(c);SharedPreferences.Editor restore=preferences.edit().putLong("location-refresh",refresh);if(hadSeen)restore.putBoolean("onboarding-seen",seen);else restore.remove("onboarding-seen");PhoneUiCheck.check(restore.commit(),"Cannot restore travel/onboarding fixture");c.getSharedPreferences("companion",0).edit().putString("language",language).commit();PhoneAlarms.rebuild(c);}
