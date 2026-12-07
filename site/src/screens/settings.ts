@@ -156,7 +156,7 @@ export function rowsFor(c: Ctx, section: number, radioOn = false, offsetsPage = 
       { id: 'homePrayers', kind: 'seg', label: t.s('homePrayers'), help: '', segs: t.list('homePrayerModes'), selected: homeChoice(p.homePrayers, 4) },
       { id: 'homeFavourites', kind: 'seg', label: t.s('homeFavourites'), help: '', segs: t.list('homeLayouts'), selected: p.homeLayout === 'classic' ? 1 : 0 },
       { id: 'mihrabOpacity', kind:'step', label:t.s('mihrabOpacity'), help:t.d(t.s('mihrabOpacityHelp')), value:t.d(mihrabOpacity(p.mihrabOpacity)+'%') },
-      { id: 'lighting', kind: 'step', label: t.s('lightingRow'), help: '', value: t.d(`${p.lighting ?? 35}%`) },
+      { id: 'lighting', kind: 'step', label: t.s('lightingRow'), help: '', value: t.d(`${p.lighting ?? portable.tv.miqat.core.AppearanceLighting.DEFAULT}%`) },
       { id: 'appearanceCycle', kind: 'seg', label: t.s('appearanceCycle'), help: t.s('appearanceCycleHelp'), segs: t.list('appearanceCycleChoices'), selected: CYCLE_MINUTES.indexOf(cycleMinutes(p.appearanceCycle)) },
       { id: 'reduceMotion', kind: 'toggle', label: t.s('reduceMotion'), help: '', on: p.reduceMotion ?? false },
       { id: 'homeReset', kind: 'value', label: t.s('homeReset'), help: '' },
@@ -177,7 +177,7 @@ export function rowsFor(c: Ctx, section: number, radioOn = false, offsetsPage = 
 export type Edit = { row: number; draft: number };
 
 /** What editing starts from: the chosen segment, or the Hijri offset. */
-export const savedDraft = (c: Ctx, row: Row) => (row.id === 'mihrabOpacity' ? mihrabOpacity(c.prefs.mihrabOpacity) : row.id === sizeControl.id ? uiPercent(c.prefs.uiScale) : row.kind === 'seg' ? row.selected! : row.prayer !== undefined ? prayerOffsets(c.prefs)[row.prayer] : row.id === 'lighting' ? c.prefs.lighting ?? 35 : (c.prefs as SPrefs).hijriOffset);
+export const savedDraft = (c: Ctx, row: Row) => (row.id === 'mihrabOpacity' ? mihrabOpacity(c.prefs.mihrabOpacity) : row.id === sizeControl.id ? uiPercent(c.prefs.uiScale) : row.kind === 'seg' ? row.selected! : row.prayer !== undefined ? prayerOffsets(c.prefs)[row.prayer] : row.id === 'lighting' ? c.prefs.lighting ?? portable.tv.miqat.core.AppearanceLighting.DEFAULT : (c.prefs as SPrefs).hijriOffset);
 
 /** ◀▶ while editing (d = +1 toward the end), held to the row's range. */
 export const moveDraft = (row: Row, draft: number, d: number) => {

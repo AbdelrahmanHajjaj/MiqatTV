@@ -30,10 +30,25 @@ for (const minutes of [15, 30]) {
   assert.equal(off.appearanceCycleAt, undefined);
   assert.equal(cycleAppearance(off, at + 86_400_000), off);
 }
-for (const minutes of [undefined, -1, 60, NaN]) {
+for (const minutes of [undefined, -1, 60, 15.25, 2 ** 32 + 15, NaN]) {
   const p = { ...DEFAULT_PREFS, appearanceCycle:minutes };
   assert.equal(cycleAppearance(p, now), p);
 }
+const custom = armCycle({ ...DEFAULT_PREFS, theme:'custom', background:'theme', appearanceCycle:15 }, now);
+for (const invalid of [NaN, Infinity, -Infinity]) {
+  const p = { ...custom, appearanceCycleAt:invalid };
+  assert.deepEqual(cycleAppearance(p, now, () => { throw new Error('Rearming must not draw'); }), custom);
+}
+const samples = [0, 0.999];
+const fromCustom = cycleAppearance(custom, custom.appearanceCycleAt!, () => samples.shift()!);
+assert.deepEqual(samples, []);
+assert.equal(fromCustom.theme, 'mihrab');
+assert.equal(fromCustom.background, 'miqat_quiet');
+assert.equal(fromCustom.appearanceCycleAt, custom.appearanceCycleAt! + 900_000);
+const previewChoices = BACKGROUNDS.slice(1).filter(id => id !== backgroundOf(custom));
+assert.equal(previewChoices[0], 'theme');
+assert.deepEqual(previewChoices.map((_, index) =>
+  cycleAppearance(custom, custom.appearanceCycleAt!, () => (index + 0.5) / previewChoices.length).background), previewChoices);
 for (const language of ['ar','en'] as const) {
   const c = makeCtx(language, DEFAULT_PREFS, new Date(now));
   const draft = pick(c, 'appearanceCycle', 2)!;

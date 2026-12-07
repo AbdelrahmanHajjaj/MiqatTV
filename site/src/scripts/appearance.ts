@@ -88,11 +88,11 @@ export function appearance(stage: HTMLElement, prefs: Prefs) {
   const css = getComputedStyle(stage);
   const color = (name: string) => css.getPropertyValue('--color-' + name).trim();
   const palette = {'lapis-950': color('lapis-950'), 'lapis-900': color('lapis-900'), 'gold-400': color('gold-400'), 'plaster-100': color('plaster-100')};
-  const now = new Date(), lighting = prefs.lighting ?? theme?.lighting ?? 35;
+  const now = new Date(), lighting = prefs.lighting ?? theme?.lighting ?? portable.tv.miqat.core.AppearanceLighting.DEFAULT;
   const pattern = patterns[mode as keyof typeof patterns];
   const svg = sceneSvg(mode, palette, lighting, now.getHours() + now.getMinutes() / 60,
     pattern ? {...pattern, opacity: (Math.round(255 * tokens.background['pattern-opacity'].$value) + Math.floor(lighting / 6)) / 255} : null);
   stage.style.setProperty('--scene-image', scenes[mode] ? `linear-gradient(#0003,#0003),url("${scenes[mode]}")` : mode === 'solid' ? 'none' : `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
   stage.dataset.reduced = String(!!prefs.reduceMotion);
-  stage.style.setProperty('--ambient-light', `${Math.round((prefs.lighting ?? 35) * .3)}%`);
+  stage.style.setProperty('--ambient-light', `${Math.round((prefs.lighting ?? portable.tv.miqat.core.AppearanceLighting.DEFAULT) * .3)}%`);
 }

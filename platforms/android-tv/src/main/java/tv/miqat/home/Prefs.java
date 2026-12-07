@@ -334,9 +334,7 @@ final class Prefs {
     }
 
     static String digits(Context c) {
-        String value = of(c).getString("digits", "auto");
-        if (value.isEmpty() || "auto".equals(value)) return "auto";
-        return "eastern".equals(value) ? "eastern" : "western";
+        return tv.miqat.core.DisplayText.INSTANCE.digitChoice(of(c).getString("digits", "auto"));
     }
 
     /** New installations use 12-hour time; explicit system and 24-hour choices remain supported. */

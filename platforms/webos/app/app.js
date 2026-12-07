@@ -23,6 +23,7 @@
   var paletteDraft = null, paletteEditor = false, paletteRole = 0, appliedPaletteKey = '';
   var themeStyle = window.MiqatThemeStyle, themeTemplate = window.MiqatThemeTemplate;
   var homeRotation = null;
+  var rotationChoices = appearanceRotation.choices(D.themes, D.backgrounds);
   var prayerRules = window['tv.miqat:core'].tv.miqat.core.PrayerRules;
   var tv = typeof window.PalmServiceBridge !== 'undefined';
   var prefs = A.prefs(), startup = false, loaded = false, busy = false;
@@ -562,13 +563,13 @@
   function themeKey() { return prefs.theme === 'custom' ? JSON.stringify(prefs.customPalette) : prefs.theme; }
   function patternImage(theme, colors, background) {
     if (theme !== 'custom') { return 'patterns/' + theme + '-' + background + '.svg'; }
-    var svg = themeStyle.pattern(themeTemplate.patterns[background], colors['gold-400'], 35, themeTemplate.tokens);
+    var svg = themeStyle.pattern(themeTemplate.patterns[background], colors['gold-400'], appearanceLighting.DEFAULT, themeTemplate.tokens);
     return 'data:image/svg+xml,' + encodeURIComponent(svg).replace(/[()']/g, function (c) { return '%' + c.charCodeAt(0).toString(16); });
   }
   function ambientLighting(p, theme, mode, colors) {
     if (mode !== 'lattice' && D.proceduralBackgrounds.indexOf(mode) >= 0) { return null; }
-    var delta = A.lighting(p, theme) - D.presetLighting[theme];
-    return {color: delta < 0 ? '#000000' : (colors || colorsFor(theme, p.customPalette))['gold-400'], opacity: Math.abs(delta) / 350};
+    var delta = appearanceLighting.ambient(p.lighting, D.presetLighting[theme]);
+    return {color: delta < 0 ? '#000000' : (colors || colorsFor(theme, p.customPalette))['gold-400'], opacity: Math.abs(delta)};
   }
   function updateFocusLighting(target, obscured) {
     if (view !== 'home' || !prefs.focusLighting) { return; }
@@ -588,32 +589,22 @@
       !appearanceDraft && !media && !overlay.firstChild && prefs.appearanceCycle !== 0;
   }
   function setPrefs(next) {
-    if (next.theme !== prefs.theme || next.background !== prefs.background || next.appearanceCycle !== prefs.appearanceCycle ||
-        next.theme === 'custom' && next.background === 'theme' && next.preset !== prefs.preset) {
-      homeRotation = null;
-    }
     prefs = next; cacheKey = '';
+    homeRotation = prepareHome(Date.now(), false);
+  }
+  function prepareHome(now, active) {
+    return appearanceRotation.prepare(homeRotation, prefs.theme, prefs.background, prefs.appearanceCycle,
+      prefs.preset, backgroundMode(prefs.theme, prefs.background, prefs.preset), now, active);
   }
   function homeAppearance() {
-    if (!homeRotation) {
-      homeRotation = {at: 0, theme: prefs.theme, background: backgroundMode(prefs.theme, prefs.background, prefs.preset)};
-    }
-    if (!homeRotation.at && rotatingHome()) { homeRotation.at = appearanceRotation.next(Date.now(), prefs.appearanceCycle); }
+    homeRotation = prepareHome(Date.now(), rotatingHome());
     return homeRotation;
-  }
-  function rotationChoice(list, current) {
-    var index = list.indexOf(current), count = appearanceRotation.candidateCount(list.length, index);
-    return list[appearanceRotation.pick(list.length, index, Math.floor(Math.random() * count))];
   }
   function tick() {
     if (rotatingHome()) {
-      var home = homeAppearance(), now = Date.now(), minutes = prefs.appearanceCycle;
-      if (appearanceRotation.needsStart(now, home.at, minutes)) {
-        home.at = appearanceRotation.next(now, minutes);
-      } else if (appearanceRotation.due(now, home.at, minutes)) {
-        home.at = appearanceRotation.next(now, minutes);
-        home.theme = rotationChoice(D.themes, home.theme);
-        home.background = rotationChoice(D.backgrounds.filter(function (id) { return id !== 'theme'; }), home.background);
+      var now = Date.now(), home = prepareHome(now, true);
+      homeRotation = appearanceRotation.advance(home, now, rotationChoices, Math.random);
+      if (homeRotation !== home) {
         render(focusRestoreSelector());
         return;
       }

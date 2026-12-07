@@ -1,6 +1,40 @@
 import AppIntents
+import OSLog
 import SwiftUI
 import WidgetKit
+
+extension WidgetSnapshot {
+    private static let logger = Logger(subsystem: "tv.miqat.ios", category: "Widget snapshot")
+
+    static func load() -> Self? {
+        guard let url = file else {
+            logger.error("Widget snapshot app group container unavailable")
+            return nil
+        }
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch let error as CocoaError where [.fileReadNoSuchFile, .fileNoSuchFile].contains(error.code) {
+            logger.debug("Widget snapshot unavailable: \(error.localizedDescription, privacy: .private)\n\(Thread.callStackSymbols.joined(separator: "\n"), privacy: .private)")
+            return nil
+        } catch {
+            logger.error("Could not read widget snapshot: \(String(reflecting: error), privacy: .private)\n\(Thread.callStackSymbols.joined(separator: "\n"), privacy: .private)")
+            return nil
+        }
+        let snapshot: Self
+        do {
+            snapshot = try decode(data, recipeAliases: PhoneBackgroundImage.recipeAliases)
+        } catch {
+            logger.error("Could not decode widget snapshot: \(String(reflecting: error), privacy: .private)\n\(Thread.callStackSymbols.joined(separator: "\n"), privacy: .private)")
+            return nil
+        }
+        guard snapshot.names.count == 6, snapshot.days.allSatisfy({ $0.times.map { $0.count == 6 } ?? true }) else {
+            logger.error("Widget snapshot has an invalid prayer count")
+            return nil
+        }
+        return snapshot
+    }
+}
 
 enum PrayerWidgetStyle: String, AppEnum {
     case adaptive, next, strip, timetable, circle
