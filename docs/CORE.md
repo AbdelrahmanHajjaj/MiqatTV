@@ -18,8 +18,11 @@ All sources are in `src/commonMain/kotlin/tv/miqat/core/`.
   to every method's unrounded times (see [prayer methods](PRAYER-METHODS.md)).
 - `PrayerComparison`: six signed whole-minute differences (online minus
   calculated) and the AlAdhan method lookup generated from
-  `shared/data/methods.json` (`ReferenceMethods.kt`). Shells validate the
-  reference's date, location, method and school, and own requests and UI.
+  `shared/data/methods.json` (`ReferenceMethods.kt`).
+- `AladhanReference`: builds the reference URL from the supplied civil day,
+  coordinates, method, school and high-latitude rule. Matches response metadata
+  and validates reference timestamps. Shells own networking, decoding,
+  timestamp conversion, local calculation and UI.
 - `ReminderRules`: alert mode from prayer mode, Sunday-based weekday mask and quiet
   hours (start inclusive, end exclusive, equal endpoints cover the day); due
   call/announcement/reminder checks, LG next-event selection and delivery state.
