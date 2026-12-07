@@ -239,7 +239,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         String[] conflicts=SettingChanges.INSTANCE.conflicts(ids,groups,before,base,patch.keySet().toArray(new String[0]));
         if(conflicts.length>0)return current.put("status","conflict").put("conflicts",new JSONArray(conflicts));
         String theme=patch.getOrDefault("appearance.theme",values.optString("appearance.theme"));
-        if(theme.equals("custom"))Appearance.checked(patch.getOrDefault("appearance.custom-theme",values.optString("appearance.custom-theme")));
+        if(theme.equals("custom"))ThemeSpec.checked(patch.getOrDefault("appearance.custom-theme",values.optString("appearance.custom-theme")));
         SharedPreferences.Editor save=Prefs.of(app).edit();LinkedHashMap<Integer,String> mapping=mappings();boolean keysChanged=false;
         for(Map.Entry<String,String> item:patch.entrySet()) {
             String id=item.getKey(),value=item.getValue();
@@ -276,8 +276,9 @@ final class CompanionSettings implements PairingRoutes.Settings {
             case "list":List<String> items=value.isEmpty()?Collections.emptyList():Arrays.asList(value.split(",",-1));
                 if(items.size()>Apps.FAVOURITE_SLOTS || new HashSet<>(items).size()!=items.size() || !options(c).containsAll(items))throw new IllegalArgumentException();break;
             case "text":
-                if(value.length()>c.getInt("maximum"))throw new IllegalArgumentException();
-                if(id.equals("appearance.custom-theme")&&!value.isEmpty())Appearance.checked(Json.read(value).toString());
+                int maximum = c.getInt("maximum");
+                if(value.length()>maximum)throw new IllegalArgumentException();
+                if(id.equals("appearance.custom-theme")&&!value.isEmpty())ThemeSpec.checkLanValue(value, maximum);
                 if(id.equals("device.redirects"))redirects(value,specs.get("favourites.order"));break;
             default:throw new IllegalArgumentException();
         }

@@ -3,6 +3,7 @@ package tv.miqat.core
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class ThemePaletteTest {
@@ -15,6 +16,7 @@ class ThemePaletteTest {
         assertFalse(ThemePalette.readable(colors + ("gold-400" to "#101010"), "classic", .86f))
         val whiteGrounds = colors.mapValues { (role, _) -> if (role.startsWith("lapis-")) "#FFFFFF" else "#000000" }
         assertFalse(ThemePalette.readable(whiteGrounds, "classic", .86f))
+        assertTrue(ThemePalette.readable(whiteGrounds, "classic", .86f, whiteControls = false))
         assertFalse(ThemePalette.validColor("#FFAABBCC"))
         assertFalse(ThemePalette.validColor("#XYZABC"))
         assertFalse(ThemePalette.validColor("#AABBCC\n"))
@@ -92,12 +94,75 @@ class ThemePaletteTest {
     }
 
     @Test
-    fun detectsDuplicateFieldsLostDuringJsonDecoding() {
-        assertTrue(ThemePalette.hasUniqueFields("""{"version":1,"colors":{"gold\u002d400":"#8EDBD2"}}""", 3))
-        assertTrue(ThemePalette.hasUniqueFields("""{"version":1,"surface":"\":\"\\"}""", 2))
-        assertFalse(ThemePalette.hasUniqueFields("""{"version":1,"version":1}""", 1))
-        assertFalse(ThemePalette.hasUniqueFields("""{"version":1,"\u0076ersion":1}""", 1))
-        assertFalse(ThemePalette.hasUniqueFields("""{"version":1,"colors":{"gold-400":"#8EDBD2","gold-400":"#8EDBD2"}}""", 3))
-        assertFalse(ThemePalette.hasUniqueFields("""{"version":1,"colors":{"gold-400":"#8EDBD2","gold\u002d400":"#8EDBD2"}}""", 3))
+    fun themeImportMergesOnlySuppliedRolesAndKeepsMetadataOptional() {
+        val input = """{"\u0076ersion":1,"colors":{"gold\u002d400":"#8EDBD2"},"lighting":3.5e1,"surface":"glass"}"""
+        val theme = assertNotNull(ThemeDocument.parse(input, input.length))
+        assertTrue(theme.supports(listOf("gold-400"), listOf("solid"), listOf("glass")))
+        assertFalse(theme.supports(emptyList(), listOf("solid"), listOf("glass")))
+        assertFalse(theme.supports(listOf("gold-400"), listOf("solid"), listOf("classic")))
+        assertEquals(mapOf("gold-400" to "#8EDBD2", "mist-400" to "#FFFFFF"),
+            theme.mergedColors(mapOf("gold-400" to "#EEEEEE", "mist-400" to "#FFFFFF")))
+        assertEquals(35, theme.lighting)
+        assertEquals(null, theme.background)
+        val empty = assertNotNull(ThemeDocument.parse("""{"version":1}""", 13))
+        assertEquals(null, empty.colors)
+        assertEquals(null, empty.lighting)
+        assertEquals(null, empty.surface)
+        for (background in listOf("theme", "unknown")) {
+            val custom = assertNotNull(ThemeDocument.parse("""{"version":1,"background":"$background"}""", 100))
+            assertFalse(custom.supports(emptyList(), listOf("theme", "solid"), emptyList()))
+        }
+    }
+
+    @Test
+    fun themeImportPreservesIntegerTokenRequirementsByRoute() {
+        val integralTokens = """{"version":1,"lighting":35}"""
+        assertEquals(35, ThemeDocument.parse(integralTokens, 16384, ThemeDocument.IntegerPolicy.TOKEN, true)?.lighting)
+        for (document in listOf(
+            """{"version":1.0,"lighting":35}""", """{"version":1e0,"lighting":35}""",
+            """{"version":1,"lighting":35.0}""", """{"version":1,"lighting":3.5e1}"""
+        )) {
+            assertEquals(null, ThemeDocument.parse(document, 16384, ThemeDocument.IntegerPolicy.TOKEN, true), document)
+            assertEquals(35, ThemeDocument.parse(document, 16384, ThemeDocument.IntegerPolicy.EXACT_VALUE, true)?.lighting)
+            assertEquals(35, ThemeDocument.parse(document, 16384)?.lighting)
+        }
+    }
+
+    @Test
+    fun themeImportCountsOnlyAnAllowedLeadingBomWithinItsLimit() {
+        val plain = """{"version":1}"""
+        val withBom = "\uFEFF$plain"
+        val bytes = plain.length + 3
+        val duplicate = "\uFEFF" + """{"version":1,"version":1}"""
+        assertEquals(null, ThemeDocument.parse(withBom, bytes))
+        for (policy in ThemeDocument.IntegerPolicy.entries) {
+            assertNotNull(ThemeDocument.parse(withBom, bytes, policy, allowLeadingBom = true))
+            assertEquals(null, ThemeDocument.parse(withBom, bytes - 1, policy, allowLeadingBom = true))
+            assertEquals(null, ThemeDocument.parse(" $withBom", bytes + 1, policy, allowLeadingBom = true))
+            assertEquals(null, ThemeDocument.parse("\uFEFF$withBom", bytes + 3, policy, allowLeadingBom = true))
+            assertEquals(null, ThemeDocument.parse(duplicate, 16384, policy, allowLeadingBom = true))
+        }
+    }
+
+    @Test
+    fun parsesJsonStringsBeforeCheckingFieldNames() {
+        val input = """{"version":1,"surface":"a\":\"\\\/\b\f\n\r\t\u00e9"}"""
+        assertEquals("a\":\"\\/\b\u000c\n\r\t\u00e9", ThemeDocument.parse(input, input.length)?.surface)
+        val multibyte = "{\"version\":1,\"surface\":\"\u00e9\"}"
+        assertEquals(null, ThemeDocument.parse(multibyte, multibyte.length))
+        assertEquals("\u00e9", ThemeDocument.parse(multibyte, multibyte.length + 1)?.surface)
+        for (invalid in listOf(
+            """{"version":1,"version":1}""", """{"version":1,"\u0076ersion":1}""",
+            """{"version":1,"colors":{"gold-400":"#8EDBD2","gold-400":"#8EDBD2"}}""",
+            """{"version":1,"colors":{"gold-400":"#8EDBD2","gold\u002d400":"#8EDBD2"}}""",
+            """{"version":1,"colors":{"gold-400":"#xyz123"}}""", """{"version":1,"colors":[]}""",
+            """{"version":1,"surface":null}""", """{"version":1,"unknown":true}""",
+            """{"version":1,"surface":"\w"}""", """{"version":1,"surface":"\u+123"}""",
+            "{\"version\":1,\"surface\":\"\n\"}", """{"version":1,}""", """{"version":1}{}""",
+            """{"version":"1"}""", """{"version":true}""", """{"version":2}""", """{}""",
+            """{"version":01}""", """{"version":1.00000000000000000001}""",
+            """{"version":1,"lighting":1e-10000}""", """{"version":1,"lighting":101}""",
+            """{"version":1,"lighting":-1}""", "", "[{}]"
+        )) assertEquals(null, ThemeDocument.parse(invalid, 16384), invalid)
     }
 }

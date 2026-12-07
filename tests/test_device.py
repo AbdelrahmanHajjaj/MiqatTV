@@ -360,9 +360,10 @@ class InstallCommandTest(unittest.TestCase):
 
 class ThemeCommandTest(unittest.TestCase):
     def test_json_theme_passes_intact_and_requires_save_confirmation(self):
-        import json, shlex
+        import shlex
         from unittest.mock import patch
-        document = {"version": 1, "background": "panorama", "lighting": 35}
+        document = b'{\r\n  "version": 1,\r\n  "background": "panorama", "lighting": 35\r\n}'
+        document = document.ljust(device.THEME_MAX_BYTES)
         calls = []
         class ThemeAdb:
             target = "test-tv"
@@ -373,13 +374,13 @@ class ThemeCommandTest(unittest.TestCase):
                 calls.append(command)
                 parts = shlex.split(command)
                 if parts[:2] == ["content", "call"]:
-                    self_outer.assertEqual(json.loads(parts[parts.index("--arg") + 1]), document)
+                    self_outer.assertEqual(parts[parts.index("--arg") + 1], document.decode("utf-8"))
                     return self.reply
                 return "Status: ok"
         self_outer = self
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "theme.json"
-            path.write_text(json.dumps(document))
+            path.write_bytes(document)
             with patch.object(device, "Adb", ThemeAdb), patch("sys.stdout"), patch("sys.stderr"):
                 self.assertEqual(device.main(["--tv", "test-tv", "theme", str(path)]), 0)
                 self.assertTrue(any(c.startswith("am start") for c in calls))
@@ -387,6 +388,53 @@ class ThemeCommandTest(unittest.TestCase):
                 ThemeAdb.reply = "usage: content\n[ERROR] Binding not well formed"
                 self.assertEqual(device.main(["--tv", "test-tv", "theme", str(path)]), 1)
                 self.assertFalse(any(c.startswith("am start") for c in calls))
+
+    def test_theme_leaves_duplicate_keys_and_schema_validation_to_tv(self):
+        from io import StringIO
+        import shlex
+        from unittest.mock import patch
+        documents = (
+            br'{"version":1,"\u0076ersion":1}',
+            br'{"version":1,"colors":{"gold-400":"#8EDBD2","gold\u002d400":"#FFFFFF"}}',
+            b'{"version":2}',
+            b"""{"version":1,"unknown":"TV's setting"}""",
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "theme.json"
+            args = ["--tv", "test-tv", "--backup-dir", folder, "theme", str(path)]
+            for document in documents:
+                with self.subTest(document=document), patch.object(device, "Adb") as adb, \
+                        patch.object(device, "Device") as tv, patch("sys.stderr", new_callable=StringIO) as error:
+                    path.write_bytes(document)
+                    adb.return_value.run.return_value = "device"
+                    adb.return_value.shell.return_value = "Bundle[{saved=false}]"
+                    self.assertEqual(device.main(args), 1)
+                    adb.return_value.shell.assert_called_once()
+                    command = shlex.split(adb.return_value.shell.call_args.args[0])
+                    self.assertEqual(command[-2:], ["--arg", document.decode("utf-8")])
+                    self.assertIn("TV did not save the theme: Bundle[{saved=false}]", error.getvalue())
+                    tv.return_value.start.assert_not_called()
+
+    def test_theme_rejects_untransportable_files_before_calling_the_tv(self):
+        from io import StringIO
+        from unittest.mock import patch
+        failures = (
+            (b' ' * (device.THEME_MAX_BYTES + 1), "Theme is too large"),
+            (b'\xff', "invalid start byte"),
+            (b'{"version":1}\0', "Theme contains a NUL character"),
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "theme.json"
+            args = ["--tv", "test-tv", "--backup-dir", folder, "theme", str(path)]
+            for data, message in failures:
+                with self.subTest(message=message), patch.object(device, "Adb") as adb, \
+                        patch.object(device, "Device") as tv, patch("sys.stderr", new_callable=StringIO) as error:
+                    path.write_bytes(data)
+                    adb.return_value.run.return_value = "device"
+                    self.assertEqual(device.main(args), 1)
+                    self.assertIn(message, error.getvalue())
+                    adb.return_value.shell.assert_not_called()
+                    tv.return_value.start.assert_not_called()
 
 
 if __name__ == "__main__":

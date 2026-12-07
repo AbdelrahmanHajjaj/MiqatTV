@@ -32,24 +32,24 @@ print("TV theme edits preserve supported fields and select the custom theme toge
 
 let padded = existing + String(repeating: " ", count: 9000)
 precondition(TVThemeDraft.read(padded) == nil)
-func readPhoneFixture(_ document: String, fieldCount: Int) -> TVThemeDraft? {
-    TVThemeDraft.readPhone(document, maximum: 16384) { $0 == fieldCount }
+func readPhoneFixture(_ document: String) -> TVThemeDraft? {
+    TVThemeDraft.decode(document, maximum: 16384)
 }
-let local = readPhoneFixture(padded, fieldCount: 6)!
-let payload = local.encoded(keys: ["gold-400"], backgrounds: ["solid"], surfaces: ["glass"], maximum: 16384)!
-precondition(TVThemeDraft.read(payload) == local)
-precondition(readPhoneFixture(padded + padded, fieldCount: 12) == nil)
-precondition(readPhoneFixture("", fieldCount: 0) == nil)
-precondition(readPhoneFixture(#"{"version":true}"#, fieldCount: 1) == nil)
-precondition(readPhoneFixture(##"{"version":1,"colors":{"gold\u002d400":"#8EDBD2"}}"##, fieldCount: 3) != nil)
+let local = readPhoneFixture(padded)!
+let result = local.encoded(keys: ["gold-400"], backgrounds: ["solid"], surfaces: ["glass"], maximum: 16384)!
+precondition(TVThemeDraft.read(result.payload) == local)
+precondition(readPhoneFixture(padded + padded) == nil)
+precondition(readPhoneFixture("") == nil)
+precondition(readPhoneFixture(#"{"version":true}"#) == nil)
+precondition(readPhoneFixture(##"{"version":1,"colors":{"gold\u002d400":"#8EDBD2"}}"##) != nil)
 for duplicate in [#"{"version":1,"version":1}"#, #"{"version":1,"\u0076ersion":1}"#] {
-    precondition(readPhoneFixture(duplicate, fieldCount: 2) == nil)
-    precondition(TVThemeDraft.read(duplicate) != nil)
+    precondition(readPhoneFixture(duplicate) == nil)
+    precondition(TVThemeDraft.read(duplicate) == nil)
 }
 for duplicate in [##"{"version":1,"colors":{"gold-400":"#8EDBD2","gold-400":"#8EDBD2"}}"##,
                   ##"{"version":1,"colors":{"gold-400":"#8EDBD2","gold\u002d400":"#8EDBD2"}}"##] {
-    precondition(readPhoneFixture(duplicate, fieldCount: 4) == nil)
-    precondition(TVThemeDraft.read(duplicate) != nil)
+    precondition(readPhoneFixture(duplicate) == nil)
+    precondition(TVThemeDraft.read(duplicate) == nil)
 }
 print("Local theme import rejects repeated keys and accepts canonical documents within its file limit.")
 

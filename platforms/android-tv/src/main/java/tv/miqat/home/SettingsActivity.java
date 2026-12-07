@@ -771,7 +771,7 @@ public class SettingsActivity extends Screen {
                     String[] keys() { return BACKGROUNDS.clone(); }
                     String label() { return t.backgroundRow(); }
                     String[] segs() {
-                        String[] original = java.util.stream.Stream.concat(java.util.stream.Stream.of("theme"), Arrays.stream(ThemeSpec.BACKGROUNDS)).toArray(String[]::new);
+                        String[] original = java.util.stream.Stream.concat(java.util.stream.Stream.of("theme"), Arrays.stream(ThemeCatalog.BACKGROUNDS)).toArray(String[]::new);
                         return Arrays.stream(BACKGROUNDS).map(id -> t.backgroundNames()[Arrays.asList(original).indexOf(id)]).toArray(String[]::new);
                     }
                     int selected() { return backgroundChoice; }

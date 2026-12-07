@@ -5,15 +5,17 @@ import android.graphics.*;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.util.Log;
-import org.json.JSONObject;
 import java.util.*;
+import tv.miqat.companion.ThemeJson;
 import tv.miqat.core.AppearanceLighting;
+import tv.miqat.core.ThemeDocument;
+import tv.miqat.core.ThemePalette;
+
+import static tv.miqat.home.ThemeSpec.BASE;
 
 /** Local themes; one bounded screen-resolution background shares the existing foreground clock tick. */
 final class Appearance {
     static final String[] PRESETS = ThemeCatalog.PRESETS;
-    private static final int[] BASE = {Tokens.LAPIS_950, Tokens.LAPIS_900, Tokens.LAPIS_800, Tokens.LAPIS_700,
-        Tokens.GOLD_400, Tokens.GOLD_200, Tokens.PLASTER_100, Tokens.MIST_400};
     private static String loaded = "";
     private static final int DEFAULT_LIGHTING = 35;
     private static boolean reduceMotion;
@@ -70,37 +72,15 @@ final class Appearance {
         if (!AppearanceCycle.due(now, at, minutes)) return false;
         load(c);
         Random random = new Random();
-        var selected = AppearanceCycle.choose(PRESETS, ThemeSpec.BACKGROUNDS,
+        var selected = AppearanceCycle.choose(PRESETS, ThemeCatalog.BACKGROUNDS,
             prefs.getString("theme", "mihrab"), current.mode, random);
         prefs.edit().putString("theme", selected.getTheme()).putString("background", selected.getBackground())
             .putLong("appearance_cycle_at", AppearanceCycle.next(now, minutes)).apply();
         return true;
     }
 
-    static JSONObject checked(String json) throws Exception {
-        if (json.length() > 16384) throw new IllegalArgumentException("Theme is too large");
-        JSONObject object = new JSONObject(json);
-        Set<String> known = new HashSet<>(Arrays.asList("version", "colors", "background", "lighting", "surface"));
-        for (Iterator<String> it = object.keys(); it.hasNext();) if (!known.contains(it.next())) throw new IllegalArgumentException("Unknown theme field");
-        if (!(object.get("version") instanceof Integer) || object.getInt("version") != 1) throw new IllegalArgumentException("Expected theme version 1");
-        if (object.has("lighting") && !(object.get("lighting") instanceof Integer)) throw new IllegalArgumentException("Lighting must be an integer");
-        if (object.has("background") && !(object.get("background") instanceof String)) throw new IllegalArgumentException("Background must be text");
-        if (object.has("surface") && !(object.get("surface") instanceof String)) throw new IllegalArgumentException("Surface must be text");
-        ThemeSpec.surface(object.optString("surface", "classic"));
-        Map<String, Integer> colors = new LinkedHashMap<>();
-        for (int i = 0; i < BASE.length; i++) colors.put(ThemeSpec.COLORS[i], BASE[i]);
-        JSONObject changes = object.has("colors") ? object.getJSONObject("colors") : new JSONObject();
-        for (Iterator<String> it = changes.keys(); it.hasNext();) {
-            String name = it.next();
-            if (!(changes.get(name) instanceof String)) throw new IllegalArgumentException("Colour must be text");
-            colors.put(name, ThemeSpec.color(changes.getString(name)));
-        }
-        ThemeSpec.validate(colors, object.optString("background", ThemeCatalog.DEFAULT_BACKGROUND), object.optInt("lighting", DEFAULT_LIGHTING), object.optString("surface", "classic"));
-        return object;
-    }
-
     static void importTheme(Context c, String json) throws Exception {
-        String checked = checked(json).toString();
+        String checked = ThemeJson.encode(ThemeSpec.checked(json)).toString();
         if (!Prefs.of(c).edit().putString("theme_json", checked).putString("theme", "custom")
                 .remove("background").remove("lighting").commit()) throw new java.io.IOException("Could not save theme");
     }
@@ -109,7 +89,7 @@ final class Appearance {
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         byte[] bytes = new byte[4096]; int n;
         while ((n = in.read(bytes)) != -1) {
-            if (out.size() + n > 16384) throw new java.io.IOException("Theme too large");
+            if (out.size() + n > ThemePalette.INSTANCE.importLimit()) throw new java.io.IOException("Theme too large");
             out.write(bytes, 0, n);
         }
         return out.toByteArray();
@@ -119,20 +99,22 @@ final class Appearance {
     static Style style(Context c, String name, String background, int light) {
         Style style = new Style();
         try {
-            JSONObject object;
-            if ("custom".equals(name)) object = checked(Prefs.of(c).getString("theme_json", "{}"));
+            ThemeDocument theme;
+            if ("custom".equals(name)) theme = ThemeSpec.checked(Prefs.of(c).getString("theme_json", "{}"));
             else if (Arrays.asList(PRESETS).contains(name) && !"mihrab".equals(name)) {
                 try (java.io.InputStream in = c.getAssets().open("themes/" + name + ".json")) {
-                    object = checked(new String(read(in), java.nio.charset.StandardCharsets.UTF_8));
+                    theme = ThemeSpec.checked(new String(read(in), java.nio.charset.StandardCharsets.UTF_8));
                 }
-            } else object = checked("{\"version\":1}");
-            JSONObject changes = object.optJSONObject("colors");
-            for (int i = 0; changes != null && i < BASE.length; i++)
-                if (changes.has(ThemeSpec.COLORS[i])) style.colors[i] = ThemeSpec.color(changes.getString(ThemeSpec.COLORS[i]));
-            style.mode = object.optString("background", ThemeCatalog.DEFAULT_BACKGROUND); style.lighting = object.optInt("lighting", DEFAULT_LIGHTING);
-            style.surface = new ThemeSurface(object.optString("surface", "classic"), style.colors);
-        } catch (Exception failure) { Log.w("MiqatAppearance", "Saved theme is invalid; using the original Mihrab", failure); }
-        if (Arrays.asList(ThemeSpec.BACKGROUNDS).contains(background)) style.mode = background;
+            } else theme = ThemeSpec.checked("{\"version\":1}");
+            Map<String, String> colors = theme.mergedColors(ThemeSpec.DEFAULT_COLORS);
+            for (int i = 0; i < BASE.length; i++) style.colors[i] = Color.parseColor(colors.get(ThemeCatalog.COLORS[i]));
+            if (theme.getBackground() != null) style.mode = theme.getBackground();
+            if (theme.getLighting() != null) style.lighting = theme.getLighting();
+            style.surface = new ThemeSurface(theme.getSurface() == null ? "classic" : theme.getSurface(), style.colors);
+        } catch (java.io.IOException | IllegalArgumentException failure) {
+            Log.w("MiqatAppearance", "Saved theme is invalid; using the original Mihrab", failure);
+        }
+        if (Arrays.asList(ThemeCatalog.BACKGROUNDS).contains(background)) style.mode = background;
         style.lighting = AppearanceLighting.INSTANCE.resolve(light, style.lighting);
         return style;
     }

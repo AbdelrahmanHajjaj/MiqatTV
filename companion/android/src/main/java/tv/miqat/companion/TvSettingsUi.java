@@ -11,6 +11,7 @@ import android.widget.*;
 import org.json.*;
 
 import tv.miqat.companion.core.*;
+import tv.miqat.core.ThemeDocument;
 
 import java.util.*;
 
@@ -709,41 +710,11 @@ final class TvSettingsUi {
 
     void validateSpecial(SettingSpec s, String value) throws Exception {
         if (s.getId().equals("appearance.custom-theme") && !value.isEmpty()) {
-            JSONObject theme = new JSONObject(tv.miqat.companion.lan.Json.read(value).toString());
-            tv.miqat.companion.lan.Json.keys(
-                    theme, "version", "colors", "background", "lighting", "surface");
-            if (!(theme.get("version") instanceof Integer) || theme.getInt("version") != 1)
-                throw new IllegalArgumentException();
-            if (theme.has("lighting")
-                    && (!(theme.get("lighting") instanceof Integer)
-                            || theme.getInt("lighting") < 0
-                            || theme.getInt("lighting") > 100))
-                throw new IllegalArgumentException();
-            if (theme.has("background")) {
-                String background = tv.miqat.companion.lan.Json.string(theme, "background");
-                if (background.equals("theme")
-                        || !spec("appearance.background").getOptions().contains(background))
-                    throw new IllegalArgumentException();
-            }
-            if (theme.has("surface")) {
-                String surfaceName = tv.miqat.companion.lan.Json.string(theme, "surface");
-                boolean found = false;
-                JSONArray surfaces = a.catalog.data.getJSONArray("themeSurfaces");
-                for (int i = 0; i < surfaces.length(); i++)
-                    if (surfaces.getString(i).equals(surfaceName)) found = true;
-                if (!found) throw new IllegalArgumentException();
-            }
-            JSONObject colors =
-                    theme.has("colors") ? theme.getJSONObject("colors") : new JSONObject();
-            Iterator<String> keys = colors.keys();
-            List<String> allowed = new ArrayList<>();
-            JSONArray palette = a.catalog.data.optJSONArray("themeKeys");
-            for (int i = 0; i < palette.length(); i++) allowed.add(palette.optString(i));
-            while (keys.hasNext()) {
-                String key = keys.next();
-                if (!allowed.contains(key) || !colors.getString(key).matches("#[0-9a-fA-F]{6}"))
-                    throw new IllegalArgumentException();
-            }
+            ThemeDocument theme = ThemeDocument.Companion.parse(
+                    value, s.getMaximum(), ThemeDocument.IntegerPolicy.EXACT_VALUE, true);
+            if (theme == null || !theme.supports(PhoneData.texts(a.catalog.data.getJSONArray("themeKeys")),
+                    spec("appearance.background").getOptions(), PhoneData.texts(a.catalog.data.getJSONArray("themeSurfaces"))))
+                throw new IllegalArgumentException("Invalid TV theme");
         }
         if (s.getId().equals("device.redirects") && !value.isEmpty()) {
             List<String> apps = spec("favourites.order").getOptions();
