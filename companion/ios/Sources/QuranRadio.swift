@@ -262,7 +262,7 @@ struct RadioSettings: View {
         Form {
             Section {
                 LabeledContent(station.title(preferences), value: station.place(preferences))
-                PhoneUi.bindRadioPlayback().toggle($preferences, value: Binding(
+                PhoneUi.bindRadioPlayback().toggle(preferences, value: Binding(
                     get: { radio.requested },
                     set: { enabled in
                         if enabled { play(station) }

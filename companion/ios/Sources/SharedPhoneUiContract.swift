@@ -22,7 +22,7 @@ protocol SharedPhoneUiContract {
     static func bindRemindersPerPrayer() -> PhoneActionBinding
     static func bindTestsOpen() -> PhoneActionBinding
     static func bindRadioStation() -> PhoneChoiceBinding
-    static func bindRadioPlayback() -> PhoneToggleBinding
+    static func bindRadioPlayback() -> PhoneLiveToggleBinding
     static func bindRadioPlay() -> PhoneActionBinding
     static func bindRadioStop() -> PhoneActionBinding
     static func bindRadioResume() -> PhoneToggleBinding
