@@ -28,6 +28,7 @@ const server = http.createServer((req, res) => {
   try {
     browser = await chromium.launch({channel: 'msedge', headless: true});
     page = await browser.newPage({viewport: {width: 1920, height: 1080}});
+    await page.clock.install();
     const originalPress = page.keyboard.press.bind(page.keyboard);
     page.keyboard.press = async (...args) => { await originalPress(...args); await page.waitForFunction(() => document.querySelector('#screen')?.getAttribute('aria-busy') !== 'true'); };
     const locatorPrototype=Object.getPrototypeOf(page.locator('body')), originalClick=locatorPrototype.click;
@@ -497,7 +498,7 @@ const server = http.createServer((req, res) => {
           await inputRestored();
           assert.equal(await page.locator('#input-video source').getAttribute('src'), inputSource);
         } else {
-          await page.waitForTimeout(650);
+          await page.clock.runFor(650);
           assert.equal(await audio.count(), 0);
           assert.equal(await page.locator('#input-video source').count(), 0);
         }
@@ -843,7 +844,7 @@ const server = http.createServer((req, res) => {
       }
       const first = initial.background === 'theme' ? 'miqat_quiet' : 'lattice';
       await nextRotation(initial.background === 'theme' ? 0.957 : 0);
-      await page.waitForTimeout(1100);
+      await page.clock.runFor(1100);
       assert.equal(await sheet(), theme, 'a draft and its stylesheet stay unchanged when the deadline passes in Settings');
       assert.equal((await stored()).theme, initial.theme);
       await goHome();
@@ -1079,10 +1080,18 @@ const server = http.createServer((req, res) => {
       if (leave) await leave();
       else await audio.dispatchEvent('ended');
       await page.waitForFunction(id => window.volumeCalls.some(call => call.action === 'release' && call.id === id), volume);
-      await page.waitForTimeout(600);
+      await page.clock.runFor(600);
       assert.equal(await page.locator('audio').count(), 0);
       assert.equal(await releases(volume), 1, 'Adhan cleanup releases its volume once');
       await audio.dispose();
+    }
+    async function dismissScheduledAdhan() {
+      await scheduledAlert('adhan');
+      await page.waitForFunction(() => window.mediaCalls.some(call => call.tag === 'AUDIO' && call.op === 'play'));
+      const volume = await page.evaluate(() => window.volumeCalls.findLast(call => call.action === 'prepare').id);
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(id => window.volumeCalls.some(call => call.action === 'release' && call.id === id), volume);
+      await page.clock.runFor(600);
     }
     async function hideDuringAlert() {
       const hiddenReports = await page.evaluate(() => {
@@ -1215,12 +1224,7 @@ const server = http.createServer((req, res) => {
         await page.keyboard.press('Enter');
         await page.keyboard.press('ArrowDown');
         assert.equal(await page.locator(':focus').getAttribute('data-value'), '1');
-        await scheduledAlert('adhan');
-        await page.waitForFunction(() => window.mediaCalls.some(call => call.tag === 'AUDIO' && call.op === 'play'));
-        const volume = await page.evaluate(() => window.volumeCalls.findLast(call => call.action === 'prepare').id);
-        await page.keyboard.press('Escape');
-        await page.waitForFunction(id => window.volumeCalls.some(call => call.action === 'release' && call.id === id), volume);
-        await page.waitForTimeout(600);
+        await dismissScheduledAdhan();
         assert.equal(await page.locator('#screen > .favourites-page').count(), 1, 'audio cleanup leaves the replacement editor open without a current input');
         assert.equal(await focused(), 'favourites-slot');
         assert.equal(await page.locator(':focus').getAttribute('data-value'), '1');
@@ -1352,12 +1356,7 @@ const server = http.createServer((req, res) => {
         await page.keyboard.press('Enter');
         await page.keyboard.press('ArrowRight');
         await assertAngle(5);
-        await scheduledAlert('adhan');
-        await page.waitForFunction(() => window.mediaCalls.some(call => call.tag === 'AUDIO' && call.op === 'play'));
-        const volume = await page.evaluate(() => window.volumeCalls.findLast(call => call.action === 'prepare').id);
-        await page.keyboard.press('Escape');
-        await page.waitForFunction(id => window.volumeCalls.some(call => call.action === 'release' && call.id === id), volume);
-        await page.waitForTimeout(600);
+        await dismissScheduledAdhan();
         assert.equal(await page.locator('#screen > .room-bearing').count(), 1, 'audio cleanup leaves the Room direction editor open without a current input');
         assert.equal(await page.locator(':focus').getAttribute('data-action'), 'room-confirm');
         await assertAngle(5);
@@ -2643,7 +2642,7 @@ const server = http.createServer((req, res) => {
         await page.evaluate(() => document.querySelector('audio').dispatchEvent(new Event('ended')));
       } else { await page.locator('[data-action=dismiss-alert]').click(); }
       await page.waitForFunction(expected => window.closeCount === expected, mode === 'adhan' ? 1 : 2);
-      await page.waitForTimeout(550);
+      await page.clock.runFor(550);
       assert.equal(await page.evaluate(() => window.mediaCalls.filter(c => c.tag === 'VIDEO' && c.op === 'play').length), 0, 'external alert closes without starting HDMI again');
     }
     await page.evaluate(() => {
@@ -2689,7 +2688,7 @@ const server = http.createServer((req, res) => {
     await page.waitForFunction(() => window.volumeReplies && window.volumeReplies.length === 1);
     const owners = await page.evaluate(() => window.volumeCalls.filter(call => call.action === 'prepare').map(call => call.id));
     assert.equal(new Set(owners).size, owners.length, 'each alert has a distinct volume owner');
-    await page.waitForTimeout(700); // Cross the 450 ms decoder-release delay while preparation is pending.
+    await page.clock.runFor(700);
     assert.equal(await page.evaluate(() => window.mediaCalls.filter(c => c.op === 'play' && c.tag === 'AUDIO').length), 0, 'the decoder delay cannot bypass volume preparation');
     await page.evaluate(() => { window.deferVolume = false; window.volumeReplies.shift()(); });
     await page.waitForFunction(() => window.mockMasterVolume === 15 && document.querySelector('audio')?.getAttribute('src'));
@@ -2770,6 +2769,7 @@ const server = http.createServer((req, res) => {
       // Sidebar focus now replaces the content, so check its rows before browsing other sections.
       for (const item of [...contentItems,...sidebarItems]) {
         await item.evaluate(el => { if (el.closest('button')) { el.closest('button').focus(); document.getElementById('screen').scrollLeft = document.getElementById('screen').scrollTop = 0; document.getElementById('overlay').scrollLeft = document.getElementById('overlay').scrollTop = 0; } else if (document.getElementById('stage').getAttribute('data-large-ui') === 'true') el.scrollIntoView({block:'center', inline:'nearest'}); });
+        await item.waitFor({state: 'visible'});
         const b = await item.boundingBox();
         assert.ok(b && b.x >= -0.1 && b.y >= -0.1 && b.x + b.width <= 1920.1 && b.y + b.height <= 1080.1, selector + ' stays on screen: ' + JSON.stringify(b));
         const ring = await item.evaluate(el => {
