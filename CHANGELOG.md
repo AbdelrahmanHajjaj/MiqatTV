@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- Android TV rejects theme files with repeated fields.
 - On Android 12 and later, updates from About on Miqat Phone and Android TV install without Android’s confirmation screen.
 - On Android TV, Arabic Changelog and Credits paragraphs read from right to left.
 - Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.

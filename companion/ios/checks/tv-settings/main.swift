@@ -7,7 +7,8 @@ func changes(_ draft: TVThemeDraft) -> [String: String]? {
 let existing = """
 {"version":1,"background":"solid","lighting":20,"surface":"glass","colors":{"gold-400":"#123ABC"}}
 """
-var draft = TVThemeDraft.read(existing)!
+let original = TVThemeDraft.read(existing)!
+var draft = original
 draft.colors?["gold-400"] = "#DEF123"
 let patch = changes(draft)!
 precondition(patch.count == 2 && patch["appearance.theme"] == "custom")
@@ -16,6 +17,13 @@ precondition(saved.colors == ["gold-400": "#DEF123"] && saved.background == "sol
     && saved.lighting == 20 && saved.surface == "glass")
 
 precondition(TVThemeDraft.read("")?.version == 1)
+let bom = "\u{FEFF}"
+let existingWithBom = bom + existing
+let atTVLimit = existingWithBom + String(repeating: " ", count: 8192 - existingWithBom.utf8.count)
+precondition(TVThemeDraft.read(atTVLimit) == original)
+precondition(TVThemeDraft.read(atTVLimit + " ") == nil)
+precondition(TVThemeDraft.read(bom + existingWithBom) == nil)
+precondition(TVThemeDraft.read(" " + existingWithBom) == nil)
 precondition(TVThemeDraft.read("{\"version\":1,\"unknown\":true}") == nil)
 precondition(TVThemeDraft.read("{\"version\":1,\"colors\":null}") == nil)
 draft.colors?["gold-400"] = "#123"

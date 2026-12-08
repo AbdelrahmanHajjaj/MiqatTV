@@ -9,8 +9,9 @@ public final class ThemeCheck {
         }
         ThemeSpec.checked("\uFEFF{\"version\":1,\"lighting\":35}");
         String normalizedNumbers = "{\"version\":1.0,\"lighting\":3.5e1}";
-        ThemeSpec.checkLanValue("\uFEFF" + normalizedNumbers, normalizedNumbers.length() + 3);
-        rejects(() -> ThemeSpec.checkLanValue("\uFEFF" + normalizedNumbers, normalizedNumbers.length() + 2));
+        if (!Integer.valueOf(35).equals(ThemeSpec.checkedLanValue("\uFEFF" + normalizedNumbers, normalizedNumbers.length() + 3).getLighting()))
+            throw new AssertionError("LAN lighting should parse to its exact integer value");
+        rejects(() -> ThemeSpec.checkedLanValue("\uFEFF" + normalizedNumbers, normalizedNumbers.length() + 2));
         rejects(() -> ThemeSpec.checked(normalizedNumbers));
         rejects(() -> ThemeSpec.checked("{\"version\":1,\"surface\":\"blur\"}"));
         int[] palette = ThemeSpec.BASE;

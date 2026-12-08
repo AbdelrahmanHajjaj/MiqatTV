@@ -8,6 +8,7 @@ import android.os.Looper;
 import android.view.KeyEvent;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import tv.miqat.companion.ThemeJson;
 import tv.miqat.companion.lan.Json;
 import tv.miqat.companion.lan.PairingRoutes;
 import tv.miqat.core.PrayerRules;
@@ -223,7 +224,9 @@ final class CompanionSettings implements PairingRoutes.Settings {
         LinkedHashMap<String,JSONObject> specs=new LinkedHashMap<>();
         for(int i=0;i<catalog.length();i++){JSONObject c=catalog.getJSONObject(i);if(values.has(c.getString("id")))specs.put(c.getString("id"),c);}
         LinkedHashMap<String,String> patch=new LinkedHashMap<>();
-        for(Iterator<String> it=changes.keys();it.hasNext();) {String id=it.next();validate(id,Json.string(changes,id),specs);patch.put(id,Json.string(changes,id));}
+        for(Iterator<String> it=changes.keys();it.hasNext();) {
+            String id=it.next();patch.put(id,validatedValue(id,Json.string(changes,id),specs));
+        }
         String requestedCity=patch.get("prayer.location");
         boolean methodOverride=PrayerRules.INSTANCE.hasPairedMethodOverride(Prefs.methodChoice(app),
             requestedCity!=null&&!requestedCity.equals(values.getString("prayer.location")),
@@ -264,7 +267,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         }
         return snapshot().put("status",committed?"saved":"uncertain").put("conflicts",new JSONArray());
     }
-    private void validate(String id,String value,Map<String,JSONObject> specs)throws Exception {
+    private String validatedValue(String id,String value,Map<String,JSONObject> specs)throws Exception {
         JSONObject c=specs.get(id);if(c==null)throw new IllegalArgumentException("Unknown setting");
         switch(c.getString("kind")) {
             case "toggle":if(!value.equals("true")&&!value.equals("false"))throw new IllegalArgumentException();break;
@@ -278,10 +281,12 @@ final class CompanionSettings implements PairingRoutes.Settings {
             case "text":
                 int maximum = c.getInt("maximum");
                 if(value.length()>maximum)throw new IllegalArgumentException();
-                if(id.equals("appearance.custom-theme")&&!value.isEmpty())ThemeSpec.checkLanValue(value, maximum);
+                if(id.equals("appearance.custom-theme")&&!value.isEmpty())
+                    return ThemeJson.encode(ThemeSpec.checkedLanValue(value, maximum)).toString();
                 if(id.equals("device.redirects"))redirects(value,specs.get("favourites.order"));break;
             default:throw new IllegalArgumentException();
         }
+        return value;
     }
     private static Set<String> options(JSONObject c)throws Exception {Set<String> values=new HashSet<>();JSONArray options=c.getJSONArray("options");for(int i=0;i<options.length();i++)values.add(options.getJSONObject(i).getString("value"));return values;}
     private static void redirects(String value,JSONObject apps)throws Exception {

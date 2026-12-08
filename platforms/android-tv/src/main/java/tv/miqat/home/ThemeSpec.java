@@ -24,8 +24,8 @@ final class ThemeSpec {
         return checked(json, ThemePalette.INSTANCE.importLimit(), ThemeDocument.IntegerPolicy.TOKEN);
     }
 
-    static void checkLanValue(String json, int maximumBytes) {
-        checked(json, maximumBytes, ThemeDocument.IntegerPolicy.EXACT_VALUE);
+    static ThemeDocument checkedLanValue(String json, int maximumBytes) {
+        return checked(json, maximumBytes, ThemeDocument.IntegerPolicy.EXACT_VALUE);
     }
 
     private static ThemeDocument checked(String json, int maximumBytes, ThemeDocument.IntegerPolicy integerPolicy) {

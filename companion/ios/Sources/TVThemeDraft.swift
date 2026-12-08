@@ -18,7 +18,9 @@ struct TVThemeDraft: Encodable, Equatable {
     }
 
     static func decode(_ value: String, maximum: Int32) -> Self? {
-        guard let document = ThemeDocument.companion.parse(document: value, maximumBytes: maximum) else { return nil }
+        guard let document = ThemeDocument.companion.parse(document: value, maximumBytes: maximum,
+                                                           integerPolicy: .exactValue, allowLeadingBom: true)
+        else { return nil }
         return Self(version: 1, colors: document.colors, background: document.background,
                     lighting: document.lighting?.intValue, surface: document.surface)
     }
