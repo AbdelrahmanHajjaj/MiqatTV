@@ -312,6 +312,15 @@ final class CompanionDeviceCheck {
             check(Integer.valueOf(35).equals(ThemeSpec.checked(savedTheme).getLighting()), "Saved lighting is accepted by the native theme reader");
             Appearance.Style style = Appearance.style(app, prefs.getString("theme", ""), prefs.getString("background", ""), prefs.getInt("lighting", -1));
             check(style.lighting == 35 && "solid".equals(style.mode), "The native appearance loads the paired custom theme from storage");
+            String strictTheme = "{\n  \"lighting\" : 40, \"background\" : \"solid\", \"version\" : 1\n}";
+            custom.put("appearance.custom-theme", strictTheme);
+            applied = client.call("POST", "/v1/settings", new JSONObject().put("expected", reloaded).put("changes", custom), credential).body;
+            check("saved".equals(applied.getString("status")), "A paired phone can apply a theme with integer tokens");
+            reloaded = client.call("GET", "/v1/settings", null, credential).body.getJSONObject("values");
+            check("custom".equals(reloaded.getString("appearance.theme"))
+                && strictTheme.equals(reloaded.getString("appearance.custom-theme"))
+                && strictTheme.equals(prefs.getString("theme_json", "")),
+                "A fresh read preserves the submitted theme text for paired phones comparing the original value");
             test.getTargetContext().startActivity(new Intent(test.getContext(), UiContractAppFixture.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY));
             until(()->!host.foreground&&!host.listening());

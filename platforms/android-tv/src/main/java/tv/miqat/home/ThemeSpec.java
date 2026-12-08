@@ -21,16 +21,19 @@ final class ThemeSpec {
     }
 
     static ThemeDocument checked(String json) {
-        return checked(json, ThemePalette.INSTANCE.importLimit(), ThemeDocument.IntegerPolicy.TOKEN);
+        return checked(parseIntegerTokens(json));
     }
 
     static ThemeDocument checkedLanValue(String json, int maximumBytes) {
-        return checked(json, maximumBytes, ThemeDocument.IntegerPolicy.EXACT_VALUE);
+        return checked(ThemeDocument.Companion.parse(json, maximumBytes, ThemeDocument.IntegerPolicy.EXACT_VALUE, true));
     }
 
-    private static ThemeDocument checked(String json, int maximumBytes, ThemeDocument.IntegerPolicy integerPolicy) {
+    static ThemeDocument parseIntegerTokens(String json) {
+        return ThemeDocument.Companion.parse(json, ThemePalette.INSTANCE.importLimit(), ThemeDocument.IntegerPolicy.TOKEN, true);
+    }
+
+    private static ThemeDocument checked(ThemeDocument theme) {
         ThemePalette rules = ThemePalette.INSTANCE;
-        ThemeDocument theme = ThemeDocument.Companion.parse(json, maximumBytes, integerPolicy, true);
         if (theme == null || !theme.supports(Arrays.asList(ThemeCatalog.COLORS),
                 Arrays.asList(ThemeCatalog.BACKGROUNDS), Arrays.asList(ThemeCatalog.SURFACES)))
             throw new IllegalArgumentException("Invalid theme document");

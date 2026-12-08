@@ -13,6 +13,7 @@ import tv.miqat.companion.lan.Json;
 import tv.miqat.companion.lan.PairingRoutes;
 import tv.miqat.core.PrayerRules;
 import tv.miqat.core.SettingChanges;
+import tv.miqat.core.ThemeDocument;
 import tv.miqat.core.UiContract;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -281,8 +282,10 @@ final class CompanionSettings implements PairingRoutes.Settings {
             case "text":
                 int maximum = c.getInt("maximum");
                 if(value.length()>maximum)throw new IllegalArgumentException();
-                if(id.equals("appearance.custom-theme")&&!value.isEmpty())
-                    return ThemeJson.encode(ThemeSpec.checkedLanValue(value, maximum)).toString();
+                if(id.equals("appearance.custom-theme")&&!value.isEmpty()) {
+                    ThemeDocument theme = ThemeSpec.checkedLanValue(value, maximum);
+                    return ThemeSpec.parseIntegerTokens(value) == null ? ThemeJson.encode(theme).toString() : value;
+                }
                 if(id.equals("device.redirects"))redirects(value,specs.get("favourites.order"));break;
             default:throw new IllegalArgumentException();
         }
