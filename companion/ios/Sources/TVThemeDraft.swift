@@ -30,7 +30,7 @@ struct TVThemeDraft: Encodable, Equatable {
     func changes(keys: [String], backgrounds: [String], surfaces: [String], maximum: Int) -> [String: String]? {
         guard let result = encoded(keys: keys, backgrounds: backgrounds, surfaces: surfaces, maximum: maximum)
         else { return nil }
-        return ["appearance.custom-theme": result.payload, "appearance.theme": "custom"]
+        return TvSettingEdits.shared.changesFor(id: "appearance.custom-theme", value: result.payload)
     }
 
     func encoded(keys: [String], backgrounds: [String], surfaces: [String], maximum: Int)

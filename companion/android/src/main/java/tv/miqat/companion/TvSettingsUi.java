@@ -80,25 +80,18 @@ final class TvSettingsUi {
     }
 
     private Map<String, String> pendingChanges() {
-        Map<String, String> changes = new LinkedHashMap<>();
-        changes.put(pendingId, pendingValue);
-        if (pendingId.equals("appearance.custom-theme") && !pendingValue.isEmpty())
-            changes.put("appearance.theme", "custom");
-        return changes;
+        return TvSettingEdits.INSTANCE.changesFor(pendingId, pendingValue);
     }
 
     private boolean matchesPending(Map<String, String> savedValues) {
-        for (Map.Entry<String, String> change : pendingChanges().entrySet()) {
-            String id = change.getKey();
-            String requested = change.getValue();
-            String saved = savedValues.get(id);
-            if (saved == null) return false;
-            if (id.equals("appearance.custom-theme") && !requested.isEmpty()) {
-                if (!ThemeDocument.Companion.matchesTvReadback(requested, saved, spec(id).getMaximum()))
-                    return false;
-            } else if (!requested.equals(saved)) return false;
+        int maximumThemeBytes = 0;
+        for (SettingSpec setting : a.backend().getSpecs()) {
+            if (setting.getId().equals(TvSettingEdits.PALETTE_ID)) {
+                maximumThemeBytes = setting.getMaximum();
+                break;
+            }
         }
-        return true;
+        return TvSettingEdits.INSTANCE.remaining(pendingChanges(), savedValues, maximumThemeBytes).isEmpty();
     }
 
     void readSettings() {

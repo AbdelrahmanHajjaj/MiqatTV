@@ -10,21 +10,6 @@ struct TVSettingEdit {
     func requestedValue(for key: String) -> String? { changes[key] ?? baseline[key] }
 
     func remaining(against values: [String: String]) -> [String: String] {
-        let paletteKey = "appearance.custom-theme"
-        let themeKey = "appearance.theme"
-        var remaining = changes.filter { key, requested in
-            let current = values[key]
-            guard key == paletteKey, let current, !current.isEmpty, !requested.isEmpty else {
-                return current != requested
-            }
-            return !ThemeDocument.companion.matchesTvReadback(requested: requested, readback: current,
-                                                              maximumBytes: TVThemeDraft.maximumTVBytes)
-        }
-        if let palette = changes[paletteKey], !palette.isEmpty, changes[themeKey] == "custom",
-           remaining[paletteKey] != nil || remaining[themeKey] != nil {
-            remaining[paletteKey] = palette
-            remaining[themeKey] = "custom"
-        }
-        return remaining
+        TvSettingEdits.shared.remaining(changes: changes, readback: values, maximumThemeBytes: TVThemeDraft.maximumTVBytes)
     }
 }
