@@ -11,11 +11,16 @@ import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.ParcelFileDescriptor;
 import android.os.PowerManager;
+import android.os.SystemClock;
+import android.service.notification.StatusBarNotification;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 import android.widget.Switch;
 import android.widget.TextView;
 
@@ -30,7 +35,9 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -57,7 +64,8 @@ final class PhoneRadioCheck {
         if (fixture && !offline && !dismiss)
             check(PhoneAlarms.notifications(c), "Grant prayer notification access before scheduling Adhan");
         String id = fixture ? "cairo" : scenario;
-        JSONObject station = PhoneData.get(c).station(id);
+        PhoneData data = PhoneData.get(c);
+        JSONObject station = data.station(id);
         check(station != null, "Unknown radio test station");
         String originalUrl = station.getString("url");
         SharedPreferences prefs = c.getSharedPreferences("companion", Context.MODE_PRIVATE);
@@ -117,18 +125,32 @@ final class PhoneRadioCheck {
                 checkArtwork(test, c, home, player, capture);
                 return;
             }
-            if (!arabic && !dismiss) {
+            awaitRadioNotice(test, c, player, data, station, arabic, false);
+            if (!dismiss) {
                 on(test, () -> {
                     View quick = home.findViewById(android.R.id.content).findViewWithTag("phone.radio.quick");
-                    check(quick.isShown() && "Pause".contentEquals(quick.getContentDescription())
+                    check(quick.isShown() && data.text("phone_pause", arabic).contentEquals(quick.getContentDescription())
                             && quick.performClick(), "Home shortcut did not pause Radio");
                 });
-                await(test, () -> PhoneRadio.status().equals("phone_radio_paused"), 5000, "Home shortcut did not pause playback");
-                radioNotice(c).contentIntent.send();
+                StatusBarNotification paused = awaitRadioNotice(test, c, player, data, station, arabic, true);
+                paused.getNotification().contentIntent.send();
                 await(test, () -> home.page.equals("prayers") && home.radio.popup != null
                         && home.radio.popup.isShowing(), 5000, "Media notification did not open the Home popup");
                 on(test, () -> click(home, "radio.play"));
                 await(test, () -> PhoneRadio.status().equals("phone_radio_live"), 15000, "Popup Play did not reconnect");
+                if (!arabic) {
+                    checkPublishedPauseStop(test, c, player, data, station);
+                    on(test, () -> click(home, "radio.play"));
+                    await(test, () -> PhoneRadio.status().equals("phone_radio_live"), 15000,
+                            "Popup Play did not start a new session after paused notification Stop");
+                    player = mediaPlayer(test, c);
+                    awaitRadioNotice(test, c, player, data, station, false, false);
+                    checkRapidStop(test, c, home, player);
+                    on(test, () -> click(home, "radio.play"));
+                    await(test, () -> PhoneRadio.status().equals("phone_radio_live"), 15000,
+                            "Popup Play did not start a new session after rapid Stop");
+                    player = mediaPlayer(test, c);
+                }
                 on(test, () -> click(home, "radio.close"));
             }
             shell(test, "am start -W -a android.settings.SETTINGS");
@@ -142,11 +164,7 @@ final class PhoneRadioCheck {
                 } finally {
                     control.recycle();
                 }
-                await(test, () -> PhoneRadio.status().equals("phone_radio_paused"), 5000,
-                        "The media notification did not pause before dismissing");
-                await(test, () -> radioNotice(c) != null
-                                && (radioNotice(c).flags & Notification.FLAG_FOREGROUND_SERVICE) == 0,
-                        5000, "Paused radio still has a foreground notification");
+                awaitRadioNotice(test, c, player, data, station, false, true);
                 dismissMedia(test, PhoneRadio.stationName(station, false));
                 await(test, () -> !PhoneRadio.hasSession() && radioNotice(c) == null, 5000,
                         "Dismissing the paused media card left a radio session active");
@@ -168,12 +186,13 @@ final class PhoneRadioCheck {
                     && !c.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()
                     && settingsPackage.equals(PhoneRuntimeCheck.activePackage(test)));
             clickSystemMedia(test, "Pause");
-            await(test, () -> PhoneRadio.status().equals("phone_radio_paused"), 5000,
-                    "System media Pause did not release playback");
+            String pausedKey = awaitRadioNotice(test, c, player, data, station, false, true).getKey();
             clickSystemMedia(test, "Play");
             await(test, () -> PhoneRadio.status().equals("phone_radio_live"), 15000,
                     "System media Play did not resume paused radio");
-            if (android.os.Build.VERSION.SDK_INT >= 33) clickSystemMedia(test, "Stop radio");
+            String resumedKey = awaitRadioNotice(test, c, player, data, station, false, false).getKey();
+            check(pausedKey.equals(resumedKey), "Radio replaced the paused card on Play");
+            if (Build.VERSION.SDK_INT >= 33) clickSystemMedia(test, "Stop radio");
             else radioNotice(c).actions[1].actionIntent.send();
             await(test, () -> !PhoneRadio.hasSession() && radioNotice(c) == null, 5000,
                     "Stop left the radio session or media notification active");
@@ -355,10 +374,187 @@ final class PhoneRadioCheck {
         return a.radio.popup.getWindow().getDecorView().findViewWithTag(tag);
     }
 
+    private static List<StatusBarNotification> radioNotices(Context c) {
+        List<StatusBarNotification> notices = new ArrayList<>();
+        for (StatusBarNotification entry : c.getSystemService(NotificationManager.class).getActiveNotifications()) {
+            if (PhoneRadio.CHANNEL.equals(entry.getNotification().getChannelId())) notices.add(entry);
+        }
+        return notices;
+    }
+
     private static Notification radioNotice(Context c) {
-        for (var entry : c.getSystemService(NotificationManager.class).getActiveNotifications())
-            if (PhoneRadio.CHANNEL.equals(entry.getNotification().getChannelId())) return entry.getNotification();
-        return null;
+        List<StatusBarNotification> notices = radioNotices(c);
+        return notices.isEmpty() ? null : notices.get(0).getNotification();
+    }
+
+    private static StatusBarNotification awaitRadioNotice(Instrumentation test, Context c, MediaController player,
+            PhoneData data, JSONObject station, boolean arabic, boolean paused) throws Exception {
+        String statusKey = paused ? "phone_radio_paused" : "phone_radio_live";
+        String status = data.text(statusKey, arabic);
+        String transport = data.text(paused ? "phone_resume" : "phone_pause", arabic);
+        String stop = data.text("phone_radio_stop", arabic);
+        String title = PhoneRadio.stationName(station, arabic);
+        StatusBarNotification[] matched = {null};
+        await(test, () -> {
+            List<StatusBarNotification> notices = radioNotices(c);
+            if (notices.size() != 1 || !statusKey.equals(PhoneRadio.status())) return false;
+            StatusBarNotification entry = notices.get(0);
+            Notification notice = entry.getNotification();
+            boolean foreground = (notice.flags & Notification.FLAG_FOREGROUND_SERVICE) != 0;
+            PlaybackState playback = player.getPlaybackState();
+            if (foreground == paused || !title.contentEquals(notice.extras.getString(Notification.EXTRA_TITLE, ""))
+                    || !status.contentEquals(notice.extras.getString(Notification.EXTRA_TEXT, ""))
+                    || !notice.extras.getString(Notification.EXTRA_TEMPLATE, "").endsWith("$MediaStyle")
+                    || notice.contentIntent == null || notice.deleteIntent == null
+                    || !player.getSessionToken().equals(notice.extras.getParcelable(Notification.EXTRA_MEDIA_SESSION))
+                    || notice.actions == null || notice.actions.length != 2
+                    || !transport.contentEquals(notice.actions[0].title) || notice.actions[0].actionIntent == null
+                    || !stop.contentEquals(notice.actions[1].title) || notice.actions[1].actionIntent == null
+                    || playback == null
+                    || playback.getState() != (paused ? PlaybackState.STATE_PAUSED : PlaybackState.STATE_PLAYING)) {
+                return false;
+            }
+            long expected = PlaybackState.ACTION_STOP | (paused ? PlaybackState.ACTION_PLAY : PlaybackState.ACTION_PAUSE);
+            long forbidden = paused ? PlaybackState.ACTION_PAUSE : PlaybackState.ACTION_PLAY;
+            if ((playback.getActions() & expected) != expected || (playback.getActions() & forbidden) != 0
+                    || playback.getCustomActions().stream().noneMatch(action ->
+                            "tv.miqat.companion.STOP_RADIO".equals(action.getAction())
+                                    && stop.contentEquals(action.getName()))) {
+                return false;
+            }
+            matched[0] = entry;
+            return true;
+        }, 5000, "Expected one Radio notification reading " + status + " with " + transport + " and " + stop
+                + " from the current media session");
+        StatusBarNotification entry = matched[0];
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+            LiveUiCheck.until(() -> postedRadioPayload(test, entry.getKey(), status, transport, stop));
+        return entry;
+    }
+
+    private static void checkPublishedPauseStop(Instrumentation test, Context c, MediaController player,
+            PhoneData data, JSONObject station) throws Exception {
+        String title = PhoneRadio.stationName(station, false);
+        String playingKey = awaitRadioNotice(test, c, player, data, station, false, false).getKey();
+        boolean listsPostedKeys = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
+        try {
+            clickSystemMedia(test, "Pause");
+            StatusBarNotification paused = awaitRadioNotice(test, c, player, data, station, false, true);
+            check(playingKey.equals(paused.getKey()), "Radio replaced the playing card on Pause");
+            awaitStationPlay(test, title);
+            LiveUiCheck.until(() -> visibleStationTitles(test, title) == 1);
+            awaitRadioStopped(test, c, player, "Paused notification Stop",
+                    () -> paused.getNotification().actions[1].actionIntent.send());
+            if (listsPostedKeys) LiveUiCheck.until(() -> !radioNoticePosted(test, playingKey));
+            LiveUiCheck.until(() -> visibleStationTitles(test, title) == 0);
+        } finally {
+            shell(test, "cmd statusbar collapse");
+        }
+    }
+
+    private static boolean postedRadioPayload(Instrumentation test, String key, String status,
+            String transport, String stop) throws IOException {
+        // Android's app-facing query includes enqueued updates, but shell `get` reads the posted record.
+        // UiAutomation passes the command to Runtime.exec without a shell to strip quotes.
+        check(key.chars().noneMatch(Character::isWhitespace), "Radio notification key contains whitespace");
+        boolean matchedText = false;
+        boolean actions = false;
+        int actionCount = 0;
+        List<String> expectedActions = List.of(transport, stop);
+        try (BufferedReader reader = notificationCommand(test, "get " + key)) {
+            for (String raw; (raw = reader.readLine()) != null;) {
+                String line = raw.trim();
+                if (line.startsWith("android.text=")) matchedText = line.endsWith(" (" + status + ")");
+                if (line.equals("actions={")) {
+                    actions = true;
+                    continue;
+                }
+                if (!actions) continue;
+                if (line.equals("}")) {
+                    actions = false;
+                    continue;
+                }
+                if (actionCount >= expectedActions.size() || !line.startsWith(
+                        "[" + actionCount + "] \"" + expectedActions.get(actionCount) + "\" -> PendingIntent")) {
+                    return false;
+                }
+                actionCount++;
+            }
+        }
+        return matchedText && actionCount == expectedActions.size();
+    }
+
+    private static BufferedReader notificationCommand(Instrumentation test, String operation) {
+        return new BufferedReader(new InputStreamReader(new ParcelFileDescriptor.AutoCloseInputStream(
+                test.getUiAutomation().executeShellCommand("cmd notification " + operation)), StandardCharsets.UTF_8));
+    }
+
+    private static boolean radioNoticePosted(Instrumentation test, String key) throws IOException {
+        try (BufferedReader reader = notificationCommand(test, "list")) {
+            for (String posted; (posted = reader.readLine()) != null;) {
+                if (key.equals(posted)) return true;
+            }
+            return false;
+        }
+    }
+
+    private static int visibleStationTitles(Instrumentation test, String title) {
+        int count = 0;
+        for (AccessibilityWindowInfo window : test.getUiAutomation().getWindows()) {
+            AccessibilityNodeInfo root = window.getRoot();
+            try {
+                if (root == null || !"com.android.systemui".equals(String.valueOf(root.getPackageName()))) continue;
+                for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(title)) {
+                    try {
+                        if (node.isVisibleToUser() && title.equals(String.valueOf(node.getText()))) count++;
+                    } finally {
+                        node.recycle();
+                    }
+                }
+            } finally {
+                if (root != null) root.recycle();
+                window.recycle();
+            }
+        }
+        return count;
+    }
+
+    private interface StopAction {
+        void stop() throws Exception;
+    }
+
+    private static void awaitRadioStopped(Instrumentation test, Context c, MediaController player, String action,
+            StopAction stop) throws Exception {
+        CountDownLatch destroyed = new CountDownLatch(1);
+        MediaController.Callback callback = new MediaController.Callback() {
+            @Override public void onSessionDestroyed() {
+                destroyed.countDown();
+            }
+        };
+        player.registerCallback(callback, new Handler(Looper.getMainLooper()));
+        try {
+            stop.stop();
+            check(destroyed.await(5, TimeUnit.SECONDS), action + " left the Android media session active");
+            await(test, () -> !PhoneRadio.hasSession() && radioNotices(c).isEmpty(), 5000,
+                    action + " left Radio or its notification active");
+        } finally {
+            player.unregisterCallback(callback);
+        }
+    }
+
+    private static void checkRapidStop(Instrumentation test, Context c, MainActivity home, MediaController player)
+            throws Exception {
+        awaitRadioStopped(test, c, player, "Rapid Stop", () -> on(test, () -> {
+            click(home, "radio.pause");
+            check(PhoneRadio.status().equals("phone_radio_paused"), "Rapid Stop did not begin from Pause");
+            click(home, "radio.stop");
+            check(!PhoneRadio.hasSession(), "Rapid Stop left Radio active");
+        }));
+        long clearedAt = SystemClock.uptimeMillis();
+        await(test, () -> {
+            check(radioNotices(c).isEmpty(), "A stale Radio notification was posted after rapid Stop");
+            return SystemClock.uptimeMillis() - clearedAt >= 1000;
+        }, 5000, "Could not confirm Radio notifications stayed cleared after rapid Stop");
     }
 
     private static MediaController mediaPlayer(Instrumentation test, Context context) {
@@ -379,7 +575,7 @@ final class PhoneRadioCheck {
     }
 
     private static void clickSystemMedia(Instrumentation test, String label) throws Exception {
-        if (android.os.Build.VERSION.SDK_INT >= 33) shell(test, "cmd statusbar expand-settings");
+        if (Build.VERSION.SDK_INT >= 33) shell(test, "cmd statusbar expand-settings");
         else shell(test, "cmd statusbar expand-notifications");
         AccessibilityNodeInfo control = mediaNode(test, label);
         try {
@@ -406,14 +602,40 @@ final class PhoneRadioCheck {
         return found;
     }
 
-    private static void dismissMedia(Instrumentation test, String station) throws Exception {
-        AccessibilityNodeInfo card = mediaNode(test, station);
-        try {
-            while (card != null && !card.isLongClickable()) {
-                AccessibilityNodeInfo parent = card.getParent();
+    private static void awaitStationPlay(Instrumentation test, String station) throws Exception {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            mediaNode(test, "Play").recycle();
+            return;
+        }
+        LiveUiCheck.until(() -> {
+            AccessibilityNodeInfo card = mediaCard(PhonePresentationCheck.systemUiNode(test, station, false));
+            if (card == null) return false;
+            try {
+                AccessibilityNodeInfo play = PhonePresentationCheck.find(card, "Play", false);
+                if (play == null) return false;
+                try {
+                    return play.isEnabled() && play.isClickable();
+                } finally {
+                    play.recycle();
+                }
+            } finally {
                 card.recycle();
-                card = parent;
             }
+        });
+    }
+
+    private static AccessibilityNodeInfo mediaCard(AccessibilityNodeInfo node) {
+        while (node != null && !node.isLongClickable()) {
+            AccessibilityNodeInfo parent = node.getParent();
+            node.recycle();
+            node = parent;
+        }
+        return node;
+    }
+
+    private static void dismissMedia(Instrumentation test, String station) throws Exception {
+        AccessibilityNodeInfo card = mediaCard(mediaNode(test, station));
+        try {
             check(card != null && card.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK),
                     "SystemUI did not open the paused media card's dismissal options");
         } finally {

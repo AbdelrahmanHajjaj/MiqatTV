@@ -14,7 +14,7 @@ import static tv.miqat.companion.PhoneRuntimeCheck.await;
 
 @SuppressWarnings("deprecation")
 final class PhonePresentationCheck {
-    private static AccessibilityNodeInfo find(AccessibilityNodeInfo node,String value,boolean id) {
+    static AccessibilityNodeInfo find(AccessibilityNodeInfo node,String value,boolean id) {
         CharSequence text=node.getText(),description=node.getContentDescription();
         boolean words=text!=null && text.toString().regionMatches(true,0,value,0,value.length())
                 || description!=null && description.toString().regionMatches(true,0,value,0,value.length());

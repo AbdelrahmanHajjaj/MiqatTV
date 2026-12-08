@@ -43,6 +43,7 @@
 - On Android and iPhone, choose a prayer to preview the short or full Adhan, spoken reminders, and announcements, or schedule a background test. On iPhone, you can cancel a pending test after reopening Miqat.
 - Android phone and iPhone let you choose the Prayer Home countdown, its position, which prayer times appear, and the mihrab opacity. Reset layout restores the default layout.
 - On Android and iPhone, the Quran Radio switch starts or stops the selected station. Turn on Resume after Adhan to continue listening after Miqat’s Adhan.
+- On Android phones, the Quran Radio notification shows when playback is paused and clears when you stop it.
 - On iPhone, you can start another Test Adhan when the previous countdown ends.
 - Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable. Android Radio artwork follows the saved theme and background.
 - On LG TVs, choose Custom in Appearance to edit palette colours with the remote. Apply theme saves the colours and background while keeping text readable.
