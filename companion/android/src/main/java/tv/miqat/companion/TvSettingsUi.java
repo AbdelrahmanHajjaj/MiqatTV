@@ -94,7 +94,7 @@ final class TvSettingsUi {
             String saved = savedValues.get(id);
             if (saved == null) return false;
             if (id.equals("appearance.custom-theme") && !requested.isEmpty()) {
-                if (!ThemeDocument.Companion.equivalent(requested, saved, spec(id).getMaximum()))
+                if (!ThemeDocument.Companion.matchesTvReadback(requested, saved, spec(id).getMaximum()))
                     return false;
             } else if (!requested.equals(saved)) return false;
         }

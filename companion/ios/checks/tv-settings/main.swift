@@ -153,6 +153,11 @@ let changedTheme = storedTheme.replacingOccurrences(of: "#DEF123", with: "#FFFFF
 let interveningEdit = [themeKey: changedTheme, "appearance.theme": "custom"]
 precondition(retry.remaining(against: interveningEdit) == themePatch)
 precondition(retry.remaining(against: afterLostResponse).isEmpty)
+var legacyReadback = afterLostResponse
+legacyReadback[themeKey] = storedTheme.replacingOccurrences(of: "\"lighting\":20", with: "\"lighting\":20.0")
+let correctedTheme = TVSettingEdit(baseline: legacyReadback, changes: afterLostResponse)
+precondition(correctedTheme.remaining(against: legacyReadback) == correctedTheme.changes)
+precondition(correctedTheme.remaining(against: afterLostResponse).isEmpty)
 let invalidTheme = #"{"version":1,"version":1}"#
 for readback in [changedTheme, invalidTheme, ""] {
     precondition(pendingTheme.remaining(against: [themeKey: readback, "appearance.theme": "custom"])

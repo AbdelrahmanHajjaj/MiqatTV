@@ -148,15 +148,19 @@ class ThemePaletteTest {
     fun savedThemeMatchesTheSubmittedValueAfterReencoding() {
         val submitted = """{"surface":"glass","lighting":35.0,"colors":{"mist-400":"#FFFFFF","gold-400":"#8EDBD2"},"version":1}"""
         val stored = """{"version":1,"lighting":35,"surface":"glass","colors":{"gold-400":"#8EDBD2","mist-400":"#FFFFFF"}}"""
+        val legacy = stored.replace("\"lighting\":35", "\"lighting\":35.0")
         val changed = stored.replace("#8EDBD2", "#AABBCC")
         val invalid = stored.replace("35", "35,\"lighting\":35")
         val limit = submitted.length + 3
-        assertTrue(ThemeDocument.equivalent(submitted, stored, limit))
-        assertTrue(ThemeDocument.equivalent("\uFEFF$submitted", stored, limit))
-        assertFalse(ThemeDocument.equivalent("\uFEFF$submitted", stored, limit - 1))
-        assertFalse(ThemeDocument.equivalent(submitted, changed, limit))
-        assertFalse(ThemeDocument.equivalent(submitted, invalid, limit))
-        assertFalse(ThemeDocument.equivalent(invalid, invalid, invalid.length))
+        assertTrue(ThemeDocument.matchesTvReadback(submitted, stored, limit))
+        assertTrue(ThemeDocument.matchesTvReadback("\uFEFF$submitted", stored, limit))
+        assertFalse(ThemeDocument.matchesTvReadback("\uFEFF$submitted", stored, limit - 1))
+        assertTrue(ThemeDocument.matchesTvReadback(stored, "\uFEFF$stored", stored.length + 3))
+        assertFalse(ThemeDocument.matchesTvReadback(stored, "\uFEFF$stored", stored.length + 2))
+        assertFalse(ThemeDocument.matchesTvReadback(stored, legacy, limit))
+        assertFalse(ThemeDocument.matchesTvReadback(submitted, changed, limit))
+        assertFalse(ThemeDocument.matchesTvReadback(submitted, invalid, limit))
+        assertFalse(ThemeDocument.matchesTvReadback(invalid, invalid, invalid.length))
     }
 
     @Test

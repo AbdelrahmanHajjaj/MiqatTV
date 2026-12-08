@@ -96,6 +96,7 @@ final class LanCheck {
         int[] reads = {0}, writes = {0}, commands = {0};
         String[] setting = {"100"};
         AtomicReference<String> activeTheme = new AtomicReference<>();
+        AtomicReference<String> storedTheme = new AtomicReference<>(STORED_THEME);
         boolean[] uncertain = {false}, dropAck = {false}, dropCommand = {false}, dropThemeReply = {false};
         org.json.JSONArray controls =
                 new org.json.JSONArray()
@@ -136,7 +137,7 @@ final class LanCheck {
                                 org.json.JSONArray offered = controls;
                                 String theme = activeTheme.get();
                                 if (theme != null) {
-                                    values.put("appearance.custom-theme", STORED_THEME)
+                                    values.put("appearance.custom-theme", storedTheme.get())
                                             .put("appearance.theme", theme)
                                             .put("appearance.background", "theme");
                                     offered = new org.json.JSONArray(controls.toString())
@@ -512,7 +513,7 @@ final class LanCheck {
                 remoteRelease.countDown();
                 LiveUiCheck.untilUi(test, () -> !activity.remoteUi.remoteLoading);
                 checkSyncTimeline(test, activity, setting, uncertain, rejectSync, syncStarted, syncRelease, capture);
-                checkThemeRecovery(test, activity, activeTheme, writes);
+                checkThemeRecovery(test, activity, activeTheme, storedTheme, writes);
                 test.runOnMainSync(() -> activity.tvListUi.forgetTv(activity.real()));
                 LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.lanTvs.isEmpty());
                 check(fixture.store.read().isEmpty());
@@ -527,7 +528,7 @@ final class LanCheck {
     }
 
     private static void checkThemeRecovery(android.app.Instrumentation test, MainActivity activity,
-            AtomicReference<String> activeTheme, int[] writes) throws Exception {
+            AtomicReference<String> activeTheme, AtomicReference<String> storedTheme, int[] writes) throws Exception {
         TvSettingsUi ui = activity.settingsUi;
         activeTheme.set("mihrab");
         PhoneUiCheck.on(test, () -> {
@@ -552,7 +553,16 @@ final class LanCheck {
                         && "mihrab".equals(ui.snapshot.getValues().get("appearance.theme"))
                         && STORED_THEME.equals(ui.snapshot.getValues().get("appearance.custom-theme")),
                 "A matching stored palette with a built-in theme active must keep the edit pending"));
+        String legacyTheme = STORED_THEME.replace("\"lighting\":35", "\"lighting\":35.0");
+        storedTheme.set(legacyTheme);
         activeTheme.set("custom");
+        PhoneUiCheck.on(test, ui::readSettings);
+        LiveUiCheck.untilUi(test, ui::editable);
+        PhoneUiCheck.on(test, () -> PhoneUiCheck.check(ui.isPending("appearance.custom-theme")
+                        && "custom".equals(ui.snapshot.getValues().get("appearance.theme"))
+                        && legacyTheme.equals(ui.snapshot.getValues().get("appearance.custom-theme")),
+                "Legacy decimal lighting with Custom active must keep the edit pending"));
+        storedTheme.set(STORED_THEME);
         PhoneUiCheck.on(test, ui::readSettings);
         LiveUiCheck.untilUi(test, ui::editable);
         PhoneUiCheck.on(test, () -> PhoneUiCheck.check(!ui.hasPending()

@@ -16,11 +16,11 @@ class ThemeDocument private constructor(
     enum class IntegerPolicy { TOKEN, EXACT_VALUE }
 
     companion object {
-        fun equivalent(first: String, second: String, maximumBytes: Int): Boolean {
-            val left = parse(first, maximumBytes, IntegerPolicy.EXACT_VALUE, allowLeadingBom = true) ?: return false
-            val right = parse(second, maximumBytes, IntegerPolicy.EXACT_VALUE, allowLeadingBom = true) ?: return false
-            return left.colors == right.colors && left.background == right.background &&
-                left.lighting == right.lighting && left.surface == right.surface
+        fun matchesTvReadback(requested: String, readback: String, maximumBytes: Int): Boolean {
+            val expected = parse(requested, maximumBytes, IntegerPolicy.EXACT_VALUE, allowLeadingBom = true) ?: return false
+            val saved = parse(readback, maximumBytes, IntegerPolicy.TOKEN, allowLeadingBom = true) ?: return false
+            return expected.colors == saved.colors && expected.background == saved.background &&
+                expected.lighting == saved.lighting && expected.surface == saved.surface
         }
 
         fun parse(document: String, maximumBytes: Int): ThemeDocument? =
