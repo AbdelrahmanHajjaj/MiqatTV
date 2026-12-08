@@ -415,13 +415,19 @@ class ThemeCommandTest(unittest.TestCase):
                     self.assertIn("TV did not save the theme: Bundle[{saved=false}]", error.getvalue())
                     tv.return_value.start.assert_not_called()
 
-    def test_theme_rejects_untransportable_files_before_calling_the_tv(self):
+    def test_theme_rejects_invalid_files_before_importing(self):
         from io import StringIO
         from unittest.mock import patch
         failures = (
             (b' ' * (device.THEME_MAX_BYTES + 1), "Theme is too large"),
             (b'\xff', "invalid start byte"),
             (b'{"version":1}\0', "Theme contains a NUL character"),
+            (b'\xef\xbb\xbf{"version":1}', "Unexpected UTF-8 BOM"),
+            (b'{"version":}', "Expecting value"),
+            (b'{"version":1} {}', "Extra data"),
+            (b'{"version":NaN}', "Invalid JSON constant: NaN"),
+            (b'{"version":Infinity}', "Invalid JSON constant: Infinity"),
+            (b'{"version":-Infinity}', "Invalid JSON constant: -Infinity"),
         )
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "theme.json"
@@ -431,6 +437,7 @@ class ThemeCommandTest(unittest.TestCase):
                         patch.object(device, "Device") as tv, patch("sys.stderr", new_callable=StringIO) as error:
                     path.write_bytes(data)
                     adb.return_value.run.return_value = "device"
+                    adb.return_value.shell.return_value = "Bundle[{saved=true}]"
                     self.assertEqual(device.main(args), 1)
                     self.assertIn(message, error.getvalue())
                     adb.return_value.shell.assert_not_called()

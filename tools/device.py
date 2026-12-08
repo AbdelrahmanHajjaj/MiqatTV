@@ -437,6 +437,10 @@ class Adb:
         return self.run("shell", command)
 
 
+def reject_json_constant(value):
+    raise ValueError("Invalid JSON constant: " + value)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tv", default=os.environ.get("TV"), help="Connected ADB address/serial (or TV environment variable)")
@@ -489,6 +493,7 @@ def main(argv=None):
             if len(data) > THEME_MAX_BYTES: raise ValueError("Theme is too large")
             theme = data.decode("utf-8")
             if "\0" in theme: raise ValueError("Theme contains a NUL character")
+            json.loads(theme, parse_constant=reject_json_constant)
             # Android 11's content --bind parser rejects JSON colons; --arg passes the document intact.
             result = adb.shell("content call --uri content://tv.miqat.home.setup --method set_theme --arg "
                                + shlex.quote(theme))
