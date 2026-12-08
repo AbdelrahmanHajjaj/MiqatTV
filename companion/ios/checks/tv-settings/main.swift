@@ -146,16 +146,22 @@ let pendingTheme = TVSettingEdit(baseline: [themeKey: existing, "appearance.them
 precondition(pendingTheme.remaining(against: pendingTheme.baseline) == themePatch)
 let afterLostResponse = [themeKey: storedTheme, "appearance.theme": "custom"]
 precondition(pendingTheme.remaining(against: afterLostResponse).isEmpty)
-precondition(pendingTheme.remaining(against: [themeKey: storedTheme, "appearance.theme": "mihrab"])
-    == ["appearance.theme": "custom"])
+let paletteOnlyReadback = [themeKey: storedTheme, "appearance.theme": "mihrab"]
+let retry = TVSettingEdit(baseline: paletteOnlyReadback, changes: pendingTheme.remaining(against: paletteOnlyReadback))
+precondition(retry.changes == themePatch)
 let changedTheme = storedTheme.replacingOccurrences(of: "#DEF123", with: "#FFFFFF")
+let interveningEdit = [themeKey: changedTheme, "appearance.theme": "custom"]
+precondition(retry.remaining(against: interveningEdit) == themePatch)
+precondition(retry.remaining(against: afterLostResponse).isEmpty)
 let invalidTheme = #"{"version":1,"version":1}"#
 for readback in [changedTheme, invalidTheme, ""] {
     precondition(pendingTheme.remaining(against: [themeKey: readback, "appearance.theme": "custom"])
-        == [themeKey: submittedTheme])
+        == themePatch)
 }
+let activation = TVSettingEdit(baseline: paletteOnlyReadback, changes: ["appearance.theme": "custom"])
+precondition(activation.remaining(against: afterLostResponse).isEmpty)
 let invalidEdit = TVSettingEdit(baseline: [:], changes: [themeKey: invalidTheme])
 precondition(invalidEdit.remaining(against: [themeKey: invalidTheme]) == invalidEdit.changes)
 let clearedTheme = TVSettingEdit(baseline: [themeKey: existing], changes: [themeKey: ""])
 precondition(clearedTheme.remaining(against: [themeKey: ""]).isEmpty)
-print("TV settings recognizes a committed theme after a lost response and keeps different or invalid themes pending.")
+print("TV settings retries the palette and Custom selection together and confirms both against readback.")
