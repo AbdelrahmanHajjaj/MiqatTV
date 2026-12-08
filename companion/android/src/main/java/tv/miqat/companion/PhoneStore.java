@@ -7,6 +7,7 @@ import org.json.*;
 
 import tv.miqat.companion.core.PhonePrayerRules;
 import tv.miqat.core.PrayerRules;
+import tv.miqat.core.ThemeDocument;
 
 import java.io.IOException;
 import java.util.*;
@@ -32,9 +33,9 @@ final class PhoneStore {
         this.data = data;
         this.values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
         String palette = value(PhoneTheme.STORAGE);
-        JSONObject document = palette.isEmpty() ? null : PhoneTheme.decode(palette);
+        ThemeDocument document = palette.isEmpty() ? null : PhoneTheme.decode(data, palette);
         customColors = document == null ? null : PhoneTheme.colors(data, document);
-        customBackground = document == null ? null : document.optString("background", null);
+        customBackground = document == null ? null : document.getBackground();
         if (value("appearance.theme").equals("custom") && customColors == null)
             throw new IllegalArgumentException("Missing custom palette");
         activeColors = colors(value("appearance.theme"));
@@ -139,8 +140,8 @@ final class PhoneStore {
         String custom = values.get(PhoneTheme.STORAGE);
         if (custom != null && !custom.isEmpty()) {
             try {
-                PhoneTheme.colors(data, PhoneTheme.decode(custom));
-            } catch (IOException | JSONException | IllegalStateException | NumberFormatException invalid) {
+                PhoneTheme.colors(data, PhoneTheme.decode(data, custom));
+            } catch (IOException | JSONException invalid) {
                 android.util.Log.w("MiqatStyle", "Ignoring invalid saved phone palette", PhoneFailure.redact(invalid));
                 values.put(PhoneTheme.STORAGE, "");
             }

@@ -41,20 +41,18 @@ struct PhoneAppearance: Decodable {
     }
 
     static func readTheme(_ input: String) -> TVThemeDraft? {
-        TVThemeDraft.readPhone(input, maximum: Int(ThemePalette.shared.importLimit())) { count in
-            ThemePalette.shared.hasUniqueFields(document: input, decodedFieldCount: Int32(count))
-        }
+        TVThemeDraft.decode(input, maximum: ThemePalette.shared.importLimit())
     }
 
     static func acceptTheme(_ draft: TVThemeDraft) -> PhoneCustomTheme? {
         let limit = Int(ThemePalette.shared.importLimit())
-        guard let payload = draft.encoded(keys: catalog.themeKeys, backgrounds: catalog.themeBackgrounds,
+        guard let result = draft.encoded(keys: catalog.themeKeys, backgrounds: catalog.themeBackgrounds,
                                           surfaces: catalog.themeSurfaces, maximum: limit) else { return nil }
         let base = catalog.themes["mihrab"]?.colors ?? [:]
-        let colors = base.merging(draft.colors ?? [:]) { _, selected in selected }
-        guard ThemePalette.shared.readable(colors: colors, surface: draft.surface, glassOpacity: catalog.themeGlassOpacity)
+        let colors = result.document.mergedColors(base: base)
+        guard ThemePalette.shared.readable(colors: colors, surface: draft.surface, glassOpacity: catalog.themeGlassOpacity, whiteControls: true)
         else { return nil }
-        return PhoneCustomTheme(draft: draft, payload: payload)
+        return PhoneCustomTheme(draft: draft, payload: result.payload)
     }
 
     static func color(_ hex: String?) -> Color? {

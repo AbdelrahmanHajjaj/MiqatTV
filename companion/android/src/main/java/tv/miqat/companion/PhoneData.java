@@ -74,7 +74,7 @@ final class PhoneData {
         defaults.put(PhoneTheme.STORAGE, "");
     }
 
-    private static List<String> texts(JSONArray items) throws JSONException {
+    static List<String> texts(JSONArray items) throws JSONException {
         List<String> values = new ArrayList<>();
         for (int i = 0; i < items.length(); i++) values.add(items.getString(i));
         return Collections.unmodifiableList(values);

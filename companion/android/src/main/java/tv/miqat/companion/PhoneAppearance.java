@@ -18,6 +18,7 @@ import java.io.InputStream;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import tv.miqat.core.AppearanceDraft;
+import tv.miqat.core.ThemeDocument;
 import tv.miqat.ui.AndroidUiBinding;
 import tv.miqat.ui.AndroidUiBinding.Widget;
 
@@ -264,7 +265,7 @@ final class PhoneAppearance {
         JSONObject colors = new JSONObject();
         try {
             String existing = preview.value(PhoneTheme.STORAGE);
-            theme = existing.isEmpty() ? new JSONObject().put("version", 1) : PhoneTheme.decode(existing);
+            theme = existing.isEmpty() ? new JSONObject().put("version", 1) : ThemeJson.encode(PhoneTheme.decode(preview.data, existing));
             JSONObject source = existing.isEmpty() ? preview.colors() : preview.colors("custom");
             for (String key : preview.data.themeKeys) colors.put(key, source.getString(key));
             theme.put("colors", colors);
@@ -298,7 +299,7 @@ final class PhoneAppearance {
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(ignored -> {
             try {
-                PhoneTheme.colors(preview.data, theme);
+                PhoneTheme.colors(preview.data, PhoneTheme.decode(preview.data, theme.toString()));
             } catch (IOException | JSONException invalid) {
                 android.util.Log.w("MiqatStyle", "Custom palette edit invalid", invalid);
                 status.setText(a.t("phone_theme_colors_invalid"));
@@ -331,13 +332,14 @@ final class PhoneAppearance {
         int revision = importRevision;
         a.io.submit(() -> {
             try (InputStream stream = a.getContentResolver().openInputStream(uri)) {
-                JSONObject theme = PhoneTheme.decode(PhoneTheme.read(stream));
+                ThemeDocument theme = PhoneTheme.decode(current.data, PhoneTheme.read(stream));
                 PhoneTheme.colors(current.data, theme);
+                String payload = ThemeJson.encode(theme).toString();
                 a.runOnUiThread(() -> {
                     if (!a.isDestroyed() && revision == importRevision && a.phoneUi.settings != null)
-                        stagePalette(selection(a.phoneUi.settings), theme.toString());
+                        stagePalette(selection(a.phoneUi.settings), payload);
                 });
-            } catch (IOException | JSONException | IllegalStateException | NumberFormatException | SecurityException invalid) {
+            } catch (IOException | JSONException | SecurityException invalid) {
                 android.util.Log.w("MiqatStyle", "Custom palette import failed", PhoneFailure.redact(invalid));
                 a.runOnUiThread(() -> {
                     if (!a.isDestroyed() && revision == importRevision) a.notice("phone_theme_file_invalid");

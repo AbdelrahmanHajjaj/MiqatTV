@@ -9,12 +9,18 @@ import tv.miqat.companion.lan.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Real loopback TLS on the owned emulator; fixture settings and direct approval are not TV
  * acceptance.
  */
 final class LanCheck {
+    private static final String EDITED_THEME =
+            "{\"version\":1,\"colors\":{\"gold-400\":\"#D7A84B\",\"lapis-900\":\"#07152D\"},\"lighting\":35.0}";
+    private static final String STORED_THEME =
+            "{\"lighting\":35,\"colors\":{\"lapis-900\":\"#07152D\",\"gold-400\":\"#D7A84B\"},\"version\":1}";
+
     interface Task {
         void run() throws Exception;
     }
@@ -89,7 +95,9 @@ final class LanCheck {
         java.util.concurrent.atomic.AtomicBoolean rejectSync = new java.util.concurrent.atomic.AtomicBoolean();
         int[] reads = {0}, writes = {0}, commands = {0};
         String[] setting = {"100"};
-        boolean[] uncertain = {false}, dropAck = {false}, dropCommand = {false};
+        AtomicReference<String> activeTheme = new AtomicReference<>();
+        AtomicReference<String> storedTheme = new AtomicReference<>(STORED_THEME);
+        boolean[] uncertain = {false}, dropAck = {false}, dropCommand = {false}, dropThemeReply = {false};
         org.json.JSONArray controls =
                 new org.json.JSONArray()
                         .put(
@@ -106,6 +114,7 @@ final class LanCheck {
                                         .put("available", true)
                                         .put("save", "immediate")
                                         .put("default", "100"));
+        Catalog catalog = new Catalog(context);
         PairingRoutes routes =
                 new PairingRoutes(
                         pairing,
@@ -124,9 +133,21 @@ final class LanCheck {
                             }
 
                             private JSONObject snapshot() throws Exception {
+                                JSONObject values = Json.object("display.size", setting[0]);
+                                org.json.JSONArray offered = controls;
+                                String theme = activeTheme.get();
+                                if (theme != null) {
+                                    values.put("appearance.custom-theme", storedTheme.get())
+                                            .put("appearance.theme", theme)
+                                            .put("appearance.background", "theme");
+                                    offered = new org.json.JSONArray(controls.toString())
+                                            .put(catalog.control("android", "appearance.custom-theme"))
+                                            .put(catalog.control("android", "appearance.theme"))
+                                            .put(catalog.control("android", "appearance.background"));
+                                }
                                 return new JSONObject()
-                                        .put("values", Json.object("display.size", setting[0]))
-                                        .put("controls", controls)
+                                        .put("values", values)
+                                        .put("controls", offered)
                                         .put("profile", "android")
                                         .put("systemLanguage", "en");
                             }
@@ -157,6 +178,14 @@ final class LanCheck {
                                     if (!syncRelease.await(5, java.util.concurrent.TimeUnit.SECONDS))
                                         throw new java.io.IOException("Sync fixture timed out");
                                     return snapshot().put("status", "busy").put("conflicts", new org.json.JSONArray());
+                                }
+                                if (changes.has("appearance.custom-theme")) {
+                                    if (!EDITED_THEME.equals(Json.string(changes, "appearance.custom-theme"))
+                                            || !"custom".equals(Json.string(changes, "appearance.theme")))
+                                        throw new IllegalArgumentException("Expected the full custom theme change");
+                                    writes[0]++;
+                                    dropThemeReply[0] = true;
+                                    return snapshot().put("status", "uncertain").put("conflicts", new org.json.JSONArray());
                                 }
                                 if (!Json.string(expected, "display.size").equals(setting[0]))
                                     return Json.object("status", "conflict");
@@ -190,6 +219,11 @@ final class LanCheck {
                                     } // Deliberately close after persisting the acknowledgement.
                                     if (dropCommand[0] && request.path.equals("/v1/command")) {
                                         dropCommand[0] = false;
+                                        return null;
+                                    }
+                                    if (dropThemeReply[0] && request.method.equals("POST")
+                                            && request.path.equals("/v1/settings")) {
+                                        dropThemeReply[0] = false;
                                         return null;
                                     }
                                     return response;
@@ -366,7 +400,7 @@ final class LanCheck {
             JSONObject retired = new JSONObject(modern.toString());
             JSONObject voice =
                     new JSONObject(
-                            new Catalog(context).control("android", "reminders.voice").toString());
+                            catalog.control("android", "reminders.voice").toString());
             voice.getJSONArray("options")
                     .put(Json.object("value", "alafasy").put("en", "Retired").put("ar", "متوقف"));
             retired.getJSONArray("controls").put(voice);
@@ -479,6 +513,7 @@ final class LanCheck {
                 remoteRelease.countDown();
                 LiveUiCheck.untilUi(test, () -> !activity.remoteUi.remoteLoading);
                 checkSyncTimeline(test, activity, setting, uncertain, rejectSync, syncStarted, syncRelease, capture);
+                checkThemeRecovery(test, activity, activeTheme, storedTheme, writes);
                 test.runOnMainSync(() -> activity.tvListUi.forgetTv(activity.real()));
                 LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.lanTvs.isEmpty());
                 check(fixture.store.read().isEmpty());
@@ -490,6 +525,51 @@ final class LanCheck {
             pairing.revoke(pending.id);
             check(!adapter.connect());
         }
+    }
+
+    private static void checkThemeRecovery(android.app.Instrumentation test, MainActivity activity,
+            AtomicReference<String> activeTheme, AtomicReference<String> storedTheme, int[] writes) throws Exception {
+        TvSettingsUi ui = activity.settingsUi;
+        activeTheme.set("mihrab");
+        PhoneUiCheck.on(test, () -> {
+            activity.section = "appearance";
+            ui.readSettings();
+        });
+        LiveUiCheck.untilUi(test, ui::editable);
+        int before = writes[0];
+        PhoneUiCheck.on(test, () -> {
+            android.os.Bundle edit = new android.os.Bundle();
+            edit.putString("pending-id", "appearance.custom-theme");
+            edit.putString("pending-value", EDITED_THEME);
+            edit.putString("pending-base", MainActivity.encode(ui.snapshot.getValues()));
+            ui.restore(edit);
+            ui.commitPending();
+        });
+        LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.real().needsRefresh);
+        PhoneUiCheck.check(writes[0] == before + 1, "The fixture did not receive the palette and Custom selection");
+        PhoneUiCheck.on(test, ui::readSettings);
+        LiveUiCheck.untilUi(test, ui::editable);
+        PhoneUiCheck.on(test, () -> PhoneUiCheck.check(ui.isPending("appearance.custom-theme")
+                        && "mihrab".equals(ui.snapshot.getValues().get("appearance.theme"))
+                        && STORED_THEME.equals(ui.snapshot.getValues().get("appearance.custom-theme")),
+                "A matching stored palette with a built-in theme active must keep the edit pending"));
+        String legacyTheme = STORED_THEME.replace("\"lighting\":35", "\"lighting\":35.0");
+        storedTheme.set(legacyTheme);
+        activeTheme.set("custom");
+        PhoneUiCheck.on(test, ui::readSettings);
+        LiveUiCheck.untilUi(test, ui::editable);
+        PhoneUiCheck.on(test, () -> PhoneUiCheck.check(ui.isPending("appearance.custom-theme")
+                        && "custom".equals(ui.snapshot.getValues().get("appearance.theme"))
+                        && legacyTheme.equals(ui.snapshot.getValues().get("appearance.custom-theme")),
+                "Legacy decimal lighting with Custom active must keep the edit pending"));
+        storedTheme.set(STORED_THEME);
+        PhoneUiCheck.on(test, ui::readSettings);
+        LiveUiCheck.untilUi(test, ui::editable);
+        PhoneUiCheck.on(test, () -> PhoneUiCheck.check(!ui.hasPending()
+                        && "custom".equals(ui.snapshot.getValues().get("appearance.theme"))
+                        && STORED_THEME.equals(ui.snapshot.getValues().get("appearance.custom-theme")),
+                "An equivalent readback with Custom active must clear the edit"));
+        PhoneUiCheck.check(writes[0] == before + 1, "Refreshing a theme edit must not replay the write");
     }
 
     private static void checkSyncTimeline(android.app.Instrumentation test, MainActivity activity,

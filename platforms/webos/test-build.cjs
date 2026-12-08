@@ -187,6 +187,17 @@ const data = runInNewContext(fs.readFileSync(path.join(out, 'app/data.js'), 'utf
 assert.equal(data.qrMark, 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '../../shared/design/assets/qr-mark.png')).toString('base64'), 'package the approved alpha mark unchanged');
 const root = path.resolve(__dirname, '../..');
 const design = require('../../shared/design/appearance.json');
+const tokens = require('../../shared/design/mihrab/tokens.json');
+const {AppearanceLighting, parseThemePreset} = require(path.join(appDir, 'Miqat-core.js')).tv.miqat.core;
+const baseColors = design.colors.map(role => tokens.color[role].$value);
+const presetOptions = [design.colors, baseColors, Array.from(data.backgroundLabelIds), design.surfaces];
+const partialColors = {'gold-400': '#8EDBD2', 'lapis-950': '#081921'};
+const partialPreset = parseThemePreset(JSON.stringify({version: 1, colors: partialColors}), ...presetOptions);
+assert.deepEqual(partialPreset.overrideRoles, Object.keys(partialColors), 'CSS overrides retain source order');
+assert.deepEqual(partialPreset.palette, design.colors.map((role, index) => partialColors[role] ?? baseColors[index]),
+  'the preset parser merges partial overrides with canonical defaults');
+const duplicateRole = '{"version":1,"colors":{"gold-400":"#8EDBD2","gold\\u002d400":"#ABCDEF"}}';
+assert.equal(parseThemePreset(duplicateRole, ...presetOptions), null, 'the LG preset parser rejects escaped duplicate keys');
 assert.deepEqual(Array.from(data.backgrounds), ['theme', ...design.proceduralBackgrounds.map(id => id === 'solid' ? 'plain' : id), ...design.patterns, ...design.scenes]);
 const backgroundArt = runInNewContext('delete Array.prototype.includes;\n'
   + fs.readFileSync(path.join(out, 'app/background-art.js'), 'utf8') + ';window.MiqatBackgroundArt;', {window: {}});
@@ -197,11 +208,13 @@ assert.equal(JSON.stringify(data.prayerIcons), JSON.stringify(JSON.parse(fs.read
 for (const theme of data.themes) {
   const preset = theme === 'mihrab' ? {background: data.defaultBackground} : JSON.parse(fs.readFileSync(path.join(root, 'shared/design/assets/themes', theme + '.json')));
   assert.equal(data.presetBackgrounds[theme], preset.background === 'solid' ? 'plain' : preset.background, 'preset carries its canonical paired background: ' + theme);
+  assert.equal(data.presetLighting[theme], preset.lighting ?? AppearanceLighting.DEFAULT, 'preset carries its canonical lighting: ' + theme);
   assert.equal(data.surfaces[theme].name, preset.surface || 'classic', 'theme keeps its canonical surface: ' + theme);
   const css = fs.readFileSync(path.join(out, 'app', theme === 'mihrab' ? 'style.css' : 'theme-' + theme + '.css'), 'utf8');
   assert.ok(!css.includes('{{'), 'all design tokens resolved');
   assert.ok(css.includes('background:' + data.surfaces[theme].fill), 'actual stylesheet consumes its surface fill');
-  for (const [key, value] of Object.entries(preset.colors || {})) assert.equal(data.palettes[theme][key], value, 'retain all canonical theme colors');
+  const expectedPalette = Object.fromEntries(design.colors.map((role, index) => [role, preset.colors?.[role] ?? baseColors[index]]));
+  assert.equal(JSON.stringify(data.palettes[theme]), JSON.stringify(expectedPalette), 'retain canonical overrides, defaults and role order: ' + theme);
   for (const pattern of data.patterns) {
     const file = theme + '-' + pattern + '.svg';
     const svg = fs.readFileSync(path.join(out, 'app/patterns', file), 'utf8');

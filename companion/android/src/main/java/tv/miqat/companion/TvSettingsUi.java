@@ -11,6 +11,7 @@ import android.widget.*;
 import org.json.*;
 
 import tv.miqat.companion.core.*;
+import tv.miqat.core.ThemeDocument;
 
 import java.util.*;
 
@@ -78,6 +79,21 @@ final class TvSettingsUi {
         return id.equals(pendingId) && pendingBase != null;
     }
 
+    private Map<String, String> pendingChanges() {
+        return TvSettingEdits.INSTANCE.changesFor(pendingId, pendingValue);
+    }
+
+    private boolean matchesPending(Map<String, String> savedValues) {
+        int maximumThemeBytes = 0;
+        for (SettingSpec setting : a.backend().getSpecs()) {
+            if (setting.getId().equals(TvSettingEdits.PALETTE_ID)) {
+                maximumThemeBytes = setting.getMaximum();
+                break;
+            }
+        }
+        return TvSettingEdits.INSTANCE.remaining(pendingChanges(), savedValues, maximumThemeBytes).isEmpty();
+    }
+
     void readSettings() {
         if (a.real() != null) {
             LanTv tv = a.real();
@@ -91,11 +107,9 @@ final class TvSettingsUi {
                         a.cacheReal(tv);
                         if (a.real() == tv) {
                             snapshot = actual.getValues().isEmpty() ? null : actual;
-                            if (snapshot != null && !tv.needsRefresh) {
-                                if (!pendingId.isEmpty()
-                                        && pendingValue.equals(snapshot.getValues().get(pendingId)))
-                                    clearPending();
-                            }
+                            if (snapshot != null && !tv.needsRefresh && !pendingId.isEmpty()
+                                    && matchesPending(snapshot.getValues()))
+                                clearPending();
                             a.render();
                         }
                     },
@@ -475,8 +489,7 @@ final class TvSettingsUi {
 
     void commitPending() {
         if (pendingId.isEmpty() || !editable()) return;
-        String id = pendingId;
-        SettingSpec s = spec(id);
+        SettingSpec s = spec(pendingId);
         try {
             validateSpecial(s, pendingValue);
             s.validate(pendingValue);
@@ -487,10 +500,7 @@ final class TvSettingsUi {
         }
         if (s.getKind().equals("number"))
             pendingValue = String.valueOf(Integer.parseInt(pendingValue));
-        Map<String, String> changes = new LinkedHashMap<>();
-        changes.put(id, pendingValue);
-        if (id.equals("appearance.custom-theme") && !pendingValue.isEmpty())
-            changes.put("appearance.theme", "custom");
+        Map<String, String> changes = pendingChanges();
         Map<String, String> base = new LinkedHashMap<>(pendingBase);
         if (editor != null) editor.dismiss();
         save(base, changes, false);
@@ -709,41 +719,11 @@ final class TvSettingsUi {
 
     void validateSpecial(SettingSpec s, String value) throws Exception {
         if (s.getId().equals("appearance.custom-theme") && !value.isEmpty()) {
-            JSONObject theme = new JSONObject(tv.miqat.companion.lan.Json.read(value).toString());
-            tv.miqat.companion.lan.Json.keys(
-                    theme, "version", "colors", "background", "lighting", "surface");
-            if (!(theme.get("version") instanceof Integer) || theme.getInt("version") != 1)
-                throw new IllegalArgumentException();
-            if (theme.has("lighting")
-                    && (!(theme.get("lighting") instanceof Integer)
-                            || theme.getInt("lighting") < 0
-                            || theme.getInt("lighting") > 100))
-                throw new IllegalArgumentException();
-            if (theme.has("background")) {
-                String background = tv.miqat.companion.lan.Json.string(theme, "background");
-                if (background.equals("theme")
-                        || !spec("appearance.background").getOptions().contains(background))
-                    throw new IllegalArgumentException();
-            }
-            if (theme.has("surface")) {
-                String surfaceName = tv.miqat.companion.lan.Json.string(theme, "surface");
-                boolean found = false;
-                JSONArray surfaces = a.catalog.data.getJSONArray("themeSurfaces");
-                for (int i = 0; i < surfaces.length(); i++)
-                    if (surfaces.getString(i).equals(surfaceName)) found = true;
-                if (!found) throw new IllegalArgumentException();
-            }
-            JSONObject colors =
-                    theme.has("colors") ? theme.getJSONObject("colors") : new JSONObject();
-            Iterator<String> keys = colors.keys();
-            List<String> allowed = new ArrayList<>();
-            JSONArray palette = a.catalog.data.optJSONArray("themeKeys");
-            for (int i = 0; i < palette.length(); i++) allowed.add(palette.optString(i));
-            while (keys.hasNext()) {
-                String key = keys.next();
-                if (!allowed.contains(key) || !colors.getString(key).matches("#[0-9a-fA-F]{6}"))
-                    throw new IllegalArgumentException();
-            }
+            ThemeDocument theme = ThemeDocument.Companion.parse(
+                    value, s.getMaximum(), ThemeDocument.IntegerPolicy.EXACT_VALUE, true);
+            if (theme == null || !theme.supports(PhoneData.texts(a.catalog.data.getJSONArray("themeKeys")),
+                    spec("appearance.background").getOptions(), PhoneData.texts(a.catalog.data.getJSONArray("themeSurfaces"))))
+                throw new IllegalArgumentException("Invalid TV theme");
         }
         if (s.getId().equals("device.redirects") && !value.isEmpty()) {
             List<String> apps = spec("favourites.order").getOptions();
