@@ -79,11 +79,26 @@ final class TvSettingsUi {
         return id.equals(pendingId) && pendingBase != null;
     }
 
-    private boolean matchesPending(String saved) {
-        if (saved == null) return false;
+    private Map<String, String> pendingChanges() {
+        Map<String, String> changes = new LinkedHashMap<>();
+        changes.put(pendingId, pendingValue);
         if (pendingId.equals("appearance.custom-theme") && !pendingValue.isEmpty())
-            return ThemeDocument.Companion.equivalent(pendingValue, saved, spec(pendingId).getMaximum());
-        return pendingValue.equals(saved);
+            changes.put("appearance.theme", "custom");
+        return changes;
+    }
+
+    private boolean matchesPending(Map<String, String> savedValues) {
+        for (Map.Entry<String, String> change : pendingChanges().entrySet()) {
+            String id = change.getKey();
+            String requested = change.getValue();
+            String saved = savedValues.get(id);
+            if (saved == null) return false;
+            if (id.equals("appearance.custom-theme") && !requested.isEmpty()) {
+                if (!ThemeDocument.Companion.equivalent(requested, saved, spec(id).getMaximum()))
+                    return false;
+            } else if (!requested.equals(saved)) return false;
+        }
+        return true;
     }
 
     void readSettings() {
@@ -100,7 +115,7 @@ final class TvSettingsUi {
                         if (a.real() == tv) {
                             snapshot = actual.getValues().isEmpty() ? null : actual;
                             if (snapshot != null && !tv.needsRefresh && !pendingId.isEmpty()
-                                    && matchesPending(snapshot.getValues().get(pendingId)))
+                                    && matchesPending(snapshot.getValues()))
                                 clearPending();
                             a.render();
                         }
@@ -481,8 +496,7 @@ final class TvSettingsUi {
 
     void commitPending() {
         if (pendingId.isEmpty() || !editable()) return;
-        String id = pendingId;
-        SettingSpec s = spec(id);
+        SettingSpec s = spec(pendingId);
         try {
             validateSpecial(s, pendingValue);
             s.validate(pendingValue);
@@ -493,10 +507,7 @@ final class TvSettingsUi {
         }
         if (s.getKind().equals("number"))
             pendingValue = String.valueOf(Integer.parseInt(pendingValue));
-        Map<String, String> changes = new LinkedHashMap<>();
-        changes.put(id, pendingValue);
-        if (id.equals("appearance.custom-theme") && !pendingValue.isEmpty())
-            changes.put("appearance.theme", "custom");
+        Map<String, String> changes = pendingChanges();
         Map<String, String> base = new LinkedHashMap<>(pendingBase);
         if (editor != null) editor.dismiss();
         save(base, changes, false);
