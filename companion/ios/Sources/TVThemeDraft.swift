@@ -3,6 +3,8 @@ import MiqatKit
 import OSLog
 
 struct TVThemeDraft: Encodable, Equatable {
+    static let maximumTVBytes: Int32 = 8192
+
     let version: Int
     var colors: [String: String]?
     var background: String?
@@ -14,7 +16,7 @@ struct TVThemeDraft: Encodable, Equatable {
         if value.isEmpty {
             return Self(version: 1, colors: nil, background: nil, lighting: nil, surface: nil)
         }
-        return decode(value, maximum: 8192)
+        return decode(value, maximum: maximumTVBytes)
     }
 
     static func decode(_ value: String, maximum: Int32) -> Self? {

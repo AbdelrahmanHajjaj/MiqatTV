@@ -16,6 +16,13 @@ class ThemeDocument private constructor(
     enum class IntegerPolicy { TOKEN, EXACT_VALUE }
 
     companion object {
+        fun equivalent(first: String, second: String, maximumBytes: Int): Boolean {
+            val left = parse(first, maximumBytes, IntegerPolicy.EXACT_VALUE, allowLeadingBom = true) ?: return false
+            val right = parse(second, maximumBytes, IntegerPolicy.EXACT_VALUE, allowLeadingBom = true) ?: return false
+            return left.colors == right.colors && left.background == right.background &&
+                left.lighting == right.lighting && left.surface == right.surface
+        }
+
         fun parse(document: String, maximumBytes: Int): ThemeDocument? =
             parse(document, maximumBytes, IntegerPolicy.EXACT_VALUE, allowLeadingBom = false)
 

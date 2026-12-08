@@ -79,6 +79,13 @@ final class TvSettingsUi {
         return id.equals(pendingId) && pendingBase != null;
     }
 
+    private boolean matchesPending(String saved) {
+        if (saved == null) return false;
+        if (pendingId.equals("appearance.custom-theme") && !pendingValue.isEmpty())
+            return ThemeDocument.Companion.equivalent(pendingValue, saved, spec(pendingId).getMaximum());
+        return pendingValue.equals(saved);
+    }
+
     void readSettings() {
         if (a.real() != null) {
             LanTv tv = a.real();
@@ -92,11 +99,9 @@ final class TvSettingsUi {
                         a.cacheReal(tv);
                         if (a.real() == tv) {
                             snapshot = actual.getValues().isEmpty() ? null : actual;
-                            if (snapshot != null && !tv.needsRefresh) {
-                                if (!pendingId.isEmpty()
-                                        && pendingValue.equals(snapshot.getValues().get(pendingId)))
-                                    clearPending();
-                            }
+                            if (snapshot != null && !tv.needsRefresh && !pendingId.isEmpty()
+                                    && matchesPending(snapshot.getValues().get(pendingId)))
+                                clearPending();
                             a.render();
                         }
                     },

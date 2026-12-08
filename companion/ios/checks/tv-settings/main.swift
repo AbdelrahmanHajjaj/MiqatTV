@@ -137,3 +137,25 @@ precondition(requested.remaining(against: confirmed).isEmpty)
 let toggle = TVSettingEdit(baseline: opening, changes: ["display.seconds": "true"])
 precondition(toggle.remaining(against: refreshed) == ["display.seconds": "true"])
 print("TV settings review retains the submitted patch and recognizes a readback that already reflects it.")
+
+let themeKey = "appearance.custom-theme"
+let submittedTheme = ##"{"version":1.0,"lighting":2e1,"colors":{"lapis-950":"#081921","gold-400":"#DEF123"},"surface":"glass"}"##
+let storedTheme = ##"{"surface":"glass","colors":{"gold-400":"#DEF123","lapis-950":"#081921"},"lighting":20,"version":1}"##
+let themePatch = [themeKey: submittedTheme, "appearance.theme": "custom"]
+let pendingTheme = TVSettingEdit(baseline: [themeKey: existing, "appearance.theme": "mihrab"], changes: themePatch)
+precondition(pendingTheme.remaining(against: pendingTheme.baseline) == themePatch)
+let afterLostResponse = [themeKey: storedTheme, "appearance.theme": "custom"]
+precondition(pendingTheme.remaining(against: afterLostResponse).isEmpty)
+precondition(pendingTheme.remaining(against: [themeKey: storedTheme, "appearance.theme": "mihrab"])
+    == ["appearance.theme": "custom"])
+let changedTheme = storedTheme.replacingOccurrences(of: "#DEF123", with: "#FFFFFF")
+let invalidTheme = #"{"version":1,"version":1}"#
+for readback in [changedTheme, invalidTheme, ""] {
+    precondition(pendingTheme.remaining(against: [themeKey: readback, "appearance.theme": "custom"])
+        == [themeKey: submittedTheme])
+}
+let invalidEdit = TVSettingEdit(baseline: [:], changes: [themeKey: invalidTheme])
+precondition(invalidEdit.remaining(against: [themeKey: invalidTheme]) == invalidEdit.changes)
+let clearedTheme = TVSettingEdit(baseline: [themeKey: existing], changes: [themeKey: ""])
+precondition(clearedTheme.remaining(against: [themeKey: ""]).isEmpty)
+print("TV settings recognizes a committed theme after a lost response and keeps different or invalid themes pending.")
