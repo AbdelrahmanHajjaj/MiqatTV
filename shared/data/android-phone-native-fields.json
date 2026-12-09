@@ -1,0 +1,13 @@
+{
+  "appearance.custom-palette": 18,
+  "audio.custom.asr": 2,
+  "audio.custom.default": 2,
+  "audio.custom.dhuhr": 2,
+  "audio.custom.fajr": 2,
+  "audio.custom.isha": 2,
+  "audio.custom.maghrib": 2,
+  "prayer.latitude": 1,
+  "prayer.location": 1,
+  "prayer.location-ready": 1,
+  "prayer.longitude": 1
+}
