@@ -10,14 +10,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import tv.miqat.companion.core.AndroidPhoneChoiceMigrations;
+import tv.miqat.core.PhoneBackground;
 import tv.miqat.core.ThemeDocument;
 import tv.miqat.core.ThemePalette;
-import tv.miqat.core.UiContract;
 
 final class PhoneTheme {
     static final String STORAGE = "appearance.custom-palette";
@@ -41,11 +41,30 @@ final class PhoneTheme {
     }
 
     static ThemeDocument decode(PhoneData data, String value) throws IOException {
+        ThemeDocument theme = parse(value);
+        if (!theme.supports(data.themeKeys, data.themeBackgrounds, data.themeSurfaces))
+            throw new IOException("Invalid theme document");
+        return theme;
+    }
+
+    static String migrateBackground(PhoneData data, int savedVersion, String value) throws IOException, JSONException {
+        String id = "appearance.background";
+        if (data.paletteChoiceMigrations.stream().noneMatch(rule -> rule.getVersion() > savedVersion))
+            return value;
+        String background = parse(value).getBackground();
+        if (background == null) return value;
+        String selected = PhoneBackground.INSTANCE.choiceScene(background);
+        String migrated = AndroidPhoneChoiceMigrations.INSTANCE.apply(savedVersion, data.version,
+                Map.of(id, selected), data.paletteChoiceMigrations).get(id);
+        if (selected.equals(migrated)) return value;
+        String json = value.startsWith("\uFEFF") ? value.substring(1) : value;
+        return new JSONObject(json).put("background", PhoneBackground.INSTANCE.paletteScene(migrated)).toString();
+    }
+
+    private static ThemeDocument parse(String value) throws IOException {
         ThemeDocument theme = ThemeDocument.Companion.parse(
                 value, RULES.importLimit(), ThemeDocument.IntegerPolicy.EXACT_VALUE, true);
-        if (theme == null || !theme.supports(data.themeKeys,
-                Arrays.asList(UiContract.INSTANCE.choices("appearance.background")), data.themeSurfaces))
-            throw new IOException("Invalid theme document");
+        if (theme == null) throw new IOException("Invalid theme document");
         return theme;
     }
 

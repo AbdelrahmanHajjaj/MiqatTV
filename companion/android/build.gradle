@@ -74,13 +74,16 @@ dependencies {
     implementation 'com.github.mwiede:jsch:2.28.8'
 }
 tasks.withType(JavaCompile).configureEach { dependsOn(unpackAdhan) }
+def phoneChoiceMigrationScripts = files('../../tools/android-phone-choice-migrations.mjs', '../../tools/android-phone-saved-choice-history.mjs')
+def phonePatternMasks = fileTree('../../platforms/android-tv/src/main/res/drawable-nodpi') { include 'bg_*.png' }
 def generateCompanion = tasks.register('generateCompanion', Exec) {
     inputs.files(file('../generate.mjs'), file('../icons.mjs'), file('../contract.json'), file('../strings.json'), file('../protocol/lan.json'), file('../../tools/ui-contract.mjs'), file('../../tools/ui-enforcement-android.mjs'))
     inputs.dir file('../../shared/data')
     inputs.dir file('../../shared/design')
+    inputs.files phoneChoiceMigrationScripts
     inputs.file file('../../shared/design/mihrab/tokens.json')
     inputs.files file('../../platforms/android-tv/src/androidTest/assets/ui-gaps.json'), file('../../platforms/android-tv/src/androidTest/assets/ui-choice-gaps.json'), file('../../platforms/webos/ui-gaps.json'), file('../../platforms/webos/ui-choice-gaps.json')
-    inputs.files fileTree('../../platforms/android-tv/src/main/res/drawable-nodpi') { include 'bg_*.png' }
+    inputs.files phonePatternMasks
     outputs.dir layout.buildDirectory.dir('generated/companion/masks')
     outputs.dir layout.buildDirectory.dir('generated/shared-ui')
     outputs.file layout.buildDirectory.file('generated/companion/catalog.json')
@@ -94,7 +97,10 @@ def checkCompanionMedia = tasks.register('checkCompanionMedia', Exec) {
 }
 def checkSharedUiRows = tasks.register('checkSharedUiRows', Exec) {
     inputs.files file('../../tools/AndroidUiRenderers.java'), file('../../companion/generate.mjs'), file('../../tools/ui-contract.mjs')
+    inputs.files phoneChoiceMigrationScripts
     inputs.dir file('../../shared/data')
+    inputs.dir file('../../shared/design')
+    inputs.files phonePatternMasks
     inputs.files fileTree('src/main/java/tv/miqat/companion') { include '*.java' }
     commandLine 'node', file('../../companion/generate.mjs'), '--check-android-rows', 'phone'
 }

@@ -10,7 +10,7 @@ const scratch = realpathSync(tmpdir());
 const fixture = mkdtempSync(join(scratch, 'miqat-shared-'));
 try {
   mkdirSync(join(fixture, 'tools'));
-  for (const name of ['branding.mjs', 'catalogs.mjs', 'changelog.mjs', 'strings.mjs', 'design.mjs', 'ui-contract.mjs',
+  for (const name of ['android-phone-saved-choice-history.mjs', 'branding.mjs', 'catalogs.mjs', 'changelog.mjs', 'strings.mjs', 'design.mjs', 'ui-contract.mjs',
     'ui-enforcement-ios.mjs', 'ui-enforcement-webos.mjs', 'validate-shared.mjs']) {
     copyFileSync(join(root, 'tools', name), join(fixture, 'tools', name));
   }
