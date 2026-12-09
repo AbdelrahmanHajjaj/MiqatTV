@@ -3,17 +3,49 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const data = path => JSON.parse(readFileSync(new URL('../shared/' + path, import.meta.url), 'utf8'));
-const appearance = data('design/appearance.json');
-const choiceSources = {
-  cities: data('data/cities.json').map(c => c.id),
-  methods: ['city-default', ...data('data/methods.json').map(c => c.id)],
-  voices: data('data/voices.json').map(c => c.id),
-  stations: data('data/stations.json').map(c => c.id),
-  themes: data('design/themes.json'),
-  presets: data('design/themes.json').filter(id => id !== 'custom'),
-  backgrounds: [appearance.defaultBackground, 'theme', ...appearance.proceduralBackgrounds, ...appearance.patterns, ...appearance.scenes.filter(id => id !== appearance.defaultBackground)],
-  zones: ['system', ...Array.from({length: 105}, (_, i) => String(-720 + i * 15))],
-};
+export function readUiChoiceSources(read = data) {
+  const appearance = read('design/appearance.json');
+  const themes = read('design/themes.json');
+  return {
+    cities: read('data/cities.json').map(c => c.id),
+    methods: ['city-default', ...read('data/methods.json').map(c => c.id)],
+    voices: read('data/voices.json').map(c => c.id),
+    stations: read('data/stations.json').map(c => c.id),
+    themes,
+    presets: themes.filter(id => id !== 'custom'),
+    backgrounds: [appearance.defaultBackground, 'theme', ...appearance.proceduralBackgrounds,
+      ...appearance.patterns, ...appearance.scenes.filter(id => id !== appearance.defaultBackground)],
+    zones: ['system', ...Array.from({length: 105}, (_, i) => String(-720 + i * 15))],
+  };
+}
+
+const choiceSources = readUiChoiceSources();
+
+export const uiNumberRangesPath = 'data/ui-number-ranges.json';
+const numberRanges = data(uiNumberRangesPath);
+const numberRangeNames = ['bearing', 'hijri-offset', 'mihrab-opacity', 'percent', 'prayer-offset'];
+
+function validNumberBounds(bounds) {
+  return Array.isArray(bounds) && bounds.length === 3 &&
+    bounds.every(value => Number.isInteger(value) && Math.abs(value) <= 2147483647) &&
+    bounds[0] < bounds[1] && bounds[1] - bounds[0] <= 2147483647 &&
+    bounds[2] > 0 && bounds[2] <= bounds[1] - bounds[0];
+}
+
+export function validateUiNumberRanges(ranges) {
+  if (!ranges || Object.keys(ranges).sort().join(',') !== numberRangeNames.join(',') ||
+      numberRangeNames.some(name => {
+        const bounds = ranges[name];
+        return !validNumberBounds(bounds) || name !== 'bearing' && (bounds[1] - bounds[0]) % bounds[2] !== 0;
+      }) ||
+      ranges['mihrab-opacity'][0] % ranges['mihrab-opacity'][2] !== 0 ||
+      ['hijri-offset', 'prayer-offset'].some(name => ranges[name][0] !== -ranges[name][1]))
+    throw new Error('Invalid shared UI number ranges');
+}
+
+export function uiNumberBounds(control, ranges = numberRanges) {
+  return control.bounds ?? ranges[control.range];
+}
 const sections = ['prayer', 'reminders', 'radio', 'display', 'appearance', 'network', 'device', 'tests', 'offsets', 'prayer-day', 'favourites', 'apps', 'pairing', 'adhan'];
 const kinds = ['choice', 'toggle', 'number', 'action'];
 const components = {
@@ -24,9 +56,15 @@ const components = {
 };
 const component = c => c.component ?? (c.range === 'bearing' ? 'compass' : components[c.kind][0]);
 
-export function uiChoices(control) {
+export function uiChoices(control, sources = choiceSources) {
   return (Array.isArray(control.choices) ? control.choices
-    : typeof control.choices === 'string' && Object.hasOwn(choiceSources, control.choices) ? choiceSources[control.choices] : []).slice();
+    : typeof control.choices === 'string' && Object.hasOwn(sources, control.choices) ? sources[control.choices] : []).slice();
+}
+
+export function phoneChoiceValues(binding, offered) {
+  if (binding.native === true) return offered;
+  const aliases = binding.choiceAliases ?? {};
+  return binding.choiceSource ?? offered.map(value => Object.hasOwn(aliases, value) ? aliases[value] : value);
 }
 
 export function sharedUiMethodName(id) {
@@ -35,6 +73,7 @@ export function sharedUiMethodName(id) {
 
 export function validateUiContract(controls, strings) {
   if (!Array.isArray(controls) || !controls.length) throw new Error('Missing UI contract');
+  validateUiNumberRanges(numberRanges);
   const ids = new Set();
   const methodNames = new Map();
   for (const control of controls) {
@@ -46,10 +85,8 @@ export function validateUiContract(controls, strings) {
         !['immediate', 'action', 'apply'].includes(save) || (kind === 'action') !== (save === 'action') ||
         (save === 'apply' && kind !== 'choice') ||
         (kind === 'number' ? bounds === undefined
-          ? !['prayer-offset', 'hijri-offset', 'percent', 'bearing', 'ui-scale', 'mihrab-opacity'].includes(range)
-          : (range !== undefined && !['percent', 'ui-scale'].includes(range)) || !Array.isArray(bounds) || bounds.length !== 3 ||
-            !bounds.every(value => Number.isInteger(value) && Math.abs(value) <= 2147483647) ||
-            bounds[0] >= bounds[1] || bounds[1] - bounds[0] > 2147483647 || bounds[2] <= 0 ||
+          ? typeof range !== 'string' || !Object.hasOwn(numberRanges, range)
+          : (range !== undefined && !['percent', 'ui-scale'].includes(range)) || !validNumberBounds(bounds) ||
             (bounds[1] - bounds[0]) % bounds[2] !== 0
           : range !== undefined || bounds !== undefined) ||
         shared !== true ||
@@ -132,7 +169,7 @@ export function resolvePhoneUi(controls, phone, platform = 'android') {
       const offered = uiChoices(definition).filter(value => !excluded.includes(value));
       if (Object.entries(choiceAliases).some(([value, alias]) => !offered.includes(value) || typeof alias !== 'string' || !alias))
         throw new Error('Invalid phone choice alias: ' + id);
-      control.choices = choiceSource ?? offered.map(value => Object.hasOwn(choiceAliases, value) ? choiceAliases[value] : value);
+      control.choices = phoneChoiceValues(binding, offered);
     }
     if (kind === 'number') {
       if (bounds) [control.minimum, control.maximum, control.step] = bounds;
@@ -170,11 +207,22 @@ export function validateUiChoiceGaps(gaps, controls, wholeGaps) {
 }
 
 export function renderUiCatalog(controls) {
+  validateUiNumberRanges(numberRanges);
+  const [mihrabOpacityMin, mihrabOpacityMax, mihrabOpacityStep] = numberRanges['mihrab-opacity'];
+  const constants = {
+    MIHRAB_OPACITY_MIN: mihrabOpacityMin,
+    MIHRAB_OPACITY_MAX: mihrabOpacityMax,
+    MIHRAB_OPACITY_STEP: mihrabOpacityStep,
+    MAX_OFFSET_MINUTES: numberRanges['prayer-offset'][1],
+    MAX_HIJRI_OFFSET_DAYS: numberRanges['hijri-offset'][1],
+  };
   return '// Generated from shared/data/ui-contract.json and its canonical catalogs by tools/ui-contract.mjs. Do not edit.\n' +
-    'package tv.miqat.core\n\ninternal object UiCatalog {\n    val controls = arrayOf(\n' +
+    'package tv.miqat.core\n\ninternal object UiCatalog {\n' +
+    Object.entries(constants).map(([name, value]) => '    const val ' + name + ' = ' + value + '\n').join('') +
+    '\n    val controls = arrayOf(\n' +
     controls.map(c => '        UiControl(' + [c.id, c.section, c.kind, c.label, c.save, c.range || '', component(c), c.screen || ''].map(value => JSON.stringify(value)).join(', ') +
       ', ' + (c.kind === 'choice' ? 'arrayOf(' + uiChoices(c).map(value => JSON.stringify(value)).join(', ') + ')' : 'emptyArray()') +
-      (c.bounds ? ', intArrayOf(' + c.bounds.join(', ') + ')' : '') + '),').join('\n') +
+      (c.kind === 'number' ? ', intArrayOf(' + uiNumberBounds(c).join(', ') + ')' : '') + '),').join('\n') +
     '\n    )\n}\n';
 }
 

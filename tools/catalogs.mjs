@@ -6,6 +6,7 @@ import { renderText, validateSacredText } from './strings.mjs';
 import { appChangelog, renderChangelog } from './changelog.mjs';
 import { validateIcons, validatePrayerIcons, validateAppearance } from './design.mjs';
 import { resolvePhoneUi, validateUiContract, validateUiGaps, validateUiChoiceGaps, renderUiCatalog, renderUiGaps } from './ui-contract.mjs';
+import { checkGapApprovals } from './ui-gap-approvals.mjs';
 import { renderIOSSharedUi } from './ui-enforcement-ios.mjs';
 import { renderWebosUiValidator } from './ui-enforcement-webos.mjs';
 
@@ -168,6 +169,7 @@ function generate() {
   resolvePhoneUi(ui, phone);
   profiles.push(['Phone', phone.shared.filter(binding => binding.state), phone.choiceGaps]);
   profiles.push(['Android phone', phone.androidGaps], ['iPhone', phone.iosGaps]);
+  if (args[0] === '--check') checkGapApprovals(root);
   validateCatalog(cities, regions);
   validateStations(stations);
   validateVoices(voices);

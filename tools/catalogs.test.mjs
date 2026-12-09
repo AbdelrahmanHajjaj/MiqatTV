@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { validateCatalog, validateCredits, validateMethods, validateStations, validateVoices, validateThemes } from './catalogs.mjs';
 import { renderText, validateStrings, renderLiterals, validateFormatText, validateSacredText } from './strings.mjs';
 import { validateIcons, validatePrayerIcons, validateAppearance } from './design.mjs';
+import { checkGapApprovals } from './ui-gap-approvals.mjs';
 import './ui-contract.test.mjs';
 import './changelog.test.mjs';
 
@@ -228,3 +232,326 @@ for (const base of ['shared/design/assets', 'installer/src/main/assets']) {
   }
 }
 console.log('PASS: complete project and CleanYourTV MIT notices match their canonical source bytes');
+
+const gapFixture = mkdtempSync(join(realpathSync(tmpdir()), 'miqat-gap-policy-'));
+try {
+  const contractPath = 'shared/data/ui-contract.json';
+  const phonePath = 'shared/data/phone-ui-contract.json';
+  const rangePath = 'shared/data/ui-number-ranges.json';
+  const ranges = JSON.parse(readFileSync(new URL('../' + rangePath, import.meta.url), 'utf8'));
+  const ledgerPath = 'shared/data/ui-gap-approvals.json';
+  const protectionPath = '.agents/owner-approval';
+  const androidTvPath = 'platforms/android-tv/src/androidTest/assets';
+  const tvGapsPath = androidTvPath + '/ui-gaps.json';
+  const existing = 'display.digits';
+  const newControl = 'device.about';
+  const clock = 'display.clock';
+  const zone = 'prayer.zone';
+  const background = 'appearance.background';
+  const volume = 'reminders.volume';
+  const lighting = 'appearance.lighting';
+  const hijri = 'prayer.hijri';
+  const offset = 'offsets.fajr';
+  const weekStart = {id: 'prayer.week-start', kind: 'choice', choices: ['6', '7', '1', '2'], default: '7'};
+  const prayerMode = {suffix: 'mode', kind: 'choice', choices: ['off', 'adhan', 'silent'], default: 'adhan'};
+  const prayerVoice = {suffix: 'voice', kind: 'choice', choices: 'prayerVoices', default: 'inherit'};
+  const prayerVolume = {suffix: 'volume', kind: 'number', minimum: 0, maximum: 100, step: 5, default: '70'};
+  const location = 'prayer.location';
+  const pauseMedia = 'reminders.pause-media';
+  const gap = (id, state = 'unimplemented', reason = 'Fixture reason.') => ({id, state, reason});
+  const ownerDecision = (platform, id, decision) => ({platform, id, decision, date: '2026-01-15', approver: 'AbdelrahmanHajjaj'});
+  const controls = [existing, location, pauseMedia].map(id => ({id, shared: true}));
+  controls.push({id: volume, shared: true, kind: 'number', bounds: [0, 100, 5]},
+    {id: lighting, shared: true, kind: 'number', range: 'percent'},
+    {id: hijri, shared: true, kind: 'number', range: 'hijri-offset'},
+    {id: offset, shared: true, kind: 'number', range: 'prayer-offset'},
+    {id: clock, shared: true, kind: 'choice', choices: ['system', '12', '24']},
+    {id: zone, shared: true, kind: 'choice', choices: 'zones'},
+    {id: background, shared: true, kind: 'choice', choices: ['solid', 'miqat_signature']});
+  const phone = {
+    version: 18, controls: [weekStart], perPrayer: [prayerMode, prayerVoice, prayerVolume],
+    actions: [], choiceGaps: [], androidGaps: [], iosGaps: [gap(pauseMedia, 'os-unsupported')],
+    shared: [{id: existing, section: 'display'}, {id: volume, section: 'audio', default: '70', since: 1},
+      {id: lighting, section: 'appearance', default: '35'}, {id: hijri, section: 'calculation', default: '0'},
+      {id: offset, section: 'offsets', default: '0', storageId: 'call.fajr.offset'},
+      {id: location, section: 'calculation', native: true}, {id: pauseMedia, section: 'audio', default: 'false', since: 13},
+      {id: clock, section: 'appearance', default: '12'},
+      {id: zone, section: 'calculation', default: 'system', choiceSource: 'timezones'},
+      {id: background, section: 'appearance', default: 'miqat_signature', choiceAliases: {solid: 'plain'}}],
+  };
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', ...args],
+    {cwd: gapFixture, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true}).trim();
+  function write(path, contents) {
+    const target = join(gapFixture, path);
+    mkdirSync(dirname(target), {recursive: true});
+    writeFileSync(target, contents);
+  }
+  const writeJson = (path, value) => write(path, JSON.stringify(value));
+  const checkout = revision => git('switch', '--detach', revision);
+  function commit(message) {
+    git('add', '--', '.agents', 'platforms', 'shared');
+    git('commit', '-m', message);
+    return git('rev-parse', 'HEAD');
+  }
+  function event(base, head) {
+    writeJson('event.json', {pull_request: {base: {sha: base}, head: {sha: head}}});
+    return {GITHUB_EVENT_NAME: 'pull_request', GITHUB_JOB: 'changes', GITHUB_EVENT_PATH: join(gapFixture, 'event.json')};
+  }
+  function merge(base, head) {
+    checkout(base);
+    git('merge', '--no-ff', '--no-edit', head);
+    return event(base, head);
+  }
+
+  git('init', '-b', 'main');
+  write(protectionPath, 'shared/data/ui-contract.json\n');
+  writeJson(contractPath, controls);
+  writeJson(phonePath, phone);
+  writeJson(rangePath, ranges);
+  for (const name of ['cities', 'methods', 'stations']) writeJson('shared/data/' + name + '.json', []);
+  const voicesPath = 'shared/data/voices.json';
+  writeJson(voicesPath, [{id: 'fixture-voice'}]);
+  writeJson('shared/design/themes.json', []);
+  writeJson('shared/design/appearance.json', {defaultBackground: 'plain', proceduralBackgrounds: [], patterns: [], scenes: []});
+  writeJson(tvGapsPath, [gap(existing)]);
+  for (const path of [androidTvPath + '/ui-choice-gaps.json', 'platforms/webos/ui-gaps.json', 'platforms/webos/ui-choice-gaps.json'])
+    writeJson(path, []);
+  const base = commit('Grandfather existing gap declarations');
+  writeJson(tvGapsPath, [gap(existing, 'unimplemented', 'Updated reason.')]);
+  const reworded = commit('Reword a gap without changing its decision');
+  assert.throws(() => checkGapApprovals(gapFixture, event(base, reworded)), /merge|parent/i);
+  const rewordedMerge = merge(base, reworded);
+  checkGapApprovals(gapFixture, rewordedMerge);
+  writeJson(tvGapsPath, [gap(existing, 'os-unsupported')]);
+  assert.throws(() => checkGapApprovals(gapFixture, rewordedMerge), /policy data differs/);
+  writeJson(tvGapsPath, [gap(existing, 'unimplemented', 'Updated reason.')]);
+
+  checkout(base);
+  writeJson(tvGapsPath, [gap(existing, 'os-unsupported')]);
+  const changed = commit('Change a gap state');
+  assert.throws(() => checkGapApprovals(gapFixture, merge(base, changed)), /Missing owner decision: android-tv\/display\.digits/);
+  checkout(changed);
+  const approved = ownerDecision('android-tv', existing, 'os-unsupported');
+  writeJson(ledgerPath, [approved]);
+  write(protectionPath, '# ' + ledgerPath + '\nshared/data/*.json\n');
+  assert.throws(() => checkGapApprovals(gapFixture, {}), /must list shared\/data\/ui-gap-approvals\.json/);
+  write(protectionPath, ledgerPath + '\r\n');
+  writeJson(ledgerPath, [{...approved, approver: 'fixture'}]);
+  assert.throws(() => checkGapApprovals(gapFixture, {}), /owner decision|approval/i);
+  writeJson(ledgerPath, [{...approved, decision: 'unimplemented'}]);
+  assert.throws(() => checkGapApprovals(gapFixture, {}), /does not match|approval/i);
+  writeJson(ledgerPath, [approved, approved]);
+  assert.throws(() => checkGapApprovals(gapFixture, {}), /duplicate/i);
+  writeJson(ledgerPath, [approved]);
+  const approvedChange = commit('Record the decision under owner protection');
+  checkGapApprovals(gapFixture, merge(base, approvedChange));
+
+  checkout(base);
+  writeJson(contractPath, controls.filter(control => control.id !== existing));
+  writeJson(phonePath, {...phone, shared: phone.shared.filter(binding => binding.id !== existing)});
+  writeJson(tvGapsPath, []);
+  writeJson(ledgerPath, [ownerDecision('android-tv', existing, 'removed')]);
+  write(protectionPath, ledgerPath + '\n');
+  const realRemoval = commit('Record removal of a previously hidden control');
+  checkGapApprovals(gapFixture, merge(base, realRemoval));
+  checkout(realRemoval);
+  writeJson(ledgerPath, [ownerDecision('android-tv', existing, 'removed'), ownerDecision('webos', existing, 'removed')]);
+  const inventedRemoval = commit('Claim removal of a gap that was never declared');
+  assert.throws(() => checkGapApprovals(gapFixture, merge(base, inventedRemoval)), /Unknown removed UI control: webos/);
+
+  checkout(base);
+  writeJson(contractPath, [...controls, {id: newControl, shared: true}]);
+  writeJson(phonePath, {...phone, shared: [...phone.shared, {id: newControl, section: 'about'}]});
+  const newerBase = commit('Add a control on main after the topic fork');
+  writeJson(tvGapsPath, [gap(existing), gap(newControl)]);
+  const initialGap = commit('Add a first gap for a brand-new control');
+  checkGapApprovals(gapFixture, merge(base, initialGap));
+  checkout(base);
+  writeJson(tvGapsPath, [gap(existing), gap(newControl)]);
+  const staleTopic = commit('Declare a gap for the new control from the older base');
+  const staleMerge = merge(newerBase, staleTopic);
+  assert.throws(() => checkGapApprovals(gapFixture, staleMerge), /Missing owner decision: android-tv\/device\.about/);
+
+  for (const [platform, id, slot] of [['android-phone', volume, 'androidGaps'], ['iphone', location, 'iosGaps']]) {
+    checkout(base);
+    writeJson(phonePath, {...phone, [slot]: [...phone[slot], gap(id)]});
+    write(protectionPath, ledgerPath + '\n');
+    writeJson(ledgerPath, [ownerDecision(platform, id, 'unimplemented')]);
+    const hidesPreference = commit('Approve hiding a saved preference on ' + platform);
+    assert.throws(() => checkGapApprovals(gapFixture, merge(base, hidesPreference)),
+      {message: 'Phone UI gap would remove a saved setting: ' + platform + '/' + id});
+  }
+  for (const replacement of [
+    {...phone.shared[1], storageId: 'reminders.old-volume'},
+    {id: volume, section: 'audio', native: true},
+  ]) {
+    checkout(base);
+    writeJson(phonePath, {...phone, shared: phone.shared.map(binding => binding.id === volume ? replacement : binding)});
+    const changesStorage = commit('Change the saved preference binding');
+    assert.throws(() => checkGapApprovals(gapFixture, merge(base, changesStorage)),
+      {message: 'Phone saved setting would change storage ownership or key: android-phone/' + volume});
+  }
+  for (const [id, bounds, mustReject] of [
+    [volume, [0, 90, 5], true],
+    [volume, [0, 100, 10], true],
+    [volume, [1, 96, 5], true],
+    [volume, [0, 100, 1], false],
+    [lighting, [0, 90, 1], true],
+    [lighting, [0, 100, 1], false],
+  ]) {
+    checkout(base);
+    writeJson(contractPath, controls.map(control => control.id === id ? {...control, bounds} : control));
+    if (bounds[0] === 1)
+      writeJson(phonePath, {...phone, shared: phone.shared.map(binding => binding.id === id ? {...binding, default: '71'} : binding)});
+    const changedBounds = commit('Change the grid of saved values for ' + id);
+    const mergedBounds = merge(base, changedBounds);
+    const checkBounds = () => checkGapApprovals(gapFixture, mergedBounds);
+    if (mustReject) assert.throws(checkBounds, {message: 'Phone saved numeric values would change: android-phone/' + id});
+    else checkBounds();
+  }
+
+  for (const [id, bounds] of [[volume, [-5, 105, 5]], [lighting, [-1, 100, 1]]]) {
+    checkout(base);
+    writeJson(contractPath, controls.map(control => control.id === id ? {...control, bounds} : control));
+    const wider = commit('Extend the editor beyond the native iPhone reader');
+    assert.throws(() => checkGapApprovals(gapFixture, merge(base, wider)),
+      {message: 'Phone numeric editor exceeds its saved settings reader: iphone/' + id});
+  }
+
+  for (const [name, grid, error] of [
+    ['hijri-offset', [-3, 3, 1], /exceeds its saved settings reader: iphone\/prayer\.hijri/],
+    ['prayer-offset', [-35, 35, 1], /exceeds its saved settings reader: iphone\/offsets\.fajr/],
+    ['mihrab-opacity', [50, 102, 5], /Invalid shared UI number ranges/],
+    ['mihrab-opacity', [51, 101, 5], /Invalid shared UI number ranges/],
+  ]) {
+    checkout(base);
+    writeJson(rangePath, {...ranges, [name]: grid});
+    const changedRange = commit('Change the native input range for ' + name);
+    assert.throws(() => checkGapApprovals(gapFixture, merge(base, changedRange)), error);
+  }
+
+  for (const [key, updated, error] of [
+    ['controls', [{...weekStart, choices: ['7', '1', '2']}], /Missing stored phone choice: android-phone\/prayer\.week-start \(6\)/],
+    ['perPrayer', [{...prayerMode, choices: ['adhan', 'silent']}, prayerVoice, prayerVolume],
+      /Missing stored phone choice: android-phone\/call\.fajr\.mode \(off\)/],
+    ['perPrayer', [prayerMode, prayerVoice, {...prayerVolume, step: 10}], /Phone saved numeric values would change: android-phone\/call\.fajr\.volume/],
+    ['perPrayer', [prayerMode, prayerVoice, {...prayerVolume, minimum: -1, maximum: 104, default: '69'}],
+      /Phone saved numeric values would change: android-phone\/call\.fajr\.volume/],
+    ['perPrayer', [prayerMode, prayerVoice, {...prayerVolume, step: 1}]],
+  ]) {
+    checkout(base);
+    writeJson(phonePath, {...phone, [key]: updated});
+    const changedLocal = merge(base, commit('Change values of existing phone-only settings'));
+    if (error) assert.throws(() => checkGapApprovals(gapFixture, changedLocal), error);
+    else checkGapApprovals(gapFixture, changedLocal);
+  }
+  checkout(base);
+  writeJson(voicesPath, []);
+  const lostVoice = merge(base, commit('Remove a voice from the per-prayer catalog'));
+  assert.throws(() => checkGapApprovals(gapFixture, lostVoice),
+    /Missing stored phone choice: android-phone\/call\.fajr\.voice \(fixture-voice\)/);
+
+  checkout(base);
+  git('rm', '--', rangePath);
+  const beforeRangeCatalog = commit('Use the historical built-in numeric ranges');
+  writeJson(rangePath, ranges);
+  const addedRangeCatalog = commit('Preserve the same numeric grids in canonical data');
+  checkGapApprovals(gapFixture, merge(beforeRangeCatalog, addedRangeCatalog));
+  const narrowerPercent = {...ranges, percent: [0, 90, 1]};
+  for (const parent of [beforeRangeCatalog, base]) {
+    checkout(parent);
+    writeJson(rangePath, narrowerPercent);
+    const narrowedRange = commit('Narrow a shared numeric range without modifying the contract');
+    const mergedRange = merge(parent, narrowedRange);
+    assert.throws(() => checkGapApprovals(gapFixture, mergedRange),
+      {message: 'Phone saved numeric values would change: android-phone/' + lighting});
+  }
+
+  for (const [id, since, mustReject] of [[pauseMedia, 14, true], [pauseMedia, 12, true], [volume, undefined, false], [lighting, 1, false]]) {
+    checkout(base);
+    writeJson(phonePath, {...phone, shared: phone.shared.map(binding => binding.id === id ? {...binding, since} : binding)});
+    const changedSince = commit('Change the saved schema entry for ' + id);
+    const mergedSince = merge(base, changedSince);
+    const checkSince = () => checkGapApprovals(gapFixture, mergedSince);
+    if (mustReject) assert.throws(checkSince, {message: 'Phone saved setting would change its introduction version: android-phone/' + id});
+    else checkSince();
+  }
+
+  const extraControl = {id: 'appearance.new-setting', shared: true, kind: 'toggle'};
+  const newBinding = {id: extraControl.id, section: 'appearance', default: 'false', storageId: 'appearance.new-value'};
+  for (const [version, since, mustReject] of [
+    [19, undefined, true], [19, 17, true], [19, 18, true], [18, 18, true], [19, 19, false],
+  ]) {
+    checkout(base);
+    writeJson(contractPath, [...controls, extraControl]);
+    writeJson(phonePath, {...phone, version, shared: [...phone.shared, {...newBinding, since}]});
+    const newPreference = commit('Add a shared preference with an effective introduction version');
+    const mergedPreference = merge(base, newPreference);
+    const checkPreference = () => checkGapApprovals(gapFixture, mergedPreference);
+    if (mustReject) assert.throws(checkPreference,
+      {message: 'Android phone saved schema would acquire a key: appearance.new-value'});
+    else checkPreference();
+  }
+
+  checkout(base);
+  writeJson(contractPath, [...controls, extraControl]);
+  writeJson(phonePath, {...phone, shared: [...phone.shared, gap(extraControl.id)]});
+  const hiddenPreference = commit('Declare a hidden preference on the old schema');
+  write(protectionPath, ledgerPath + '\n');
+  writeJson(ledgerPath, ['android-phone', 'iphone'].map(platform => ownerDecision(platform, extraControl.id, 'bound')));
+  writeJson(phonePath, {...phone, shared: [...phone.shared, newBinding]});
+  const enabledPreference = commit('Approve enabling a setting without an introduction version');
+  assert.throws(() => checkGapApprovals(gapFixture, merge(hiddenPreference, enabledPreference)),
+    {message: 'Android phone saved schema would acquire a key: appearance.new-value'});
+
+  checkout(base);
+  writeJson(phonePath, {...phone, version: 17});
+  const loweredVersion = commit('Lower the supported settings schema version');
+  assert.throws(() => checkGapApprovals(gapFixture, merge(base, loweredVersion)),
+    {message: 'Android phone settings version would decrease'});
+
+  for (const [id, field, message] of [
+    [zone, 'choiceSource', 'Phone saved choice source would change: android-phone/' + zone],
+    [background, 'choiceAliases', 'Missing stored phone choice: android-phone/' + background + ' (plain)'],
+  ]) {
+    checkout(base);
+    const shared = structuredClone(phone.shared);
+    delete shared.find(binding => binding.id === id)[field];
+    writeJson(phonePath, {...phone, shared});
+    const losesChoice = commit('Remove the saved choice mapping for ' + id);
+    assert.throws(() => checkGapApprovals(gapFixture, merge(base, losesChoice)), {message});
+  }
+
+  checkout(base);
+  const legacyPhone = {...phone, choiceGaps: [{...gap(clock), values: ['system']}]};
+  delete legacyPhone.androidGaps;
+  delete legacyPhone.iosGaps;
+  writeJson(phonePath, legacyPhone);
+  const legacyBase = commit('Use a historical phone profile without platform gap arrays');
+  const currentPhone = {...phone, choiceGaps: legacyPhone.choiceGaps};
+  writeJson(phonePath, currentPhone);
+  const currentBase = commit('Add platform gap arrays on main');
+  checkout(legacyBase);
+  writeJson(tvGapsPath, [gap(existing, 'unimplemented', 'Reworded from the older topic.')]);
+  const historicalTopic = commit('Reword a TV gap from the historical profile');
+  checkGapApprovals(gapFixture, merge(currentBase, historicalTopic));
+
+  checkout(currentBase);
+  write(protectionPath, ledgerPath + '\n');
+  function approveClockGap(values) {
+    const decision = {state: 'os-unsupported', values};
+    writeJson(phonePath, {...currentPhone, choiceGaps: [{...gap(clock, decision.state), values}]});
+    writeJson(ledgerPath, ['android-phone', 'iphone'].map(platform => ownerDecision(platform, clock, decision)));
+  }
+  approveClockGap(['system']);
+  const reclassifiedClockGap = commit('Approve reclassification of the existing phone choice gap');
+  checkGapApprovals(gapFixture, merge(currentBase, reclassifiedClockGap));
+  checkout(reclassifiedClockGap);
+  approveClockGap(['system', '24']);
+  const hidesSavedClock = commit('Approve hiding a previously saved phone clock choice');
+  assert.throws(() => checkGapApprovals(gapFixture, merge(currentBase, hidesSavedClock)),
+    {message: 'Missing stored phone choice: android-phone/display.clock (24)'});
+  console.log('PASS: protected decisions and saved phone settings in pull request and merge catalogs');
+} finally {
+  rmSync(gapFixture, {recursive: true, force: true});
+}
