@@ -1,6 +1,38 @@
 import Foundation
 import MiqatKit
 
+struct TVEndpoint: Codable, Equatable {
+    let url: URL
+    let pin: String
+}
+
+struct PairedTV: Codable, Equatable, Identifiable {
+    var endpoint: TVEndpoint
+    let clientID: String
+    let secret: String
+    var name: String
+    var profile: String
+    var pending: Bool
+    var id: String { endpoint.pin }
+    var credential: String { clientID + "." + secret }
+
+    func repairingAddress(_ endpoint: TVEndpoint, currentProtocol: Bool) -> Self? {
+        guard id == endpoint.pin, !pending || currentProtocol else { return nil }
+        var record = self
+        record.endpoint = endpoint
+        return record
+    }
+
+    func confirmed(replacing saved: Self, latest: Self?) -> Self? {
+        guard id == saved.id, let latest, latest.endpoint == saved.endpoint,
+              latest.clientID == saved.clientID, latest.secret == saved.secret,
+              latest.profile == saved.profile, latest.pending == saved.pending else { return nil }
+        var confirmed = self
+        if !latest.pending { confirmed.name = latest.name }
+        return confirmed
+    }
+}
+
 struct TVIdentity: Decodable {
     let protocolVersion: Int
     let profile: String
@@ -11,11 +43,10 @@ struct TVIdentity: Decodable {
             && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && name.utf8.count <= 256
     }
 
-    func remoteVersion(savedProfile: String, local: Int32) -> Int32 {
-        let rules = CompanionProtocol.shared
-        guard profile == savedProfile, valid(for: protocolVersion), let peer = Int32(exactly: protocolVersion)
-        else { return rules.NO_VERSION }
-        return rules.remoteVersion(local: local, authenticatedPeer: peer)
+    func verifiedVersion(savedProfile: String, scannedVersion: Int? = nil) -> Int32? {
+        guard protocolVersion > 0, profile == savedProfile, valid(for: protocolVersion),
+              scannedVersion == nil || scannedVersion == protocolVersion else { return nil }
+        return Int32(exactly: protocolVersion)
     }
 }
 

@@ -13,7 +13,6 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONException;
-import tv.miqat.companion.lan.LanClient;
 
 /** Foreground approval journey and polling; transport/credential storage remain separate. */
 final class PairingUi {
@@ -222,13 +221,7 @@ final class PairingUi {
         if (a.networkBusy) return;
         a.page = "pair";
         try {
-            PairRequest request = new PairRequest(qr, a, a.phones);
-            request.requireCompatible();
-            requestPairing(request);
-        } catch (LanClient.ProtocolMismatch mismatch) {
-            Log.i(TAG, "Scanned pairing code advertises a different protocol", mismatch);
-            a.render();
-            a.notice(LanTv.protocolUpdateMessage(mismatch, "pair_failed"));
+            requestPairing(new PairRequest(qr, a, a.phones));
         } catch (IOException | JSONException | URISyntaxException | GeneralSecurityException
                 | IllegalArgumentException | IllegalStateException invalid) {
             Log.w(TAG, "Pairing code invalid", PhoneFailure.redact(invalid));

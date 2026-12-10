@@ -131,7 +131,8 @@ struct TVPackageView: View {
             do {
                 let link = try TVConnection(managedTV.endpoint)
                 defer { link.close() }
-                _ = try await link.request("settings", as: TVSettingsState.self, credential: managedTV.credential)
+                guard managedTV.profile == "android" else { throw TVConnectionError.invalid }
+                _ = try await link.verifiedVersion(for: managedTV)
                 try Task.checkCancellation()
                 status = nil
                 manageVerified = true

@@ -26,6 +26,12 @@ final class PairedTVs: ObservableObject {
         records = next
     }
 
+    func confirm(_ verified: PairedTV, replacing saved: PairedTV) throws {
+        guard let confirmed = verified.confirmed(replacing: saved, latest: records.first(where: { $0.id == saved.id }))
+        else { throw TVConnectionError.unconfirmed }
+        try save(confirmed)
+    }
+
     func remove(_ record: PairedTV) throws {
         guard !inaccessible else { throw TVConnectionError.credentialStorage }
         let next = records.filter { $0.id != record.id }
@@ -147,10 +153,6 @@ struct TVPairing: View {
             failure = "invalid_qr"
             return
         }
-        guard qr.protocolVersion == TVProtocol.current.version else {
-            failure = TVConnectionError.updateMessage(peer: Int32(qr.protocolVersion))
-            return
-        }
         failure = nil
         savedPhoneName = name
         code = ""
@@ -178,23 +180,28 @@ struct TVPairing: View {
     private func pair(_ pair: TVPairQR, name: String) async throws {
         let link = try TVConnection(pair.endpoint)
         defer { link.close() }
-        if let saved = store.records.first(where: { $0.id == pair.pin }) {
-            let repaired = PairedTV(endpoint: pair.endpoint, clientID: saved.clientID, secret: saved.secret,
-                                   name: saved.name, profile: saved.profile, pending: saved.pending)
+        let current = pair.protocolVersion == TVProtocol.current.version
+        if let saved = store.records.first(where: { $0.id == pair.pin }),
+           let repaired = saved.repairingAddress(pair.endpoint, currentProtocol: current) {
             let verified: PairedTV?
             do {
-                verified = try await verify(repaired, link: link)
+                if saved.pending {
+                    verified = try await verify(repaired, link: link)
+                } else {
+                    _ = try await link.verifiedVersion(for: repaired, scannedVersion: pair.protocolVersion)
+                    verified = repaired
+                }
             } catch TVConnectionError.denied {
                 TVConnection.reportFailure(TVConnectionError.denied, action: "Saved TV credential")
                 verified = nil
             }
-            if var confirmed = verified {
+            if let confirmed = verified {
                 try Task.checkCancellation()
-                if !saved.pending { confirmed.name = saved.name }
-                try store.save(confirmed)
+                try store.confirm(confirmed, replacing: saved)
                 return
             }
         }
+        guard current else { throw TVConnectionError.protocolMismatch(peer: Int32(pair.protocolVersion)) }
         var bytes = Data(count: 32)
         let rngStatus = bytes.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) in
             SecRandomCopyBytes(kSecRandomDefault, buffer.count, buffer.baseAddress!)
@@ -222,7 +229,7 @@ struct TVPairing: View {
             try store.save(grant)
             let confirmed = try await verify(grant, link: link)
             try Task.checkCancellation()
-            try store.save(confirmed)
+            try store.confirm(confirmed, replacing: grant)
             return
         }
         throw TVConnectionError.unconfirmed

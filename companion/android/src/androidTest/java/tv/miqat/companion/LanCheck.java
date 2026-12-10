@@ -298,7 +298,8 @@ final class LanCheck {
         List<String> requests = Collections.synchronizedList(new ArrayList<>());
         AtomicReference<HeldPairReply> pairingRotation = new AtomicReference<>();
         AtomicReference<String> pairedBearer = new AtomicReference<>();
-        AtomicReference<String> legacyStop = new AtomicReference<>();
+        AtomicReference<String> legacyAction = new AtomicReference<>();
+        AtomicReference<String> legacyInput = new AtomicReference<>();
         Map<String, TlsServer.Response> legacyReplies = Collections.synchronizedMap(new java.util.HashMap<>());
         try (TlsServer server =
                         new TlsServer(
@@ -314,17 +315,22 @@ final class LanCheck {
                                             return new TlsServer.Response(403, "{\"error\":\"denied\"}");
                                         if (request.method.equals("GET") && request.path.equals("/v1/remote")) {
                                             JSONArray offered = new JSONArray().put("device.home").put("future.action");
-                                            String stop = legacyStop.get();
-                                            if (stop != null) offered.put(stop);
+                                            String action = legacyAction.get(), input = legacyInput.get();
+                                            if (action != null) offered.put(action);
+                                            JSONArray inputs = new JSONArray();
+                                            if (input != null) {
+                                                offered.put("device.inputs");
+                                                inputs.put(Json.object("value", input).put("label", input));
+                                            }
                                             return new TlsServer.Response(200, new JSONObject().put("commands", offered)
-                                                    .put("inputs", new JSONArray()).toString());
+                                                    .put("inputs", inputs).toString());
                                         }
                                         if (request.method.equals("POST") && request.path.equals("/v1/command")) {
                                             JSONObject command = Json.read(request.body);
                                             String id = command.getString("id");
-                                            check(("device.home".equals(id) || id.equals(legacyStop.get())) && command.getString("value").isEmpty());
+                                            check(("device.home".equals(id) || id.equals(legacyAction.get())) && command.getString("value").isEmpty());
                                             commands[0]++;
-                                            String status = legacyStop.get() != null && id.equals("device.home") ? "uncertain" : "accepted";
+                                            String status = legacyAction.get() != null && id.equals("device.home") ? "uncertain" : "accepted";
                                             return new TlsServer.Response(200, Json.object("status", status).toString());
                                         }
                                     }
@@ -669,12 +675,27 @@ final class LanCheck {
                 JSONObject previousRemote = upgradedPhone.readRemote();
                 check(previousRemote.getJSONArray("commands").length() == 1);
                 upgradedPhone.verifyIdentity();
+                check(requests.equals(Arrays.asList("GET /v1/info", "GET /v1/info", "GET /v1/remote", "GET /v1/info")));
+                requests.clear();
                 check("accepted".equals(upgradedPhone.command("device.home", "").getString("status")));
+                check(requests.equals(Arrays.asList("GET /v1/info", "GET /v1/remote", "POST /v1/command")));
+                requests.clear();
                 rejects(() -> upgradedPhone.command("future.action", ""));
                 rejects(() -> upgradedPhone.command("radio.play", ""));
                 rejects(() -> upgradedPhone.apply(upgradedPhone.cached().getValues(), Collections.singletonMap("display.size", "110")));
-                check(requests.equals(Arrays.asList("GET /v1/info", "GET /v1/info", "GET /v1/remote",
-                        "GET /v1/info", "POST /v1/command")));
+                check(requests.equals(Arrays.asList("GET /v1/info", "GET /v1/remote", "GET /v1/info", "GET /v1/remote")));
+                legacyAction.set("radio.play");
+                legacyInput.set("HDMI_1");
+                JSONObject offered = upgradedPhone.readRemote();
+                check(offered.getJSONArray("commands").toString().contains("radio.play")
+                        && "HDMI_1".equals(offered.getJSONArray("inputs").getJSONObject(0).getString("value")));
+                legacyAction.set(null);
+                legacyInput.set("HDMI_2");
+                requests.clear();
+                rejects(() -> upgradedPhone.command("radio.play", ""));
+                rejects(() -> upgradedPhone.command("device.inputs", "HDMI_1"));
+                check(requests.equals(Arrays.asList("GET /v1/info", "GET /v1/remote", "GET /v1/info", "GET /v1/remote")));
+                legacyInput.set(null);
                 String cachedSettings = upgradedPhone.cache();
                 check(modern.toString().equals(cachedSettings));
                 LanTv restarted = new LanTv(context, fixture.store, fixture.store.read().get(0), catalog);
@@ -689,14 +710,14 @@ final class LanCheck {
                     rejects(() -> restarted.apply(restarted.cached().getValues(), Collections.singletonMap("display.size", "110")));
                 }
                 for (String stop : new String[]{"radio.stop", "tests.cancel"}) {
-                    legacyStop.set(stop);
+                    legacyAction.set(stop);
                     upgradedPhone.readRemote();
                     check("uncertain".equals(upgradedPhone.command("device.home", "").getString("status")));
                     requests.clear();
                     check("accepted".equals(upgradedPhone.command(stop, "").getString("status")));
                     check(requests.equals(Arrays.asList("GET /v1/info", "GET /v1/remote", "POST /v1/command")));
                     check("uncertain".equals(upgradedPhone.command("device.home", "").getString("status")));
-                    legacyStop.set(null);
+                    legacyAction.set(null);
                     requests.clear();
                     rejects(() -> upgradedPhone.command(stop, ""));
                     check(requests.equals(Arrays.asList("GET /v1/info", "GET /v1/remote")));
@@ -708,7 +729,7 @@ final class LanCheck {
             check(adapter.connect() && !adapter.protocolMismatch() && adapter.needsRefresh);
             adapter.read();
             adapter.readRemote();
-            checkMismatchUi(test, fixture, adapter.phone, config.version, fixtureVersion, requests);
+            checkMismatchUi(test, fixture, adapter.phone, oldCompact.toString(), config.version, fixtureVersion, requests);
             check(writes[0] == writesBefore);
             check(adapter.command("device.home", "").getString("status").equals("accepted"));
             dropCommand[0] = true;
@@ -954,7 +975,7 @@ final class LanCheck {
     }
 
     private static void checkMismatchUi(android.app.Instrumentation test, PhoneFixture fixture,
-            Phones.Phone phone, int currentVersion, AtomicInteger fixtureVersion, List<String> requests) throws Exception {
+            Phones.Phone phone, String legacyQr, int currentVersion, AtomicInteger fixtureVersion, List<String> requests) throws Exception {
         Context context = test.getTargetContext();
         PhoneUiCheck.check(new Phones(context).read().isEmpty(), "Mismatch UI requires an unused emulator phone vault");
         android.content.SharedPreferences prefs = context.getSharedPreferences("companion", 0);
@@ -965,16 +986,35 @@ final class LanCheck {
                 check(prefs.edit().putString("language", language).commit());
                 MainActivity activity = LiveUiCheck.launch(test);
                 try {
+                    String oldAddress = phone.url.replace("127.0.0.1", "127.0.0.2");
+                    check(!oldAddress.equals(phone.url));
+                    Phones.Phone stale = fixture.store.update(phone, saved -> new Phones.Phone(oldAddress, saved.pin, saved.certificate,
+                            saved.id, saved.secret, saved.name, saved.profile, saved.pending));
+                    fixtureVersion.set(CompanionProtocol.LEGACY_VERSION);
+                    int beforeRepair = requests.size();
                     PhoneUiCheck.on(test, () -> {
                         activity.phones = fixture.store;
                         activity.lanTvs.clear();
                         try {
-                            activity.addPhone(phone);
+                            activity.addPhone(stale);
                         } catch (Exception failure) {
                             throw new IllegalStateException("Could not attach fixture TV", failure);
                         }
                         activity.selected = 2;
+                        activity.pairingUi.beginPairing(legacyQr);
                     });
+                    LiveUiCheck.untilUi(test, () -> !activity.networkBusy && !activity.remoteUi.remoteLoading
+                            && activity.page.equals("overview") && activity.remoteUi.commandOffered("device.home"));
+                    Phones.Phone repaired = fixture.store.read().get(0);
+                    PhoneUiCheck.check(repaired.url.equals(phone.url) && repaired.pin.equals(stale.pin)
+                                    && repaired.certificate.equals(stale.certificate) && repaired.credential().equals(stale.credential())
+                                    && repaired.name.equals(stale.name) && repaired.profile.equals(stale.profile) && !repaired.pending,
+                            "Scanning the relocated v1 TV restores its address and preserves the saved pairing");
+                    synchronized (requests) {
+                        PhoneUiCheck.check(requests.size() > beforeRepair && requests.subList(beforeRepair, requests.size()).stream()
+                                        .allMatch(path -> path.equals("GET /v1/info") || path.equals("GET /v1/remote")),
+                                "Repairing the saved TV reads its identity without requesting a new grant");
+                    }
                     for (int peerVersion : new int[]{CompanionProtocol.LEGACY_VERSION, currentVersion + 1}) {
                         fixtureVersion.set(currentVersion);
                         PhoneUiCheck.on(test, () -> {

@@ -55,15 +55,27 @@ final class PairRequest {
     }
     /** Rescanning a known identity may repair its address; existing credentials still have to authenticate. */
     Phones.Phone reconnect()throws Exception {
-        requireCompatible();
-        for(Phones.Phone known:store.read())if(known.pin.equals(endpoint.pin)) {
-            certificate=known.certificate;client=new LanClient(endpoint,config,certificate);
-            Phones.Phone moved=new Phones.Phone(endpoint.url,endpoint.pin,certificate,known.id,known.secret,known.name,known.profile,known.pending);
-            boolean deniedGrant=moved.pending&&acknowledge(moved,client);
-            LanClient.Result info=client.call("GET","/v1/info",null,moved.credential());
-            if(info.status==403&&(!moved.pending||deniedGrant))return null;
-            return confirm(moved,client,store,info);
+        for (Phones.Phone known : store.read()) {
+            if (!known.pin.equals(endpoint.pin)) continue;
+            certificate = known.certificate;
+            client = new LanClient(endpoint, config, certificate);
+            if (known.pending) {
+                requireCompatible();
+                Phones.Phone moved = new Phones.Phone(endpoint.url, known.pin, certificate, known.id, known.secret,
+                        known.name, known.profile, true);
+                boolean deniedGrant = acknowledge(moved, client);
+                LanClient.Result info = client.call("GET", "/v1/info", null, moved.credential());
+                if (info.status == 403 && deniedGrant) return null;
+                return confirm(moved, client, store, info);
+            }
+            LanClient.Result info = client.pairedIdentity(known.credential(), known.profile);
+            if (info.status == 403) return null;
+            if (info.body.getInt("protocol") != protocolVersion) throw new IOException("Scanned TV protocol changed");
+            return store.update(known, current -> current.url.equals(endpoint.url) ? current :
+                    new Phones.Phone(endpoint.url, current.pin, current.certificate, current.id, current.secret,
+                            current.name, current.profile, false));
         }
+        requireCompatible();
         return null;
     }
     void request(String name)throws Exception {

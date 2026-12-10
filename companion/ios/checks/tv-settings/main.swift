@@ -1,4 +1,5 @@
 import Foundation
+import MiqatKit
 
 func changes(_ draft: TVThemeDraft) -> [String: String]? {
     draft.changes(keys: ["gold-400"], backgrounds: ["theme", "solid"], surfaces: ["glass"], maximum: 8192)
@@ -150,17 +151,40 @@ print("TV preview accepts the resolved clock and ignores missing or invalid opti
 
 let allowed = ["device.home", "device.inputs", "radio.play", "radio.stop", "tests.cancel"]
 for profile in ["android", "lg"] {
-    let saved = TVIdentity(protocolVersion: 1, profile: profile, name: "Living room")
-    precondition(saved.remoteVersion(savedProfile: profile, local: 2) == 1)
     let otherProfile = profile == "android" ? "lg" : "android"
-    precondition(saved.remoteVersion(savedProfile: otherProfile, local: 2) == 0)
-    precondition(TVIdentity(protocolVersion: 2, profile: profile, name: "TV")
-        .remoteVersion(savedProfile: profile, local: 2) == 2)
-    precondition(TVIdentity(protocolVersion: 3, profile: profile, name: "TV")
-        .remoteVersion(savedProfile: profile, local: 2) == 0)
+    for version in [1, 2, 3] {
+        let identity = TVIdentity(protocolVersion: version, profile: profile, name: "Living room")
+        precondition(identity.verifiedVersion(savedProfile: profile) == Int32(version))
+        precondition(identity.verifiedVersion(savedProfile: profile, scannedVersion: version) == Int32(version))
+        precondition(identity.verifiedVersion(savedProfile: profile, scannedVersion: version + 1) == nil)
+        precondition(identity.verifiedVersion(savedProfile: "", scannedVersion: version) == nil)
+        precondition(identity.verifiedVersion(savedProfile: otherProfile) == nil)
+        precondition(identity.verifiedVersion(savedProfile: otherProfile, scannedVersion: version) == nil)
+        let wire = CompanionProtocol.shared.remoteVersion(local: 2, authenticatedPeer: Int32(version))
+        precondition(wire == (version == 3 ? 0 : Int32(version)))
+    }
     precondition(TVIdentity(protocolVersion: 1, profile: profile, name: " ")
-        .remoteVersion(savedProfile: profile, local: 2) == 0)
+        .verifiedVersion(savedProfile: profile) == nil)
 }
+let oldAddress = TVEndpoint(url: URL(string: "https://192.168.1.20:45761")!, pin: "saved pin")
+let newAddress = TVEndpoint(url: URL(string: "https://192.168.1.21:45761")!, pin: oldAddress.pin)
+let savedTV = PairedTV(endpoint: oldAddress, clientID: "phone", secret: "credential", name: "Living room",
+                       profile: "android", pending: false)
+let repairedTV = savedTV.repairingAddress(newAddress, currentProtocol: false)!
+precondition(repairedTV.endpoint == newAddress && repairedTV.credential == savedTV.credential)
+precondition(savedTV.repairingAddress(TVEndpoint(url: newAddress.url, pin: "different pin"), currentProtocol: false) == nil)
+precondition(repairedTV.confirmed(replacing: savedTV, latest: nil) == nil)
+var renamedTV = savedTV
+renamedTV.name = "Family room"
+precondition(repairedTV.confirmed(replacing: savedTV, latest: renamedTV)?.name == renamedTV.name)
+precondition(repairedTV.confirmed(replacing: savedTV, latest: repairedTV) == nil)
+let replacementTV = PairedTV(endpoint: oldAddress, clientID: "new phone", secret: "new credential", name: "TV",
+                             profile: "android", pending: false)
+precondition(repairedTV.confirmed(replacing: savedTV, latest: replacementTV) == nil)
+var pendingTV = savedTV
+pendingTV.pending = true
+precondition(pendingTV.repairingAddress(newAddress, currentProtocol: false) == nil)
+precondition(pendingTV.repairingAddress(newAddress, currentProtocol: true)?.pending == true)
 let inventory = [TVRemoteState.Input(value: "HDMI_1", label: "HDMI 1")]
 let remote = TVRemoteState(commands: allowed, inputs: inventory, media: .init(kind: "radio", state: "loading"))
 let withdrawn = TVRemoteState(commands: ["device.home"], inputs: [], media: nil)

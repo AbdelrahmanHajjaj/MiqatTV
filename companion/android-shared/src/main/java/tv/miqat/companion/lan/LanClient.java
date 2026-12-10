@@ -69,12 +69,19 @@ public final class LanClient {
         }
     }
 
-    public int pairedVersion(String credential, String profile) throws Exception {
+    public Result pairedIdentity(String credential, String profile) throws Exception {
         if (credential == null) throw new IOException("Missing paired TV credential");
         Result info = request("GET", "/v1/info", null, null, credential, null, Reply.PAIRED_IDENTITY);
+        if (info.status == 403) return info;
         if (info.status != 200 || !knownProfile(info.body) || !profile.equals(info.body.opt("profile"))) {
             throw new IOException("Paired TV identity was not confirmed");
         }
+        return info;
+    }
+
+    public int pairedVersion(String credential, String profile) throws Exception {
+        Result info = pairedIdentity(credential, profile);
+        if (info.status != 200) throw new IOException("Paired TV credential was not accepted");
         return info.body.getInt("protocol");
     }
 

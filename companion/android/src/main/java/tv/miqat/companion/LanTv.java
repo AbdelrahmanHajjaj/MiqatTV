@@ -254,15 +254,16 @@ final class LanTv implements TvSettings {
 
     synchronized JSONObject command(String id, String value) throws Exception {
         boolean stopping = id.equals("radio.stop") || id.equals("tests.cancel");
-        if (stopping && (!online || remoteUncertain) && !protocolMismatch()) readRemote();
-        if (!online || remoteConnection == null || protocolMismatch() || remoteUncertain)
+        if (protocolMismatch() || !stopping && (!online || remoteUncertain || remoteConnection == null))
             throw new IllegalStateException("Refresh remote first");
+        readRemote();
+        if (remoteConnection == null) throw new IllegalStateException("TV remote unavailable");
         boolean offered = false;
         JSONArray commands = remote.optJSONArray("commands");
         if (commands != null)
             for (int i = 0; i < commands.length(); i++)
                 if (id.equals(commands.getString(i))) offered = true;
-        if (!offered || value.length() > 2048 || !id.equals("device.inputs") && !value.isEmpty())
+        if (!offered || !CompanionProtocol.INSTANCE.acceptsCommandValue(id, value))
             throw new IllegalArgumentException("Unsupported command");
         if (!value.isEmpty()) {
             boolean input = false;

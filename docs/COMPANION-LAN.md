@@ -71,8 +71,10 @@ stops recording uploads and clears cached remote controls.
 It holds schema byte `4`, four IPv4 octets, a two-byte big-endian port, the
 32-byte certificate pin, the 32-byte pairing token and one protocol version byte.
 The scanner rejects wrong lengths, alphabets, overflowing groups and zero ports.
-It checks the address before network I/O. The phone recognizes `MIQ3:` and
-legacy JSON `miqat-tv-pair` codes to direct the user to update their TV.
+It checks the address before network I/O. If a paired TV changes address, the
+phone can use its older QR code to find the saved certificate pin. It saves the
+new address only after the TV authenticates the existing phone credential and
+confirms the saved TV platform. A new pairing requires protocol 2.
 [Base45](https://www.rfc-editor.org/rfc/rfc9285.html) encodes the frame.
 
 Both TVs render the code with error correction H, a 49×49 module symbol, a
