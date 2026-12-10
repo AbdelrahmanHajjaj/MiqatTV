@@ -4,13 +4,14 @@ import { fileURLToPath } from 'node:url';
 
 const data = path => JSON.parse(readFileSync(new URL('../shared/' + path, import.meta.url), 'utf8'));
 const appearance = data('design/appearance.json');
+const themeIds = data('design/themes.json');
 const choiceSources = {
   cities: data('data/cities.json').map(c => c.id),
   methods: ['city-default', ...data('data/methods.json').map(c => c.id)],
   voices: data('data/voices.json').map(c => c.id),
   stations: data('data/stations.json').map(c => c.id),
-  themes: data('design/themes.json'),
-  presets: data('design/themes.json').filter(id => id !== 'custom'),
+  themes: themeIds,
+  presets: themeIds.filter(id => id !== 'custom'),
   backgrounds: [appearance.defaultBackground, 'theme', ...appearance.proceduralBackgrounds, ...appearance.patterns, ...appearance.scenes.filter(id => id !== appearance.defaultBackground)],
   zones: ['system', ...Array.from({length: 105}, (_, i) => String(-720 + i * 15))],
 };
@@ -171,7 +172,9 @@ export function validateUiChoiceGaps(gaps, controls, wholeGaps) {
 
 export function renderUiCatalog(controls) {
   return '// Generated from shared/data/ui-contract.json and its canonical catalogs by tools/ui-contract.mjs. Do not edit.\n' +
-    'package tv.miqat.core\n\ninternal object UiCatalog {\n    val controls = arrayOf(\n' +
+    'package tv.miqat.core\n\ninternal object UiCatalog {\n' +
+    '    val builtInThemeIds = arrayOf(' + choiceSources.presets.map(id => JSON.stringify(id)).join(', ') + ')\n' +
+    '    val controls = arrayOf(\n' +
     controls.map(c => '        UiControl(' + [c.id, c.section, c.kind, c.label, c.save, c.range || '', component(c), c.screen || ''].map(value => JSON.stringify(value)).join(', ') +
       ', ' + (c.kind === 'choice' ? 'arrayOf(' + uiChoices(c).map(value => JSON.stringify(value)).join(', ') + ')' : 'emptyArray()') +
       (c.bounds ? ', intArrayOf(' + c.bounds.join(', ') + ')' : '') + '),').join('\n') +

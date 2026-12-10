@@ -249,18 +249,17 @@ struct PrayerHome: View {
     @State private var showPlayback = false
     @State private var showRadio = false
     @State private var visible = false
-    @State private var rotationBase = [String]()
-    @State private var rotatedTheme: String?
-    @State private var rotatedBackground: String?
-    @State private var rotationDeadline = 0.0
+    @State private var rotation: RotationState?
+    private static let rotationChoices = AppearanceRotation.shared.nativeChoices(
+        themes: PhoneUi.bindAppearanceTheme().choices, backgrounds: PhoneUi.bindAppearanceBackground().choices)
 
     private var appearance: PhonePreferences {
-        guard !preview, preferences.appearanceCycle > 0,
-              rotationBase == [preferences.theme, preferences.background, String(preferences.appearanceCycle)],
-              let rotatedTheme, let rotatedBackground else { return preferences }
+        guard !preview, preferences.appearanceCycle > 0, let rotation,
+              rotation.matches(theme: preferences.theme, background: preferences.background,
+                               minutes: Int32(preferences.appearanceCycle), preset: nil) else { return preferences }
         var result = preferences
-        result.theme = rotatedTheme
-        result.background = rotatedBackground
+        result.theme = rotation.theme
+        result.background = rotation.background
         return result
     }
     private var ground: Color { PhoneAppearance.color("lapis-900", preferences: appearance) }
@@ -456,33 +455,15 @@ struct PrayerHome: View {
 
     private func updateAppearance(at date: Date) {
         guard visible, appearanceScene == .active, !preview else { return }
-        let minutes = Int32(preferences.appearanceCycle)
-        let base = [preferences.theme, preferences.background, String(minutes)]
-        if rotationBase != base {
-            rotationBase = base
-            rotatedTheme = preferences.theme
-            rotatedBackground = preferences.background
-            rotationDeadline = 0
-        }
         let rule = AppearanceRotation.shared
         let now = date.timeIntervalSince1970 * 1_000
-        if rule.needsStart(now: now, at: rotationDeadline, value: minutes) {
-            rotationDeadline = rule.next(now: now, value: minutes)
-        } else if rule.due(now: now, at: rotationDeadline, value: minutes) {
-            rotatedTheme = nextAppearance(PhoneUi.bindAppearanceTheme().choices.filter { $0 != "custom" },
-                                          current: rotatedTheme ?? preferences.theme)
-            rotatedBackground = nextAppearance(PhoneUi.bindAppearanceBackground().choices.filter { $0 != "theme" },
-                                                current: rotatedBackground ?? preferences.background)
-            rotationDeadline = rule.next(now: now, value: minutes)
+        let base = rule.prepare(previous: rotation, theme: preferences.theme, background: preferences.background,
+                                minutes: Int32(preferences.appearanceCycle), preset: nil,
+                                initialBackground: preferences.background, now: now, active: true)
+        let next = rule.advance(state: base, now: now, choices: Self.rotationChoices) {
+            KotlinDouble(value: Double.random(in: 0..<1))
         }
-    }
-
-    private func nextAppearance(_ options: [String], current: String) -> String {
-        guard options.count > 1 else { return current }
-        let rule = AppearanceRotation.shared
-        let count = Int32(options.count), index = Int32(options.firstIndex(of: current) ?? -1)
-        let draw = Int32.random(in: 0..<rule.candidateCount(count: count, current: index))
-        return options[Int(rule.pick(count: count, current: index, draw: draw))]
+        if rotation !== next { rotation = next }
     }
 
     private func dateLabels(_ date: Date) -> some View {

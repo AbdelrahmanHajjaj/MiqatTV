@@ -8,10 +8,12 @@ import android.os.Looper;
 import android.view.KeyEvent;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import tv.miqat.companion.ThemeJson;
 import tv.miqat.companion.lan.Json;
 import tv.miqat.companion.lan.PairingRoutes;
 import tv.miqat.core.PrayerRules;
 import tv.miqat.core.SettingChanges;
+import tv.miqat.core.ThemeDocument;
 import tv.miqat.core.UiContract;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -223,7 +225,9 @@ final class CompanionSettings implements PairingRoutes.Settings {
         LinkedHashMap<String,JSONObject> specs=new LinkedHashMap<>();
         for(int i=0;i<catalog.length();i++){JSONObject c=catalog.getJSONObject(i);if(values.has(c.getString("id")))specs.put(c.getString("id"),c);}
         LinkedHashMap<String,String> patch=new LinkedHashMap<>();
-        for(Iterator<String> it=changes.keys();it.hasNext();) {String id=it.next();validate(id,Json.string(changes,id),specs);patch.put(id,Json.string(changes,id));}
+        for(Iterator<String> it=changes.keys();it.hasNext();) {
+            String id=it.next();patch.put(id,validatedValue(id,Json.string(changes,id),specs));
+        }
         String requestedCity=patch.get("prayer.location");
         boolean methodOverride=PrayerRules.INSTANCE.hasPairedMethodOverride(Prefs.methodChoice(app),
             requestedCity!=null&&!requestedCity.equals(values.getString("prayer.location")),
@@ -239,7 +243,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         String[] conflicts=SettingChanges.INSTANCE.conflicts(ids,groups,before,base,patch.keySet().toArray(new String[0]));
         if(conflicts.length>0)return current.put("status","conflict").put("conflicts",new JSONArray(conflicts));
         String theme=patch.getOrDefault("appearance.theme",values.optString("appearance.theme"));
-        if(theme.equals("custom"))Appearance.checked(patch.getOrDefault("appearance.custom-theme",values.optString("appearance.custom-theme")));
+        if(theme.equals("custom"))ThemeSpec.checked(patch.getOrDefault("appearance.custom-theme",values.optString("appearance.custom-theme")));
         SharedPreferences.Editor save=Prefs.of(app).edit();LinkedHashMap<Integer,String> mapping=mappings();boolean keysChanged=false;
         for(Map.Entry<String,String> item:patch.entrySet()) {
             String id=item.getKey(),value=item.getValue();
@@ -264,7 +268,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         }
         return snapshot().put("status",committed?"saved":"uncertain").put("conflicts",new JSONArray());
     }
-    private void validate(String id,String value,Map<String,JSONObject> specs)throws Exception {
+    private String validatedValue(String id,String value,Map<String,JSONObject> specs)throws Exception {
         JSONObject c=specs.get(id);if(c==null)throw new IllegalArgumentException("Unknown setting");
         switch(c.getString("kind")) {
             case "toggle":if(!value.equals("true")&&!value.equals("false"))throw new IllegalArgumentException();break;
@@ -276,11 +280,16 @@ final class CompanionSettings implements PairingRoutes.Settings {
             case "list":List<String> items=value.isEmpty()?Collections.emptyList():Arrays.asList(value.split(",",-1));
                 if(items.size()>Apps.FAVOURITE_SLOTS || new HashSet<>(items).size()!=items.size() || !options(c).containsAll(items))throw new IllegalArgumentException();break;
             case "text":
-                if(value.length()>c.getInt("maximum"))throw new IllegalArgumentException();
-                if(id.equals("appearance.custom-theme")&&!value.isEmpty())Appearance.checked(Json.read(value).toString());
+                int maximum = c.getInt("maximum");
+                if(value.length()>maximum)throw new IllegalArgumentException();
+                if(id.equals("appearance.custom-theme")&&!value.isEmpty()) {
+                    ThemeDocument theme = ThemeSpec.checkedLanValue(value, maximum);
+                    return ThemeSpec.parseIntegerTokens(value) == null ? ThemeJson.encode(theme).toString() : value;
+                }
                 if(id.equals("device.redirects"))redirects(value,specs.get("favourites.order"));break;
             default:throw new IllegalArgumentException();
         }
+        return value;
     }
     private static Set<String> options(JSONObject c)throws Exception {Set<String> values=new HashSet<>();JSONArray options=c.getJSONArray("options");for(int i=0;i<options.length();i++)values.add(options.getJSONObject(i).getString("value"));return values;}
     private static void redirects(String value,JSONObject apps)throws Exception {

@@ -20,7 +20,7 @@ export function describeIOSSharedUi(controls, phone) {
   const definitions = controls.filter(control => control.shared).map(control => {
     const { id, kind, label } = control;
     const gap = gaps.get(id);
-    const type = bindingTypes[kind];
+    const type = kind === 'toggle' && id === 'radio.playback' ? 'PhoneLiveToggleBinding' : bindingTypes[kind];
     const method = sharedUiMethodName(id);
     return { id, kind, gap, type, method, label, constant: method[4].toLowerCase() + method.slice(5),
       storageId: storage.get(id) ?? id };

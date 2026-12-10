@@ -17,7 +17,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import tv.miqat.core.AppearanceDraft;
+import tv.miqat.core.PhoneBackground;
+import tv.miqat.core.ThemeDocument;
 import tv.miqat.ui.AndroidUiBinding;
 import tv.miqat.ui.AndroidUiBinding.Widget;
 
@@ -145,10 +148,10 @@ final class PhoneAppearance {
         importRevision++;
     }
 
-    private String presetBackground(String theme) {
-        JSONObject palette = a.catalog.data.optJSONObject("themes").optJSONObject(theme);
-        return tv.miqat.core.PhoneBackground.INSTANCE.resolve("theme", palette == null ? null : palette.optString("background", null),
-                a.phoneUi.data.source.optJSONObject("backgroundArt").optString("defaultScene"));
+    private static String presetBackground(PhoneData data, String theme) throws Exception {
+        String id = "appearance.background";
+        return PhoneBackground.INSTANCE.presetChoice(data.background("theme", theme, null),
+                data.options(data.controls.get(id)).toArray(new String[0]), data.defaults.get(id));
     }
 
     void editor(LinearLayout parent, boolean guided) throws Exception {
@@ -168,8 +171,8 @@ final class PhoneAppearance {
                     binding.require(Widget.CAROUSEL);
                     parent.addView(a.views.text(label, 18, a.ink));
                     rail(parent, "appearance.preset", current.getPreset(),
-                            current.matchesPreset(presetBackground(current.getPreset())), false, preview,
-                            option -> stage(current.pickPreset(option, presetBackground(option))));
+                            current.matchesPreset(presetBackground(saved.data, current.getPreset())), false, preview,
+                            (option, background) -> stage(current.pickPreset(option, background)));
                     break;
                 case "appearance.advanced":
                     Button customize = a.views.button(parent, label + (advanced ? "  −" : "  +"),
@@ -179,7 +182,7 @@ final class PhoneAppearance {
                 case "appearance.theme":
                     parent.addView(a.views.text(label, 18, a.ink));
                     rail(parent, binding.require(Widget.CAROUSEL).getId(), current.getTheme(), true, false, preview,
-                            option -> {
+                            (option, background) -> {
                                 if (option.equals("custom") && preview.value(PhoneTheme.STORAGE).isEmpty())
                                     editPalette(current, preview);
                                 else stage(current.pickTheme(option, current.getBackground()));
@@ -194,7 +197,7 @@ final class PhoneAppearance {
                 case "appearance.background":
                     parent.addView(a.views.text(label, 18, a.ink));
                     rail(parent, binding.require(Widget.CAROUSEL).getId(), current.getBackground(), true, false, preview,
-                            option -> stage(current.pickBackground(option)));
+                            (option, background) -> stage(current.pickBackground(option)));
                     break;
                 case "appearance.apply":
                     Button apply = a.views.button(parent, label, () -> {
@@ -264,12 +267,12 @@ final class PhoneAppearance {
         JSONObject colors = new JSONObject();
         try {
             String existing = preview.value(PhoneTheme.STORAGE);
-            theme = existing.isEmpty() ? new JSONObject().put("version", 1) : PhoneTheme.decode(existing);
+            theme = existing.isEmpty() ? new JSONObject().put("version", 1) : ThemeJson.encode(PhoneTheme.decode(preview.data, existing));
             JSONObject source = existing.isEmpty() ? preview.colors() : preview.colors("custom");
             for (String key : preview.data.themeKeys) colors.put(key, source.getString(key));
             theme.put("colors", colors);
         } catch (IOException | JSONException invalid) {
-            android.util.Log.w("MiqatStyle", "Custom palette editor unavailable", invalid);
+            android.util.Log.w("MiqatStyle", "Custom palette editor unavailable", PhoneFailure.redact(invalid));
             a.notice("phone_theme_file_invalid");
             return;
         }
@@ -298,7 +301,7 @@ final class PhoneAppearance {
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(ignored -> {
             try {
-                PhoneTheme.colors(preview.data, theme);
+                PhoneTheme.colors(preview.data, PhoneTheme.decode(preview.data, theme.toString()));
             } catch (IOException | JSONException invalid) {
                 android.util.Log.w("MiqatStyle", "Custom palette edit invalid", invalid);
                 status.setText(a.t("phone_theme_colors_invalid"));
@@ -331,14 +334,15 @@ final class PhoneAppearance {
         int revision = importRevision;
         a.io.submit(() -> {
             try (InputStream stream = a.getContentResolver().openInputStream(uri)) {
-                JSONObject theme = PhoneTheme.decode(PhoneTheme.read(stream));
+                ThemeDocument theme = PhoneTheme.decode(current.data, PhoneTheme.read(stream));
                 PhoneTheme.colors(current.data, theme);
+                String payload = ThemeJson.encode(theme).toString();
                 a.runOnUiThread(() -> {
                     if (!a.isDestroyed() && revision == importRevision && a.phoneUi.settings != null)
-                        stagePalette(selection(a.phoneUi.settings), theme.toString());
+                        stagePalette(selection(a.phoneUi.settings), payload);
                 });
-            } catch (IOException | JSONException | IllegalStateException | NumberFormatException | SecurityException invalid) {
-                android.util.Log.w("MiqatStyle", "Custom palette import failed: " + invalid.getClass().getSimpleName());
+            } catch (IOException | JSONException | SecurityException invalid) {
+                android.util.Log.w("MiqatStyle", "Custom palette import failed", PhoneFailure.redact(invalid));
                 a.runOnUiThread(() -> {
                     if (!a.isDestroyed() && revision == importRevision) a.notice("phone_theme_file_invalid");
                 });
@@ -358,11 +362,11 @@ final class PhoneAppearance {
             boolean matchApp,
             java.util.function.Consumer<String> changed)
             throws Exception {
-        rail(parent, id, selected, true, matchApp, a.phoneUi.settings, changed);
+        rail(parent, id, selected, true, matchApp, a.phoneUi.settings, (option, background) -> changed.accept(option));
     }
 
     private void rail(LinearLayout parent, String id, String selected, boolean checked, boolean matchApp,
-                      PhoneStore base, java.util.function.Consumer<String> changed) throws Exception {
+                      PhoneStore base, BiConsumer<String, String> changed) throws Exception {
         java.util.List<String> options =
                 new java.util.ArrayList<>(a.phoneUi.data.options(a.phoneUi.data.controls.get(id)));
         if (matchApp && id.equals("appearance.background")) {
@@ -385,9 +389,10 @@ final class PhoneAppearance {
         parent.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
         for (String option : options) {
             boolean preset = id.equals("appearance.preset");
+            String background = preset ? presetBackground(base.data, option) : null;
             PhoneStore candidate = option.equals("app") || option.equals("custom") && base.value(PhoneTheme.STORAGE).isEmpty()
                     ? base : base.changed(preset
-                    ? java.util.Map.of("appearance.preset", option, "appearance.theme", option, "appearance.background", presetBackground(option))
+                    ? java.util.Map.of("appearance.preset", option, "appearance.theme", option, "appearance.background", background)
                     : java.util.Collections.singletonMap(id, option));
             LinearLayout tile = a.views.column();
             LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(a.views.dp(100), -2);
@@ -434,7 +439,7 @@ final class PhoneAppearance {
                                         tile.getLeft() - (scroll.getWidth() - tile.getWidth()) / 2),
                                 0));
             }
-            tile.setOnClickListener(v -> changed.accept(option));
+            tile.setOnClickListener(v -> changed.accept(option, background));
         }
     }
 }

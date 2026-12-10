@@ -1,3 +1,5 @@
+import MiqatKit
+
 struct TVSettingEdit {
     let baseline: [String: String]
     let changes: [String: String]
@@ -8,6 +10,6 @@ struct TVSettingEdit {
     func requestedValue(for key: String) -> String? { changes[key] ?? baseline[key] }
 
     func remaining(against values: [String: String]) -> [String: String] {
-        changes.filter { values[$0.key] != $0.value }
+        TvSettingEdits.shared.remaining(changes: changes, readback: values, maximumThemeBytes: TVThemeDraft.maximumTVBytes)
     }
 }

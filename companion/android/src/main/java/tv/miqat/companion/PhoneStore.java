@@ -5,8 +5,11 @@ import android.content.SharedPreferences;
 
 import org.json.*;
 
+import tv.miqat.companion.core.AndroidPhoneChoiceMigrations;
 import tv.miqat.companion.core.PhonePrayerRules;
+import tv.miqat.core.PhoneBackground;
 import tv.miqat.core.PrayerRules;
+import tv.miqat.core.ThemeDocument;
 
 import java.io.IOException;
 import java.util.*;
@@ -32,9 +35,9 @@ final class PhoneStore {
         this.data = data;
         this.values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
         String palette = value(PhoneTheme.STORAGE);
-        JSONObject document = palette.isEmpty() ? null : PhoneTheme.decode(palette);
+        ThemeDocument document = palette.isEmpty() ? null : PhoneTheme.decode(data, palette);
         customColors = document == null ? null : PhoneTheme.colors(data, document);
-        customBackground = document == null ? null : document.optString("background", null);
+        customBackground = document == null ? null : document.getBackground();
         if (value("appearance.theme").equals("custom") && customColors == null)
             throw new IllegalArgumentException("Missing custom palette");
         activeColors = colors(value("appearance.theme"));
@@ -54,9 +57,7 @@ final class PhoneStore {
         for (int i = 0; i < 6; i++)
             if (i != 1) {
                 String key = "call." + PRAYERS[i] + ".";
-                modes[i] =
-                        Arrays.asList("off", "notification", "adhan", "vibration", "silent")
-                                .indexOf(value(key + "mode"));
+                modes[i] = PhonePrayerRules.INSTANCE.prayerMode(value(key + "mode"));
                 before[i] = PhonePrayerRules.INSTANCE.beforeMinutes(number(key + "before"),
                         value(key + "before-explicit").equals("true"), number("reminders.before"));
                 after[i] = number(key + "after");
@@ -86,18 +87,24 @@ final class PhoneStore {
     static PhoneStore read(Context context) throws IOException, JSONException {
         synchronized (LOCK) {
             PhoneData data = PhoneData.get(context);
-            String stored = preferences(context).getString("settings", null);
+            String stored;
+            try {
+                stored = preferences(context).getString("settings", null);
+            } catch (ClassCastException invalid) {
+                throw new IOException("Phone settings have an invalid storage type", PhoneFailure.redact(invalid));
+            }
             if (stored == null) return new PhoneStore(data, data.defaults, data.defaults.get("prayer.location"));
             if (stored.length() > 65536) throw new IOException("Phone settings too large");
             try {
                 return parse(data, stored);
             } catch (org.json.JSONException | NumberFormatException invalid) {
-                throw new IOException("Phone settings invalid: " + invalid.getClass().getSimpleName());
+                throw new IOException("Phone settings invalid: " + invalid.getClass().getSimpleName(),
+                        PhoneFailure.redact(invalid));
             }
         }
     }
 
-    private static PhoneStore parse(PhoneData data, String stored) throws IOException, JSONException {
+    static PhoneStore parse(PhoneData data, String stored) throws IOException, JSONException {
         JSONObject record = new JSONObject(stored);
         Object schema = record.get("version");
         if (!(schema instanceof Integer))
@@ -118,9 +125,12 @@ final class PhoneStore {
             if (!(value instanceof String)) throw new IOException("Invalid phone setting type");
             values.put(key, (String) value);
         }
+        if (version < data.version && !values.keySet().equals(data.idsAt(version)))
+            throw new IOException("Invalid older phone fields");
+        values = AndroidPhoneChoiceMigrations.INSTANCE.apply(
+                version, data.version, values, data.choiceMigrations, data.presetBackgroundMigrations,
+                data.choiceMigrationDefaults);
         if (version < data.version) {
-            if (!values.keySet().equals(data.idsAt(version)))
-                throw new IOException("Invalid older phone fields");
             Map<String, String> merged = new LinkedHashMap<>(data.defaults);
             merged.putAll(values);
             if (version < 14)
@@ -131,16 +141,14 @@ final class PhoneStore {
                 }
             values = merged;
         }
-        for (Map.Entry<String, String> entry : values.entrySet())
-            if (entry.getKey().endsWith(".voice") && entry.getValue().equals("alafasy"))
-                entry.setValue(
-                        entry.getKey().equals("call.fajr.voice") ? "chebae_fajr" : "almalki");
         String custom = values.get(PhoneTheme.STORAGE);
         if (custom != null && !custom.isEmpty()) {
             try {
-                PhoneTheme.colors(data, PhoneTheme.decode(custom));
-            } catch (IOException | JSONException | IllegalStateException | NumberFormatException invalid) {
-                android.util.Log.w("MiqatStyle", "Ignoring invalid saved phone palette: " + invalid.getClass().getSimpleName());
+                String migrated = PhoneTheme.migrateBackground(data, version, custom);
+                PhoneTheme.colors(data, PhoneTheme.decode(data, migrated));
+                values.put(PhoneTheme.STORAGE, migrated);
+            } catch (IOException | JSONException invalid) {
+                android.util.Log.w("MiqatStyle", "Ignoring invalid saved phone palette", PhoneFailure.redact(invalid));
                 values.put(PhoneTheme.STORAGE, "");
             }
         }
@@ -175,7 +183,7 @@ final class PhoneStore {
     }
 
     String recipeTheme(String theme) {
-        return tv.miqat.core.PhoneBackground.INSTANCE.recipeTheme(theme, value("appearance.preset"));
+        return PhoneBackground.INSTANCE.recipeThemeForCatalog(theme, value("appearance.preset"), data.recipeThemes);
     }
 
     String background() throws JSONException {
@@ -183,7 +191,8 @@ final class PhoneStore {
     }
 
     String background(String selected, String theme) throws JSONException {
-        return data.background(selected, recipeTheme(theme), theme.equals("custom") ? customBackground : null);
+        String sceneTheme = PhoneBackground.INSTANCE.recipeTheme(theme, value("appearance.preset"));
+        return data.background(selected, sceneTheme, theme.equals("custom") ? customBackground : null);
     }
 
     JSONObject colors() {
@@ -239,8 +248,7 @@ final class PhoneStore {
     }
 
     int quietMode() {
-        String mode = value("quiet.mode");
-        return mode.equals("off") ? 0 : mode.equals("vibration") ? 3 : 4;
+        return PhonePrayerRules.INSTANCE.quietMode(value("quiet.mode"));
     }
 
     boolean prayerEnabled(int prayer) {
@@ -257,8 +265,7 @@ final class PhoneStore {
     int effectiveMode(int prayer, int weekday) {
         String override = value("call." + PRAYERS[prayer] + ".day-" + weekday + "-sound");
         return PhonePrayerRules.INSTANCE.effectiveMode(modes[prayer], prayerEnabled(prayer),
-                override.equals("inherit") ? -1
-                        : Arrays.asList("off", "notification", "adhan", "vibration", "silent").indexOf(override));
+                PhonePrayerRules.INSTANCE.prayerMode(override));
     }
 
     boolean vibrateOnDay(int prayer, int weekday) {
@@ -339,7 +346,7 @@ final class PhoneStore {
         return data.prayerName(prayer, ar);
     }
 
-    String locationLabel(Locale locale, boolean ar) throws Exception {
+    String locationLabel(Locale locale, boolean ar) throws JSONException {
         String id = value("prayer.location");
         if (id.equals("custom")) return data.text("phone_custom_location", ar);
         if (id.equals("detected")) return data.text("phone_current_location", ar);

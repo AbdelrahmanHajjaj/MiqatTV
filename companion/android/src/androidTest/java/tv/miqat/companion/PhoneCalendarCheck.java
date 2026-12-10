@@ -163,7 +163,7 @@ final class PhoneCalendarCheck {
         }
     }
 
-    static void run(Instrumentation test, MainActivity a) throws Exception {
+    static void run(Instrumentation test, MainActivity a, PhoneUiCoverage coverage) throws Exception {
         PhoneStore original = PhoneStore.read(a);
         events(test, a, original);
         Map<String, String> changed = new LinkedHashMap<>();
@@ -251,9 +251,10 @@ final class PhoneCalendarCheck {
                         && a.body.findViewWithTag("calendar.next-day") == null,
                 "Home must keep date browsing inside the calendar"));
         String[] month = new String[1];
+        PhoneUiCheck.on(test, () -> a.body.findViewWithTag("phone.today").performClick());
         PhoneUiCheck.on(test, () -> {
-            a.body.findViewWithTag("phone.today").performClick();
             android.view.View root = a.phoneUi.choiceDialog.getWindow().getDecorView();
+            coverage.collect(root, "calendar");
             calendarTimes(a, root, a.phoneUi.settings.day(System.currentTimeMillis(), 0));
             month[0] = ((TextView) root.findViewWithTag("calendar.month")).getText().toString();
             root.findViewWithTag("calendar.next").performClick();

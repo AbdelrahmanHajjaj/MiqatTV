@@ -208,6 +208,21 @@ const server = http.createServer((req, res) => {
         return source && video.volume === 1 && !video.muted && !source.type.includes('mediaOption=') && !document.querySelector('audio');
       });
     }
+    async function muteHdmiDuringAdhan() {
+      const video = page.locator('#input-video');
+      const source = video.locator('source');
+      const sound = page.locator('[data-action=quiet-input]');
+      await sound.waitFor();
+      const input = await source.getAttribute('src');
+      assert.ok(input, 'Adhan has a picture to retain');
+      assert.equal(await video.evaluate(el => el.muted), false, 'Adhan starts with HDMI audible');
+      assert.equal(await page.locator(':focus').getAttribute('data-action'), 'dismiss-alert');
+      await page.keyboard.press('ArrowDown');
+      assert.ok(await sound.evaluate(el => el === document.activeElement), 'the remote reaches the HDMI sound action');
+      await page.keyboard.press('Enter');
+      assert.equal(await video.evaluate(el => el.muted), true, 'the HDMI sound action mutes the input');
+      assert.equal(await source.getAttribute('src'), input, 'mute retains the HDMI picture');
+    }
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     // Observe startup before app initialization, independent of the runner's speed.
     let resumeStartup;
@@ -1575,6 +1590,13 @@ const server = http.createServer((req, res) => {
       await page.keyboard.press('Escape');
       assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'device.about');
       assert.equal(await page.locator('.settings-rows').evaluate(el => el.scrollTop), beforeAbout);
+      if (smoke) {
+        await page.locator('[data-ui="device.companion"]').click();
+        await openPairingCode();
+        await page.evaluate(() => window.companionRequest());
+        await checkPairingApprovalFocus();
+        await page.locator('[data-action=pairing-back]').click();
+      }
       if (uiScale === 110) {
         await page.locator('.settings-nav [data-value=reminders]').click();
         assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'reminders.enabled', 'activating Reminders moves focus into content');
@@ -1583,6 +1605,12 @@ const server = http.createServer((req, res) => {
         await page.keyboard.press('Escape');
         await page.keyboard.press('Enter');
         assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'tests.prayer', 'OK on the Tests sidebar enters its first control');
+        if (smoke) {
+          await page.locator('[data-action=test-adhan]').click();
+          await muteHdmiDuringAdhan();
+          await page.keyboard.press('Escape');
+          await inputRestored();
+        }
       }
       await page.locator('[data-action=section][data-value=appearance]').click();
       assert.ok(await page.locator('.appearance-preview').evaluate(el => {
@@ -1644,6 +1672,7 @@ const server = http.createServer((req, res) => {
     if (aboutUpdatesOnly) console.log('PASS: explicit LG About update results and return focus in Arabic and English at 80%, 100% and 150%.');
     if(smoke || aboutUpdatesOnly) {
       assert.deepEqual(errors, []);
+      if (smoke) console.log('PASS: bilingual Paired phones and Adhan remote controls, including the pairing code, approval focus and HDMI mute.');
       return;
     }
     if(process.argv.includes('--settings-layout')) return;
@@ -1732,6 +1761,23 @@ const server = http.createServer((req, res) => {
       assert.deepEqual(errors, []);
       console.log('PASS: bilingual LG settings merge, unrelated/outer-state preservation, inline and appearance conflicts, retained drafts and explicit reload. Luna and media are mocked.'); return;
     }
+    async function openPairingCode() {
+      await page.locator('[data-action=pairing-open]').click();
+      await page.locator('.pairing-symbol > svg').waitFor();
+    }
+
+    async function checkPairingApprovalFocus() {
+      const reject = page.locator('[data-action=pairing-reject]');
+      const approve = page.locator('[data-action=pairing-approve]');
+      const isFocused = locator => locator.evaluate(el => el === document.activeElement);
+      await reject.waitFor();
+      assert.ok(await isFocused(reject), 'new requests default to Reject');
+      await page.keyboard.press('ArrowDown');
+      assert.ok(await isFocused(approve), 'Down advances from Reject to Approve');
+      await page.keyboard.press('ArrowUp');
+      assert.ok(await isFocused(reject), 'Up returns to Reject without approving');
+    }
+
     async function pairingControls(collect=async()=>{}) {
       await page.locator('[data-action=section][data-value=device]').click();
       await page.locator('[data-action=companion]').click(); await page.waitForSelector('[data-action=pairing-open]:enabled');
@@ -1741,7 +1787,7 @@ const server = http.createServer((req, res) => {
       await page.keyboard.press('ArrowUp');
       assert.equal(await page.locator('[data-action=pairing-back]').evaluate(el=>el===document.activeElement),true,'Up from the first pairing control returns to Back');
       await collect();
-      await page.locator('[data-action=pairing-open]').click(); await page.waitForSelector('.pairing-symbol > svg');
+      await openPairingCode();
       assert.deepEqual(await page.locator('.pairing-symbol > svg').evaluate(el=>[el.getAttribute('width'),el.getAttribute('height'),!!el.getAttribute('viewBox')]),['400','400',true],'old WebKit gets explicit compact QR dimensions');
       assert.equal(await page.locator('.pairing-symbol > svg > g[transform]').count(),3,'three original styled finder eyes');
       assert.equal(await page.locator('.pairing-symbol .qr-mark').getAttribute('data-clearance'),'0.35','approved half-gap clearance');
@@ -1756,14 +1802,10 @@ const server = http.createServer((req, res) => {
       assert.equal(await page.evaluate(()=>window.qrMakes),1,'new window generates its QR once');
       await page.evaluate(()=>{window.pairingQrNode=document.querySelector('.pairing-qr');});
       await page.evaluate(()=>window.companionRequest('هاتف <b>المنزل</b> & "Phone"'));
-      await page.waitForSelector('[data-action=pairing-reject]');assert.equal(await page.locator(':focus').getAttribute('data-action'),'pairing-reject','new requests default to Reject');
+      await checkPairingApprovalFocus();
       assert.ok(await page.locator('[data-action=pairing-reject]').evaluate(el=>{const box=el.getBoundingClientRect(),frame=el.closest('.pairing-body').getBoundingClientRect();const scale=window.Miqat.prefs(JSON.parse(localStorage.getItem('fixture')).prefs).uiScale/100;return box.left>=frame.left+10*scale&&box.right<=frame.right-10*scale;}),'focused pairing controls reserve the complete shared focus ring');
       assert.equal(await page.evaluate(()=>window.qrMakes),1,'phone request does not regenerate an unchanged QR while approval waits');
       assert.equal(await page.evaluate(()=>document.querySelector('.pairing-qr')===window.pairingQrNode),true,'pending phone preserves the actual QR DOM and decoded artwork');
-      await page.keyboard.press('ArrowDown');
-      assert.equal(await page.locator('[data-action=pairing-approve]').evaluate(el=>el===document.activeElement),true,'Down advances from Reject to Approve');
-      await page.keyboard.press('ArrowUp');
-      assert.equal(await page.locator('[data-action=pairing-reject]').evaluate(el=>el===document.activeElement),true,'Up returns to Reject without approving');
       assert.equal(await page.locator('.pairing-code').innerText(),'123456');assert.equal(await page.locator('.pairing-controls h2 b').count(),0,'phone names are escaped');await collect();
       await assertQrVisible();
       if(process.argv.includes('--pairing-only')) {
@@ -2429,14 +2471,8 @@ const server = http.createServer((req, res) => {
     await inputRestored();
     await tests();
     await page.locator('[data-action=test-adhan]').click();
-    await page.locator('[data-action=quiet-input]').waitFor();
-    assert.equal(await page.locator(':focus').getAttribute('data-action'), 'dismiss-alert');
-    await page.keyboard.press('ArrowDown');
-    assert.equal(await page.locator(':focus').getAttribute('data-action'), 'quiet-input');
-    await page.keyboard.press('Enter');
-    assert.equal(await page.locator('#input-video').evaluate(el => el.muted), true);
+    await muteHdmiDuringAdhan();
     assert.equal(await page.locator('[data-action=quiet-input]').innerText(), 'Hide HDMI');
-    assert.equal(await page.locator('#input-video source').count(), 1, 'mute retains HDMI video');
     await page.keyboard.press('Enter');
     assert.equal(await page.locator('#input-video source').count(), 0, 'Hide HDMI releases the decoder');
     assert.match(await page.locator('#overlay').evaluate(el => getComputedStyle(el).backgroundColor), /^rgb\(/, 'the full call page is opaque');

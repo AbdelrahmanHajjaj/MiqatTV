@@ -2,8 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
-const {readUiBindings} = require('./check-ui.cjs');
-const validateUi = require('./ui-validator');
+const {readUiBindings, validateBindings} = require('./check-ui.cjs');
 
 const readJson = file => JSON.parse(fs.readFileSync(path.join(__dirname, file), 'utf8'));
 const version = readJson('package.json').version;
@@ -28,17 +27,17 @@ const appDir = path.join(out, 'app');
 const appSource = fs.readFileSync(path.join(appDir, 'app.js'), 'utf8');
 const {contract, screens} = readUiBindings(appDir);
 const mapBindings = change => screens.map(screen => ({...screen, bindings: screen.bindings.map(change)}));
-assert.throws(() => validateUi(contract, mapBindings(binding => binding.id === 'about.credits' ? {...binding, kind: 'number'} : binding)),
+assert.throws(() => validateBindings(contract, mapBindings(binding => binding.id === 'about.credits' ? {...binding, kind: 'number'} : binding)),
   /Wrong UI control kind: about\.credits/);
-assert.throws(() => validateUi(contract, mapBindings(binding => binding.id === 'appearance.position' ?
+assert.throws(() => validateBindings(contract, mapBindings(binding => binding.id === 'appearance.position' ?
   {...binding, values: binding.values.filter(value => value !== 'top')} : binding)),
   /Missing UI choice: appearance\.position=top/);
-assert.throws(() => validateUi(contract, [...screens, {name: 'undeclared', bindings: [{id: 'apps.uninstall', kind: 'action'}]}]),
+assert.throws(() => validateBindings(contract, [...screens, {name: 'undeclared', bindings: [{id: 'apps.uninstall', kind: 'action'}]}]),
   /Duplicate UI control: apps\.uninstall/);
 function validateApp(source, language = 'ar') {
   assert.notEqual(source, appSource);
   const app = readUiBindings(appDir, source, language);
-  validateUi(app.contract, app.screens);
+  validateBindings(app.contract, app.screens);
 }
 assert.throws(() => validateApp(appSource.replace('html = aboutMarkup();', "html = '';")),
   /Missing UI control: about\./);
@@ -50,6 +49,97 @@ assert.throws(() => validateApp(appSource.replace('html = aboutMarkup();', "html
   /Missing UI control: about\./);
 assert.throws(() => validateApp(appSource.replace("row('device.about', 'about',", "row('device.about', 'unreachable-about',")),
   /Missing UI control: about\./);
+const disableButton = condition => appSource.replace("return '<button data-action=\"' + action",
+  "return '<button' + (" + condition + " ? ' disabled' : '') + ' data-action=\"' + action");
+const disabledAbout = disableButton("action === 'about'");
+const disabledApp = disableButton("action === 'native-app' && view === 'apps' && value === prefs.favourites[1]");
+const disabledMethodChoice = disableButton("action === 'choose' && value === 'MUSLIM_WORLD_LEAGUE'");
+const emptyHomeLayout = appSource.replace("label + '<span class=\"value segments\">' + segments + '</span>'",
+  "action === 'homeLayout' ? '' : label + '<span class=\"value segments\">' + segments + '</span>'");
+const disabledPairing = appSource.replace('open.disabled = companion.supported !== true || companion.starting || !!companion.failure;',
+  'open.disabled = true;');
+const ignoredHiddenLayout = appSource.replace('function saveInline(key, value) {',
+  "function saveInline(key, value) { if (key === 'homeLayout' && value === 'hidden') { return; }");
+const commentedAbout = appSource.replace("row('device.about', 'about', '')",
+  "'<!--' + row('device.about', 'about', '') + '-->'");
+const aboutInTemplate = appSource.replace("row('device.about', 'about', '')",
+  "'<template>' + row('device.about', 'about', '') + '</template>'");
+const aboutInDisabledFieldset = appSource.replace("row('device.about', 'about', '')",
+  "'<fieldset disabled>' + row('device.about', 'about', '') + '</fieldset>'");
+const aboutAsText = appSource.replace("row('device.about', 'about', '')",
+  "'<textarea>' + row('device.about', 'about', '') + '</textarea>'");
+const methodOutsideSettingsRows = appSource.replace("row('prayer.method', 'method', methodName(prefs.method || city.method), 'choice')",
+  "'</div>' + row('prayer.method', 'method', methodName(prefs.method || city.method), 'choice') + '<div class=\"settings-rows\">'");
+const wrongService = appSource.replace("'luna://tv.miqat.webos.service/' + method", "'luna://tv.miqat.unknown/' + method");
+const wrongStartupMethod = appSource.replace("function load(retry) {\n    request('status'",
+  "function load(retry) {\n    request('invalidStatus'");
+const inputsAtStartup = appSource.replace("function load(retry) {\n    request('status'",
+  "function load(retry) {\n    request('inputs'");
+const pairingWithoutSession = appSource.replace('var payload = {session: companionSession, action: action,',
+  'var payload = {action: action,');
+const pairingWithoutActivePage = appSource.replace("pairingPage: view === 'pairing'", 'pairingPage: false');
+const methodDoesNotSave = appSource.replace("if (action === 'choose') {", "if (action === 'choose') { if (picker === 'method') return;");
+const adhanWithoutHdmi = appSource.replace("overlay.className += ' over-input';", '');
+const aboutWithDuplicateAction = appSource.replace("row('device.about', 'about', '')",
+  `row('device.about', 'about', '').replace('<button ', '<button data-action="unreachable-about" ')`);
+const adhanWithMutedHdmi = appSource.replace("if (adhanInputMode === 'lower') { video.volume = 0.15; }",
+  "if (adhanInputMode === 'lower') { video.volume = 0.15; video.muted = true; }");
+const adhanMuteRemovesVideo = appSource.replace("if (video.muted) { overlay.querySelector('.call-input-sound').textContent = s('adhanHideInput'); return; }",
+  "if (video.muted) { releaseVideo(); return; }");
+const adhanWithoutVolumeOwner = appSource.replace("{action: 'prepare', id: id}", "{action: 'prepare'}");
+const companionRow = "row('device.companion', 'companion', '')";
+const pairedPhonesInDetails = appSource.replace(companionRow, `'<details><summary>Other</summary>' + ${companionRow} + '</details>'`);
+const pairedPhonesWithHiddenAncestor = appSource.replace(companionRow, `'<div style="display: none !important">' + ${companionRow} + '</div>'`);
+const pairingCodeUnavailable = appSource.replace('if (qr && companion.open) {', "if (qr && companion.open) { throw new Error('Pairing code unavailable');");
+const layoutWithoutExpected = appSource.replace("request('savePrefs', {expected: prefs, prefs: next}",
+  "request('savePrefs', {prefs: next}");
+const pairingWithoutSubscription = appSource.replace("'luna://tv.miqat.webos.service/companionForeground', JSON.stringify({subscribe: true})",
+  "'luna://tv.miqat.webos.service/companionForeground', JSON.stringify({})");
+const duplicateDisabledCredits = appSource.replace('html = aboutMarkup();',
+  `html = aboutMarkup() + '<button disabled data-ui="about.credits" data-ui-kind="action"></button>';`);
+const unknownDisabledControl = appSource.replace('html = aboutMarkup();',
+  `html = aboutMarkup() + '<button disabled data-ui="unknown-control" data-ui-kind="action"></button>';`);
+const appsUninstall = appSource.replace(`html = '<section class="page apps-page"><div class="apps-heading">' +`,
+  `html = '<section class="page apps-page"><button data-ui="apps.uninstall" data-ui-kind="action"></button><div class="apps-heading">' +`);
+const methodOption = "button('choose', escape(item.label), item.value, 'item')";
+function extraDisabledMethod(value) {
+  return appSource.replace(methodOption, `${methodOption} + (item.value === 'MUSLIM_WORLD_LEAGUE' ?
+    '<button disabled data-action="choose" data-value="${value}"></button>' : '')`);
+}
+for (const language of ['ar', 'en']) {
+  assert.throws(() => validateApp(disabledAbout, language), /Disabled LG UI navigation trigger: about/);
+  assert.throws(() => validateApp(disabledApp, language), /Cannot focus LG app tile:/);
+  assert.throws(() => validateApp(disabledMethodChoice, language), /Missing UI choice: prayer\.method=MUSLIM_WORLD_LEAGUE/);
+  assert.throws(() => validateApp(emptyHomeLayout, language), /Missing LG UI choice navigation trigger: homeLayout\[0\]/);
+  assert.throws(() => validateApp(disabledPairing, language), /Disabled LG UI navigation trigger: pairing-open/);
+  assert.throws(() => validateApp(ignoredHiddenLayout, language), /LG Home Layout did not apply: hidden/);
+  assert.throws(() => validateApp(commentedAbout, language), /Missing LG UI navigation trigger: device\.about/);
+  assert.throws(() => validateApp(aboutInTemplate, language), /Missing LG UI navigation trigger: device\.about/);
+  assert.throws(() => validateApp(aboutInDisabledFieldset, language), /Disabled LG UI navigation trigger: about/);
+  assert.throws(() => validateApp(aboutAsText, language), /Missing LG UI navigation trigger: device\.about/);
+  assert.throws(() => validateApp(methodOutsideSettingsRows, language), /Missing UI editor binding: method/);
+  assert.throws(() => validateApp(wrongService, language), /Unexpected LG service request: luna:\/\/tv\.miqat\.unknown\/status/);
+  assert.throws(() => validateApp(wrongStartupMethod, language), /Unexpected LG service request: luna:\/\/tv\.miqat\.webos\.service\/invalidStatus/);
+  assert.throws(() => validateApp(inputsAtStartup, language), /LG startup did not read saved settings/);
+  assert.throws(() => validateApp(pairingWithoutSession, language), /Unexpected LG service request: .*\/companionPairing/);
+  assert.throws(() => validateApp(pairingWithoutActivePage, language), /Unexpected LG service request: .*\/companionPairing/);
+  assert.throws(() => validateApp(layoutWithoutExpected, language), /LG Home Layout did not apply:/);
+  assert.throws(() => validateApp(pairingWithoutSubscription, language), /Unexpected LG service request: .*\/companionForeground/);
+  assert.throws(() => validateApp(duplicateDisabledCredits, language), /Duplicate LG UI control: about\.credits on about/);
+  assert.throws(() => validateApp(unknownDisabledControl, language), /Unknown UI control: unknown-control/);
+  assert.throws(() => validateApp(appsUninstall, language), /Duplicate UI control: apps\.uninstall/);
+  assert.throws(() => validateApp(extraDisabledMethod('unknown-method'), language), /Unknown UI choice: prayer\.method=unknown-method/);
+  assert.throws(() => validateApp(extraDisabledMethod('MUSLIM_WORLD_LEAGUE'), language), /Duplicate UI choice: prayer\.method=MUSLIM_WORLD_LEAGUE/);
+  assert.throws(() => validateApp(methodDoesNotSave, language), /LG calculation method did not save/);
+  assert.throws(() => validateApp(adhanWithoutHdmi, language), /LG Adhan HDMI sound control is unavailable/);
+  assert.throws(() => validateApp(aboutWithDuplicateAction, language), /Missing UI control: about\./);
+  assert.throws(() => validateApp(adhanWithMutedHdmi, language), /LG Adhan HDMI audio was already muted/);
+  assert.throws(() => validateApp(adhanMuteRemovesVideo, language), /Muting HDMI removed the LG Adhan video source/);
+  assert.throws(() => validateApp(adhanWithoutVolumeOwner, language), /Unexpected LG service request: .*\/audioVolume/);
+  assert.throws(() => validateApp(pairedPhonesInDetails, language), /Disabled LG UI navigation trigger: companion/);
+  assert.throws(() => validateApp(pairedPhonesWithHiddenAncestor, language), /Disabled LG UI navigation trigger: companion/);
+  assert.throws(() => validateApp(pairingCodeUnavailable, language), /LG pairing did not render its QR code/);
+}
 assert.throws(() => validateApp(appSource.replace("if (action === 'offsets')", "if (action === 'unreachable-offsets')")),
   /Missing UI control: offsets\./);
 assert.throws(() => validateApp(appSource.replace("favouriteMenu.replacing = true; render('favourites-slot'); return;", 'return;')),
@@ -97,6 +187,17 @@ const data = runInNewContext(fs.readFileSync(path.join(out, 'app/data.js'), 'utf
 assert.equal(data.qrMark, 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '../../shared/design/assets/qr-mark.png')).toString('base64'), 'package the approved alpha mark unchanged');
 const root = path.resolve(__dirname, '../..');
 const design = require('../../shared/design/appearance.json');
+const tokens = require('../../shared/design/mihrab/tokens.json');
+const {AppearanceLighting, parseThemePreset} = require(path.join(appDir, 'Miqat-core.js')).tv.miqat.core;
+const baseColors = design.colors.map(role => tokens.color[role].$value);
+const presetOptions = [design.colors, baseColors, Array.from(data.backgroundLabelIds), design.surfaces];
+const partialColors = {'gold-400': '#8EDBD2', 'lapis-950': '#081921'};
+const partialPreset = parseThemePreset(JSON.stringify({version: 1, colors: partialColors}), ...presetOptions);
+assert.deepEqual(partialPreset.overrideRoles, Object.keys(partialColors), 'CSS overrides retain source order');
+assert.deepEqual(partialPreset.palette, design.colors.map((role, index) => partialColors[role] ?? baseColors[index]),
+  'the preset parser merges partial overrides with canonical defaults');
+const duplicateRole = '{"version":1,"colors":{"gold-400":"#8EDBD2","gold\\u002d400":"#ABCDEF"}}';
+assert.equal(parseThemePreset(duplicateRole, ...presetOptions), null, 'the LG preset parser rejects escaped duplicate keys');
 assert.deepEqual(Array.from(data.backgrounds), ['theme', ...design.proceduralBackgrounds.map(id => id === 'solid' ? 'plain' : id), ...design.patterns, ...design.scenes]);
 const backgroundArt = runInNewContext('delete Array.prototype.includes;\n'
   + fs.readFileSync(path.join(out, 'app/background-art.js'), 'utf8') + ';window.MiqatBackgroundArt;', {window: {}});
@@ -107,11 +208,13 @@ assert.equal(JSON.stringify(data.prayerIcons), JSON.stringify(JSON.parse(fs.read
 for (const theme of data.themes) {
   const preset = theme === 'mihrab' ? {background: data.defaultBackground} : JSON.parse(fs.readFileSync(path.join(root, 'shared/design/assets/themes', theme + '.json')));
   assert.equal(data.presetBackgrounds[theme], preset.background === 'solid' ? 'plain' : preset.background, 'preset carries its canonical paired background: ' + theme);
+  assert.equal(data.presetLighting[theme], preset.lighting ?? AppearanceLighting.DEFAULT, 'preset carries its canonical lighting: ' + theme);
   assert.equal(data.surfaces[theme].name, preset.surface || 'classic', 'theme keeps its canonical surface: ' + theme);
   const css = fs.readFileSync(path.join(out, 'app', theme === 'mihrab' ? 'style.css' : 'theme-' + theme + '.css'), 'utf8');
   assert.ok(!css.includes('{{'), 'all design tokens resolved');
   assert.ok(css.includes('background:' + data.surfaces[theme].fill), 'actual stylesheet consumes its surface fill');
-  for (const [key, value] of Object.entries(preset.colors || {})) assert.equal(data.palettes[theme][key], value, 'retain all canonical theme colors');
+  const expectedPalette = Object.fromEntries(design.colors.map((role, index) => [role, preset.colors?.[role] ?? baseColors[index]]));
+  assert.equal(JSON.stringify(data.palettes[theme]), JSON.stringify(expectedPalette), 'retain canonical overrides, defaults and role order: ' + theme);
   for (const pattern of data.patterns) {
     const file = theme + '-' + pattern + '.svg';
     const svg = fs.readFileSync(path.join(out, 'app/patterns', file), 'utf8');

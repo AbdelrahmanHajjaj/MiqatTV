@@ -87,14 +87,23 @@ struct PhoneChoiceBinding {
 
 struct PhoneToggleBinding {
     let definition: PhoneUiDefinition
-    let value: WritableKeyPath<PhonePreferences, Bool>?
+    let value: WritableKeyPath<PhonePreferences, Bool>
     var label: String? = nil
 
-    func toggle(_ preferences: Binding<PhonePreferences>, value isOn: Binding<Bool>? = nil) -> some View {
-        guard let binding = isOn ?? value.map({ preferences[dynamicMember: $0] }) else {
-            preconditionFailure("Missing toggle state for \(definition.id)")
-        }
-        return Toggle(preferences.wrappedValue.text(label ?? definition.label), isOn: binding)
+    func toggle(_ preferences: Binding<PhonePreferences>) -> some View {
+        toggle(preferences, value: preferences[dynamicMember: value])
+    }
+
+    func toggle(_ preferences: Binding<PhonePreferences>, value isOn: Binding<Bool>) -> some View {
+        PhoneLiveToggleBinding(definition: definition).toggle(preferences.wrappedValue, value: isOn, label: label)
+    }
+}
+
+struct PhoneLiveToggleBinding {
+    let definition: PhoneUiDefinition
+
+    func toggle(_ preferences: PhonePreferences, value isOn: Binding<Bool>, label: String? = nil) -> some View {
+        Toggle(preferences.text(label ?? definition.label), isOn: isOn)
             .accessibilityIdentifier(definition.id)
     }
 }
@@ -174,8 +183,8 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindRemindersFajrVoice() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.remindersFajrVoice) }
     static func bindRemindersVolume() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.remindersVolume) }
     static func bindRadioStation() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.radioStation) }
-    static func bindRadioPlayback() -> PhoneToggleBinding {
-        PhoneToggleBinding(definition: SharedPhoneUiDefinition.radioPlayback, value: nil)
+    static func bindRadioPlayback() -> PhoneLiveToggleBinding {
+        PhoneLiveToggleBinding(definition: SharedPhoneUiDefinition.radioPlayback)
     }
     static func bindRadioPlay() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.radioPlay) }
     static func bindRadioStop() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.radioStop) }

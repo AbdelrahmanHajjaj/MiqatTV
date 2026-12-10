@@ -26,15 +26,39 @@ object AppearanceCarousel {
 
 @JsExport
 object PhoneBackground {
-    private val presets = UiContract.choices("appearance.presets").toSet()
+    fun recipeTheme(theme: String, preset: String?): String = recipeThemeForCatalog(theme, preset, UiCatalog.builtInThemeIds)
 
-    fun recipeTheme(theme: String, preset: String?): String {
+    fun recipeThemeForCatalog(theme: String, preset: String?, available: Array<String>): String {
         val candidate = if (theme == "custom") preset else theme
-        return if (candidate != null && candidate in presets) candidate else "mihrab"
+        return if (candidate != null && candidate != "custom" && candidate in available) candidate else "mihrab"
     }
 
     fun resolve(selected: String, preset: String?, defaultScene: String): String {
         val scene = if (selected == "theme") preset ?: defaultScene else selected
-        return if (scene == "solid") "plain" else scene
+        return choiceScene(scene)
     }
+
+    fun presetChoice(scene: String, choices: Array<String>, defaultChoice: String): String = when {
+        scene in choices -> scene
+        "theme" in choices -> "theme"
+        else -> defaultChoice
+    }
+
+    fun migratedThemeBackground(
+        saved: AppearanceDraft,
+        migrated: AppearanceDraft,
+        recipeScene: String?,
+    ): String =
+        if (saved.theme != "custom" && saved.theme == migrated.theme &&
+            saved.background == recipeScene && saved.background != "theme" && saved.background != migrated.background
+        ) "theme" else migrated.background
+
+    fun widgetChoice(scene: String, drawable: Boolean): String = when {
+        drawable || scene == "app" || scene == "theme" -> scene
+        else -> "plain"
+    }
+
+    fun choiceScene(scene: String): String = if (scene == "solid") "plain" else scene
+
+    fun paletteScene(scene: String): String = if (scene == "plain") "solid" else scene
 }

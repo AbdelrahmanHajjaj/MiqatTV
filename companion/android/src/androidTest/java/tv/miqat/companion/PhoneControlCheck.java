@@ -1,13 +1,20 @@
 package tv.miqat.companion;
 
 import android.app.Instrumentation;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
+import tv.miqat.core.UiContract;
 
 /** Each numeric change survives moving to another control or page. No TV or playback. */
 final class PhoneControlCheck {
+    private static final String OFFSETS_REQUIRED = "Offsets must expose all six enabled adjustment editors and Reset with alerts off";
+
     static void run(Instrumentation test) throws Exception {
         android.content.Context context = test.getTargetContext();
         PhoneStore original = PhoneStore.read(context);
@@ -22,7 +29,7 @@ final class PhoneControlCheck {
             fixture.put("call.fajr.after", "0");
             original.changed(fixture).save(context);
             a = LiveUiCheck.launch(test);
-            check(test, a);
+            check(test, a, PhoneUiCoverage.settings(a));
         } finally {
             if (a != null) PhoneUiCheck.on(test, a::finish);
             original.save(context);
@@ -30,7 +37,7 @@ final class PhoneControlCheck {
         }
     }
 
-    static void check(Instrumentation test, MainActivity a) throws Exception {
+    static void check(Instrumentation test, MainActivity a, PhoneUiCoverage coverage) throws Exception {
         PhoneStore original = PhoneStore.read(a);
         try {
             PhoneUiCheck.on(test, () -> {
@@ -79,13 +86,36 @@ final class PhoneControlCheck {
                 PhoneUiCheck.check(a.body.findViewWithTag("phone.section.offsets") == null,
                         "Offsets should open from Prayer alerts");
                 a.body.findViewWithTag("phone.section.audio").performClick();
-                PhoneUiCheck.check(a.body.findViewWithTag("phone.section.offsets").performClick(),
+                coverage.collect(a);
+                android.view.View offsets = a.body.findViewWithTag("phone.section.offsets");
+                PhoneUiCheck.check(offsets.performClick(),
                         "Offsets must open when prayer alerts are off");
-                for (String prayer : PhoneStore.PRAYERS) {
-                    String id = prayer.equals("sunrise") ? "prayer.sunrise-offset" : "call." + prayer + ".offset";
-                    PhoneUiCheck.check(a.body.findViewWithTag("phone." + id + ".plus") != null,
-                            "Missing shared adjustment for " + prayer);
+                requireEnabledOffsets(a, coverage);
+                View toolbarBack = a.findViewById(android.R.id.content).findViewWithTag("navigation.back");
+                PhoneUiCheck.check(toolbarBack != null && toolbarBack.isAttachedToWindow() && toolbarBack.isShown(),
+                        "Offsets toolbar is unavailable");
+                PhoneUiCoverage.checkRejectedBinding((ViewGroup) toolbarBack.getParent(), "phone.offsets.reset", null,
+                        () -> coverage.collect(a), "Duplicate native phone control offsets.reset in " + (a.ar ? "ar" : "en"));
+                View fajrPlus = a.body.findViewWithTag("phone.call.fajr.offset.plus");
+                fajrPlus.setEnabled(false);
+                try {
+                    PhoneUiCoverage.checkRejected(() -> requireEnabledOffsets(a, coverage), OFFSETS_REQUIRED);
+                } finally {
+                    fajrPlus.setEnabled(true);
                 }
+                Button extraPlus = new Button(a);
+                extraPlus.setOnClickListener(ignored -> fajrPlus.performClick());
+                var track = (ViewGroup) fajrPlus.getParent();
+                String extraAction = "Unexpected native phone stepper action phone.call.fajr.offset";
+                Runnable collect = () -> requireEnabledOffsets(a, coverage);
+                PhoneUiCoverage.checkRejectedChild(track, extraPlus, collect, extraAction);
+                PhoneUiCoverage.checkRejectedChild((ViewGroup) track.getParent(), extraPlus, collect, extraAction);
+                requireEnabledOffsets(a, coverage);
+                verify(a, "call.fajr.offset", 1);
+            });
+            PhoneUiCheck.tapFajrOffsetEditor(test, a, "offsets");
+            PhoneUiCheck.on(test, () -> {
+                verify(a, "call.fajr.offset", 1);
                 a.body.findViewWithTag("phone.call.fajr.offset.minus").performClick();
                 verify(a, "call.fajr.offset", 0);
                 a.phoneUi.save("prayer.sunrise-offset", "0");
@@ -118,6 +148,15 @@ final class PhoneControlCheck {
             PhoneAlarms.rebuild(a);
             PhoneUiCheck.on(test, a::render);
         }
+    }
+
+    private static void requireEnabledOffsets(MainActivity a, PhoneUiCoverage coverage) {
+        Set<String> expected = new LinkedHashSet<>();
+        for (var control : UiContract.INSTANCE.controls()) {
+            if (control.getSection().equals("offsets")) expected.add(control.getId());
+        }
+        PhoneUiCheck.check(a.section.equals("offsets") && !a.phoneUi.settings.enabled
+                && coverage.collect(a).equals(expected), OFFSETS_REQUIRED);
     }
 
     private static void resetOffsets(MainActivity a) {

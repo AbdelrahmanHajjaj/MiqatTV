@@ -1,8 +1,14 @@
-import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {existsSync, readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {resolvePhoneUi, uiChoices, validateUiContract} from '../tools/ui-contract.mjs';
+import {androidPhoneChoiceMigrationsPath, androidPhoneSavedChoiceHistoryPath,
+  validateIphoneChoiceHistory, validateAndroidNativeFieldIntroductions} from '../tools/android-phone-saved-choice-history.mjs';
+import {androidPhoneBackgroundChoice, androidPhonePrayerSlots, isPhoneSettingsVersion,
+  projectAndroidPhoneChoiceMigrations, recordAndroidPhoneChoiceHistory,
+  validateAndroidPhoneChoiceHistory, validateAndroidPhoneChoiceMigrations} from '../tools/android-phone-choice-migrations.mjs';
 import {renderAndroidBindings} from '../tools/ui-enforcement-android.mjs';
 import {backgroundLayers, daylightAt} from '../shared/design/background-art.mjs';
 import {vectorIcon} from './icons.mjs';
@@ -10,6 +16,7 @@ import {validateStations} from '../tools/catalogs.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = path => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
+const cityAsr = city => city.hanafi ? 'hanafi' : 'shafi';
 // A short local alert tone; no recording, network or extra media dependency.
 export function shortTone() {
   const rate=22050, samples=Math.round(rate*0.18), buffer=Buffer.alloc(44+samples*2);
@@ -23,9 +30,56 @@ export function shortTone() {
   }
   return buffer;
 }
-export function generatePhone(platform = 'android') {
+const phoneProfilePath = 'shared/data/phone-ui-contract.json';
+const androidNativeFieldsPath = 'shared/data/android-phone-native-fields.json';
+
+function mihrabColors(tokens) {
+  const entries = Object.entries(tokens.color).filter(([, token]) =>
+    token.$type === 'color' && /^#[0-9a-f]{6}$/i.test(token.$value));
+  return Object.fromEntries(entries.map(([role, token]) => [role, token.$value]));
+}
+
+const patternMaskPath = id => 'platforms/android-tv/src/main/res/drawable-nodpi/bg_' + id + '.png';
+
+function androidThemeRecipes(ids, themes, backgroundArt, tokens) {
+  const baseColors = mihrabColors(tokens);
+  const sha256 = input => createHash('sha256').update(input).digest('hex');
+  const assets = new Map();
+  function asset(path) {
+    if (!assets.has(path)) assets.set(path, sha256(readFileSync(new URL(path, root))));
+    return assets.get(path);
+  }
+  return Object.fromEntries([...ids].sort().map(id => {
+    const theme = themes[id];
+    const scene = androidPhoneBackgroundChoice(theme.background ?? backgroundArt.defaultScene);
+    const colors = theme.colors ?? baseColors;
+    const layers = backgroundArt.recipes[id][scene];
+    let artwork;
+    if (layers) {
+      artwork = {
+        ground: colors[backgroundArt.groundRoles[scene]],
+        layers: layers.map(({mask, role, opacity}) => ({
+          bitmap: asset(backgroundArt.patterns.includes(mask) ? patternMaskPath(mask) : 'shared/design/phone/masks/' + mask + '.png'),
+          color: colors[role], opacity,
+        })),
+        daylight: scene === 'daylight' ? backgroundArt.daylight : undefined,
+      };
+    } else if (scene === 'plain') {
+      artwork = {ground: colors['lapis-900']};
+    } else {
+      artwork = {
+        landscape: asset('shared/design/assets/backgrounds/' + scene + '.jpg'),
+        portrait: scene === 'miqat_signature' ? asset('shared/design/phone/portrait/miqat_signature.png') : undefined,
+      };
+    }
+    return [id, {scene, artwork: sha256(JSON.stringify(artwork))}];
+  }));
+}
+
+function phoneCatalog(platform, profile) {
   const controls=read('shared/data/ui-contract.json');
-  const contract=resolvePhoneUi(controls,read('shared/data/phone-ui-contract.json'),platform);
+  const contract=resolvePhoneUi(controls,profile,platform);
+  if (!isPhoneSettingsVersion(contract.version)) throw new Error('Unsupported phone settings version: ' + contract.version);
   if (platform === 'android') {
     contract.settingsRows = {};
     for (const control of contract.controls) {
@@ -36,16 +90,47 @@ export function generatePhone(platform = 'android') {
   const cities=read('shared/data/cities.json'),voices=read('shared/data/voices.json');
   const design = read('shared/design/appearance.json');
   const backgrounds = contract.controls.find(control => control.id === 'appearance.background').choices;
+  if (platform === 'android') {
+    if (!Array.isArray(backgrounds)) throw new Error('Invalid Android standalone background choices');
+    const packagedPhotos = design.scenes.filter(scene => existsSync(new URL('shared/design/assets/backgrounds/' + scene + '.jpg', root)));
+    const drawableScenes = new Set(['theme', 'plain', ...design.proceduralBackgrounds, ...design.patterns, ...packagedPhotos]
+      .map(androidPhoneBackgroundChoice));
+    for (const scene of backgrounds) {
+      if (scene !== androidPhoneBackgroundChoice(scene))
+        throw new Error('Android standalone background must use a canonical ID: ' + scene);
+      if (!drawableScenes.has(scene))
+        throw new Error('Android standalone background has no packaged artwork or recipe: ' + scene);
+    }
+  }
   const tokens = read('shared/design/mihrab/tokens.json');
   const names = read('shared/data/strings.json').backgroundNames;
   const patternOpacity = tokens.background['pattern-opacity'].$value;
   const latticeOpacity = Number(tokens.color['pattern-line'].$value.match(/,([\d.]+)\)$/)[1]);
   const backgroundArt = {scenes: design.scenes, patterns: design.patterns, defaultScene: design.defaultBackground,
-    labels: Object.fromEntries(['theme', ...design.proceduralBackgrounds, ...design.patterns, ...design.scenes].map((id, index) => [id === 'solid' ? 'plain' : id, {en: names.en[index], ar: names.ar[index]}]))};
+    labels: Object.fromEntries(['theme', ...design.proceduralBackgrounds, ...design.patterns, ...design.scenes].map((id, index) => [androidPhoneBackgroundChoice(id), {en: names.en[index], ar: names.ar[index]}]))};
   backgroundArt.daylight = Array.from({length: 24 * 60}, (_, minute) => Number(daylightAt(minute / 60).toFixed(5)));
-  backgroundArt.recipes = Object.fromEntries(read('shared/design/themes.json').filter(id => id !== 'custom').map(id => {
-    const lighting = id === 'mihrab' ? 35 : read('shared/design/assets/themes/' + id + '.json').lighting ?? 35;
-    const recipes = Object.fromEntries([...design.proceduralBackgrounds.filter(mode => mode !== 'solid'), ...design.patterns].map(mode => {
+  const presetControl = contract.controls.find(control => control.id === 'appearance.preset');
+  const themeControl = contract.controls.find(control => control.id === 'appearance.theme');
+  const themes = themeControl.choices;
+  const themeOrder = read('shared/design/themes.json').filter(id => id !== 'custom');
+  const unknownTheme = [...presetControl.choices, ...themes.filter(id => id !== 'custom')]
+    .find(id => !themeOrder.includes(id));
+  if (unknownTheme !== undefined) throw new Error('Phone theme has no packaged artwork: ' + unknownTheme);
+  if (platform === 'android') {
+    if (!themes.includes('custom')) throw new Error('Android theme import requires the Custom choice');
+    if (themeControl.default === 'custom') throw new Error('Android default theme requires a built-in palette');
+    const incompatible = presetControl.choices.find(id => !themes.includes(id));
+    if (incompatible !== undefined) throw new Error('Android preset requires a matching theme choice: ' + incompatible);
+  }
+  const presetThemes = Object.fromEntries(themeOrder.map(id =>
+    [id, id === 'mihrab' ? {} : read('shared/design/assets/themes/' + id + '.json')]));
+  const recipeScenes = [...design.proceduralBackgrounds.filter(mode => mode !== 'solid'), ...design.patterns];
+  backgroundArt.recipeAliases = Object.fromEntries(themes.filter(theme => !themeOrder.includes(theme))
+    .map(theme => [theme, presetControl.default]));
+  backgroundArt.groundRoles = Object.fromEntries(recipeScenes.map(mode => [mode, mode === 'lattice' ? 'lapis-900' : 'lapis-950']));
+  backgroundArt.recipes = Object.fromEntries(themeOrder.map(id => {
+    const lighting = presetThemes[id].lighting ?? 35;
+    const recipes = Object.fromEntries(recipeScenes.map(mode => {
       const opacity = design.patterns.includes(mode) ? (Math.round(255 * patternOpacity) + Math.floor(lighting / 6)) / 255 : null;
       const layers = backgroundLayers(mode, lighting, opacity, latticeOpacity);
       if (mode !== 'lattice') layers.unshift({mask: 'base', role: 'lapis-900', opacity: 1});
@@ -55,8 +140,9 @@ export function generatePhone(platform = 'android') {
   }));
   const text=phoneText(read('shared/data/strings.json'), controls);
   const choices={methods:read('shared/data/methods.json').map(x=>x.id),voices:[...voices.map(x=>x.id),'custom'],
-    prayerVoices:['inherit',...voices.map(x=>x.id),'custom'],timezones:['system'],themes:read('shared/design/themes.json').filter(x=>x!=='custom'),backgrounds};
-  if(contract.version!==18||!cities.some(c=>c.id===contract.defaultCity)||!voices.some(v=>v.id===contract.defaultFajrVoice))throw Error('Invalid phone catalog version/location');
+    prayerVoices:['inherit',...voices.map(x=>x.id),'custom'],timezones:['system'],themes:themeOrder,backgrounds};
+  const optionsFor = control => Array.isArray(control.choices) ? control.choices : choices[control.choices];
+  if(!cities.some(c=>c.id===contract.defaultCity)||!voices.some(v=>v.id===contract.defaultFajrVoice))throw Error('Invalid phone catalog location or voice');
   const ids=new Set();
   for(const control of [...contract.controls,...contract.perPrayer]) {
     const id=control.id??control.suffix;
@@ -68,8 +154,26 @@ export function generatePhone(platform = 'android') {
       if(!/^-?\d+$/.test(control.default)||(!control.range&&(![control.minimum,control.maximum,control.step].every(Number.isInteger)||control.step<1||control.minimum>control.maximum||
          +control.default<control.minimum||+control.default>control.maximum||(+control.default-control.minimum)%control.step)))throw Error('Invalid phone numeric control: '+id);
     } else if(control.kind==='choice') {
-      const options=Array.isArray(control.choices)?control.choices:choices[control.choices];
+      const options=optionsFor(control);
       if(!options||!options.includes(control.default)||new Set(options).size!==options.length)throw Error('Invalid phone choices: '+id);
+      if (platform === 'android' && (id === 'reminders.voice' || control.suffix === 'voice')) {
+        const playable = control.suffix === 'voice' ? choices.prayerVoices : choices.voices;
+        if (!options.includes('custom')) throw new Error('Android audio import requires the Custom choice: ' + id);
+        if (control.default === 'custom' || options.some(voice => !playable.includes(voice)))
+          throw new Error('Invalid Android voice choices: ' + id);
+        if (control.suffix === 'voice' && !options.includes(contract.defaultFajrVoice))
+          throw new Error('Android Fajr default voice must be available');
+      }
+      if (platform === 'android' && isWeekdaySound(control.suffix) &&
+          (!options.includes('inherit') || !options.some(mode => ['silent', 'vibration', 'off'].includes(mode)) ||
+            options.some(mode => mode !== 'inherit' && !androidPrayerModes.includes(mode))))
+        throw new Error('Invalid Android weekday sound choices: ' + id);
+      if (platform === 'android' && control.suffix === 'mode') {
+        if (options.some(mode => !androidPrayerModes.includes(mode)))
+          throw new Error('Invalid Android prayer mode choices: ' + id);
+        if (!['adhan', 'notification', 'silent'].every(mode => options.includes(mode)))
+          throw new Error('Missing Android prayer mode editor choice: ' + id);
+      }
     } else if(control.kind!=='toggle'||!['true','false'].includes(control.default))throw Error('Invalid phone control kind: '+id);
   }
   for(const action of contract.actions??[]) {
@@ -92,7 +196,180 @@ export function generatePhone(platform = 'android') {
   const stations=read('shared/data/stations.json');
   validateStations(stations);
   const themeGlassOpacity=tokens.surface.glass.opacity.$value;
-  return {contract,cities,voices,stations,backgrounds,backgroundArt,themeGlassOpacity,hijriEvents,prayerVerse:read('shared/data/sacred-text.json').prayerVerse};
+  const phone = {contract,cities,voices,stations,backgrounds,backgroundArt,themeGlassOpacity,hijriEvents,
+    prayerVerse:read('shared/data/sacred-text.json').prayerVerse};
+  if (platform === 'ios') phone.themeOrder = choices.themes;
+  const themeBackgrounds = uiChoices(controls.find(control => control.id === 'appearance.background'))
+    .filter(value => value !== 'theme');
+  if (platform === 'android') {
+    for (const [id, cityValue] of [['prayer.method', city => city.method], ['prayer.asr', cityAsr]]) {
+      const setting = contract.controls.find(control => control.id === id);
+      if (setting?.kind !== 'choice') throw new Error('Android city selection requires a choice control: ' + id);
+      const offered = optionsFor(setting);
+      const missing = cities.find(city => !offered.includes(cityValue(city)));
+      if (missing) throw new Error('Android city ' + missing.id + ' requires ' + id + ' (' + cityValue(missing) + ')');
+    }
+    const nativeFieldIntroductions = validateAndroidNativeFieldIntroductions(read(androidNativeFieldsPath), contract.version);
+    const perPrayerIds = androidPhonePrayerSlots.flatMap(prayer => contract.perPrayer.map(setting => 'call.' + prayer + '.' + setting.suffix));
+    const savedIds = new Set();
+    for (const id of [...contract.controls.map(item => item.id), ...perPrayerIds]) {
+      if (Object.hasOwn(nativeFieldIntroductions, id)) throw new Error('Android contract shadows a native saved field: ' + id);
+      if (savedIds.has(id)) throw new Error('Duplicate Android saved setting ID: ' + id);
+      savedIds.add(id);
+    }
+    phone.themeBackgrounds = themeBackgrounds;
+    phone.nativeFieldIntroductions = nativeFieldIntroductions;
+  }
+  const presetRecipes = platform === 'android' ? androidThemeRecipes(
+    themes.filter(id => id !== 'custom'), presetThemes, backgroundArt, tokens) : undefined;
+  return {phone, controls, choices, optionsFor, presetRecipes, themeBackgrounds};
+}
+
+function savedChoices(settings, key, optionsFor) {
+  return Object.fromEntries(settings.filter(item => item.kind === 'choice').map(item => [
+    item[key], item.choices === 'timezones' ? 'timezones' : [...optionsFor(item)].sort(),
+  ]).sort(([left], [right]) => left.localeCompare(right)));
+}
+
+const iphoneGeneratedSavedChoices = new Set([
+  'appearance.countdown', 'appearance.cycle', 'appearance.position', 'appearance.prayers', 'reminders.before', 'reminders.close',
+]);
+
+function iphoneSavedChoiceDomains({phone, choices, themeBackgrounds}) {
+  const validated = phone.contract.controls.filter(item => iphoneGeneratedSavedChoices.has(item.id) && Array.isArray(item.choices));
+  return {
+    controls: {
+      'appearance.theme': [...choices.themes].sort(),
+      ...savedChoices(validated, 'id', item => item.choices),
+      'reminders.voice': phone.voices.map(voice => voice.id).sort(),
+    },
+    paletteBackgrounds: [...themeBackgrounds].sort(),
+  };
+}
+
+function androidSavedChoiceSnapshot(catalog, profile) {
+  const {phone, optionsFor, presetRecipes} = catalog;
+  const {contract} = phone;
+  const introductions = (settings, key) => Object.fromEntries(settings
+    .map(item => [item[key], item.since ?? 1]).sort(([left], [right]) => left.localeCompare(right)));
+  const kinds = (settings, key) => Object.fromEntries(settings
+    .map(item => [item[key], item.kind]).sort(([left], [right]) => left.localeCompare(right)));
+  const defaults = (settings, key) => Object.fromEntries(settings
+    .filter(item => item.kind === 'choice' || item.kind === 'number' && item.suffix === 'weekdays')
+    .map(item => [item[key], item.default]).sort(([left], [right]) => left.localeCompare(right)));
+  return {
+    version: contract.version,
+    controls: savedChoices(contract.controls, 'id', optionsFor),
+    perPrayer: savedChoices(contract.perPrayer, 'suffix', optionsFor),
+    paletteBackgrounds: phone.themeBackgrounds.map(androidPhoneBackgroundChoice).sort(),
+    nativeFieldIntroductions: phone.nativeFieldIntroductions,
+    iphoneChoices: iphoneSavedChoiceDomains(phoneCatalog('ios', profile)),
+    presetRecipes,
+    controlIntroductions: introductions(contract.controls, 'id'),
+    perPrayerIntroductions: introductions(contract.perPrayer, 'suffix'),
+    controlKinds: kinds(contract.controls, 'id'),
+    perPrayerKinds: kinds(contract.perPrayer, 'suffix'),
+    defaults: {
+      controls: defaults(contract.controls, 'id'),
+      perPrayer: defaults(contract.perPrayer, 'suffix'),
+      fajrVoice: contract.perPrayer.some(item => item.suffix === 'voice') ? contract.defaultFajrVoice : null,
+    },
+    cityIds: phone.cities.map(city => city.id).sort(),
+  };
+}
+
+export function captureAndroidPhoneSavedChoices(profile) {
+  return androidSavedChoiceSnapshot(phoneCatalog('android', profile), profile);
+}
+
+function androidValidatedMigrations({phone, controls, choices, optionsFor}, migrations) {
+  const {contract} = phone;
+  const cycle = controls.find(control => control.id === 'appearance.cycle');
+  const rotationMinutes = uiChoices(cycle).map(Number);
+  return validateAndroidPhoneChoiceMigrations(migrations, contract.version, (id, version) => {
+    const setting = androidChoiceSetting(contract, id);
+    if (setting?.kind !== 'choice' || (setting.since ?? 1) >= version) return undefined;
+    return nativeAndroidChoices(setting, optionsFor(setting), choices, rotationMinutes);
+  });
+}
+
+function androidMigrationPlan(catalog, profile, history, proposedMigrations) {
+  const migrations = androidValidatedMigrations(catalog, proposedMigrations);
+  const retiredBackgrounds = new Set(migrations.filter(rule => rule.scope === 'palette').map(rule => rule.from));
+  catalog.phone.themeBackgrounds = catalog.themeBackgrounds.filter(scene => !retiredBackgrounds.has(androidPhoneBackgroundChoice(scene)));
+  const current = androidSavedChoiceSnapshot(catalog, profile);
+  return {current, projected: projectAndroidPhoneChoiceMigrations(history, current, migrations)};
+}
+
+export function recordAndroidPhoneSavedChoices(profile, migrations, history) {
+  const {current, projected} = androidMigrationPlan(phoneCatalog('android', profile), profile, history, migrations);
+  validateIphoneChoiceHistory(history, current.iphoneChoices, current.version, false);
+  return recordAndroidPhoneChoiceHistory(history, current, projected.choiceMigrations, projected.paletteChoiceMigrations);
+}
+
+export function generatePhone(platform = 'android', profile = read(phoneProfilePath), androidMigrations,
+                              savedChoiceHistory) {
+  const catalog = phoneCatalog(platform, profile);
+  const history = savedChoiceHistory === undefined ? read(androidPhoneSavedChoiceHistoryPath) : savedChoiceHistory;
+  if (platform === 'android') {
+    const {current, projected} = androidMigrationPlan(catalog, profile, history,
+      androidMigrations === undefined ? read(androidPhoneChoiceMigrationsPath) : androidMigrations);
+    validateAndroidPhoneChoiceHistory(history, current, projected.choiceMigrations, projected.paletteChoiceMigrations);
+    Object.assign(catalog.phone, projected);
+  } else if (platform === 'ios') {
+    validateIphoneChoiceHistory(history, iphoneSavedChoiceDomains(catalog), catalog.phone.contract.version);
+  }
+  return catalog.phone;
+}
+const androidPrayerModes = ['off', 'notification', 'adhan', 'vibration', 'silent'];
+const isWeekdaySound = suffix => /^day-[0-6]-sound$/.test(suffix);
+const androidFixedChoices = {
+  'prayer.high-latitude': ['middle', 'seventh', 'angle'],
+  'prayer.asr': ['shafi', 'hanafi'],
+  'prayer.zone': ['system'],
+  'quiet.mode': ['off', 'vibration', 'silent'],
+  'display.digits': ['auto', 'western', 'eastern'],
+  'display.clock': ['system', '12', '24'],
+  'appearance.countdown': ['mihrab', 'compact', 'hidden'],
+  'appearance.position': ['auto', 'left', 'right', 'top', 'bottom'],
+  'appearance.prayers': ['all', 'current', 'next', 'both', 'none']
+};
+const androidIntMax = 0x7fffffff;
+const androidChoiceRanges = {
+  'prayer.week-start': [1, 7],
+  'reminders.before': [0, 60],
+  'reminders.close': [-androidIntMax - 1, androidIntMax]
+};
+const androidIntegerChoice = /^[+-]?\d+$/;
+
+function nativeAndroidChoices(setting, options, sources, rotationMinutes) {
+  const {id, suffix} = setting;
+  const supported = {
+    ...androidFixedChoices,
+    'appearance.theme': sources.themes,
+    'appearance.preset': sources.themes,
+    'prayer.method': ['city-default', ...sources.methods],
+    'reminders.voice': sources.voices.filter(value => value !== 'custom')
+  };
+  let valid = supported[id];
+  if (suffix === 'mode') valid = androidPrayerModes;
+  if (isWeekdaySound(suffix)) valid = ['inherit', ...androidPrayerModes];
+  if (suffix === 'voice') valid = sources.prayerVoices.filter(value => value !== 'custom');
+  if (valid) return options.filter(value => valid.includes(value));
+  if (id === 'appearance.cycle')
+    return options.filter(value => androidIntegerChoice.test(value) && rotationMinutes.includes(Number(value)));
+  const range = androidChoiceRanges[id];
+  if (!range) return [];
+  const [minimum, maximum] = range;
+  return options.filter(value => androidIntegerChoice.test(value) && Number(value) >= minimum && Number(value) <= maximum);
+}
+
+function androidChoiceSetting(contract, id) {
+  const control = contract.controls.find(setting => setting.id === id);
+  if (control) return control;
+  const prayer = /^call\.([a-z]+)\.([a-z0-9-]+)$/.exec(id);
+  if (!prayer || !androidPhonePrayerSlots.includes(prayer[1])) return undefined;
+  return contract.perPrayer.find(setting => setting.suffix === prayer[2]);
 }
 function phoneText(strings, controls) {
   const sharedLabels = new Set(controls.filter(control => control.shared).map(control => control.label));
@@ -213,7 +490,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     profiles[platform] = entries;
   }
   const tokens=read('shared/design/mihrab/tokens.json');
-  const colors=Object.fromEntries(Object.entries(tokens.color).filter(([,v])=>v.$type==='color' && /^#[0-9a-f]{6}$/i.test(v.$value)).map(([k,v])=>[k,v.$value]));
+  const colors=mihrabColors(tokens);
   const themeData={mihrab:{version:1,colors}};
   for(const id of themes.filter(x=>!['mihrab','custom'].includes(x))) themeData[id]=read('shared/design/assets/themes/'+id+'.json');
   const sections={prayer:label('sectionPrayer'),reminders:label('sectionReminders'),adhan:label('adhanRow'),radio:label('sectionRadio'),display:label('sectionDisplay'),appearance:label('sectionAppearance'),
@@ -221,7 +498,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     favourites:pair('التطبيقات المفضلة','Favourite apps'),apps:pair('التطبيقات','Apps'),remote:pair('أزرار الريموت','Remote buttons'),pairing:label('companionPhones')};
   const commands=read('companion/protocol/lan.json').commands;
   for(const id of commands)if(!all.some(c=>c.id===id&&c.kind==='action'))throw Error('Unknown canonical command: '+id);
-  return {version:1,setupPlatforms:read('shared/data/tv-platforms.json'),commands,profiles,demoSystemLanguage:'ar',sections,colors,themeKeys:read('shared/design/appearance.json').colors,themeSurfaces:read('shared/design/appearance.json').surfaces,themes:themeData,appOptions,prayerNames:strings.prayerNames,text:phoneText(strings,controls), cities:cities.map(c=>({id:c.id,method:c.method,asr:c.hanafi?'hanafi':'shafi'}))};
+  return {version:1,setupPlatforms:read('shared/data/tv-platforms.json'),commands,profiles,demoSystemLanguage:'ar',sections,colors,themeKeys:read('shared/design/appearance.json').colors,themeSurfaces:read('shared/design/appearance.json').surfaces,themes:themeData,appOptions,prayerNames:strings.prayerNames,text:phoneText(strings,controls), cities:cities.map(c=>({id:c.id,method:c.method,asr:cityAsr(c)}))};
 }
 
 function writeAndroidBindings(project, gaps) {
@@ -231,7 +508,14 @@ function writeAndroidBindings(project, gaps) {
     writeFileSync(new URL(name, directory), source);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const invoked = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invoked && process.argv[2] === '--record-android-saved-choices') {
+  if (process.argv.length !== 3) throw new Error('Usage: node companion/generate.mjs --record-android-saved-choices');
+  const history = recordAndroidPhoneSavedChoices(read(phoneProfilePath), read(androidPhoneChoiceMigrationsPath),
+    read(androidPhoneSavedChoiceHistoryPath));
+  writeFileSync(new URL(androidPhoneSavedChoiceHistoryPath, root), JSON.stringify(history, null, 2) + '\n');
+  console.log('Recorded Android phone saved-choice history');
+} else if (invoked) {
   if (process.argv[2] === '--check-android-rows') {
     const tv = process.argv[3] === 'tv';
     if (!tv && process.argv[3] !== 'phone') throw new Error('Expected tv or phone');
@@ -270,7 +554,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const masks = new URL('masks/', output);
   mkdirSync(masks, {recursive: true});
   for (const id of phone.backgroundArt.patterns) {
-    writeFileSync(new URL(id + '.png', masks), readFileSync(new URL('platforms/android-tv/src/main/res/drawable-nodpi/bg_' + id + '.png', root)));
+    writeFileSync(new URL(id + '.png', masks), readFileSync(new URL(patternMaskPath(id), root)));
   }
   const res = new URL('android/build/generated/companion-res/',import.meta.url);
   mkdirSync(new URL('drawable/',res),{recursive:true});

@@ -234,7 +234,7 @@ final class PhoneAlertTest {
             previewRequest = null;
             manager(c).cancel(operation(c, ""));
             PhoneStore.preferences(c).edit().remove(PENDING).remove(ACTIVE).remove("test-result").commit();
-            if (previewing() || PhonePlayback.currentId().startsWith("phone:test:")) PhonePlayback.stop(c);
+            if (PhonePlayback.testPlaying()) PhonePlayback.stop(c);
             c.getSystemService(NotificationManager.class).cancel(NOTICE);
         }
     }

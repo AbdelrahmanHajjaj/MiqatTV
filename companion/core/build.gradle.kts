@@ -6,8 +6,7 @@ kotlin {
     jvm()
     // Opt-in keeps ordinary Android/ES5 builds independent of Apple toolchains.
     if (providers.gradleProperty("miqatApple").orNull == "true") {
-        macosArm64()
-        listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        listOf(macosArm64(), iosArm64(), iosSimulatorArm64()).forEach { target ->
             target.binaries.framework {
                 baseName = "MiqatKit"
                 isStatic = true

@@ -1,8 +1,6 @@
 package tv.miqat.companion;
 
 import android.graphics.Color;
-import android.util.JsonReader;
-import android.util.JsonToken;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -10,18 +8,16 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.StringReader;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 
+import tv.miqat.companion.core.AndroidPhoneChoiceMigrations;
+import tv.miqat.core.PhoneBackground;
+import tv.miqat.core.ThemeDocument;
 import tv.miqat.core.ThemePalette;
-import tv.miqat.core.UiContract;
 
 final class PhoneTheme {
     static final String STORAGE = "appearance.custom-palette";
@@ -44,73 +40,44 @@ final class PhoneTheme {
         return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes.toByteArray())).toString();
     }
 
-    static JSONObject decode(String value) throws IOException, JSONException {
-        if (value.getBytes(StandardCharsets.UTF_8).length > RULES.importLimit())
-            throw new IOException("Theme file too large");
-        JSONObject theme = new JSONObject();
-        try (JsonReader fields = new JsonReader(new StringReader(value))) {
-            Set<String> names = new HashSet<>();
-            fields.beginObject();
-            while (fields.hasNext()) {
-                String key = fields.nextName();
-                if (!names.add(key)) throw new IOException("Duplicate theme field");
-                switch (key) {
-                    case "version":
-                    case "lighting":
-                        if (fields.peek() != JsonToken.NUMBER) throw new IOException("Invalid theme number");
-                        theme.put(key, fields.nextInt());
-                        break;
-                    case "background":
-                    case "surface":
-                        theme.put(key, string(fields));
-                        break;
-                    case "colors":
-                        JSONObject colors = new JSONObject();
-                        fields.beginObject();
-                        while (fields.hasNext()) {
-                            String role = fields.nextName();
-                            if (colors.has(role)) throw new IOException("Duplicate theme colour");
-                            colors.put(role, string(fields));
-                        }
-                        fields.endObject();
-                        theme.put(key, colors);
-                        break;
-                    default: throw new IOException("Unknown theme field");
-                }
-            }
-            fields.endObject();
-            if (fields.peek() != JsonToken.END_DOCUMENT || theme.optInt("version") != 1)
-                throw new IOException("Invalid theme version or trailing data");
-        }
+    static ThemeDocument decode(PhoneData data, String value) throws IOException {
+        ThemeDocument theme = parse(value);
+        if (!theme.supports(data.themeKeys, data.themeBackgrounds, data.themeSurfaces))
+            throw new IOException("Invalid theme document");
         return theme;
     }
 
-    private static String string(JsonReader reader) throws IOException {
-        if (reader.peek() != JsonToken.STRING) throw new IOException("Invalid theme text");
-        return reader.nextString();
+    static String migrateBackground(PhoneData data, int savedVersion, String value) throws IOException, JSONException {
+        String id = "appearance.background";
+        if (data.paletteChoiceMigrations.stream().noneMatch(rule -> rule.getVersion() > savedVersion))
+            return value;
+        String background = parse(value).getBackground();
+        if (background == null) return value;
+        String selected = PhoneBackground.INSTANCE.choiceScene(background);
+        String migrated = AndroidPhoneChoiceMigrations.INSTANCE.apply(savedVersion, data.version,
+                Map.of(id, selected), data.paletteChoiceMigrations).get(id);
+        if (selected.equals(migrated)) return value;
+        String json = value.startsWith("\uFEFF") ? value.substring(1) : value;
+        return new JSONObject(json).put("background", PhoneBackground.INSTANCE.paletteScene(migrated)).toString();
     }
 
-    static JSONObject colors(PhoneData data, JSONObject theme) throws IOException, JSONException {
-        if (theme.has("background") && (theme.optString("background").equals("theme") ||
-                !Arrays.asList(UiContract.INSTANCE.choices("appearance.background")).contains(theme.optString("background"))))
-            throw new IOException("Unknown theme background");
-        String surface = theme.optString("surface", "classic");
-        if (!data.themeSurfaces.contains(surface) || theme.optInt("lighting", 0) < 0 || theme.optInt("lighting", 0) > 100)
-            throw new IOException("Invalid theme surface or lighting");
+    private static ThemeDocument parse(String value) throws IOException {
+        ThemeDocument theme = ThemeDocument.Companion.parse(
+                value, RULES.importLimit(), ThemeDocument.IntegerPolicy.EXACT_VALUE, true);
+        if (theme == null) throw new IOException("Invalid theme document");
+        return theme;
+    }
+
+    static JSONObject colors(PhoneData data, ThemeDocument theme) throws IOException, JSONException {
         JSONObject base = data.colors("mihrab");
-        Map<String, String> colors = new LinkedHashMap<>();
+        Map<String, String> defaults = new LinkedHashMap<>();
         for (Iterator<String> keys = base.keys(); keys.hasNext();) {
             String role = keys.next();
-            colors.put(role, base.getString(role));
+            defaults.put(role, base.getString(role));
         }
-        JSONObject overrides = theme.optJSONObject("colors");
-        if (overrides != null) for (Iterator<String> keys = overrides.keys(); keys.hasNext();) {
-            String role = keys.next();
-            String color = overrides.getString(role);
-            if (!data.themeKeys.contains(role) || !RULES.validColor(color)) throw new IOException("Invalid theme colour");
-            colors.put(role, color);
-        }
-        if (!RULES.readable(colors, surface, data.themeGlassOpacity)) throw new IOException("Insufficient theme contrast");
+        Map<String, String> colors = theme.mergedColors(defaults);
+        if (!RULES.readable(colors, theme.getSurface(), data.themeGlassOpacity, true))
+            throw new IOException("Insufficient theme contrast");
         return new JSONObject(colors);
     }
 }

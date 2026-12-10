@@ -34,7 +34,7 @@ final class PhoneBackdrop extends Drawable {
         org.json.JSONObject art = settings.data.source.getJSONObject("backgroundArt");
         org.json.JSONArray layers = art.getJSONObject("recipes").getJSONObject(settings.recipeTheme(theme)).optJSONArray(scene);
         if (layers == null) return new PhoneBackdrop(read(context, scene));
-        return new Generated(context, colors, scene, layers, art.getJSONArray("daylight"));
+        return new Generated(context, colors, scene, art.getJSONObject("groundRoles").getString(scene), layers, art.getJSONArray("daylight"));
     }
 
     private static final class Generated extends Drawable {
@@ -49,11 +49,11 @@ final class PhoneBackdrop extends Drawable {
         private final Runnable refresh = this::invalidateSelf;
         private final Paint composite = new Paint();
 
-        Generated(android.content.Context context, org.json.JSONObject palette, String scene,
+        Generated(android.content.Context context, org.json.JSONObject palette, String scene, String groundRole,
                   org.json.JSONArray layers, org.json.JSONArray daylightByMinute)
                 throws org.json.JSONException, java.io.IOException {
             this.daylightByMinute = daylightByMinute;
-            base = Color.parseColor(palette.getString(scene.equals("lattice") ? "lapis-900" : "lapis-950"));
+            base = Color.parseColor(palette.getString(groundRole));
             masks = new Bitmap[layers.length()];
             colors = new ColorFilter[layers.length()];
             opacity = new float[layers.length()];

@@ -1,7 +1,4 @@
-(function (mount) {
-  if (typeof module === 'object' && module.exports) { module.exports = mount; }
-  else { mount(window, document); }
-}(function (window, document, captureUiScreen, fixtureLanguage) {
+(function (window, document) {
   'use strict';
   var A = window.Miqat, D = window.MiqatData;
   var homeNavigation = window['tv.miqat:core'].tv.miqat.core.HomeNavigation;
@@ -23,6 +20,7 @@
   var paletteDraft = null, paletteEditor = false, paletteRole = 0, appliedPaletteKey = '';
   var themeStyle = window.MiqatThemeStyle, themeTemplate = window.MiqatThemeTemplate;
   var homeRotation = null;
+  var rotationChoices = appearanceRotation.choices(D.themes, D.backgrounds);
   var prayerRules = window['tv.miqat:core'].tv.miqat.core.PrayerRules;
   var tv = typeof window.PalmServiceBridge !== 'undefined';
   var prefs = A.prefs(), startup = false, loaded = false, busy = false;
@@ -562,13 +560,13 @@
   function themeKey() { return prefs.theme === 'custom' ? JSON.stringify(prefs.customPalette) : prefs.theme; }
   function patternImage(theme, colors, background) {
     if (theme !== 'custom') { return 'patterns/' + theme + '-' + background + '.svg'; }
-    var svg = themeStyle.pattern(themeTemplate.patterns[background], colors['gold-400'], 35, themeTemplate.tokens);
+    var svg = themeStyle.pattern(themeTemplate.patterns[background], colors['gold-400'], appearanceLighting.DEFAULT, themeTemplate.tokens);
     return 'data:image/svg+xml,' + encodeURIComponent(svg).replace(/[()']/g, function (c) { return '%' + c.charCodeAt(0).toString(16); });
   }
   function ambientLighting(p, theme, mode, colors) {
     if (mode !== 'lattice' && D.proceduralBackgrounds.indexOf(mode) >= 0) { return null; }
-    var delta = A.lighting(p, theme) - D.presetLighting[theme];
-    return {color: delta < 0 ? '#000000' : (colors || colorsFor(theme, p.customPalette))['gold-400'], opacity: Math.abs(delta) / 350};
+    var delta = appearanceLighting.ambient(p.lighting, D.presetLighting[theme]);
+    return {color: delta < 0 ? '#000000' : (colors || colorsFor(theme, p.customPalette))['gold-400'], opacity: Math.abs(delta)};
   }
   function updateFocusLighting(target, obscured) {
     if (view !== 'home' || !prefs.focusLighting) { return; }
@@ -588,32 +586,22 @@
       !appearanceDraft && !media && !overlay.firstChild && prefs.appearanceCycle !== 0;
   }
   function setPrefs(next) {
-    if (next.theme !== prefs.theme || next.background !== prefs.background || next.appearanceCycle !== prefs.appearanceCycle ||
-        next.theme === 'custom' && next.background === 'theme' && next.preset !== prefs.preset) {
-      homeRotation = null;
-    }
     prefs = next; cacheKey = '';
+    homeRotation = prepareHome(Date.now(), false);
+  }
+  function prepareHome(now, active) {
+    return appearanceRotation.prepare(homeRotation, prefs.theme, prefs.background, prefs.appearanceCycle,
+      prefs.preset, backgroundMode(prefs.theme, prefs.background, prefs.preset), now, active);
   }
   function homeAppearance() {
-    if (!homeRotation) {
-      homeRotation = {at: 0, theme: prefs.theme, background: backgroundMode(prefs.theme, prefs.background, prefs.preset)};
-    }
-    if (!homeRotation.at && rotatingHome()) { homeRotation.at = appearanceRotation.next(Date.now(), prefs.appearanceCycle); }
+    homeRotation = prepareHome(Date.now(), rotatingHome());
     return homeRotation;
-  }
-  function rotationChoice(list, current) {
-    var index = list.indexOf(current), count = appearanceRotation.candidateCount(list.length, index);
-    return list[appearanceRotation.pick(list.length, index, Math.floor(Math.random() * count))];
   }
   function tick() {
     if (rotatingHome()) {
-      var home = homeAppearance(), now = Date.now(), minutes = prefs.appearanceCycle;
-      if (appearanceRotation.needsStart(now, home.at, minutes)) {
-        home.at = appearanceRotation.next(now, minutes);
-      } else if (appearanceRotation.due(now, home.at, minutes)) {
-        home.at = appearanceRotation.next(now, minutes);
-        home.theme = rotationChoice(D.themes, home.theme);
-        home.background = rotationChoice(D.backgrounds.filter(function (id) { return id !== 'theme'; }), home.background);
+      var now = Date.now(), home = prepareHome(now, true);
+      homeRotation = appearanceRotation.advance(home, now, rotationChoices, Math.random);
+      if (homeRotation !== home) {
         render(focusRestoreSelector());
         return;
       }
@@ -1870,89 +1858,6 @@
   }
   var screen = document.getElementById('screen'), video = document.getElementById('input-video');
   var overlay = document.getElementById('overlay');
-  if (captureUiScreen) {
-    var openBoundPage = function (id) {
-      var trigger = captureUiScreen('settings/' + section, screen.innerHTML, id);
-      activate(trigger.action, trigger.value);
-    };
-    prefs.lang = fixtureLanguage;
-    loaded = true;
-    inputs = A.inputIds.map(A.input);
-    prefs.bootToInput = true;
-    activate('settings');
-    appearanceAdvanced = true;
-    sections.forEach(function (id) {
-      section = id;
-      if (id === 'appearance') {
-        choices('homeLayout').forEach(function (item) {
-          prefs.homeLayout = item.value;
-          render();
-          captureUiScreen('settings/' + id + '/' + item.value, screen.innerHTML);
-        });
-      } else {
-        render();
-        captureUiScreen('settings/' + id, screen.innerHTML);
-      }
-    });
-    section = 'prayer';
-    render();
-    openBoundPage('prayer.method');
-    var methodChoices = [], methodPage;
-    if (view === 'picker') {
-      for (var step = 0; step <= choices().length; step++) {
-        methodPage = captureUiScreen('picker', screen.innerHTML);
-        methodChoices = methodChoices.concat(methodPage.values);
-        if (!methodPage.next) { break; }
-        activate('next');
-      }
-      activate('settings');
-    }
-    captureUiScreen('picker-choices', choiceValues('prayer.method', methodChoices), 'prayer.method');
-    section = offsetsControl.section;
-    render();
-    openBoundPage('prayer.offsets');
-    captureUiScreen('settings/offsets', screen.innerHTML);
-    section = 'device';
-    render();
-    openBoundPage('device.about');
-    captureUiScreen('about', screen.innerHTML);
-    show('settings');
-    companion = {supported: true, phones: [
-      {id: 'fixture-phone', name: 'Fixture phone'}, {id: 'other-phone', name: 'Another phone'}
-    ]};
-    openBoundPage('device.companion');
-    captureUiScreen('pairing', screen.innerHTML);
-    companion.open = companion.ownsPairing = true;
-    companion.pending = {name: 'Fixture phone', code: '123456'};
-    render();
-    captureUiScreen('pairing/request', screen.innerHTML);
-    section = 'prayer';
-    show('settings');
-    openBoundPage('prayer.facing');
-    captureUiScreen('room-bearing/settings', screen.innerHTML, 'room-confirm', '');
-    activate('room-cancel');
-    openBoundPage('prayer.today');
-    var roomOpener = captureUiScreen('prayer-day', screen.innerHTML, 'prayer.facing');
-    activate(roomOpener.action, roomOpener.value);
-    captureUiScreen('room-bearing/prayer-day', screen.innerHTML, 'room-confirm', '');
-    activate('room-cancel');
-    activate('apps');
-    var member = captureUiScreen('apps', screen.innerHTML, 'native-app', prefs.favourites[1]);
-    activate('favourites-menu', member.value);
-    captureUiScreen('favourites/member', screen.innerHTML);
-    activate('favourites.cancel');
-    var newFavourite = D.apps.filter(function (item) { return prefs.favourites.indexOf(item.id) < 0; })[0];
-    var candidate = captureUiScreen('apps', screen.innerHTML, 'native-app', newFavourite.id);
-    activate('favourites-menu', candidate.value);
-    var replace = captureUiScreen('favourites/candidate', screen.innerHTML, 'favourites.replace');
-    activate(replace.action, replace.value);
-    captureUiScreen('favourites/replacement', screen.innerHTML, 'favourites-slot', '0');
-    activate('favourites.cancel');
-    activate('favourites.cancel');
-    startAlert({mode: 'adhan', prayer: 0, test: true, prayerTime: new Date()});
-    captureUiScreen('adhan', overlay.innerHTML);
-    return;
-  }
   document.getElementById('stage').addEventListener('click', function (event) {
     if (overlay.firstChild ? !overlay.contains(event.target) : busy) { return; }
     var stepTarget = event.target;
@@ -2228,4 +2133,4 @@
     });
   }
   load(false); setInterval(tick, 1000);
-}));
+}(window, document));

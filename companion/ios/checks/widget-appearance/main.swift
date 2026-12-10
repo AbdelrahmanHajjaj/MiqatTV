@@ -58,12 +58,14 @@ let later = first.addingTimeInterval(6 * 3600)
 snapshot.phoneTheme = nil
 snapshot.phoneScene = "daylight"
 snapshot.phoneArtwork = Data([1, 2, 3])
-precondition(snapshot.artwork(for: "app", at: first) == .saved(Data([1, 2, 3])))
+let recipeAliases = ["custom": "mihrab"]
+let legacySaved = try WidgetSnapshot.decode(JSONEncoder().encode(snapshot), recipeAliases: recipeAliases)
+precondition(legacySaved.artwork(for: "app", at: first) == .saved(Data([1, 2, 3])))
 snapshot.phoneTheme = "sand"
 snapshot.phoneArtwork = nil
 var local = Calendar(identifier: .gregorian)
 local.timeZone = TimeZone(secondsFromGMT: 5 * 3600 + 1800)!
-let daylight = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
+let daylight = try WidgetSnapshot.decode(JSONEncoder().encode(snapshot), recipeAliases: recipeAliases)
 precondition(daylight.artwork(for: "app", at: first, calendar: local) == .daylight(theme: "sand", minute: 330))
 precondition(daylight.artwork(for: "app", at: later, calendar: local) == .daylight(theme: "sand", minute: 690))
 precondition(daylight.updateDates(from: first, until: later, circle: false, scene: "app")
@@ -74,9 +76,10 @@ for date in [first, later] {
 }
 precondition(daylight.updateDates(from: first, until: later, circle: true, scene: "tea_hills") == [first])
 snapshot.phoneTheme = "custom"
-precondition(snapshot.artwork(for: "app", at: first, calendar: local) == .daylight(theme: "mihrab", minute: 330))
+let legacyCustom = try WidgetSnapshot.decode(JSONEncoder().encode(snapshot), recipeAliases: recipeAliases)
+precondition(legacyCustom.artwork(for: "app", at: first, calendar: local) == .daylight(theme: "mihrab", minute: 330))
 snapshot.phoneRecipe = "aurora"
-let customDaylight = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
+let customDaylight = try WidgetSnapshot.decode(JSONEncoder().encode(snapshot), recipeAliases: recipeAliases)
 precondition(customDaylight.artwork(for: "app", at: later, calendar: local) == .daylight(theme: "aurora", minute: 690))
 let hiddenDaylight = customDaylight.artwork(for: "app", at: later, opacityPercent: 0, calendar: local)
 precondition(hiddenDaylight == nil)

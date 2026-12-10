@@ -7,7 +7,8 @@ func changes(_ draft: TVThemeDraft) -> [String: String]? {
 let existing = """
 {"version":1,"background":"solid","lighting":20,"surface":"glass","colors":{"gold-400":"#123ABC"}}
 """
-var draft = TVThemeDraft.read(existing)!
+let original = TVThemeDraft.read(existing)!
+var draft = original
 draft.colors?["gold-400"] = "#DEF123"
 let patch = changes(draft)!
 precondition(patch.count == 2 && patch["appearance.theme"] == "custom")
@@ -16,6 +17,13 @@ precondition(saved.colors == ["gold-400": "#DEF123"] && saved.background == "sol
     && saved.lighting == 20 && saved.surface == "glass")
 
 precondition(TVThemeDraft.read("")?.version == 1)
+let bom = "\u{FEFF}"
+let existingWithBom = bom + existing
+let atTVLimit = existingWithBom + String(repeating: " ", count: 8192 - existingWithBom.utf8.count)
+precondition(TVThemeDraft.read(atTVLimit) == original)
+precondition(TVThemeDraft.read(atTVLimit + " ") == nil)
+precondition(TVThemeDraft.read(bom + existingWithBom) == nil)
+precondition(TVThemeDraft.read(" " + existingWithBom) == nil)
 precondition(TVThemeDraft.read("{\"version\":1,\"unknown\":true}") == nil)
 precondition(TVThemeDraft.read("{\"version\":1,\"colors\":null}") == nil)
 draft.colors?["gold-400"] = "#123"
@@ -32,24 +40,24 @@ print("TV theme edits preserve supported fields and select the custom theme toge
 
 let padded = existing + String(repeating: " ", count: 9000)
 precondition(TVThemeDraft.read(padded) == nil)
-func readPhoneFixture(_ document: String, fieldCount: Int) -> TVThemeDraft? {
-    TVThemeDraft.readPhone(document, maximum: 16384) { $0 == fieldCount }
+func readPhoneFixture(_ document: String) -> TVThemeDraft? {
+    TVThemeDraft.decode(document, maximum: 16384)
 }
-let local = readPhoneFixture(padded, fieldCount: 6)!
-let payload = local.encoded(keys: ["gold-400"], backgrounds: ["solid"], surfaces: ["glass"], maximum: 16384)!
-precondition(TVThemeDraft.read(payload) == local)
-precondition(readPhoneFixture(padded + padded, fieldCount: 12) == nil)
-precondition(readPhoneFixture("", fieldCount: 0) == nil)
-precondition(readPhoneFixture(#"{"version":true}"#, fieldCount: 1) == nil)
-precondition(readPhoneFixture(##"{"version":1,"colors":{"gold\u002d400":"#8EDBD2"}}"##, fieldCount: 3) != nil)
+let local = readPhoneFixture(padded)!
+let result = local.encoded(keys: ["gold-400"], backgrounds: ["solid"], surfaces: ["glass"], maximum: 16384)!
+precondition(TVThemeDraft.read(result.payload) == local)
+precondition(readPhoneFixture(padded + padded) == nil)
+precondition(readPhoneFixture("") == nil)
+precondition(readPhoneFixture(#"{"version":true}"#) == nil)
+precondition(readPhoneFixture(##"{"version":1,"colors":{"gold\u002d400":"#8EDBD2"}}"##) != nil)
 for duplicate in [#"{"version":1,"version":1}"#, #"{"version":1,"\u0076ersion":1}"#] {
-    precondition(readPhoneFixture(duplicate, fieldCount: 2) == nil)
-    precondition(TVThemeDraft.read(duplicate) != nil)
+    precondition(readPhoneFixture(duplicate) == nil)
+    precondition(TVThemeDraft.read(duplicate) == nil)
 }
 for duplicate in [##"{"version":1,"colors":{"gold-400":"#8EDBD2","gold-400":"#8EDBD2"}}"##,
                   ##"{"version":1,"colors":{"gold-400":"#8EDBD2","gold\u002d400":"#8EDBD2"}}"##] {
-    precondition(readPhoneFixture(duplicate, fieldCount: 4) == nil)
-    precondition(TVThemeDraft.read(duplicate) != nil)
+    precondition(readPhoneFixture(duplicate) == nil)
+    precondition(TVThemeDraft.read(duplicate) == nil)
 }
 print("Local theme import rejects repeated keys and accepts canonical documents within its file limit.")
 
@@ -129,3 +137,36 @@ precondition(requested.remaining(against: confirmed).isEmpty)
 let toggle = TVSettingEdit(baseline: opening, changes: ["display.seconds": "true"])
 precondition(toggle.remaining(against: refreshed) == ["display.seconds": "true"])
 print("TV settings review retains the submitted patch and recognizes a readback that already reflects it.")
+
+let themeKey = "appearance.custom-theme"
+let submittedTheme = ##"{"version":1.0,"lighting":2e1,"colors":{"lapis-950":"#081921","gold-400":"#DEF123"},"surface":"glass"}"##
+let storedTheme = ##"{"surface":"glass","colors":{"gold-400":"#DEF123","lapis-950":"#081921"},"lighting":20,"version":1}"##
+let themePatch = [themeKey: submittedTheme, "appearance.theme": "custom"]
+let pendingTheme = TVSettingEdit(baseline: [themeKey: existing, "appearance.theme": "mihrab"], changes: themePatch)
+precondition(pendingTheme.remaining(against: pendingTheme.baseline) == themePatch)
+let afterLostResponse = [themeKey: storedTheme, "appearance.theme": "custom"]
+precondition(pendingTheme.remaining(against: afterLostResponse).isEmpty)
+let paletteOnlyReadback = [themeKey: storedTheme, "appearance.theme": "mihrab"]
+let retry = TVSettingEdit(baseline: paletteOnlyReadback, changes: pendingTheme.remaining(against: paletteOnlyReadback))
+precondition(retry.changes == themePatch)
+let changedTheme = storedTheme.replacingOccurrences(of: "#DEF123", with: "#FFFFFF")
+let interveningEdit = [themeKey: changedTheme, "appearance.theme": "custom"]
+precondition(retry.remaining(against: interveningEdit) == themePatch)
+precondition(retry.remaining(against: afterLostResponse).isEmpty)
+var legacyReadback = afterLostResponse
+legacyReadback[themeKey] = storedTheme.replacingOccurrences(of: "\"lighting\":20", with: "\"lighting\":20.0")
+let correctedTheme = TVSettingEdit(baseline: legacyReadback, changes: afterLostResponse)
+precondition(correctedTheme.remaining(against: legacyReadback) == correctedTheme.changes)
+precondition(correctedTheme.remaining(against: afterLostResponse).isEmpty)
+let invalidTheme = #"{"version":1,"version":1}"#
+for readback in [changedTheme, invalidTheme, ""] {
+    precondition(pendingTheme.remaining(against: [themeKey: readback, "appearance.theme": "custom"])
+        == themePatch)
+}
+let activation = TVSettingEdit(baseline: paletteOnlyReadback, changes: ["appearance.theme": "custom"])
+precondition(activation.remaining(against: afterLostResponse).isEmpty)
+let invalidEdit = TVSettingEdit(baseline: [:], changes: [themeKey: invalidTheme])
+precondition(invalidEdit.remaining(against: [themeKey: invalidTheme]) == invalidEdit.changes)
+let clearedTheme = TVSettingEdit(baseline: [themeKey: existing], changes: [themeKey: ""])
+precondition(clearedTheme.remaining(against: [themeKey: ""]).isEmpty)
+print("TV settings retries the palette and Custom selection together and confirms both against readback.")

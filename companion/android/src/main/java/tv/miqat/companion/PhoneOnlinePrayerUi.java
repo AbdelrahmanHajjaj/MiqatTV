@@ -5,6 +5,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 import java.io.IOException;
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -80,6 +81,7 @@ final class PhoneOnlinePrayerUi {
         report = null;
         context = null;
         failed = false;
+        PhoneReferenceRequest started;
         try {
             PhoneStore settings = ui.settings;
             long now = System.currentTimeMillis();
@@ -97,15 +99,16 @@ final class PhoneOnlinePrayerUi {
                     settings.value("prayer.high-latitude"), calculated);
             context = ui.location() + " · " + ui.digits(day.toString()) + " · " + settings.zone().getID()
                     + "\n" + ui.value("prayer.method", method) + " · " + ui.value("prayer.asr", school) + " · AlAdhan";
-            PhoneReferenceRequest started = requestFactory.apply(snapshot);
-            request = started;
-            a.render();
-            new Thread(() -> load(started), "miqat-reference").start();
-        } catch (Exception error) {
-            Log.w("MiqatReference", "Could not prepare prayer comparison: " + error.getClass().getSimpleName());
+            started = requestFactory.apply(snapshot);
+        } catch (JSONException | DateTimeException | IllegalArgumentException | IllegalStateException error) {
+            Log.w("MiqatReference", "Could not prepare prayer comparison", PhoneFailure.redact(error));
             failed = true;
             a.render();
+            return;
         }
+        request = started;
+        a.render();
+        new Thread(() -> load(started), "miqat-reference").start();
     }
 
     private void load(PhoneReferenceRequest started) {
@@ -113,7 +116,8 @@ final class PhoneOnlinePrayerUi {
         try {
             result = started.load();
         } catch (IOException | JSONException error) {
-            Log.w("MiqatReference", "Prayer comparison unavailable: " + error.getClass().getSimpleName());
+            Log.w("MiqatReference", "Prayer comparison unavailable" + PhoneFailure.dnsSuffix(error),
+                    PhoneFailure.redact(error));
             result = null;
         }
         PhonePrayerReport completed = result;

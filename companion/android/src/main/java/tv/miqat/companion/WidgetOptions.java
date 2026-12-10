@@ -6,6 +6,7 @@ import android.util.Log;
 import org.json.JSONObject;
 
 import java.util.Arrays;
+import tv.miqat.core.PhoneBackground;
 
 /** Per-instance presentation only; prayer settings always come from PhoneStore. */
 final class WidgetOptions {
@@ -34,10 +35,10 @@ final class WidgetOptions {
                 options.theme = theme;
             String scene = data.optString("scene", "plain"),
                     shape = data.optString("shape", "rounded");
-            PhoneData phone = PhoneData.get(context);
-            if (scene.equals("app")
-                    || phone.options(phone.controls.get("appearance.background")).contains(scene))
-                options.scene = scene;
+            JSONObject art = PhoneData.get(context).source.getJSONObject("backgroundArt");
+            boolean drawable = art.getJSONObject("groundRoles").has(scene)
+                    || PhoneData.texts(art.getJSONArray("scenes")).contains(scene);
+            options.scene = PhoneBackground.INSTANCE.widgetChoice(scene, drawable);
             if (Arrays.asList(SHAPES).contains(shape)) options.shape = shape;
             options.opacity =
                     Math.max(

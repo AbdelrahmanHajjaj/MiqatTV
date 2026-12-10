@@ -1,6 +1,10 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "Android TV rejects theme files with repeated fields.",
+     "ar": "يرفض تلفاز أندرويد استيراد ملفات السمات التي تحتوي على حقول مكررة."},
+    {"en": "Phones confirm a saved Custom TV theme after reconnecting when the save reply is lost.",
+     "ar": "يتأكد الهاتف من حفظ السمة المخصّصة للتلفاز بعد إعادة الاتصال إذا فُقد ردّ الحفظ."},
     {"en": "On Android 12 and later, updates from About on Miqat Phone and Android TV install without Android’s confirmation screen.",
      "ar": "على أندرويد 12 وما بعده، تُثبَّت التحديثات من «عن ميقات» على هاتف ميقات وتلفاز أندرويد دون شاشة التأكيد في أندرويد."},
     {"en": "On Android TV, Arabic Changelog and Credits paragraphs read from right to left.",
@@ -81,6 +85,8 @@
      "ar": "تتيح هواتف أندرويد والآيفون اختيار شكل العدّ التنازلي وموضعه ومواقيت الصلاة المعروضة وعتامة المحراب في الصفحة الرئيسية للصلاة، مع إمكانية استعادة التخطيط الافتراضي."},
     {"en": "On Android and iPhone, the Quran Radio switch starts or stops the selected station. Turn on Resume after Adhan to continue listening after Miqat’s Adhan.",
      "ar": "في أندرويد وآيفون، يشغّل مفتاح «إذاعة القرآن» المحطة المختارة أو يوقفها. فعّل «الاستئناف بعد الأذان» لمتابعة الاستماع بعد أذان ميقات."},
+    {"en": "On Android phones, the Quran Radio notification shows when playback is paused and clears when you stop it.",
+     "ar": "على هواتف أندرويد، يعرض إشعار إذاعة القرآن حالة الإيقاف المؤقت ويختفي عند إيقاف التشغيل."},
     {"en": "On iPhone, you can start another Test Adhan when the previous countdown ends.",
      "ar": "على الآيفون، يمكنك بدء اختبار أذان آخر عند انتهاء العدّ التنازلي السابق."},
     {"en": "Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable. Android Radio artwork follows the saved theme and background.",

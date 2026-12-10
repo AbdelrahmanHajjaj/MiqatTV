@@ -82,4 +82,56 @@ class SettingsTest {
         assertFailsWith<IllegalArgumentException> { opacity.validate("86") }
         assertFailsWith<IllegalArgumentException> { opacity.validate("49") }
     }
+
+    @Test fun themeEditorPairsOnlyNonemptyPalettesWithCustomActivation() {
+        val palette = "appearance.custom-theme"
+        val theme = "appearance.theme"
+        val document = """{"version":1}"""
+        val changes = TvSettingEdits.changesFor(palette, document)
+        assertEquals(listOf(palette to document, theme to "custom"), changes.toList())
+        assertEquals(mapOf(palette to ""), TvSettingEdits.changesFor(palette, ""))
+        assertEquals(mapOf(theme to "custom"), TvSettingEdits.changesFor(theme, "custom"))
+        assertEquals(mapOf("display.clock" to "24"), TvSettingEdits.changesFor("display.clock", "24"))
+    }
+
+    @Test fun aPartialThemeReadbackCannotLoseThePaletteOnRetry() {
+        val palette = "appearance.custom-theme"
+        val theme = "appearance.theme"
+        val requested = """{"version":1.0,"lighting":3.5e1}"""
+        val saved = """{"lighting":35,"version":1}"""
+        val different = """{"lighting":40,"version":1}"""
+        val limit = 128
+        val changes = TvSettingEdits.changesFor(palette, requested)
+        val partial = mapOf(palette to saved, theme to "mihrab")
+        val retry = TvSettingEdits.remaining(changes, partial, limit)
+        assertEquals(changes.toList(), retry.toList())
+
+        val controls = listOf(
+            SettingSpec(palette, "text", "appearance", emptyList(), 0, limit, 1),
+            SettingSpec(theme, "choice", "appearance", listOf("mihrab", "custom"), 0, 0, 1),
+        )
+        val tv = DemoTv(controls, partial, emptyMap())
+        assertEquals("saved", tv.apply(partial, TvSettingEdits.changesFor(palette, different)).status)
+        val conflict = tv.apply(partial, retry)
+        assertEquals("conflict", conflict.status)
+        assertEquals(changes, TvSettingEdits.remaining(retry, conflict.snapshot.values, limit))
+        assertTrue(TvSettingEdits.remaining(retry, mapOf(palette to saved, theme to "custom"), limit).isEmpty())
+    }
+
+    @Test fun readbackRequiresStrictTokensWithinTheOfferedLimitAndKeepsOtherEditsIndependent() {
+        val palette = "appearance.custom-theme"
+        val theme = "appearance.theme"
+        val clock = "display.clock"
+        val document = """{"version":1,"lighting":35}"""
+        val changes = TvSettingEdits.changesFor(palette, document) + (clock to "24")
+        val readback = mapOf(palette to "\uFEFF$document", theme to "custom", clock to "12")
+        val limit = document.length + 3
+        assertEquals(mapOf(clock to "24"), TvSettingEdits.remaining(changes, readback, limit))
+        assertEquals(changes, TvSettingEdits.remaining(changes, readback, limit - 1))
+        val legacy = readback + (palette to document.replace("\"lighting\":35", "\"lighting\":35.0"))
+        assertEquals(changes, TvSettingEdits.remaining(changes, legacy, limit))
+        val clear = TvSettingEdits.changesFor(palette, "")
+        assertEquals(clear, TvSettingEdits.remaining(clear, emptyMap(), limit))
+        assertTrue(TvSettingEdits.remaining(clear, mapOf(palette to ""), limit).isEmpty())
+    }
 }
