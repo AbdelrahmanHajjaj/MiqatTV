@@ -420,8 +420,7 @@ struct PrayerHome: View {
                 if side > 0 { Spacer(minLength: 24).frame(maxWidth: 42) }
                 HStack {
                     VStack(alignment: .leading) {
-                        Text(preferences.text("phone_next") + (tomorrow ? " · " + preferences.text("phone_tomorrow") : ""))
-                            .font(.subheadline)
+                        PhoneNextPrayerHeading(preferences: preferences, tomorrow: tomorrow)
                         Text(preferences.prayerNames()[Int(next.next)]).font(.title2.bold()).foregroundStyle(accent)
                         Text(preferences.time(date))
                     }

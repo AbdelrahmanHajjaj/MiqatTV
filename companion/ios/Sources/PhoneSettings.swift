@@ -506,8 +506,7 @@ private struct PhoneClockScreen: View {
                         let date = Date(timeIntervalSince1970: next.nextTime / 1000)
                         let calendar = PrayerSchedule.civilCalendar(preferences)
                         let tomorrow = calendar.startOfDay(for: date) > calendar.startOfDay(for: timeline.date)
-                        Text(preferences.text("phone_next") + (tomorrow ? " · " + preferences.text("phone_tomorrow") : ""))
-                            .font(.subheadline)
+                        PhoneNextPrayerHeading(preferences: preferences, tomorrow: tomorrow)
                         Text(preferences.prayerNames()[Int(next.next)] + " · " + preferences.time(date)).font(.title2)
                     } else {
                         Text(preferences.text("phone_unavailable"))
