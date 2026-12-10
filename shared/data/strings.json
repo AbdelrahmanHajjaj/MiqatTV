@@ -264,17 +264,11 @@
     "en": "Then back to what you were watching"
   },
   "callCloseChoices": {
-    "ar": [
-      "بعد الأذان",
-      "1 د",
-      "5 د",
-      "10 د"
-    ],
-    "en": [
-      "After adhan",
-      "1 min",
-      "5 min",
-      "10 min"
+    "choices": [
+      {"value": "0", "ar": "بعد الأذان", "en": "After adhan"},
+      {"value": "1", "ar": "1 د", "en": "1 min"},
+      {"value": "5", "ar": "5 د", "en": "5 min"},
+      {"value": "10", "ar": "10 د", "en": "10 min"}
     ]
   },
   "voiceRow": {
@@ -434,21 +428,13 @@
     "en": "On Home and over video"
   },
   "remindChoices": {
-    "ar": [
-      "5 د",
-      "10 د",
-      "15 د",
-      "20 د",
-      "30 د",
-      "إيقاف"
-    ],
-    "en": [
-      "5 min",
-      "10 min",
-      "15 min",
-      "20 min",
-      "30 min",
-      "Off"
+    "choices": [
+      {"value": "5", "ar": "5 د", "en": "5 min"},
+      {"value": "10", "ar": "10 د", "en": "10 min"},
+      {"value": "15", "ar": "15 د", "en": "15 min"},
+      {"value": "20", "ar": "20 د", "en": "20 min"},
+      {"value": "30", "ar": "30 د", "en": "30 min"},
+      {"value": "0", "ar": "إيقاف", "en": "Off"}
     ]
   },
   "remindVoiceRow": {
@@ -648,15 +634,10 @@
     "en": "Random theme and background while Home is visible"
   },
   "appearanceCycleChoices": {
-    "ar": [
-      "إيقاف",
-      "كل ١٥ دقيقة",
-      "كل ٣٠ دقيقة"
-    ],
-    "en": [
-      "Off",
-      "Every 15 minutes",
-      "Every 30 minutes"
+    "choices": [
+      {"value": "0", "ar": "إيقاف", "en": "Off"},
+      {"value": "15", "ar": "كل ١٥ دقيقة", "en": "Every 15 minutes"},
+      {"value": "30", "ar": "كل ٣٠ دقيقة", "en": "Every 30 minutes"}
     ]
   },
   "reduceMotion": {

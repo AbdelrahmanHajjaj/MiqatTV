@@ -1,11 +1,39 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolvePhoneUi, validateUiContract, validateUiGaps, validateUiChoiceGaps, uiChoices, renderUiCatalog, renderUiGaps, sharedUiMethodName } from './ui-contract.mjs';
+import { indexedPhoneStrings, resolvePhoneUi, validateUiContract, validateUiGaps, validateUiChoiceGaps, uiChoices, renderUiCatalog, renderUiGaps, sharedUiMethodName } from './ui-contract.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const json = path => JSON.parse(read(path));
 const controls = json('shared/data/ui-contract.json'), strings = json('shared/data/strings.json');
 validateUiContract(controls, strings);
+for (const [id, key] of [['reminders.before', 'remindChoices'], ['reminders.close', 'callCloseChoices'],
+  ['appearance.cycle', 'appearanceCycleChoices']]) {
+  const picker = controls.find(control => control.id === id);
+  const reversed = {...picker, choices: [...picker.choices].reverse()};
+  assert.throws(() => validateUiContract([reversed], strings), /Minute picker labels/);
+  const translated = structuredClone(strings[key]);
+  translated.choices[0].ar += '!';
+  validateUiContract([picker], {...strings, [key]: translated});
+  const reverseTogether = () => validateUiContract([reversed], {...strings, [key]: {choices: [...translated.choices].reverse()}});
+  if (id === 'appearance.cycle') {
+    reverseTogether();
+    const overflow = [...translated.choices, {value: '35792', ar: '35792', en: '35792'}];
+    assert.throws(() => validateUiContract([{...picker, choices: overflow.map(row => row.value)}],
+      {...strings, [key]: {choices: overflow}}));
+  } else assert.throws(reverseTogether, /Fixed reminder picker order/);
+  const last = translated.choices.at(-1);
+  const project = values => indexedPhoneStrings({[key]: translated}, [{semanticId: id, choices: values}])[key];
+  assert.deepEqual(project([last.value]), {ar: [last.ar], en: [last.en]});
+  assert.deepEqual(indexedPhoneStrings({[key]: translated}, [])[key].ar, translated.choices.map(row => row.ar));
+  assert.throws(() => project(['missing']), /Missing minute picker translation/);
+  for (const value of ['01', '+1', '1.0', '2147483648']) {
+    const rows = structuredClone(translated.choices);
+    rows[0].value = value;
+    assert.throws(() => validateUiContract([{...picker, choices: rows.map(row => row.value)}],
+      {...strings, [key]: {choices: rows}}));
+  }
+}
+
 const phone = json('shared/data/phone-ui-contract.json');
 const sharedVolume = controls.find(c => c.id === 'reminders.volume');
 const phoneVolume = resolvePhoneUi(controls, phone).controls.find(c => c.id === sharedVolume.id);
