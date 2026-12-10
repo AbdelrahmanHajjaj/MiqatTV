@@ -14,7 +14,7 @@ const root = resolve(here, '../..');
 const destination = process.argv[2];
 if (!destination) throw new Error('Missing iOS resource destination');
 
-const { backgroundArt, voices, contract, themeGlassOpacity } = generatePhone('ios');
+const { backgroundArt, voices, contract, themeOrder, themeGlassOpacity } = generatePhone('ios');
 const { daylight, recipes, recipeAliases, groundRoles, ...art } = backgroundArt;
 const widgetOnly = process.argv[3] === '--widget';
 const stagedRecipes = widgetOnly ? Object.fromEntries(Object.entries(recipes)
@@ -53,9 +53,8 @@ copyFileSync(join(root, 'tools/setup-steps.txt'), join(destination, 'android-set
 copyFileSync(join(root, 'tools/clean-catalog.tsv'), join(destination, 'android-clean-catalog.tsv'));
 const { themes, profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage } = generate();
 writeFileSync(join(destination, 'phone-ui-contract.json'), JSON.stringify(contract));
-const options = id => contract.controls.find(control => control.id === id).choices;
 writeFileSync(join(destination, 'phone-appearance.json'), JSON.stringify({
-  themes, backgroundArt: art, themeOrder: options('appearance.preset'), themeKeys, themeSurfaces, themeGlassOpacity,
+  themes, backgroundArt: art, themeOrder, themeKeys, themeSurfaces, themeGlassOpacity,
   themeBackgrounds: uiChoices(definitions.find(control => control.id === 'appearance.background')),
 }));
 writeFileSync(join(destination, 'tv-profiles.json'), JSON.stringify({ profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage }));

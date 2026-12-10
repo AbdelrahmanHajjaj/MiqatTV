@@ -212,19 +212,19 @@ class JavaChecks(unittest.TestCase):
         for language in re.findall(r'new String\[\] \{([^}]+)', labels):
             self.assertEqual(len(re.findall(r'"[^"]+"', language)), len(native))
         javac, java = shutil.which("javac"), shutil.which("java")
+        runtime = core_runtime()
         with tempfile.TemporaryDirectory() as output:
-            subprocess.run([javac, "-encoding", "UTF-8", "-d", output,
+            subprocess.run([javac, "-encoding", "UTF-8", "-cp", runtime, "-d", output,
                 str(ROOT / "platforms/android-tv/src/main/java/tv/miqat/home/ThemeSpec.java"),
                 str(ROOT / "platforms/android-tv/src/main/java/tv/miqat/home/ThemeCatalog.java"),
                 str(ROOT / "platforms/android-tv/src/main/java/tv/miqat/home/ThemeSurface.java"),
                 str(ROOT / "platforms/android-tv/src/main/java/tv/miqat/home/Tokens.java"),
                 str(ROOT / "tests/ThemeCheck.java")], check=True, capture_output=True)
-            subprocess.run([java, "-cp", output, "tv.miqat.home.ThemeCheck"], check=True, capture_output=True)
+            subprocess.run([java, "-cp", output + os.pathsep + runtime, "tv.miqat.home.ThemeCheck"], check=True, capture_output=True)
             for path in assets.glob("*.json"):
                 with self.subTest(theme=path.stem):
-                    preset = json.loads(path.read_text(encoding="utf-8"))
-                    values = [*preset["colors"].values(), preset["background"], preset.get("surface", "classic")]
-                    subprocess.run([java, "-cp", output, "tv.miqat.home.ThemeCheck", *values], check=True, capture_output=True)
+                    subprocess.run([java, "-cp", output + os.pathsep + runtime, "tv.miqat.home.ThemeCheck",
+                                    path.read_text(encoding="utf-8")], check=True, capture_output=True)
 
     def test_remote_capture_waits_for_a_complete_press(self):
         with tempfile.TemporaryDirectory() as output:

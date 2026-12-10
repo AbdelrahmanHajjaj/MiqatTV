@@ -92,7 +92,9 @@ jobs:
       - name: Check TV settings edit payloads
         if: matrix.sdk == 'iphonesimulator'
         run: |
-          swiftc companion/ios/Sources/TVThemeDraft.swift companion/ios/Sources/TVRedirects.swift \
+          ./gradlew -p companion/core -PmiqatApple=true linkDebugFrameworkMacosArm64
+          swiftc -F companion/core/build/bin/macosArm64/debugFramework -framework MiqatKit -lc++ \
+            companion/ios/Sources/TVThemeDraft.swift companion/ios/Sources/TVRedirects.swift \
             companion/ios/Sources/TVPreviewLayout.swift companion/ios/Sources/TVRemoteState.swift companion/ios/Sources/TVSettingEdit.swift \
             companion/ios/checks/tv-settings/main.swift -o "$RUNNER_TEMP/tv-settings-check"
           "$RUNNER_TEMP/tv-settings-check"

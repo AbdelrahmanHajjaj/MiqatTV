@@ -13,6 +13,7 @@ import tv.miqat.core.ReminderEvent;
 
 import java.util.*;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 /**
  * Explicit owned-emulator suite. Grant notification/exact-alarm access first; audio output is
@@ -586,6 +587,10 @@ final class PhoneRuntimeCheck {
     }
 
     static void await(Instrumentation test, BooleanSupplier condition, long timeout, String error) {
+        await(test, condition, timeout, () -> error);
+    }
+
+    static void await(Instrumentation test, BooleanSupplier condition, long timeout, Supplier<String> error) {
         long until = SystemClock.uptimeMillis() + timeout;
         boolean[] ready = {false};
         do {
@@ -593,6 +598,6 @@ final class PhoneRuntimeCheck {
             if (ready[0]) return;
             SystemClock.sleep(50);
         } while (SystemClock.uptimeMillis() < until);
-        CompanionCheck.check(false, error);
+        CompanionCheck.check(false, error.get());
     }
 }

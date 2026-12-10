@@ -67,6 +67,8 @@ class CiChecks(unittest.TestCase):
             (["site/src/lib/test.ts"], {"preview"}),
             (["docs/screenshots/phone-home-ar.png"], {"preview"}),
             (["platforms/android-tv/build.gradle"], {"android"}),
+            (["platforms/android-tv/src/main/res/drawable-nodpi/bg_corner_medallions.png"], {"android", "companion"}),
+            (["platforms/android-tv/src/main/res/drawable-nodpi/miqat_icon.png"], {"android"}),
             (["platforms/webos/app/index.html"], {"webos"}),
             (["installer/runtime/build.gradle"], {"android", "companion"}),
             (["companion/contract.json"], set(JOBS) - {"core"}),

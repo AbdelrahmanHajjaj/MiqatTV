@@ -145,6 +145,26 @@ class PhonePrayerRulesTest {
         assertEquals(times[0], call.time)
     }
 
+    @Test fun weekdayOverridePrefersTheExistingDefaultWhenOffered() {
+        val choices = listOf("adhan", "notification", "silent")
+        assertEquals("adhan", PhonePrayerRules.defaultWeekdaySound("adhan", choices))
+        assertEquals("notification", PhonePrayerRules.defaultWeekdaySound("notification", choices))
+        for (mode in listOf("off", "vibration", "silent"))
+            assertEquals("silent", PhonePrayerRules.defaultWeekdaySound(mode, choices))
+        val retired = listOf("inherit", "adhan", "off", "vibration")
+        for (offered in listOf(retired, retired.reversed(), retired + "silent"))
+            assertEquals("vibration", PhonePrayerRules.defaultWeekdaySound("vibration", offered))
+    }
+
+    @Test fun weekdayOverrideFallsBackToAnAvailableSound() {
+        assertEquals("silent", PhonePrayerRules.defaultWeekdaySound("notification", listOf("vibration", "silent")))
+        assertEquals("vibration", PhonePrayerRules.defaultWeekdaySound("notification", listOf("vibration", "off")))
+        assertEquals("vibration", PhonePrayerRules.defaultWeekdaySound("notification", listOf("off", "vibration")))
+        assertEquals("off", PhonePrayerRules.defaultWeekdaySound("adhan", listOf("off")))
+        assertEquals("off", PhonePrayerRules.defaultWeekdaySound("silent", listOf("adhan", "off")))
+        assertEquals("vibration", PhonePrayerRules.defaultWeekdaySound("silent", listOf("adhan", "vibration")))
+    }
+
     @Test fun spokenNoticeReplacesOnlyAudibleNonAdhanSound() {
         val rules = PhonePrayerRules
         assertEquals(2, rules.callMode(2, adhan = true, prayerAdhan = true, audibleAdhan = true))

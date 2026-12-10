@@ -24,6 +24,8 @@ def affected(paths):
             continue
         elif path.startswith("site/"):
             jobs.add("preview")
+        elif path.startswith("platforms/android-tv/src/main/res/drawable-nodpi/bg_") and path.endswith(".png"):
+            jobs.update(("android", "companion"))
         elif path.startswith("platforms/android-tv/"):
             jobs.add("android")
             if path.endswith(("/ui-gaps.json", "/ui-choice-gaps.json")):

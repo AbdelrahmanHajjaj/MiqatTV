@@ -1,6 +1,7 @@
 package tv.miqat.companion.core
 
 import tv.miqat.core.SettingChanges
+import tv.miqat.core.ThemeDocument
 
 /** Semantic values use catalog IDs; platform preference names never cross this boundary. */
 class SettingSpec(
@@ -115,6 +116,33 @@ class SettingsDraft(val base: SettingsSnapshot) {
     }
 
     fun cancel() { edits.clear() }
+}
+
+object TvSettingEdits {
+    const val PALETTE_ID = "appearance.custom-theme"
+    private const val THEME_ID = "appearance.theme"
+    private const val CUSTOM = "custom"
+
+    fun changesFor(id: String, value: String): Map<String, String> =
+        if (id == PALETTE_ID && value.isNotEmpty()) linkedMapOf(id to value, THEME_ID to CUSTOM)
+        else mapOf(id to value)
+
+    fun remaining(
+        changes: Map<String, String>,
+        readback: Map<String, String>,
+        maximumThemeBytes: Int,
+    ): Map<String, String> {
+        val unconfirmed = changes.filter { (id, requested) ->
+            val saved = readback[id]
+            if (id == PALETTE_ID && requested.isNotEmpty() && saved != null && saved.isNotEmpty())
+                !ThemeDocument.matchesTvReadback(requested, saved, maximumThemeBytes)
+            else saved != requested
+        }
+        val retryCustom = changes[THEME_ID] == CUSTOM && !changes[PALETTE_ID].isNullOrEmpty() &&
+            (PALETTE_ID in unconfirmed || THEME_ID in unconfirmed)
+        return if (retryCustom) changes.filterKeys { it in unconfirmed || it == PALETTE_ID || it == THEME_ID }
+        else unconfirmed
+    }
 }
 
 object CompanionContract {

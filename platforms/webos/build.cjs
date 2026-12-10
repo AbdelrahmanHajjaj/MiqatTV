@@ -24,7 +24,7 @@ if (read('platforms/webos/ui-validator.js') !== uiValidator) {
 }
 execFileSync(process.execPath, [path.join(root, 'tools/prepare-adhans.mjs'), '--check'], { stdio: 'inherit' });
 execFileSync(process.execPath, [path.join(root, 'shared/core/build-js.cjs')], { stdio: 'inherit' });
-const {AppearanceLighting} = require('../../shared/core').tv.miqat.core;
+const {AppearanceLighting, parseThemePreset} = require('../../shared/core').tv.miqat.core;
 const outputs = ['app', 'service'].map(part => path.join(out, part));
 for (const directory of [out, ...outputs]) {
   if (fs.existsSync(directory) && fs.realpathSync(directory) !== directory) throw new Error('Build output must stay inside the project');
@@ -120,16 +120,20 @@ data.palettes = {};
 data.surfaces = {};
 data.presetBackgrounds = {};
 data.presetLighting = {};
+const baseColors = appearance.colors.map(role => tokens.color[role].$value);
+const colorMap = (roles, colors) => Object.fromEntries(roles.map((role, index) => [role, colors[index]]));
+const presetOverrides = new Map();
 for (const theme of data.themes) {
-  const preset = theme === 'mihrab' ? {background: appearance.defaultBackground} : json('shared/design/assets/themes/' + theme + '.json');
-  const colors = preset.colors || {};
-  data.presetBackgrounds[theme] = preset.background === 'solid' ? 'plain' : preset.background;
+  const file = 'shared/design/assets/themes/' + theme + '.json';
+  const preset = theme === 'mihrab'
+    ? {background: appearance.defaultBackground, palette: baseColors, overrideRoles: [], overrideColors: []}
+    : parseThemePreset(read(file), appearance.colors, baseColors, data.backgroundLabelIds, appearance.surfaces);
+  if (!preset) throw new Error('Invalid theme preset: ' + file);
+  if (preset.background != null) data.presetBackgrounds[theme] = preset.background === 'solid' ? 'plain' : preset.background;
   data.presetLighting[theme] = preset.lighting ?? AppearanceLighting.DEFAULT;
-  data.palettes[theme] = {};
-  for (const key of appearance.colors) {
-    data.palettes[theme][key] = colors[key] || tokens.color[key].$value;
-  }
+  data.palettes[theme] = colorMap(appearance.colors, preset.palette);
   data.surfaces[theme] = themeStyle.surface(tokens, data.palettes[theme], preset.surface || 'classic');
+  presetOverrides.set(theme, colorMap(preset.overrideRoles, preset.overrideColors));
 }
 data.presetLighting.custom = data.presetLighting.mihrab;
 data.patterns = appearance.patterns.slice().sort();
@@ -158,10 +162,8 @@ for (const part of ['app', 'service']) {
   write(path.join(out, part, 'licenses/adhan.txt'), fs.readFileSync(path.join(adhanRoot, 'LICENSE'), 'utf8'));
 }
 for (const theme of data.themes) {
-  const preset = theme === 'mihrab' ? {background: appearance.defaultBackground} : json('shared/design/assets/themes/' + theme + '.json');
-  const colors = preset.colors || {};
   const c = data.palettes[theme];
-  const css = themeStyle.stylesheet(themeTemplate, tokens, colors, c, data.surfaces[theme]);
+  const css = themeStyle.stylesheet(themeTemplate, tokens, presetOverrides.get(theme), c, data.surfaces[theme]);
   const scenes = data.scenes.map(id => '[data-pattern=' + id + '] .home { background-image:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),url("backgrounds/' + id + '.jpg");background-size:1920px 1080px; }').join('\n');
   const patterns = data.patterns.map(name => {
     const filename = theme + '-' + name + '.svg';

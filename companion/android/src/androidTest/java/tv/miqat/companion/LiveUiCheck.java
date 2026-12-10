@@ -11,14 +11,22 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.function.Supplier;
 
 /** Owned phone emulator against an Android app or native LG fixture. No physical camera/remote/TV evidence. */
 @SuppressWarnings("deprecation")
 final class LiveUiCheck {
     static void check(boolean value,String message){if(!value)throw new AssertionError(message);}
-    static void until(Callable<Boolean> condition)throws Exception {
-        long deadline=SystemClock.elapsedRealtime()+25000;while(!condition.call()&&SystemClock.elapsedRealtime()<deadline)SystemClock.sleep(50);
-        check(condition.call(),"Phone integration timed out");
+    static void until(Callable<Boolean> condition) throws Exception {
+        until(condition, () -> "Phone integration timed out");
+    }
+
+    static void until(Callable<Boolean> condition, Supplier<String> timeoutMessage) throws Exception {
+        long deadline = SystemClock.elapsedRealtime() + 25000;
+        while (!condition.call()) {
+            if (SystemClock.elapsedRealtime() >= deadline) throw new AssertionError(timeoutMessage.get());
+            SystemClock.sleep(50);
+        }
     }
     static void untilUi(Instrumentation test,Callable<Boolean> condition)throws Exception {
         until(()->{boolean[] value={false};Throwable[] failure={null};test.runOnMainSync(()->{try{value[0]=condition.call();}catch(Throwable error){failure[0]=error;}});if(failure[0]!=null)throw new AssertionError(failure[0]);return value[0];});

@@ -299,6 +299,28 @@ final class CompanionDeviceCheck {
             base=client.call("GET","/v1/settings",null,credential).body.getJSONObject("values");prefs.edit().putInt("home_side",1).commit();
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("appearance.background","solid")),credential).body.getString("status").equals("conflict"),"Appearance group conflict");
             check(client.call("POST","/v1/settings",new JSONObject().put("expected",base).put("changes",Json.object("display.size","111")),credential).status==400&&Prefs.uiScale(app)==120,"Invalid numeric boundary cannot change storage");
+            check(prefs.edit().putString("background", "theme").remove("lighting").commit(), "Use the theme's background and lighting");
+            base = client.call("GET", "/v1/settings", null, credential).body.getJSONObject("values");
+            JSONObject custom = Json.object("appearance.theme", "custom")
+                .put("appearance.custom-theme", "{\"version\":1,\"background\":\"solid\",\"lighting\":35.0}");
+            JSONObject applied = client.call("POST", "/v1/settings", new JSONObject().put("expected", base).put("changes", custom), credential).body;
+            check("saved".equals(applied.getString("status")), "A paired phone can apply a custom theme with integral decimal lighting");
+            JSONObject reloaded = client.call("GET", "/v1/settings", null, credential).body.getJSONObject("values");
+            String savedTheme = prefs.getString("theme_json", "");
+            check("custom".equals(reloaded.getString("appearance.theme"))
+                && savedTheme.equals(reloaded.getString("appearance.custom-theme")), "The paired phone reads the saved custom theme");
+            check(Integer.valueOf(35).equals(ThemeSpec.checked(savedTheme).getLighting()), "Saved lighting is accepted by the native theme reader");
+            Appearance.Style style = Appearance.style(app, prefs.getString("theme", ""), prefs.getString("background", ""), prefs.getInt("lighting", -1));
+            check(style.lighting == 35 && "solid".equals(style.mode), "The native appearance loads the paired custom theme from storage");
+            String strictTheme = "{\n  \"lighting\" : 40, \"background\" : \"solid\", \"version\" : 1\n}";
+            custom.put("appearance.custom-theme", strictTheme);
+            applied = client.call("POST", "/v1/settings", new JSONObject().put("expected", reloaded).put("changes", custom), credential).body;
+            check("saved".equals(applied.getString("status")), "A paired phone can apply a theme with integer tokens");
+            reloaded = client.call("GET", "/v1/settings", null, credential).body.getJSONObject("values");
+            check("custom".equals(reloaded.getString("appearance.theme"))
+                && strictTheme.equals(reloaded.getString("appearance.custom-theme"))
+                && strictTheme.equals(prefs.getString("theme_json", "")),
+                "A fresh read preserves the submitted theme text for paired phones comparing the original value");
             test.getTargetContext().startActivity(new Intent(test.getContext(), UiContractAppFixture.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY));
             until(()->!host.foreground&&!host.listening());

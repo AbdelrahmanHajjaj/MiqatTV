@@ -19,6 +19,7 @@ import time
 PACKAGE = "tv.miqat.home"
 HOME = PACKAGE + "/.MainActivity"
 ROOT = Path(__file__).resolve().parents[1]
+THEME_MAX_BYTES = 16_384
 PACKAGE_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+")
 COMPONENT_RE = re.compile(r"[A-Za-z_][\w.]*/[\w.$]+")
 CORE_RE = re.compile(
@@ -436,6 +437,10 @@ class Adb:
         return self.run("shell", command)
 
 
+def reject_json_constant(value):
+    raise ValueError("Invalid JSON constant: " + value)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tv", default=os.environ.get("TV"), help="Connected ADB address/serial (or TV environment variable)")
@@ -483,11 +488,15 @@ def main(argv=None):
                 adb.shell("pm enable --user 0 " + package)
                 if package not in tv.enabled(): raise RuntimeError("TV refused to enable " + package)
         elif args.command == "theme":
-            if args.file.stat().st_size > 16384: raise ValueError("Theme is too large")
-            theme = json.loads(args.file.read_text(encoding="utf-8"))
+            with args.file.open("rb") as source:
+                data = source.read(THEME_MAX_BYTES + 1)
+            if len(data) > THEME_MAX_BYTES: raise ValueError("Theme is too large")
+            theme = data.decode("utf-8")
+            if "\0" in theme: raise ValueError("Theme contains a NUL character")
+            json.loads(theme, parse_constant=reject_json_constant)
             # Android 11's content --bind parser rejects JSON colons; --arg passes the document intact.
             result = adb.shell("content call --uri content://tv.miqat.home.setup --method set_theme --arg "
-                               + shlex.quote(json.dumps(theme, separators=(",", ":"))))
+                               + shlex.quote(theme))
             if "saved=true" not in result: raise ValueError("TV did not save the theme: " + result)
             tv.start(HOME)
         elif args.command == "screensaver":

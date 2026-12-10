@@ -18,6 +18,24 @@ object PhonePrayerRules {
     const val SILENT_CHANNEL = "phone-silent"
     private val decimalCoordinate = Regex("[+-]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 
+    private val prayerModes = listOf("off", "notification", "adhan", "vibration", "silent")
+    private val quietModes = mapOf("off" to 0, "vibration" to 3, "silent" to 4)
+
+    fun prayerMode(value: String): Int = prayerModes.indexOf(value)
+
+    fun quietMode(value: String): Int = quietModes[value] ?: quietModes.getValue("silent")
+
+    fun supportsQuietMode(value: String): Boolean = value in quietModes
+
+    fun defaultWeekdaySound(prayerMode: String, choices: List<String>): String =
+        when {
+            prayerMode in prayerModes && prayerMode in choices -> prayerMode
+            "silent" in choices -> "silent"
+            "vibration" in choices -> "vibration"
+            "off" in choices -> "off"
+            else -> throw IllegalArgumentException("Weekday sound needs a non-audible option")
+        }
+
     fun parseCoordinate(value: String): Double? {
         val text = DisplayText.digits(value.trim(), eastern = false).replace('٫', '.').replace('−', '-')
         if (!decimalCoordinate.matches(text)) return null

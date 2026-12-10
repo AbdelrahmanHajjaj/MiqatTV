@@ -4,7 +4,11 @@ import android.content.Context;
 
 import org.json.*;
 
+import tv.miqat.companion.core.AndroidPhoneChoiceDefault;
+import tv.miqat.companion.core.AndroidPhoneChoiceMigration;
+import tv.miqat.companion.core.AndroidPhoneChoiceMigrations;
 import tv.miqat.companion.core.SettingSpec;
+import tv.miqat.core.PhoneBackground;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -18,7 +22,12 @@ final class PhoneData {
     final int version;
     final LinkedHashMap<String, JSONObject> controls = new LinkedHashMap<>();
     final LinkedHashMap<String, String> defaults = new LinkedHashMap<>();
-    final List<String> themeKeys, themeSurfaces;
+    final List<AndroidPhoneChoiceMigration> choiceMigrations, paletteChoiceMigrations;
+    final List<AndroidPhoneChoiceDefault> choiceMigrationDefaults;
+    final Map<Integer, Map<String, String>> presetBackgroundMigrations;
+    private final Map<String, Integer> nativeFieldIntroductions;
+    final List<String> themeKeys, themeSurfaces, themeBackgrounds;
+    final String[] recipeThemes;
     final float themeGlassOpacity;
     private final Catalog catalog;
 
@@ -26,13 +35,12 @@ final class PhoneData {
         PhoneData value = cached;
         if (value != null) return value;
         synchronized (PhoneData.class) {
-            if (cached == null) cached = new PhoneData(context);
+            if (cached == null) cached = new PhoneData(new Catalog(context), readAsset(context));
             return cached;
         }
     }
 
-    private PhoneData(Context context) throws Exception {
-        catalog = new Catalog(context);
+    private static JSONObject readAsset(Context context) throws IOException, JSONException {
         try (InputStream in = context.getAssets().open("phone.json")) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] b = new byte[8192];
@@ -41,16 +49,30 @@ final class PhoneData {
                 if (out.size() + n > 1048576) throw new IOException("Phone metadata too large");
                 out.write(b, 0, n);
             }
-            source = new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+            return new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
         }
+    }
+
+    PhoneData(Catalog catalog, JSONObject source) throws Exception {
+        this.catalog = catalog;
+        this.source = source;
         cities = source.getJSONArray("cities");
         voices = source.getJSONArray("voices");
         stations = source.getJSONArray("stations");
         themeKeys = texts(catalog.data.getJSONArray("themeKeys"));
         themeSurfaces = texts(catalog.data.getJSONArray("themeSurfaces"));
+        themeBackgrounds = texts(source.getJSONArray("themeBackgrounds"));
+        JSONObject recipes = source.getJSONObject("backgroundArt").getJSONObject("recipes");
+        List<String> recipeIds = new ArrayList<>(recipes.length());
+        for (Iterator<String> ids = recipes.keys(); ids.hasNext();) recipeIds.add(ids.next());
+        recipeThemes = recipeIds.toArray(new String[0]);
         themeGlassOpacity = (float) source.getDouble("themeGlassOpacity");
         JSONObject contract = source.getJSONObject("contract");
         version = contract.getInt("version");
+        nativeFieldIntroductions = readNativeFieldIntroductions(source.getJSONObject("nativeFieldIntroductions"));
+        choiceMigrations = readChoiceMigrations(source.getJSONArray("choiceMigrations"));
+        paletteChoiceMigrations = readChoiceMigrations(source.getJSONArray("paletteChoiceMigrations"));
+        presetBackgroundMigrations = readPresetBackgroundMigrations(source.getJSONArray("presetBackgroundMigrations"));
         JSONArray general = contract.getJSONArray("controls");
         for (int i = 0; i < general.length(); i++) add(general.getJSONObject(i));
         JSONArray perPrayer = contract.getJSONArray("perPrayer");
@@ -64,17 +86,101 @@ final class PhoneData {
                         item.put("default", contract.getString("defaultFajrVoice")).put("semanticId", "reminders.fajr-voice");
                     add(item);
                 }
+        choiceMigrationDefaults = readChoiceMigrationDefaults(source.getJSONArray("choiceMigrationDefaults"));
         JSONObject city = city(contract.getString("defaultCity"));
-        defaults.put("prayer.location", city.getString("id"));
-        defaults.put("prayer.latitude", Double.toString(city.getDouble("lat")));
-        defaults.put("prayer.longitude", Double.toString(city.getDouble("lng")));
-        defaults.put("prayer.location-ready", "false");
+        Map<String, String> nativeDefaults = new LinkedHashMap<>();
+        nativeDefaults.put("prayer.location", city.getString("id"));
+        nativeDefaults.put("prayer.latitude", Double.toString(city.getDouble("lat")));
+        nativeDefaults.put("prayer.longitude", Double.toString(city.getDouble("lng")));
+        nativeDefaults.put("prayer.location-ready", "false");
         for (String slot : new String[] {"default", "fajr", "dhuhr", "asr", "maghrib", "isha"})
-            defaults.put("audio.custom." + slot, "");
-        defaults.put(PhoneTheme.STORAGE, "");
+            nativeDefaults.put("audio.custom." + slot, "");
+        nativeDefaults.put(PhoneTheme.STORAGE, "");
+        if (!nativeDefaults.keySet().equals(nativeFieldIntroductions.keySet()))
+            throw new IOException("Native Android settings do not match their storage registry");
+        defaults.putAll(nativeDefaults);
+        for (AndroidPhoneChoiceMigration rule : choiceMigrations) {
+            String id = rule.getId();
+            JSONObject control = controls.get(id);
+            if (control == null || !control.getString("kind").equals("choice")
+                    || control.optInt("since", 1) >= rule.getVersion())
+                throw new IOException("Invalid Android phone choice migration control: " + id);
+            String migrated = AndroidPhoneChoiceMigrations.INSTANCE.apply(rule.getVersion() - 1, version,
+                    Collections.singletonMap(id, rule.getFrom()), choiceMigrations).get(id);
+            if (!spec(control).accepts(migrated))
+                throw new IOException("Invalid Android phone choice migration destination: " + id);
+        }
+        for (AndroidPhoneChoiceMigration rule : paletteChoiceMigrations) {
+            String id = rule.getId();
+            if (!id.equals("appearance.background") || rule.getFrom().equals("theme"))
+                throw new IOException("Invalid Android palette background migration: " + id);
+            String migrated = AndroidPhoneChoiceMigrations.INSTANCE.apply(rule.getVersion() - 1, version,
+                    Collections.singletonMap(id, rule.getFrom()), paletteChoiceMigrations).get(id);
+            if (!themeBackgrounds.contains(PhoneBackground.INSTANCE.paletteScene(migrated)))
+                throw new IOException("Invalid Android palette background migration destination: " + migrated);
+        }
     }
 
-    private static List<String> texts(JSONArray items) throws JSONException {
+    private Map<String, Integer> readNativeFieldIntroductions(JSONObject fields) throws IOException, JSONException {
+        Map<String, Integer> introduced = new LinkedHashMap<>();
+        for (Iterator<String> keys = fields.keys(); keys.hasNext();) {
+            String id = keys.next();
+            int since = fields.getInt(id);
+            if (since < 1 || since > version) throw new IOException("Invalid native Android setting introduction: " + id);
+            introduced.put(id, since);
+        }
+        return Collections.unmodifiableMap(introduced);
+    }
+
+    private static List<AndroidPhoneChoiceMigration> readChoiceMigrations(JSONArray migrations) throws JSONException {
+        List<AndroidPhoneChoiceMigration> rules = new ArrayList<>();
+        for (int i = 0; i < migrations.length(); i++) {
+            JSONObject rule = migrations.getJSONObject(i);
+            rules.add(new AndroidPhoneChoiceMigration(rule.getInt("version"), rule.getString("id"),
+                    rule.getString("from"), rule.getString("to")));
+        }
+        return Collections.unmodifiableList(rules);
+    }
+
+    private List<AndroidPhoneChoiceDefault> readChoiceMigrationDefaults(JSONArray items) throws IOException, JSONException {
+        List<AndroidPhoneChoiceDefault> historical = new ArrayList<>();
+        Set<String> ids = new HashSet<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.getJSONObject(i);
+            String id = item.getString("id");
+            String value = item.getString("value");
+            int since = item.getInt("since");
+            JSONObject control = controls.get(id);
+            if (control == null || !ids.add(id) || since < 2 || since > version || since != control.optInt("since", 1))
+                throw new IOException("Invalid Android migration default introduction: " + id);
+            historical.add(new AndroidPhoneChoiceDefault(since, id, value));
+        }
+        return Collections.unmodifiableList(historical);
+    }
+
+    private Map<Integer, Map<String, String>> readPresetBackgroundMigrations(JSONArray frames)
+            throws IOException, JSONException {
+        Set<Integer> expected = new HashSet<>();
+        for (AndroidPhoneChoiceMigration rule : choiceMigrations)
+            if (rule.getId().equals("appearance.background")) expected.add(rule.getVersion());
+        Map<Integer, Map<String, String>> versions = new LinkedHashMap<>();
+        for (int i = 0; i < frames.length(); i++) {
+            JSONObject frame = frames.getJSONObject(i);
+            int schema = frame.getInt("version");
+            if (!expected.remove(schema)) throw new IOException("Unexpected Android preset migration schema: " + schema);
+            JSONObject saved = frame.getJSONObject("recipes");
+            Map<String, String> recipes = new LinkedHashMap<>();
+            for (Iterator<String> keys = saved.keys(); keys.hasNext();) {
+                String preset = keys.next();
+                recipes.put(preset, saved.getString(preset));
+            }
+            versions.put(schema, Collections.unmodifiableMap(recipes));
+        }
+        if (!expected.isEmpty()) throw new IOException("Missing Android preset migration schemas: " + expected);
+        return Collections.unmodifiableMap(versions);
+    }
+
+    static List<String> texts(JSONArray items) throws JSONException {
         List<String> values = new ArrayList<>();
         for (int i = 0; i < items.length(); i++) values.add(items.getString(i));
         return Collections.unmodifiableList(values);
@@ -99,6 +205,8 @@ final class PhoneData {
 
     private void add(JSONObject c) throws Exception {
         String id = c.getString("id");
+        if (nativeFieldIntroductions.containsKey(id))
+            throw new IOException("Phone control shadows native Android setting: " + id);
         if (controls.put(id, c) != null) throw new IOException("Duplicate phone control");
         if (c.getString("kind").equals("number") && c.optInt("step", 1) < 1)
             throw new IOException("Invalid numeric step");
@@ -221,8 +329,8 @@ final class PhoneData {
         Set<String> ids = new LinkedHashSet<>(defaults.keySet());
         for (JSONObject c : controls.values())
             if (c.optInt("since", 1) > version) ids.remove(c.optString("id"));
-        if (version < 2) ids.removeIf(id -> id.startsWith("audio.custom."));
-        if (version < 18) ids.remove(PhoneTheme.STORAGE);
+        for (Map.Entry<String, Integer> field : nativeFieldIntroductions.entrySet())
+            if (field.getValue() > version) ids.remove(field.getKey());
         return ids;
     }
 

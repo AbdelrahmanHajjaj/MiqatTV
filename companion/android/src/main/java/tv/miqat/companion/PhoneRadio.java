@@ -219,7 +219,7 @@ public final class PhoneRadio extends Service {
             }
         }
         if (active != this) {
-            if (active == null) getSystemService(NotificationManager.class).cancel(NOTIFICATION);
+            if (active == null) cancelNotification();
             stopSelf(startId);
         }
         return START_NOT_STICKY;
@@ -355,11 +355,6 @@ public final class PhoneRadio extends Service {
         releaseStream();
         releaseFocus();
         state = reason;
-        // Keep the existing foreground service while waiting to regain audio focus in the background.
-        if (foreground && !resume.getPending()) {
-            stopForeground(STOP_FOREGROUND_DETACH);
-            foreground = false;
-        }
         publish();
     }
 
@@ -391,8 +386,13 @@ public final class PhoneRadio extends Service {
     }
 
     private void postNotification() {
+        // Android can lose a media card update sent after the foreground notification is detached.
         getSystemService(NotificationManager.class).notify(NOTIFICATION, notification());
         lastNotice = SystemClock.uptimeMillis();
+        if (foreground && !state.engaged && !resume.getPending()) {
+            stopForeground(STOP_FOREGROUND_DETACH);
+            foreground = false;
+        }
     }
 
     private boolean updateArtwork() {
@@ -494,9 +494,13 @@ public final class PhoneRadio extends Service {
         resume.cancel();
         if (foreground) stopForeground(STOP_FOREGROUND_REMOVE);
         foreground = false;
-        getSystemService(NotificationManager.class).cancel(NOTIFICATION);
+        cancelNotification();
         if (active == this) active = null;
         MainActivity.refreshRadio();
+    }
+
+    private void cancelNotification() {
+        getSystemService(NotificationManager.class).cancel(NOTIFICATION);
     }
 
     @Override public void onDestroy() {
