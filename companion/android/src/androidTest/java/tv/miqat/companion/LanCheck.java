@@ -298,6 +298,7 @@ final class LanCheck {
         List<String> requests = Collections.synchronizedList(new ArrayList<>());
         AtomicReference<HeldPairReply> pairingRotation = new AtomicReference<>();
         AtomicReference<String> pairedBearer = new AtomicReference<>();
+        AtomicReference<Pairing.Grant> competingCompletion = new AtomicReference<>();
         AtomicReference<String> legacyAction = new AtomicReference<>();
         AtomicReference<String> legacyInput = new AtomicReference<>();
         Map<String, TlsServer.Response> legacyReplies = Collections.synchronizedMap(new java.util.HashMap<>());
@@ -336,6 +337,10 @@ final class LanCheck {
                                     }
                                     if (peerVersion != config.version && request.method.equals("POST"))
                                         return new TlsServer.Response(400, "{\"error\":\"invalid\"}");
+                                    if (request.path.equals("/v2/pair-complete")) {
+                                        Pairing.Grant competing = competingCompletion.getAndSet(null);
+                                        if (competing != null) pairing.finish(competing.id, competing.secret, SystemClock.elapsedRealtime());
+                                    }
                                     TlsServer.Response response = routes.handle(request);
                                     HeldPairReply held = pairingRotation.get();
                                     if (held != null) held.observe(request, response);
@@ -531,31 +536,32 @@ final class LanCheck {
             pairing.approve(recoverNonce, SystemClock.elapsedRealtime());
             Pairing.Grant recoverGrant = pairing.poll(recoverWindow, recoverNonce, SystemClock.elapsedRealtime());
             Phones.Phone uncommitted = new Phones.Phone(url, identity.pin, identity.encodedCertificate(),
-                    recoverGrant.id, recoverGrant.secret, "TV", "", true);
+                    recoverGrant.id, recoverGrant.secret, "TV", "", true, config.version);
             fixture.store.put(uncommitted);
             check(!pairing.authenticate(recoverGrant.id, recoverGrant.secret));
             requests.clear();
-            LanTv recovered = new LanTv(context, fixture.store, uncommitted, new Catalog(context));
+            Phones.Phone savedPending = fixture.store.read().get(0);
+            check(savedPending.pendingProtocol == config.version);
+            LanTv recovered = new LanTv(context, fixture.store, savedPending, catalog);
+            competingCompletion.set(recoverGrant);
             check(recovered.connect() && !recovered.phone.pending && fixture.store.read().size() == 1);
-            check(requests.equals(Arrays.asList("POST /v2/pair-complete", "GET /v1/info")));
+            check(requests.equals(Arrays.asList("GET /v1/info", "POST /v2/pair-complete", "GET /v1/info")));
             check(pairing.clients().size() == 1 && pairing.authenticate(recoverGrant.id, recoverGrant.secret));
             pairing.revoke(recoverGrant.id);
             fixture.store.remove(recovered.phone);
+            fixtureVersion.set(CompanionProtocol.LEGACY_VERSION);
+            try {
+                checkLegacyPending(context, fixture, pairing, identity, url, catalog, requests);
+            } finally {
+                fixtureVersion.set(config.version);
+            }
             String rotationQr = PairingQr.encode(url, identity.pin, pairing.open(SystemClock.elapsedRealtime()), config.version);
             checkPairingRotation(test, fixture, pairing, rotationQr, requests, pairingRotation);
             String window = pairing.open(SystemClock.elapsedRealtime());
-            String qr =
-                    new JSONObject()
-                            .put("type", "miqat-tv-pair")
-                            .put("version", 1)
-                            .put("url", url)
-                            .put("pin", identity.pin)
-                            .put("certificate", identity.encodedCertificate())
-                            .put("token", window)
-                            .toString();
+            JSONObject oldCompact = legacyPairingCode(url, identity.pin, window);
+            String qr = new JSONObject(oldCompact.toString()).put("version", 1)
+                    .put("certificate", identity.encodedCertificate()).toString();
             checkQrFrames(qr);
-            JSONObject oldCompact = new JSONObject(qr).put("version", 2);
-            oldCompact.remove("certificate");
             check(ScanActivity.recognizesQr(oldCompact.toString()));
             int requestsBeforeScan = requests.size();
             PairRequest oldAdvertisement = new PairRequest(oldCompact.toString(), context, fixture.store);
@@ -604,7 +610,7 @@ final class LanCheck {
             check(
                     requests.equals(
                             java.util.Arrays.asList(
-                                    "POST /v2/pair-status", "POST /v2/pair-complete", "GET /v1/info")));
+                                    "POST /v2/pair-status", "GET /v1/info", "POST /v2/pair-complete", "GET /v1/info")));
             check(fixture.store.read().size() == 1);
             Phones.Phone pending = fixture.store.read().get(0);
             check(pairing.authenticate(pending.id, pending.secret));
@@ -841,6 +847,69 @@ final class LanCheck {
             }
             check(!pairing.authenticate(pending.id, pending.secret) && !adapter.connect());
         }
+    }
+
+    private static JSONObject legacyPairingCode(String url, String pin, String token) throws org.json.JSONException {
+        return new JSONObject().put("type", "miqat-tv-pair").put("version", 2).put("url", url).put("pin", pin).put("token", token);
+    }
+
+    private static void checkLegacyPending(Context context, PhoneFixture fixture, Pairing pairing, TlsIdentity identity,
+            String url, Catalog catalog, List<String> requests) throws Exception {
+        String window = pairing.open(SystemClock.elapsedRealtime()), nonce = pairing.token();
+        pairing.request(window, "Interrupted pairing fixture", nonce, SystemClock.elapsedRealtime());
+        pairing.approve(nonce, SystemClock.elapsedRealtime());
+        Pairing.Grant grant = pairing.poll(window, nonce, SystemClock.elapsedRealtime());
+        Phones.Phone pending = new Phones.Phone(url, identity.pin, identity.encodedCertificate(),
+                grant.id, grant.secret, "TV", "", true);
+        fixture.store.put(pending);
+        Phones.Phone saved = fixture.store.read().get(0);
+        check(saved.pending && saved.pendingProtocol == CompanionProtocol.NO_VERSION && !saved.json().has("pendingProtocol"));
+        String qr = legacyPairingCode(url, identity.pin, window).toString();
+        PairRequest rescan = new PairRequest(qr, context, fixture.store);
+        LanTv tv = new LanTv(context, fixture.store, saved, catalog);
+        byte[] before = Files.readAllBytes(fixture.file.toPath());
+        requests.clear();
+        check(!tv.connect() && rescan.reconnect() == null);
+        expectMismatch(CompanionProtocol.LEGACY_VERSION, () -> rescan.request("Interrupted pairing fixture"));
+        check(requests.equals(Arrays.asList("GET /v1/info", "GET /v1/info"))
+                && Arrays.equals(before, Files.readAllBytes(fixture.file.toPath()))
+                && !pairing.authenticate(grant.id, grant.secret));
+        pairing.finish(grant.id, grant.secret, SystemClock.elapsedRealtime());
+        requests.clear();
+        check(tv.connect() && tv.protocolMismatch() && !tv.phone.pending && tv.phone.profile.equals("android")
+                && tv.phone.credential().equals(saved.credential()) && "Fixture TV".equals(tv.phone.name));
+        check(requests.equals(Collections.singletonList("GET /v1/info")));
+        String oldUrl = url.replace("127.0.0.1", "127.0.0.2");
+        check(!oldUrl.equals(url));
+        fixture.store.remove(tv.phone);
+        Phones.Phone stale = new Phones.Phone(oldUrl, saved.pin, saved.certificate, saved.id, saved.secret, "Living room", "lg", true);
+        fixture.store.put(stale);
+        before = Files.readAllBytes(fixture.file.toPath());
+        requests.clear();
+        rejects(rescan::reconnect);
+        check(requests.equals(Collections.singletonList("GET /v1/info"))
+                && Arrays.equals(before, Files.readAllBytes(fixture.file.toPath())));
+        Phones.Phone pendingMove = new Phones.Phone(oldUrl, saved.pin, saved.certificate, saved.id, saved.secret, "Living room", "", true);
+        fixture.store.put(pendingMove);
+        requests.clear();
+        Phones.Phone moved = rescan.reconnect();
+        check(moved != null && !moved.pending && moved.url.equals(url) && moved.credential().equals(saved.credential())
+                && moved.name.equals("Living room") && moved.profile.equals("android")
+                && fixture.store.read().get(0).url.equals(url) && requests.equals(Collections.singletonList("GET /v1/info")));
+        fixture.store.update(moved, current -> new Phones.Phone(url, current.pin, current.certificate, current.id,
+                current.secret, "Renamed TV", current.profile, false));
+        PairRequest.Confirmed sameRepair = PairRequest.recover(pendingMove, rescan.client, fixture.store, url, CompanionProtocol.LEGACY_VERSION);
+        check(sameRepair != null && sameRepair.phone().name.equals("Renamed TV"));
+        String newUrl = url.replace("127.0.0.1", "127.0.0.3");
+        Phones.Phone newest = fixture.store.update(moved, current -> new Phones.Phone(newUrl, current.pin, current.certificate,
+                current.id, current.secret, current.name, current.profile, false));
+        byte[] newerVault = Files.readAllBytes(fixture.file.toPath());
+        requests.clear();
+        rejects(() -> PairRequest.recover(pendingMove, rescan.client, fixture.store, url, CompanionProtocol.LEGACY_VERSION));
+        check(newest.url.equals(fixture.store.read().get(0).url) && Arrays.equals(newerVault, Files.readAllBytes(fixture.file.toPath()))
+                && requests.equals(Collections.singletonList("GET /v1/info")));
+        pairing.revoke(grant.id);
+        fixture.store.remove(newest);
     }
 
     private static void checkThemeRecovery(android.app.Instrumentation test, MainActivity activity,

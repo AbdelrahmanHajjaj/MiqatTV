@@ -5,14 +5,7 @@ import MiqatKit
 import OSLog
 import Security
 
-enum TVConnectionError: Error, Equatable {
-    case invalid, unconfirmed, credentialStorage, remoteUnavailable, denied, unconfirmedProtocol
-    case protocolMismatch(peer: Int32)
-
-    var mismatchedPeer: Int32? {
-        if case let .protocolMismatch(peer) = self { return peer }
-        return nil
-    }
+extension TVConnectionError {
 
     static func updateMessage(peer: Int32) -> String {
         CompanionProtocol.shared.updateMessage(local: Int32(TVProtocol.current.version), peer: peer, localIsPhone: true)
@@ -189,10 +182,41 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
         case actions(version: Int32)
     }
 
+    @MainActor private func identity(for tv: PairedTV) async throws -> TVIdentity {
+        guard tv.endpoint == endpoint else { throw TVConnectionError.invalid }
+        return try await exchange("info", as: TVIdentity.self, credential: tv.credential, remoteExchange: .identity)
+    }
+
+    @MainActor func reconnect(_ tv: PairedTV, scannedVersion: Int? = nil) async throws -> PairedTV {
+        try await tv.reconnect(scannedVersion: scannedVersion, localVersion: TVProtocol.current.version) {
+            do {
+                return try await self.identity(for: tv)
+            } catch TVConnectionError.denied {
+                Self.reportFailure(TVConnectionError.denied, action: "Saved TV identity")
+                return nil
+            }
+        } complete: {
+            do {
+                let reply = try await self.request("pair-complete", as: [String: String].self, body: [:], credential: tv.credential)
+                guard reply["state"] == "paired" else { throw TVConnectionError.unconfirmed }
+            } catch TVConnectionError.denied {
+                Self.reportFailure(TVConnectionError.denied, action: "TV pairing acknowledgement")
+                return true
+            } catch let error as URLError {
+                try Task.checkCancellation()
+                Self.reportFailure(error, action: "TV pairing acknowledgement")
+            } catch let error as DecodingError {
+                Self.reportFailure(error, action: "TV pairing acknowledgement")
+            } catch TVConnectionError.unconfirmed {
+                Self.reportFailure(TVConnectionError.unconfirmed, action: "TV pairing acknowledgement")
+            }
+            return false
+        }
+    }
+
     @MainActor func verifiedVersion(for tv: PairedTV, scannedVersion: Int? = nil) async throws -> Int32 {
-        guard !tv.pending, tv.endpoint == endpoint else { throw TVConnectionError.invalid }
-        let identity = try await exchange("info", as: TVIdentity.self, credential: tv.credential,
-                                          remoteExchange: .identity)
+        guard !tv.pending else { throw TVConnectionError.invalid }
+        let identity = try await self.identity(for: tv)
         guard let version = identity.verifiedVersion(savedProfile: tv.profile, scannedVersion: scannedVersion)
         else { throw TVConnectionError.unconfirmedProtocol }
         return version
@@ -215,13 +239,18 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
         return TVRemoteInventory(version: version, state: supported)
     }
 
-    @MainActor func command(_ id: String, value: String, on tv: PairedTV) async throws -> TVRemoteState.Result {
+    @MainActor func command(_ id: String, value: String, on tv: PairedTV) async throws
+        -> (inventory: TVRemoteInventory, status: TVRemoteState.Result.Status) {
         let inventory = try await remote(for: tv)
-        guard inventory.state.offers(id, value: value, allowed: TVProtocol.current.commands)
-        else { return TVRemoteState.Result(status: .unavailable) }
-        return try await exchange("command", as: TVRemoteState.Result.self,
-                                  body: ["id": id, "value": value], credential: tv.credential,
-                                  remoteExchange: .actions(version: inventory.version))
+        return try await inventory.perform(id, value: value, allowed: TVProtocol.current.commands) {
+            do {
+                return try await self.exchange("command", as: TVRemoteState.Result.self, body: ["id": id, "value": value],
+                                               credential: tv.credential, remoteExchange: .actions(version: inventory.version))
+            } catch TVConnectionError.uncertainCommand {
+                Self.reportFailure(TVConnectionError.uncertainCommand, action: "TV command reply")
+                return TVRemoteState.Result(status: .uncertain)
+            }
+        }
     }
 
     @MainActor func request<Result: Decodable>(_ path: String, as: Result.Type, body: [String: Any]? = nil,
@@ -306,9 +335,11 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
         if path == "remote", http.statusCode == 404 { throw TVConnectionError.remoteUnavailable }
         let responseLimit = TVProtocol.current.maxResponseBytes
         let expectedLength = http.expectedContentLength
+        let commandReply = path == "command" && http.statusCode == 200
         let requiresCompleteLength = protocolRefusal || legacyRead || otherIdentity || legacyAction || recording != nil
         guard protocolRefusal || http.statusCode == 200, http.mimeType == "application/json",
               expectedLength <= Int64(responseLimit), !requiresCompleteLength || expectedLength > 0 else {
+            if commandReply { throw TVConnectionError.uncertainCommand }
             throw requiresCompleteLength ? TVConnectionError.unconfirmedProtocol : TVConnectionError.unconfirmed
         }
         do {
@@ -318,8 +349,8 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
                 result.append(byte)
             }
             try Task.checkCancellation()
-            guard !requiresCompleteLength || Int64(result.count) == expectedLength else {
-                throw TVConnectionError.unconfirmedProtocol
+            if requiresCompleteLength {
+                try TVConnectionError.requireCompleteReply(result.count, expected: expectedLength, command: commandReply)
             }
             let decoder = JSONDecoder()
             if protocolRefusal {
@@ -345,7 +376,7 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
         } catch let error where requiresCompleteLength && !TVConnectionError.invalidatesAccess(error) {
             try Task.checkCancellation()
             Self.reportFailure(error, action: "TV protocol reply")
-            throw TVConnectionError.unconfirmedProtocol
+            throw commandReply ? TVConnectionError.uncertainCommand : TVConnectionError.unconfirmedProtocol
         }
     }
 

@@ -11,6 +11,27 @@ enum TVPackagePlatform: String, CaseIterable {
     }
 }
 
+enum TVSetupAddress {
+    case editable(String)
+    case paired(String)
+
+    var value: String {
+        get {
+            switch self {
+            case let .editable(host), let .paired(host): host
+            }
+        }
+        set {
+            if case .editable = self { self = .editable(newValue) }
+        }
+    }
+
+    func restoring(_ remembered: @autoclosure () -> String?) -> Self {
+        guard case .editable("") = self, let host = remembered() else { return self }
+        return .editable(host)
+    }
+}
+
 enum TVPackageChannel: String, CaseIterable {
     case production, staging
 }

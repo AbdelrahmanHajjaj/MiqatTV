@@ -23,6 +23,19 @@ class CompanionProtocolTest {
     }
 
     @Test
+    fun pendingGrantCompletionRequiresEvidenceOfTheCurrentProtocol() {
+        val rules = CompanionProtocol
+        assertTrue(rules.canCompletePendingGrant(2, true, rules.NO_VERSION, 2))
+        assertTrue(rules.canCompletePendingGrant(2, true, 2, rules.NO_VERSION))
+        assertFalse(rules.canCompletePendingGrant(2, false, 2, 2))
+        assertFalse(rules.canCompletePendingGrant(2, true, rules.NO_VERSION, rules.NO_VERSION))
+        assertFalse(rules.canCompletePendingGrant(2, true, rules.NO_VERSION, 1))
+        assertFalse(rules.canCompletePendingGrant(2, true, 1, 2))
+        assertFalse(rules.canCompletePendingGrant(2, true, 3, 2))
+        assertFalse(rules.canCompletePendingGrant(1, true, 1, 1))
+    }
+
+    @Test
     fun remoteCompatibilityUsesTheAuthenticatedProtocol() {
         assertEquals(2, CompanionProtocol.remoteVersion(2, 2))
         assertEquals(1, CompanionProtocol.remoteVersion(2, 1))

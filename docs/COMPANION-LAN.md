@@ -38,6 +38,12 @@ window, 16 phones, body and timeout bounds) are in
 4. The approved phone fetches its credential, then acknowledges completion, which
    ends the exchange.
 
+If the TV saved the grant but its final reply was lost, the phone can confirm
+the saved credential with an authenticated identity read. This also recovers an
+interrupted pairing with a protocol 1 TV after the phone updates. On refusal,
+the phone keeps the pending record. Sending a grant completion requires a known
+current-protocol pairing.
+
 ## Protocol version
 
 The companion protocol is independent of the app release. A phone update keeps

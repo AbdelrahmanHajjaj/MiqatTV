@@ -3,6 +3,17 @@ import UniformTypeIdentifiers
 
 @MainActor
 struct TVPackageView: View {
+    enum PairedAction {
+        case update(PairedTV)
+        case manageApps(PairedTV)
+
+        var tv: PairedTV {
+            switch self {
+            case let .update(tv), let .manageApps(tv): tv
+            }
+        }
+    }
+
     private struct Platform: Decodable {
         let id: String
         let en: String
@@ -12,7 +23,11 @@ struct TVPackageView: View {
     private static let platforms: [Platform] = PhoneData.load("tv-platforms")
     let preferences: PhonePreferences
     private let setup: TVPackagePlatform?
-    private let managedTV: PairedTV?
+    private let pairedAction: PairedAction?
+    private var managedTV: PairedTV? {
+        if case let .manageApps(tv)? = pairedAction { return tv }
+        return nil
+    }
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var lg: LGSetup
     @StateObject private var android: AndroidTVSetup
@@ -39,14 +54,16 @@ struct TVPackageView: View {
     @State private var cleanupPackage: String?
 
     init(preferences: PhonePreferences, setup: TVPackagePlatform? = nil, host: String = "", port: Int = 5555,
-         wireless: Bool = false, pairingPort: Int? = nil, managedTV: PairedTV? = nil) {
+         wireless: Bool = false, pairingPort: Int? = nil, pairedAction: PairedAction? = nil) {
         self.preferences = preferences
-        self.setup = managedTV == nil ? setup : .android
-        self.managedTV = managedTV
-        _lg = StateObject(wrappedValue: LGSetup(address: host))
-        _android = StateObject(wrappedValue: AndroidTVSetup(address: managedTV?.endpoint.url.host ?? host,
-                                                           port: port, wireless: wireless, pairingPort: pairingPort))
-        _platform = State(initialValue: managedTV == nil ? setup ?? .android : .android)
+        self.pairedAction = pairedAction
+        let platform = pairedAction.map { TVPackagePlatform(rawValue: $0.tv.profile) } ?? setup
+        self.setup = platform
+        let address = pairedAction.map { TVSetupAddress.paired($0.tv.endpoint.url.host ?? "") } ?? .editable(host)
+        _lg = StateObject(wrappedValue: LGSetup(address: address))
+        _android = StateObject(wrappedValue: AndroidTVSetup(address: address, port: port,
+                                                           wireless: wireless, pairingPort: pairingPort))
+        _platform = State(initialValue: platform ?? .android)
     }
 
     private var connected: Bool { setup == .lg ? lg.connected : android.connected }
@@ -211,7 +228,7 @@ struct TVPackageView: View {
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .environment(\.layoutDirection, .leftToRight)
-                    .disabled(managedTV != nil || android.busy || android.wirelessApproval != nil)
+                    .disabled(pairedAction != nil || android.busy || android.wirelessApproval != nil)
                     .onChange(of: android.address) { _, _ in android.pairingCode = "" }
                 TextField(preferences.text(android.wireless ? "tv_adb_wireless_port" : "tv_adb_port"),
                           text: android.wireless ? $android.wirelessPort : $android.port)
@@ -458,7 +475,7 @@ struct TVPackageView: View {
                     .textInputAutocapitalization(.never)
                     .environment(\.layoutDirection, .leftToRight)
                     .onChange(of: lg.address) { _, _ in lg.refreshIdentity() }
-                    .disabled(lg.busy)
+                    .disabled(pairedAction != nil || lg.busy)
                 SecureField(preferences.text(lg.savedPassphrase ? "lg_saved_passphrase" : "lg_passphrase"), text: $lg.passphrase)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)

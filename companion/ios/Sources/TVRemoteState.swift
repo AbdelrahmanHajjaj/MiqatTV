@@ -1,6 +1,22 @@
 import Foundation
 import MiqatKit
 
+enum TVConnectionError: Error, Equatable {
+    case invalid, unconfirmed, credentialStorage, remoteUnavailable, uncertainCommand, denied, unconfirmedProtocol
+    case protocolMismatch(peer: Int32)
+
+    var mismatchedPeer: Int32? {
+        if case let .protocolMismatch(peer) = self { return peer }
+        return nil
+    }
+
+    static func requireCompleteReply(_ count: Int, expected: Int64, command: Bool) throws {
+        guard expected > 0, Int64(count) == expected else {
+            throw command ? Self.uncertainCommand : Self.unconfirmedProtocol
+        }
+    }
+}
+
 struct TVEndpoint: Codable, Equatable {
     let url: URL
     let pin: String
@@ -13,20 +29,56 @@ struct PairedTV: Codable, Equatable, Identifiable {
     var name: String
     var profile: String
     var pending: Bool
+    var grantVersion: Int? = nil
     var id: String { endpoint.pin }
     var credential: String { clientID + "." + secret }
 
-    func repairingAddress(_ endpoint: TVEndpoint, currentProtocol: Bool) -> Self? {
-        guard id == endpoint.pin, !pending || currentProtocol else { return nil }
+    func repairingAddress(_ endpoint: TVEndpoint) -> Self? {
+        guard id == endpoint.pin else { return nil }
         var record = self
         record.endpoint = endpoint
+        return record
+    }
+
+    @MainActor func reconnect(scannedVersion: Int?, localVersion: Int,
+                              readIdentity: () async throws -> TVIdentity?,
+                              complete: () async throws -> Bool) async throws -> Self {
+        var expected = scannedVersion
+        let identity: TVIdentity
+        if let active = try await readIdentity() {
+            identity = active
+        } else {
+            let rules = CompanionProtocol.shared
+            let absent = Int(rules.NO_VERSION)
+            guard let local = Int32(exactly: localVersion), let scanned = Int32(exactly: scannedVersion ?? absent),
+                  let issued = Int32(exactly: grantVersion ?? absent),
+                  rules.canCompletePendingGrant(local: local, pending: pending, scannedVersion: scanned, issuedVersion: issued)
+            else { throw TVConnectionError.denied }
+            let denied = try await complete()
+            guard let active = try await readIdentity() else {
+                throw denied ? TVConnectionError.denied : TVConnectionError.unconfirmed
+            }
+            expected = localVersion
+            identity = active
+        }
+        let expectedProfile = pending && profile.isEmpty ? identity.profile : profile
+        guard identity.verifiedVersion(savedProfile: expectedProfile, scannedVersion: expected) != nil
+        else { throw TVConnectionError.unconfirmedProtocol }
+        var record = self
+        if pending {
+            record.name = identity.name
+            record.profile = identity.profile
+            record.pending = false
+            record.grantVersion = nil
+        }
         return record
     }
 
     func confirmed(replacing saved: Self, latest: Self?) -> Self? {
         guard id == saved.id, let latest, latest.endpoint == saved.endpoint,
               latest.clientID == saved.clientID, latest.secret == saved.secret,
-              latest.profile == saved.profile, latest.pending == saved.pending else { return nil }
+              latest.profile == saved.profile, latest.pending == saved.pending,
+              latest.grantVersion == saved.grantVersion else { return nil }
         var confirmed = self
         if !latest.pending { confirmed.name = latest.name }
         return confirmed
@@ -53,6 +105,13 @@ struct TVIdentity: Decodable {
 struct TVRemoteInventory {
     let version: Int32
     let state: TVRemoteState
+
+    @MainActor func perform(_ command: String, value: String, allowed: [String],
+                            send: () async throws -> TVRemoteState.Result) async rethrows
+        -> (inventory: Self, status: TVRemoteState.Result.Status) {
+        guard state.offers(command, value: value, allowed: allowed) else { return (self, .unavailable) }
+        return (self, try await send().status)
+    }
 
     func permits(_ command: String, value: String = "", fresh: Bool, allowed: [String]) -> Bool {
         (fresh || command == "radio.stop" || command == "tests.cancel")

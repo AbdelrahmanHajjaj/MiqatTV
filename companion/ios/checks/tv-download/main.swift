@@ -4,6 +4,14 @@ import Foundation
 @main
 struct DownloadCheck {
     static func main() async throws {
+        var paired = TVSetupAddress.paired("192.168.1.20").restoring("192.168.1.21")
+        paired.value = "192.168.1.22"
+        precondition(paired.value == "192.168.1.20")
+        var manual = TVSetupAddress.editable("").restoring("192.168.1.21")
+        precondition(manual.value == "192.168.1.21")
+        manual.value = "192.168.1.22"
+        precondition(manual.restoring("192.168.1.21").value == "192.168.1.22")
+
         let bytes = Data(repeating: 65, count: 1024)
         let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
         let stable = "v1.2.0"

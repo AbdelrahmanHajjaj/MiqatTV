@@ -10,7 +10,11 @@ final class AndroidTVSetup: ObservableObject {
         fileprivate let client: AndroidADB
     }
 
-    @Published var address: String
+    @Published private var destination: TVSetupAddress
+    var address: String {
+        get { destination.value }
+        set { destination.value = newValue }
+    }
     @Published var port: String
     @Published var wireless: Bool
     @Published var wirelessPort: String
@@ -53,8 +57,8 @@ final class AndroidTVSetup: ObservableObject {
     var paired: Bool { pairedHost == host }
     private var host: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    init(address: String = "", port: Int = 5555, wireless: Bool = false, pairingPort: Int? = nil) {
-        self.address = address
+    init(address: TVSetupAddress, port: Int = 5555, wireless: Bool = false, pairingPort: Int? = nil) {
+        destination = address
         self.port = wireless ? "5555" : String(port)
         self.wireless = wireless
         wirelessPort = wireless && port > 0 ? String(port) : ""

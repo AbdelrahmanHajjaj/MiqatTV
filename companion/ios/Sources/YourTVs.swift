@@ -14,7 +14,7 @@ struct YourTVs: View {
 #endif
 
     var body: some View {
-        let records = store.records.filter { !$0.pending }
+        let records = store.records
         ScrollView {
             VStack(spacing: 16) {
 #if DEBUG
@@ -98,7 +98,11 @@ struct YourTVs: View {
             ForEach(records) { tv in
                 ZStack(alignment: .topTrailing) {
                     NavigationLink {
-                        TVDetails(preferences: preferences, tv: tv, profile: tv.profile)
+                        if tv.pending {
+                            TVPendingGrant(preferences: preferences, saved: tv)
+                        } else {
+                            TVDetails(preferences: preferences, tv: tv, profile: tv.profile)
+                        }
                     } label: {
                         thumbnail(tv.name)
                     }
@@ -303,15 +307,16 @@ struct TVDetails: View {
             .pickerStyle(.segmented)
             if let status { Text(preferences.text(status)).foregroundStyle(.secondary) }
             if action != nil { ProgressView() }
-            if let tv, !tv.pending, tv.endpoint.valid, let platform = TVPackagePlatform(rawValue: tv.profile),
-               let host = tv.endpoint.url.host {
+            if let tv, !tv.pending, tv.endpoint.valid, TVPackagePlatform(rawValue: tv.profile) != nil {
                 NavigationLink(preferences.text("aboutCheckUpdates")) {
-                    TVPackageView(preferences: preferences, setup: platform, host: host)
+                    TVPackageView(preferences: preferences, pairedAction: .update(tv))
+                        .id(tv.endpoint.url)
                 }
             }
             if page == "settings", profile == "android", let tv {
                 NavigationLink(preferences.text("tv_adb_cleanup_manage")) {
-                    TVPackageView(preferences: preferences, managedTV: tv)
+                    TVPackageView(preferences: preferences, pairedAction: .manageApps(tv))
+                        .id(tv.endpoint.url)
                 }
                 .disabled(action != nil || pendingEdit != nil)
             }
@@ -898,6 +903,7 @@ struct TVDetails: View {
         connect(failure: "remote_uncertain") { link, _ in
             let result = try await link.command(id, value: value, on: tv)
             try Task.checkCancellation()
+            self.remote = result.inventory
             switch result.status {
             case .uncertain:
                 self.status = "remote_uncertain"

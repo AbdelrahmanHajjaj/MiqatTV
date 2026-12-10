@@ -170,9 +170,9 @@ let oldAddress = TVEndpoint(url: URL(string: "https://192.168.1.20:45761")!, pin
 let newAddress = TVEndpoint(url: URL(string: "https://192.168.1.21:45761")!, pin: oldAddress.pin)
 let savedTV = PairedTV(endpoint: oldAddress, clientID: "phone", secret: "credential", name: "Living room",
                        profile: "android", pending: false)
-let repairedTV = savedTV.repairingAddress(newAddress, currentProtocol: false)!
+let repairedTV = savedTV.repairingAddress(newAddress)!
 precondition(repairedTV.endpoint == newAddress && repairedTV.credential == savedTV.credential)
-precondition(savedTV.repairingAddress(TVEndpoint(url: newAddress.url, pin: "different pin"), currentProtocol: false) == nil)
+precondition(savedTV.repairingAddress(TVEndpoint(url: newAddress.url, pin: "different pin")) == nil)
 precondition(repairedTV.confirmed(replacing: savedTV, latest: nil) == nil)
 var renamedTV = savedTV
 renamedTV.name = "Family room"
@@ -183,8 +183,54 @@ let replacementTV = PairedTV(endpoint: oldAddress, clientID: "new phone", secret
 precondition(repairedTV.confirmed(replacing: savedTV, latest: replacementTV) == nil)
 var pendingTV = savedTV
 pendingTV.pending = true
-precondition(pendingTV.repairingAddress(newAddress, currentProtocol: false) == nil)
-precondition(pendingTV.repairingAddress(newAddress, currentProtocol: true)?.pending == true)
+precondition(pendingTV.repairingAddress(newAddress)?.pending == true)
+let historicalData = try JSONEncoder().encode(pendingTV)
+precondition(!String(decoding: historicalData, as: UTF8.self).contains("grantVersion"))
+let historicalGrant = try JSONDecoder().decode(PairedTV.self, from: historicalData)
+precondition(historicalGrant.grantVersion == nil)
+
+@MainActor
+func checkReconnect(_ record: PairedTV, scanned: Int?, replies: [TVIdentity?], completionDenied: Bool = false,
+                    expectedCompletion: Int, expectedFailure: TVConnectionError? = nil) async throws {
+    var reads = 0
+    var completions = 0
+    do {
+        let result = try await record.reconnect(scannedVersion: scanned, localVersion: 2) {
+            precondition(reads < replies.count)
+            defer { reads += 1 }
+            return replies[reads]
+        } complete: {
+            completions += 1
+            return completionDenied
+        }
+        precondition(expectedFailure == nil && !result.pending && result.grantVersion == nil)
+        precondition(result.profile == replies.compactMap { $0 }.last?.profile && result.credential == record.credential)
+    } catch let failure as TVConnectionError {
+        precondition(failure == expectedFailure)
+    }
+    precondition(reads == replies.count && completions == expectedCompletion)
+}
+
+let v1Identity = TVIdentity(protocolVersion: 1, profile: "android", name: "TV")
+let v2Identity = TVIdentity(protocolVersion: 2, profile: "android", name: "TV")
+pendingTV.profile = ""
+for scanned in [nil, 1] as [Int?] {
+    try await checkReconnect(pendingTV, scanned: scanned, replies: [v1Identity], expectedCompletion: 0)
+    try await checkReconnect(pendingTV, scanned: scanned, replies: [nil], expectedCompletion: 0, expectedFailure: .denied)
+}
+try await checkReconnect(pendingTV, scanned: 2, replies: [v1Identity], expectedCompletion: 0,
+                         expectedFailure: .unconfirmedProtocol)
+try await checkReconnect(historicalGrant, scanned: 1,
+                         replies: [TVIdentity(protocolVersion: 1, profile: "lg", name: "TV")],
+                         expectedCompletion: 0, expectedFailure: .unconfirmedProtocol)
+try await checkReconnect(pendingTV, scanned: 2, replies: [nil, v2Identity], expectedCompletion: 1)
+pendingTV.grantVersion = 2
+try await checkReconnect(pendingTV, scanned: nil, replies: [nil, v2Identity], expectedCompletion: 1)
+try await checkReconnect(pendingTV, scanned: 1, replies: [nil], expectedCompletion: 0, expectedFailure: .denied)
+try await checkReconnect(pendingTV, scanned: nil, replies: [nil, nil], completionDenied: true,
+                         expectedCompletion: 1, expectedFailure: .denied)
+try await checkReconnect(pendingTV, scanned: nil, replies: [nil, nil], expectedCompletion: 1, expectedFailure: .unconfirmed)
+try await checkReconnect(savedTV, scanned: 2, replies: [nil], expectedCompletion: 0, expectedFailure: .denied)
 let inventory = [TVRemoteState.Input(value: "HDMI_1", label: "HDMI 1")]
 let remote = TVRemoteState(commands: allowed, inputs: inventory, media: .init(kind: "radio", state: "loading"))
 let withdrawn = TVRemoteState(commands: ["device.home"], inputs: [], media: nil)
@@ -205,6 +251,35 @@ for version in [Int32(1), Int32(2)] {
         precondition(!TVRemoteState.unavailable.offers(stop, allowed: allowed))
     }
 }
+var commandsSent = 0
+let freshInventory = TVRemoteInventory(version: 1, state: remote)
+let truncated = Data(#"{"status":"acc"#.utf8)
+do {
+    _ = try await freshInventory.perform("radio.play", value: "", allowed: allowed) {
+        commandsSent += 1
+        try TVConnectionError.requireCompleteReply(truncated.count, expected: 21, command: true)
+        return try JSONDecoder().decode(TVRemoteState.Result.self, from: truncated)
+    }
+    preconditionFailure("Incomplete command reply was accepted")
+} catch TVConnectionError.uncertainCommand {
+    precondition(commandsSent == 1)
+}
+let changedInput = TVRemoteState.Input(value: "HDMI_2", label: "HDMI 2")
+let changedInventory = TVRemoteInventory(version: 1, state: TVRemoteState(commands: ["device.inputs", "tests.cancel"],
+                                                                          inputs: [changedInput], media: nil))
+let withdrawnInput = await changedInventory.perform("device.inputs", value: "HDMI_1", allowed: allowed) {
+    preconditionFailure("A withdrawn input sent a command")
+}
+precondition(withdrawnInput.status == .unavailable && withdrawnInput.inventory.state.inputs.first?.value == "HDMI_2")
+let withdrawnStop = await changedInventory.perform("radio.stop", value: "", allowed: allowed) {
+    preconditionFailure("A withdrawn Stop sent a command")
+}
+precondition(withdrawnStop.status == .unavailable && !withdrawnStop.inventory.state.commands.contains("radio.stop"))
+let explicitCancel = await changedInventory.perform("tests.cancel", value: "", allowed: allowed) {
+    commandsSent += 1
+    return TVRemoteState.Result(status: .accepted)
+}
+precondition(explicitCancel.status == .accepted && commandsSent == 2)
 precondition(remote.supported(allowed: allowed)?.commands == allowed)
 let additive = TVRemoteState(commands: ["device.home", "future.command"], inputs: [], media: nil)
     .supported(allowed: allowed)!

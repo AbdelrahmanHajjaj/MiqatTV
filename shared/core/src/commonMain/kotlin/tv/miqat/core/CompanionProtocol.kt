@@ -24,6 +24,11 @@ object CompanionProtocol {
     fun acceptsCommandValue(command: String, value: String): Boolean =
         value.length <= MAX_COMMAND_VALUE_LENGTH && (command == "device.inputs" || value.isEmpty())
 
+    fun canCompletePendingGrant(local: Int, pending: Boolean, scannedVersion: Int, issuedVersion: Int): Boolean {
+        val version = if (scannedVersion == NO_VERSION) issuedVersion else scannedVersion
+        return pending && local > LEGACY_VERSION && local <= MAX_VERSION && version == local
+    }
+
     fun remoteVersion(local: Int, authenticatedPeer: Int): Int = when {
         authenticatedPeer == local && local in 1..MAX_VERSION -> local
         local == 2 && authenticatedPeer == LEGACY_VERSION -> LEGACY_VERSION

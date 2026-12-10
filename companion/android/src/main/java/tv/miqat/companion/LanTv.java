@@ -183,14 +183,16 @@ final class LanTv implements TvSettings {
 
     synchronized int verifyIdentity() throws Exception {
         if (phone.pending) {
-            phone = PairRequest.complete(phone, client(), store);
-            return config.version;
+            PairRequest.Confirmed confirmed = PairRequest.recover(phone, client(), store, phone.url, CompanionProtocol.NO_VERSION);
+            if (confirmed == null) throw new IOException("Pair completion not confirmed");
+            phone = confirmed.phone();
+            return confirmed.version();
         }
         return client().pairedVersion(phone.credential(), phone.profile);
     }
 
     private synchronized LanClient.Remote pairedRemote() throws Exception {
-        if (phone.pending) phone = PairRequest.complete(phone, client(), store);
+        if (phone.pending) verifyIdentity();
         return client().pairedRemote(phone.credential(), phone.profile);
     }
 
@@ -475,7 +477,8 @@ final class LanTv implements TvSettings {
                                         current.secret,
                                         name,
                                         current.profile,
-                                        current.pending));
+                                        current.pending,
+                                        current.pendingProtocol));
         return phone;
     }
 }
