@@ -134,7 +134,7 @@ struct TVRemoteInventory {
         -> (inventory: Self, status: TVRemoteState.Result.Status, needsReadback: Bool) {
         guard state.offers(command, value: value, allowed: allowed) else { return (self, .unavailable, false) }
         let status = try await send().status
-        return (self, status, status == .accepted || status == .unavailable)
+        return (self, status, CompanionProtocol.shared.refreshAfterCommand(status: status.rawValue))
     }
 
     func permits(_ command: String, value: String = "", fresh: Bool, allowed: [String]) -> Bool {

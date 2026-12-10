@@ -21,6 +21,8 @@ object CompanionProtocol {
 
     fun validCommandId(id: String): Boolean = commandId.matches(id)
 
+    fun refreshAfterCommand(status: String): Boolean = status == "accepted" || status == "unavailable"
+
     fun acceptsCommandValue(command: String, value: String): Boolean =
         value.length <= MAX_COMMAND_VALUE_LENGTH && (command == "device.inputs" || value.isEmpty())
 

@@ -15,6 +15,14 @@ class CompanionProtocolTest {
     }
 
     @Test
+    fun refreshesInventoryAfterExecutedOrWithdrawnCommands() {
+        assertTrue(CompanionProtocol.refreshAfterCommand("accepted"))
+        assertTrue(CompanionProtocol.refreshAfterCommand("unavailable"))
+        assertFalse(CompanionProtocol.refreshAfterCommand("busy"))
+        assertFalse(CompanionProtocol.refreshAfterCommand("uncertain"))
+    }
+
+    @Test
     fun additionalCommandIdsFollowThePublishedSyntax() {
         assertTrue(CompanionProtocol.validCommandId("device.home"))
         assertTrue(CompanionProtocol.validCommandId("future.open-panel"))

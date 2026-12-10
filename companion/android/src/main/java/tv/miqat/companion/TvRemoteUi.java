@@ -8,6 +8,7 @@ import android.view.*;
 import android.widget.*;
 
 import org.json.*;
+import tv.miqat.core.CompanionProtocol;
 
 /** Foreground remote commands and readback; no cached command is replayed automatically. */
 final class TvRemoteUi {
@@ -181,7 +182,7 @@ final class TvRemoteUi {
         a.network(
                 () -> {
                     JSONObject result = target.command(id, value);
-                    if (result.optString("status").equals("accepted"))
+                    if (CompanionProtocol.INSTANCE.refreshAfterCommand(result.getString("status")))
                         try {
                             target.readRemote();
                         } catch (LanTv.ProtocolMismatch mismatch) {

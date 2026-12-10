@@ -336,6 +336,11 @@ final class LanCheck {
                                         if (request.method.equals("POST") && request.path.equals("/v1/command")) {
                                             JSONObject command = Json.read(request.body);
                                             String id = command.getString("id");
+                                            if ("device.inputs".equals(id)) {
+                                                check(command.getString("value").equals(legacyInput.getAndSet(null)));
+                                                commands[0]++;
+                                                return new TlsServer.Response(200, Json.object("status", "unavailable").toString());
+                                            }
                                             check(("device.home".equals(id) || id.equals(legacyAction.get())) && command.getString("value").isEmpty());
                                             commands[0]++;
                                             String status = legacyAction.get() != null && id.equals("device.home") ? "uncertain" : "accepted";
@@ -742,7 +747,7 @@ final class LanCheck {
             check(adapter.connect() && !adapter.protocolMismatch() && adapter.needsRefresh);
             adapter.read();
             adapter.readRemote();
-            checkMismatchUi(test, fixture, adapter.phone, oldCompact.toString(), config.version, fixtureVersion, requests);
+            checkMismatchUi(test, fixture, adapter.phone, oldCompact.toString(), config.version, fixtureVersion, requests, legacyInput);
             check(writes[0] == writesBefore);
             check(adapter.command("device.home", "").getString("status").equals("accepted"));
             dropCommand[0] = true;
@@ -1065,7 +1070,8 @@ final class LanCheck {
     }
 
     private static void checkMismatchUi(android.app.Instrumentation test, PhoneFixture fixture,
-            Phones.Phone phone, String legacyQr, int currentVersion, AtomicInteger fixtureVersion, List<String> requests) throws Exception {
+            Phones.Phone phone, String legacyQr, int currentVersion, AtomicInteger fixtureVersion, List<String> requests,
+            AtomicReference<String> legacyInput) throws Exception {
         Context context = test.getTargetContext();
         PhoneUiCheck.check(new Phones(context).read().isEmpty(), "Mismatch UI requires an unused emulator phone vault");
         android.content.SharedPreferences prefs = context.getSharedPreferences("companion", 0);
@@ -1161,6 +1167,7 @@ final class LanCheck {
                         PhoneUiCheck.check(beforePrefs.equals(prefs.getAll())
                                         && Arrays.equals(beforeCredentials, Files.readAllBytes(fixture.file.toPath())),
                                 "Mismatch keeps phone preferences and encrypted credentials unchanged");
+                        if (compatibleRemote) checkWithdrawnInput(test, activity, requests, legacyInput);
                         String host = java.net.URI.create(phone.url).getHost();
                         String lastHost = activity.getSharedPreferences("SetupActivity", Context.MODE_PRIVATE).getString("last_tv", "");
                         PhoneUiCheck.check(!tv.miqat.installer.PairedAndroidUpdate.remembered(activity, host, lastHost),
@@ -1220,6 +1227,21 @@ final class LanCheck {
         android.os.Bundle result = new android.os.Bundle();
         result.putString("stream", "PASS: English and Arabic paired TV updates, compatible remote actions and read-only incompatible settings\n");
         test.sendStatus(0, result);
+    }
+
+    private static void checkWithdrawnInput(android.app.Instrumentation test, MainActivity activity,
+            List<String> requests, AtomicReference<String> input) throws Exception {
+        input.set("HDMI_1");
+        PhoneUiCheck.on(test, activity.remoteUi::readRemote);
+        LiveUiCheck.untilUi(test, () -> !activity.remoteUi.remoteLoading && activity.remoteUi.commandOffered("device.inputs"));
+        int before = requests.size();
+        PhoneUiCheck.on(test, () -> activity.remoteUi.sendCommand("device.inputs", "HDMI_1"));
+        LiveUiCheck.untilUi(test, () -> !activity.networkBusy && !activity.remoteUi.commandOffered("device.inputs"));
+        synchronized (requests) {
+            PhoneUiCheck.check(requests.subList(before, requests.size()).equals(Arrays.asList(
+                            "GET /v1/info", "GET /v1/remote", "POST /v1/command", "GET /v1/info", "GET /v1/remote")),
+                    "The unavailable HDMI command refreshes the advertised inputs once without resending");
+        }
     }
 
     private static void openVerifiedSetup(android.app.Instrumentation test, MainActivity activity, String page) throws Exception {
