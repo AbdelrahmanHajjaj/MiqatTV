@@ -365,13 +365,18 @@ public final class MainActivity extends Activity {
         if (pending != null) pending.cancel(true);
     }
 
+    private boolean canNavigate() {
+        return !networkBusy || tvUpdates.checkingIdentity();
+    }
+
     void tab(String target) {
-        if (networkBusy) return;
+        if (!canNavigate()) return;
         if (page.equals(target)
                 && (!Arrays.asList("settings", "phone-settings").contains(target)
                         || section.isEmpty())) return;
         Runnable change =
                 () -> {
+                    if (tvUpdates.checkingIdentity()) cancelNetwork();
                     if (phoneUi != null) {
                         phoneUi.resetNavigation();
                     }
@@ -464,6 +469,7 @@ public final class MainActivity extends Activity {
     }
 
     void navigate(String target) {
+        if (!page.equals(target) && tvUpdates.checkingIdentity()) cancelNetwork();
         if (phoneUi != null) phoneUi.locationUi.cancelLocation();
         if (qibla != null) qibla.stop();
         stopAudio();
@@ -589,7 +595,7 @@ public final class MainActivity extends Activity {
                 || page.equals("phone-settings") && !section.isEmpty())
             views.iconButton(toolbar, "back", t("back"), this::back).setTag("navigation.back");
         View backButton = toolbar.findViewWithTag("navigation.back");
-        if (backButton != null) backButton.setEnabled(!networkBusy || page.equals("pair"));
+        if (backButton != null) backButton.setEnabled(canNavigate() || page.equals("pair"));
         if (page.equals("tvs") || page.equals("prayers")) {
             ImageView brand = new ImageView(this);
             brand.setImageResource(R.drawable.miqat_mark);
@@ -677,7 +683,7 @@ public final class MainActivity extends Activity {
                 item.setTag("tv-nav." + target);
                 item.setSelected(page.equals(target));
                 item.setTextColor(page.equals(target) ? accent : muted);
-                item.setEnabled(!networkBusy);
+                item.setEnabled(canNavigate());
                 if (target.equals("settings")) views.bindAction(item, "open-settings");
             }
         }
@@ -793,6 +799,7 @@ public final class MainActivity extends Activity {
             if (qr != null) pairingUi.beginPairing(qr);
         }
         if (request == 72 && result == RESULT_OK) pairingUi.openAfterSetup();
+        if (request == 72 && result == SetupActivity.RESULT_REPAIR_PAIRING) navigate("pair");
         if (request == 73 && result == RESULT_OK && data != null && data.getData() != null) {
             if (lgSetup == null) lgSetup = new LgSetup(this);
             lgSetup.select(data.getData());
@@ -962,7 +969,7 @@ public final class MainActivity extends Activity {
 
     void back() {
         if (phoneUi != null) phoneUi.locationUi.cancelLocation();
-        if (networkBusy && !page.equals("pair")) return;
+        if (!canNavigate() && !page.equals("pair")) return;
         stopAudio();
         if (page.equals("widgets") && widgetUi.cancel()) return;
         if (page.equals("onboarding")) {

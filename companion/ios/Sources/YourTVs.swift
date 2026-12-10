@@ -909,18 +909,19 @@ struct TVDetails: View {
                 self.status = "remote_uncertain"
                 self.editable = false
             case .busy: self.status = "tv_busy"
-            case .unavailable: self.status = "unavailable"
-            case .accepted:
+            case .unavailable where !result.needsReadback: self.status = "unavailable"
+            case .accepted, .unavailable:
                 do {
                     let state = try await link.remote(for: tv)
                     try Task.checkCancellation()
                     self.remote = state
-                    self.status = "remote_accepted"
+                    self.status = result.status == .accepted ? "remote_accepted" : "unavailable"
                     self.editable = true
                 } catch {
                     if !Task.isCancelled {
                         TVConnection.reportFailure(error, action: "TV remote readback")
-                        self.status = TVConnectionError.message(for: error, fallback: "remote_readback_failed")
+                        let fallback = result.status == .accepted ? "remote_readback_failed" : "unavailable"
+                        self.status = TVConnectionError.message(for: error, fallback: fallback)
                         self.editable = false
                         if TVConnectionError.invalidatesAccess(error) { self.remote = nil }
                     }

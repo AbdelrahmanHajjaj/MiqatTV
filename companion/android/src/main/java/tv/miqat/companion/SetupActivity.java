@@ -5,6 +5,23 @@ import android.util.Log;
 /** Host the shared installer with the companion's selected language. */
 public final class SetupActivity extends tv.miqat.installer.MainActivity {
     private static final String TAG = "MiqatSetupActivity";
+    static final String EXTRA_PAIRED_PIN = "paired-tv-pin";
+    static final int RESULT_REPAIR_PAIRING = RESULT_FIRST_USER;
+
+    @Override protected void verifyPairedTarget(String host) throws Exception {
+        try {
+            LanTv.verifySetupTarget(this, new Phones(this), getIntent().getStringExtra(EXTRA_PAIRED_PIN), host, "android");
+        } catch (java.io.IOException | java.security.GeneralSecurityException | java.net.URISyntaxException
+                | org.json.JSONException | IllegalStateException | IllegalArgumentException failure) {
+            Log.w(TAG, "Saved TV identity could not be verified for setup", failure);
+            runOnUiThread(() -> {
+                setResult(RESULT_REPAIR_PAIRING);
+                finish();
+            });
+            throw failure;
+        }
+    }
+
     @Override protected tv.miqat.installer.InstallerPalette createPalette() {
         try {
             PhoneStore preferences = PhoneStore.read(this);

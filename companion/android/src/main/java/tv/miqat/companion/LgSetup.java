@@ -154,7 +154,7 @@ final class LgSetup {
                                                 .setNegativeButton(a.t("cancel"), null)
                                                 .setPositiveButton(
                                                         a.t("lg_install"),
-                                                        (dialog, which) -> install())
+                                                        (dialog, which) -> a.tvSetup.withVerifiedTarget(address, this::install))
                                                 .show())
                         .setTag("lg.install");
             if (!version.isEmpty())
@@ -250,7 +250,10 @@ final class LgSetup {
     }
 
     private void connect() {
-        if (a.networkBusy) return;
+        if (!a.networkBusy) a.tvSetup.withVerifiedTarget(address.trim(), this::connectVerified);
+    }
+
+    private void connectVerified() {
         final String host;
         try {
             host = LgInstall.host(address.trim());

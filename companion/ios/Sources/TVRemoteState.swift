@@ -85,6 +85,29 @@ struct PairedTV: Codable, Equatable, Identifiable {
     }
 }
 
+enum PairedInstallerAction {
+    case update(PairedTV)
+    case manageApps(PairedTV)
+
+    var tv: PairedTV {
+        switch self {
+        case let .update(tv), let .manageApps(tv): tv
+        }
+    }
+
+    func matches(_ saved: PairedTV?) -> Bool {
+        !tv.pending && tv.confirmed(replacing: tv, latest: saved) != nil
+    }
+
+    @MainActor func authorize(saved: PairedTV?, verify: (PairedTV) async throws -> Int32) async throws -> PairedTV {
+        guard matches(saved) else { throw TVConnectionError.invalid }
+        if case .manageApps = self, tv.profile != "android" { throw TVConnectionError.invalid }
+        _ = try await verify(tv)
+        try Task.checkCancellation()
+        return tv
+    }
+}
+
 struct TVIdentity: Decodable {
     let protocolVersion: Int
     let profile: String
@@ -108,9 +131,10 @@ struct TVRemoteInventory {
 
     @MainActor func perform(_ command: String, value: String, allowed: [String],
                             send: () async throws -> TVRemoteState.Result) async rethrows
-        -> (inventory: Self, status: TVRemoteState.Result.Status) {
-        guard state.offers(command, value: value, allowed: allowed) else { return (self, .unavailable) }
-        return (self, try await send().status)
+        -> (inventory: Self, status: TVRemoteState.Result.Status, needsReadback: Bool) {
+        guard state.offers(command, value: value, allowed: allowed) else { return (self, .unavailable, false) }
+        let status = try await send().status
+        return (self, status, status == .accepted || status == .unavailable)
     }
 
     func permits(_ command: String, value: String = "", fresh: Bool, allowed: [String]) -> Bool {

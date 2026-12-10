@@ -43,6 +43,8 @@ import io.github.muntashirakon.adb.AdbPairingRequiredException;
 public abstract class MainActivity extends Activity {
     InstallerPalette palette = InstallerPalette.DEFAULT;
 
+    protected abstract void verifyPairedTarget(String host) throws Exception;
+
     protected InstallerPalette createPalette() { return InstallerPalette.DEFAULT; }
 
     static final int PREPARE = 0, CONNECT = 1, INSTALL = 2, PERSONAL = 3;
@@ -369,9 +371,9 @@ public abstract class MainActivity extends Activity {
         int g = gen;
         work.execute(() -> {
             try {
+                Adb a = adb(host);
                 List<Integer> open = Finder.scanPorts(host);
                 if (g != gen) return;
-                Adb a = adb();
                 for (int port : open) {
                     if (port == Finder.CLASSIC_PORT) continue;
                     // Wireless debugging answers a stranger with "pairing required"; anything else isn't ADB.
@@ -415,7 +417,7 @@ public abstract class MainActivity extends Activity {
         work.execute(() -> {
             Adb a;
             try {
-                a = adb();
+                a = adb(host);
                 a.disconnect();
             } catch (Exception e) {
                 Log.w("MiqatInstaller", "Could not prepare the TV connection", e);
@@ -564,7 +566,7 @@ public abstract class MainActivity extends Activity {
         int g = gen;
         work.execute(() -> {
             try {
-                Adb a = adb();
+                Adb a = adb(host);
                 a.pair(host, pairPort, code);
                 a.disconnect();
                 if (a.connect(host, tlsPort)) {
@@ -609,7 +611,7 @@ public abstract class MainActivity extends Activity {
         int generation = gen;
         work.execute(() -> {
             try {
-                Adb connection = adb();
+                Adb connection = adb(manageHost);
                 PairedAndroidUpdate.verifyRemembered(this, manageHost, connection);
                 Tv target = new Tv(connection);
                 if (Integer.parseInt(connection.shell("getprop ro.build.version.sdk").out) < 26
@@ -640,7 +642,7 @@ public abstract class MainActivity extends Activity {
         int g = gen;
         work.execute(() -> {
             try {
-                Adb a = adb();
+                Adb a = adb(host);
                 tv = new Tv(a);
                 Adb.Result sdk = a.shell("getprop ro.build.version.sdk");
                 int api = 0;
@@ -670,6 +672,7 @@ public abstract class MainActivity extends Activity {
                 if(archive==null||!Setup.PACKAGE.equals(archive.packageName)||archive.versionName==null)throw new IOException("Choose a Miqat APK");
                 version=archive.versionName;
                 long code=versionCode(archive);
+                if (targetHost != null) verifyPairedTarget(host);
                 String onTv=tv.miqatVersion();long installedCode=onTv==null?-1:tv.miqatVersionCode();
                 if(onTv!=null&&(installedCode<0||code<installedCode))throw new IOException(getString(R.string.downgrade_kept));
                 boolean current=onTv!=null&&onTv.equals(version)&&code==installedCode;
@@ -1024,7 +1027,8 @@ public abstract class MainActivity extends Activity {
         pairFinder = null;
     }
 
-    private synchronized Adb adb() throws Exception {
+    private synchronized Adb adb(String address) throws Exception {
+        if (targetHost != null) verifyPairedTarget(address);
         if (adb == null) adb = new Adb(this);
         return adb;
     }

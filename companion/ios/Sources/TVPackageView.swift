@@ -3,15 +3,10 @@ import UniformTypeIdentifiers
 
 @MainActor
 struct TVPackageView: View {
-    enum PairedAction {
-        case update(PairedTV)
-        case manageApps(PairedTV)
-
-        var tv: PairedTV {
-            switch self {
-            case let .update(tv), let .manageApps(tv): tv
-            }
-        }
+    private struct VerificationRequest: Equatable {
+        let saved: PairedTV?
+        let active: Bool
+        let retry: Int
     }
 
     private struct Platform: Decodable {
@@ -23,12 +18,13 @@ struct TVPackageView: View {
     private static let platforms: [Platform] = PhoneData.load("tv-platforms")
     let preferences: PhonePreferences
     private let setup: TVPackagePlatform?
-    private let pairedAction: PairedAction?
+    private let pairedAction: PairedInstallerAction?
     private var managedTV: PairedTV? {
         if case let .manageApps(tv)? = pairedAction { return tv }
         return nil
     }
     @Environment(\.scenePhase) private var scenePhase
+    @EnvironmentObject private var tvs: PairedTVs
     @StateObject private var lg: LGSetup
     @StateObject private var android: AndroidTVSetup
     @State private var platform: TVPackagePlatform
@@ -49,12 +45,13 @@ struct TVPackageView: View {
     @State private var finishCleanupSetup = false
     @State private var showOtherApps = false
     @State private var showOtherStatus = false
-    @State private var manageVerified = false
-    @State private var manageRetry = 0
+    @State private var verifiedTV: PairedTV?
+    @State private var verificationFailure: String?
+    @State private var verificationRetry = 0
     @State private var cleanupPackage: String?
 
     init(preferences: PhonePreferences, setup: TVPackagePlatform? = nil, host: String = "", port: Int = 5555,
-         wireless: Bool = false, pairingPort: Int? = nil, pairedAction: PairedAction? = nil) {
+         wireless: Bool = false, pairingPort: Int? = nil, pairedAction: PairedInstallerAction? = nil) {
         self.preferences = preferences
         self.pairedAction = pairedAction
         let platform = pairedAction.map { TVPackagePlatform(rawValue: $0.tv.profile) } ?? setup
@@ -64,6 +61,16 @@ struct TVPackageView: View {
         _android = StateObject(wrappedValue: AndroidTVSetup(address: address, port: port,
                                                            wireless: wireless, pairingPort: pairingPort))
         _platform = State(initialValue: platform ?? .android)
+    }
+
+    private var savedTV: PairedTV? {
+        guard let pairedAction, !tvs.inaccessible else { return nil }
+        return tvs.records.first { $0.id == pairedAction.tv.id }
+    }
+
+    private var installerAvailable: Bool {
+        guard let pairedAction else { return true }
+        return scenePhase == .active && pairedAction.matches(verifiedTV) && pairedAction.matches(savedTV)
     }
 
     private var connected: Bool { setup == .lg ? lg.connected : android.connected }
@@ -80,9 +87,9 @@ struct TVPackageView: View {
     var body: some View {
         Form {
             if setup == .lg {
-                lgConnection
+                lgConnection.disabled(!installerAvailable)
             } else if setup == .android {
-                androidConnection
+                androidConnection.disabled(!installerAvailable)
             } else {
                 Picker(preferences.text("tv_platform"), selection: $platform) {
                     ForEach(TVPackagePlatform.allCases, id: \.self) { value in
@@ -93,13 +100,14 @@ struct TVPackageView: View {
                 }
                 .disabled(task != nil)
             }
-            if managedTV != nil, let status {
-                Text(preferences.text(status)).foregroundStyle(.secondary)
-                if !manageVerified {
-                    Button(preferences.text("refresh")) { manageRetry += 1 }
-                }
+            if let verificationFailure {
+                Text(preferences.text(verificationFailure)).foregroundStyle(.secondary)
+                Button(preferences.text("refresh")) { verificationRetry += 1 }
+                NavigationLink(preferences.text("scan_qr")) { TVPairing(preferences: preferences) }
+            } else if pairedAction != nil && !installerAvailable {
+                ProgressView(preferences.text("pair_verify"))
             }
-            if managedTV == nil {
+            if managedTV == nil && installerAvailable {
                 Picker(preferences.text("tv_public"), selection: $channel) {
                     ForEach(TVPackageChannel.allCases, id: \.self) { value in
                         Text(preferences.text("tv_channel_" + value.rawValue)).tag(value)
@@ -122,8 +130,10 @@ struct TVPackageView: View {
                             .confirmationDialog(preferences.text("lg_install_confirm"), isPresented: $confirmingInstall,
                                                 titleVisibility: .visible) {
                                 Button(preferences.text("lg_install")) {
-                                    if setup == .lg { lg.install(package) }
-                                    else { android.install(package) }
+                                    performInstallerAction {
+                                        if setup == .lg { lg.install(package) }
+                                        else { android.install(package) }
+                                    }
                                 }
                                 Button(preferences.text("cancel"), role: .cancel) {}
                             }
@@ -141,35 +151,28 @@ struct TVPackageView: View {
         }
         .navigationTitle(preferences.text(title))
         .navigationDestination(isPresented: $finishCleanupSetup) { TVPairing(preferences: preferences) }
-        .task(id: scenePhase == .active ? manageRetry : -1) {
-            guard let managedTV else { return }
-            manageVerified = false
+        .task(id: VerificationRequest(saved: savedTV, active: scenePhase == .active, retry: verificationRetry)) {
+            guard let pairedAction else { return }
+            verifiedTV = nil
+            verificationFailure = nil
             guard scenePhase == .active else { return }
-            do {
-                let link = try TVConnection(managedTV.endpoint)
-                defer { link.close() }
-                guard managedTV.profile == "android" else { throw TVConnectionError.invalid }
-                _ = try await link.verifiedVersion(for: managedTV)
-                try Task.checkCancellation()
-                status = nil
-                manageVerified = true
-                android.reconnectCleanup()
-            } catch {
-                if !Task.isCancelled {
-                    TVConnection.reportFailure(error, action: "Paired TV management")
-                    status = TVConnectionError.message(for: error, fallback: "tv_adb_cleanup_reconnect")
-                }
-            }
+            if await verify(pairedAction), managedTV != nil { android.reconnectCleanup() }
+        }
+        .onChange(of: savedTV) { _, _ in
+            stopSetup()
+            clearPackage()
         }
         .onChange(of: platform) { _, _ in clearPackage() }
         .onChange(of: channel) { _, _ in clearPackage() }
         .onAppear { if setup == .lg { lg.refreshIdentity() } }
         .onDisappear {
+            verifiedTV = nil
             stopSetup()
             clearPackage()
         }
         .onChange(of: scenePhase) { _, phase in
             guard setup != nil, phase == .background else { return }
+            verifiedTV = nil
             confirmingInstall = false
             confirmingForget = false
             confirmingSetup = false
@@ -180,6 +183,7 @@ struct TVPackageView: View {
             stopSetup()
         }
         .onChange(of: connected) { _, connected in
+            guard installerAvailable else { return }
             if connected && managedTV != nil { android.reviewCleanup() }
             else if setup != nil && connected && package == nil && !importing && task == nil { start() }
         }
@@ -200,7 +204,7 @@ struct TVPackageView: View {
         .alert(item: $lg.approval) { candidate in
             Alert(title: Text(preferences.text("lg_trust")),
                   message: Text(preferences.text("lg_trust_info") + "\n\n" + candidate.address + "\n" + candidate.fingerprint),
-                  primaryButton: .default(Text(preferences.text("lg_trust"))) { lg.approve(candidate) },
+                  primaryButton: .default(Text(preferences.text("lg_trust"))) { performInstallerAction { lg.approve(candidate) } },
                   secondaryButton: .cancel(Text(preferences.text("cancel"))))
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
@@ -287,11 +291,11 @@ struct TVPackageView: View {
                 }
                 Button(preferences.text("lg_disconnect")) { stopSetup() }
             } else if android.wireless && !android.paired {
-                Button(preferences.text("tv_adb_pair_wireless")) { android.pair() }
-                    .disabled(task != nil || importing || android.pairingCode.isEmpty || (managedTV != nil && !manageVerified))
+                Button(preferences.text("tv_adb_pair_wireless")) { performInstallerAction { android.pair() } }
+                    .disabled(task != nil || importing || android.pairingCode.isEmpty)
             } else {
-                Button(preferences.text("lg_connect")) { android.connect() }
-                    .disabled(task != nil || importing || (managedTV != nil && !manageVerified))
+                Button(preferences.text("lg_connect")) { performInstallerAction { android.connect() } }
+                    .disabled(task != nil || importing)
             }
             if let status = android.status { Text(preferences.text(status)).foregroundStyle(.secondary) }
             if managedTV == nil && ["lg_installed", "lg_launched", "tv_adb_configured", "tv_adb_personal_saved"].contains(android.status ?? "") {
@@ -302,7 +306,7 @@ struct TVPackageView: View {
             Alert(title: Text(preferences.text("tv_adb_wireless_approve")),
                   message: Text(preferences.text("tv_adb_wireless_approve_info") + "\n\n"
                                 + candidate.endpoint + "\n" + candidate.fingerprint),
-                  primaryButton: .default(Text(preferences.text("lg_connect"))) { android.approveWireless(candidate) },
+                  primaryButton: .default(Text(preferences.text("lg_connect"))) { performInstallerAction { android.approveWireless(candidate) } },
                   secondaryButton: .cancel(Text(preferences.text("cancel"))))
         }
     }
@@ -499,7 +503,7 @@ struct TVPackageView: View {
                     lg.disconnect()
                 }
             } else {
-                Button(preferences.text("lg_connect")) { lg.connect() }.disabled(task != nil || importing)
+                Button(preferences.text("lg_connect")) { performInstallerAction { lg.connect() } }.disabled(task != nil || importing)
                 if lg.hasIdentity {
                     Button(preferences.text("lg_forget_key"), role: .destructive) { confirmingForget = true }
                         .confirmationDialog(preferences.text("lg_forget_key_info"), isPresented: $confirmingForget,
@@ -514,6 +518,37 @@ struct TVPackageView: View {
             if lg.status == "lg_launched" || lg.status == "lg_installed" {
                 NavigationLink(preferences.text("tv_already")) { TVPairing(preferences: preferences) }
             }
+        }
+    }
+
+    private func verify(_ action: PairedInstallerAction) async -> Bool {
+        do {
+            let verified = try await action.authorize(saved: savedTV) { tv in
+                let link = try TVConnection(tv.endpoint)
+                defer { link.close() }
+                return try await link.verifiedVersion(for: tv)
+            }
+            guard scenePhase == .active, action.matches(savedTV) else { throw TVConnectionError.invalid }
+            verifiedTV = verified
+            verificationFailure = nil
+            return true
+        } catch {
+            if !Task.isCancelled {
+                TVConnection.reportFailure(error, action: "Paired TV installer identity")
+                verifiedTV = nil
+                verificationFailure = TVConnectionError.message(for: error, fallback: "scan_other")
+                stopSetup()
+            }
+            return false
+        }
+    }
+
+    private func performInstallerAction(_ perform: @escaping @MainActor () -> Void) {
+        guard installerAvailable, task == nil else { return }
+        guard let pairedAction else { perform(); return }
+        task = Task {
+            defer { task = nil }
+            if await verify(pairedAction) { perform() }
         }
     }
 

@@ -23,7 +23,9 @@ window, 16 phones, body and timeout bounds) are in
   requests with an `Origin` header and unauthenticated settings calls. Credentials
   and QR secrets are never logged.
 - Reconnecting to a known address only reads identity and status. Rescanning the
-  same pinned TV can repair a changed address.
+  same pinned TV can repair a changed address. Both phones verify the saved TV's
+  identity before allowing a paired update. If verification fails, scan the QR
+  code on the intended TV to reconnect.
 - The server runs only while Miqat is in the foreground on the TV: Android through
   the activity lifecycle, LG through a foreground app subscription.
 

@@ -23,6 +23,8 @@ final class TvUpdates {
     private String channel = "production";
     private String status = "";
     private Check result;
+    private LanTv setupTarget;
+    private int identityCheckGeneration;
     private TextView progress;
 
     TvUpdates(MainActivity activity) {
@@ -31,6 +33,7 @@ final class TvUpdates {
     }
 
     void open() {
+        setupTarget = null;
         result = null;
         status = "";
         a.navigate("updates");
@@ -46,7 +49,8 @@ final class TvUpdates {
             return host;
         }, verified -> {
             if (a.real() != target || a.isFinishing()) return;
-            a.startActivity(new android.content.Intent(a, SetupActivity.class).putExtra("manage-tv-apps", verified));
+            a.startActivity(new android.content.Intent(a, SetupActivity.class).putExtra("manage-tv-apps", verified)
+                    .putExtra(SetupActivity.EXTRA_PAIRED_PIN, target.phone.pin));
         }, () -> a.notice("disconnected"));
     }
 
@@ -64,11 +68,13 @@ final class TvUpdates {
         progress.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
         if (a.networkBusy) a.body.addView(progress);
         a.views.button(a.body, a.t("aboutCheckUpdates"), this::check).setTag("tv.update.check");
-        if ("tv_update_android_setup".equals(status) || "tv_update_lg_setup".equals(status)
-                || "tv_update_android_failed".equals(status) || "tv_update_lg_failed".equals(status)) {
-            LanTv target = a.real();
-            if (target != null) a.views.button(a.body, a.t("tv_setup"), () -> a.tvSetup.openPlatform(target.phone.profile, URI.create(target.phone.url).getHost()))
+        LanTv target = a.real();
+        if (target != null && target == setupTarget) {
+            a.views.button(a.body, a.t("tv_setup"), () -> authenticate(target,
+                    () -> a.tvSetup.openPlatform(target.phone.profile, target.phone)))
                     .setTag("tv.update.setup");
+        } else if (status.equals("disconnected")) {
+            a.views.button(a.body, a.t("scan_qr"), () -> a.navigate("pair")).setTag("tv.update.repair");
         }
         Check checked = result;
         if (checked != null && checked.available() != null) {
@@ -77,17 +83,45 @@ final class TvUpdates {
         }
     }
 
+    boolean checkingIdentity() {
+        return a.networkBusy && a.page.equals("updates") && a.networkGeneration == identityCheckGeneration;
+    }
+
     private void check() {
         LanTv target = a.real();
         if (target == null || a.networkBusy) return;
+        result = null;
+        setupTarget = null;
+        status = "";
+        a.networkMessage = "aboutCheckingUpdates";
+        identityCheckGeneration = a.networkGeneration + 1;
+        authenticate(target, () -> checkAuthenticated(target));
+    }
+
+    private void authenticate(LanTv target, Runnable next) {
+        String host = URI.create(target.phone.url).getHost();
+        a.network(() -> {
+            verify(target, host);
+            return host;
+        }, verified -> {
+            if (a.real() == target && a.page.equals("updates")) next.run();
+        }, () -> {
+            if (a.real() != target || !a.page.equals("updates")) return;
+            setupTarget = null;
+            result = null;
+            status = "disconnected";
+            a.render();
+        });
+    }
+
+    private void checkAuthenticated(LanTv target) {
         boolean lg = target.phone.profile.equals("lg");
         String host = URI.create(target.phone.url).getHost();
-        result = null;
-        status = "";
         String previousHost = previousAndroidHost();
         String lgPin = savedLgPin(host);
         if (lg ? lgPin.isEmpty() || !lgCredentials.has(host)
                 : !PairedAndroidUpdate.remembered(a, host, previousHost)) {
+            setupTarget = target;
             status = lg ? "tv_update_lg_setup" : "tv_update_android_setup";
             a.render();
             return;
@@ -95,7 +129,6 @@ final class TvUpdates {
         String chosenChannel = channel;
         a.networkMessage = "aboutCheckingUpdates";
         a.network(() -> {
-            verify(target, host);
             PublicRelease.Asset asset;
             try {
                 asset = PublicRelease.latest(lg, chosenChannel);
@@ -118,10 +151,16 @@ final class TvUpdates {
                 return new Check(installed.name(), code > installed.code() ? asset : null, code);
             }
         }, checked -> {
+            if (a.real() != target || !a.page.equals("updates")) return;
             result = checked;
             status = checked.available() == null ? "aboutNoUpdate" : "aboutNewUpdate";
             a.render();
-        }, () -> failed(lg));
+        }, () -> {
+            if (a.real() == target && a.page.equals("updates")) {
+                setupTarget = target;
+                failed(lg);
+            }
+        });
     }
 
     private void confirm(Check checked) {
@@ -176,10 +215,14 @@ final class TvUpdates {
             }
             return asset.version();
         }, version -> {
+            if (a.real() != target || !a.page.equals("updates")) return;
             result = new Check(version, null, 0);
             status = "tv_update_installed";
             a.render();
-        }, () -> failed(lg));
+        }, () -> authenticate(target, () -> {
+            setupTarget = target;
+            failed(lg);
+        }));
     }
 
     private void openLg(LgInstall transport, String host, String pin) throws Exception {
@@ -189,11 +232,9 @@ final class TvUpdates {
         requireActive();
     }
 
-    private static void verify(LanTv target, String host) throws Exception {
+    private void verify(LanTv target, String host) throws Exception {
         requireActive();
-        target.verifyIdentity();
-        if (!host.equals(URI.create(target.phone.url).getHost()))
-            throw new IOException("Could not authenticate the paired TV");
+        LanTv.verifySetupTarget(a, a.phones, target.phone.pin, host, target.phone.profile);
         requireActive();
     }
 

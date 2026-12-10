@@ -240,7 +240,7 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
     }
 
     @MainActor func command(_ id: String, value: String, on tv: PairedTV) async throws
-        -> (inventory: TVRemoteInventory, status: TVRemoteState.Result.Status) {
+        -> (inventory: TVRemoteInventory, status: TVRemoteState.Result.Status, needsReadback: Bool) {
         let inventory = try await remote(for: tv)
         return try await inventory.perform(id, value: value, allowed: TVProtocol.current.commands) {
             do {

@@ -51,17 +51,31 @@ final class LanTv implements TvSettings {
     }
 
     private synchronized LanClient client() throws Exception {
-        if (client != null) return client;
+        if (client == null) client = client(context, config, phone);
+        return client;
+    }
+
+    private static LanClient client(Context context, LanConfig config, Phones.Phone phone) throws Exception {
         boolean debug =
                 (context.getApplicationInfo().flags
                                 & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)
                         != 0;
-        client =
-                new LanClient(
-                        new Endpoint(phone.url, phone.pin, config.port, debug),
-                        config,
-                        phone.certificate);
-        return client;
+        return new LanClient(new Endpoint(phone.url, phone.pin, config.port, debug), config, phone.certificate);
+    }
+
+    static void verifySetupTarget(Context context, Phones store, String pin, String host, String profile) throws Exception {
+        Phones.Phone saved = savedSetupTarget(store, pin, host, profile);
+        client(context, new LanConfig(context), saved).pairedVersion(saved.credential(), profile);
+        Phones.Phone current = savedSetupTarget(store, pin, host, profile);
+        if (!Pairing.equal(saved.credential(), current.credential())) throw new IOException("Saved TV grant changed");
+    }
+
+    private static Phones.Phone savedSetupTarget(Phones store, String pin, String host, String profile) throws Exception {
+        for (Phones.Phone saved : store.read()) {
+            if (saved.pin.equals(pin) && !saved.pending && saved.profile.equals(profile)
+                    && host.equals(java.net.URI.create(saved.url).getHost())) return saved;
+        }
+        throw new IOException("Saved TV pairing or address changed");
     }
 
     @Override

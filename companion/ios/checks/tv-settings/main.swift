@@ -184,6 +184,34 @@ precondition(repairedTV.confirmed(replacing: savedTV, latest: replacementTV) == 
 var pendingTV = savedTV
 pendingTV.pending = true
 precondition(pendingTV.repairingAddress(newAddress)?.pending == true)
+for profile in ["android", "lg"] {
+    var target = savedTV
+    target.profile = profile
+    let update = PairedInstallerAction.update(target)
+    let verified = try await update.authorize(saved: target) { selected in
+        precondition(selected == target)
+        return 1
+    }
+    precondition(update.matches(verified))
+    precondition(!update.matches(target.repairingAddress(newAddress)))
+    precondition(!update.matches(replacementTV))
+    var identityReads = 0
+    do {
+        _ = try await update.authorize(saved: target) { _ in
+            identityReads += 1
+            throw TVConnectionError.denied
+        }
+        preconditionFailure("A denied identity authorized a saved TV update")
+    } catch TVConnectionError.denied { precondition(identityReads == 1) }
+    var reassigned = target
+    reassigned.endpoint = TVEndpoint(url: target.endpoint.url, pin: "another TV at the saved address")
+    for stale in [nil, target.repairingAddress(newAddress), reassigned, replacementTV, pendingTV] {
+        do {
+            _ = try await update.authorize(saved: stale) { _ in preconditionFailure("Changed pairing reached verification") }
+            preconditionFailure("Changed pairing authorized a saved TV update")
+        } catch TVConnectionError.invalid { precondition(!update.matches(stale)) }
+    }
+}
 let historicalData = try JSONEncoder().encode(pendingTV)
 precondition(!String(decoding: historicalData, as: UTF8.self).contains("grantVersion"))
 let historicalGrant = try JSONDecoder().decode(PairedTV.self, from: historicalData)
@@ -270,7 +298,14 @@ let changedInventory = TVRemoteInventory(version: 1, state: TVRemoteState(comman
 let withdrawnInput = await changedInventory.perform("device.inputs", value: "HDMI_1", allowed: allowed) {
     preconditionFailure("A withdrawn input sent a command")
 }
-precondition(withdrawnInput.status == .unavailable && withdrawnInput.inventory.state.inputs.first?.value == "HDMI_2")
+precondition(withdrawnInput.status == .unavailable && !withdrawnInput.needsReadback
+             && withdrawnInput.inventory.state.inputs.first?.value == "HDMI_2")
+var withdrawnSends = 0
+let withdrawnAfterRead = await freshInventory.perform("device.inputs", value: "HDMI_1", allowed: allowed) {
+    withdrawnSends += 1
+    return TVRemoteState.Result(status: .unavailable)
+}
+precondition(withdrawnAfterRead.status == .unavailable && withdrawnAfterRead.needsReadback && withdrawnSends == 1)
 let withdrawnStop = await changedInventory.perform("radio.stop", value: "", allowed: allowed) {
     preconditionFailure("A withdrawn Stop sent a command")
 }
