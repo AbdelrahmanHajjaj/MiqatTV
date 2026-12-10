@@ -805,16 +805,20 @@ final class LanCheck {
                 checkThemeRecovery(test, activity, activeTheme, storedTheme, writes);
                 checkLgCustomTheme(test, activity, pairing, config.version, lgTheme, lgClock, lgPalette,
                         Catalog.specs(lgControls).get(0).getOptions());
-                test.runOnMainSync(() -> activity.tvListUi.forgetTv(activity.real()));
+                LanTv pairedLg = activity.real();
+                check("lg".equals(pairedLg.phone.profile) && !pairedLg.phone.id.equals(pending.id)
+                        && pairing.authenticate(pairedLg.phone.id, pairedLg.phone.secret));
+                test.runOnMainSync(() -> activity.tvListUi.forgetTv(pairedLg));
                 LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.lanTvs.isEmpty());
                 check(fixture.store.read().isEmpty());
+                pairing.revoke(pairedLg.phone.id);
+                check(!pairing.authenticate(pairedLg.phone.id, pairedLg.phone.secret) && !pairedLg.connect());
             } finally {
                 remoteRelease.countDown();
                 test.runOnMainSync(activity::finish);
                 check(activity.io.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS));
             }
-            pairing.revoke(pending.id);
-            check(!adapter.connect());
+            check(!pairing.authenticate(pending.id, pending.secret) && !adapter.connect());
         }
     }
 
@@ -830,10 +834,12 @@ final class LanCheck {
         int before = writes[0];
         PhoneUiCheck.on(test, () -> {
             android.os.Bundle edit = new android.os.Bundle();
+            ui.saveState(edit);
             edit.putString("pending-id", "appearance.custom-theme");
             edit.putString("pending-value", EDITED_THEME);
             edit.putString("pending-base", MainActivity.encode(ui.snapshot.getValues()));
             ui.restore(edit);
+            PhoneUiCheck.check(ui.isPending("appearance.custom-theme"), "The saved theme draft must restore before it is submitted");
             ui.commitPending();
         });
         LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.real().needsRefresh);
@@ -1140,9 +1146,11 @@ final class LanCheck {
         check(custom >= 0 && choices.size() > 1);
         String original = choices.get(custom == 0 ? 1 : custom - 1);
         Phones.Phone previous = activity.real().phone;
+        check("android".equals(previous.profile) && pairing.authenticate(previous.id, previous.secret));
         PhoneUiCheck.on(test, () -> activity.tvListUi.forgetTv(activity.real()));
         LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.lanTvs.isEmpty());
         pairing.revoke(previous.id);
+        check(!pairing.authenticate(previous.id, previous.secret));
         lgTheme.set(original);
         String qr = PairingQr.encode(previous.url, previous.pin, pairing.open(SystemClock.elapsedRealtime()), version);
         PairRequest request = new PairRequest(qr, activity, activity.phones);
