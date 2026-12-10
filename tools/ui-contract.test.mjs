@@ -13,17 +13,13 @@ for (const [id, key] of [['reminders.before', 'remindChoices'], ['reminders.clos
   assert.throws(() => validateUiContract([reversed], strings), /Minute picker labels/);
   const translated = structuredClone(strings[key]);
   translated.choices[0].ar += '!';
+  translated.choices[0].en += '!';
   validateUiContract([picker], {...strings, [key]: translated});
   const reverseTogether = () => validateUiContract([reversed], {...strings, [key]: {choices: [...translated.choices].reverse()}});
-  if (id === 'appearance.cycle') {
-    reverseTogether();
-    const overflow = [...translated.choices, {value: '35792', ar: '35792', en: '35792'}];
-    assert.throws(() => validateUiContract([{...picker, choices: overflow.map(row => row.value)}],
-      {...strings, [key]: {choices: overflow}}));
-  } else assert.throws(reverseTogether, /Fixed reminder picker order/);
-  const last = translated.choices.at(-1);
+  assert.throws(reverseTogether, /Fixed minute picker order/);
+  const first = translated.choices[0], last = translated.choices.at(-1);
   const project = values => indexedPhoneStrings({[key]: translated}, [{semanticId: id, choices: values}])[key];
-  assert.deepEqual(project([last.value]), {ar: [last.ar], en: [last.en]});
+  assert.deepEqual(project([last.value, first.value]), {ar: [last.ar, first.ar], en: [last.en, first.en]});
   assert.deepEqual(indexedPhoneStrings({[key]: translated}, [])[key].ar, translated.choices.map(row => row.ar));
   assert.throws(() => project(['missing']), /Missing minute picker translation/);
   for (const value of ['01', '+1', '1.0', '2147483648']) {

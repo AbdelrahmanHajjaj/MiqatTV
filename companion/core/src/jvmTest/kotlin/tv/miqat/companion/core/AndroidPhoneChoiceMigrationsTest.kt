@@ -4,11 +4,17 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import tv.miqat.core.AppearanceLighting
 import tv.miqat.core.PrayerRules
 import tv.miqat.core.ReminderRules
 import tv.miqat.core.UiContract
 
 class AndroidPhoneChoiceMigrationsTest {
+    private fun readerValues(saved: IntProgression, min: Int, max: Int, step: Int, initial: Int): List<Int> {
+        val firstStep = (min.toLong() + step).coerceAtMost(max.toLong()).toInt()
+        return (saved + listOf(min, firstStep, max, initial)).distinct()
+    }
+
     @Test fun schema18SharedPhoneNumbersStillFitTheirEditors() {
         val historical = mapOf(
             "prayer.hijri" to -2..2, "display.size" to (80..150 step 10), "reminders.volume" to (0..100 step 5),
@@ -21,9 +27,15 @@ class AndroidPhoneChoiceMigrationsTest {
             val initial = requireNotNull(System.getProperty("miqat.test.shared.$id")) { "Missing phone default: $id" }.toInt()
             fun offered(value: Int) = value in min..max && (value.toLong() - min) % step == 0L
             assertTrue(step > 0 && offered(initial) && saved.all(::offered), "$id lost a saved number or its phone default")
-            if (id.startsWith("offsets.")) {
-                PrayerRules.validateOffsets(IntArray(6) { min })
-                PrayerRules.validateOffsets(IntArray(6) { max })
+            val spec = SettingSpec(id, "number", "", emptyList(), min, max, step)
+            for (value in readerValues(saved, min, max, step, initial)) {
+                spec.validate(value.toString())
+                when {
+                    id.startsWith("offsets.") -> PrayerRules.validateOffsets(IntArray(6) { value })
+                    id == "reminders.volume" -> PhonePrayerRules.validate(0.0, 0.0, IntArray(6), IntArray(6), IntArray(6), value, 0)
+                    id == "appearance.lighting" -> assertEquals(value, AppearanceLighting.resolve(value, initial))
+                    id == "appearance.mihrab-opacity" -> assertEquals(value, UiContract.mihrabOpacity(value.toDouble()))
+                }
             }
         }
     }
@@ -47,7 +59,7 @@ class AndroidPhoneChoiceMigrationsTest {
             fun offered(value: Int) = value in min..max && (value.toLong() - min) % step == 0L
             assertTrue(step > 0 && offered(initial) && offered(max), "$id invalid bounds or default")
             assertTrue(oldValues.all(::offered), "$id lost values saved by schema 18")
-            for (value in listOf(min, max, (min.toLong() + step).coerceAtMost(max.toLong()).toInt(), initial).distinct()) {
+            for (value in readerValues(oldValues, min, max, step, initial)) {
                 when (id) {
                     "reminders.duration" -> PhonePrayerRules.validate(0.0, 0.0, silent, silent, silent, 0, value)
                     "perPrayer.duration" -> PhonePrayerRules.cutoffMillis(1000, 100, value)

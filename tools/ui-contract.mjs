@@ -32,11 +32,12 @@ export function uiChoices(control) {
     : typeof control.choices === 'string' && Object.hasOwn(choiceSources, control.choices) ? choiceSources[control.choices] : []).slice();
 }
 
-export const minutePickerLabels = {
-  'reminders.before': 'remindChoices',
-  'reminders.close': 'callCloseChoices',
-  'appearance.cycle': 'appearanceCycleChoices',
+const minutePickers = {
+  'reminders.before': {label: 'remindChoices', order: ['5', '10', '15', '20', '30', '0']},
+  'reminders.close': {label: 'callCloseChoices', order: ['0', '1', '5', '10']},
+  'appearance.cycle': {label: 'appearanceCycleChoices', order: ['0', '15', '30']},
 };
+export const minutePickerLabels = Object.fromEntries(Object.entries(minutePickers).map(([id, picker]) => [id, picker.label]));
 
 export function indexedPhoneStrings(strings, phoneControls) {
   const pickerValues = Object.fromEntries(phoneControls.filter(control => Object.hasOwn(minutePickerLabels, control.semanticId))
@@ -44,22 +45,16 @@ export function indexedPhoneStrings(strings, phoneControls) {
   return indexedStrings(strings, pickerValues);
 }
 
-const fixedReminderPickerOrders = {
-  'reminders.before': ['5', '10', '15', '20', '30', '0'],
-  'reminders.close': ['0', '1', '5', '10'],
-};
-
 function validateMinutePicker(control, strings) {
-  if (!Object.hasOwn(minutePickerLabels, control.id)) return;
-  const rows = strings[minutePickerLabels[control.id]];
+  if (!Object.hasOwn(minutePickers, control.id)) return;
+  const {label, order} = minutePickers[control.id];
+  const rows = strings[label];
   const choices = uiChoices(control);
   if (!isChoiceTextList(rows) || choices.length !== rows.choices.length ||
-      choices.some((choice, i) => choice !== rows.choices[i].value ||
-        Number(choice) > (control.id === 'appearance.cycle' ? Math.floor(0x7fffffff / 60_000) : 0x7fffffff)))
+      choices.some((value, index) => value !== rows.choices[index].value))
     throw new Error('Minute picker labels must match saved choices: ' + control.id);
-  const fixed = fixedReminderPickerOrders[control.id];
-  if (fixed && (choices.length !== fixed.length || choices.some((value, index) => value !== fixed[index])))
-    throw new Error('Fixed reminder picker order differs from Android TV: ' + control.id);
+  if (choices.length !== order.length || choices.some((value, index) => value !== order[index]))
+    throw new Error('Fixed minute picker order changed: ' + control.id);
 }
 
 export function sharedUiMethodName(id) {
