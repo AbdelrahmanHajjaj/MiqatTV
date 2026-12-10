@@ -121,6 +121,10 @@ final class LanTv implements TvSettings {
         return snapshotProtocol;
     }
 
+    boolean currentSnapshot() {
+        return snapshotProtocol == config.version;
+    }
+
     boolean syncRecording(String id, java.io.File recording, java.util.function.IntConsumer progress) throws Exception {
         boolean fajr = id.equals("reminders.fajr-voice");
         requireWritable();
@@ -140,7 +144,6 @@ final class LanTv implements TvSettings {
             if (peer != config.version) {
                 incompatiblePeerVersion = peer;
                 needsRefresh = true;
-                snapshotProtocol = CompanionProtocol.NO_VERSION;
                 remoteConnection = null;
                 remote = new JSONObject();
             } else {
@@ -197,7 +200,6 @@ final class LanTv implements TvSettings {
             LanClient.Remote verified = pairedRemote();
             if (!verified.current()) {
                 needsRefresh = true;
-                snapshotProtocol = CompanionProtocol.NO_VERSION;
                 customAdhanSync = false;
                 customSlots = Collections.emptyList();
             }
@@ -252,7 +254,8 @@ final class LanTv implements TvSettings {
 
     synchronized JSONObject command(String id, String value) throws Exception {
         boolean stopping = id.equals("radio.stop") || id.equals("tests.cancel");
-        if (!online || remoteConnection == null || protocolMismatch() || remoteUncertain && !stopping)
+        if (stopping && (!online || remoteUncertain) && !protocolMismatch()) readRemote();
+        if (!online || remoteConnection == null || protocolMismatch() || remoteUncertain)
             throw new IllegalStateException("Refresh remote first");
         boolean offered = false;
         JSONArray commands = remote.optJSONArray("commands");
@@ -293,9 +296,13 @@ final class LanTv implements TvSettings {
         try {
             JSONObject reply = Json.read(cache);
             Object protocol = reply.opt("protocolVersion");
-            boolean current = protocol instanceof Number && ((Number) protocol).doubleValue() == config.version;
-            accept(reply, current);
-            if (current) snapshotProtocol = config.version;
+            int version = CompanionProtocol.NO_VERSION;
+            if (protocol instanceof Number number) {
+                if (number.doubleValue() == config.version) version = config.version;
+                else if (number.doubleValue() == CompanionProtocol.LEGACY_VERSION) version = CompanionProtocol.LEGACY_VERSION;
+            }
+            accept(reply, version != CompanionProtocol.NO_VERSION);
+            snapshotProtocol = version;
         } catch (IOException | JSONException | IllegalArgumentException | IllegalStateException invalid) {
             Log.w(TAG, "TV settings snapshot invalid", PhoneFailure.redact(invalid));
             controls = new JSONArray();
@@ -450,7 +457,7 @@ final class LanTv implements TvSettings {
     }
 
     private void requireWritable() {
-        if (!online || needsRefresh || protocolMismatch() || snapshotProtocol != config.version)
+        if (!online || needsRefresh || protocolMismatch() || !currentSnapshot())
             throw new IllegalStateException("Refresh settings first");
     }
 

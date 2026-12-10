@@ -180,8 +180,6 @@ final class TvRemoteUi {
         a.networkMessage = "sending_command";
         a.network(
                 () -> {
-                    boolean stopping = id.equals("radio.stop") || id.equals("tests.cancel");
-                    if (stopping && !target.online) target.readRemote();
                     JSONObject result = target.command(id, value);
                     if (result.optString("status").equals("accepted"))
                         try {

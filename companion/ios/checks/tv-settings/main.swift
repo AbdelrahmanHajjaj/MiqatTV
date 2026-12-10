@@ -163,27 +163,30 @@ for profile in ["android", "lg"] {
 }
 let inventory = [TVRemoteState.Input(value: "HDMI_1", label: "HDMI 1")]
 let remote = TVRemoteState(commands: allowed, inputs: inventory, media: .init(kind: "radio", state: "loading"))
-let olderTV = TVRemoteInventory(version: 1, state: remote)
-precondition(olderTV.permits("device.inputs", value: "HDMI_1", fresh: true, local: 2, allowed: allowed))
-precondition(!olderTV.permits("device.inputs", value: "unlisted", fresh: true, local: 2, allowed: allowed))
-precondition(!olderTV.permits("radio.stop", value: "", fresh: false, local: 2, allowed: allowed))
-precondition(!olderTV.permits("tests.cancel", value: "", fresh: false, local: 2, allowed: allowed))
-precondition(TVRemoteInventory(version: 2, state: remote).permits("radio.stop", value: "",
-                                                                 fresh: false, local: 2, allowed: allowed))
+let withdrawn = TVRemoteState(commands: ["device.home"], inputs: [], media: nil)
+for version in [Int32(1), Int32(2)] {
+    let tv = TVRemoteInventory(version: version, state: remote)
+    precondition(tv.permits("device.inputs", value: "HDMI_1", fresh: true, allowed: allowed))
+    precondition(!tv.permits("device.inputs", value: "unlisted", fresh: true, allowed: allowed))
+    precondition(!tv.permits("device.home", value: "HDMI_1", fresh: true, allowed: allowed))
+    for action in ["device.home", "device.inputs", "radio.play"] {
+        precondition(!tv.permits(action, fresh: false, allowed: allowed))
+    }
+    for stop in ["radio.stop", "tests.cancel"] {
+        precondition(tv.permits(stop, fresh: false, allowed: allowed))
+        precondition(remote.offers(stop, allowed: allowed))
+        precondition(!withdrawn.offers(stop, allowed: allowed))
+        precondition(!TVRemoteInventory(version: version, state: withdrawn)
+            .permits(stop, fresh: false, allowed: allowed))
+        precondition(!TVRemoteState.unavailable.offers(stop, allowed: allowed))
+    }
+}
 precondition(remote.supported(allowed: allowed)?.commands == allowed)
-precondition(remote.permits("device.inputs", value: "HDMI_1", fresh: true, allowed: allowed))
-precondition(!remote.permits("device.inputs", value: "unlisted", fresh: true, allowed: allowed))
-precondition(!remote.permits("device.home", value: "HDMI_1", fresh: true, allowed: allowed))
-precondition(!remote.permits("device.inputs", fresh: false, allowed: allowed))
-precondition(!remote.permits("radio.play", fresh: false, allowed: allowed))
-precondition(remote.permits("radio.stop", fresh: false, allowed: allowed))
-precondition(remote.permits("tests.cancel", fresh: false, allowed: allowed))
-precondition(!TVRemoteState.unavailable.permits("radio.stop", fresh: false, allowed: allowed))
 let additive = TVRemoteState(commands: ["device.home", "future.command"], inputs: [], media: nil)
     .supported(allowed: allowed)!
 precondition(additive.commands == ["device.home"])
-precondition(additive.permits("device.home", fresh: true, allowed: allowed))
-precondition(!additive.permits("future.command", fresh: true, allowed: allowed))
+precondition(additive.offers("device.home", allowed: allowed))
+precondition(!additive.offers("future.command", allowed: allowed))
 precondition(TVRemoteState(commands: ["future.command"], inputs: [], media: nil)
     .supported(allowed: allowed)?.commands.isEmpty == true)
 precondition(TVRemoteState(commands: ["device.home", "bad command"], inputs: [], media: nil).supported(allowed: allowed) == nil)

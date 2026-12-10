@@ -10,6 +10,7 @@ import org.json.*;
 final class TvSetup {
     private final MainActivity a;
     private String platform = "";
+    String targetHost;
     String channel = "production";
     private int step;
     private boolean local;
@@ -20,6 +21,7 @@ final class TvSetup {
 
     void restore(Bundle state) {
         platform = state.getString("setup-platform", "");
+        targetHost = state.getString("setup-target-host");
         channel = "staging".equals(state.getString("setup-channel")) ? "staging" : "production";
         step = Math.max(0, Math.min(1, state.getInt("setup-step")));
         if (!(platform.equals("android") || platform.equals("lg"))) {
@@ -31,6 +33,7 @@ final class TvSetup {
 
     void save(Bundle state) {
         state.putString("setup-platform", platform);
+        state.putString("setup-target-host", targetHost);
         state.putString("setup-channel", channel);
         state.putInt("setup-step", step);
         state.putBoolean("setup-local", local);
@@ -39,6 +42,7 @@ final class TvSetup {
     void open() {
         step = 0;
         platform = "";
+        targetHost = null;
         channel = "production";
         local = false;
         a.navigate("tv-setup");
@@ -66,12 +70,13 @@ final class TvSetup {
         source();
     }
 
-    void openPlatform(String id) {
-        if (!platform.equals(id)) {
+    void openPlatform(String id, String host) {
+        if (!platform.equals(id) || !java.util.Objects.equals(targetHost, host)) {
             channel = "production";
             local = false;
         }
         platform = id;
+        targetHost = host;
         step = 1;
         if (id.equals("lg")) {
             a.lgSetup = new LgSetup(a, channel, local);
@@ -91,7 +96,7 @@ final class TvSetup {
                             "tv",
                             a.catalog.label(item, a.ar),
                             "",
-                            () -> openPlatform(id));
+                            () -> openPlatform(id, null));
             row.setTag("setup.platform." + id);
             row.setContentDescription(a.catalog.label(item, a.ar));
         }
@@ -172,6 +177,7 @@ final class TvSetup {
         if (platform.equals("android"))
             a.startActivityForResult(
                     new Intent(a, SetupActivity.class)
+                            .putExtra(SetupActivity.EXTRA_SETUP_HOST, targetHost)
                             .putExtra("release-channel", channel)
                             .putExtra("prepared", true),
                     72);
@@ -185,6 +191,7 @@ final class TvSetup {
         if (platform.equals("android"))
             a.startActivityForResult(
                     new Intent(a, SetupActivity.class)
+                            .putExtra(SetupActivity.EXTRA_SETUP_HOST, targetHost)
                             .putExtra("choose-local", true)
                             .putExtra("prepared", true),
                     72);

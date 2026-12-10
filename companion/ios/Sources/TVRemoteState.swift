@@ -23,8 +23,9 @@ struct TVRemoteInventory {
     let version: Int32
     let state: TVRemoteState
 
-    func permits(_ command: String, value: String, fresh: Bool, local: Int32, allowed: [String]) -> Bool {
-        (fresh || version == local) && state.permits(command, value: value, fresh: fresh, allowed: allowed)
+    func permits(_ command: String, value: String = "", fresh: Bool, allowed: [String]) -> Bool {
+        (fresh || command == "radio.stop" || command == "tests.cancel")
+            && state.offers(command, value: value, allowed: allowed)
     }
 }
 
@@ -51,13 +52,10 @@ struct TVRemoteState: Decodable {
         return Self(commands: commands.filter(allowed.contains), inputs: inputs, media: media, input: input)
     }
 
-    func permits(_ command: String, value: String = "", fresh: Bool, allowed: [String]) -> Bool {
+    func offers(_ command: String, value: String = "", allowed: [String]) -> Bool {
         guard allowed.contains(command), commands.contains(command),
               CompanionProtocol.shared.acceptsCommandValue(command: command, value: value) else { return false }
-        if !value.isEmpty {
-            guard inputs.contains(where: { $0.value == value }) else { return false }
-        }
-        return fresh || command == "radio.stop" || command == "tests.cancel"
+        return value.isEmpty || inputs.contains(where: { $0.value == value })
     }
 
     func statusKey(for kind: String) -> String? {

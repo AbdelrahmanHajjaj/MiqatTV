@@ -313,7 +313,7 @@ public final class MainActivity extends Activity {
     void cacheReal(LanTv tv) {
         try {
             catalog.install(tv);
-            if (!tv.cached().getValues().isEmpty())
+            if (!tv.needsRefresh && !tv.cached().getValues().isEmpty())
                 prefs().edit().putString("cache-" + tv.key, tv.cache()).apply();
         } catch (Exception invalid) {
             Log.w(TAG, "TV status refresh failed", invalid);

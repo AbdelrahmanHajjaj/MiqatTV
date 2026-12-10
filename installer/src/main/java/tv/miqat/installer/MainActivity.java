@@ -51,7 +51,9 @@ public abstract class MainActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private Finder finder, pairFinder;
     private Adb adb;
+    public static final String EXTRA_SETUP_HOST = "setup-host";
     private String manageHost;
+    private String targetHost;
     private CleanupUi cleanup;
 
     private LinearLayout stages, footer;
@@ -103,6 +105,7 @@ public abstract class MainActivity extends Activity {
         finder = new Finder(this, tvs -> runOnUiThread(() -> showTvs(tvs)));
 
         manageHost = getIntent().getStringExtra("manage-tv-apps");
+        targetHost = manageHost == null ? getIntent().getStringExtra(EXTRA_SETUP_HOST) : manageHost;
         if (manageHost != null) {
             int port = PairedAndroidUpdate.rememberedPort(this, manageHost);
             if (port > 0) typed(manageHost + ":" + port); else showFind();
@@ -242,7 +245,7 @@ public abstract class MainActivity extends Activity {
         if (tvList == null || tvList.getParent() == null) return;
         tvList.removeAllViews();
         for (Finder.Tv t : tvs) {
-            if (manageHost != null && !manageHost.equals(t.host)) continue;
+            if (targetHost != null && !targetHost.equals(t.host)) continue;
             if (t.classic == 0 && t.tls == 0 && t.pairing == 0) continue;
             tvList.addView(tvCard(t), Ui.wide(this, tvList.getChildCount() == 0 ? 8 : 10));
         }
@@ -315,7 +318,8 @@ public abstract class MainActivity extends Activity {
         field.setBackground(Ui.round(Ui.palette(this).ground, 12, this));
         field.setPadding(dp(14), dp(12), dp(14), dp(12));
         Ui.latin(field);
-        field.setText(manageHost == null ? getPreferences(MODE_PRIVATE).getString("last_tv", "") : manageHost + ":5555");
+        if (manageHost != null) field.setText(String.join(":", manageHost, Integer.toString(Finder.CLASSIC_PORT)));
+        else field.setText(targetHost == null ? getPreferences(MODE_PRIVATE).getString("last_tv", "") : targetHost);
         row.addView(field, Ui.fill(this));
         TextView go = Ui.primary(this, getString(R.string.connect), v -> typed(field.getText().toString()));
         go.setMinHeight(dp(46));
@@ -336,16 +340,16 @@ public abstract class MainActivity extends Activity {
         String s = text.trim().replace(" ", "");
         if (s.isEmpty()) return;
         int colon = s.lastIndexOf(':');
-        if (manageHost != null && (colon <= 0 || !manageHost.equals(s.substring(0, colon)))) {
+        String address = colon > 0 ? s.substring(0, colon) : s;
+        if ((manageHost != null && colon <= 0) || (targetHost != null && !targetHost.equals(address))) {
             fieldMismatch();
             return;
         }
         if (colon > 0) {
             int port = port(s.substring(colon + 1));
             if (port == 0) return;
-            String host = s.substring(0, colon);
-            if (port == Finder.CLASSIC_PORT) go(() -> connect(host, 0, port));
-            else go(() -> connect(host, port, 0));
+            if (port == Finder.CLASSIC_PORT) go(() -> connect(address, 0, port));
+            else go(() -> connect(address, port, 0));
         } else {
             go(() -> scan(s));
         }

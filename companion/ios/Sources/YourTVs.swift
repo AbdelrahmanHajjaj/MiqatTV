@@ -884,8 +884,7 @@ struct TVDetails: View {
 
     private func canSend(_ id: String, value: String = "") -> Bool {
         action == nil && page == "remote" && scenePhase == .active
-            && remote?.permits(id, value: value, fresh: editable, local: Int32(TVProtocol.current.version),
-                               allowed: TVProtocol.current.commands) == true
+            && remote?.permits(id, value: value, fresh: editable, allowed: TVProtocol.current.commands) == true
     }
 
     private func command(_ id: String, value: String) {

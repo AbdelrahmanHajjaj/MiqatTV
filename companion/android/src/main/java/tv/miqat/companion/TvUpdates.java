@@ -67,7 +67,7 @@ final class TvUpdates {
         if ("tv_update_android_setup".equals(status) || "tv_update_lg_setup".equals(status)
                 || "tv_update_android_failed".equals(status) || "tv_update_lg_failed".equals(status)) {
             LanTv target = a.real();
-            if (target != null) a.views.button(a.body, a.t("tv_setup"), () -> a.tvSetup.openPlatform(target.phone.profile))
+            if (target != null) a.views.button(a.body, a.t("tv_setup"), () -> a.tvSetup.openPlatform(target.phone.profile, URI.create(target.phone.url).getHost()))
                     .setTag("tv.update.setup");
         }
         Check checked = result;

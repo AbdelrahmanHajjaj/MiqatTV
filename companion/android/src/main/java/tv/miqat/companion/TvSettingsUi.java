@@ -42,7 +42,7 @@ final class TvSettingsUi {
 
     void restore(Bundle state) {
         LanTv tv = a.real();
-        if (tv != null && (tv.snapshotProtocol() == 0
+        if (tv != null && (!tv.currentSnapshot()
                 || state.getInt("tv-settings-protocol") != tv.snapshotProtocol())) {
             snapshot = tv.cached().getValues().isEmpty() ? null : tv.cached();
             return;

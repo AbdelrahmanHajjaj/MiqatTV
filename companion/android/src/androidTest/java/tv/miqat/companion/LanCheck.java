@@ -298,6 +298,7 @@ final class LanCheck {
         List<String> requests = Collections.synchronizedList(new ArrayList<>());
         AtomicReference<HeldPairReply> pairingRotation = new AtomicReference<>();
         AtomicReference<String> pairedBearer = new AtomicReference<>();
+        AtomicReference<String> legacyStop = new AtomicReference<>();
         Map<String, TlsServer.Response> legacyReplies = Collections.synchronizedMap(new java.util.HashMap<>());
         try (TlsServer server =
                         new TlsServer(
@@ -311,13 +312,20 @@ final class LanCheck {
                                         String bearer = pairedBearer.get();
                                         if (bearer == null || !bearer.equals(request.headers.get("authorization")))
                                             return new TlsServer.Response(403, "{\"error\":\"denied\"}");
-                                        if (request.method.equals("GET") && request.path.equals("/v1/remote"))
-                                            return new TlsServer.Response(200, "{\"commands\":[\"device.home\",\"future.action\"],\"inputs\":[]}");
+                                        if (request.method.equals("GET") && request.path.equals("/v1/remote")) {
+                                            JSONArray offered = new JSONArray().put("device.home").put("future.action");
+                                            String stop = legacyStop.get();
+                                            if (stop != null) offered.put(stop);
+                                            return new TlsServer.Response(200, new JSONObject().put("commands", offered)
+                                                    .put("inputs", new JSONArray()).toString());
+                                        }
                                         if (request.method.equals("POST") && request.path.equals("/v1/command")) {
                                             JSONObject command = Json.read(request.body);
-                                            check("device.home".equals(command.getString("id")) && command.getString("value").isEmpty());
+                                            String id = command.getString("id");
+                                            check(("device.home".equals(id) || id.equals(legacyStop.get())) && command.getString("value").isEmpty());
                                             commands[0]++;
-                                            return new TlsServer.Response(200, "{\"status\":\"accepted\"}");
+                                            String status = legacyStop.get() != null && id.equals("device.home") ? "uncertain" : "accepted";
+                                            return new TlsServer.Response(200, Json.object("status", status).toString());
                                         }
                                     }
                                     if (peerVersion != config.version && request.method.equals("POST"))
@@ -655,7 +663,9 @@ final class LanCheck {
                 rejects(() -> adapter.command("tests.cancel", ""));
                 requests.clear();
                 LanTv upgradedPhone = new LanTv(context, fixture.store, fixture.store.read().get(0), catalog);
+                upgradedPhone.restore(adapter.cache());
                 check(upgradedPhone.connect() && upgradedPhone.online && upgradedPhone.phone.id.equals(pending.id));
+                check(upgradedPhone.snapshotProtocol() == config.version && upgradedPhone.needsRefresh);
                 JSONObject previousRemote = upgradedPhone.readRemote();
                 check(previousRemote.getJSONArray("commands").length() == 1);
                 upgradedPhone.verifyIdentity();
@@ -665,6 +675,32 @@ final class LanCheck {
                 rejects(() -> upgradedPhone.apply(upgradedPhone.cached().getValues(), Collections.singletonMap("display.size", "110")));
                 check(requests.equals(Arrays.asList("GET /v1/info", "GET /v1/info", "GET /v1/remote",
                         "GET /v1/info", "POST /v1/command")));
+                String cachedSettings = upgradedPhone.cache();
+                check(modern.toString().equals(cachedSettings));
+                LanTv restarted = new LanTv(context, fixture.store, fixture.store.read().get(0), catalog);
+                for (int snapshotVersion : new int[]{CompanionProtocol.LEGACY_VERSION, config.version}) {
+                    JSONObject versioned = new JSONObject(cachedSettings).put("protocolVersion", snapshotVersion).put("systemClock", "24");
+                    restarted.restore(versioned.toString());
+                    String restoredCache = restarted.cache();
+                    check(restarted.connect() && restarted.needsRefresh);
+                    restarted.readRemote();
+                    check(restarted.cache().equals(restoredCache) && restarted.snapshotProtocol() == snapshotVersion
+                            && "24".equals(restarted.systemClock));
+                    rejects(() -> restarted.apply(restarted.cached().getValues(), Collections.singletonMap("display.size", "110")));
+                }
+                for (String stop : new String[]{"radio.stop", "tests.cancel"}) {
+                    legacyStop.set(stop);
+                    upgradedPhone.readRemote();
+                    check("uncertain".equals(upgradedPhone.command("device.home", "").getString("status")));
+                    requests.clear();
+                    check("accepted".equals(upgradedPhone.command(stop, "").getString("status")));
+                    check(requests.equals(Arrays.asList("GET /v1/info", "GET /v1/remote", "POST /v1/command")));
+                    check("uncertain".equals(upgradedPhone.command("device.home", "").getString("status")));
+                    legacyStop.set(null);
+                    requests.clear();
+                    rejects(() -> upgradedPhone.command(stop, ""));
+                    check(requests.equals(Arrays.asList("GET /v1/info", "GET /v1/remote")));
+                }
                 check(writes[0] == writesBefore && fixture.store.read().get(0).id.equals(pending.id));
             } finally {
                 fixtureVersion.set(config.version);
@@ -767,7 +803,7 @@ final class LanCheck {
                 LiveUiCheck.untilUi(test, () -> !activity.remoteUi.remoteLoading);
                 checkSyncTimeline(test, activity, setting, uncertain, rejectSync, syncStarted, syncRelease, capture);
                 checkThemeRecovery(test, activity, activeTheme, storedTheme, writes);
-                checkLgCustomTheme(test, activity, lgTheme, lgClock, lgPalette,
+                checkLgCustomTheme(test, activity, pairing, config.version, lgTheme, lgClock, lgPalette,
                         Catalog.specs(lgControls).get(0).getOptions());
                 test.runOnMainSync(() -> activity.tvListUi.forgetTv(activity.real()));
                 LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.lanTvs.isEmpty());
@@ -993,13 +1029,29 @@ final class LanCheck {
                         String lastHost = activity.getSharedPreferences("SetupActivity", Context.MODE_PRIVATE).getString("last_tv", "");
                         PhoneUiCheck.check(!tv.miqat.installer.PairedAndroidUpdate.remembered(activity, host, lastHost),
                                 "Update navigation requires the fixture TV to have no saved installation connection");
-                        PhoneUiCheck.on(test, () -> {
-                            activity.body.findViewWithTag("tv.updates").performClick();
-                            android.view.View setup = activity.body.findViewWithTag("tv.update.setup");
-                            PhoneUiCheck.check(setup != null && setup.performClick() && activity.page.equals("tv-setup")
-                                            && activity.body.findViewWithTag("setup.instruction.1") != null,
-                                    "The paired TV update action reaches Android setup without compatible sync");
-                        });
+                        AtomicReference<android.content.Intent> installer = new AtomicReference<>();
+                        android.app.Instrumentation.ActivityMonitor monitor = new android.app.Instrumentation.ActivityMonitor() {
+                            @Override public android.app.Instrumentation.ActivityResult onStartActivity(android.content.Intent intent) {
+                                if (intent.getComponent() == null || !SetupActivity.class.getName().equals(intent.getComponent().getClassName())) return null;
+                                installer.set(intent);
+                                return new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED, null);
+                            }
+                        };
+                        test.addMonitor(monitor);
+                        try {
+                            PhoneUiCheck.on(test, () -> {
+                                activity.body.findViewWithTag("tv.updates").performClick();
+                                android.view.View setup = activity.body.findViewWithTag("tv.update.setup");
+                                PhoneUiCheck.check(setup != null && setup.performClick() && activity.page.equals("tv-setup")
+                                                && activity.body.findViewWithTag("setup.instruction.1") != null,
+                                        "The paired TV update action reaches Android setup without compatible sync");
+                                activity.getWindow().getDecorView().findViewWithTag("setup.continue").performClick();
+                            });
+                            PhoneUiCheck.check(installer.get() != null && host.equals(installer.get().getStringExtra(SetupActivity.EXTRA_SETUP_HOST)),
+                                    "The Android installer receives this paired TV's address");
+                        } finally {
+                            test.removeMonitor(monitor);
+                        }
                     }
                 } finally {
                     fixtureVersion.set(currentVersion);
@@ -1081,13 +1133,42 @@ final class LanCheck {
         return false;
     }
 
-    private static void checkLgCustomTheme(android.app.Instrumentation test, MainActivity activity,
+    private static void checkLgCustomTheme(android.app.Instrumentation test, MainActivity activity, Pairing pairing, int version,
             AtomicReference<String> lgTheme, AtomicReference<Object> lgClock, AtomicReference<JSONObject> lgPalette,
             List<String> choices) throws Exception {
         int custom = choices.indexOf("custom");
         check(custom >= 0 && choices.size() > 1);
         String original = choices.get(custom == 0 ? 1 : custom - 1);
+        Phones.Phone previous = activity.real().phone;
+        PhoneUiCheck.on(test, () -> activity.tvListUi.forgetTv(activity.real()));
+        LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.lanTvs.isEmpty());
+        pairing.revoke(previous.id);
         lgTheme.set(original);
+        String qr = PairingQr.encode(previous.url, previous.pin, pairing.open(SystemClock.elapsedRealtime()), version);
+        PairRequest request = new PairRequest(qr, activity, activity.phones);
+        request.request("LG fixture phone");
+        pairing.approve(request.nonce, SystemClock.elapsedRealtime());
+        Phones.Phone paired = request.poll();
+        Phones.Phone saved = activity.phones.read().get(0);
+        check(paired != null && saved.id.equals(paired.id) && !saved.id.equals(previous.id)
+                && saved.profile.equals("lg") && !saved.pending);
+        PhoneUiCheck.on(test, () -> activity.pairingUi.paired(saved));
+        LiveUiCheck.untilUi(test, () -> !activity.networkBusy && !activity.remoteUi.remoteLoading);
+        android.content.SharedPreferences preferences = activity.prefs();
+        String lastHost = preferences.getString("lg-host", null);
+        try {
+            check(preferences.edit().putString("lg-host", "192.0.2.2").commit());
+            PhoneUiCheck.on(test, () -> {
+                activity.tvUpdates.open();
+                activity.body.findViewWithTag("tv.update.setup").performClick();
+                android.widget.EditText address = activity.body.findViewWithTag("lg.host");
+                PhoneUiCheck.check(address != null && !address.isEnabled()
+                                && java.net.URI.create(saved.url).getHost().contentEquals(address.getText()),
+                        "LG setup uses the selected TV even when another address was previously saved");
+            });
+        } finally {
+            check(preferences.edit().putString("lg-host", lastHost).commit());
+        }
         PhoneUiCheck.on(test, () -> {
             activity.page = "settings";
             activity.section = "appearance";
@@ -1123,6 +1204,10 @@ final class LanCheck {
 
         LanTv restored = new LanTv(activity, activity.phones, activity.real().phone, activity.catalog);
         String cached = activity.real().cache();
+        JSONObject legacy = Json.read(cached).put("protocolVersion", CompanionProtocol.LEGACY_VERSION);
+        restored.restore(legacy.toString());
+        check(restored.snapshotProtocol() == CompanionProtocol.LEGACY_VERSION && restored.needsRefresh
+                && "24".equals(restored.systemClock) && savedGround.equals(restored.customPalette.getString("lapis-900")));
         restored.restore(cached);
         check("24".equals(restored.systemClock) && "system".equals(restored.cached().getValues().get("display.clock")));
         check(restored.customPalette != null && savedGround.equals(restored.customPalette.getString("lapis-900")));

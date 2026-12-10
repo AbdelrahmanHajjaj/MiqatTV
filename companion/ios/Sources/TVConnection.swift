@@ -222,7 +222,7 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
 
     @MainActor func command(_ id: String, value: String, on tv: PairedTV) async throws -> TVRemoteState.Result {
         let inventory = try await remote(for: tv)
-        guard inventory.state.permits(id, value: value, fresh: true, allowed: TVProtocol.current.commands)
+        guard inventory.state.offers(id, value: value, allowed: TVProtocol.current.commands)
         else { return TVRemoteState.Result(status: .unavailable) }
         return try await exchange("command", as: TVRemoteState.Result.self,
                                   body: ["id": id, "value": value], credential: tv.credential,
