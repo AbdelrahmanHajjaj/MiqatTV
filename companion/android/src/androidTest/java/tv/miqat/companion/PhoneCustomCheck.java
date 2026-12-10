@@ -6,6 +6,7 @@ import android.content.*;
 import org.json.*;
 
 import tv.miqat.core.ReminderEvent;
+import tv.miqat.core.UiContract;
 
 import java.io.*;
 import java.nio.file.*;
@@ -495,6 +496,7 @@ final class PhoneCustomCheck {
                             && manager.getNotificationChannel(PhoneAlarms.VIBRATION)
                                     .shouldVibrate(),
                     "Vibration channel has sound or no vibration");
+            checkSchema18Numbers(c, current.data);
         } finally {
             PhoneStore.preferences(c).edit().clear().commit();
             base.deleteSharedPreferences(key + "phone-prayer");
@@ -504,6 +506,51 @@ final class PhoneCustomCheck {
             Files.deleteIfExists(audio.toPath());
             Files.delete(directory.toPath());
         }
+    }
+
+    private static void checkSchema18Numbers(Context c, PhoneData data) throws Exception {
+        int version = 18;
+        Map<String, String> saved = new LinkedHashMap<>(data.defaults);
+        saved.keySet().retainAll(data.idsAt(version));
+        Map<String, List<String>> numbers = new LinkedHashMap<>();
+        int batches = 0;
+        for (JSONObject control : data.controls.values()) {
+            String id = control.getString("id");
+            if (!saved.containsKey(id) || !control.getString("kind").equals("number")) continue;
+            String shared = control.optString("semanticId");
+            int min = shared.isEmpty() ? control.getInt("minimum") : UiContract.INSTANCE.minimum(shared);
+            int max = shared.isEmpty() ? control.getInt("maximum") : UiContract.INSTANCE.maximum(shared);
+            int step = shared.isEmpty() ? control.optInt("step", 1) : UiContract.INSTANCE.numberStep(shared);
+            PhoneUiCheck.check(step > 0 && min <= max, "Invalid numeric fixture bounds for " + id);
+            List<String> values = new ArrayList<>();
+            for (long value = min; value <= max; value += step) values.add(Long.toString(value));
+            numbers.put(id, values);
+            batches = Math.max(batches, values.size());
+        }
+
+        Map<String, String> expected = new LinkedHashMap<>(data.defaults);
+        boolean checkedFajr90 = false;
+        for (int batch = 0; batch < batches; batch++) {
+            int index = batch;
+            for (Map.Entry<String, List<String>> number : numbers.entrySet()) {
+                List<String> values = number.getValue();
+                saved.put(number.getKey(), values.get(index++ % values.size()));
+            }
+            expected.putAll(saved);
+            String record = new JSONObject().put("version", version).put("values", new JSONObject(saved)).toString();
+            PhoneStore reopened;
+            if (!checkedFajr90 && "90".equals(saved.get("call.fajr.duration"))) {
+                PhoneUiCheck.check(PhoneStore.preferences(c).edit().putString("settings", record).commit(),
+                        "Could not write the schema 18 Fajr duration record");
+                reopened = PhoneStore.read(c);
+                PhoneUiCheck.check(reopened.number("call.fajr.duration") == 90, "Lost the saved 90-second Fajr duration");
+                checkedFajr90 = true;
+            } else {
+                reopened = PhoneStore.parse(data, record);
+            }
+            PhoneUiCheck.check(reopened.values.equals(expected), "Schema 18 settings changed in numeric batch " + batch);
+        }
+        PhoneUiCheck.check(checkedFajr90, "Schema 18 did not exercise the 90-second Fajr duration");
     }
 
     private static void checkRetiredChoice(Context c, PhoneData current) throws Exception {
