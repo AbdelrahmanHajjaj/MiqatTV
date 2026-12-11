@@ -43,7 +43,14 @@ import io.github.muntashirakon.adb.AdbPairingRequiredException;
 public abstract class MainActivity extends Activity {
     InstallerPalette palette = InstallerPalette.DEFAULT;
 
-    protected abstract void verifyPairedTarget(String host) throws Exception;
+    @FunctionalInterface
+    protected interface WirelessCodeAuthorization {
+        boolean consume() throws Exception;
+    }
+
+    protected abstract WirelessCodeAuthorization verifyPairedTarget(String host) throws Exception;
+
+    protected abstract String pairedConnectInstruction() throws Exception;
 
     protected InstallerPalette createPalette() { return InstallerPalette.DEFAULT; }
 
@@ -371,7 +378,8 @@ public abstract class MainActivity extends Activity {
         int g = gen;
         work.execute(() -> {
             try {
-                Adb a = adb(host);
+                WirelessCodeAuthorization authorization = targetHost == null ? null : verifyPairedTarget(host);
+                Adb a = transport();
                 List<Integer> open = Finder.scanPorts(host);
                 if (g != gen) return;
                 for (int port : open) {
@@ -386,7 +394,7 @@ public abstract class MainActivity extends Activity {
                         }
                     } catch (AdbPairingRequiredException e) {
                         Log.i("MiqatInstaller", "Pairing is required", e);
-                        post(g, () -> showPair(host, port));
+                        post(g, () -> showPair(host, port, authorization));
                         return;
                     } catch (Exception notAdb) {
                         Log.i("MiqatInstaller", "Port is not an ADB endpoint", notAdb);
@@ -416,8 +424,10 @@ public abstract class MainActivity extends Activity {
         int g = gen;
         work.execute(() -> {
             Adb a;
+            WirelessCodeAuthorization authorization;
             try {
-                a = adb(host);
+                authorization = targetHost == null ? null : verifyPairedTarget(host);
+                a = transport();
                 a.disconnect();
             } catch (Exception e) {
                 Log.w("MiqatInstaller", "Could not prepare the TV connection", e);
@@ -432,7 +442,7 @@ public abstract class MainActivity extends Activity {
                     }
                 } catch (AdbPairingRequiredException e) {
                     Log.i("MiqatInstaller", "Pairing is required", e);
-                    post(g, () -> showPair(host, tls));
+                    post(g, () -> showPair(host, tls, authorization));
                     return;
                 } catch (Exception e) {
                     Log.w("MiqatInstaller", "Could not connect to the TV", e);
@@ -476,7 +486,7 @@ public abstract class MainActivity extends Activity {
     // Connect: pairing
 
     /** Pairing for Wireless debugging: the TV shows a six-digit code and its own pairing port. */
-    private void showPair(String host, int tlsPort) {
+    private void showPair(String host, int tlsPort, WirelessCodeAuthorization authorization) {
         stopFinders();
         frame(CONNECT, Hero.Mode.PAIR, getString(R.string.pair_title), getString(R.string.pair_lead));
         LinearLayout card = Ui.card(this);
@@ -542,7 +552,7 @@ public abstract class MainActivity extends Activity {
             String c = code.code();
             int pp = port(port.getText());
             if (c.length() != 6 || pp == 0) return;
-            go(() -> pair(host, pp, c, tlsPort));
+            go(() -> pair(host, pp, c, tlsPort, authorization));
         });
         foot(pairButton);
         foot(Ui.secondary(this, getString(R.string.back), v -> go(this::showFind)));
@@ -559,17 +569,24 @@ public abstract class MainActivity extends Activity {
         }
     }
 
-    private void pair(String host, int pairPort, String code, int tlsPort) {
+    private void pair(String host, int pairPort, String code, int tlsPort, WirelessCodeAuthorization authorization) {
         stopFinders();
         frame(CONNECT, Hero.Mode.PAIR, getString(R.string.pair_title), getString(R.string.pairing));
         back = null;
         int g = gen;
         work.execute(() -> {
             try {
-                Adb a = adb(host);
+                if (targetHost != null && (authorization == null || !authorization.consume())) {
+                    fail(g, getString(R.string.cleanup_reconnect));
+                    return;
+                }
+                Adb a = transport();
                 a.pair(host, pairPort, code);
                 a.disconnect();
-                if (a.connect(host, tlsPort)) {
+                if (targetHost != null) {
+                    String instruction = pairedConnectInstruction();
+                    post(g, () -> showPairedConnect(instruction, () -> connect(host, tlsPort, 0)));
+                } else if (a.connect(host, tlsPort)) {
                     connected(g, tlsPort);
                 } else {
                     fail(g, getString(R.string.error_connect, host));
@@ -579,6 +596,13 @@ public abstract class MainActivity extends Activity {
                 fail(g, getString(R.string.pair_failed, message(e)));
             }
         });
+    }
+
+    private void showPairedConnect(String instruction, Runnable connect) {
+        frame(CONNECT, Hero.Mode.PAIR, getString(R.string.badge_wireless), instruction);
+        foot(Ui.primary(this, getString(R.string.stage_connect), v -> go(connect)));
+        back = () -> go(this::showFind);
+        foot(Ui.secondary(this, getString(R.string.back), v -> back.run()));
     }
 
     // Install
@@ -1027,8 +1051,12 @@ public abstract class MainActivity extends Activity {
         pairFinder = null;
     }
 
-    private synchronized Adb adb(String address) throws Exception {
+    private Adb adb(String address) throws Exception {
         if (targetHost != null) verifyPairedTarget(address);
+        return transport();
+    }
+
+    private synchronized Adb transport() throws Exception {
         if (adb == null) adb = new Adb(this);
         return adb;
     }

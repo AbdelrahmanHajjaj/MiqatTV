@@ -7,8 +7,10 @@ struct DownloadCheck {
         var paired = TVSetupAddress.paired("192.168.1.20").restoring("192.168.1.21")
         paired.value = "192.168.1.22"
         precondition(paired.value == "192.168.1.20")
+        precondition(paired.wirelessPairingInstruction == "tv_adb_reopen_miqat")
         var manual = TVSetupAddress.editable("").restoring("192.168.1.21")
         precondition(manual.value == "192.168.1.21")
+        precondition(manual.wirelessPairingInstruction == "tv_adb_paired")
         manual.value = "192.168.1.22"
         precondition(manual.restoring("192.168.1.21").value == "192.168.1.22")
 

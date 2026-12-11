@@ -85,6 +85,19 @@ struct PairedTV: Codable, Equatable, Identifiable {
     }
 }
 
+struct VerifiedInstallerTarget {
+    let tv: PairedTV
+    let wirelessCode: WirelessCodeHandoff
+
+    @MainActor func submitCode(for action: PairedInstallerAction, saved: PairedTV?, foreground: Bool,
+                               nowMillis: Int64, pair: () -> Void) -> Bool {
+        let selected = foreground && tv.profile == "android" && action.matches(tv) && action.matches(saved)
+        guard wirelessCode.consume(nowMillis: nowMillis, sameTarget: selected) else { return false }
+        pair()
+        return true
+    }
+}
+
 enum PairedInstallerAction {
     case update(PairedTV)
     case manageApps(PairedTV)

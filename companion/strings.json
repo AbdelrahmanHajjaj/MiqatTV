@@ -447,6 +447,7 @@
   "tv_adb_pair_wireless":{"en":"Pair with TV","ar":"إقران بالتلفاز"},
   "tv_adb_pairing":{"en":"Pairing with the TV…","ar":"جارٍ الإقران بالتلفاز…"},
   "tv_adb_paired":{"en":"Paired. Check the debugging port and connect.","ar":"تم الإقران. تحقّق من منفذ التصحيح ثم اتصل."},
+  "tv_adb_reopen_miqat":{"en":"Open Miqat on the TV, then select Connect","ar":"افتح ميقات على التلفاز، ثم اختر الاتصال"},
   "tv_adb_pairing_failed":{"en":"Pairing failed. Open a new code on the TV and check the pairing port.","ar":"تعذّر الإقران. افتح رمزًا جديدًا على التلفاز وتحقّق من منفذ الإقران."},
   "tv_adb_cleanup_manage":{"en":"Manage TV apps","ar":"إدارة تطبيقات التلفاز"},
   "tv_adb_cleanup_intro":{"en":"Cleanup is optional. To return, open TV, select your TV, then choose Manage TV apps.","ar":"تنظيف التلفاز اختياري. للعودة، افتح التلفاز واختر تلفازك ثم إدارة تطبيقات التلفاز."},

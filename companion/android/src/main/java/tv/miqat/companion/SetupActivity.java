@@ -1,6 +1,10 @@
 package tv.miqat.companion;
 
+import android.os.SystemClock;
 import android.util.Log;
+import tv.miqat.companion.core.WirelessCodeHandoff;
+import tv.miqat.companion.lan.LanConfig;
+import tv.miqat.companion.lan.Pairing;
 
 /** Host the shared installer with the companion's selected language. */
 public final class SetupActivity extends tv.miqat.installer.MainActivity {
@@ -8,9 +12,34 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
     static final String EXTRA_PAIRED_PIN = "paired-tv-pin";
     static final int RESULT_REPAIR_PAIRING = RESULT_FIRST_USER;
 
-    @Override protected void verifyPairedTarget(String host) throws Exception {
+    private volatile Object foregroundSession = new Object();
+    private Phones.Phone selected;
+
+    @Override protected void onStart() {
+        super.onStart();
+        if (foregroundSession == null) foregroundSession = new Object();
+    }
+
+    @Override protected void onStop() {
+        foregroundSession = null;
+        super.onStop();
+    }
+
+    @Override protected WirelessCodeAuthorization verifyPairedTarget(String host) throws Exception {
+        Object session = foregroundSession;
         try {
-            LanTv.verifySetupTarget(this, new Phones(this), getIntent().getStringExtra(EXTRA_PAIRED_PIN), host, "android");
+            Phones store = new Phones(this);
+            String pin = getIntent().getStringExtra(EXTRA_PAIRED_PIN);
+            Phones.Phone verified = LanTv.verifySetupTarget(this, store, pin, host, "android");
+            if (selected != null && !Pairing.equal(selected.credential(), verified.credential()))
+                throw new java.io.IOException("Selected TV grant changed");
+            selected = verified;
+            WirelessCodeHandoff handoff = new WirelessCodeHandoff(SystemClock.elapsedRealtime(), new LanConfig(this).pairWindowMillis);
+            return () -> {
+                Phones.Phone current = LanTv.savedSetupTarget(store, pin, host, "android");
+                return handoff.consume(SystemClock.elapsedRealtime(), session != null && session == foregroundSession
+                        && Pairing.equal(verified.credential(), current.credential()));
+            };
         } catch (java.io.IOException | java.security.GeneralSecurityException | java.net.URISyntaxException
                 | org.json.JSONException | IllegalStateException | IllegalArgumentException failure) {
             Log.w(TAG, "Saved TV identity could not be verified for setup", failure);
@@ -20,6 +49,10 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
             });
             throw failure;
         }
+    }
+
+    @Override protected String pairedConnectInstruction() throws Exception {
+        return PhoneData.get(this).text("tv_adb_reopen_miqat", PhoneAlarms.arabic(this));
     }
 
     @Override protected tv.miqat.installer.InstallerPalette createPalette() {

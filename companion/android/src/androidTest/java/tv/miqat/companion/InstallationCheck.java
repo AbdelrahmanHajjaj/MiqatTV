@@ -93,6 +93,7 @@ final class InstallationCheck {
                     "Embedded installer must keep the phone's selected palette");
             CompanionCheck.check(
                     key.exists() == hadKey, "Opening setup must not create ADB credentials");
+            waitsForPairedConnect(test, (SetupActivity) installer, phone.t("tv_adb_reopen_miqat"));
             rejectsOutOfRangePairingPort(test, installer);
             test.runOnMainSync(installer::onBackPressed);
             test.waitForIdleSync();
@@ -181,14 +182,37 @@ final class InstallationCheck {
         }
     }
 
+    private static void waitsForPairedConnect(Instrumentation test, SetupActivity installer, String expected) throws Exception {
+        String instruction = installer.pairedConnectInstruction();
+        CompanionCheck.check(expected.equals(instruction), "Paired setup instruction must use the phone language");
+        java.lang.reflect.Method show = tv.miqat.installer.MainActivity.class.getDeclaredMethod(
+                "showPairedConnect", String.class, Runnable.class);
+        show.setAccessible(true);
+        test.runOnMainSync(() -> {
+            int[] attempts = {0};
+            Runnable connect = () -> attempts[0]++;
+            try {
+                show.invoke(installer, instruction, connect);
+            } catch (ReflectiveOperationException error) {
+                throw new AssertionError(error);
+            }
+            View root = installer.getWindow().getDecorView();
+            View button = find(root, installer.getString(tv.miqat.installer.R.string.stage_connect));
+            CompanionCheck.check(find(root, expected) != null && button != null && attempts[0] == 0,
+                    "Showing the paired setup instruction must wait for Connect");
+            CompanionCheck.check(button.performClick() && attempts[0] == 1, "Connect must continue the selected setup once");
+        });
+    }
+
     private static void rejectsOutOfRangePairingPort(Instrumentation test, Activity installer) {
         test.runOnMainSync(() -> {
             try {
                 java.lang.reflect.Method pair =
                         tv.miqat.installer.MainActivity.class.getDeclaredMethod(
-                                "showPair", String.class, int.class);
+                                "showPair", String.class, int.class,
+                                Class.forName("tv.miqat.installer.MainActivity$WirelessCodeAuthorization"));
                 pair.setAccessible(true);
-                pair.invoke(installer, "192.0.2.1", 0);
+                pair.invoke(installer, "192.0.2.1", 0, null);
             } catch (ReflectiveOperationException error) {
                 throw new AssertionError(error);
             }

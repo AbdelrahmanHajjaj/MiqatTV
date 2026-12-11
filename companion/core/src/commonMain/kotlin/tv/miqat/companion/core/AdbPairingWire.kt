@@ -47,3 +47,16 @@ object AdbPairingWire {
         return plaintext.decodeToString(startIndex = 1, endIndex = end)
     }
 }
+
+class WirelessCodeHandoff(private val verifiedAtMillis: Long, private val windowMillis: Long) {
+    private var unused = true
+
+    fun cancel() { unused = false }
+
+    fun consume(nowMillis: Long, sameTarget: Boolean): Boolean {
+        val allowed = unused && sameTarget && verifiedAtMillis >= 0 && nowMillis >= verifiedAtMillis &&
+            nowMillis - verifiedAtMillis < windowMillis
+        unused = false
+        return allowed
+    }
+}

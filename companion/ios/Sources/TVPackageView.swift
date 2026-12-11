@@ -1,3 +1,4 @@
+import MiqatKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -45,7 +46,7 @@ struct TVPackageView: View {
     @State private var finishCleanupSetup = false
     @State private var showOtherApps = false
     @State private var showOtherStatus = false
-    @State private var verifiedTV: PairedTV?
+    @State private var verifiedTarget: VerifiedInstallerTarget?
     @State private var verificationFailure: String?
     @State private var verificationRetry = 0
     @State private var cleanupPackage: String?
@@ -70,7 +71,7 @@ struct TVPackageView: View {
 
     private var installerAvailable: Bool {
         guard let pairedAction else { return true }
-        return scenePhase == .active && pairedAction.matches(verifiedTV) && pairedAction.matches(savedTV)
+        return scenePhase == .active && pairedAction.matches(verifiedTarget?.tv) && pairedAction.matches(savedTV)
     }
 
     private var connected: Bool { setup == .lg ? lg.connected : android.connected }
@@ -153,7 +154,7 @@ struct TVPackageView: View {
         .navigationDestination(isPresented: $finishCleanupSetup) { TVPairing(preferences: preferences) }
         .task(id: VerificationRequest(saved: savedTV, active: scenePhase == .active, retry: verificationRetry)) {
             guard let pairedAction else { return }
-            verifiedTV = nil
+            verifiedTarget = nil
             verificationFailure = nil
             guard scenePhase == .active else { return }
             if await verify(pairedAction), managedTV != nil { android.reconnectCleanup() }
@@ -166,13 +167,13 @@ struct TVPackageView: View {
         .onChange(of: channel) { _, _ in clearPackage() }
         .onAppear { if setup == .lg { lg.refreshIdentity() } }
         .onDisappear {
-            verifiedTV = nil
+            verifiedTarget = nil
             stopSetup()
             clearPackage()
         }
         .onChange(of: scenePhase) { _, phase in
             guard setup != nil, phase == .background else { return }
-            verifiedTV = nil
+            verifiedTarget = nil
             confirmingInstall = false
             confirmingForget = false
             confirmingSetup = false
@@ -223,7 +224,10 @@ struct TVPackageView: View {
                     Text(preferences.text("tv_find_wireless")).tag(true)
                 }
                 .disabled(android.busy || android.wirelessApproval != nil)
-                .onChange(of: android.wireless) { _, _ in android.pairingCode = "" }
+                .onChange(of: android.wireless) { _, enabled in
+                    android.pairingCode = ""
+                    if !enabled { verifiedTarget?.wirelessCode.cancel() }
+                }
                 DisclosureGroup(preferences.text("tv_adb_enable")) {
                     Text(preferences.text(android.wireless ? "tv_adb_wireless_steps" : "tv_adb_steps"))
                 }
@@ -291,11 +295,13 @@ struct TVPackageView: View {
                 }
                 Button(preferences.text("lg_disconnect")) { stopSetup() }
             } else if android.wireless && !android.paired {
-                Button(preferences.text("tv_adb_pair_wireless")) { performInstallerAction { android.pair() } }
+                Button(preferences.text("tv_adb_pair_wireless")) { submitWirelessCode() }
                     .disabled(task != nil || importing || android.pairingCode.isEmpty)
             } else {
-                Button(preferences.text("lg_connect")) { performInstallerAction { android.connect() } }
-                    .disabled(task != nil || importing)
+                Button(preferences.text(pairedAction != nil && android.wireless && android.paired ? "lg_phase_connect" : "lg_connect")) {
+                    performInstallerAction { android.connect() }
+                }
+                .disabled(task != nil || importing)
             }
             if let status = android.status { Text(preferences.text(status)).foregroundStyle(.secondary) }
             if managedTV == nil && ["lg_installed", "lg_launched", "tv_adb_configured", "tv_adb_personal_saved"].contains(android.status ?? "") {
@@ -529,17 +535,31 @@ struct TVPackageView: View {
                 return try await link.verifiedVersion(for: tv)
             }
             guard scenePhase == .active, action.matches(savedTV) else { throw TVConnectionError.invalid }
-            verifiedTV = verified
+            verifiedTarget = VerifiedInstallerTarget(tv: verified,
+                wirelessCode: WirelessCodeHandoff(verifiedAtMillis: uptimeMillis, windowMillis: Int64(TVProtocol.current.pairWindowMillis)))
             verificationFailure = nil
             return true
         } catch {
             if !Task.isCancelled {
                 TVConnection.reportFailure(error, action: "Paired TV installer identity")
-                verifiedTV = nil
+                verifiedTarget = nil
                 verificationFailure = TVConnectionError.message(for: error, fallback: "scan_other")
                 stopSetup()
             }
             return false
+        }
+    }
+
+    private var uptimeMillis: Int64 { Int64(ProcessInfo.processInfo.systemUptime * 1_000) }
+
+    private func submitWirelessCode() {
+        guard installerAvailable, task == nil else { return }
+        guard let pairedAction else { android.pair(); return }
+        guard verifiedTarget?.submitCode(for: pairedAction, saved: savedTV, foreground: scenePhase == .active,
+                                         nowMillis: uptimeMillis, pair: android.pair) == true else {
+            verifiedTarget = nil
+            verificationFailure = "scan_other"
+            return
         }
     }
 
@@ -559,6 +579,7 @@ struct TVPackageView: View {
     }
 
     private func stopSetup() {
+        verifiedTarget?.wirelessCode.cancel()
         selectedOption = nil
         confirmingCleanup = false
         if setup == .lg { lg.disconnect() }

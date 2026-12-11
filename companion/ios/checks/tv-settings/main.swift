@@ -212,6 +212,35 @@ for profile in ["android", "lg"] {
         } catch TVConnectionError.invalid { precondition(!update.matches(stale)) }
     }
 }
+let handoffAction = PairedInstallerAction.update(savedTV)
+var companionAvailable = true
+var identityChecks = 0
+@MainActor func checkHandoffIdentity(_ target: PairedTV) throws -> Int32 {
+    identityChecks += 1
+    guard companionAvailable, target == savedTV else { throw TVConnectionError.unconfirmed }
+    return 1
+}
+let beforeCode = try await handoffAction.authorize(saved: savedTV, verify: checkHandoffIdentity)
+let handoff = VerifiedInstallerTarget(tv: beforeCode, wirelessCode: WirelessCodeHandoff(verifiedAtMillis: 10, windowMillis: 5))
+var codeSubmissions = 0
+companionAvailable = false
+precondition(handoff.submitCode(for: handoffAction, saved: savedTV, foreground: true, nowMillis: 11) { codeSubmissions += 1 })
+precondition(!handoff.submitCode(for: handoffAction, saved: savedTV, foreground: true, nowMillis: 12) { codeSubmissions += 1 })
+precondition(codeSubmissions == 1 && identityChecks == 1)
+do {
+    _ = try await handoffAction.authorize(saved: savedTV, verify: checkHandoffIdentity)
+    preconditionFailure("A code submission authorized an installation without Miqat")
+} catch TVConnectionError.unconfirmed { precondition(identityChecks == 2) }
+companionAvailable = true
+let afterCode = try await handoffAction.authorize(saved: savedTV, verify: checkHandoffIdentity)
+precondition(afterCode == savedTV && identityChecks == 3)
+for (saved, foreground, now) in [(replacementTV, true, 11), (repairedTV, true, 11), (pendingTV, true, 11),
+                                 (savedTV, false, 11), (savedTV, true, 15)] {
+    let invalid = VerifiedInstallerTarget(tv: savedTV, wirelessCode: WirelessCodeHandoff(verifiedAtMillis: 10, windowMillis: 5))
+    precondition(!invalid.submitCode(for: handoffAction, saved: saved, foreground: foreground, nowMillis: Int64(now)) {
+        preconditionFailure("A changed, backgrounded or expired pairing submitted a debugging code")
+    })
+}
 let historicalData = try JSONEncoder().encode(pendingTV)
 precondition(!String(decoding: historicalData, as: UTF8.self).contains("grantVersion"))
 let historicalGrant = try JSONDecoder().decode(PairedTV.self, from: historicalData)

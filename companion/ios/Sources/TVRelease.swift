@@ -26,6 +26,13 @@ enum TVSetupAddress {
         }
     }
 
+    var wirelessPairingInstruction: String {
+        switch self {
+        case .paired: "tv_adb_reopen_miqat"
+        case .editable: "tv_adb_paired"
+        }
+    }
+
     func restoring(_ remembered: @autoclosure () -> String?) -> Self {
         guard case .editable("") = self, let host = remembered() else { return self }
         return .editable(host)

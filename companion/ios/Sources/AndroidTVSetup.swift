@@ -104,7 +104,7 @@ final class AndroidTVSetup: ObservableObject {
                 try Task.checkCancellation()
                 self.pairedGUID = guid
                 self.pairedHost = host
-                self.status = "tv_adb_paired"
+                self.status = self.destination.wirelessPairingInstruction
             } catch {
                 if !Task.isCancelled { self.status = "tv_adb_pairing_failed" }
             }
