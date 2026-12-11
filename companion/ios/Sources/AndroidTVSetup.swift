@@ -16,7 +16,9 @@ final class AndroidTVSetup: ObservableObject {
         set { destination.value = newValue }
     }
     @Published var port: String
-    @Published var wireless: Bool
+    @Published var wireless: Bool {
+        didSet { if !wireless { clearPairedConnectInstruction() } }
+    }
     @Published var wirelessPort: String
     @Published var pairingPort: String
     @Published var pairingCode = ""
@@ -79,7 +81,14 @@ final class AndroidTVSetup: ObservableObject {
         connect()
     }
 
+    private func clearPairedConnectInstruction() {
+        if case .paired = destination, status == destination.wirelessPairingInstruction {
+            status = nil
+        }
+    }
+
     func pairAgain() {
+        clearPairedConnectInstruction()
         pairedHost = nil
         pairedGUID = nil
         rememberedPin = nil
