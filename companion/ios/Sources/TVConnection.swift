@@ -20,10 +20,6 @@ extension TVConnectionError {
         return updateMessage(peer: peer)
     }
 
-    static func invalidatesAccess(_ error: Error) -> Bool {
-        let failure = error as? Self
-        return failure?.mismatchedPeer != nil || failure == .unconfirmedProtocol || failure == .denied
-    }
 }
 
 struct TVProtocol: Decodable {
@@ -317,10 +313,7 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
         try Task.checkCancellation()
         let (bytes, response) = try await connection.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw TVConnectionError.unconfirmed }
-        if http.statusCode == 403 { throw TVConnectionError.denied }
-        if recording != nil, http.statusCode == 400 || http.statusCode == 500 {
-            throw TVConnectionError.unconfirmed
-        }
+        if let failure = TVConnectionError.httpFailure(status: http.statusCode, path: path) { throw failure }
         let declared = http.value(forHTTPHeaderField: versions.HEADER)
         let match = versions.response(local: wireVersion, declared: declared, legacyIdentity: versions.NO_VERSION)
         let protocolRefusal = http.statusCode == Int(versions.MISMATCH_STATUS)
@@ -332,12 +325,11 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
         guard protocolRefusal ? match.mismatch : (match.accepted || legacyRead || otherIdentity || (legacyAction && declared == nil)) else {
             throw TVConnectionError.unconfirmedProtocol
         }
-        if path == "remote", http.statusCode == 404 { throw TVConnectionError.remoteUnavailable }
         let responseLimit = TVProtocol.current.maxResponseBytes
         let expectedLength = http.expectedContentLength
         let commandReply = path == "command" && http.statusCode == 200
         let requiresCompleteLength = protocolRefusal || legacyRead || otherIdentity || legacyAction || recording != nil
-        guard protocolRefusal || http.statusCode == 200, http.mimeType == "application/json",
+        guard http.mimeType == "application/json",
               expectedLength <= Int64(responseLimit), !requiresCompleteLength || expectedLength > 0 else {
             if commandReply { throw TVConnectionError.uncertainCommand }
             throw requiresCompleteLength ? TVConnectionError.unconfirmedProtocol : TVConnectionError.unconfirmed

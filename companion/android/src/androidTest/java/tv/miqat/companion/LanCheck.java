@@ -1174,11 +1174,12 @@ final class LanCheck {
                         PhoneUiCheck.check(!tv.miqat.installer.PairedAndroidUpdate.remembered(activity, host, lastHost),
                                 "Update navigation requires the fixture TV to have no saved installation connection");
                         AtomicReference<android.content.Intent> installer = new AtomicReference<>();
+                        AtomicInteger manageResult = new AtomicInteger(android.app.Activity.RESULT_CANCELED);
                         android.app.Instrumentation.ActivityMonitor monitor = new android.app.Instrumentation.ActivityMonitor() {
                             @Override public android.app.Instrumentation.ActivityResult onStartActivity(android.content.Intent intent) {
                                 if (intent.getComponent() == null || !SetupActivity.class.getName().equals(intent.getComponent().getClassName())) return null;
                                 installer.set(intent);
-                                int result = intent.hasExtra("manage-tv-apps") ? SetupActivity.RESULT_REPAIR_PAIRING
+                                int result = intent.hasExtra("manage-tv-apps") ? manageResult.get()
                                         : android.app.Activity.RESULT_CANCELED;
                                 return new android.app.Instrumentation.ActivityResult(result, null);
                             }
@@ -1186,6 +1187,11 @@ final class LanCheck {
                         test.addMonitor(monitor);
                         try {
                             if (compatibleRemote) {
+                                LiveUiCheck.click(test, activity, "tv.cleanup");
+                                LiveUiCheck.untilUi(test, () -> installer.get() != null && activity.page.equals("overview")
+                                        && activity.body.findViewWithTag("tv.cleanup").isEnabled());
+                                installer.set(null);
+                                manageResult.set(SetupActivity.RESULT_REPAIR_PAIRING);
                                 LiveUiCheck.click(test, activity, "tv.cleanup");
                                 LiveUiCheck.untilUi(test, () -> activity.page.equals("pair")
                                         && activity.getWindow().getDecorView().findViewWithTag("pair.scan") != null);
@@ -1222,13 +1228,24 @@ final class LanCheck {
                                             "Paired local setup continues through the file picker");
                                     activity.body.findViewWithTag("setup.advanced").performClick();
                                 });
-                                checkSetupIdentityBeforeNavigation(test, activity, heldIdentity, "setup.continue", () ->
-                                        PhoneUiCheck.check(installer.get() == null && activity.page.equals("tv-setup"),
-                                                "Continue waits for the selected TV to return to Miqat before opening the installer"));
-                                LiveUiCheck.untilUi(test, () -> installer.get() != null);
-                                PhoneUiCheck.check(host.equals(installer.get().getStringExtra(SetupActivity.EXTRA_SETUP_HOST))
-                                                && phone.pin.equals(installer.get().getStringExtra(SetupActivity.EXTRA_PAIRED_PIN)),
-                                        "The Android installer receives this authenticated TV's address and identity");
+                                for (String action : new String[]{"setup.continue", "setup.local"}) {
+                                    boolean local = action.equals("setup.local");
+                                    if (local) LiveUiCheck.click(test, activity, "setup.advanced");
+                                    checkSetupIdentityBeforeNavigation(test, activity, heldIdentity, action, () ->
+                                            PhoneUiCheck.check(installer.get() == null && activity.page.equals("tv-setup")
+                                                            && !activity.body.findViewWithTag("setup.advanced").isEnabled(),
+                                                    "The guide waits for the selected TV before opening " + action));
+                                    LiveUiCheck.untilUi(test, () -> installer.get() != null && activity.page.equals("tv-setup")
+                                            && activity.body.findViewWithTag("setup.advanced").isEnabled());
+                                    android.content.Intent canceled = installer.getAndSet(null);
+                                    PhoneUiCheck.check(host.equals(canceled.getStringExtra(SetupActivity.EXTRA_SETUP_HOST))
+                                                    && phone.pin.equals(canceled.getStringExtra(SetupActivity.EXTRA_PAIRED_PIN))
+                                                    && local == canceled.getBooleanExtra("choose-local", false),
+                                            "The canceled installer receives the selected TV and package source");
+                                    PhoneUiCheck.on(test, () -> PhoneUiCheck.check(
+                                            activity.getWindow().getDecorView().findViewWithTag(action).isEnabled(),
+                                            "Cancel returns to the same enabled package action"));
+                                }
                             } else {
                                 LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.body.findViewWithTag("tv.update.repair") != null);
                                 PhoneUiCheck.on(test, () -> {

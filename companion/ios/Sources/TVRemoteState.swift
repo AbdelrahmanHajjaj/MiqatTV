@@ -10,6 +10,20 @@ enum TVConnectionError: Error, Equatable {
         return nil
     }
 
+    static func httpFailure(status: Int, path: String) -> Self? {
+        switch status {
+        case 200, Int(CompanionProtocol.shared.MISMATCH_STATUS): return nil
+        case 403: return .denied
+        case 404 where path == "remote": return .remoteUnavailable
+        default: return .unconfirmed
+        }
+    }
+
+    static func invalidatesAccess(_ error: Error) -> Bool {
+        let failure = error as? Self
+        return failure?.mismatchedPeer != nil || failure == .unconfirmedProtocol || failure == .denied
+    }
+
     static func requireCompleteReply(_ count: Int, expected: Int64, command: Bool) throws {
         guard expected > 0, Int64(count) == expected else {
             throw command ? Self.uncertainCommand : Self.unconfirmedProtocol

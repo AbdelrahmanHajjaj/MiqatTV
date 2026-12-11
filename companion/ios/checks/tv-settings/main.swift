@@ -335,6 +335,21 @@ try await checkReconnect(pendingTV, scanned: nil, replies: [nil, nil], completio
                          expectedCompletion: 1, expectedFailure: .denied)
 try await checkReconnect(pendingTV, scanned: nil, replies: [nil, nil], expectedCompletion: 1, expectedFailure: .unconfirmed)
 try await checkReconnect(savedTV, scanned: 2, replies: [nil], expectedCompletion: 0, expectedFailure: .denied)
+for path in ["info", "remote", "command", "settings", "adhan-default"] {
+    precondition(TVConnectionError.httpFailure(status: 200, path: path) == nil)
+    precondition(TVConnectionError.httpFailure(status: Int(CompanionProtocol.shared.MISMATCH_STATUS), path: path) == nil)
+    precondition(TVConnectionError.httpFailure(status: 403, path: path) == .denied)
+    precondition(TVConnectionError.httpFailure(status: 404, path: path) == (path == "remote" ? .remoteUnavailable : .unconfirmed))
+    for status in [400, 500, 503] {
+        guard let failure = TVConnectionError.httpFailure(status: status, path: path) else {
+            preconditionFailure("Ordinary HTTP failure accepted as a protocol reply")
+        }
+        precondition(failure == .unconfirmed && !TVConnectionError.invalidatesAccess(failure))
+    }
+}
+for failure in [TVConnectionError.denied, .unconfirmedProtocol, .protocolMismatch(peer: 1)] {
+    precondition(TVConnectionError.invalidatesAccess(failure))
+}
 let inventory = [TVRemoteState.Input(value: "HDMI_1", label: "HDMI 1")]
 let remote = TVRemoteState(commands: allowed, inputs: inventory, media: .init(kind: "radio", state: "loading"))
 let withdrawn = TVRemoteState(commands: ["device.home"], inputs: [], media: nil)
