@@ -189,27 +189,30 @@ final class InstallationCheck {
         String serial = "MIQAT_TEST_TV";
         int port = 12345;
         android.content.SharedPreferences links = phone.getSharedPreferences("android-tv-installation", 0);
-        String portKey = "port-" + host, serialKey = "serial-" + host;
-        CompanionCheck.check(!links.contains(portKey) && !links.contains(serialKey), "Fresh paired update fixture required");
+        String pin = "3".repeat(64);
+        String portKey = "paired-port-" + pin, serialKey = "paired-serial-" + pin, hostKey = "paired-host-" + pin;
+        CompanionCheck.check(!links.contains(portKey) && !links.contains(serialKey) && !links.contains(hostKey)
+                && !links.contains("serial-" + host), "Fresh paired update fixture required");
         android.content.SharedPreferences wizard = phone.getSharedPreferences("SetupActivity", 0);
         String firstInstallHost = wizard.getString("last_tv", null);
         Instrumentation.ActivityMonitor monitor = test.addMonitor(SetupActivity.class.getName(), null, false);
         try {
             test.runOnMainSync(() -> phone.startActivityForResult(new Intent(phone, SetupActivity.class)
                     .putExtra("prepared", true).putExtra(SetupActivity.EXTRA_SETUP_HOST, host)
-                    .putExtra(SetupActivity.EXTRA_PAIRED_PIN, "fixture").putExtra("release-channel", "staging"),
+                    .putExtra(SetupActivity.EXTRA_PAIRED_PIN, pin).putExtra("release-channel", "staging"),
                     SetupActivity.REQUEST_SETUP));
             Activity paired = test.waitForMonitorWithTimeout(monitor, 5000);
             CompanionCheck.check(paired != null, "Paired setup activity did not open");
-            tv.miqat.installer.PublicReleaseCheck.verifyPairedConnection(test, (SetupActivity) paired, port, serial);
+            tv.miqat.installer.PublicReleaseCheck.verifyPairedConnection(test, (SetupActivity) paired, port, pin, serial);
             await(test, () -> paired.isDestroyed() && phone.hasWindowFocus(), "Paired connection did not return");
             CompanionCheck.check(links.getInt(portKey, -1) == port && serial.equals(links.getString(serialKey, null))
+                            && host.equals(links.getString(hostKey, null)) && !links.contains("serial-" + host)
                             && java.util.Objects.equals(firstInstallHost, wizard.getString("last_tv", null))
                             && adbKey.exists() == hadKey && phone.page.equals("pair"),
                     "Paired setup must record only the verified connection and reject a changed selected TV");
         } finally {
             test.removeMonitor(monitor);
-            CompanionCheck.check(links.edit().remove(portKey).remove(serialKey).commit(), "Cannot clear the test connection");
+            CompanionCheck.check(links.edit().remove(portKey).remove(serialKey).remove(hostKey).commit(), "Cannot clear the test connection");
         }
     }
 

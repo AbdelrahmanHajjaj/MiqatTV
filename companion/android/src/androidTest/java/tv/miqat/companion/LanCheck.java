@@ -1078,6 +1078,12 @@ final class LanCheck {
         android.content.SharedPreferences prefs = context.getSharedPreferences("companion", 0);
         String cacheKey = "cache-tv-" + phone.pin;
         String savedLanguage = prefs.getString("language", null), savedCache = prefs.getString(cacheKey, null);
+        android.content.SharedPreferences installs = context.getSharedPreferences("android-tv-installation", Context.MODE_PRIVATE);
+        String otherPin = "d".repeat(64);
+        String serialKey = "paired-serial-" + otherPin, hostKey = "paired-host-" + otherPin, portKey = "paired-port-" + otherPin;
+        check(!phone.pin.equals(otherPin) && !installs.contains(serialKey) && !installs.contains(hostKey) && !installs.contains(portKey));
+        check(installs.edit().putString(serialKey, "OTHER_TV").putString(hostKey, java.net.URI.create(phone.url).getHost())
+                .putInt(portKey, 5050).commit());
         try {
             for (String language : new String[]{"en", "ar"}) {
                 check(prefs.edit().putString("language", language).commit());
@@ -1179,7 +1185,7 @@ final class LanCheck {
                         if (compatibleRemote) checkWithdrawnInput(test, activity, requests, legacyInput);
                         String host = java.net.URI.create(phone.url).getHost();
                         String lastHost = activity.getSharedPreferences("SetupActivity", Context.MODE_PRIVATE).getString("last_tv", "");
-                        PhoneUiCheck.check(!tv.miqat.installer.PairedAndroidUpdate.remembered(activity, host, lastHost),
+                        PhoneUiCheck.check(!tv.miqat.installer.PairedAndroidUpdate.remembered(activity, host, phone.pin, lastHost),
                                 "Update navigation requires the fixture TV to have no saved installation connection");
                         AtomicReference<android.content.Intent> installer = new AtomicReference<>();
                         AtomicInteger setupResult = new AtomicInteger(android.app.Activity.RESULT_CANCELED);
@@ -1300,6 +1306,7 @@ final class LanCheck {
                 }
             }
         } finally {
+            check(installs.edit().remove(serialKey).remove(hostKey).remove(portKey).commit());
             check(prefs.edit().putString("language", savedLanguage).putString(cacheKey, savedCache).commit());
         }
         android.os.Bundle result = new android.os.Bundle();

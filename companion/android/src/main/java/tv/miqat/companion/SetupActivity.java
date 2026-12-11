@@ -13,7 +13,7 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
     static final int RESULT_REPAIR_PAIRING = RESULT_FIRST_USER;
 
     private volatile Object foregroundSession = new Object();
-    private Phones.Phone selected;
+    private volatile Phones.Phone selected;
 
     @Override protected void onStart() {
         super.onStart();
@@ -49,6 +49,14 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
             });
             throw failure;
         }
+    }
+
+    @Override protected String verifiedPairingPin(String host) throws java.io.IOException {
+        Phones.Phone verified = selected;
+        if (verified == null || !host.equals(java.net.URI.create(verified.url).getHost())
+                || !verified.pin.equals(getIntent().getStringExtra(EXTRA_PAIRED_PIN)))
+            throw new java.io.IOException("No verified pairing for the selected TV");
+        return verified.pin;
     }
 
     @Override protected String pairedConnectInstruction() throws Exception {

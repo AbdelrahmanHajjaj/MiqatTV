@@ -50,6 +50,8 @@ public abstract class MainActivity extends Activity {
 
     protected abstract WirelessCodeAuthorization verifyPairedTarget(String host) throws Exception;
 
+    protected abstract String verifiedPairingPin(String host) throws IOException;
+
     protected abstract String pairedConnectInstruction() throws Exception;
 
     protected InstallerPalette createPalette() { return InstallerPalette.DEFAULT; }
@@ -119,7 +121,7 @@ public abstract class MainActivity extends Activity {
         manageHost = getIntent().getStringExtra("manage-tv-apps");
         targetHost = manageHost == null ? getIntent().getStringExtra(EXTRA_SETUP_HOST) : manageHost;
         if (manageHost != null) {
-            int port = PairedAndroidUpdate.rememberedPort(this, manageHost);
+            int port = PairedAndroidUpdate.rememberedPort(this, manageHost, getIntent().getStringExtra(EXTRA_PAIRED_PIN));
             if (port > 0) typed(manageHost + ":" + port); else showFind();
         }
         else if(getIntent().getBooleanExtra("choose-local",false)){showGuide();chooseLocal();}
@@ -625,30 +627,39 @@ public abstract class MainActivity extends Activity {
     private int connectedPort;
 
     private void connected(int generation, int port, Adb connection) {
+        String pin;
         String serial;
         try {
-            serial = manageHost == null && targetHost != null
-                    ? PairedAndroidUpdate.verifiedSerial(this, targetHost, connection) : null;
+            pin = manageHost == null && targetHost != null ? verifiedPairingPin(targetHost) : null;
+            serial = pin == null ? null : PairedAndroidUpdate.verifiedSerial(this, targetHost, pin, connection);
         } catch (IOException | InterruptedException error) {
             Log.w("MiqatInstaller", "Could not confirm the paired update connection", error);
             if (error instanceof InterruptedException) Thread.currentThread().interrupt();
             fail(generation, getString(R.string.error_connect, message(error)));
             return;
         }
-        post(generation, () -> useConnection(port, serial));
+        post(generation, () -> useConnection(port, pin, serial));
     }
 
-    void useConnection(int port, String verifiedSerial) {
+    void useConnection(int port, String pin, String verifiedSerial) {
         connectedPort = port;
         if (manageHost != null) {
             manage(port);
         } else if (targetHost == null) {
             install();
         } else {
-            PairedAndroidUpdate.remember(this, targetHost, port, verifiedSerial);
+            try {
+                if (pin == null || !pin.equals(getIntent().getStringExtra(EXTRA_PAIRED_PIN)))
+                    throw new IOException("Selected TV pairing changed");
+                PairedAndroidUpdate.rememberPaired(this, pin, targetHost, port, verifiedSerial);
+            } catch (IOException error) {
+                Log.w("MiqatInstaller", "Could not save the verified update connection", error);
+                fail(gen, getString(R.string.cleanup_reconnect));
+                return;
+            }
             setResult(RESULT_UPDATE_CONNECTION, new android.content.Intent()
                     .putExtra(EXTRA_SETUP_HOST, targetHost)
-                    .putExtra(EXTRA_PAIRED_PIN, getIntent().getStringExtra(EXTRA_PAIRED_PIN))
+                    .putExtra(EXTRA_PAIRED_PIN, pin)
                     .putExtra(EXTRA_LOCAL_SOURCE, localApk == null ? null : localApk.getName())
                     .putExtra("release-channel", getIntent().getStringExtra("release-channel")));
             finish();
@@ -663,12 +674,13 @@ public abstract class MainActivity extends Activity {
         work.execute(() -> {
             try {
                 Adb connection = adb(manageHost);
-                PairedAndroidUpdate.verifyRemembered(this, manageHost, connection);
+                String pin = verifiedPairingPin(manageHost);
+                String actual = PairedAndroidUpdate.verifiedSerial(this, manageHost, pin, connection);
                 Tv target = new Tv(connection);
                 if (Integer.parseInt(connection.shell("getprop ro.build.version.sdk").out) < 26
                         || target.miqatVersion() == null) throw new IOException("Miqat Android TV is unavailable");
                 target.recovery = new Recovery(connection, getFilesDir(), manageHost, target);
-                PairedAndroidUpdate.remember(this, manageHost, port, connection);
+                PairedAndroidUpdate.rememberPaired(this, pin, manageHost, port, actual);
                 post(generation, () -> openCleanup(target, false, this::finish));
             } catch (Exception error) {
                 Log.w("MiqatInstaller", "Could not reconnect to the TV for cleanup", error);

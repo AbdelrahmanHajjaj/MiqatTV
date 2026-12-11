@@ -9,6 +9,14 @@ enum AndroidInstallationCheck {
         let calls = await tv.calls
         precondition(calls == ["list", "version", "upload", "list", "version", "launch"])
 
+        let paired = TV(before: 41, after: 42)
+        try await installer(paired).install(file, version: "42", updateOnly: true) { _ in }
+        let updated = await paired.calls
+        precondition(updated == ["list", "version", "upload", "list", "version"])
+        try await rejects(file, tv: TV(before: nil, after: 42), expected: .unconfirmed, calls: ["list"], updateOnly: true)
+        try await rejects(file, tv: TV(before: 42, after: 42), expected: .unconfirmed, calls: ["list", "version"], updateOnly: true)
+        try await rejects(file, tv: TV(before: 43, after: 42), expected: .downgrade, calls: ["list", "version"], updateOnly: true)
+
         let fresh = TV(before: nil, after: 42)
         try await installer(fresh).install(file, version: "42") { _ in }
         let setup = await fresh.calls
@@ -26,9 +34,9 @@ enum AndroidInstallationCheck {
     }
 
     private static func rejects(_ file: URL, tv: TV, expected: AndroidTVInstallation.Failure,
-                                calls: [String], version: String = "42") async throws {
+                                calls: [String], version: String = "42", updateOnly: Bool = false) async throws {
         do {
-            try await installer(tv).install(file, version: version) { _ in }
+            try await installer(tv).install(file, version: version, updateOnly: updateOnly) { _ in }
             preconditionFailure("Expected \(expected).")
         } catch let error as AndroidTVInstallation.Failure {
             precondition(error == expected)

@@ -153,6 +153,18 @@ struct VerifiedInstallerTarget {
     }
 }
 
+enum AndroidInstallerPage {
+    case setup, update, manageApps
+
+    init(_ action: PairedInstallerAction?) {
+        switch action {
+        case let .update(tv)? where tv.profile == "android": self = .update
+        case .manageApps?: self = .manageApps
+        default: self = .setup
+        }
+    }
+}
+
 enum PairedInstallerAction {
     case update(PairedTV)
     case manageApps(PairedTV)

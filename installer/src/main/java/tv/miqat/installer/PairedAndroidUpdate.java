@@ -19,8 +19,11 @@ public final class PairedAndroidUpdate implements AutoCloseable {
     private final Adb adb;
     private final Tv tv;
 
-    public static boolean remembered(Context context, String host, String previousHost) {
-        return (settings(context).contains("port-" + host) || host.equals(previousHost))
+    public static boolean remembered(Context context, String host, String pin, String previousHost) {
+        SharedPreferences stored = settings(context);
+        boolean legacy = !stored.getString("serial-" + host, "").isEmpty()
+                && (stored.contains("port-" + host) || host.equals(previousHost));
+        return (PairedDebuggingRecords.has(stored, pin) || legacy)
                 && new File(context.getFilesDir(), "adb.key").isFile()
                 && new File(context.getFilesDir(), "adb.crt").isFile();
     }
@@ -34,17 +37,17 @@ public final class PairedAndroidUpdate implements AutoCloseable {
         settings(context).edit().putInt("port-" + host, port).putString("serial-" + host, serial).apply();
     }
 
-    static int rememberedPort(Context context, String host) {
-        return settings(context).getInt("port-" + host, 0);
+    static int rememberedPort(Context context, String host, String pin) {
+        return PairedDebuggingRecords.port(settings(context), pin, host);
     }
 
-    static void verifyRemembered(Context context, String host, Adb adb) throws IOException, InterruptedException {
-        if (!settings(context).getString("serial-" + host, "").isEmpty()) verifiedSerial(context, host, adb);
+    static void rememberPaired(Context context, String pin, String host, int port, String serial) throws IOException {
+        PairedDebuggingRecords.confirm(settings(context), pin, host, port, serial);
     }
 
-    public PairedAndroidUpdate(Context context, String host, String previousHost) throws Exception {
-        if (!remembered(context, host, previousHost)) throw new IOException("No remembered Android TV connection");
-        int port = settings(context).getInt("port-" + host, 0);
+    public PairedAndroidUpdate(Context context, String host, String pin, String previousHost) throws Exception {
+        if (!remembered(context, host, pin, previousHost)) throw new IOException("No remembered Android TV connection");
+        int port = rememberedPort(context, host, pin);
         adb = new Adb(context);
         tv = new Tv(adb);
         adb.setTimeout(7, TimeUnit.SECONDS);
@@ -55,9 +58,9 @@ public final class PairedAndroidUpdate implements AutoCloseable {
                 else if (port != Finder.CLASSIC_PORT && connect(host, Finder.CLASSIC_PORT)) port = Finder.CLASSIC_PORT;
                 else throw new IOException("TV debugging is unavailable");
             }
-            verifyRemembered(context, host, adb);
+            String actual = verifiedSerial(context, host, pin, adb);
             if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
-            remember(context, host, port, adb);
+            rememberPaired(context, pin, host, port, actual);
         } catch (Exception failure) {
             try { close(); } catch (IOException closing) { Log.w("MiqatInstaller", "Could not close the failed connection", closing); failure.addSuppressed(closing); }
             throw failure;
@@ -146,16 +149,15 @@ public final class PairedAndroidUpdate implements AutoCloseable {
             throw new IOException("The TV did not confirm the Miqat update");
     }
 
-    static String verifiedSerial(Context context, String host, Adb adb) throws IOException, InterruptedException {
+    static String verifiedSerial(Context context, String host, String pin, Adb adb) throws IOException, InterruptedException {
         String actual = serial(adb);
-        String expected = settings(context).getString("serial-" + host, "");
-        if (!expected.isEmpty() && !expected.equals(actual)) throw new IOException("TV debugging identity changed");
+        PairedDebuggingRecords.verify(settings(context), pin, host, actual);
         return actual;
     }
 
     private static String serial(Adb adb) throws IOException, InterruptedException {
         String value = adb.shell("getprop ro.serialno").out;
-        return value.matches("[A-Za-z0-9_-]{4,80}") && !value.equalsIgnoreCase("unknown") ? value : "";
+        return PairedDebuggingRecords.validSerial(value) ? value : "";
     }
 
     private static SharedPreferences settings(Context context) {

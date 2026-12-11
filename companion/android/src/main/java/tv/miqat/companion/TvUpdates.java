@@ -9,6 +9,7 @@ import java.text.NumberFormat;
 import java.util.Arrays;
 import java.util.Locale;
 import tv.miqat.companion.about.AboutUpdates;
+import tv.miqat.companion.core.AndroidPackageUpdate;
 import tv.miqat.installer.PairedAndroidUpdate;
 import tv.miqat.installer.PublicRelease;
 
@@ -156,7 +157,7 @@ final class TvUpdates {
         String previousHost = previousAndroidHost();
         String lgPin = savedLgPin(host);
         if (lg ? lgPin.isEmpty() || !lgCredentials.has(host)
-                : !PairedAndroidUpdate.remembered(a, host, previousHost)) {
+                : !PairedAndroidUpdate.remembered(a, host, target.phone.pin, previousHost)) {
             setupTarget = target;
             status = lg ? "tv_update_lg_setup" : "tv_update_android_setup";
             a.render();
@@ -194,9 +195,10 @@ final class TvUpdates {
                             && LgPackage.compareVersions(candidate.version(), installed) > 0 ? candidate : null);
                 } finally { lgTransport = null; }
             }
-            try (PairedAndroidUpdate transport = new PairedAndroidUpdate(a, host, previousHost)) {
+            try (PairedAndroidUpdate transport = new PairedAndroidUpdate(a, host, target.phone.pin, previousHost)) {
                 PairedAndroidUpdate.Version installed = transport.version();
-                return new Check(installed.name(), candidate != null && candidate.code() > installed.code() ? candidate : null);
+                return new Check(installed.name(), candidate != null
+                        && AndroidPackageUpdate.INSTANCE.available(installed.code(), candidate.code()) ? candidate : null);
             }
         }, checked -> {
             if (a.real() != target || !a.page.equals("updates")) return;
@@ -251,7 +253,7 @@ final class TvUpdates {
                     transport.install(pkg, (stage, percent) -> progress(generation, stage.label, percent));
                 } finally { lgTransport = null; }
             } else {
-                try (PairedAndroidUpdate transport = new PairedAndroidUpdate(a, host, previousHost)) {
+                try (PairedAndroidUpdate transport = new PairedAndroidUpdate(a, host, target.phone.pin, previousHost)) {
                     transport.install(a, file, new PairedAndroidUpdate.Version(update.version(), update.code()),
                             percent -> progress(generation, "lg_sending", percent));
                 }

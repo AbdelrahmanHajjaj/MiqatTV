@@ -202,10 +202,10 @@ final class AndroidTVSetup: ObservableObject {
         }
     }
 
-    func install(_ package: TVPackageDownload.Package) {
+    func install(_ package: TVPackageDownload.Package, updateOnly: Bool) {
         guard let client, let version = package.version, !busy else { return }
         run("lg_sending") {
-            try await Self.installer(client).install(package.url, version: version) { await self.report($0) }
+            try await Self.installer(client).install(package.url, version: version, updateOnly: updateOnly) { await self.report($0) }
             try Task.checkCancellation()
             self.installed = UInt64(version)
             self.optionStatus = [:]

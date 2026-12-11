@@ -3,10 +3,23 @@ package tv.miqat.companion.core
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class InstallerAdbTest {
+    @Test
+    fun pairedUpdateNeedsAnInstalledPackageAndANewerVersion() {
+        assertFalse(AndroidPackageUpdate.available(0, 7))
+        assertFalse(AndroidPackageUpdate.available(-1, 7))
+        assertFalse(AndroidPackageUpdate.available(7, 0))
+        assertFalse(AndroidPackageUpdate.available(7, 6))
+        assertFalse(AndroidPackageUpdate.available(7, 7))
+        assertTrue(AndroidPackageUpdate.available(7, 8))
+        assertTrue(AndroidPackageUpdate.available(Long.MAX_VALUE - 1, Long.MAX_VALUE))
+    }
+
     @Test
     fun oldPeerUsesUnsignedByteSumAndRejectsChangedPayload() {
         val bytes = byteArrayOf(0xff.toByte(), 0x80.toByte(), 0)
