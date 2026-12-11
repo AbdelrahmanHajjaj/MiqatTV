@@ -134,6 +134,9 @@ jobs:
           MIQAT_RELEASE_VERSION: ${{ inputs.version_name }}
           MIQAT_RELEASE_CODE: ${{ inputs.version_code }}
         run: |
+          if [[ -n "$MIQAT_RELEASE_VERSION" ]]; then
+            node tools/changelog.mjs --staging "$MIQAT_RELEASE_VERSION" > companion/android-shared/src/main/assets/changelog.json
+          fi
           ./gradlew -p platforms/android-tv verifyApkSize lintDebug assembleDebugAndroidTest assembleRelease lintRelease --no-daemon
           python3 tools/check_apk_media.py platforms/android-tv/build/outputs/apk/debug/app-debug.apk
           python3 tools/check_apk_media.py platforms/android-tv/build/outputs/apk/release/app-release-unsigned.apk
@@ -199,6 +202,9 @@ jobs:
         env:
           MIQAT_RELEASE_VERSION: ${{ inputs.version_name }}
         run: |
+          if [[ -n "$MIQAT_RELEASE_VERSION" ]]; then
+            node tools/changelog.mjs --staging "$MIQAT_RELEASE_VERSION" > companion/android-shared/src/main/assets/changelog.json
+          fi
           sha256sum --check shared/media/SHA256SUMS
           npm --prefix platforms/webos test
       - name: Check LG startup and bilingual Settings in a browser
@@ -278,6 +284,9 @@ jobs:
           MIQAT_RELEASE_VERSION: ${{ inputs.version_name }}
           MIQAT_RELEASE_CODE: ${{ inputs.version_code }}
         run: |
+          if [[ -n "$MIQAT_RELEASE_VERSION" ]]; then
+            node tools/changelog.mjs --staging "$MIQAT_RELEASE_VERSION" > companion/android-shared/src/main/assets/changelog.json
+          fi
           node companion/generate.test.mjs
           node companion/qr.test.cjs
           node companion/android-shared/check.mjs

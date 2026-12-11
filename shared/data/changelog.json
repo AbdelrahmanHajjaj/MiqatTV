@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "GitHub preview builds now include pending changes in the in-app changelog.",
+     "ar": "يعرض سجل التغييرات داخل التطبيق الآن التغييرات المرتقبة في الإصدارات التجريبية المنشورة على GitHub."},
     {"en": "Android TV rejects theme files with repeated fields.",
      "ar": "يرفض تلفاز أندرويد استيراد ملفات السمات التي تحتوي على حقول مكررة."},
     {"en": "Phones confirm a saved Custom TV theme after reconnecting when the save reply is lost.",
