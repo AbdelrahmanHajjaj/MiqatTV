@@ -95,27 +95,38 @@ final class AndroidTVSetup: ObservableObject {
         pairingCode = ""
     }
 
-    func pair() {
-        guard wireless, !connected, !busy, wirelessApproval == nil else { return }
-        let host = self.host
-        guard TVEndpoint.isPrivateIPv4(host), let port = Int(pairingPort), (1...65535).contains(port) else {
+    func pairingInput() -> WirelessPairingInput? {
+        guard wireless, !connected, !busy, wirelessApproval == nil else { return nil }
+        guard TVEndpoint.isPrivateIPv4(host) else {
             status = "tv_adb_invalid_address"
-            return
+            return nil
         }
-        let code = pairingCode
+        switch WirelessPairingInput.parse(port: pairingPort, code: pairingCode) {
+        case let .success(input): return input
+        case .failure(.port): status = "tv_adb_invalid_address"
+        case .failure(.code): status = "tv_adb_pairing_failed"
+        }
+        return nil
+    }
+
+    func pair(_ input: WirelessPairingInput, onFailure: (@MainActor (String) -> Void)? = nil) {
+        let host = self.host
         pairingCode = ""
         pairedHost = nil
         pairedGUID = nil
         rememberedPin = nil
         run("tv_adb_pairing") {
             do {
-                let guid = try await AndroidADBPairing.pair(host: host, port: port, code: code)
+                let guid = try await AndroidADBPairing.pair(host: host, input: input)
                 try Task.checkCancellation()
                 self.pairedGUID = guid
                 self.pairedHost = host
                 self.status = self.destination.wirelessPairingInstruction
             } catch {
-                if !Task.isCancelled { self.status = "tv_adb_pairing_failed" }
+                guard !Task.isCancelled else { return }
+                TVConnection.reportFailure(error, action: "Wireless TV pairing")
+                let message = "tv_adb_pairing_failed"
+                if let onFailure { onFailure(message) } else { self.status = message }
             }
         }
     }

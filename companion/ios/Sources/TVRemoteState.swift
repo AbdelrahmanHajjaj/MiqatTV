@@ -85,15 +85,34 @@ struct PairedTV: Codable, Equatable, Identifiable {
     }
 }
 
+struct WirelessPairingInput {
+    enum Failure: Error { case port, code }
+
+    let port: UInt16
+    let code: String
+
+    private init(port: UInt16, code: String) {
+        self.port = port
+        self.code = code
+    }
+
+    static func parse(port: String, code: String) -> Result<Self, Failure> {
+        guard let number = Int(port), let port = UInt16(exactly: number), port > 0 else { return .failure(.port) }
+        let wire = AdbPairingWire.shared
+        guard wire.password(code: code, exporter: KotlinByteArray(size: wire.exporterSize)) != nil else { return .failure(.code) }
+        return .success(Self(port: port, code: code))
+    }
+}
+
 struct VerifiedInstallerTarget {
     let tv: PairedTV
     let wirelessCode: WirelessCodeHandoff
 
-    @MainActor func submitCode(for action: PairedInstallerAction, saved: PairedTV?, foreground: Bool,
-                               nowMillis: Int64, pair: () -> Void) -> Bool {
+    @MainActor func submitCode(_ input: WirelessPairingInput, for action: PairedInstallerAction, saved: PairedTV?, foreground: Bool,
+                               nowMillis: Int64, pair: (WirelessPairingInput) -> Void) -> Bool {
         let selected = foreground && tv.profile == "android" && action.matches(tv) && action.matches(saved)
         guard wirelessCode.consume(nowMillis: nowMillis, sameTarget: selected) else { return false }
-        pair()
+        pair(input)
         return true
     }
 }

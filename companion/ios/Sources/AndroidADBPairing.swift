@@ -5,16 +5,10 @@ import MiqatKit
 struct AndroidADBPairing {
     enum Failure: Error { case address, code, timeout, connection, identity, malformed, authentication }
 
-    static func pair(host: String, port: Int, code: String) async throws -> String {
-        guard TVEndpoint.isPrivateIPv4(host), let port = UInt16(exactly: port), port > 0 else {
-            throw Failure.address
-        }
-        let wire = AdbPairingWire.shared
-        guard wire.password(code: code, exporter: KotlinByteArray(size: wire.exporterSize)) != nil else {
-            throw Failure.code
-        }
+    static func pair(host: String, input: WirelessPairingInput) async throws -> String {
+        guard TVEndpoint.isPrivateIPv4(host) else { throw Failure.address }
         let socket = AndroidADBSocket()
-        return try await socket.perform { try execute(host: host, port: port, code: code, socket: socket) }
+        return try await socket.perform { try execute(host: host, port: input.port, code: input.code, socket: socket) }
     }
 
     private static func execute(host: String, port: UInt16, code: String, socket: AndroidADBSocket) throws -> String {

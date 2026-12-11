@@ -553,10 +553,16 @@ struct TVPackageView: View {
     private var uptimeMillis: Int64 { Int64(ProcessInfo.processInfo.systemUptime * 1_000) }
 
     private func submitWirelessCode() {
-        guard installerAvailable, task == nil else { return }
-        guard let pairedAction else { android.pair(); return }
-        guard verifiedTarget?.submitCode(for: pairedAction, saved: savedTV, foreground: scenePhase == .active,
-                                         nowMillis: uptimeMillis, pair: android.pair) == true else {
+        guard installerAvailable, task == nil, let input = android.pairingInput() else { return }
+        guard let pairedAction else { android.pair(input); return }
+        let submitted = verifiedTarget?.submitCode(input, for: pairedAction, saved: savedTV, foreground: scenePhase == .active,
+                                                  nowMillis: uptimeMillis) { input in
+            android.pair(input) { message in
+                verifiedTarget = nil
+                verificationFailure = message
+            }
+        }
+        guard submitted == true else {
             verifiedTarget = nil
             verificationFailure = "scan_other"
             return

@@ -224,8 +224,20 @@ let beforeCode = try await handoffAction.authorize(saved: savedTV, verify: check
 let handoff = VerifiedInstallerTarget(tv: beforeCode, wirelessCode: WirelessCodeHandoff(verifiedAtMillis: 10, windowMillis: 5))
 var codeSubmissions = 0
 companionAvailable = false
-precondition(handoff.submitCode(for: handoffAction, saved: savedTV, foreground: true, nowMillis: 11) { codeSubmissions += 1 })
-precondition(!handoff.submitCode(for: handoffAction, saved: savedTV, foreground: true, nowMillis: 12) { codeSubmissions += 1 })
+for (port, code, expected) in [("", "123456", WirelessPairingInput.Failure.port), ("0", "123456", .port),
+                               ("65536", "123456", .port), ("38115", "12345", .code), ("38115", "12X456", .code)] {
+    guard case let .failure(failure) = WirelessPairingInput.parse(port: port, code: code), failure == expected else {
+        preconditionFailure("Malformed wireless pairing fields reached the handoff")
+    }
+}
+let corrected = try WirelessPairingInput.parse(port: "38115", code: "٠١٢٣٤٥").get()
+precondition(handoff.submitCode(corrected, for: handoffAction, saved: savedTV, foreground: true, nowMillis: 11) { input in
+    precondition(input.port == 38115 && input.code == "٠١٢٣٤٥")
+    codeSubmissions += 1
+})
+precondition(!handoff.submitCode(corrected, for: handoffAction, saved: savedTV, foreground: true, nowMillis: 12) { _ in
+    codeSubmissions += 1
+})
 precondition(codeSubmissions == 1 && identityChecks == 1)
 do {
     _ = try await handoffAction.authorize(saved: savedTV, verify: checkHandoffIdentity)
@@ -234,10 +246,15 @@ do {
 companionAvailable = true
 let afterCode = try await handoffAction.authorize(saved: savedTV, verify: checkHandoffIdentity)
 precondition(afterCode == savedTV && identityChecks == 3)
+let refreshed = VerifiedInstallerTarget(tv: afterCode, wirelessCode: WirelessCodeHandoff(verifiedAtMillis: 20, windowMillis: 5))
+precondition(refreshed.submitCode(corrected, for: handoffAction, saved: savedTV, foreground: true, nowMillis: 21) { _ in
+    codeSubmissions += 1
+})
+precondition(codeSubmissions == 2)
 for (saved, foreground, now) in [(replacementTV, true, 11), (repairedTV, true, 11), (pendingTV, true, 11),
                                  (savedTV, false, 11), (savedTV, true, 15)] {
     let invalid = VerifiedInstallerTarget(tv: savedTV, wirelessCode: WirelessCodeHandoff(verifiedAtMillis: 10, windowMillis: 5))
-    precondition(!invalid.submitCode(for: handoffAction, saved: saved, foreground: foreground, nowMillis: Int64(now)) {
+    precondition(!invalid.submitCode(corrected, for: handoffAction, saved: saved, foreground: foreground, nowMillis: Int64(now)) { _ in
         preconditionFailure("A changed, backgrounded or expired pairing submitted a debugging code")
     })
 }
