@@ -74,6 +74,10 @@ struct TVPackageView: View {
         return scenePhase == .active && pairedAction.matches(verifiedTarget?.tv) && pairedAction.matches(savedTV)
     }
 
+    private var setupGuide: (steps: String, beforeConnect: String?) {
+        platform.setupGuide(paired: pairedAction != nil, wireless: android.wireless)
+    }
+
     private var connected: Bool { setup == .lg ? lg.connected : android.connected }
     private var setupBusy: Bool { setup == .lg ? lg.busy : android.busy }
     private var title: String {
@@ -229,7 +233,7 @@ struct TVPackageView: View {
                     if !enabled { verifiedTarget?.wirelessCode.cancel() }
                 }
                 DisclosureGroup(preferences.text("tv_adb_enable")) {
-                    Text(preferences.text(android.wireless ? "tv_adb_wireless_steps" : "tv_adb_steps"))
+                    Text(preferences.text(setupGuide.steps))
                 }
                 TextField(preferences.text("lg_address"), text: $android.address)
                     .keyboardType(.numbersAndPunctuation)
@@ -298,6 +302,9 @@ struct TVPackageView: View {
                 Button(preferences.text("tv_adb_pair_wireless")) { submitWirelessCode() }
                     .disabled(task != nil || importing || android.pairingCode.isEmpty)
             } else {
+                if installerAvailable, let instruction = setupGuide.beforeConnect {
+                    Text(preferences.text(instruction)).foregroundStyle(.secondary)
+                }
                 Button(preferences.text(pairedAction != nil && android.wireless && android.paired ? "lg_phase_connect" : "lg_connect")) {
                     performInstallerAction { android.connect() }
                 }
@@ -476,7 +483,7 @@ struct TVPackageView: View {
     private var lgConnection: some View {
         Section {
             DisclosureGroup(preferences.text("lg_setup_steps")) {
-                Text(preferences.text("tv_lg_steps"))
+                Text(preferences.text(setupGuide.steps))
             }
             if !lg.connected {
                 TextField(preferences.text("lg_address"), text: $lg.address)

@@ -14,6 +14,17 @@ struct DownloadCheck {
         manual.value = "192.168.1.22"
         precondition(manual.restoring("192.168.1.21").value == "192.168.1.22")
 
+        let classic = TVPackagePlatform.android.setupGuide(paired: true, wireless: false)
+        precondition(classic.steps == "tv_adb_steps" && classic.beforeConnect == "tv_adb_paired_continue")
+        let manualClassic = TVPackagePlatform.android.setupGuide(paired: false, wireless: false)
+        precondition(manualClassic.steps == "tv_adb_steps" && manualClassic.beforeConnect == nil)
+        for isPaired in [false, true] {
+            let wireless = TVPackagePlatform.android.setupGuide(paired: isPaired, wireless: true)
+            precondition(wireless.steps == "tv_adb_wireless_steps" && wireless.beforeConnect == nil)
+            let lg = TVPackagePlatform.lg.setupGuide(paired: isPaired, wireless: false)
+            precondition(lg.steps == (isPaired ? "tv_lg_paired_steps" : "tv_lg_steps") && lg.beforeConnect == nil)
+        }
+
         let bytes = Data(repeating: 65, count: 1024)
         let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
         let stable = "v1.2.0"

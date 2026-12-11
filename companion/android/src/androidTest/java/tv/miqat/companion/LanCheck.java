@@ -1201,6 +1201,15 @@ final class LanCheck {
                                                 "The TV must be verified before the phone shows its Settings directions"));
                                 LiveUiCheck.untilUi(test, () -> activity.page.equals("tv-setup")
                                         && activity.body.findViewWithTag("setup.instruction.1") != null);
+                                PhoneUiCheck.on(test, () -> {
+                                    checkGuide(activity, "tv_android_paired_steps");
+                                    activity.body.findViewWithTag("setup.advanced").performClick();
+                                    checkGuide(activity, "tv_android_paired_steps");
+                                    PhoneUiCheck.check(activity.body.findViewWithTag("setup.local").isEnabled()
+                                                    && activity.getWindow().getDecorView().findViewWithTag("setup.continue") == null,
+                                            "Paired local setup continues through the file picker");
+                                    activity.body.findViewWithTag("setup.advanced").performClick();
+                                });
                                 checkSetupIdentityBeforeNavigation(test, activity, heldIdentity, "setup.continue", () ->
                                         PhoneUiCheck.check(installer.get() == null && activity.page.equals("tv-setup"),
                                                 "Continue waits for the selected TV to return to Miqat before opening the installer"));
@@ -1339,6 +1348,17 @@ final class LanCheck {
         }
     }
 
+    private static void checkGuide(MainActivity activity, String key) {
+        String[] steps = activity.t(key).split("\n");
+        for (int i = 0; i < steps.length; i++) {
+            android.view.View row = activity.body.findViewWithTag("setup.instruction." + (i + 1));
+            String instruction = steps[i].substring(steps[i].indexOf(' ') + 1);
+            PhoneUiCheck.check(row != null && hasText(row, instruction), "Missing visible setup instruction for " + key);
+        }
+        PhoneUiCheck.check(activity.body.findViewWithTag("setup.instruction." + (steps.length + 1)) == null,
+                "Unexpected additional instructions for " + key);
+    }
+
     private static boolean hasText(android.view.View view, String note) {
         if (view instanceof android.widget.TextView text && note.contentEquals(text.getText())) return true;
         if (view instanceof android.view.ViewGroup group)
@@ -1377,10 +1397,24 @@ final class LanCheck {
             PhoneUiCheck.on(test, activity.tvUpdates::open);
             openVerifiedSetup(test, activity, "lg-setup");
             PhoneUiCheck.on(test, () -> {
+                checkGuide(activity, "tv_lg_paired_steps");
+                android.widget.EditText phrase = activity.body.findViewWithTag("lg.passphrase");
+                android.view.View connect = activity.getWindow().getDecorView().findViewWithTag("lg.connect");
+                PhoneUiCheck.check(phrase != null && phrase.isEnabled() && connect != null && connect.isEnabled(),
+                        "Paired LG setup accepts the Developer Mode passphrase before Connect");
                 android.widget.EditText address = activity.body.findViewWithTag("lg.host");
                 PhoneUiCheck.check(address != null && !address.isEnabled()
                                 && java.net.URI.create(saved.url).getHost().contentEquals(address.getText()),
                         "LG setup uses the selected TV even when another address was previously saved");
+                phrase.setText("fixture-only");
+                activity.body.findViewWithTag("setup.advanced").performClick();
+                android.widget.EditText localPhrase = activity.body.findViewWithTag("lg.passphrase");
+                checkGuide(activity, "tv_lg_paired_steps");
+                PhoneUiCheck.check("fixture-only".contentEquals(localPhrase.getText())
+                                && activity.body.findViewWithTag("setup.local").isEnabled()
+                                && !activity.getWindow().getDecorView().findViewWithTag("lg.connect").isEnabled(),
+                        "Paired LG local setup keeps the entered phrase while the user chooses a package");
+                activity.body.findViewWithTag("setup.advanced").performClick();
             });
         } finally {
             check(preferences.edit().putString("lg-host", lastHost).commit());

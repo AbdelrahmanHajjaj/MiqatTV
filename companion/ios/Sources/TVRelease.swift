@@ -3,6 +3,16 @@ import Foundation
 enum TVPackagePlatform: String, CaseIterable {
     case android, lg
 
+    func setupGuide(paired: Bool, wireless: Bool) -> (steps: String, beforeConnect: String?) {
+        switch self {
+        case .android:
+            if wireless { return ("tv_adb_wireless_steps", nil) }
+            return ("tv_adb_steps", paired ? "tv_adb_paired_continue" : nil)
+        case .lg:
+            return (paired ? "tv_lg_paired_steps" : "tv_lg_steps", nil)
+        }
+    }
+
     fileprivate func accepts(_ name: String) -> Bool {
         switch self {
         case .android: name == "miqat.apk"

@@ -25,9 +25,13 @@ window, 16 phones, body and timeout bounds) are in
 - Reconnecting to a known address only reads identity and status. Rescanning the
   same pinned TV can repair a changed address. Both phones verify the saved TV's
   identity before allowing a paired update. If verification fails, scan the QR
-  code on the intended TV to reconnect. After first-time Android wireless debugging
-  setup, reopen Miqat on the TV and select Connect on the phone. The phone verifies
-  the selected TV again before installation.
+  code on the intended TV to reconnect. After enabling Android TV debugging, reopen
+  Miqat on the TV before continuing setup on the phone. For first-time wireless
+  pairing, enter the port and code on the phone while the TV displays them.
+  After pairing, reopen Miqat on the TV and select Connect on the phone. On LG,
+  enter the Developer Mode passphrase on the phone, reopen Miqat on the TV, then
+  select Connect to TV on the phone. The phone verifies the selected TV again
+  before installation.
 - The server runs only while Miqat is in the foreground on the TV: Android through
   the activity lifecycle, LG through a foreground app subscription.
 

@@ -138,10 +138,11 @@ final class TvSetup {
 
     private void guide() {
         a.views.button(a.body, a.t("tv_already"), () -> a.navigate("pair")).setTag("setup.pair");
-        a.views.numberedSteps(
-                a.body,
-                a.t(platform.equals("android") ? "tv_android_steps" : "tv_lg_steps"),
-                "setup.instruction");
+        boolean paired = targetHost != null;
+        String steps = platform.equals("android")
+                ? (paired ? "tv_android_paired_steps" : "tv_android_steps")
+                : (paired ? "tv_lg_paired_steps" : "tv_lg_steps");
+        a.views.numberedSteps(a.body, a.t(steps), "setup.instruction");
     }
 
     void footer(LinearLayout shell) {
