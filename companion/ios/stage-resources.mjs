@@ -6,8 +6,6 @@ import { execFileSync } from 'node:child_process';
 import { generate, generatePhone, shortTone } from '../generate.mjs';
 import { validateCredits } from '../../tools/catalogs.mjs';
 import { indexedPhoneStrings, uiChoices } from '../../tools/ui-contract.mjs';
-import { renderIOSSharedUi } from '../../tools/ui-enforcement-ios.mjs';
-import { readIOSSwiftSources, validateIOSRenderedUi } from '../../tools/validate-ios-rendered-ui.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(here, '../..');
@@ -30,13 +28,7 @@ if (widgetOnly) {
   process.exit(0);
 }
 
-const generatedContract = readFileSync(join(here, 'Sources/SharedPhoneUiContract.swift'), 'utf8').replaceAll('\r\n', '\n');
 const definitions = JSON.parse(readFileSync(join(root, 'shared/data/ui-contract.json'), 'utf8'));
-const phoneProfile = JSON.parse(readFileSync(join(root, 'shared/data/phone-ui-contract.json'), 'utf8'));
-if (generatedContract !== renderIOSSharedUi(definitions, phoneProfile)) {
-  throw new Error('iPhone shared UI bindings are stale. Run node tools/catalogs.mjs.');
-}
-validateIOSRenderedUi(definitions, phoneProfile, readIOSSwiftSources(join(here, 'Sources')));
 
 mkdirSync(join(destination, 'Notices'), { recursive: true });
 for (const name of [

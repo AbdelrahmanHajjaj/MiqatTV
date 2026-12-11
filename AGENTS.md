@@ -78,6 +78,7 @@ python3 tools/check_apk_media.py platforms/android-tv/build/outputs/apk/release/
 node companion/generate.test.mjs
 node companion/qr.test.cjs
 node companion/android-shared/check.mjs
+node companion/ios/check-ui.mjs
 ./gradlew -p companion/core check jvmJar --no-daemon
 ./gradlew :companion:assembleDebug :companion:lintDebug :companion:assembleDebugAndroidTest :companion:assembleRelease :companion:lintRelease :installer-runtime:lintDebug --no-daemon
 python3 tools/check_apk_media.py --phone "$ANDROID_HOME/build-tools/35.0.0" companion/android/build/outputs/apk/debug/companion-debug.apk
