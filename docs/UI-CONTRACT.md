@@ -25,8 +25,11 @@ Every shell must bind each control or declare why it cannot:
   Its TV companion mode uses the target TV's profile for controls that act on
   that TV.
 
-A gap is `unimplemented` or `os-unsupported`, with a reason; unimplemented controls
-are hidden or locked but stay in the report. A catalog entry does not implement a
+A gap records a reason. Use `unimplemented` for a control awaiting implementation
+and `os-unsupported` for an operating system limit. Phone profiles also use
+`product-hidden` when the owner chooses to hide a control that the phone could support.
+Each phone platform records its own reason. Changes to gap states require owner approval.
+Unimplemented controls are hidden or locked but stay in the report. A catalog entry does not implement a
 control, and sharing must never reset or rename a user's saved values. OS-owned
 features (Home role, global key interception, screensaver selection, panel-off
 audio, global overlays) need declared capabilities; app-local features that have

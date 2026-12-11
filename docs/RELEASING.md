@@ -11,12 +11,10 @@ webOS together. [CI](CI.md) describes the workflows.
 
 ## Build
 
-Before a Staging build, move the `unreleased` entries in
-`shared/data/changelog.json` into a new release for the next patch version and
-run `node tools/catalogs.mjs`. Build stops if that version is missing or
-`unreleased` is not empty. The phone and Android TV apps bundle the changelog
-and open it once after an upgrade; [CHANGELOG.md](../CHANGELOG.md) is generated
-from the same file.
+Staging builds take their preview notes from `shared/data/changelog.json`.
+They include `unreleased` entries and any notes already filed under the assigned
+version in all three packages and on the GitHub prerelease. You can build a
+preview before creating a versioned changelog section.
 
 1. Open [Build](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/workflows/build.yml).
 2. **development**: any branch. Download `phone-development`,
@@ -34,6 +32,10 @@ use the versions in `companion/android/build.gradle`,
 no source version bump.
 
 ## Promote to Production
+
+For a Production candidate, move the pending entries into the target version
+in `shared/data/changelog.json`, run `node tools/catalogs.mjs` and build Staging
+from that revision on `main`. Promote checks the candidate's own changelog.
 
 1. Open [Promote to Production](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/workflows/promote.yml)
    on `main`. Leave **Staging tag** blank for the latest Staging candidate or
@@ -92,6 +94,13 @@ install, which removes the app's data, including phone settings and imported
 audio. Staging and Production share signing identities.
 
 ## Versions
+
+To try a preview, install `miqat-phone.apk` on your Android phone or `miqat.apk`
+on Android TV from the [GitHub prerelease](https://github.com/AbdelrahmanHajjaj/MiqatTV/releases).
+Installing it over Production preserves your settings. In About, **Check for updates**
+offers Production builds with a higher version code, including a later candidate
+with the same display version. If your preview is promoted, you already have the
+Production build.
 
 LG's local version must match `platforms/webos/package.json`, its lockfile,
 `app/appinfo.json` and `service/package.json`. Android version codes increase

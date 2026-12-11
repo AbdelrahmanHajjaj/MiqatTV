@@ -104,6 +104,15 @@ export function validateUiContract(controls, strings) {
   }
 }
 
+const gapStates = ['unimplemented', 'os-unsupported'];
+export const phoneGapStates = [...gapStates, 'product-hidden'];
+
+export function effectivePhoneGaps(phone, platform) {
+  const specific = platform === 'ios' ? phone.iosGaps : phone.androidGaps;
+  const byId = new Map((specific ?? []).map(gap => [gap.id, gap]));
+  return phone.shared.map(binding => binding.state ? binding : byId.get(binding.id)).filter(Boolean);
+}
+
 export function resolvePhoneUi(controls, phone, platform = 'android') {
   const shared = controls.filter(control => control.shared);
   if (!Array.isArray(phone.shared) || phone.shared.some(binding => !binding || typeof binding.id !== 'string'))
@@ -113,18 +122,25 @@ export function resolvePhoneUi(controls, phone, platform = 'android') {
   const iosGaps = phone.iosGaps ?? [];
   const androidGaps = phone.androidGaps ?? [];
   const phoneSupported = shared.filter(control => !gaps.some(gap => gap.id === control.id));
-  validateUiGaps(iosGaps, phoneSupported);
-  validateUiGaps(androidGaps, phoneSupported);
+  validateUiGaps(iosGaps, phoneSupported, phoneGapStates);
+  validateUiGaps(androidGaps, phoneSupported, phoneGapStates);
+  const androidGapIds = new Set(androidGaps.map(gap => gap.id));
+  const hiddenOnBoth = iosGaps.filter(gap => androidGapIds.has(gap.id));
+  const wholeGaps = [...gaps, ...hiddenOnBoth];
+  const wholeGapIds = new Set(wholeGaps.map(gap => gap.id));
+  for (const binding of phone.shared) {
+    if (Object.keys(binding).length === 1 && !wholeGapIds.has(binding.id))
+      throw new Error('ID-only phone binding needs a gap on both platforms: ' + binding.id);
+  }
   const choiceGaps = phone.choiceGaps ?? [];
-  validateUiChoiceGaps(choiceGaps, shared, gaps);
+  validateUiChoiceGaps(choiceGaps, shared, wholeGaps);
   const bindings = new Map(phone.shared.map(binding => [binding.id, binding]));
   if (bindings.size !== phone.shared.length || bindings.size !== shared.length ||
       shared.some(control => !bindings.has(control.id))) throw new Error('Shared UI requires one phone binding or disabled declaration per ID');
   const {controls: localControls, actions: localActions, shared: platformBindings, choiceGaps: excludedChoices,
     iosGaps: iphoneGaps, androidGaps: androidPhoneGaps, ...settings} = phone;
-  const platformGaps = platform === 'ios' ? iosGaps : androidGaps;
-  const available = control => !bindings.get(control.id).state &&
-    !platformGaps.some(gap => gap.id === control.id);
+  const hidden = new Set(effectivePhoneGaps(phone, platform).map(gap => gap.id));
+  const available = control => !hidden.has(control.id);
   const result = {...settings, controls: [...localControls], actions: [...localActions],
     appearanceRows: shared.filter(control => control.screen && available(control))
       .map(control => ({id: control.id, screen: control.screen, label: control.label, component: component(control)}))};
@@ -174,12 +190,12 @@ export function resolvePhoneUi(controls, phone, platform = 'android') {
   return result;
 }
 
-export function validateUiGaps(gaps, controls) {
+export function validateUiGaps(gaps, controls, states = gapStates) {
   if (!Array.isArray(gaps)) throw new Error('Missing UI gaps');
   const ids = new Set(controls.map(control => control.id)), seen = new Set();
   for (const gap of gaps) {
     if (!gap || !ids.has(gap.id) || seen.has(gap.id) ||
-        !['unimplemented', 'os-unsupported'].includes(gap.state) ||
+        !states.includes(gap.state) ||
         typeof gap.reason !== 'string' || !gap.reason.trim() || /[\r\n|]/.test(gap.reason) ||
         Object.keys(gap).sort().join(',') !== 'id,reason,state') throw new Error('Invalid UI gap: ' + gap?.id);
     seen.add(gap.id);

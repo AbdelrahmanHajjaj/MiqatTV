@@ -70,9 +70,40 @@ export function requireRelease(changelog, version) {
   if (changelog.releases[0].version !== version) throw new Error('Add v' + version + ' to shared/data/changelog.json');
 }
 
+export function stagingChangelog(changelog, version) {
+  validateChangelog(changelog);
+  const [latest, ...history] = changelog.releases;
+  if (!VERSION.test(version) || order(version) < order(latest.version)) {
+    throw new Error('Staging version must be at least v' + latest.version);
+  }
+  const sameVersion = latest.version === version;
+  const changes = [...changelog.unreleased, ...(sameVersion ? latest.changes : [])];
+  return {...changelog, unreleased: [], releases: [
+    {version, changes}, ...(sameVersion ? history : changelog.releases),
+  ]};
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const version = process.argv[2] ?? '';
-  if (!VERSION.test(version) || process.argv.length !== 3) throw new Error('Usage: node tools/changelog.mjs MAJOR.MINOR.PATCH');
-  requireRelease(JSON.parse(readFileSync(new URL('../shared/data/changelog.json', import.meta.url), 'utf8')), version);
-  console.log('Changelog has v' + version);
+  const args = process.argv.slice(2);
+  const version = args.at(-1) ?? '';
+  if (!VERSION.test(version) || !(args.length === 1 ||
+      args.length === 2 && ['--staging', '--notes'].includes(args[0]))) {
+    throw new Error('Usage: node tools/changelog.mjs [--staging|--notes] MAJOR.MINOR.PATCH');
+  }
+  const changelog = JSON.parse(readFileSync(new URL('../shared/data/changelog.json', import.meta.url), 'utf8'));
+  if (args.length === 1) {
+    requireRelease(changelog, version);
+    console.log('Changelog has v' + version);
+  } else {
+    const staged = stagingChangelog(changelog, version);
+    if (args[0] === '--staging') {
+      process.stdout.write(appChangelog(staged));
+    } else {
+      const changes = staged.releases[0].changes;
+      for (const [language, heading, empty] of [['en', 'Changes', 'No user-visible changes.'],
+        ['ar', 'التغييرات', 'لا توجد تغييرات ظاهرة للمستخدم.']]) {
+        console.log('## ' + heading + '\n\n' + (changes.map(change => '- ' + change[language]).join('\n') || empty) + '\n');
+      }
+    }
+  }
 }

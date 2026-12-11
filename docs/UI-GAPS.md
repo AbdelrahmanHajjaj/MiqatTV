@@ -33,50 +33,49 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
-| `device.companion` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
-| `prayer.facing` | os-unsupported | Phone Qibla follows the handset compass. A fixed room bearing calibrates a stationary TV screen. |
 | `radio.screen-off` | os-unsupported | Phone radio can continue after the user locks the handset. Miqat cannot switch off its panel. |
-| `display.hide-system-apps` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
-| `display.quick-labels` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
-| `device.apps` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
-| `favourites.add` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
-| `favourites.remove` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
-| `favourites.move-earlier` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
-| `favourites.move-later` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
-| `favourites.replace` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
-| `favourites.cancel` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
-| `apps.uninstall` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
-| `display.bar-mode` | os-unsupported | The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts. |
-| `display.bar-position` | os-unsupported | The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts. |
-| `display.bar-timeout` | os-unsupported | The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts. |
-| `display.open-bar` | os-unsupported | The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts. |
-| `device.screensaver` | os-unsupported | The action selects the television screensaver. |
-| `network.settings` | os-unsupported | The action opens native network settings on the television. |
-| `device.settings` | os-unsupported | The action opens native system settings on the television. |
-| `device.home` | os-unsupported | The television owns the Home launcher role. |
 | `device.inputs` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
 | `device.startup-show-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
 | `device.startup-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
 | `device.exit-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
 | `adhan.quiet-input` | os-unsupported | The phone app has no integrated TV tuner or HDMI inputs. |
-| `device.remote` | os-unsupported | The actions configure the television remote key mappings. |
-| `device.repair` | os-unsupported | The recovery switch operates the TV launcher accessibility service. |
-| `device.startup` | os-unsupported | The switch controls launcher startup after the television boots. |
-| `tests.banner` | os-unsupported | The test renders an overlay over TV input. The phone tests native notification delivery. |
-| `tests.card` | os-unsupported | The test renders an overlay over TV input. The phone tests native notification delivery. |
-| `pairing.open` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
-| `pairing.cancel` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
-| `pairing.approve` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
-| `pairing.reject` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
-| `pairing.revoke` | os-unsupported | The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client. |
-| `appearance.favourites` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
-| `appearance.focus-lighting` | os-unsupported | The television owns its launcher grid, favourite tiles and installed TV apps. |
 
 ## Android phone
 
 | Control | State | Reason |
 | --- | --- | --- |
-
+| `device.companion` | product-hidden | Miqat on Android pairs with TVs as a client and leaves the list of trusted phones on the TV. |
+| `prayer.facing` | product-hidden | Android phone Qibla uses the handset compass. Manual room-bearing calibration is reserved for stationary displays. |
+| `display.hide-system-apps` | product-hidden | The Android phone app leaves filtering system apps to the selected launcher. |
+| `display.quick-labels` | product-hidden | The Android phone uses its own labeled controls and omits the TV quick-control label switch. |
+| `device.apps` | product-hidden | The Android phone app leaves the installed-app drawer to the user’s launcher. |
+| `favourites.add` | product-hidden | Android phone Home shows prayer information and omits adding launcher tiles to favourites. |
+| `favourites.remove` | product-hidden | The Android phone app leaves removal from the favourite-tile list to the TV launcher. |
+| `favourites.move-earlier` | product-hidden | Miqat keeps the action for moving a favourite tile earlier in the Android TV launcher. |
+| `favourites.move-later` | product-hidden | Miqat keeps the action for moving a favourite tile later in the Android TV launcher. |
+| `favourites.replace` | product-hidden | The Android phone app omits the TV launcher’s action for replacing a favourite tile. |
+| `favourites.cancel` | product-hidden | The Android phone app leaves cancelling a favourite-tile edit to the TV’s tile editor. |
+| `apps.uninstall` | product-hidden | The Android phone app leaves requests to uninstall other apps to the launcher or Android Settings. |
+| `display.bar-mode` | product-hidden | Android phone widgets and alerts provide glanceable prayer times. Prayer-bar display modes are reserved for TVs. |
+| `display.bar-position` | product-hidden | The Android phone app reserves prayer-bar placement for TV displays. |
+| `display.bar-timeout` | product-hidden | The Android phone app reserves timed dismissal of the expanded prayer bar for TVs. |
+| `display.open-bar` | product-hidden | The Android phone opens prayer times on Home and reserves the prayer-bar shortcut for TVs. |
+| `device.screensaver` | product-hidden | Miqat on Android offers its selectable system screensaver on TVs only. |
+| `network.settings` | product-hidden | The Android phone app leaves opening the device’s Wi-Fi settings to the system interface. |
+| `device.settings` | product-hidden | The Android phone app omits the shortcut to general Android Settings found in the TV launcher. |
+| `device.home` | product-hidden | Miqat offers the Android default Home role on TVs and runs as a regular app on phones. |
+| `device.remote` | product-hidden | On Android, Miqat reserves system-wide physical shortcut-button mappings for the TV launcher. |
+| `device.repair` | product-hidden | Miqat reserves recovery of its launcher accessibility service for Android TV. |
+| `device.startup` | product-hidden | On Android, Miqat reserves opening the selected Home launcher after boot for TVs. |
+| `tests.banner` | product-hidden | The Android phone’s reminder tests exercise notifications and omit the TV-style banner preview. |
+| `tests.card` | product-hidden | The Android phone’s reminder tests exercise notifications and omit the TV-style card preview. |
+| `pairing.open` | product-hidden | The Android phone joins a TV’s pairing session and leaves opening the host pairing window to the TV. |
+| `pairing.cancel` | product-hidden | The Android phone acts as a pairing client and leaves closing the host’s pairing window to the TV. |
+| `pairing.approve` | product-hidden | The Android phone requests pairing and leaves approval of incoming phone requests to the TV host. |
+| `pairing.reject` | product-hidden | The Android phone sends pairing requests and leaves rejection of incoming clients to the TV host. |
+| `pairing.revoke` | product-hidden | The Android phone manages its own TV connection and leaves revoking host-issued credentials to the TV. |
+| `appearance.favourites` | product-hidden | The Android phone Home layout omits the TV launcher’s choice of favourite-tile rows. |
+| `appearance.focus-lighting` | product-hidden | Miqat on Android reserves focus lighting on app tiles for TV remote navigation. |
 
 ## iPhone
 
@@ -84,3 +83,35 @@ must account for every other ID; this report alone does not prove implementation
 | --- | --- | --- |
 | `about.check-updates` | os-unsupported | The iPhone app is updated through its Apple distribution channel. |
 | `reminders.pause-media` | os-unsupported | iOS audio sessions can interrupt other audio, while playback commands belong to the app playing the media. |
+| `device.companion` | product-hidden | Miqat on iPhone pairs with TVs as a client and leaves management of trusted phones on the TV. |
+| `prayer.facing` | product-hidden | iPhone Qibla uses the phone’s compass. The manual room-bearing editor is reserved for stationary displays. |
+| `display.hide-system-apps` | os-unsupported | iOS does not expose a general inventory of installed apps that Miqat could filter by system status. |
+| `display.quick-labels` | product-hidden | The iPhone interface supplies labels for its own controls and omits the TV quick-control label switch. |
+| `device.apps` | os-unsupported | iOS does not expose a general list of installed, launchable apps for a third-party app drawer. |
+| `favourites.add` | product-hidden | iPhone Home shows prayer information and omits adding shortcuts to an app-owned favourites list. |
+| `favourites.remove` | product-hidden | The iPhone app omits the favourite-shortcut list from which this action would remove an item. |
+| `favourites.move-earlier` | product-hidden | The iPhone app reserves moving a favourite shortcut earlier for the TV interface. |
+| `favourites.move-later` | product-hidden | The iPhone app reserves moving a favourite shortcut later for the TV interface. |
+| `favourites.replace` | product-hidden | The iPhone app omits replacement of shortcuts in the TV-style favourites list. |
+| `favourites.cancel` | product-hidden | The iPhone app omits the favourite-shortcut editor and its cancel action. |
+| `apps.uninstall` | os-unsupported | iOS does not let an ordinary app request removal of another installed app. |
+| `display.bar-mode` | product-hidden | The iPhone app uses widgets and alerts for glanceable prayer times and omits an in-app prayer-bar mode. |
+| `display.bar-position` | product-hidden | The iPhone layout omits the movable in-app prayer bar and its position setting. |
+| `display.bar-timeout` | product-hidden | The iPhone app omits timed dismissal of an in-app prayer bar. |
+| `display.open-bar` | product-hidden | The iPhone app opens prayer times on Home and omits a shortcut for an in-app prayer bar. |
+| `device.screensaver` | os-unsupported | iOS has no public role for a third-party app to supply a selectable system screensaver. |
+| `network.settings` | os-unsupported | iOS provides no public link for Miqat to open the general Wi-Fi settings panel. |
+| `device.settings` | os-unsupported | iOS provides links to Miqat’s own settings but no public link to the top-level Settings screen. |
+| `device.home` | os-unsupported | iOS does not offer a third-party default Home launcher role. |
+| `device.remote` | os-unsupported | iOS does not allow Miqat to intercept and remap physical keys across other apps. |
+| `device.repair` | os-unsupported | iOS has no equivalent to the launcher accessibility service that this control recovers. |
+| `device.startup` | os-unsupported | iOS does not allow Miqat to open its foreground interface automatically when the phone boots. |
+| `tests.banner` | product-hidden | The iPhone reminder tests exercise notifications and omit an in-app banner preview. |
+| `tests.card` | product-hidden | The iPhone reminder tests exercise notifications and omit an in-app reminder-card preview. |
+| `pairing.open` | product-hidden | The iPhone app joins the TV’s pairing session and leaves opening a host pairing window to the TV. |
+| `pairing.cancel` | product-hidden | The iPhone app acts as a pairing client and leaves cancellation of the host’s pairing window to the TV. |
+| `pairing.approve` | product-hidden | The iPhone app requests pairing and leaves approval of an incoming client to the TV host. |
+| `pairing.reject` | product-hidden | The iPhone app sends pairing requests and leaves rejection of an incoming phone to the TV host. |
+| `pairing.revoke` | product-hidden | The iPhone app manages its own TV connection and leaves revoking another phone’s credentials to the TV host. |
+| `appearance.favourites` | product-hidden | The iPhone Home layout omits the row-layout setting for app-owned favourite shortcuts. |
+| `appearance.focus-lighting` | product-hidden | Miqat on iPhone reserves app-tile focus lighting for the TV interface. |

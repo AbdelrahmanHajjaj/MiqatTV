@@ -110,8 +110,8 @@ protocol SharedPhoneUiContract {
 
 extension SharedPhoneUiContract {
     static func bindPrayerFacing() -> HiddenPhoneUiBinding<PhoneNumberBinding> {
-        HiddenPhoneUiBinding(id: "prayer.facing", state: "os-unsupported",
-                             reason: "Phone Qibla follows the handset compass. A fixed room bearing calibrates a stationary TV screen.")
+        HiddenPhoneUiBinding(id: "prayer.facing", state: "product-hidden",
+                             reason: "iPhone Qibla uses the phone’s compass. The manual room-bearing editor is reserved for stationary displays.")
     }
     static func bindRemindersPauseMedia() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
         HiddenPhoneUiBinding(id: "reminders.pause-media", state: "os-unsupported",
@@ -123,47 +123,47 @@ extension SharedPhoneUiContract {
     }
     static func bindDisplayHideSystemApps() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
         HiddenPhoneUiBinding(id: "display.hide-system-apps", state: "os-unsupported",
-                             reason: "The television owns its launcher grid, favourite tiles and installed TV apps.")
+                             reason: "iOS does not expose a general inventory of installed apps that Miqat could filter by system status.")
     }
     static func bindDisplayQuickLabels() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
-        HiddenPhoneUiBinding(id: "display.quick-labels", state: "os-unsupported",
-                             reason: "The television owns its launcher grid, favourite tiles and installed TV apps.")
+        HiddenPhoneUiBinding(id: "display.quick-labels", state: "product-hidden",
+                             reason: "The iPhone interface supplies labels for its own controls and omits the TV quick-control label switch.")
     }
     static func bindDisplayBarMode() -> HiddenPhoneUiBinding<PhoneChoiceBinding> {
-        HiddenPhoneUiBinding(id: "display.bar-mode", state: "os-unsupported",
-                             reason: "The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts.")
+        HiddenPhoneUiBinding(id: "display.bar-mode", state: "product-hidden",
+                             reason: "The iPhone app uses widgets and alerts for glanceable prayer times and omits an in-app prayer-bar mode.")
     }
     static func bindDisplayBarPosition() -> HiddenPhoneUiBinding<PhoneChoiceBinding> {
-        HiddenPhoneUiBinding(id: "display.bar-position", state: "os-unsupported",
-                             reason: "The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts.")
+        HiddenPhoneUiBinding(id: "display.bar-position", state: "product-hidden",
+                             reason: "The iPhone layout omits the movable in-app prayer bar and its position setting.")
     }
     static func bindDisplayBarTimeout() -> HiddenPhoneUiBinding<PhoneChoiceBinding> {
-        HiddenPhoneUiBinding(id: "display.bar-timeout", state: "os-unsupported",
-                             reason: "The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts.")
+        HiddenPhoneUiBinding(id: "display.bar-timeout", state: "product-hidden",
+                             reason: "The iPhone app omits timed dismissal of an in-app prayer bar.")
     }
     static func bindDisplayOpenBar() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "display.open-bar", state: "os-unsupported",
-                             reason: "The prayer dock operates over television input. The phone provides glanceable times through widgets and alerts.")
+        HiddenPhoneUiBinding(id: "display.open-bar", state: "product-hidden",
+                             reason: "The iPhone app opens prayer times on Home and omits a shortcut for an in-app prayer bar.")
     }
     static func bindAppearanceFavourites() -> HiddenPhoneUiBinding<PhoneChoiceBinding> {
-        HiddenPhoneUiBinding(id: "appearance.favourites", state: "os-unsupported",
-                             reason: "The television owns its launcher grid, favourite tiles and installed TV apps.")
+        HiddenPhoneUiBinding(id: "appearance.favourites", state: "product-hidden",
+                             reason: "The iPhone Home layout omits the row-layout setting for app-owned favourite shortcuts.")
     }
     static func bindAppearanceFocusLighting() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
-        HiddenPhoneUiBinding(id: "appearance.focus-lighting", state: "os-unsupported",
-                             reason: "The television owns its launcher grid, favourite tiles and installed TV apps.")
+        HiddenPhoneUiBinding(id: "appearance.focus-lighting", state: "product-hidden",
+                             reason: "Miqat on iPhone reserves app-tile focus lighting for the TV interface.")
     }
     static func bindNetworkSettings() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "network.settings", state: "os-unsupported",
-                             reason: "The action opens native network settings on the television.")
+                             reason: "iOS provides no public link for Miqat to open the general Wi-Fi settings panel.")
     }
     static func bindDeviceSettings() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "device.settings", state: "os-unsupported",
-                             reason: "The action opens native system settings on the television.")
+                             reason: "iOS provides links to Miqat’s own settings but no public link to the top-level Settings screen.")
     }
     static func bindDeviceHome() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "device.home", state: "os-unsupported",
-                             reason: "The television owns the Home launcher role.")
+                             reason: "iOS does not offer a third-party default Home launcher role.")
     }
     static func bindDeviceInputs() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "device.inputs", state: "os-unsupported",
@@ -171,19 +171,19 @@ extension SharedPhoneUiContract {
     }
     static func bindDeviceApps() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "device.apps", state: "os-unsupported",
-                             reason: "The television owns its launcher grid, favourite tiles and installed TV apps.")
+                             reason: "iOS does not expose a general list of installed, launchable apps for a third-party app drawer.")
     }
     static func bindDeviceScreensaver() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "device.screensaver", state: "os-unsupported",
-                             reason: "The action selects the television screensaver.")
+                             reason: "iOS has no public role for a third-party app to supply a selectable system screensaver.")
     }
     static func bindDeviceRemote() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "device.remote", state: "os-unsupported",
-                             reason: "The actions configure the television remote key mappings.")
+                             reason: "iOS does not allow Miqat to intercept and remap physical keys across other apps.")
     }
     static func bindDeviceRepair() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
         HiddenPhoneUiBinding(id: "device.repair", state: "os-unsupported",
-                             reason: "The recovery switch operates the TV launcher accessibility service.")
+                             reason: "iOS has no equivalent to the launcher accessibility service that this control recovers.")
     }
     static func bindAboutCheckUpdates() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "about.check-updates", state: "os-unsupported",
@@ -191,7 +191,7 @@ extension SharedPhoneUiContract {
     }
     static func bindDeviceStartup() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
         HiddenPhoneUiBinding(id: "device.startup", state: "os-unsupported",
-                             reason: "The switch controls launcher startup after the television boots.")
+                             reason: "iOS does not allow Miqat to open its foreground interface automatically when the phone boots.")
     }
     static func bindDeviceStartupShowInput() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
         HiddenPhoneUiBinding(id: "device.startup-show-input", state: "os-unsupported",
@@ -206,60 +206,60 @@ extension SharedPhoneUiContract {
                              reason: "The phone app has no integrated TV tuner or HDMI inputs.")
     }
     static func bindTestsBanner() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "tests.banner", state: "os-unsupported",
-                             reason: "The test renders an overlay over TV input. The phone tests native notification delivery.")
+        HiddenPhoneUiBinding(id: "tests.banner", state: "product-hidden",
+                             reason: "The iPhone reminder tests exercise notifications and omit an in-app banner preview.")
     }
     static func bindTestsCard() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "tests.card", state: "os-unsupported",
-                             reason: "The test renders an overlay over TV input. The phone tests native notification delivery.")
+        HiddenPhoneUiBinding(id: "tests.card", state: "product-hidden",
+                             reason: "The iPhone reminder tests exercise notifications and omit an in-app reminder-card preview.")
     }
     static func bindFavouritesAdd() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "favourites.add", state: "os-unsupported",
-                             reason: "The television owns its launcher grid, favourite tiles and installed TV apps.")
+        HiddenPhoneUiBinding(id: "favourites.add", state: "product-hidden",
+                             reason: "iPhone Home shows prayer information and omits adding shortcuts to an app-owned favourites list.")
     }
     static func bindFavouritesRemove() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "favourites.remove", state: "os-unsupported",
-                             reason: "The television owns its launcher grid, favourite tiles and installed TV apps.")
+        HiddenPhoneUiBinding(id: "favourites.remove", state: "product-hidden",
+                             reason: "The iPhone app omits the favourite-shortcut list from which this action would remove an item.")
     }
     static func bindFavouritesMoveEarlier() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "favourites.move-earlier", state: "os-unsupported",
-                             reason: "The television owns its launcher grid, favourite tiles and installed TV apps.")
+        HiddenPhoneUiBinding(id: "favourites.move-earlier", state: "product-hidden",
+                             reason: "The iPhone app reserves moving a favourite shortcut earlier for the TV interface.")
     }
     static func bindFavouritesMoveLater() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "favourites.move-later", state: "os-unsupported",
-                             reason: "The television owns its launcher grid, favourite tiles and installed TV apps.")
+        HiddenPhoneUiBinding(id: "favourites.move-later", state: "product-hidden",
+                             reason: "The iPhone app reserves moving a favourite shortcut later for the TV interface.")
     }
     static func bindFavouritesReplace() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "favourites.replace", state: "os-unsupported",
-                             reason: "The television owns its launcher grid, favourite tiles and installed TV apps.")
+        HiddenPhoneUiBinding(id: "favourites.replace", state: "product-hidden",
+                             reason: "The iPhone app omits replacement of shortcuts in the TV-style favourites list.")
     }
     static func bindFavouritesCancel() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "favourites.cancel", state: "os-unsupported",
-                             reason: "The television owns its launcher grid, favourite tiles and installed TV apps.")
+        HiddenPhoneUiBinding(id: "favourites.cancel", state: "product-hidden",
+                             reason: "The iPhone app omits the favourite-shortcut editor and its cancel action.")
     }
     static func bindDeviceCompanion() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "device.companion", state: "os-unsupported",
-                             reason: "The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client.")
+        HiddenPhoneUiBinding(id: "device.companion", state: "product-hidden",
+                             reason: "Miqat on iPhone pairs with TVs as a client and leaves management of trusted phones on the TV.")
     }
     static func bindPairingOpen() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "pairing.open", state: "os-unsupported",
-                             reason: "The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client.")
+        HiddenPhoneUiBinding(id: "pairing.open", state: "product-hidden",
+                             reason: "The iPhone app joins the TV’s pairing session and leaves opening a host pairing window to the TV.")
     }
     static func bindPairingCancel() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "pairing.cancel", state: "os-unsupported",
-                             reason: "The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client.")
+        HiddenPhoneUiBinding(id: "pairing.cancel", state: "product-hidden",
+                             reason: "The iPhone app acts as a pairing client and leaves cancellation of the host’s pairing window to the TV.")
     }
     static func bindPairingApprove() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "pairing.approve", state: "os-unsupported",
-                             reason: "The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client.")
+        HiddenPhoneUiBinding(id: "pairing.approve", state: "product-hidden",
+                             reason: "The iPhone app requests pairing and leaves approval of an incoming client to the TV host.")
     }
     static func bindPairingReject() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "pairing.reject", state: "os-unsupported",
-                             reason: "The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client.")
+        HiddenPhoneUiBinding(id: "pairing.reject", state: "product-hidden",
+                             reason: "The iPhone app sends pairing requests and leaves rejection of an incoming phone to the TV host.")
     }
     static func bindPairingRevoke() -> HiddenPhoneUiBinding<PhoneActionBinding> {
-        HiddenPhoneUiBinding(id: "pairing.revoke", state: "os-unsupported",
-                             reason: "The television hosts pairing and owns the phone trust list. Miqat Phone is the pairing client.")
+        HiddenPhoneUiBinding(id: "pairing.revoke", state: "product-hidden",
+                             reason: "The iPhone app manages its own TV connection and leaves revoking another phone’s credentials to the TV host.")
     }
     static func bindAdhanQuietInput() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "adhan.quiet-input", state: "os-unsupported",
@@ -267,7 +267,7 @@ extension SharedPhoneUiContract {
     }
     static func bindAppsUninstall() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "apps.uninstall", state: "os-unsupported",
-                             reason: "The television owns its launcher grid, favourite tiles and installed TV apps.")
+                             reason: "iOS does not let an ordinary app request removal of another installed app.")
     }
     static var offsets: [(prayer: Int, control: PhoneNumberBinding)] {
         [(0, bindOffsetsFajr()), (1, bindOffsetsSunrise()), (2, bindOffsetsDhuhr()), (3, bindOffsetsAsr()), (4, bindOffsetsMaghrib()), (5, bindOffsetsIsha())]
