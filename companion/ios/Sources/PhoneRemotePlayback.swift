@@ -3,14 +3,36 @@ import MediaPlayer
 import UIKit
 
 @MainActor
+class SystemPlayback {
+    typealias Handler = (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus
+
+    func addTarget(to command: MPRemoteCommand, handler: @escaping Handler) -> Any {
+        command.addTarget(handler: handler)
+    }
+
+    func removeTarget(_ target: Any, from command: MPRemoteCommand) {
+        command.removeTarget(target)
+    }
+
+    var nowPlaying: [String: Any]? {
+        get { MPNowPlayingInfoCenter.default().nowPlayingInfo }
+        set { MPNowPlayingInfoCenter.default().nowPlayingInfo = newValue }
+    }
+}
+
+@MainActor
 final class PhoneRemotePlayback {
     enum Source: Equatable { case adhan, radio }
     enum Action: Sendable { case play, pause, toggle, stop }
 
-    static let shared = PhoneRemotePlayback()
     private var owner: Source?
     private var registration: UUID?
+    private let system: SystemPlayback
     private var targets: [(MPRemoteCommand, Any)] = []
+
+    init(system: SystemPlayback) {
+        self.system = system
+    }
 
     func begin(_ source: Source, handle: @escaping @MainActor (Action) -> Void) {
         if let owner { end(owner) }
@@ -23,7 +45,7 @@ final class PhoneRemotePlayback {
             (commands.togglePlayPauseCommand, .toggle), (commands.stopCommand, .stop),
         ]
         targets = actions.map { command, action in
-            let target = command.addTarget { [weak self] _ in
+            let target = system.addTarget(to: command) { [weak self] _ in
                 Task { @MainActor in
                     guard self?.registration == token else { return }
                     handle(action)
@@ -36,22 +58,16 @@ final class PhoneRemotePlayback {
 
     func publish(_ information: [String: Any], for source: Source) {
         guard owner == source else { return }
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = information
+        system.nowPlaying = information
     }
-
-    #if DEBUG
-    func fixtureOwns(_ source: Source) -> Bool {
-        owner == source && targets.count == 4 && MPNowPlayingInfoCenter.default().nowPlayingInfo != nil
-    }
-    #endif
 
     func end(_ source: Source) {
         guard owner == source else { return }
         owner = nil
         registration = nil
-        for (command, target) in targets { command.removeTarget(target) }
+        for (command, target) in targets { system.removeTarget(target, from: command) }
         targets.removeAll()
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        system.nowPlaying = nil
     }
 
     static func artwork(_ preferences: PhonePreferences) -> MPMediaItemArtwork? {

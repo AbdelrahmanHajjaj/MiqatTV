@@ -2,6 +2,7 @@
 set -eu
 
 cd "$SRCROOT/../.."
+node companion/ios/check-ui.mjs
 if [ "${OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED:-}" != YES ]; then
     ./gradlew -p companion/core -PmiqatApple=true embedAndSignAppleFrameworkForXcode
 fi

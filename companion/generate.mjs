@@ -3,7 +3,8 @@ import {existsSync, readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {resolvePhoneUi, uiChoices, validateUiContract} from '../tools/ui-contract.mjs';
+import {indexedStrings} from '../tools/strings.mjs';
+import {minutePickerLabels, resolvePhoneUi, uiChoices, validateUiContract} from '../tools/ui-contract.mjs';
 import {androidPhoneChoiceMigrationsPath, androidPhoneSavedChoiceHistoryPath,
   validateIphoneChoiceHistory, validateAndroidNativeFieldIntroductions} from '../tools/android-phone-saved-choice-history.mjs';
 import {androidPhoneBackgroundChoice, androidPhonePrayerSlots, isPhoneSettingsVersion,
@@ -384,9 +385,10 @@ function phoneText(strings, controls) {
 }
 
 export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) {
-  const controls = read('shared/data/ui-contract.json'), strings = read('shared/data/strings.json');
+  const controls = read('shared/data/ui-contract.json'), stringCatalog = read('shared/data/strings.json');
   const contract = read('companion/contract.json');
-  validateUiContract(controls, strings);
+  validateUiContract(controls, stringCatalog);
+  const strings = indexedStrings(stringCatalog);
   const pair = (ar, en) => ({ar, en});
   const label = key => {
     const [name, index] = key.split(':');
@@ -398,9 +400,9 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
   const cities = read('shared/data/cities.json'), methods = read('shared/data/methods.json');
   const voices = read('shared/data/voices.json'), stations = read('shared/data/stations.json');
   const themes = read('shared/design/themes.json');
-  const choiceArrays = {'prayer.asr':'asrSchools','reminders.before':'remindChoices','reminders.close':'callCloseChoices',
+  const choiceArrays = {...minutePickerLabels, 'prayer.asr':'asrSchools',
     'radio.screen-off':'radioDarkChoices','display.clock':'clocks','display.bar-mode':'dockModes','display.bar-position':'dockPositions',
-    'appearance.countdown':'homeCountdowns','appearance.prayers':'homePrayerModes','appearance.favourites':'homeLayouts','appearance.cycle':'appearanceCycleChoices'};
+    'appearance.countdown':'homeCountdowns','appearance.prayers':'homePrayerModes','appearance.favourites':'homeLayouts'};
   function option(c, value, index) {
     let item;
     if (c.choices === 'cities') { item = cities.find(x => x.id === value); return pair(item.ar + ' · ' + item.countryAr, item.en + ' · ' + item.countryEn); }

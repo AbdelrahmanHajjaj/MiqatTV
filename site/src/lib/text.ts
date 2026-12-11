@@ -1,13 +1,14 @@
 // Canonical interface strings; formatting helpers still mirror the native adapter.
 import S from '../../../shared/data/strings.json';
 import F from '../../../shared/data/format-text.json';
+import { indexedStrings } from '../../../tools/strings.mjs';
 import { METHOD_DEFINITIONS, type Station } from './data';
 
 export type Lang = 'ar' | 'en';
 type Entry = { ar: string | string[]; en: string | string[]; d?: boolean };
 // Preserve the old web extractor's compact literal spacing before filling parameters.
 const compact = (value: string | string[]) => Array.isArray(value) ? value.map(text => text.replace(/\s+/g, ' ')) : value.replace(/\s+/g, ' ');
-const STRINGS = Object.fromEntries(Object.entries(S).map(([key, entry]) => [key, {...entry, ar: compact(entry.ar), en: compact(entry.en)}])) as Record<string, Entry>;
+const STRINGS = Object.fromEntries(Object.entries(indexedStrings(S)).map(([key, entry]) => [key, {...entry, ar: compact(entry.ar), en: compact(entry.en)}])) as Record<string, Entry>;
 const EASTERN = '٠١٢٣٤٥٦٧٨٩';
 
 export type Text = ReturnType<typeof makeText>;

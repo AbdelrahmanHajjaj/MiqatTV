@@ -52,6 +52,12 @@ files, then inspect `git diff`.
 The [Validate](CI.md) workflow runs these per affected area on every PR. The TV
 APK must stay under 25,000,000 bytes (`verifyApkSize`).
 
+Review iPhone PRs using the required checks and the evidence for the change.
+Simulator journeys run on demand through the [iOS development workflow](../.github/workflows/ios-development.yml).
+When a run is deferred, list the unverified interactions under **Not verified**.
+Reviewers can approve with that disclosure once the required checks pass and
+any material findings are resolved.
+
 ## UI and input
 
 Use the [UI contract](UI-CONTRACT.md) and the generated [gap report](UI-GAPS.md).

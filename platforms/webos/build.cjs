@@ -6,6 +6,7 @@ const acorn = require('acorn');
 const themeStyle = require('./app/theme-style');
 const {checkUi} = require('./check-ui.cjs');
 const {renderWebosUiValidator} = require('../../tools/ui-enforcement-webos.mjs');
+const {indexedStrings} = require('../../tools/strings.mjs');
 const adhanRoot = path.resolve(path.dirname(require.resolve('adhan')), '../..');
 const root = path.resolve(__dirname, '../..');
 const out = path.join(__dirname, 'build');
@@ -14,7 +15,7 @@ const json = p => JSON.parse(read(p));
 const methods = json('shared/data/methods.json');
 // Keep the old web extractor's compact literal spacing.
 const compact = value => Array.isArray(value) ? value.map(text => text.replace(/\s+/g, ' ')) : value.replace(/\s+/g, ' ');
-const strings = Object.fromEntries(Object.entries(json('shared/data/strings.json')).map(([key, entry]) => [key, {...entry, ar: compact(entry.ar), en: compact(entry.en)}]));
+const strings = Object.fromEntries(Object.entries(indexedStrings(json('shared/data/strings.json'))).map(([key, entry]) => [key, {...entry, ar: compact(entry.ar), en: compact(entry.en)}]));
 const write = (p, text) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); };
 execFileSync(process.execPath, [path.join(root, 'tools/validate-shared.mjs')], { stdio: 'inherit' });
 const uiValidator = renderWebosUiValidator(json('shared/data/ui-contract.json'),

@@ -4,7 +4,7 @@ import XCTest
 final class FirstUseTests: XCTestCase {
     @MainActor
     func testManualCityWithLocationDenied() {
-        let app = launch(comparisonFixture: "london")
+        let app = launch(fixture: true, comparisonCity: "london")
         tap(app.buttons["Get started"])
         XCTAssertTrue(app.staticTexts["Location access is off. Allow it in app settings or choose your city."]
             .waitForExistence(timeout: 10))
@@ -20,9 +20,7 @@ final class FirstUseTests: XCTestCase {
 
         let alerts = scheduledAlerts(in: app)
         XCTAssertEqual(alerts.value as? String, "1")
-        alerts.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        let alertsOff = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: alerts)
-        XCTAssertEqual(XCTWaiter.wait(for: [alertsOff], timeout: 5), .completed)
+        setSwitch(alerts, enabled: false)
         tap(app.buttons["Skip"])
 
         app.terminate()
@@ -85,8 +83,7 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     func testDeferLocationInArabic() {
-        let app = launch(language: "ar", region: "EG", radioFixture: true, testAudioFixture: true,
-                         comparisonFixture: "cairo")
+        let app = launch(language: "ar", region: "EG", fixture: true, comparisonCity: "cairo")
         XCTAssertTrue(app.staticTexts["مرحبًا بك في ميقات"].waitForExistence(timeout: 10))
         tap(app.buttons["ابدأ الآن"])
         let deferLocation = app.buttons["الإعداد لاحقاً"]
@@ -163,12 +160,8 @@ final class FirstUseTests: XCTestCase {
         let longitude = app.textFields["خط الطول"]
         let apply = app.buttons["تطبيق"]
         tap(custom)
-        tap(latitude)
-        latitude.typeKey("a", modifierFlags: .command)
-        latitude.typeText("٣٠٫٠٥٠١")
-        tap(longitude)
-        longitude.typeKey("a", modifierFlags: .command)
-        longitude.typeText("٣١٫٢٤٠١")
+        replace(latitude, with: "٣٠٫٠٥٠١")
+        replace(longitude, with: "٣١٫٢٤٠١")
         XCTAssertEqual(latitude.value as? String, "٣٠٫٠٥٠١")
         XCTAssertEqual(longitude.value as? String, "٣١٫٢٤٠١")
         XCTAssertTrue(apply.isEnabled)
@@ -273,9 +266,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertEqual(savedZone.value as? String, "Africa/Cairo")
         tap(app.buttons["miqat.location.confirm"])
         let alerts = scheduledAlerts(in: app)
-        alerts.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        let alertsOff = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: alerts)
-        XCTAssertEqual(XCTWaiter.wait(for: [alertsOff], timeout: 5), .completed)
+        setSwitch(alerts, enabled: false)
         tap(app.buttons["Continue"])
         finishSetup(in: app)
 
@@ -355,9 +346,7 @@ final class FirstUseTests: XCTestCase {
         tap(fasting)
         reveal(fastingDays, in: app)
         XCTAssertEqual(fastingDays.value as? String, "0")
-        fastingDays.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: fastingDays)
-        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
+        setSwitch(fastingDays, enabled: true)
 
         let demo = app.switches["Try demo TVs"]
         let android = app.buttons["Android / Google TV"]
@@ -380,7 +369,7 @@ final class FirstUseTests: XCTestCase {
 
         reveal(demo, in: app)
         XCTAssertEqual(demo.value as? String, "0")
-        demo.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        setSwitch(demo, enabled: true)
         reveal(android, in: app)
         let lg = app.buttons["LG webOS"]
         XCTAssertTrue(lg.isHittable)
@@ -417,7 +406,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertEqual(demo.value as? String, "1")
         reveal(android, in: app)
         reveal(demo, in: app)
-        demo.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        setSwitch(demo, enabled: false)
         XCTAssertEqual(demo.value as? String, "0")
         XCTAssertFalse(android.exists)
         tap(settings)
@@ -448,24 +437,20 @@ final class FirstUseTests: XCTestCase {
         let rail = app.descendants(matching: .any)["appearance.theme"].firstMatch
         let done = app.buttons["appearance.theme.done"]
         let accent = app.textFields["theme.colour.gold-400"]
-        let hexInput = CGVector(dx: 0.35, dy: 0.7)
 
         func openFirstPalette() {
             reveal(customize, in: app)
             tap(customize)
             reveal(rail, in: app)
-            for _ in 0..<20 {
-                if custom.isHittable { break }
-                if arabic { rail.swipeRight() } else { rail.swipeLeft() }
-            }
+            reveal(custom, in: rail, direction: arabic ? .right : .left)
             XCTAssertTrue(importFile.exists)
             XCTAssertEqual(custom.label, arabic ? "مخصصة" : "Custom")
             tap(custom)
             reveal(accent, in: app)
-            replace(accent, with: "#111111", at: hexInput)
+            replace(accent, with: "#111111")
             XCTAssertEqual(accent.value as? String, "#111111")
             XCTAssertFalse(done.isEnabled)
-            replace(accent, with: "#8EDBD2", at: hexInput)
+            replace(accent, with: "#8EDBD2")
             XCTAssertEqual(accent.value as? String, "#8EDBD2")
             XCTAssertTrue(done.isEnabled)
             tap(done)
@@ -488,7 +473,7 @@ final class FirstUseTests: XCTestCase {
         tap(edit)
         reveal(accent, in: app)
         XCTAssertEqual(accent.value as? String, "#8EDBD2")
-        replace(accent, with: "#E3C07D", at: hexInput)
+        replace(accent, with: "#E3C07D")
         XCTAssertEqual(accent.value as? String, "#E3C07D")
         tap(done)
         reveal(apply, in: app)
@@ -499,15 +484,13 @@ final class FirstUseTests: XCTestCase {
         tap(home)
         XCTAssertTrue(app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"].isSelected)
         tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
-        reveal(customize, in: app, scroll: { app.swipeDown() })
+        reveal(customize, in: app, direction: .down)
         tap(customize)
         let scenes = app.scrollViews["appearance.background"]
         let plain = app.buttons["appearance.background.plain"]
         let theme = app.buttons["appearance.background.theme"]
         reveal(scenes, in: app)
-        for _ in 0..<12 where !plain.isHittable || !theme.isHittable {
-            if arabic { scenes.swipeLeft() } else { scenes.swipeRight() }
-        }
+        reveal(plain, in: scenes, direction: arabic ? .left : .right, visibleWhen: { theme.isHittable })
         tap(plain.isSelected ? theme : plain)
         reveal(apply, in: app)
         XCTAssertTrue(apply.isEnabled)
@@ -541,7 +524,7 @@ final class FirstUseTests: XCTestCase {
         tap(app.buttons["Prayer alerts"])
         let quiet = app.switches["Use quiet hours"]
         reveal(quiet, in: app)
-        quiet.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        setSwitch(quiet, enabled: true)
         let quietStart = app.buttons["phone_quiet_start"]
         reveal(quietStart, in: app)
         XCTAssertEqual((quietStart.value as? String)?.split(whereSeparator: \.isWhitespace).joined(separator: " "),
@@ -596,34 +579,37 @@ final class FirstUseTests: XCTestCase {
         }
         XCTAssertEqual(picker.value as? String, label)
         let city = app.descendants(matching: .any)["miqat.location.city"].firstMatch
-        for _ in 0..<6 where !city.isHittable { app.swipeDown() }
+        reveal(city, in: app, direction: .down)
     }
 
     @MainActor
     private func search(_ text: String, in app: XCUIApplication) {
         let field = app.searchFields.firstMatch
-        if !field.isHittable { app.swipeDown() }
+        reveal(field, in: app, direction: .down)
         tap(field)
         field.typeText(text)
     }
 
     @MainActor
-    private func replace(_ field: XCUIElement, with text: String, at offset: CGVector? = nil) {
-        if let offset {
-            field.coordinate(withNormalizedOffset: offset).tap()
-        } else {
-            tap(field)
-        }
+    private func replace(_ field: XCUIElement, with text: String, file: StaticString = #filePath, line: UInt = #line) {
+        tap(field, file: file, line: line)
         guard let old = field.value as? String else {
-            XCTFail("Missing value for \(field.identifier)")
+            XCTFail("Missing value for \(field.identifier)", file: file, line: line)
             return
         }
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
+        if !old.isEmpty && old != field.placeholderValue {
+            field.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+            field.typeText(XCUIKeyboardKey.delete.rawValue)
+        }
+        let current = field.value as? String
+        XCTAssertTrue(current != nil && (current == "" || current == field.placeholderValue),
+                      "Clear the previous value before typing \(text)", file: file, line: line)
+        field.typeText(text)
     }
 
     @MainActor
     private func checkNotificationChoice(allow: Bool) {
-        let app = launch(radioFixture: allow, testAudioFixture: true)
+        let app = launch(fixture: true, scheduledVoice: allow ? "alqatami" : nil)
         tap(app.buttons["Get started"])
         tap(app.buttons["miqat.location.confirm"])
         tap(app.buttons["Continue"])
@@ -683,18 +669,18 @@ final class FirstUseTests: XCTestCase {
         XCTAssertEqual(resume.label, arabic ? "الاستئناف بعد الأذان" : "Resume after Adhan")
         XCTAssertFalse(status.exists)
         setSwitch(playback, enabled: true, arabic: arabic)
-        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: "radio")
+        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: .radio)
         tap(app.buttons["radio.pause"])
         XCTAssertEqual(playback.value as? String, "0")
         XCTAssertTrue(stop.exists)
         tap(app.buttons["radio.play"])
-        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: "radio")
+        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: .radio)
         setSwitch(playback, enabled: false, arabic: arabic)
         XCTAssertFalse(status.exists)
         XCTAssertFalse(stop.exists)
         setSwitch(resume, enabled: true, arabic: arabic)
         tap(app.buttons["radio.play"])
-        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: "radio")
+        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: .radio)
         app.terminate()
         app.launch()
         tap(open)
@@ -713,9 +699,9 @@ final class FirstUseTests: XCTestCase {
         let status = app.staticTexts["radio.status"]
 
         tap(play)
-        waitForRadioStatus(status, "On air", owner: "radio")
+        waitForRadioStatus(status, "On air", owner: .radio)
         tap(app.buttons["radio.pause"])
-        waitForRadioStatus(status, "Paused", owner: "radio")
+        waitForRadioStatus(status, "Paused", owner: .radio)
         openPhoneTestsFromRadio(app)
         let localPreview = app.buttons["tests.adhan-full"]
         reveal(localPreview, in: app)
@@ -723,25 +709,25 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["phone.test.playing"].waitForExistence(timeout: 8))
         tap(app.tabBars.buttons["Prayer"])
         tap(app.buttons["phone.radio.open"])
-        waitForRadioStatus(status, "Paused", owner: "none")
+        waitForRadioStatus(status, "Paused", owner: .none)
 
         for enabled in [false, true] {
-            if enabled { setSwitch(resume, enabled: true, arabic: false) }
+            if enabled { setSwitch(resume, enabled: true) }
             tap(play)
-            waitForRadioStatus(status, "On air", owner: "radio")
+            waitForRadioStatus(status, "On air", owner: .radio)
             startTestAdhanWithRadioOpen(app)
-            waitForRadioStatus(status, "Paused for Adhan", owner: "adhan", timeout: 45)
-            waitForRadioStatus(status, enabled ? "On air" : "Paused", owner: enabled ? "radio" : "none")
+            waitForRadioStatus(status, "Paused for Adhan", owner: .adhan, timeout: 45)
+            waitForRadioStatus(status, enabled ? "On air" : "Paused", owner: enabled ? .radio : .none)
             XCTAssertEqual(playback.value as? String, enabled ? "1" : "0")
         }
         tap(app.buttons["radio.stop"])
         XCTAssertFalse(status.exists)
 
         tap(play)
-        waitForRadioStatus(status, "On air", owner: "radio")
+        waitForRadioStatus(status, "On air", owner: .radio)
         startTestAdhanWithRadioOpen(app)
-        waitForRadioStatus(status, "Paused for Adhan", owner: "adhan", timeout: 45)
-        setSwitch(playback, enabled: false, arabic: false)
+        waitForRadioStatus(status, "Paused for Adhan", owner: .adhan, timeout: 45)
+        setSwitch(playback, enabled: false)
         let adhanFinished = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: play)
         XCTAssertEqual(XCTWaiter.wait(for: [adhanFinished], timeout: 15), .completed)
         XCTAssertFalse(status.exists)
@@ -773,11 +759,15 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func waitForRadioStatus(_ status: XCUIElement, _ label: String, owner: String, timeout: TimeInterval = 15) {
-        let matching = NSPredicate(format: "label == %@ AND value == %@", label, owner)
+    private func waitForRadioStatus(_ status: XCUIElement, _ label: String, owner: PlaybackOwner, timeout: TimeInterval = 15) {
+        let observation = PlaybackObservation()
+        let labelMatches = NSPredicate(format: "exists == true AND label == %@", label)
+        let matching = NSPredicate { element, _ in
+            labelMatches.evaluate(with: element) && observation.owner == owner
+        }
         let expected = XCTNSPredicateExpectation(predicate: matching, object: status)
         let result = XCTWaiter.wait(for: [expected], timeout: timeout)
-        XCTAssertEqual(result, .completed, "Expected '\(label)' and Now Playing owner '\(owner)', found '\(status.debugDescription)'")
+        XCTAssertEqual(result, .completed, "Expected '\(label)' and Now Playing owner '\(owner)', found '\(status.debugDescription)' with owner '\(observation.owner)'")
     }
 
     @MainActor
@@ -882,7 +872,7 @@ final class FirstUseTests: XCTestCase {
             XCTAssertTrue((close.value as? String) == expected || label.hasSuffix(expected),
                           "The call screen row must announce \(expected)")
         }
-        revealAlertRow(close, in: app)
+        reveal(close, in: app)
         checkSelection(afterAdhan)
         tap(close)
         tap(app.buttons[fiveMinutes])
@@ -895,7 +885,7 @@ final class FirstUseTests: XCTestCase {
     @MainActor
     private func checkAlertPresentation(_ app: XCUIApplication, arabic: Bool) {
         let before = app.descendants(matching: .any)["reminders.before"].firstMatch
-        revealAlertRow(before, in: app)
+        reveal(before, in: app)
         tap(before)
         let fifteen = arabic ? "١٥ د" : "15 min"
         tap(app.buttons[fifteen])
@@ -916,19 +906,19 @@ final class FirstUseTests: XCTestCase {
             tap(alertsPage.buttons.firstMatch)
             tap(app.buttons[title])
         }
-        revealAlertRow(spoken, in: app)
+        reveal(spoken, in: app)
         XCTAssertEqual(spoken.label, arabic ? "تذكير صوتي" : "Spoken reminder")
         XCTAssertEqual(spoken.value as? String, "0")
-        revealAlertRow(masterAdhan, in: app)
+        reveal(masterAdhan, in: app)
         XCTAssertEqual(masterAdhan.value as? String, "1")
-        revealAlertRow(spoken, in: app, towardTop: true)
+        reveal(spoken, in: app, direction: .down)
         setSwitch(spoken, enabled: true, arabic: arabic)
-        revealAlertRow(masterAdhan, in: app)
+        reveal(masterAdhan, in: app)
         setSwitch(masterAdhan, enabled: false, arabic: arabic)
-        revealAlertRow(announce, in: app)
+        reveal(announce, in: app)
         setSwitch(announce, enabled: true, arabic: arabic)
         let perPrayer = app.buttons["reminders.per-prayer"]
-        revealAlertRow(perPrayer, in: app, towardTop: true)
+        reveal(perPrayer, in: app, direction: .down)
         tap(perPrayer)
         for prayer in ["fajr", "dhuhr", "asr", "maghrib", "isha"] {
             XCTAssertEqual(app.switches["prayer.adhan-\(prayer)"].value as? String, "1")
@@ -937,28 +927,22 @@ final class FirstUseTests: XCTestCase {
         setSwitch(app.switches["prayer.adhan-fajr"], enabled: false, arabic: arabic)
         XCTAssertEqual(app.switches["prayer.adhan-dhuhr"].value as? String, "1")
         tap(app.navigationBars.buttons.firstMatch)
-        revealAlertRow(masterAdhan, in: app, towardTop: true)
+        reveal(masterAdhan, in: app, direction: .down)
         XCTAssertEqual(masterAdhan.value as? String, "0")
         let scheduled = app.switches["reminders.enabled"]
-        revealAlertRow(scheduled, in: app, towardTop: true)
+        reveal(scheduled, in: app, direction: .down)
         XCTAssertEqual(scheduled.value as? String, "0")
     }
 
     @MainActor
-    private func revealAlertRow(_ element: XCUIElement, in app: XCUIApplication, towardTop: Bool = false,
-                                file: StaticString = #filePath, line: UInt = #line) {
-        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
-        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
-        let start = towardTop ? upper : lower
-        let end = towardTop ? lower : upper
-        reveal(element, in: app, scroll: {
-            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
-        }, file: file, line: line)
-    }
-
-    @MainActor
-    private func setSwitch(_ control: XCUIElement, enabled: Bool, arabic: Bool) {
-        control.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+    private func setSwitch(_ control: XCUIElement, enabled: Bool, arabic: Bool = false) {
+        XCTAssertTrue(control.waitForExistence(timeout: 10))
+        let thumb = control.switches.firstMatch
+        if thumb.exists {
+            tap(thumb)
+        } else {
+            control.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.1 : 0.9, dy: 0.5)).tap()
+        }
         let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", enabled ? "1" : "0"),
                                                 object: control)
         XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 5), .completed)
@@ -980,7 +964,7 @@ final class FirstUseTests: XCTestCase {
         reveal(reset, in: app)
         XCTAssertEqual(reset.label, arabic ? "إعادة الدقائق إلى الصفر" : "Reset adjustments")
         tap(reset)
-        app.swipeDown()
+        reveal(fajr, in: app, direction: .down)
         XCTAssertEqual(fajr.value as? String, zero)
         XCTAssertEqual(sunrise.value as? String, zero)
 
@@ -1026,7 +1010,7 @@ final class FirstUseTests: XCTestCase {
         tap(page.buttons.firstMatch)
         XCTAssertTrue(app.navigationBars[arabic ? "الإعدادات" : "Settings"].waitForExistence(timeout: 10))
         let alertEntry = app.buttons[arabic ? "تنبيهات الصلاة" : "Prayer alerts"]
-        if !alertEntry.isHittable { app.swipeDown() }
+        reveal(alertEntry, in: app, direction: .down)
     }
 
     @MainActor
@@ -1070,14 +1054,13 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(language: String = "en", region: String = "US", radioFixture: Bool = false,
-                        testAudioFixture: Bool = false, comparisonFixture: String? = nil) -> XCUIApplication {
+    private func launch(language: String = "en", region: String = "US", fixture: Bool = false,
+                        comparisonCity: String? = nil, scheduledVoice: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = fixture ? XCUIApplication(bundleIdentifier: "tv.miqat.ios.fixture") : XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "\(language)_\(region)"]
-        if radioFixture { app.launchArguments.append("--miqat-radio-fixture") }
-        if testAudioFixture { app.launchArguments.append("--miqat-local-test-fixture") }
-        if let comparisonFixture { app.launchArguments.append("--miqat-comparison-\(comparisonFixture)") }
+        if let scheduledVoice { app.launchEnvironment["MIQAT_SCHEDULED_VOICE"] = scheduledVoice }
+        if let comparisonCity { app.launchEnvironment["MIQAT_REFERENCE_CITY"] = comparisonCity }
         app.launch()
         return app
     }
@@ -1090,31 +1073,17 @@ final class FirstUseTests: XCTestCase {
         let theme = app.buttons["appearance.background.theme"]
         reveal(theme, in: app)
         XCTAssertTrue(theme.label.contains(arabic ? "حسب السمة" : "Theme"))
-        let rail = app.scrollViews["appearance.background"]
+        let form = app.collectionViews.containing(.scrollView, identifier: "appearance.background").firstMatch
+        let rail = form.scrollViews["appearance.background"]
         XCTAssertTrue(rail.exists)
         let daylight = app.buttons["appearance.background.daylight"]
-        let start = rail.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.28 : 0.72, dy: 0.5))
-        let end = rail.coordinate(withNormalizedOffset: CGVector(dx: arabic ? 0.62 : 0.38, dy: 0.5))
-        for _ in 0..<8 {
-            if daylight.exists && daylight.isHittable { break }
-            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
-        }
-        guard daylight.exists && daylight.isHittable else {
-            XCTFail("Daylight is not reachable in Background\n\(rail.debugDescription)")
-            return
-        }
+        reveal(daylight, in: rail, direction: arabic ? .right : .left)
         XCTAssertTrue(daylight.label.contains(arabic ? "ضوء النهار" : "Daylight"))
         tap(daylight)
         XCTAssertTrue(daylight.isSelected, "Daylight is staged")
-        let apply = app.buttons["appearance.apply"]
-        let x = arabic ? 0.055 : 0.945
-        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.70))
-        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.50))
+        let apply = form.buttons["appearance.apply"]
         let visibleBottom = app.frame.minY + app.frame.height * 0.78
-        for _ in 0..<6 {
-            if apply.exists && apply.isHittable && apply.frame.maxY < visibleBottom { break }
-            lower.press(forDuration: 0.1, thenDragTo: upper, withVelocity: .slow, thenHoldForDuration: 0.15)
-        }
+        reveal(apply, in: form, visibleWhen: { apply.frame.maxY < visibleBottom })
         XCTAssertTrue(apply.isHittable && apply.frame.maxY < visibleBottom,
                       "Apply is visible inside the setup form.\n\(app.debugDescription)")
         XCTAssertTrue(apply.isEnabled)
@@ -1154,11 +1123,9 @@ final class FirstUseTests: XCTestCase {
         let mihrab = "appearance.theme.mihrab"
         let chooseAurora = selectedTheme.identifier == mihrab
         let candidate = app.buttons[chooseAurora ? "appearance.theme.aurora" : mihrab]
-        let swipeRight = arabic ? chooseAurora : !chooseAurora
         func revealCandidate() {
-            for _ in 0..<12 where !candidate.isHittable {
-                if swipeRight { rail.swipeRight() } else { rail.swipeLeft() }
-            }
+            let right = arabic ? chooseAurora : !chooseAurora
+            reveal(candidate, in: rail, direction: right ? .right : .left)
             XCTAssertTrue(candidate.isHittable, "Customize offers another built-in theme")
         }
         revealCandidate()
@@ -1169,7 +1136,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(apply.isEnabled, "The fixture leaves the selected theme unapplied")
         let originalHeight = clockFaceHeight(in: app, arabic: arabic)
 
-        reveal(rail, in: app, scroll: { app.swipeDown() })
+        reveal(rail, in: app, direction: .down)
         revealCandidate()
         XCTAssertTrue(candidate.isSelected, "Clock Back keeps the selected theme")
         reveal(apply, in: app)
@@ -1177,37 +1144,20 @@ final class FirstUseTests: XCTestCase {
 
         let increase = app.buttons["display.size-Increment"]
         let decrease = app.buttons["display.size-Decrement"]
-        for _ in 0..<4 { tapClockSize(increase, in: app, arabic: arabic) }
+        for _ in 0..<4 { tapClockSize(increase, in: app) }
         XCTAssertGreaterThan(clockFaceHeight(in: app, arabic: arabic), originalHeight,
                              "Clock face grows with Interface size")
-        for _ in 0..<4 { tapClockSize(decrease, in: app, arabic: arabic) }
+        for _ in 0..<4 { tapClockSize(decrease, in: app) }
         XCTAssertEqual(clockFaceHeight(in: app, arabic: arabic), originalHeight, accuracy: 1,
                        "Restoring Interface size restores the Clock face height")
-        reveal(apply, in: app, scroll: { app.swipeDown() })
+        reveal(apply, in: app, direction: .down)
         XCTAssertTrue(apply.isEnabled, "Changing Interface size keeps the unapplied theme")
     }
 
     @MainActor
-    private func tapClockSize(_ button: XCUIElement, in app: XCUIApplication, arabic: Bool,
+    private func tapClockSize(_ button: XCUIElement, in app: XCUIApplication,
                               file: StaticString = #filePath, line: UInt = #line) {
-        func isVisible() -> Bool { button.exists && button.isHittable }
-        let x = arabic ? 0.055 : 0.945
-        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.43))
-        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.70))
-        let clock = app.buttons["display.open-clock"]
-        for _ in 0..<12 {
-            if isVisible() || clock.isHittable { break }
-            lower.press(forDuration: 0.1, thenDragTo: upper, withVelocity: .slow, thenHoldForDuration: 0.15)
-        }
-        for _ in 0..<4 {
-            if isVisible() { break }
-            upper.press(forDuration: 0.1, thenDragTo: lower, withVelocity: .slow, thenHoldForDuration: 0.15)
-        }
-        guard isVisible() else {
-            XCTFail("Interface size button is not reachable from the appearance editor. \(app.debugDescription)",
-                    file: file, line: line)
-            return
-        }
+        reveal(button, in: app, file: file, line: line)
         guard button.isEnabled else {
             XCTFail("Interface size must allow the next step", file: file, line: line)
             return
@@ -1231,19 +1181,7 @@ final class FirstUseTests: XCTestCase {
         tap(custom)
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         for (field, value) in [(latitude, arabic ? "٩٠" : "90"), (longitude, arabic ? "٠" : "0")] {
-            if arabic {
-                for x in [0.94, 0.06] {
-                    let current = field.value as? String ?? ""
-                    if current.isEmpty || current == field.placeholderValue { break }
-                    replace(field, with: "", at: CGVector(dx: x, dy: 0.62))
-                }
-                let current = field.value as? String ?? ""
-                XCTAssertTrue(current.isEmpty || current == field.placeholderValue,
-                              "Clear the previous coordinate before typing \(value)")
-                field.typeText(value)
-            } else {
-                replace(field, with: value)
-            }
+            replace(field, with: value)
             XCTAssertEqual(field.value as? String, value)
         }
         let apply = editor.buttons[arabic ? "تطبيق" : "Apply"]
@@ -1293,38 +1231,28 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     private func checkHomeLayout(in app: XCUIApplication, arabic: Bool) {
-        func revealLayoutControl(_ element: XCUIElement, forward: Bool = true) {
-            let x = arabic ? 0.07 : 0.93
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: forward ? 0.66 : 0.42))
-            let to = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: forward ? 0.42 : 0.66))
-            for _ in 0..<10 {
-                if element.exists && element.isHittable { return }
-                from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.15)
-            }
-            XCTAssertTrue(element.exists && element.isHittable, app.debugDescription)
-        }
         XCTAssertTrue(app.navigationBars[arabic ? "المظهر والعرض" : "Appearance & display"].waitForExistence(timeout: 10))
         let countdown = app.segmentedControls["appearance.countdown"]
         let hidden = countdown.buttons[arabic ? "مخفي" : "Hidden"]
-        revealLayoutControl(hidden)
+        reveal(hidden, in: app)
         XCTAssertEqual(countdown.label, arabic ? "العد التنازلي للصلاة" : "Prayer countdown")
         tap(hidden)
         XCTAssertTrue(hidden.isSelected)
         let position = app.segmentedControls["appearance.position"]
         let left = position.buttons[arabic ? "يسار" : "Left"]
-        revealLayoutControl(left)
+        reveal(left, in: app)
         XCTAssertEqual(position.label, arabic ? "موضع العد التنازلي" : "Countdown position")
         tap(left)
         XCTAssertTrue(left.isSelected)
         let information = app.segmentedControls["appearance.prayers"]
         let next = information.buttons[arabic ? "القادمة فقط" : "Next only"]
-        revealLayoutControl(next)
+        reveal(next, in: app)
         XCTAssertEqual(information.label, arabic ? "معلومات الصلاة" : "Prayer information")
         tap(next)
         XCTAssertTrue(next.isSelected)
         let opacity = app.steppers["appearance.mihrab-opacity"]
         let increase = opacity.buttons["appearance.mihrab-opacity-Increment"]
-        revealLayoutControl(increase)
+        reveal(increase, in: app)
         XCTAssertEqual(opacity.value as? String, arabic ? "٨٥" : "85")
         tap(increase)
         XCTAssertEqual(opacity.value as? String, arabic ? "٩٠" : "90")
@@ -1332,12 +1260,12 @@ final class FirstUseTests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["phone.home.countdown"].firstMatch.exists)
         tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
         let reset = app.buttons["appearance.reset"]
-        revealLayoutControl(reset)
+        reveal(reset, in: app)
         tap(reset)
-        revealLayoutControl(increase, forward: false)
+        reveal(increase, in: app, direction: .down)
         XCTAssertEqual(opacity.value as? String, arabic ? "٨٥" : "85")
         let mihrab = countdown.buttons[arabic ? "محراب" : "Mihrab"]
-        revealLayoutControl(mihrab, forward: false)
+        reveal(mihrab, in: app, direction: .down)
         XCTAssertTrue(mihrab.isSelected)
     }
 
@@ -1347,17 +1275,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(light.waitForExistence(timeout: 10))
         let cycle = app.descendants(matching: .any).matching(identifier: "appearance.cycle").firstMatch
         let minutes = cycle.buttons[arabic ? "كل ١٥ دقيقة" : "Every 15 minutes"]
-        let x = arabic ? 0.075 : 0.925
-        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.41))
-        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.62))
-        func isVisible() -> Bool { minutes.exists && minutes.isHittable }
-        for _ in 0..<10 where !isVisible() {
-            lower.press(forDuration: 0.1, thenDragTo: upper, withVelocity: .slow, thenHoldForDuration: 0.15)
-        }
-        for _ in 0..<10 where !isVisible() {
-            upper.press(forDuration: 0.1, thenDragTo: lower, withVelocity: .slow, thenHoldForDuration: 0.15)
-        }
-        XCTAssertTrue(isVisible(), app.debugDescription)
+        reveal(minutes, in: app)
         XCTAssertEqual(cycle.label, arabic ? "تغيير المظهر عشوائيًا" : "Random appearance")
         tap(minutes)
         XCTAssertTrue(minutes.isSelected)
@@ -1385,8 +1303,7 @@ final class FirstUseTests: XCTestCase {
         tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
         let appearance = app.navigationBars[arabic ? "المظهر والعرض" : "Appearance & display"]
         XCTAssertTrue(appearance.waitForExistence(timeout: 10))
-        for _ in 0..<6 where !apply.isHittable { app.swipeDown() }
-        reveal(apply, in: app)
+        reveal(apply, in: app, direction: .down)
         XCTAssertFalse(apply.isEnabled, "Home discarded the unapplied draft")
         tap(prayer)
     }
@@ -1399,13 +1316,59 @@ final class FirstUseTests: XCTestCase {
         return alerts
     }
 
-    @MainActor
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication, scroll: (() -> Void)? = nil,
-                        file: StaticString = #filePath, line: UInt = #line) {
-        for _ in 0..<6 {
-            if element.isHittable { return }
-            if let scroll { scroll() } else { app.swipeUp() }
+    private enum SwipeDirection {
+        case up, down, left, right
+
+        var reversed: Self {
+            switch self {
+            case .up: .down
+            case .down: .up
+            case .left: .right
+            case .right: .left
+            }
         }
-        XCTAssertTrue(element.isHittable, file: file, line: line)
+
+        @MainActor
+        func swipe(_ surface: XCUIElement) {
+            switch self {
+            case .up: surface.swipeUp(velocity: .slow)
+            case .down: surface.swipeDown(velocity: .slow)
+            case .left: surface.swipeLeft(velocity: .slow)
+            case .right: surface.swipeRight(velocity: .slow)
+            }
+        }
+    }
+
+    @MainActor
+    private func reveal(_ element: XCUIElement, in surface: XCUIElement, direction: SwipeDirection = .up,
+                        visibleWhen: () -> Bool = { true }, file: StaticString = #filePath, line: UInt = #line) {
+        func visible() -> Bool { element.exists && element.isHittable && visibleWhen() }
+        for swipe in [direction, direction.reversed] {
+            var previous: [String]?
+            var stalledSwipes = 0
+            for _ in 0..<20 {
+                if visible() { return }
+                let snapshot: any XCUIElementSnapshot
+                do {
+                    snapshot = try surface.snapshot()
+                } catch {
+                    XCTFail("Cannot inspect the scroll surface: \(error)", file: file, line: line)
+                    return
+                }
+                var anchors: [String] = []
+                func collect(_ node: any XCUIElementSnapshot) {
+                    if (!node.identifier.isEmpty || !node.label.isEmpty) && snapshot.frame.intersects(node.frame) {
+                        anchors.append("\(node.identifier.isEmpty ? node.label : node.identifier) \(node.frame.integral)")
+                    }
+                    node.children.forEach(collect)
+                }
+                collect(snapshot)
+                stalledSwipes = previous == anchors ? stalledSwipes + 1 : 0
+                if stalledSwipes == 3 { break }
+                previous = anchors
+                swipe.swipe(surface)
+            }
+        }
+        XCTAssertTrue(visible(), "Could not reveal \(element) in \(surface.debugDescription)", file: file, line: line)
     }
 }

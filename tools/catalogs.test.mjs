@@ -213,6 +213,13 @@ console.log('PASS: local SVG geometry allowlist and ordered prayer vector dimens
 
 const appearance = JSON.parse(readFileSync(new URL('../shared/design/appearance.json', import.meta.url)));
 validateAppearance(appearance);
+const savedPaletteFields = {
+  colors: ['lapis-950', 'lapis-900', 'lapis-800', 'lapis-700', 'gold-400', 'gold-200', 'plaster-100', 'mist-400'],
+  surfaces: ['classic', 'glass', 'cinema', 'outline', 'blocks', 'soft', 'frame'],
+};
+for (const [group, saved] of Object.entries(savedPaletteFields)) {
+  for (const id of saved) assert.ok(appearance[group].includes(id), 'Cannot load saved custom palette ' + group + ': ' + id);
+}
 for (const change of [
   data => { data.defaultBackground = '../escape'; }, data => { data.extra = []; }, data => { data.colors.pop(); }, data => { data.patterns = []; },
   data => { data.patterns[0] = '../pattern'; }, data => { data.patterns[0] = 'bad-pattern'; }, data => { data.patterns.push(data.patterns[0]); },
