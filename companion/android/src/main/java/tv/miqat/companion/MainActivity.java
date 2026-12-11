@@ -141,7 +141,10 @@ public final class MainActivity extends Activity {
             qibla = new QiblaUi(this);
             radio = new PhoneRadioUi(this, PhoneData.get(this));
             widgetUi = new WidgetUi(this);
-            if (state != null) tvSetup.restore(state);
+            if (state != null) {
+                tvSetup.restore(state);
+                tvUpdates.restore(state);
+            }
             try {
                 phones = new Phones(this);
                 for (Phones.Phone phone : phones.read()) addPhone(phone);
@@ -799,7 +802,8 @@ public final class MainActivity extends Activity {
             if (qr != null) pairingUi.beginPairing(qr);
         }
         if (request == SetupActivity.REQUEST_SETUP) {
-            if (result == RESULT_OK) pairingUi.openAfterSetup();
+            if (result == SetupActivity.RESULT_UPDATE_CONNECTION) tvUpdates.afterSetup(data);
+            else if (result == RESULT_OK) pairingUi.openAfterSetup();
             else if (result == SetupActivity.RESULT_REPAIR_PAIRING) navigate("pair");
             else if (result == RESULT_CANCELED) render();
         }
@@ -1021,7 +1025,8 @@ public final class MainActivity extends Activity {
             section = "";
             query = "";
             render();
-        } else if (page.equals("settings") || page.equals("updates")) navigate("overview");
+        } else if (page.equals("settings")) tab("overview");
+        else if (page.equals("updates")) navigate("overview");
         else if (!page.equals("tvs")) navigate("tvs");
         else finish();
     }
@@ -1036,6 +1041,7 @@ public final class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         if (tvSetup != null) tvSetup.save(state);
+        if (tvUpdates != null) tvUpdates.save(state);
         if (phoneUi != null) phoneUi.save(state);
         if (widgetUi != null) widgetUi.save(state);
         state.putBoolean("radio-popup", radio != null && radio.popup != null && radio.popup.isShowing());

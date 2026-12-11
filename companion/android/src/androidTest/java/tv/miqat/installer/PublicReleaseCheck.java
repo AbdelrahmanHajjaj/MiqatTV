@@ -9,6 +9,13 @@ import org.json.*;
 
 /** Deterministic native parser and interrupted-download checks; no network or TV. */
 public final class PublicReleaseCheck {
+    public static void verifyPairedConnection(android.app.Instrumentation test, MainActivity installer, int port, String serial) {
+        test.runOnMainSync(() -> {
+            installer.useConnection(port, serial);
+            check(installer.isFinishing(), "A paired connection must return before first-install setup");
+        });
+    }
+
     private static void check(boolean value,String message){if(!value)throw new AssertionError(message);}
     interface Bad {void run()throws Exception;}
     private static void rejects(Bad bad)throws Exception{try{bad.run();}catch(IOException expected){return;}throw new AssertionError("Invalid release/download accepted");}

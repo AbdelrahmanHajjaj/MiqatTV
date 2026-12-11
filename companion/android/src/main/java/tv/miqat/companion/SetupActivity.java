@@ -9,7 +9,6 @@ import tv.miqat.companion.lan.Pairing;
 /** Host the shared installer with the companion's selected language. */
 public final class SetupActivity extends tv.miqat.installer.MainActivity {
     private static final String TAG = "MiqatSetupActivity";
-    static final String EXTRA_PAIRED_PIN = "paired-tv-pin";
     static final int REQUEST_SETUP = 72;
     static final int RESULT_REPAIR_PAIRING = RESULT_FIRST_USER;
 

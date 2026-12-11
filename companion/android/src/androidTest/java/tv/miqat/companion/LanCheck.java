@@ -709,10 +709,10 @@ final class LanCheck {
                 check(offered.getJSONArray("commands").toString().contains("radio.play")
                         && "HDMI_1".equals(offered.getJSONArray("inputs").getJSONObject(0).getString("value")));
                 legacyAction.set(null);
-                legacyInput.set("HDMI_2");
                 requests.clear();
-                rejects(() -> upgradedPhone.command("radio.play", ""));
-                rejects(() -> upgradedPhone.command("device.inputs", "HDMI_1"));
+                check("unavailable".equals(upgradedPhone.command("radio.play", "").getString("status")));
+                legacyInput.set("HDMI_2");
+                check("unavailable".equals(upgradedPhone.command("device.inputs", "HDMI_1").getString("status")));
                 check(requests.equals(Arrays.asList("GET /v1/info", "GET /v1/remote", "GET /v1/info", "GET /v1/remote")));
                 legacyInput.set(null);
                 String cachedSettings = upgradedPhone.cache();
@@ -738,7 +738,7 @@ final class LanCheck {
                     check("uncertain".equals(upgradedPhone.command("device.home", "").getString("status")));
                     legacyAction.set(null);
                     requests.clear();
-                    rejects(() -> upgradedPhone.command(stop, ""));
+                    check("unavailable".equals(upgradedPhone.command(stop, "").getString("status")));
                     check(requests.equals(Arrays.asList("GET /v1/info", "GET /v1/remote")));
                 }
                 check(writes[0] == writesBefore && fixture.store.read().get(0).id.equals(pending.id));
@@ -1112,6 +1112,14 @@ final class LanCheck {
                                         .allMatch(path -> path.equals("GET /v1/info") || path.equals("GET /v1/remote")),
                                 "Repairing the saved TV reads its identity without requesting a new grant");
                     }
+                    LiveUiCheck.click(test, activity, "tv-nav.settings");
+                    LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.page.equals("settings")
+                            && hasText(activity.body, activity.t("pairProtocolUpdate")));
+                    LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
+                    LiveUiCheck.untilUi(test, () -> activity.page.equals("overview") && !activity.remoteUi.remoteLoading
+                            && activity.remoteUi.commandOffered("device.home"));
+                    PhoneUiCheck.on(test, () -> PhoneUiCheck.check(activity.body.findViewWithTag("device.home").isEnabled(),
+                            "Back from Settings restores the paired older TV's working Home control"));
                     for (int peerVersion : new int[]{CompanionProtocol.LEGACY_VERSION, currentVersion + 1}) {
                         fixtureVersion.set(currentVersion);
                         PhoneUiCheck.on(test, () -> {
@@ -1174,14 +1182,19 @@ final class LanCheck {
                         PhoneUiCheck.check(!tv.miqat.installer.PairedAndroidUpdate.remembered(activity, host, lastHost),
                                 "Update navigation requires the fixture TV to have no saved installation connection");
                         AtomicReference<android.content.Intent> installer = new AtomicReference<>();
-                        AtomicInteger manageResult = new AtomicInteger(android.app.Activity.RESULT_CANCELED);
+                        AtomicInteger setupResult = new AtomicInteger(android.app.Activity.RESULT_CANCELED);
                         android.app.Instrumentation.ActivityMonitor monitor = new android.app.Instrumentation.ActivityMonitor() {
                             @Override public android.app.Instrumentation.ActivityResult onStartActivity(android.content.Intent intent) {
                                 if (intent.getComponent() == null || !SetupActivity.class.getName().equals(intent.getComponent().getClassName())) return null;
                                 installer.set(intent);
-                                int result = intent.hasExtra("manage-tv-apps") ? manageResult.get()
-                                        : android.app.Activity.RESULT_CANCELED;
-                                return new android.app.Instrumentation.ActivityResult(result, null);
+                                int result = setupResult.get();
+                                android.content.Intent data = result == SetupActivity.RESULT_UPDATE_CONNECTION
+                                        ? new android.content.Intent()
+                                                .putExtra(SetupActivity.EXTRA_SETUP_HOST, intent.getStringExtra(SetupActivity.EXTRA_SETUP_HOST))
+                                                .putExtra(SetupActivity.EXTRA_PAIRED_PIN, intent.getStringExtra(SetupActivity.EXTRA_PAIRED_PIN))
+                                                .putExtra("release-channel", intent.getStringExtra("release-channel"))
+                                        : null;
+                                return new android.app.Instrumentation.ActivityResult(result, data);
                             }
                         };
                         test.addMonitor(monitor);
@@ -1191,7 +1204,7 @@ final class LanCheck {
                                 LiveUiCheck.untilUi(test, () -> installer.get() != null && activity.page.equals("overview")
                                         && activity.body.findViewWithTag("tv.cleanup").isEnabled());
                                 installer.set(null);
-                                manageResult.set(SetupActivity.RESULT_REPAIR_PAIRING);
+                                setupResult.set(SetupActivity.RESULT_REPAIR_PAIRING);
                                 LiveUiCheck.click(test, activity, "tv.cleanup");
                                 LiveUiCheck.untilUi(test, () -> activity.page.equals("pair")
                                         && activity.getWindow().getDecorView().findViewWithTag("pair.scan") != null);
@@ -1199,6 +1212,7 @@ final class LanCheck {
                                 PhoneUiCheck.check(manage != null && host.equals(manage.getStringExtra("manage-tv-apps"))
                                                 && phone.pin.equals(manage.getStringExtra(SetupActivity.EXTRA_PAIRED_PIN)),
                                         "Manage TV Apps must return to pairing for the selected TV");
+                                setupResult.set(android.app.Activity.RESULT_CANCELED);
                                 PhoneUiCheck.on(test, () -> activity.navigate("overview"));
                             }
                             PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("tv.updates").performClick());
@@ -1245,6 +1259,24 @@ final class LanCheck {
                                     PhoneUiCheck.on(test, () -> PhoneUiCheck.check(
                                             activity.getWindow().getDecorView().findViewWithTag(action).isEnabled(),
                                             "Cancel returns to the same enabled package action"));
+                                }
+                                LiveUiCheck.click(test, activity, "setup.advanced");
+                                LiveUiCheck.click(test, activity, "setup.channel.staging");
+                                int beforeConnection = requests.size();
+                                setupResult.set(SetupActivity.RESULT_UPDATE_CONNECTION);
+                                LiveUiCheck.click(test, activity, "setup.continue");
+                                LiveUiCheck.untilUi(test, () -> activity.page.equals("updates") && !activity.networkBusy
+                                        && activity.body.findViewWithTag("tv.update.setup") != null);
+                                PhoneUiCheck.on(test, () -> PhoneUiCheck.check(
+                                        phone.pin.equals(activity.real().phone.pin)
+                                                && activity.body.findViewWithTag("updates.channel.staging").isSelected()
+                                                && activity.body.findViewWithTag("tv.update.check").isEnabled()
+                                                && activity.body.findViewWithTag("tv.update.install") == null,
+                                        "A verified public connection returns to the selected TV and channel without starting installation"));
+                                synchronized (requests) {
+                                    PhoneUiCheck.check(requests.subList(beforeConnection, requests.size()).equals(
+                                                    Arrays.asList("GET /v1/info", "GET /v1/info")),
+                                            "Returning from a verified connection rechecks the TV without pairing or sending changes");
                                 }
                             } else {
                                 LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.body.findViewWithTag("tv.update.repair") != null);

@@ -269,25 +269,30 @@ final class LanTv implements TvSettings {
         }
     }
 
+    private boolean offersCommand(String id, String value) throws JSONException {
+        JSONArray commands = remote.optJSONArray("commands");
+        if (commands == null) return false;
+        for (int i = 0; i < commands.length(); i++) {
+            if (!id.equals(commands.getString(i))) continue;
+            if (value.isEmpty()) return true;
+            JSONArray inputs = remote.getJSONArray("inputs");
+            for (int j = 0; j < inputs.length(); j++)
+                if (value.equals(inputs.getJSONObject(j).getString("value"))) return true;
+            return false;
+        }
+        return false;
+    }
+
     synchronized JSONObject command(String id, String value) throws Exception {
         boolean stopping = id.equals("radio.stop") || id.equals("tests.cancel");
         if (protocolMismatch() || !stopping && (!online || remoteUncertain || remoteConnection == null))
             throw new IllegalStateException("Refresh remote first");
+        boolean previouslyOffered = offersCommand(id, value);
         readRemote();
-        if (remoteConnection == null) throw new IllegalStateException("TV remote unavailable");
-        boolean offered = false;
-        JSONArray commands = remote.optJSONArray("commands");
-        if (commands != null)
-            for (int i = 0; i < commands.length(); i++)
-                if (id.equals(commands.getString(i))) offered = true;
-        if (!offered || !CompanionProtocol.INSTANCE.acceptsCommandValue(id, value))
-            throw new IllegalArgumentException("Unsupported command");
-        if (!value.isEmpty()) {
-            boolean input = false;
-            JSONArray inputs = remote.getJSONArray("inputs");
-            for (int i = 0; i < inputs.length(); i++)
-                if (value.equals(inputs.getJSONObject(i).getString("value"))) input = true;
-            if (!input) throw new IllegalArgumentException("Unknown input");
+        if (!CompanionProtocol.INSTANCE.acceptsCommandValue(id, value)) throw new IllegalArgumentException("Invalid command value");
+        if (remoteConnection == null || !offersCommand(id, value)) {
+            if (previouslyOffered) return Json.object("status", "unavailable");
+            throw new IllegalArgumentException("Unsupported command or input");
         }
         try {
             LanClient.Result result =

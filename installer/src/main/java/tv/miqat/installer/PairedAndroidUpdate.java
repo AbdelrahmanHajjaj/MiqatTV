@@ -27,7 +27,10 @@ public final class PairedAndroidUpdate implements AutoCloseable {
 
     static void remember(Context context, String host, int port, Adb adb) throws IOException, InterruptedException {
         if (host == null || port <= 0) return;
-        String serial = serial(adb);
+        remember(context, host, port, serial(adb));
+    }
+
+    static void remember(Context context, String host, int port, String serial) {
         settings(context).edit().putInt("port-" + host, port).putString("serial-" + host, serial).apply();
     }
 
@@ -36,8 +39,7 @@ public final class PairedAndroidUpdate implements AutoCloseable {
     }
 
     static void verifyRemembered(Context context, String host, Adb adb) throws IOException, InterruptedException {
-        String expected = settings(context).getString("serial-" + host, "");
-        if (!expected.isEmpty() && !expected.equals(serial(adb))) throw new IOException("TV debugging identity changed");
+        if (!settings(context).getString("serial-" + host, "").isEmpty()) verifiedSerial(context, host, adb);
     }
 
     public PairedAndroidUpdate(Context context, String host, String previousHost) throws Exception {
@@ -101,19 +103,54 @@ public final class PairedAndroidUpdate implements AutoCloseable {
         return new Version(name, code);
     }
 
+    private static final String LOCAL_DIRECTORY = "paired-update-apks";
+
+    static synchronized File importLocal(Context context, android.net.Uri source) throws IOException {
+        java.nio.file.Path directory = java.nio.file.Files.createDirectories(context.getCacheDir().toPath().resolve(LOCAL_DIRECTORY));
+        File destination = directory.resolve(java.util.UUID.randomUUID() + ".apk").toFile();
+        File selected = PackageImport.copy(context.getContentResolver().openInputStream(source), destination,
+                PackageImport.MAX_APK_BYTES, file -> archiveVersion(context, file));
+        try (java.nio.file.DirectoryStream<java.nio.file.Path> previous = java.nio.file.Files.newDirectoryStream(directory, "*.apk")) {
+            for (java.nio.file.Path file : previous)
+                if (!file.equals(selected.toPath())) java.nio.file.Files.deleteIfExists(file);
+        }
+        return selected;
+    }
+
+    public static File localPackage(Context context, String name) throws IOException {
+        if (name == null || !name.matches("[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}[.]apk"))
+            throw new IOException("Invalid local update selection");
+        File file = new File(new File(context.getCacheDir(), LOCAL_DIRECTORY), name);
+        if (!file.isFile()) throw new IOException("The selected local update is no longer available");
+        return file;
+    }
+
     @SuppressWarnings("deprecation")
-    public void install(Context context, File file, Version expected, IntConsumer progress) throws Exception {
+    public static Version archiveVersion(Context context, File file) throws IOException {
         PackageInfo archive = context.getPackageManager().getPackageArchiveInfo(file.getPath(), 0);
         long code = archive == null ? -1 : android.os.Build.VERSION.SDK_INT >= 28
                 ? archive.getLongVersionCode() : archive.versionCode;
         if (archive == null || !Setup.PACKAGE.equals(archive.packageName)
-                || !expected.name().equals(archive.versionName) || code != expected.code())
+                || archive.versionName == null || archive.versionName.isEmpty() || code <= 0)
+            throw new IOException("Invalid Miqat Android TV package");
+        return new Version(archive.versionName, code);
+    }
+
+    public void install(Context context, File file, Version expected, IntConsumer progress) throws Exception {
+        if (!expected.equals(archiveVersion(context, file)))
             throw new IOException("Miqat Android TV package disagrees with the selected release");
-        if (code <= version().code()) throw new IOException("A newer version is required");
+        if (expected.code() <= version().code()) throw new IOException("A newer version is required");
         if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
         String result = adb.install(file, fraction -> progress.accept(Math.round(100 * fraction)));
         if (!result.startsWith("Success") || !version().equals(expected))
             throw new IOException("The TV did not confirm the Miqat update");
+    }
+
+    static String verifiedSerial(Context context, String host, Adb adb) throws IOException, InterruptedException {
+        String actual = serial(adb);
+        String expected = settings(context).getString("serial-" + host, "");
+        if (!expected.isEmpty() && !expected.equals(actual)) throw new IOException("TV debugging identity changed");
+        return actual;
     }
 
     private static String serial(Adb adb) throws IOException, InterruptedException {

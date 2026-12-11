@@ -61,6 +61,9 @@ public abstract class MainActivity extends Activity {
     private Finder finder, pairFinder;
     private Adb adb;
     public static final String EXTRA_SETUP_HOST = "setup-host";
+    public static final String EXTRA_PAIRED_PIN = "paired-tv-pin";
+    public static final String EXTRA_LOCAL_SOURCE = "local-source";
+    public static final int RESULT_UPDATE_CONNECTION = RESULT_FIRST_USER + 1;
     private String manageHost;
     private String targetHost;
     private CleanupUi cleanup;
@@ -389,7 +392,7 @@ public abstract class MainActivity extends Activity {
                     try {
                         a.disconnect();
                         if (a.connect(host, port)) {
-                            connected(g, port);
+                            connected(g, port, a);
                             return;
                         }
                     } catch (AdbPairingRequiredException e) {
@@ -437,7 +440,7 @@ public abstract class MainActivity extends Activity {
             if (tls > 0) {
                 try {
                     if (a.connect(host, tls)) {
-                        connected(g, tls);
+                        connected(g, tls, a);
                         return;
                     }
                 } catch (AdbPairingRequiredException e) {
@@ -456,7 +459,7 @@ public abstract class MainActivity extends Activity {
                 post(g, this::showAllow);
                 try {
                     if (a.connect(host, classic)) {
-                        connected(g, classic);
+                        connected(g, classic, a);
                         return;
                     }
                     fail(g, getString(R.string.not_accepted));
@@ -587,7 +590,7 @@ public abstract class MainActivity extends Activity {
                     String instruction = pairedConnectInstruction();
                     post(g, () -> showPairedConnect(instruction, () -> connect(host, tlsPort, 0)));
                 } else if (a.connect(host, tlsPort)) {
-                    connected(g, tlsPort);
+                    connected(g, tlsPort, a);
                 } else {
                     fail(g, getString(R.string.error_connect, host));
                 }
@@ -621,11 +624,35 @@ public abstract class MainActivity extends Activity {
     private File localApk;
     private int connectedPort;
 
-    private void connected(int generation, int port) {
-        post(generation, () -> {
-            connectedPort = port;
-            if (manageHost == null) install(); else manage(port);
-        });
+    private void connected(int generation, int port, Adb connection) {
+        String serial;
+        try {
+            serial = manageHost == null && targetHost != null
+                    ? PairedAndroidUpdate.verifiedSerial(this, targetHost, connection) : null;
+        } catch (IOException | InterruptedException error) {
+            Log.w("MiqatInstaller", "Could not confirm the paired update connection", error);
+            if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+            fail(generation, getString(R.string.error_connect, message(error)));
+            return;
+        }
+        post(generation, () -> useConnection(port, serial));
+    }
+
+    void useConnection(int port, String verifiedSerial) {
+        connectedPort = port;
+        if (manageHost != null) {
+            manage(port);
+        } else if (targetHost == null) {
+            install();
+        } else {
+            PairedAndroidUpdate.remember(this, targetHost, port, verifiedSerial);
+            setResult(RESULT_UPDATE_CONNECTION, new android.content.Intent()
+                    .putExtra(EXTRA_SETUP_HOST, targetHost)
+                    .putExtra(EXTRA_PAIRED_PIN, getIntent().getStringExtra(EXTRA_PAIRED_PIN))
+                    .putExtra(EXTRA_LOCAL_SOURCE, localApk == null ? null : localApk.getName())
+                    .putExtra("release-channel", getIntent().getStringExtra("release-channel")));
+            finish();
+        }
     }
 
     private void manage(int port) {
@@ -696,7 +723,6 @@ public abstract class MainActivity extends Activity {
                 if(archive==null||!Setup.PACKAGE.equals(archive.packageName)||archive.versionName==null)throw new IOException("Choose a Miqat APK");
                 version=archive.versionName;
                 long code=versionCode(archive);
-                if (targetHost != null) verifyPairedTarget(host);
                 String onTv=tv.miqatVersion();long installedCode=onTv==null?-1:tv.miqatVersionCode();
                 if(onTv!=null&&(installedCode<0||code<installedCode))throw new IOException(getString(R.string.downgrade_kept));
                 boolean current=onTv!=null&&onTv.equals(version)&&code==installedCode;
@@ -881,6 +907,7 @@ public abstract class MainActivity extends Activity {
     }
 
     private void recoveryActions() {
+        if (manageHost == null && targetHost != null) return;
         if (tv == null || tv.recovery == null) return;
         foot(Ui.secondary(this, getString(R.string.export_backup), v -> {
             android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
@@ -907,7 +934,9 @@ public abstract class MainActivity extends Activity {
             final int generation=gen;
             work.execute(() -> {
                 try {
-                    File selected=PackageImport.copy(getContentResolver().openInputStream(uri),new File(getCacheDir(),"local-miqat.apk"),200L*1024*1024,file->{
+                    File selected = targetHost != null
+                            ? PairedAndroidUpdate.importLocal(this, uri)
+                            : PackageImport.copy(getContentResolver().openInputStream(uri),new File(getCacheDir(),"local-miqat.apk"),PackageImport.MAX_APK_BYTES,file->{
                         android.content.pm.PackageInfo archive=getPackageManager().getPackageArchiveInfo(file.getPath(),0);
                         if(archive==null||!Setup.PACKAGE.equals(archive.packageName))throw new IOException("Choose a Miqat APK");
                     });
