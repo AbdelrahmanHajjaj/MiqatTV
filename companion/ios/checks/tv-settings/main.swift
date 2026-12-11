@@ -258,6 +258,36 @@ for (saved, foreground, now) in [(replacementTV, true, 11), (repairedTV, true, 1
         preconditionFailure("A changed, backgrounded or expired pairing submitted a debugging code")
     })
 }
+var modeVerification = InstallerVerification()
+modeVerification.selectWireless(true)
+let firstWirelessCheck = try await handoffAction.authorize(saved: savedTV, verify: checkHandoffIdentity)
+let originalWirelessTarget = VerifiedInstallerTarget(tv: firstWirelessCheck,
+    wirelessCode: WirelessCodeHandoff(verifiedAtMillis: 30, windowMillis: 5))
+modeVerification.target = originalWirelessTarget
+let firstAttempt = modeVerification.retry
+modeVerification.selectWireless(false)
+precondition(!modeVerification.preparingWireless && modeVerification.retry == firstAttempt && modeVerification.target?.tv == savedTV)
+modeVerification.selectWireless(true)
+precondition(modeVerification.preparingWireless && modeVerification.retry == firstAttempt + 1 && modeVerification.target == nil)
+precondition(!originalWirelessTarget.submitCode(corrected, for: handoffAction, saved: savedTV, foreground: true, nowMillis: 31) { _ in
+    preconditionFailure("Switching to Classic left the original wireless grant active")
+})
+companionAvailable = false
+do {
+    _ = try await handoffAction.authorize(saved: savedTV, verify: checkHandoffIdentity)
+    preconditionFailure("Returning to Wireless reused the previous identity check")
+} catch TVConnectionError.unconfirmed { precondition(modeVerification.target == nil) }
+companionAvailable = true
+let verifiedAgain = try await handoffAction.authorize(saved: savedTV, verify: checkHandoffIdentity)
+modeVerification.target = VerifiedInstallerTarget(tv: verifiedAgain,
+    wirelessCode: WirelessCodeHandoff(verifiedAtMillis: 35, windowMillis: 5))
+precondition(modeVerification.target?.submitCode(corrected, for: handoffAction, saved: savedTV, foreground: true, nowMillis: 36) { _ in
+    codeSubmissions += 1
+} == true)
+precondition(modeVerification.target?.submitCode(corrected, for: handoffAction, saved: savedTV, foreground: true, nowMillis: 37) { _ in
+    preconditionFailure("The replacement verification accepted the code twice")
+} == false)
+precondition(codeSubmissions == 3 && identityChecks == 6)
 let historicalData = try JSONEncoder().encode(pendingTV)
 precondition(!String(decoding: historicalData, as: UTF8.self).contains("grantVersion"))
 let historicalGrant = try JSONDecoder().decode(PairedTV.self, from: historicalData)

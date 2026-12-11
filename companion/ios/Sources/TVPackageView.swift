@@ -46,9 +46,8 @@ struct TVPackageView: View {
     @State private var finishCleanupSetup = false
     @State private var showOtherApps = false
     @State private var showOtherStatus = false
-    @State private var verifiedTarget: VerifiedInstallerTarget?
+    @State private var verification = InstallerVerification()
     @State private var verificationFailure: String?
-    @State private var verificationRetry = 0
     @State private var cleanupPackage: String?
 
     init(preferences: PhonePreferences, setup: TVPackagePlatform? = nil, host: String = "", port: Int = 5555,
@@ -71,7 +70,7 @@ struct TVPackageView: View {
 
     private var installerAvailable: Bool {
         guard let pairedAction else { return true }
-        return scenePhase == .active && pairedAction.matches(verifiedTarget?.tv) && pairedAction.matches(savedTV)
+        return scenePhase == .active && pairedAction.matches(verification.target?.tv) && pairedAction.matches(savedTV)
     }
 
     private var setupGuide: (steps: String, beforeConnect: String?) {
@@ -94,7 +93,7 @@ struct TVPackageView: View {
             if setup == .lg {
                 lgConnection.disabled(!installerAvailable)
             } else if setup == .android {
-                androidConnection.disabled(!installerAvailable)
+                if installerAvailable { androidConnection }
             } else {
                 Picker(preferences.text("tv_platform"), selection: $platform) {
                     ForEach(TVPackagePlatform.allCases, id: \.self) { value in
@@ -107,7 +106,7 @@ struct TVPackageView: View {
             }
             if let verificationFailure {
                 Text(preferences.text(verificationFailure)).foregroundStyle(.secondary)
-                Button(preferences.text("refresh")) { verificationRetry += 1 }
+                Button(preferences.text("refresh")) { verification.refresh() }
                 NavigationLink(preferences.text("scan_qr")) { TVPairing(preferences: preferences) }
             } else if pairedAction != nil && !installerAvailable {
                 ProgressView(preferences.text("pair_verify"))
@@ -156,12 +155,14 @@ struct TVPackageView: View {
         }
         .navigationTitle(preferences.text(title))
         .navigationDestination(isPresented: $finishCleanupSetup) { TVPairing(preferences: preferences) }
-        .task(id: VerificationRequest(saved: savedTV, active: scenePhase == .active, retry: verificationRetry)) {
+        .task(id: VerificationRequest(saved: savedTV, active: scenePhase == .active, retry: verification.retry)) {
             guard let pairedAction else { return }
-            verifiedTarget = nil
+            verification.clear()
             verificationFailure = nil
             guard scenePhase == .active else { return }
-            if await verify(pairedAction), managedTV != nil { android.reconnectCleanup() }
+            if await verify(pairedAction), managedTV != nil, !verification.preparingWireless {
+                android.reconnectCleanup()
+            }
         }
         .onChange(of: savedTV) { _, _ in
             stopSetup()
@@ -171,13 +172,13 @@ struct TVPackageView: View {
         .onChange(of: channel) { _, _ in clearPackage() }
         .onAppear { if setup == .lg { lg.refreshIdentity() } }
         .onDisappear {
-            verifiedTarget = nil
+            verification.clear()
             stopSetup()
             clearPackage()
         }
         .onChange(of: scenePhase) { _, phase in
             guard setup != nil, phase == .background else { return }
-            verifiedTarget = nil
+            verification.clear()
             confirmingInstall = false
             confirmingForget = false
             confirmingSetup = false
@@ -223,15 +224,16 @@ struct TVPackageView: View {
     private var androidConnection: some View {
         Section {
             if !android.connected {
-                Picker(preferences.text("tv_adb_connection_type"), selection: $android.wireless) {
+                Picker(preferences.text("tv_adb_connection_type"), selection: Binding(get: { android.wireless }, set: { enabled in
+                    guard enabled != android.wireless else { return }
+                    if pairedAction != nil { verification.selectWireless(enabled) }
+                    android.pairingCode = ""
+                    android.wireless = enabled
+                })) {
                     Text(preferences.text("tv_find_classic")).tag(false)
                     Text(preferences.text("tv_find_wireless")).tag(true)
                 }
-                .disabled(android.busy || android.wirelessApproval != nil)
-                .onChange(of: android.wireless) { _, enabled in
-                    android.pairingCode = ""
-                    if !enabled { verifiedTarget?.wirelessCode.cancel() }
-                }
+                .disabled(android.busy || android.wirelessApproval != nil || (pairedAction != nil && task != nil))
                 DisclosureGroup(preferences.text("tv_adb_enable")) {
                     Text(preferences.text(setupGuide.steps))
                 }
@@ -248,8 +250,11 @@ struct TVPackageView: View {
                     .environment(\.layoutDirection, .leftToRight)
                     .disabled(android.busy || android.wirelessApproval != nil)
                 if android.wireless && android.paired {
-                    Button(preferences.text("tv_adb_pair_wireless")) { android.pairAgain() }
-                        .disabled(android.busy)
+                    Button(preferences.text("tv_adb_pair_wireless")) {
+                        if pairedAction != nil { verification.selectWireless(true) }
+                        android.pairAgain()
+                    }
+                    .disabled(android.busy || (pairedAction != nil && task != nil))
                 }
                 if android.wireless && !android.paired {
                     TextField(preferences.text("tv_adb_pairing_port"), text: $android.pairingPort)
@@ -265,7 +270,10 @@ struct TVPackageView: View {
             if let stage = android.stage {
                 if let value = android.fraction { ProgressView(preferences.text(stage), value: value) }
                 else { ProgressView(preferences.text(stage)) }
-                Button(preferences.text("cancel")) { android.disconnect() }
+                Button(preferences.text("cancel")) {
+                    if pairedAction != nil && android.wireless && !android.paired { verification.selectWireless(true) }
+                    android.disconnect()
+                }
             } else if android.connected {
                 LabeledContent(preferences.text("lg_address"), value: android.address)
                 if let version = android.installed {
@@ -535,21 +543,23 @@ struct TVPackageView: View {
     }
 
     private func verify(_ action: PairedInstallerAction) async -> Bool {
+        let retry = verification.retry
         do {
             let verified = try await action.authorize(saved: savedTV) { tv in
                 let link = try TVConnection(tv.endpoint)
                 defer { link.close() }
                 return try await link.verifiedVersion(for: tv)
             }
+            guard !Task.isCancelled, retry == verification.retry else { return false }
             guard scenePhase == .active, action.matches(savedTV) else { throw TVConnectionError.invalid }
-            verifiedTarget = VerifiedInstallerTarget(tv: verified,
+            verification.target = VerifiedInstallerTarget(tv: verified,
                 wirelessCode: WirelessCodeHandoff(verifiedAtMillis: uptimeMillis, windowMillis: Int64(TVProtocol.current.pairWindowMillis)))
             verificationFailure = nil
             return true
         } catch {
-            if !Task.isCancelled {
+            if !Task.isCancelled, retry == verification.retry {
                 TVConnection.reportFailure(error, action: "Paired TV installer identity")
-                verifiedTarget = nil
+                verification.clear()
                 verificationFailure = TVConnectionError.message(for: error, fallback: "scan_other")
                 stopSetup()
             }
@@ -562,15 +572,15 @@ struct TVPackageView: View {
     private func submitWirelessCode() {
         guard installerAvailable, task == nil, let input = android.pairingInput() else { return }
         guard let pairedAction else { android.pair(input); return }
-        let submitted = verifiedTarget?.submitCode(input, for: pairedAction, saved: savedTV, foreground: scenePhase == .active,
+        let submitted = verification.target?.submitCode(input, for: pairedAction, saved: savedTV, foreground: scenePhase == .active,
                                                   nowMillis: uptimeMillis) { input in
             android.pair(input) { message in
-                verifiedTarget = nil
+                verification.clear()
                 verificationFailure = message
             }
         }
         guard submitted == true else {
-            verifiedTarget = nil
+            verification.clear()
             verificationFailure = "scan_other"
             return
         }
@@ -592,7 +602,7 @@ struct TVPackageView: View {
     }
 
     private func stopSetup() {
-        verifiedTarget?.wirelessCode.cancel()
+        verification.target?.wirelessCode.cancel()
         selectedOption = nil
         confirmingCleanup = false
         if setup == .lg { lg.disconnect() }

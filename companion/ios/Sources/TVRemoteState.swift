@@ -104,6 +104,28 @@ struct WirelessPairingInput {
     }
 }
 
+struct InstallerVerification {
+    var target: VerifiedInstallerTarget?
+    private(set) var retry = 0
+    private(set) var preparingWireless = false
+
+    mutating func clear() {
+        target?.wirelessCode.cancel()
+        target = nil
+    }
+
+    mutating func refresh() {
+        clear()
+        retry += 1
+    }
+
+    mutating func selectWireless(_ enabled: Bool) {
+        preparingWireless = enabled
+        if enabled { refresh() }
+        else { target?.wirelessCode.cancel() }
+    }
+}
+
 struct VerifiedInstallerTarget {
     let tv: PairedTV
     let wirelessCode: WirelessCodeHandoff
