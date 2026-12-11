@@ -1178,11 +1178,23 @@ final class LanCheck {
                             @Override public android.app.Instrumentation.ActivityResult onStartActivity(android.content.Intent intent) {
                                 if (intent.getComponent() == null || !SetupActivity.class.getName().equals(intent.getComponent().getClassName())) return null;
                                 installer.set(intent);
-                                return new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED, null);
+                                int result = intent.hasExtra("manage-tv-apps") ? SetupActivity.RESULT_REPAIR_PAIRING
+                                        : android.app.Activity.RESULT_CANCELED;
+                                return new android.app.Instrumentation.ActivityResult(result, null);
                             }
                         };
                         test.addMonitor(monitor);
                         try {
+                            if (compatibleRemote) {
+                                LiveUiCheck.click(test, activity, "tv.cleanup");
+                                LiveUiCheck.untilUi(test, () -> activity.page.equals("pair")
+                                        && activity.getWindow().getDecorView().findViewWithTag("pair.scan") != null);
+                                android.content.Intent manage = installer.getAndSet(null);
+                                PhoneUiCheck.check(manage != null && host.equals(manage.getStringExtra("manage-tv-apps"))
+                                                && phone.pin.equals(manage.getStringExtra(SetupActivity.EXTRA_PAIRED_PIN)),
+                                        "Manage TV Apps must return to pairing for the selected TV");
+                                PhoneUiCheck.on(test, () -> activity.navigate("overview"));
+                            }
                             PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("tv.updates").performClick());
                             if (compatibleRemote) {
                                 openVerifiedSetup(test, activity, "tv-setup");

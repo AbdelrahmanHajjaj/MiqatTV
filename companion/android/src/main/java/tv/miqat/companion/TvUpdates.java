@@ -49,8 +49,8 @@ final class TvUpdates {
             return host;
         }, verified -> {
             if (a.real() != target || a.isFinishing()) return;
-            a.startActivity(new android.content.Intent(a, SetupActivity.class).putExtra("manage-tv-apps", verified)
-                    .putExtra(SetupActivity.EXTRA_PAIRED_PIN, target.phone.pin));
+            a.startActivityForResult(new android.content.Intent(a, SetupActivity.class).putExtra("manage-tv-apps", verified)
+                    .putExtra(SetupActivity.EXTRA_PAIRED_PIN, target.phone.pin), SetupActivity.REQUEST_SETUP);
         }, () -> a.notice("disconnected"));
     }
 

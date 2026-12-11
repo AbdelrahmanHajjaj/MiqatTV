@@ -798,8 +798,8 @@ public final class MainActivity extends Activity {
             String qr = data.getStringExtra("qr");
             if (qr != null) pairingUi.beginPairing(qr);
         }
-        if (request == 72 && result == RESULT_OK) pairingUi.openAfterSetup();
-        if (request == 72 && result == SetupActivity.RESULT_REPAIR_PAIRING) navigate("pair");
+        if (request == SetupActivity.REQUEST_SETUP && result == RESULT_OK) pairingUi.openAfterSetup();
+        if (request == SetupActivity.REQUEST_SETUP && result == SetupActivity.RESULT_REPAIR_PAIRING) navigate("pair");
         if (request == 73 && result == RESULT_OK && data != null && data.getData() != null) {
             if (lgSetup == null) lgSetup = new LgSetup(this);
             lgSetup.select(data.getData());

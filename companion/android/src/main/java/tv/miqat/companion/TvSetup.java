@@ -209,7 +209,7 @@ final class TvSetup {
                             .putExtra(SetupActivity.EXTRA_PAIRED_PIN, targetPin)
                             .putExtra("release-channel", channel)
                             .putExtra("prepared", true),
-                    72);
+                    SetupActivity.REQUEST_SETUP);
         else {
             a.lgSetup = new LgSetup(a, channel, local);
             a.navigate("lg-setup");
@@ -224,7 +224,7 @@ final class TvSetup {
                             .putExtra(SetupActivity.EXTRA_PAIRED_PIN, targetPin)
                             .putExtra("choose-local", true)
                             .putExtra("prepared", true),
-                    72);
+                    SetupActivity.REQUEST_SETUP);
         else {
             if (a.lgSetup == null) a.lgSetup = new LgSetup(a, channel, local);
             a.lgSetup.source(channel, local);
