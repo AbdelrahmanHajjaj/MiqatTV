@@ -209,6 +209,7 @@ jobs:
         run: |
           packages=(miqat.apk miqat-phone.apk tv.miqat.webos_*_all.ipk screenshots.zip)
           test "${#packages[@]}" -eq 4
+          python3 ../../tools/check_staging_changelog.py "$RELEASE_VERSION" miqat-phone.apk miqat.apk tv.miqat.webos_*_all.ipk
           sha256sum -- "${packages[@]}" > SHA256SUMS
           printf 'Miqat Phone, Android TV and LG webOS.\n\nBuild: https://github.com/%s/actions/runs/%s\n\nSource: %s\n\n' \
             "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_SHA" > ../release-notes.md
