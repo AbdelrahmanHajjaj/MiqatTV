@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- GitHub preview builds now include pending changes in the in-app changelog.
 - Android TV rejects theme files with repeated fields.
 - Phones confirm a saved Custom TV theme after reconnecting when the save reply is lost.
 - After updating your phone, keep using the remote for a previously paired TV. Select the saved TV to recover an interrupted pairing. Open its update option for settings that need a newer version. If the phone cannot verify the TV, scan its QR code again. After first-time wireless debugging setup, reopen Miqat on the TV and select Connect on the phone.

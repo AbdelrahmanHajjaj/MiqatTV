@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { appChangelog, renderChangelog, requireRelease, validateChangelog } from './changelog.mjs';
+import { fileURLToPath } from 'node:url';
+import { appChangelog, renderChangelog, requireRelease, stagingChangelog, validateChangelog } from './changelog.mjs';
 
 const changelog = JSON.parse(readFileSync(new URL('../shared/data/changelog.json', import.meta.url), 'utf8'));
 validateChangelog(changelog);
@@ -25,4 +27,24 @@ assert.deepEqual(JSON.parse(appChangelog(valid)),
 requireRelease(valid, '1.2.10');
 assert.throws(() => requireRelease(valid, '1.2.11'), /Add v1\.2\.11/);
 assert.throws(() => requireRelease({...valid, unreleased: [change]}, '1.2.10'), /Move Unreleased/);
+const pending = {en: 'Radio starts.', ar: 'تبدأ الإذاعة.'};
+const draft = {...valid, unreleased: [pending], releases: [{version: '1.2.10', changes: [change]}, valid.releases[1]]};
+const same = stagingChangelog(draft, '1.2.10');
+assert.deepEqual(same.releases, [{version: '1.2.10', changes: [pending, change]}, valid.releases[1]]);
+assert.deepEqual(JSON.parse(appChangelog(same)).releases[0].changes, [pending, change]);
+assert.deepEqual(stagingChangelog(draft, '1.2.11').releases, [{version: '1.2.11', changes: [pending]}, ...draft.releases]);
+assert.deepEqual(stagingChangelog(valid, '1.2.11').releases[0], {version: '1.2.11', changes: []});
+assert.deepEqual(stagingChangelog(valid, '1.2.10'), valid);
+assert.deepEqual(draft.unreleased, [pending]);
+assert.throws(() => stagingChangelog(draft, '1.2.9'), /Staging version/);
+assert.throws(() => stagingChangelog({...draft, unreleased: [{en: 'Missing Arabic'}]}, '1.2.11'), /ar and en/);
+const version = changelog.releases[0].version;
+const expected = stagingChangelog(changelog, version);
+const run = mode => execFileSync(process.execPath, [fileURLToPath(new URL('./changelog.mjs', import.meta.url)), mode, version], {encoding: 'utf8'});
+assert.equal(run('--staging'), appChangelog(expected));
+const notes = run('--notes');
+for (const {en, ar} of expected.releases[0].changes) {
+  assert.ok(notes.includes('- ' + en + '\n') && notes.includes('- ' + ar + '\n'));
+}
+assert.ok(notes.includes('## Changes\n') && notes.includes('## التغييرات\n'));
 console.log('PASS: bilingual changelog validation, rendering, bundled app copy and release gate');
