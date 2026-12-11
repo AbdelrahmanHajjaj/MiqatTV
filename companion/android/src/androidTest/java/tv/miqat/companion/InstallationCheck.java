@@ -168,7 +168,7 @@ final class InstallationCheck {
                                     && phone.hasWindowFocus(),
                     "Completed setup must open ordinary pairing");
             test.runOnMainSync(() -> {
-                View scan = phone.body.findViewWithTag("pair.scan");
+                View scan = phone.getWindow().getDecorView().findViewWithTag("pair.scan");
                 CompanionCheck.check(phone.pairingUi.pairState.isEmpty() && scan != null && scan.isEnabled(),
                         "Setup must not automatically approve a phone");
             });
