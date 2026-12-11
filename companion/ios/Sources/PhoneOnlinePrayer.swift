@@ -3,7 +3,19 @@ import MiqatKit
 import OSLog
 import SwiftUI
 
+private enum ReferenceConfigurationKey: EnvironmentKey {
+    static let defaultValue: () -> URLSessionConfiguration = { .ephemeral }
+}
+
+extension EnvironmentValues {
+    var referenceConfiguration: () -> URLSessionConfiguration {
+        get { self[ReferenceConfigurationKey.self] }
+        set { self[ReferenceConfigurationKey.self] = newValue }
+    }
+}
+
 struct PhoneOnlinePrayer: View {
+    @Environment(\.referenceConfiguration) private var configuration
     @Environment(\.scenePhase) private var scenePhase
     let preferences: PhonePreferences
     let schedule: PrayerSchedule
@@ -67,7 +79,6 @@ struct PhoneOnlinePrayer: View {
 
     private func compare() {
         guard request == nil, preferences.locationConfirmed else { return }
-        let wasFailed = failed
         clear()
         let now = Date.now
         let civil = PrayerSchedule.civilCalendar(preferences).dateComponents([.year, .month, .day], from: now)
@@ -94,7 +105,7 @@ struct PhoneOnlinePrayer: View {
         context = "\(location) · \(preferences.displayDigits(date)) · \(preferences.zone.identifier)\n\(methodName) · \(school) · AlAdhan"
         request = Task { @MainActor in
             do {
-                let result = try await PhoneReferenceClient.load(snapshot, afterFailure: wasFailed)
+                let result = try await PhoneReferenceClient.load(snapshot, configuration: configuration())
                 guard !Task.isCancelled else { return }
                 report = result
                 request = nil
@@ -148,14 +159,8 @@ private enum PhoneReferenceClient {
     }
 
     @MainActor
-    static func load(_ snapshot: PhonePrayerReference, afterFailure: Bool) async throws -> PhonePrayerReport {
-        #if DEBUG
-        if let city = ProcessInfo.processInfo.arguments.lazy.compactMap(ReferenceFixture.init(rawValue:)).first {
-            return try parse(afterFailure ? fixture(snapshot, city: city) : Data("{}".utf8), for: snapshot)
-        }
-        #endif
+    static func load(_ snapshot: PhonePrayerReference, configuration config: URLSessionConfiguration) async throws -> PhonePrayerReport {
         guard let url = URL(string: snapshot.url) else { throw InvalidReference.response }
-        let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 6
         config.timeoutIntervalForResource = 12
         config.urlCache = nil
@@ -201,35 +206,4 @@ private enum PhoneReferenceClient {
         guard let report = snapshot.compare(reference: PrayerSchedule.kotlinTimes(times)) else { throw InvalidReference.response }
         return report
     }
-
-    #if DEBUG
-    private enum ReferenceFixture: String {
-        case london = "--miqat-comparison-london"
-        case cairo = "--miqat-comparison-cairo"
-    }
-
-    private static func fixture(_ snapshot: PhonePrayerReference, city: ReferenceFixture) throws -> Data {
-        let day = snapshot.civilDay
-        let wireDay = day.split(separator: "-").reversed().joined(separator: "-")
-        let reference: (latitude: Double, longitude: Double, method: Int, zone: String, offset: String)
-        switch city {
-        case .london: reference = (51.5074, -0.1278, 3, "Europe/London", "+00:00")
-        case .cairo: reference = (30.0501, 31.2401, 5, "Africa/Cairo", "+02:00")
-        }
-        let times = Dictionary(uniqueKeysWithValues: zip(names, ["05", "06", "12", "15", "18", "19"]).map {
-            ($0.0, "\(day)T\($0.1):00:00\(reference.offset)")
-        })
-        let metadata: [String: Any] = [
-            "latitude": reference.latitude, "longitude": reference.longitude,
-            "method": ["id": reference.method], "school": "STANDARD",
-            "latitudeAdjustmentMethod": "MIDDLE_OF_THE_NIGHT", "timezone": reference.zone,
-        ]
-        let payload: [String: Any] = [
-            "date": ["gregorian": ["date": wireDay]],
-            "meta": metadata,
-            "timings": times,
-        ]
-        return try JSONSerialization.data(withJSONObject: ["code": 200, "data": payload] as [String: Any])
-    }
-    #endif
 }

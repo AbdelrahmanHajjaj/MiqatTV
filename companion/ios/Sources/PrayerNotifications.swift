@@ -142,7 +142,7 @@ final class PrayerNotifications: ObservableObject {
         let when = Date.now.addingTimeInterval(30)
         let content = UNMutableNotificationContent()
         content.title = preferences.text(adhan ? "phone_test_adhan" : "phone_test_notification")
-        content.sound = PhoneAdhan.mutedTestFixtureEnabled ? nil : PrayerNotificationRequest.shortSound
+        content.sound = PrayerNotificationRequest.shortSound
         content.userInfo["adhanTime"] = when.timeIntervalSince1970 * 1000
         if adhan && audible {
             content.userInfo["adhanPrayer"] = prayer

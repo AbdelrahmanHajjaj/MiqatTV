@@ -22,12 +22,16 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
     var onPlayback: ((Bool) -> Void)?
     var onPlaybackEnded: (() -> Void)?
 
-    nonisolated static var mutedTestFixtureEnabled: Bool {
-        #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("--miqat-local-test-fixture")
-        #else
-        false
-        #endif
+    private let remote: PhoneRemotePlayback
+    private let makePlayer: (URL, Float) throws -> AVAudioPlayer
+
+    init(remote: PhoneRemotePlayback, makePlayer: @escaping (URL, Float) throws -> AVAudioPlayer = { url, volume in
+        let player = try AVAudioPlayer(contentsOf: url)
+        player.volume = volume
+        return player
+    }) {
+        self.remote = remote
+        self.makePlayer = makePlayer
     }
 
     func play(url: URL, name: String, selection: AdhanSelection, prayer: Int? = nil, claimID: String? = nil,
@@ -36,7 +40,7 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
         guard selection.level > 0 || test && prayer == nil, self.prayer == nil || prayer != nil else { return false }
         stop(notifyRadio: false)
         do {
-            let next = try AVAudioPlayer(contentsOf: url)
+            let next = try makePlayer(url, Float(selection.level) / 100)
             guard next.duration >= 0.001, next.duration <= 600 else { finishRadioInterruption(); return false }
             interruptedRadio = true
             onPlayback?(prayer != nil)
@@ -44,14 +48,9 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
             try session.setCategory(.playback)
             try session.setActive(true)
             next.delegate = self
-            next.volume = Float(selection.level) / 100
             cutoff = Double(PhonePrayerRules.shared.cutoffMillis(recordingMillis: Int32(next.duration * 1000),
                 percent: Int32(selection.length), legacySeconds: 0)) / 1000
             if maxSeconds > 0 { cutoff = min(cutoff, Double(maxSeconds)) }
-            if test && Self.mutedTestFixtureEnabled {
-                next.volume = 0
-                if prayer != nil { cutoff = min(cutoff, 6) }
-            }
             player = next
             guard next.play() else { stop(); return false }
             playingAdhan = claimID
@@ -61,7 +60,7 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
             self.artwork = artwork
             isTest = test
             if mediaTitle != nil {
-                PhoneRemotePlayback.shared.begin(.adhan) { [weak self] action in
+                remote.begin(.adhan) { [weak self] action in
                     guard let self else { return }
                     switch action {
                     case .play: self.setPaused(false)
@@ -133,7 +132,7 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
         self.player = nil
         mediaTitle = nil
         artwork = nil
-        PhoneRemotePlayback.shared.end(.adhan)
+        remote.end(.adhan)
         name = nil
         prayer = nil
         paused = false
@@ -159,7 +158,7 @@ final class PhoneAdhan: NSObject, ObservableObject, AVAudioPlayerDelegate {
             MPNowPlayingInfoPropertyPlaybackRate: paused ? 0 : 1,
         ]
         if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
-        PhoneRemotePlayback.shared.publish(info, for: .adhan)
+        remote.publish(info, for: .adhan)
     }
 
     private func armCutoff() {

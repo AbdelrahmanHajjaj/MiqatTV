@@ -19,11 +19,11 @@
             productRefGroup = A10000000000000000000004;
             projectDirPath = "";
             projectRoot = "";
-            targets = (A10000000000000000000003, A10000000000000000000016, A10000000000000000000034, );
+            targets = (A10000000000000000000003, A10000000000000000000016, A10000000000000000000034, A10000000000000000000047, );
         };
         A10000000000000000000002 = {
             isa = PBXGroup;
-            children = (A10000000000000000000005, A10000000000000000000017, A10000000000000000000035, A10000000000000000000004, );
+            children = (A10000000000000000000005, A10000000000000000000017, A10000000000000000000035, A10000000000000000000048, A10000000000000000000004, );
             sourceTree = "<group>";
         };
         A10000000000000000000003 = {
@@ -40,12 +40,13 @@
         };
         A10000000000000000000004 = {
             isa = PBXGroup;
-            children = (A10000000000000000000008, A10000000000000000000018, A10000000000000000000036, );
+            children = (A10000000000000000000008, A10000000000000000000018, A10000000000000000000036, A10000000000000000000049, );
             name = Products;
             sourceTree = "<group>";
         };
         A10000000000000000000005 = {
             isa = PBXFileSystemSynchronizedRootGroup;
+            exceptions = (A10000000000000000000050, );
             path = Sources;
             sourceTree = "<group>";
         };
@@ -263,7 +264,7 @@
             buildConfigurationList = A10000000000000000000038;
             buildPhases = (A10000000000000000000037, );
             buildRules = ();
-            dependencies = (A10000000000000000000040, );
+            dependencies = (A10000000000000000000040, A10000000000000000000051, );
             fileSystemSynchronizedGroups = (A10000000000000000000035, );
             name = MiqatUITests;
             productName = MiqatUITests;
@@ -284,7 +285,7 @@
         A10000000000000000000037 = {
             isa = PBXSourcesBuildPhase;
             buildActionMask = 2147483647;
-            files = ();
+            files = (A10000000000000000000052, );
             runOnlyForDeploymentPostprocessing = 0;
         };
         A10000000000000000000038 = {
@@ -318,6 +319,115 @@
             proxyType = 1;
             remoteGlobalIDString = A10000000000000000000003;
             remoteInfo = Miqat;
+        };
+        A10000000000000000000047 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = A10000000000000000000053;
+            buildPhases = (A10000000000000000000054, A10000000000000000000055, A10000000000000000000056, );
+            buildRules = ();
+            dependencies = (A10000000000000000000057, );
+            fileSystemSynchronizedGroups = (A10000000000000000000005, A10000000000000000000048, );
+            name = MiqatFixtureHost;
+            productName = MiqatFixtureHost;
+            productReference = A10000000000000000000049;
+            productType = "com.apple.product-type.application";
+        };
+        A10000000000000000000048 = {
+            isa = PBXFileSystemSynchronizedRootGroup;
+            path = FixtureHost;
+            sourceTree = "<group>";
+        };
+        A10000000000000000000049 = {
+            isa = PBXFileReference;
+            explicitFileType = wrapper.application;
+            includeInIndex = 0;
+            path = MiqatFixtureHost.app;
+            sourceTree = BUILT_PRODUCTS_DIR;
+        };
+        A10000000000000000000050 = {
+            isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+            membershipExceptions = (MiqatMain.swift, );
+            target = A10000000000000000000047;
+        };
+        A10000000000000000000051 = {
+            isa = PBXTargetDependency;
+            target = A10000000000000000000047;
+            targetProxy = A10000000000000000000058;
+        };
+        A10000000000000000000052 = {
+            isa = PBXBuildFile;
+            fileRef = A10000000000000000000059;
+        };
+        A10000000000000000000053 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (A10000000000000000000060, A10000000000000000000061, );
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Debug;
+        };
+        A10000000000000000000054 = {
+            isa = PBXShellScriptBuildPhase;
+            alwaysOutOfDate = 1;
+            buildActionMask = 2147483647;
+            files = ();
+            name = "Stage simulator resources";
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/sh;
+            shellScript = "set -eu\nOVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED=YES sh \"$SRCROOT/build-apple.sh\"\npython3 \"$SRCROOT/checks/silent-notification.py\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/miqat_short_tone.wav\"\n";
+        };
+        A10000000000000000000055 = {
+            isa = PBXSourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = ();
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        A10000000000000000000056 = {
+            isa = PBXResourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = ();
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        A10000000000000000000057 = {
+            isa = PBXTargetDependency;
+            target = A10000000000000000000003;
+            targetProxy = A10000000000000000000062;
+        };
+        A10000000000000000000058 = {
+            isa = PBXContainerItemProxy;
+            containerPortal = A10000000000000000000001;
+            proxyType = 1;
+            remoteGlobalIDString = A10000000000000000000047;
+            remoteInfo = MiqatFixtureHost;
+        };
+        A10000000000000000000062 = {
+            isa = PBXContainerItemProxy;
+            containerPortal = A10000000000000000000001;
+            proxyType = 1;
+            remoteGlobalIDString = A10000000000000000000003;
+            remoteInfo = Miqat;
+        };
+        A10000000000000000000059 = {
+            isa = PBXFileReference;
+            lastKnownFileType = sourcecode.swift;
+            path = FixtureHost/PlaybackObservation.swift;
+            sourceTree = SOURCE_ROOT;
+        };
+        A10000000000000000000060 = {
+            isa = XCBuildConfiguration;
+            baseConfigurationReference = A10000000000000000000063;
+            buildSettings = {};
+            name = Debug;
+        };
+        A10000000000000000000061 = {
+            isa = XCBuildConfiguration;
+            baseConfigurationReference = A10000000000000000000063;
+            buildSettings = {};
+            name = Release;
+        };
+        A10000000000000000000063 = {
+            isa = PBXFileReference;
+            lastKnownFileType = text.xcconfig;
+            path = FixtureHost.xcconfig;
+            sourceTree = SOURCE_ROOT;
         };
     };
     rootObject = A10000000000000000000001;

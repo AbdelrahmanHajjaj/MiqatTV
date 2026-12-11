@@ -32,12 +32,12 @@ final class QuranRadio: ObservableObject {
     private var retries = 0
     private static let maxRetries = 4
     private static let logger = Logger(subsystem: "tv.miqat.ios", category: "radio")
-    static var fixtureEnabled: Bool {
-        #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("--miqat-radio-fixture")
-        #else
-        false
-        #endif
+    private let remote: PhoneRemotePlayback
+    private let makePlayer: (URL) -> AVPlayer
+
+    init(remote: PhoneRemotePlayback, makePlayer: @escaping (URL) -> AVPlayer = { AVPlayer(url: $0) }) {
+        self.remote = remote
+        self.makePlayer = makePlayer
     }
 
     var wantsPlay: Bool {
@@ -48,17 +48,6 @@ final class QuranRadio: ObservableObject {
     }
     var requested: Bool { wantsPlay || adhanResume.pending }
     var hasSession: Bool { status != nil }
-
-    var fixtureMediaOwner: String {
-        #if DEBUG
-        if Self.fixtureEnabled {
-            if PhoneRemotePlayback.shared.fixtureOwns(.radio) { return "radio" }
-            if PhoneRemotePlayback.shared.fixtureOwns(.adhan) { return "adhan" }
-            return "none"
-        }
-        #endif
-        return ""
-    }
 
     func play(station: RadioStation, preferences: PhonePreferences) {
         adhanResume.cancel()
@@ -86,7 +75,7 @@ final class QuranRadio: ObservableObject {
         let wasPlaying = wantsPlay
         self.preferences = preferences
         adhanResume.interrupt(engaged: wasPlaying, adhan: adhan, enabled: preferences.radioResume)
-        PhoneRemotePlayback.shared.end(.radio)
+        remote.end(.radio)
         guard wasPlaying else { return }
         closeStream()
         status = "phone_radio_adhan"
@@ -105,7 +94,7 @@ final class QuranRadio: ObservableObject {
         guard hasSession else { return }
         adhanResume.cancel()
         closeStream()
-        PhoneRemotePlayback.shared.end(.radio)
+        remote.end(.radio)
         station = nil
         status = nil
     }
@@ -114,21 +103,6 @@ final class QuranRadio: ObservableObject {
         closeStream()
         guard let station, station.url.scheme == "https" else { stop(); return }
         status = message
-        #if DEBUG
-        let url: URL
-        if Self.fixtureEnabled {
-            guard let recording = Bundle.main.url(forResource: "almalki", withExtension: "mp3", subdirectory: "Adhan") else {
-                Self.logger.error("Missing bundled radio fixture recording")
-                status = "phone_radio_failed"
-                return
-            }
-            url = recording
-        } else {
-            url = station.url
-        }
-        #else
-        let url = station.url
-        #endif
         let session = AVAudioSession.sharedInstance()
         do {
             try session.setCategory(.playback)
@@ -138,10 +112,14 @@ final class QuranRadio: ObservableObject {
             status = "phone_radio_failed"
             return
         }
-        let item = AVPlayerItem(url: url)
-        let source = AVPlayer(playerItem: item)
-        source.isMuted = Self.fixtureEnabled
+        let source = makePlayer(station.url)
         player = source
+        guard let item = source.currentItem else {
+            Self.logger.error("Radio player has no current item")
+            closeStream()
+            status = "phone_radio_failed"
+            return
+        }
         itemWatch = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             guard item.status == .failed else { return }
             Task { @MainActor in
@@ -170,7 +148,7 @@ final class QuranRadio: ObservableObject {
                 }
             }
         }
-        PhoneRemotePlayback.shared.begin(.radio) { [weak self] action in
+        remote.begin(.radio) { [weak self] action in
             guard let self else { return }
             switch action {
             case .play: self.resume()
@@ -240,7 +218,7 @@ final class QuranRadio: ObservableObject {
             MPNowPlayingInfoPropertyPlaybackRate: status == "phone_radio_live" ? 1 : 0,
         ]
         if let artwork = PhoneRemotePlayback.artwork(preferences) { info[MPMediaItemPropertyArtwork] = artwork }
-        PhoneRemotePlayback.shared.publish(info, for: .radio)
+        remote.publish(info, for: .radio)
     }
 
     private func resume() {
@@ -272,7 +250,6 @@ struct RadioSettings: View {
                 if let status = radio.status {
                     Text(preferences.text(status)).foregroundStyle(.secondary)
                         .accessibilityIdentifier("radio.status")
-                        .accessibilityValue(radio.fixtureMediaOwner)
                 }
                 Group {
                     if radio.wantsPlay {

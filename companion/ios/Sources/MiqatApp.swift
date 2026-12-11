@@ -5,16 +5,15 @@ import MiqatKit
 import SwiftUI
 import UserNotifications
 
-@main
 @MainActor
-struct MiqatApp: App {
-    @UIApplicationDelegateAdaptor(PhoneApplicationDelegate.self) private var delegate
+struct PhoneRoot: View {
+    let delegate: PhoneApplicationDelegate
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var store = PhoneStore.shared
     @StateObject private var notifications = PrayerNotifications.shared
     @StateObject private var library = AdhanLibrary()
-    @StateObject private var adhan = PhoneAdhan()
-    @StateObject private var radio = QuranRadio()
+    @StateObject private var adhan: PhoneAdhan
+    @StateObject private var radio: QuranRadio
     @StateObject private var tvs = PairedTVs()
     @State private var tab = "prayer"
     @State private var prayerPath: [PrayerHome.Destination] = []
@@ -22,12 +21,19 @@ struct MiqatApp: App {
     @State private var showAdhan = false
     private let schedule = PrayerSchedule.shared
 
+    init(delegate: PhoneApplicationDelegate, adhan: @autoclosure @escaping () -> PhoneAdhan,
+         radio: @autoclosure @escaping () -> QuranRadio) {
+        self.delegate = delegate
+        _adhan = StateObject(wrappedValue: adhan())
+        _radio = StateObject(wrappedValue: radio())
+    }
+
     private var settings: Binding<PhonePreferences> {
         Binding(get: { store.preferences }, set: { _ = store.save($0) })
     }
 
-    var body: some Scene {
-        WindowGroup {
+    var body: some View {
+        Group {
             TabView(selection: $tab) {
                 NavigationStack(path: $prayerPath) {
                     PrayerHome(preferences: settings, schedule: schedule, resumeSetup: { setup = true })
@@ -201,8 +207,7 @@ final class PhoneApplicationDelegate: NSObject, UIApplicationDelegate, UNUserNot
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions {
-        let mutedTest = notification.request.identifier == AdhanNotification.testID && PhoneAdhan.mutedTestFixtureEnabled
-        let fallback: UNNotificationPresentationOptions = mutedTest ? [.banner, .list] : [.banner, .list, .sound]
+        let fallback: UNNotificationPresentationOptions = [.banner, .list, .sound]
         guard let request = AdhanNotification(notification.request),
               await center.notificationSettings().soundSetting == .enabled else {
             return fallback
