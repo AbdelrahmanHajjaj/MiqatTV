@@ -62,7 +62,7 @@ def checkAdhanMedia = tasks.register('checkAdhanMedia', Exec) {
     commandLine 'node', file('../../tools/prepare-adhans.mjs'), '--check'
 }
 def generateCompanion = tasks.register('generateCompanion', Exec) {
-    inputs.files file('../../companion/generate.mjs'), file('../../companion/icons.mjs'), file('../../companion/protocol/lan.json'), file('../../companion/contract.json'), file('../../companion/strings.json'), file('../../tools/ui-contract.mjs'), file('../../tools/ui-enforcement-android.mjs')
+    inputs.files file('../../companion/generate.mjs'), file('../../companion/icons.mjs'), file('../../companion/protocol/lan.json'), file('../../companion/contract.json'), file('../../companion/strings.json'), file('../../tools/ui-contract.mjs'), file('../../tools/strings.mjs'), file('../../tools/ui-enforcement-android.mjs')
     inputs.dir file('../../shared/data')
     inputs.dir file('../../shared/design')
     inputs.file file('../../shared/design/mihrab/tokens.json')
