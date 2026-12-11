@@ -16,6 +16,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.net.ssl.SSLSocket;
@@ -156,7 +158,7 @@ final class LanCheck {
                 syncStarted = new java.util.concurrent.CountDownLatch(1),
                 syncRelease = new java.util.concurrent.CountDownLatch(1);
         boolean[] delayRemote = {false};
-        java.util.concurrent.atomic.AtomicBoolean holdUpdateIdentity = new java.util.concurrent.atomic.AtomicBoolean();
+        AtomicReference<HeldIdentity> heldIdentity = new AtomicReference<>();
         java.util.concurrent.atomic.AtomicBoolean rejectSync = new java.util.concurrent.atomic.AtomicBoolean();
         int[] reads = {0}, writes = {0}, commands = {0};
         String[] setting = {"100"};
@@ -310,10 +312,9 @@ final class LanCheck {
                                 config,
                                 request -> {
                                     requests.add(request.method + " " + request.path);
-                                    if (request.path.equals("/v1/info") && holdUpdateIdentity.compareAndSet(true, false)) {
-                                        updateIdentityStarted.countDown();
-                                        if (!remoteRelease.await(10, java.util.concurrent.TimeUnit.SECONDS))
-                                            throw new java.io.IOException("Update identity fixture timed out");
+                                    if (request.path.equals("/v1/info")) {
+                                        HeldIdentity waiting = heldIdentity.getAndSet(null);
+                                        if (waiting != null) waiting.hold();
                                     }
                                     int peerVersion = fixtureVersion.get();
                                     if (peerVersion == CompanionProtocol.LEGACY_VERSION
@@ -747,7 +748,7 @@ final class LanCheck {
             check(adapter.connect() && !adapter.protocolMismatch() && adapter.needsRefresh);
             adapter.read();
             adapter.readRemote();
-            checkMismatchUi(test, fixture, adapter.phone, oldCompact.toString(), config.version, fixtureVersion, requests, legacyInput);
+            checkMismatchUi(test, fixture, adapter.phone, oldCompact.toString(), config.version, fixtureVersion, requests, legacyInput, heldIdentity);
             check(writes[0] == writesBefore);
             check(adapter.command("device.home", "").getString("status").equals("accepted"));
             dropCommand[0] = true;
@@ -816,7 +817,7 @@ final class LanCheck {
                 });
                 if (uiFailure[0] != null) throw new AssertionError(uiFailure[0]);
                 check(remoteStarted.await(5, java.util.concurrent.TimeUnit.SECONDS));
-                holdUpdateIdentity.set(true);
+                heldIdentity.set(new HeldIdentity(updateIdentityStarted, remoteRelease));
                 PhoneUiCheck.on(test, () -> {
                     check(activity.remoteUi.remoteLoading && !activity.networkBusy);
                     activity.body.findViewWithTag("tv.updates").performClick();
@@ -1071,7 +1072,7 @@ final class LanCheck {
 
     private static void checkMismatchUi(android.app.Instrumentation test, PhoneFixture fixture,
             Phones.Phone phone, String legacyQr, int currentVersion, AtomicInteger fixtureVersion, List<String> requests,
-            AtomicReference<String> legacyInput) throws Exception {
+            AtomicReference<String> legacyInput, AtomicReference<HeldIdentity> heldIdentity) throws Exception {
         Context context = test.getTargetContext();
         PhoneUiCheck.check(new Phones(context).read().isEmpty(), "Mismatch UI requires an unused emulator phone vault");
         android.content.SharedPreferences prefs = context.getSharedPreferences("companion", 0);
@@ -1194,8 +1195,15 @@ final class LanCheck {
                                     fixture.store.update(stale, saved -> phone);
                                 }
                                 PhoneUiCheck.on(test, activity.tvUpdates::open);
-                                openVerifiedSetup(test, activity, "tv-setup");
-                                PhoneUiCheck.on(test, () -> activity.getWindow().getDecorView().findViewWithTag("setup.continue").performClick());
+                                checkSetupIdentityBeforeNavigation(test, activity, heldIdentity, "tv.update.setup", () ->
+                                        PhoneUiCheck.check(activity.page.equals("updates")
+                                                        && activity.body.findViewWithTag("setup.instruction.1") == null,
+                                                "The TV must be verified before the phone shows its Settings directions"));
+                                LiveUiCheck.untilUi(test, () -> activity.page.equals("tv-setup")
+                                        && activity.body.findViewWithTag("setup.instruction.1") != null);
+                                checkSetupIdentityBeforeNavigation(test, activity, heldIdentity, "setup.continue", () ->
+                                        PhoneUiCheck.check(installer.get() == null && activity.page.equals("tv-setup"),
+                                                "Continue waits for the selected TV to return to Miqat before opening the installer"));
                                 LiveUiCheck.untilUi(test, () -> installer.get() != null);
                                 PhoneUiCheck.check(host.equals(installer.get().getStringExtra(SetupActivity.EXTRA_SETUP_HOST))
                                                 && phone.pin.equals(installer.get().getStringExtra(SetupActivity.EXTRA_PAIRED_PIN)),
@@ -1241,6 +1249,28 @@ final class LanCheck {
             PhoneUiCheck.check(requests.subList(before, requests.size()).equals(Arrays.asList(
                             "GET /v1/info", "GET /v1/remote", "POST /v1/command", "GET /v1/info", "GET /v1/remote")),
                     "The unavailable HDMI command refreshes the advertised inputs once without resending");
+        }
+    }
+
+    private record HeldIdentity(CountDownLatch started, CountDownLatch release) {
+        void hold() throws InterruptedException, java.io.IOException {
+            started.countDown();
+            if (!release.await(10, TimeUnit.SECONDS)) throw new java.io.IOException("TV identity fixture timed out");
+        }
+    }
+
+    private static void checkSetupIdentityBeforeNavigation(android.app.Instrumentation test, MainActivity activity,
+            AtomicReference<HeldIdentity> heldIdentity, String tag, Runnable whileWaiting) throws Exception {
+        LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.getWindow().getDecorView().findViewWithTag(tag) != null);
+        HeldIdentity waiting = new HeldIdentity(new CountDownLatch(1), new CountDownLatch(1));
+        check(heldIdentity.compareAndSet(null, waiting));
+        try {
+            PhoneUiCheck.on(test, () -> check(activity.getWindow().getDecorView().findViewWithTag(tag).performClick()));
+            PhoneUiCheck.check(waiting.started().await(5, TimeUnit.SECONDS), "Expected a selected-TV identity check for " + tag);
+            PhoneUiCheck.on(test, whileWaiting);
+        } finally {
+            waiting.release().countDown();
+            heldIdentity.compareAndSet(waiting, null);
         }
     }
 
