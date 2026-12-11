@@ -3,8 +3,83 @@ package tv.miqat.companion.core
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import tv.miqat.core.AppearanceLighting
+import tv.miqat.core.PrayerRules
+import tv.miqat.core.ReminderRules
+import tv.miqat.core.UiContract
 
 class AndroidPhoneChoiceMigrationsTest {
+    private fun readerValues(saved: IntProgression, min: Int, max: Int, step: Int, initial: Int): List<Int> {
+        val firstStep = (min.toLong() + step).coerceAtMost(max.toLong()).toInt()
+        return (saved + listOf(min, firstStep, max, initial)).distinct()
+    }
+
+    @Test fun schema18SharedPhoneNumbersStillFitTheirEditors() {
+        val historical = mapOf(
+            "prayer.hijri" to -2..2, "display.size" to (80..150 step 10), "reminders.volume" to (0..100 step 5),
+            "appearance.lighting" to 0..100, "appearance.mihrab-opacity" to (50..100 step 5),
+        ) + listOf("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha").associate { "offsets.$it" to -30..30 }
+        for ((id, saved) in historical) {
+            val min = UiContract.minimum(id)
+            val max = UiContract.maximum(id)
+            val step = UiContract.numberStep(id)
+            val initial = requireNotNull(System.getProperty("miqat.test.shared.$id")) { "Missing phone default: $id" }.toInt()
+            fun offered(value: Int) = value in min..max && (value.toLong() - min) % step == 0L
+            assertTrue(step > 0 && offered(initial) && saved.all(::offered), "$id lost a saved number or its phone default")
+            val spec = SettingSpec(id, "number", "", emptyList(), min, max, step)
+            for (value in readerValues(saved, min, max, step, initial)) {
+                spec.validate(value.toString())
+                when {
+                    id.startsWith("offsets.") -> PrayerRules.validateOffsets(IntArray(6) { value })
+                    id == "reminders.volume" -> PhonePrayerRules.validate(0.0, 0.0, IntArray(6), IntArray(6), IntArray(6), value, 0)
+                    id == "appearance.lighting" -> assertEquals(value, AppearanceLighting.resolve(value, initial))
+                    id == "appearance.mihrab-opacity" -> assertEquals(value, UiContract.mihrabOpacity(value.toDouble()))
+                }
+            }
+        }
+    }
+
+    @Test fun schema18PhoneNumbersStillFitTheirEditorsAndReaders() {
+        val duration = 0..600 step 30
+        val volume = 0..100 step 5
+        val length = 5..100 step 5
+        val clock = 0..1439
+        val historical = mapOf(
+            "reminders.duration" to duration, "perPrayer.duration" to duration,
+            "perPrayer.volume" to volume, "reminders.length-percent" to length, "perPrayer.length-percent" to length,
+            "fasting.eve-time" to clock, "quiet.start" to clock, "quiet.end" to clock,
+            "fasting.suhoor-minutes" to (5..120 step 5), "perPrayer.weekdays" to 0..127,
+            "perPrayer.before" to 0..60, "perPrayer.after" to 0..60,
+        )
+        val silent = IntArray(6)
+        for ((id, oldValues) in historical) {
+            val specification = requireNotNull(System.getProperty("miqat.test.$id")) { "Missing phone setting: $id" }
+            val (min, max, step, initial) = specification.split(",").map(String::toInt)
+            fun offered(value: Int) = value in min..max && (value.toLong() - min) % step == 0L
+            assertTrue(step > 0 && offered(initial) && offered(max), "$id invalid bounds or default")
+            assertTrue(oldValues.all(::offered), "$id lost values saved by schema 18")
+            for (value in readerValues(oldValues, min, max, step, initial)) {
+                when (id) {
+                    "reminders.duration" -> PhonePrayerRules.validate(0.0, 0.0, silent, silent, silent, 0, value)
+                    "perPrayer.duration" -> PhonePrayerRules.cutoffMillis(1000, 100, value)
+                    "perPrayer.volume" -> PhonePrayerRules.validate(0.0, 0.0, silent, silent, silent, value, 0)
+                    "reminders.length-percent", "perPrayer.length-percent" -> PhonePrayerRules.cutoffMillis(1000, value, 0)
+                    "perPrayer.before", "perPrayer.after" -> {
+                        val minutes = intArrayOf(value, 0, 0, 0, 0, 0)
+                        PhonePrayerRules.validate(0.0, 0.0, silent, minutes, minutes, 0, 0)
+                    }
+                    "fasting.suhoor-minutes" -> FastingPreferences(false, false, false, false, false, value, false)
+                    "fasting.eve-time" -> FastingPreferences(false, false, false, false, false, 0, false, value)
+                    "quiet.start", "quiet.end" ->
+                        ReminderRules.alertMode(1.0, 0.0, 127.0, 0.0, true, value.toDouble(), value.toDouble(), 4.0)
+                    "perPrayer.weekdays" ->
+                        ReminderRules.alertMode(1.0, 0.0, value.toDouble(), 0.0, false, 0.0, 0.0, 4.0)
+                }
+            }
+        }
+    }
+
     @Test fun androidSavedChoicesUpgradeOncePerVersionAndOnlyForSavedKeys() {
         val mode = "fixture.choice"
         val unrelated = "call.dhuhr.mode"

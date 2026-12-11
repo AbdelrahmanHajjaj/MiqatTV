@@ -2,6 +2,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {indexedStrings, isChoiceTextList} from './strings.mjs';
+
 const data = path => JSON.parse(readFileSync(new URL('../shared/' + path, import.meta.url), 'utf8'));
 const appearance = data('design/appearance.json');
 const themeIds = data('design/themes.json');
@@ -28,6 +30,31 @@ const component = c => c.component ?? (c.range === 'bearing' ? 'compass' : compo
 export function uiChoices(control) {
   return (Array.isArray(control.choices) ? control.choices
     : typeof control.choices === 'string' && Object.hasOwn(choiceSources, control.choices) ? choiceSources[control.choices] : []).slice();
+}
+
+const minutePickers = {
+  'reminders.before': {label: 'remindChoices', order: ['5', '10', '15', '20', '30', '0']},
+  'reminders.close': {label: 'callCloseChoices', order: ['0', '1', '5', '10']},
+  'appearance.cycle': {label: 'appearanceCycleChoices', order: ['0', '15', '30']},
+};
+export const minutePickerLabels = Object.fromEntries(Object.entries(minutePickers).map(([id, picker]) => [id, picker.label]));
+
+export function indexedPhoneStrings(strings, phoneControls) {
+  const pickerValues = Object.fromEntries(phoneControls.filter(control => Object.hasOwn(minutePickerLabels, control.semanticId))
+    .map(control => [minutePickerLabels[control.semanticId], control.choices]));
+  return indexedStrings(strings, pickerValues);
+}
+
+function validateMinutePicker(control, strings) {
+  if (!Object.hasOwn(minutePickers, control.id)) return;
+  const {label, order} = minutePickers[control.id];
+  const rows = strings[label];
+  const choices = uiChoices(control);
+  if (!isChoiceTextList(rows) || choices.length !== rows.choices.length ||
+      choices.some((value, index) => value !== rows.choices[index].value))
+    throw new Error('Minute picker labels must match saved choices: ' + control.id);
+  if (choices.length !== order.length || choices.some((value, index) => value !== order[index]))
+    throw new Error('Fixed minute picker order changed: ' + control.id);
 }
 
 export function sharedUiMethodName(id) {
@@ -67,6 +94,7 @@ export function validateUiContract(controls, strings) {
         Object.keys(extra).length) {
       throw new Error('Invalid UI control: ' + id);
     }
+    validateMinutePicker(control, strings);
     ids.add(id);
     const methodName = sharedUiMethodName(id);
     if (methodNames.has(methodName)) {

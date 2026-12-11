@@ -77,7 +77,7 @@ tasks.withType(JavaCompile).configureEach { dependsOn(unpackAdhan) }
 def phoneChoiceMigrationScripts = files('../../tools/android-phone-choice-migrations.mjs', '../../tools/android-phone-saved-choice-history.mjs')
 def phonePatternMasks = fileTree('../../platforms/android-tv/src/main/res/drawable-nodpi') { include 'bg_*.png' }
 def generateCompanion = tasks.register('generateCompanion', Exec) {
-    inputs.files(file('../generate.mjs'), file('../icons.mjs'), file('../contract.json'), file('../strings.json'), file('../protocol/lan.json'), file('../../tools/ui-contract.mjs'), file('../../tools/ui-enforcement-android.mjs'))
+    inputs.files(file('../generate.mjs'), file('../icons.mjs'), file('../contract.json'), file('../strings.json'), file('../protocol/lan.json'), file('../../tools/ui-contract.mjs'), file('../../tools/strings.mjs'), file('../../tools/ui-enforcement-android.mjs'))
     inputs.dir file('../../shared/data')
     inputs.dir file('../../shared/design')
     inputs.files phoneChoiceMigrationScripts
