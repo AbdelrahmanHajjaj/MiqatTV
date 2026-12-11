@@ -2,6 +2,7 @@ package tv.miqat.companion;
 
 import android.widget.*;
 import java.util.*;
+import tv.miqat.companion.core.PhonePrayerRules;
 
 /** A prayer's weekday overrides expand in place; defaults never copy between days. */
 final class PhoneDayOverrides {
@@ -22,6 +23,8 @@ final class PhoneDayOverrides {
             int day = ui.settings.weekdayAt(n);
             String base = "call." + prayer + ".", tag = "phone.day." + day;
             String sound = base + "day-" + day + "-sound", vibrate = base + "day-" + day + "-vibrate";
+            List<String> modes = ui.data.options(ui.data.controls.get(sound));
+            modes.remove("inherit");
             boolean overridden = !ui.settings.value(sound).equals("inherit");
             LinearLayout card = a.views.card(a.body);
             card.setPadding(a.views.dp(12), a.views.dp(8), a.views.dp(12), a.views.dp(8));
@@ -29,14 +32,13 @@ final class PhoneDayOverrides {
             a.views.toggle(card, names[day + 1], overridden, enabled -> {
                 Map<String, String> changed = new LinkedHashMap<>();
                 String mode = ui.settings.value(base + "mode");
-                changed.put(sound, !enabled ? "inherit" : mode.equals("adhan")
-                        ? "adhan" : mode.equals("notification") ? "notification" : "silent");
+                changed.put(sound, enabled ? PhonePrayerRules.INSTANCE.defaultWeekdaySound(mode, modes) : "inherit");
                 if (enabled) changed.put(vibrate, Boolean.toString(ui.settings.vibrate(index)));
                 ui.save(changed, false);
             }).setTag(tag);
             if (!overridden) continue;
             List<Choices.Option> choices = new ArrayList<>();
-            for (String mode : new String[] {"adhan", "notification", "silent"})
+            for (String mode : modes)
                 choices.add(new Choices.Option(mode, a.t("phone_" + mode)));
             a.views.segmentedChoices(card, tag + ".sound", choices, ui.settings.value(sound),
                     selected -> ui.save(sound, selected));

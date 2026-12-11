@@ -19,8 +19,40 @@ class AppearanceDraftTest {
     @Test fun phoneBackgroundFollowsThePresetAndPreservesPlain() {
         assertEquals("dunes", PhoneBackground.resolve("theme", "dunes", "miqat_signature"))
         assertEquals("plain", PhoneBackground.resolve("theme", "solid", "miqat_signature"))
+        assertEquals("solid", PhoneBackground.paletteScene("plain"))
+        assertEquals("dunes", PhoneBackground.paletteScene("dunes"))
         assertEquals("miqat_signature", PhoneBackground.resolve("theme", null, "miqat_signature"))
         assertEquals("plain", PhoneBackground.resolve("plain", "dunes", "miqat_signature"))
+    }
+
+    @Test fun phonePresetUsesAnActiveBackgroundChoice() {
+        val default = "miqat_signature"
+        assertEquals("dunes", PhoneBackground.presetChoice("dunes", arrayOf(default, "theme", "dunes"), default))
+        assertEquals("theme", PhoneBackground.presetChoice("dunes", arrayOf(default, "theme"), default))
+        assertEquals(default, PhoneBackground.presetChoice("dunes", arrayOf("plain", default), default))
+    }
+
+    @Test fun phoneThemeMigrationKeepsUnchangedArtworkAfterPresetRetirement() {
+        val saved = AppearanceDraft("ember", "ember", "dunes")
+        val migrated = saved.copy(background = "plain")
+        assertEquals("theme", PhoneBackground.migratedThemeBackground(saved, migrated, "dunes"))
+        assertEquals("theme", PhoneBackground.migratedThemeBackground(saved, migrated.copy(preset = "mihrab"), "dunes"))
+        assertEquals("plain", PhoneBackground.migratedThemeBackground(saved, migrated, null))
+        assertEquals("plain", PhoneBackground.migratedThemeBackground(saved, migrated, "halo"))
+        assertEquals("dunes", PhoneBackground.migratedThemeBackground(saved, saved, "dunes"))
+        assertEquals("plain", PhoneBackground.migratedThemeBackground(saved, migrated.pickPreset("dusk", "plain"), "dunes"))
+        val customized = saved.copy(theme = "dusk")
+        assertEquals("plain", PhoneBackground.migratedThemeBackground(customized, customized.copy(background = "plain"), "halo"))
+        val imported = saved.copy(theme = "custom")
+        assertEquals("plain", PhoneBackground.migratedThemeBackground(imported, imported.copy(background = "plain"), "dunes"))
+    }
+
+    @Test fun widgetBackgroundKeepsDrawableScenesIndependentlyOfPhoneChoices() {
+        assertEquals("dunes", PhoneBackground.widgetChoice("dunes", true))
+        assertEquals("golden_coast", PhoneBackground.widgetChoice("golden_coast", true))
+        assertEquals("plain", PhoneBackground.widgetChoice("removed", false))
+        assertEquals("theme", PhoneBackground.widgetChoice("theme", false))
+        assertEquals("app", PhoneBackground.widgetChoice("app", false))
     }
 
     @Test fun phoneBackgroundUsesTheSelectedPaletteOrRetainedPresetRecipe() {
@@ -29,6 +61,11 @@ class AppearanceDraftTest {
         assertEquals("mihrab", PhoneBackground.recipeTheme("custom", "custom"))
         assertEquals("mihrab", PhoneBackground.recipeTheme("custom", "retired"))
         assertEquals("mihrab", PhoneBackground.recipeTheme("custom", null))
+        val ember = PhoneBackground.recipeTheme("ember", "mihrab")
+        assertEquals("ember", ember)
+        assertEquals("dunes", PhoneBackground.resolve("theme", mapOf("ember" to "dunes")[ember], "miqat_signature"))
+        assertEquals("ember", PhoneBackground.recipeThemeForCatalog("ember", "mihrab", arrayOf("mihrab", "ember")))
+        assertEquals("mihrab", PhoneBackground.recipeThemeForCatalog("ember", "mihrab", arrayOf("mihrab")))
     }
 
     @Test fun carouselFillsBothEdges() {

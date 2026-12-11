@@ -6,6 +6,7 @@ import android.content.*;
 import org.json.*;
 
 import tv.miqat.core.ReminderEvent;
+import tv.miqat.core.UiContract;
 
 import java.io.*;
 import java.nio.file.*;
@@ -120,7 +121,10 @@ final class PhoneCustomCheck {
             edits.put("call.fajr.default-audio", "false");
             edits.put("call.fajr.volume", "15");
             edits.put("call.fajr.duration", "30");
-            PhoneStore sunday = migrated.changed(edits);
+            PhoneData schedulingData = new PhoneData(new Catalog(c), migrationFixture(migrated.data));
+            String schedulingRecord = new JSONObject().put("version", schedulingData.version)
+                    .put("values", new JSONObject(migrated.values)).toString();
+            PhoneStore sunday = PhoneStore.parse(schedulingData, schedulingRecord).changed(edits);
             PhoneUiCheck.check(
                     sunday.audioVolume(0) == 15
                             && sunday.audioDuration(0) == 30
@@ -258,7 +262,9 @@ final class PhoneCustomCheck {
                     && savedPalette.colors().getString("gold-400").equals("#8EDBD2")
                     && new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == savedPalette.data.version,
                     "Reopening the Custom palette changed settings migrated from version 17");
-            checkRetiredChoice(c);
+            checkRetiredChoice(c, savedPalette.data);
+            checkIntroducedChoice(c, savedPalette.data);
+            checkNativeStorageKeys(c, savedPalette.data);
             PhoneUiCheck.check(PhoneStore.preferences(c).edit().putString("settings",
                     layoutRecord.put("version", 18).toString()).commit(), "Could not save the incomplete palette fixture");
             LanCheck.rejects(() -> PhoneStore.read(c));
@@ -333,6 +339,7 @@ final class PhoneCustomCheck {
                     && perDay.effectiveMode(0, 1) == 2 && !perDay.vibrateOnDay(0, 1)
                     && perDay.audioPercent(0) == 75 && perDay.audioDuration(0) == 0,
                     "Day sound/vibration or per-prayer percent leaked into defaults");
+            checkRetiredWeekdayOff(c, perDay, onSunday);
             PhoneStore disabled = perDay.changed(Collections.singletonMap("call.fajr.enabled", "false"));
             PhoneUiCheck.check(disabled.eventMode(onSunday) == 0 && !disabled.eventVibrate(onSunday),
                     "Day override re-enabled a disabled prayer");
@@ -489,6 +496,7 @@ final class PhoneCustomCheck {
                             && manager.getNotificationChannel(PhoneAlarms.VIBRATION)
                                     .shouldVibrate(),
                     "Vibration channel has sound or no vibration");
+            checkSchema18Numbers(c, current.data);
         } finally {
             PhoneStore.preferences(c).edit().clear().commit();
             base.deleteSharedPreferences(key + "phone-prayer");
@@ -500,85 +508,329 @@ final class PhoneCustomCheck {
         }
     }
 
-    private static void checkRetiredChoice(Context c) throws Exception {
-        Catalog catalog = new Catalog(c);
-        catalog.data.put("themes", new JSONObject().put("fixture-theme", new JSONObject().put("colors", new JSONObject())));
-        JSONObject earlierChoice = new JSONObject("""
-                {"version":18,"id":"fixture.choice","from":"original","to":"retired"}
-                """);
-        JSONObject retiredChoice = new JSONObject("""
-                {"version":19,"id":"fixture.choice","from":"retired","to":"replacement"}
-                """);
-        JSONObject retiredVoice = new JSONObject("""
-                {"version":19,"id":"reminders.voice","from":"almalki","to":"alarkani"}
-                """);
-        PhoneData before = choiceMigrationFixture(catalog, 18, "retired", "almalki", earlierChoice);
-        Map<String, String> saved = new LinkedHashMap<>(before.defaults);
-        saved.keySet().retainAll(before.idsAt(17));
-        saved.put("fixture.choice", "original");
-        saved.put("reminders.voice", "alafasy");
-        saved.put("call.fajr.voice", "alafasy");
-        saved.put("reminders.volume", "35");
-        String record = new JSONObject().put("version", 17).put("values", new JSONObject(saved)).toString();
-        PhoneStore previous = PhoneStore.parse(before, record);
-        PhoneUiCheck.check(previous.value("fixture.choice").equals("retired")
-                        && previous.value("reminders.voice").equals("almalki")
-                        && previous.value("call.fajr.voice").equals("chebae_fajr"),
-                "Pre-retirement fixture did not load the earlier migration and legacy voices");
+    private static void checkSchema18Numbers(Context c, PhoneData data) throws Exception {
+        int version = 18;
+        Map<String, String> saved = new LinkedHashMap<>(data.defaults);
+        saved.keySet().retainAll(data.idsAt(version));
+        Map<String, List<String>> numbers = new LinkedHashMap<>();
+        int batches = 0;
+        for (JSONObject control : data.controls.values()) {
+            String id = control.getString("id");
+            if (!saved.containsKey(id) || !control.getString("kind").equals("number")) continue;
+            String shared = control.optString("semanticId");
+            int min = shared.isEmpty() ? control.getInt("minimum") : UiContract.INSTANCE.minimum(shared);
+            int max = shared.isEmpty() ? control.getInt("maximum") : UiContract.INSTANCE.maximum(shared);
+            int step = shared.isEmpty() ? control.optInt("step", 1) : UiContract.INSTANCE.numberStep(shared);
+            PhoneUiCheck.check(step > 0 && min <= max, "Invalid numeric fixture bounds for " + id);
+            List<String> values = new ArrayList<>();
+            for (long value = min; value <= max; value += step) values.add(Long.toString(value));
+            numbers.put(id, values);
+            batches = Math.max(batches, values.size());
+        }
 
-        PhoneData withoutChoice = choiceMigrationFixture(catalog, 19, "replacement", "alarkani", earlierChoice, retiredVoice);
-        LanCheck.rejects(() -> PhoneStore.parse(withoutChoice, record));
-        PhoneData withoutVoice = choiceMigrationFixture(catalog, 19, "replacement", "alarkani", earlierChoice, retiredChoice);
-        LanCheck.rejects(() -> PhoneStore.parse(withoutVoice, record));
-        PhoneData target = choiceMigrationFixture(catalog, 19, "replacement", "alarkani",
-                earlierChoice, retiredChoice, retiredVoice);
-        Map<String, String> expected = new LinkedHashMap<>(saved);
-        expected.put("fixture.choice", "replacement");
-        expected.put("reminders.voice", "alarkani");
-        expected.put("call.fajr.voice", "chebae_fajr");
-        expected.put(PhoneTheme.STORAGE, "");
-        PhoneUiCheck.check(PhoneStore.parse(target, record).values.equals(expected),
-                "Retired Android choice migration changed other values or lost the legacy palette default");
+        Map<String, String> expected = new LinkedHashMap<>(data.defaults);
+        boolean checkedFajr90 = false;
+        for (int batch = 0; batch < batches; batch++) {
+            int index = batch;
+            for (Map.Entry<String, List<String>> number : numbers.entrySet()) {
+                List<String> values = number.getValue();
+                saved.put(number.getKey(), values.get(index++ % values.size()));
+            }
+            expected.putAll(saved);
+            String record = new JSONObject().put("version", version).put("values", new JSONObject(saved)).toString();
+            PhoneStore reopened;
+            if (!checkedFajr90 && "90".equals(saved.get("call.fajr.duration"))) {
+                PhoneUiCheck.check(PhoneStore.preferences(c).edit().putString("settings", record).commit(),
+                        "Could not write the schema 18 Fajr duration record");
+                reopened = PhoneStore.read(c);
+                PhoneUiCheck.check(reopened.number("call.fajr.duration") == 90, "Lost the saved 90-second Fajr duration");
+                checkedFajr90 = true;
+            } else {
+                reopened = PhoneStore.parse(data, record);
+            }
+            PhoneUiCheck.check(reopened.values.equals(expected), "Schema 18 settings changed in numeric batch " + batch);
+        }
+        PhoneUiCheck.check(checkedFajr90, "Schema 18 did not exercise the 90-second Fajr duration");
     }
 
-    private static PhoneData choiceMigrationFixture(Catalog catalog, int version, String option, String voice,
-                                                    JSONObject... history) throws Exception {
-        JSONObject source = new JSONObject("""
-                {
-                  "cities":[{"id":"fixture-city","lat":0,"lng":0,"method":"EGYPTIAN"}],
-                  "stations":[],
-                  "themeGlassOpacity":0.5,
-                  "contract":{
-                    "defaultCity":"fixture-city",
-                    "defaultFajrVoice":"chebae_fajr",
-                    "controls":[
-                      {"id":"appearance.theme","kind":"choice","default":"fixture-theme","choices":["fixture-theme"]},
-                      {"id":"prayer.method","kind":"choice","default":"city-default","choices":["city-default"]},
-                      {"id":"prayer.sunrise-offset","kind":"number","default":"0","minimum":-30,"maximum":30},
-                      {"id":"reminders.enabled","kind":"toggle","default":"false"},
-                      {"id":"reminders.before","kind":"choice","default":"0","choices":["0"],"since":14},
-                      {"id":"reminders.volume","kind":"number","default":"70","minimum":0,"maximum":100,"step":5},
-                      {"id":"reminders.duration","kind":"number","default":"0","minimum":0,"maximum":600,"step":30}
-                    ],
-                    "perPrayer":[
-                      {"suffix":"mode","kind":"choice","default":"off","choices":["off"]},
-                      {"suffix":"voice","kind":"choice","default":"inherit","choices":"prayerVoices"},
-                      {"suffix":"before","kind":"number","default":"0","minimum":0,"maximum":60},
-                      {"suffix":"before-explicit","kind":"toggle","default":"false","since":14},
-                      {"suffix":"after","kind":"number","default":"0","minimum":0,"maximum":60},
-                      {"suffix":"offset","kind":"number","default":"0","minimum":-30,"maximum":30}
-                    ]
-                  }
-                }
-                """);
-        source.getJSONObject("contract").put("version", version).getJSONArray("controls")
-                .put(new JSONObject().put("id", "fixture.choice").put("kind", "choice").put("default", "kept")
-                        .put("choices", new JSONArray(List.of("kept", option))))
-                .put(new JSONObject().put("id", "reminders.voice").put("kind", "choice").put("default", voice)
-                        .put("choices", "voices"));
-        source.put("voices", new JSONArray().put(new JSONObject().put("id", voice))
-                .put(new JSONObject().put("id", "chebae_fajr")));
-        return new PhoneData(catalog, source.put("choiceMigrations", new JSONArray(Arrays.asList(history))));
+    private static void checkRetiredChoice(Context c, PhoneData current) throws Exception {
+        String quiet = "quiet.mode";
+        String background = "appearance.background";
+        String retiredBackground = "dunes";
+        Catalog catalog = new Catalog(c);
+        JSONObject previousSource = migrationFixture(current)
+                .put("themeBackgrounds", new JSONArray(List.of("solid", retiredBackground)));
+        JSONObject previousContract = previousSource.getJSONObject("contract");
+        fixtureChoices(previousContract.getJSONArray("controls"), "id", background, List.of("theme", "plain", retiredBackground))
+                .put("default", "theme");
+        PhoneData previous = new PhoneData(catalog, previousSource);
+        int nextVersion = previous.version + 1;
+        Map<String, String> saved = new LinkedHashMap<>(previous.defaults);
+        saved.put(quiet, "vibration");
+        saved.put("call.fajr.mode", "off");
+        saved.put("call.fajr.enabled", "true");
+        saved.put("reminders.enabled", "true");
+        saved.put("prayer.zone", "Europe/London");
+        saved.put("reminders.volume", "35");
+        int savedVersion = 18;
+        Map<String, String> savedFields = new LinkedHashMap<>(saved);
+        savedFields.keySet().retainAll(previous.idsAt(savedVersion));
+        JSONObject stored = new JSONObject().put("version", savedVersion).put("values", new JSONObject(savedFields));
+        String record = stored.toString();
+        PhoneStore beforeUpgrade = PhoneStore.parse(previous, record);
+        PhoneUiCheck.check(beforeUpgrade.values.equals(saved) && beforeUpgrade.enabled && !beforeUpgrade.prayerEnabled(0),
+                "Old Fajr Off was not preserved with global reminders enabled");
+
+        JSONObject source = new JSONObject(previousSource.toString())
+                .put("themeBackgrounds", new JSONArray(List.of("solid")));
+        JSONObject contract = source.getJSONObject("contract").put("version", nextVersion);
+        JSONArray controls = contract.getJSONArray("controls");
+        fixtureChoices(controls, "id", quiet, List.of("off", "silent"));
+        fixtureChoices(controls, "id", background, List.of("theme", "plain"));
+        PhoneData withoutMigration = new PhoneData(catalog, source);
+        LanCheck.rejects(() -> PhoneStore.parse(withoutMigration, record));
+        JSONArray migrations = source.getJSONArray("choiceMigrations");
+        JSONObject migration = new JSONObject().put("version", nextVersion).put("id", quiet)
+                .put("from", "vibration").put("to", "unavailable");
+        migrations.put(migration);
+        LanCheck.rejects(() -> new PhoneData(catalog, source));
+        migration.put("version", savedVersion).put("to", "silent");
+        LanCheck.rejects(() -> PhoneStore.parse(new PhoneData(catalog, source), record));
+        migration.put("version", nextVersion);
+        migration.put("from", "off");
+        LanCheck.rejects(() -> new PhoneData(catalog, source));
+        migration.put("from", "vibration");
+        PhoneData target = new PhoneData(catalog, source);
+        Map<String, String> expected = new LinkedHashMap<>(saved);
+        expected.put(quiet, "silent");
+        PhoneUiCheck.check(PhoneStore.parse(target, record).values.equals(expected),
+                "Retired Android choice migration changed unrelated saved settings");
+        for (String dependent : List.of("appearance.theme", "reminders.voice", "call.fajr.voice")) {
+            String builtIn = dependent.equals("appearance.theme") ? "aurora" : "almalki";
+            int index = migrations.length();
+            migrations.put(new JSONObject().put("version", nextVersion).put("id", dependent)
+                    .put("from", builtIn).put("to", "custom"));
+            LanCheck.rejects(() -> new PhoneData(catalog, source));
+            migrations.remove(index);
+        }
+        fixtureChoices(contract.getJSONArray("perPrayer"), "suffix", "mode",
+                List.of("inherit", "notification", "adhan", "vibration", "silent"));
+        JSONObject prayerMode = new JSONObject().put("version", nextVersion).put("id", "call.fajr.mode")
+                .put("from", "off").put("to", "inherit");
+        migrations.put(prayerMode);
+        LanCheck.rejects(() -> PhoneStore.parse(new PhoneData(catalog, source), record));
+        prayerMode.put("to", "silent");
+        PhoneStore validPrayer = PhoneStore.parse(new PhoneData(catalog, source), record);
+        expected.put("call.fajr.mode", "silent");
+        expected.put("call.fajr.enabled", "false");
+        PhoneUiCheck.check(validPrayer.values.equals(expected) && validPrayer.modes[0] == 4
+                        && validPrayer.enabled && !validPrayer.prayerEnabled(0),
+                "The stored mode migration must keep Fajr disabled and preserve other alerts");
+        checkSkippedPrayerModeUpgrade(c, catalog, previous, record);
+
+        JSONObject palette = new JSONObject().put("version", 1).put("background", retiredBackground)
+                .put("lighting", 35).put("colors", new JSONObject().put("gold-400", "#8EDBD2"));
+        stored.getJSONObject("values").put("appearance.theme", "custom").put(PhoneTheme.STORAGE, palette.toString());
+        PhoneStore previousPalette = PhoneStore.parse(previous, stored.toString());
+        PhoneUiCheck.check(previousPalette.customTheme() && previousPalette.background().equals(retiredBackground)
+                        && previousPalette.colors().getString("gold-400").equals("#8EDBD2"),
+                "The old catalog did not accept the embedded background fixture");
+        PhoneData beforeBackgroundMigration = new PhoneData(catalog, source);
+        LanCheck.rejects(() -> PhoneTheme.decode(beforeBackgroundMigration, palette.toString()));
+        PhoneStore fallbackPalette = PhoneStore.parse(beforeBackgroundMigration, stored.toString());
+        PhoneUiCheck.check(!fallbackPalette.customTheme() && fallbackPalette.value(PhoneTheme.STORAGE).isEmpty(),
+                "The new catalog accepted a palette with a retired background before migration");
+        JSONObject backgroundRule = new JSONObject().put("version", nextVersion).put("id", background)
+                .put("from", retiredBackground).put("to", "theme");
+        migrations.put(backgroundRule);
+        source.put("paletteChoiceMigrations", new JSONArray().put(backgroundRule));
+        source.put("presetBackgroundMigrations", new JSONArray().put(new JSONObject()
+                .put("version", nextVersion).put("recipes", new JSONObject())));
+        LanCheck.rejects(() -> new PhoneData(catalog, source));
+        backgroundRule.put("to", "plain");
+        JSONObject retainedSource = new JSONObject(source.toString()).put("paletteChoiceMigrations", new JSONArray())
+                .put("themeBackgrounds", new JSONArray(List.of("solid", retiredBackground)));
+        PhoneStore retainedPalette = PhoneStore.parse(new PhoneData(catalog, retainedSource), stored.toString());
+        PhoneUiCheck.check(retainedPalette.customTheme() && retainedPalette.background().equals(retiredBackground)
+                        && retainedPalette.value(PhoneTheme.STORAGE).equals(palette.toString()),
+                "Retiring a standalone background rewrote a palette that can still use it");
+        checkPaletteRuleVersions(c, catalog, stored.toString(), retainedPalette, retainedSource, nextVersion);
+
+        PhoneData paletteTarget = new PhoneData(catalog, source);
+        PhoneStore migratedPalette = PhoneStore.parse(paletteTarget, stored.toString());
+        migratedPalette.save(c);
+        String reopened = PhoneStore.preferences(c).getString("settings", "");
+        PhoneStore savedPalette = PhoneStore.parse(paletteTarget, reopened);
+        JSONObject updated = new JSONObject(migratedPalette.value(PhoneTheme.STORAGE));
+        PhoneUiCheck.check(savedPalette.values.equals(migratedPalette.values) && savedPalette.customTheme()
+                        && new JSONObject(reopened).getInt("version") == nextVersion
+                        && savedPalette.value(background).equals("theme") && savedPalette.background().equals("plain")
+                        && updated.getString("background").equals("solid") && updated.getInt("lighting") == 35
+                        && updated.getJSONObject("colors").getString("gold-400").equals("#8EDBD2")
+                        && savedPalette.colors().getString("gold-400").equals("#8EDBD2"),
+                "Migrating the embedded background did not preserve the saved Custom palette");
+    }
+
+    private static void checkPaletteRuleVersions(Context c, Catalog catalog, String original, PhoneStore intermediate,
+            JSONObject intermediateSource, int intermediateVersion) throws Exception {
+        intermediate.save(c);
+        String saved = PhoneStore.preferences(c).getString("settings", "");
+        int targetVersion = intermediateVersion + 1;
+        JSONObject target = new JSONObject(intermediateSource.toString())
+                .put("themeBackgrounds", new JSONArray(List.of("solid", "halo")))
+                .put("paletteChoiceMigrations", new JSONArray().put(new JSONObject().put("version", targetVersion)
+                        .put("id", "appearance.background").put("from", "dunes").put("to", "halo")));
+        target.getJSONObject("contract").put("version", targetVersion);
+        PhoneData data = new PhoneData(catalog, target);
+        PhoneStore direct = PhoneStore.parse(data, original);
+        PhoneStore stepwise = PhoneStore.parse(data, saved);
+        PhoneUiCheck.check(direct.values.equals(stepwise.values) && direct.customTheme()
+                        && direct.background().equals("halo") && direct.colors().getString("gold-400").equals("#8EDBD2"),
+                "Direct and stepwise upgrades must use the first rule that retires Dunes from palettes");
+    }
+
+    private static void checkSkippedPrayerModeUpgrade(Context c, Catalog catalog, PhoneData previous, String record)
+            throws Exception {
+        String id = "call.fajr.mode";
+        JSONObject saved = new JSONObject(record);
+        saved.getJSONObject("values").put(id, "vibration");
+        PhoneUiCheck.check(PhoneStore.parse(previous, saved.toString()).prayerEnabled(0),
+                "The saved Fajr Vibration fixture must start enabled");
+
+        int intermediateVersion = previous.version + 1;
+        JSONObject source = new JSONObject(previous.source.toString());
+        JSONObject contract = source.getJSONObject("contract").put("version", intermediateVersion);
+        JSONArray prayers = contract.getJSONArray("perPrayer");
+        fixtureChoices(prayers, "suffix", "mode", List.of("off", "notification", "adhan", "silent"));
+        JSONArray rules = source.getJSONArray("choiceMigrations");
+        rules.put(new JSONObject().put("version", intermediateVersion).put("id", id)
+                .put("from", "vibration").put("to", "off"));
+        PhoneStore intermediate = PhoneStore.parse(new PhoneData(catalog, source), saved.toString());
+        PhoneUiCheck.check(intermediate.value(id).equals("off") && !intermediate.prayerEnabled(0),
+                "The intermediate upgrade must turn Fajr Off");
+        intermediate.save(c);
+        String intermediateRecord = PhoneStore.preferences(c).getString("settings", "");
+
+        int currentVersion = intermediateVersion + 1;
+        contract.put("version", currentVersion);
+        fixtureChoices(prayers, "suffix", "mode", List.of("notification", "adhan", "silent"));
+        rules.put(new JSONObject().put("version", currentVersion).put("id", id)
+                .put("from", "off").put("to", "silent"));
+        PhoneData current = new PhoneData(catalog, source);
+        PhoneStore direct = PhoneStore.parse(current, saved.toString());
+        PhoneStore stepwise = PhoneStore.parse(current, intermediateRecord);
+        PhoneUiCheck.check(direct.values.equals(stepwise.values) && direct.value(id).equals("silent")
+                        && direct.enabled && !direct.prayerEnabled(0),
+                "Direct and stepwise upgrades must keep Fajr disabled with global alerts enabled");
+    }
+
+    private static void checkIntroducedChoice(Context c, PhoneData original) throws Exception {
+        String id = "reminders.close";
+        Catalog catalog = new Catalog(c);
+        JSONObject source = migrationFixture(original);
+        JSONObject contract = source.getJSONObject("contract");
+        JSONObject close = fixtureChoices(contract.getJSONArray("controls"), "id", id, List.of("0", "1", "5"));
+        close.put("default", "0");
+        PhoneData first = new PhoneData(catalog, source);
+        Map<String, String> fields = new LinkedHashMap<>(first.defaults);
+        fields.keySet().retainAll(first.idsAt(15));
+        String record = new JSONObject().put("version", 15).put("values", new JSONObject(fields)).toString();
+        PhoneUiCheck.check(!fields.containsKey(id) && PhoneStore.parse(first, record).value(id).equals("0"),
+                "The old record must omit the later-introduced close setting");
+
+        int intermediateVersion = first.version + 1;
+        contract.put("version", intermediateVersion);
+        close.put("default", "5");
+        source.put("choiceMigrationDefaults", new JSONArray().put(new JSONObject()
+                .put("since", 16).put("id", id).put("value", "0")));
+        PhoneData intermediateData = new PhoneData(catalog, source);
+        PhoneStore intermediate = PhoneStore.parse(intermediateData, record);
+        PhoneUiCheck.check(intermediateData.defaults.get(id).equals("5") && intermediate.value(id).equals("0"),
+                "A default change must affect new settings while older records keep the introduction default");
+        intermediate.save(c);
+        String saved = PhoneStore.preferences(c).getString("settings", "");
+
+        int targetVersion = intermediateVersion + 1;
+        contract.put("version", targetVersion);
+        fixtureChoices(contract.getJSONArray("controls"), "id", id, List.of("1", "5"));
+        source.getJSONArray("choiceMigrations").put(new JSONObject().put("version", targetVersion)
+                .put("id", id).put("from", "0").put("to", "1"));
+        PhoneData target = new PhoneData(catalog, source);
+        PhoneStore direct = PhoneStore.parse(target, record);
+        PhoneStore stepwise = PhoneStore.parse(target, saved);
+        PhoneUiCheck.check(direct.values.equals(stepwise.values) && direct.value(id).equals("1"),
+                "A direct upgrade must migrate the historical close default as a stepwise upgrade does");
+    }
+
+    private static void checkRetiredWeekdayOff(Context c, PhoneStore settings, ReminderEvent sunday) throws Exception {
+        String id = "call.fajr.day-0-sound";
+        String mask = "call.fajr.weekdays";
+        Catalog catalog = new Catalog(c);
+        JSONObject source = migrationFixture(settings.data);
+        JSONObject contract = source.getJSONObject("contract");
+        JSONArray perPrayer = contract.getJSONArray("perPrayer");
+        fixtureChoices(perPrayer, "suffix", "day-0-sound", List.of("inherit", "off", "adhan", "silent"));
+        PhoneData previous = new PhoneData(catalog, source);
+        Map<String, String> fields = new LinkedHashMap<>(settings.values);
+        fields.put(id, "off");
+        String record = new JSONObject().put("version", previous.version).put("values", new JSONObject(fields)).toString();
+        PhoneStore before = PhoneStore.parse(previous, record);
+        PhoneUiCheck.check(before.value(mask).equals("127") && before.eventMode(sunday) == 0,
+                "The weekday fixture must start with Sunday Off and all weekdays selected");
+
+        int nextVersion = previous.version + 1;
+        contract.put("version", nextVersion);
+        fixtureChoices(perPrayer, "suffix", "day-0-sound", List.of("inherit", "adhan", "silent"));
+        source.getJSONArray("choiceMigrations").put(new JSONObject().put("version", nextVersion)
+                .put("id", id).put("from", "off").put("to", "silent"));
+        PhoneStore after = PhoneStore.parse(new PhoneData(catalog, source), record);
+        Calendar nextDay = new GregorianCalendar(after.zone());
+        nextDay.setTimeInMillis((long) sunday.getPrayerTime());
+        nextDay.add(Calendar.DAY_OF_MONTH, 1);
+        long nextPrayer = nextDay.getTimeInMillis();
+        ReminderEvent monday = new ReminderEvent("fixture-monday", "call", 0, nextPrayer, nextPrayer);
+        PhoneUiCheck.check(after.value(id).equals("silent") && after.value(mask).equals("126")
+                        && after.prayerEnabled(0) && after.eventMode(sunday) == 0 && after.eventMode(monday) == before.eventMode(monday)
+                        && after.eventMode(monday) > 0 && after.value("call.dhuhr.weekdays").equals(before.value("call.dhuhr.weekdays")),
+                "Retiring the Sunday Off sound must preserve the opt-out and the other days and prayers");
+    }
+
+    private static void checkNativeStorageKeys(Context c, PhoneData current) throws Exception {
+        PhoneUiCheck.check(current.idsAt(1).contains("prayer.latitude") && !current.idsAt(1).contains("audio.custom.fajr")
+                        && current.idsAt(2).contains("audio.custom.fajr") && !current.idsAt(17).contains(PhoneTheme.STORAGE)
+                        && current.idsAt(18).contains(PhoneTheme.STORAGE),
+                "Native Android fields must remain in their original saved schema");
+        Catalog catalog = new Catalog(c);
+        JSONObject source = PhoneUiCheck.emptyMigrationFixture(current);
+        int nextVersion = current.version + 1;
+        JSONObject contract = source.getJSONObject("contract").put("version", nextVersion);
+        JSONArray controls = contract.getJSONArray("controls");
+        for (String id : List.of("prayer.latitude", "audio.custom.fajr")) {
+            int appended = controls.length();
+            controls.put(new JSONObject().put("id", id).put("kind", "choice").put("since", nextVersion)
+                    .put("section", "calculation").put("choices", new JSONArray(List.of("only"))).put("default", "only"));
+            LanCheck.rejects(() -> new PhoneData(catalog, source));
+            controls.remove(appended);
+        }
+    }
+
+    private static JSONObject migrationFixture(PhoneData original) throws JSONException {
+        JSONObject source = PhoneUiCheck.emptyMigrationFixture(original);
+        JSONObject contract = source.getJSONObject("contract");
+        fixtureChoices(contract.getJSONArray("controls"), "id", "quiet.mode", List.of("off", "vibration", "silent"))
+                .put("default", "silent");
+        fixtureChoices(contract.getJSONArray("perPrayer"), "suffix", "mode",
+                List.of("off", "notification", "adhan", "vibration", "silent")).put("default", "adhan");
+        return source;
+    }
+
+    private static JSONObject fixtureChoices(JSONArray controls, String key, String id, List<String> options)
+            throws JSONException {
+        for (int index = 0; index < controls.length(); index++) {
+            JSONObject control = controls.getJSONObject(index);
+            if (control.getString(key).equals(id)) return control.put("choices", new JSONArray(options));
+        }
+        throw new AssertionError("Missing choice fixture: " + id);
     }
 
     private static void checkSpokenChannels(Context c, PhoneStore settings) throws Exception {

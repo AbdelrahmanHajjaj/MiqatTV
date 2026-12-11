@@ -7,16 +7,16 @@ import org.json.*;
 
 import tv.miqat.companion.core.AndroidPhoneChoiceMigrations;
 import tv.miqat.companion.core.PhonePrayerRules;
+import tv.miqat.core.PhoneBackground;
 import tv.miqat.core.PrayerRules;
 import tv.miqat.core.ThemeDocument;
-import tv.miqat.core.UiContract;
 
 import java.io.IOException;
 import java.util.*;
 
 /** Independent local phone settings. No TV credentials or cached TV settings enter this store. */
 final class PhoneStore {
-    static final String[] PRAYERS = UiContract.INSTANCE.prayerIds();
+    static final String[] PRAYERS = {"fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"};
     static final Object LOCK = new Object();
     static final String DETECTED_CITY_PREFIX = "detected:";
     final Map<String, String> values;
@@ -57,7 +57,7 @@ final class PhoneStore {
         for (int i = 0; i < 6; i++)
             if (i != 1) {
                 String key = "call." + PRAYERS[i] + ".";
-                modes[i] = UiContract.INSTANCE.prayerMode(value(key + "mode"));
+                modes[i] = PhonePrayerRules.INSTANCE.prayerMode(value(key + "mode"));
                 before[i] = PhonePrayerRules.INSTANCE.beforeMinutes(number(key + "before"),
                         value(key + "before-explicit").equals("true"), number("reminders.before"));
                 after[i] = number(key + "after");
@@ -122,7 +122,9 @@ final class PhoneStore {
         }
         if (version < data.version && !values.keySet().equals(data.idsAt(version)))
             throw new IOException("Invalid older phone fields");
-        values.putAll(AndroidPhoneChoiceMigrations.INSTANCE.apply(version, data.version, values, data.choiceMigrations));
+        values = AndroidPhoneChoiceMigrations.INSTANCE.apply(
+                version, data.version, values, data.choiceMigrations, data.presetBackgroundMigrations,
+                data.choiceMigrationDefaults);
         if (version < data.version) {
             Map<String, String> merged = new LinkedHashMap<>(data.defaults);
             merged.putAll(values);
@@ -137,7 +139,9 @@ final class PhoneStore {
         String custom = values.get(PhoneTheme.STORAGE);
         if (custom != null && !custom.isEmpty()) {
             try {
-                PhoneTheme.colors(data, PhoneTheme.decode(data, custom));
+                String migrated = PhoneTheme.migrateBackground(data, version, custom);
+                PhoneTheme.colors(data, PhoneTheme.decode(data, migrated));
+                values.put(PhoneTheme.STORAGE, migrated);
             } catch (IOException | JSONException invalid) {
                 android.util.Log.w("MiqatStyle", "Ignoring invalid saved phone palette", PhoneFailure.redact(invalid));
                 values.put(PhoneTheme.STORAGE, "");
@@ -174,7 +178,7 @@ final class PhoneStore {
     }
 
     String recipeTheme(String theme) {
-        return tv.miqat.core.PhoneBackground.INSTANCE.recipeTheme(theme, value("appearance.preset"));
+        return PhoneBackground.INSTANCE.recipeThemeForCatalog(theme, value("appearance.preset"), data.recipeThemes);
     }
 
     String background() throws JSONException {
@@ -182,7 +186,8 @@ final class PhoneStore {
     }
 
     String background(String selected, String theme) throws JSONException {
-        return data.background(selected, recipeTheme(theme), theme.equals("custom") ? customBackground : null);
+        String sceneTheme = PhoneBackground.INSTANCE.recipeTheme(theme, value("appearance.preset"));
+        return data.background(selected, sceneTheme, theme.equals("custom") ? customBackground : null);
     }
 
     JSONObject colors() {
@@ -238,8 +243,7 @@ final class PhoneStore {
     }
 
     int quietMode() {
-        String mode = value("quiet.mode");
-        return mode.equals("off") ? 0 : mode.equals("vibration") ? 3 : 4;
+        return PhonePrayerRules.INSTANCE.quietMode(value("quiet.mode"));
     }
 
     boolean prayerEnabled(int prayer) {
@@ -256,7 +260,7 @@ final class PhoneStore {
     int effectiveMode(int prayer, int weekday) {
         String override = value("call." + PRAYERS[prayer] + ".day-" + weekday + "-sound");
         return PhonePrayerRules.INSTANCE.effectiveMode(modes[prayer], prayerEnabled(prayer),
-                UiContract.INSTANCE.prayerMode(override));
+                PhonePrayerRules.INSTANCE.prayerMode(override));
     }
 
     boolean vibrateOnDay(int prayer, int weekday) {

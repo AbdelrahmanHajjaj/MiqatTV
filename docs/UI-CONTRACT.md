@@ -25,65 +25,12 @@ Every shell must bind each control or declare why it cannot:
   Its TV companion mode uses the target TV's profile for controls that act on
   that TV.
 
-Each gap has a reason. `unimplemented` tracks controls awaiting implementation.
-`os-unsupported` records an OS limit, such as the absence of a system Home role.
-The phone profile can use `product-hidden` for features the owner has decided to
-leave out. Android and iPhone can declare separate states and reasons for a
-shared control. Sharing must preserve users' saved values and storage keys.
-
-The owner records approved changes to gap states or affected choice values in
-`shared/data/ui-gap-approvals.json`.
-Each entry contains the control `id`, `platform`, `decision`, `date` and
-`approver`. The decision names the resulting state, `bound` when a gap closes,
-or `removed` when a control with an existing gap on that platform is deleted.
-A choice decision includes its state and affected values. List the literal
-`shared/data/ui-gap-approvals.json` path in `.agents/owner-approval`.
-The required catalog check compares the pull request with its merge base and
-the merged catalog with its target branch. A change to a gap state or its
-affected choice values requires a matching decision.
-Owner review of the protected catalog is sufficient when only the wording of
-an existing declaration changes. Splitting a common gap into separate platform
-declarations records both platform decisions.
-An Android action required by a native route can be hidden once that route
-handles its absence. Update the required Android action list in
-`tools/ui-contract.mjs` when the route no longer requires the action.
-An iPhone control can be hidden once its native references to the generated
-visible definition are removed.
-
-The phones use the same choice lists for display and saved-value validation.
-Catalog checks reject phone choice gaps until those lists can be supplied
-separately. Minute picker labels store the Arabic and English text with each
-saved value. The Android TV build derives its label arrays from those entries.
-The reminder lead-time and Adhan close-time pickers require their
-existing choice order while Android TV maps the labels to fixed minutes by
-position. The prayer reminder preview also uses that order. To change either
-list, bind the affected renderer labels to their saved values first.
-The pull request check also rejects hiding or removing a previously
-visible phone control when doing so would remove its saved setting, including
-native settings whose defaults are defined by the app. It also checks the merged
-catalog against the target branch for settings that became persistent there.
-Previously accepted values of a shared phone choice require a settings migration
-before they can be removed, including values stored by native controls. Renaming
-a saved setting's storage key or moving it into or out of the generated settings
-schema requires a migration. Android uses saved schema versions to load older
-records. A generated Android storage key needs an introduction version later
-than the last shipped version. Moving an existing key from a phone control to a
-shared control preserves the schema when its introduction version and accepted
-values still match. Changes to numeric bounds or steps must preserve all saved
-values. [The storage schema](../shared/data/ui-storage-schema.json) supplies the
-actual named bounds, steps and prayer keys. The system time zone source must
-continue accepting the device's saved zone IDs.
-Custom palettes on both phones can also store canonical backgrounds, color
-roles and surfaces. Those values need their own migration before retirement,
-even if an ordinary phone background setting still uses the same alias.
-
-To retire an Android generated choice, bump the phone settings version and add
-its storage key, old value, replacement and version to the
-[Android choice migrations](../shared/data/android-phone-choice-migrations.json).
-Android applies those entries when reading older settings, before validating the
-values. The pull request check verifies the replacement is accepted, including
-when an older migration leads to it. Existing migrations stay in the table.
-iPhone and Android settings owned by native controls require their own migrations.
+A gap is `unimplemented` or `os-unsupported`, with a reason; unimplemented controls
+are hidden or locked but stay in the report. A catalog entry does not implement a
+control, and sharing must never reset or rename a user's saved values. OS-owned
+features (Home role, global key interception, screensaver selection, panel-off
+audio, global overlays) need declared capabilities; app-local features that have
+not been ported are gaps, not OS limitations.
 
 ## Editing
 
@@ -154,9 +101,10 @@ IDs, kinds and coverage. The Android Java interface and iPhone Swift protocol
 require one typed binding method per shared control. A generated hidden method
 carries the ID, state and reason from its gap declaration. Android builds check
 row construction and generated phone settings groups against Java syntax trees.
-iPhone resource staging checks the SwiftUI expressions that render shared
-controls from the app scene. Deleting a native row or link can therefore fail
-the build even when its typed binding and title remain. The normal webOS
+The iPhone build and the Miqat Phone CI job run `node companion/ios/check-ui.mjs`
+to check the generated Swift bindings and the controls rendered from the app scene.
+Deleting a native row or link can fail the build even when its typed binding and
+title remain. The normal webOS
 build runs the generated ES5 validator against bindings collected from the app's
 renderers and checks choice coverage against the catalog and declared exceptions.
 

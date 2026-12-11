@@ -27,7 +27,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: validate-${{ inputs.channel || 'pr' }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow_ref }}-${{ inputs.channel || 'pr' }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -271,6 +271,8 @@ jobs:
         with:
           node-version: 24
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Check iPhone UI bindings and rendered controls
+        run: node companion/ios/check-ui.mjs
       - name: Verify and build with approved shared recordings
         env:
           MIQAT_RELEASE_VERSION: ${{ inputs.version_name }}

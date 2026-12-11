@@ -1,5 +1,4 @@
 import MiqatKit
-import OSLog
 import SwiftUI
 import UniformTypeIdentifiers
 import UserNotifications
@@ -253,7 +252,7 @@ struct PhoneAppearanceEditor: View {
                     case .appearanceApply:
                         PhoneUi.bindAppearanceApply().button(preferences) {
                             importTask?.cancel()
-                            self.preferences = preview
+                            preferences = preview
                             if preferences == preview {
                                 draft = nil
                                 paletteDraft = nil
@@ -270,14 +269,13 @@ struct PhoneAppearanceEditor: View {
                                        value: preferences.displayDigits("\(preferences.lighting)%"))
                     }
                     let cycle = PhoneUi.bindAppearanceCycle()
+                    let labels = PhoneData.list("appearanceCycleChoices", arabic: preferences.arabic)
                     VStack(alignment: .leading) {
                         Text(cycle.title(preferences)).accessibilityHidden(true)
                         cycle.picker(preferences, selection: $preferences.appearanceCycle) {
-                            ForEach(cycle.choices, id: \.self) { value in
-                                if let minutes = Int(value) {
-                                    let label = PhoneData.choiceLabel("appearanceCycleChoices", value: value,
-                                                                      arabic: preferences.arabic)
-                                    Text(preferences.displayDigits(label)).tag(minutes)
+                            ForEach(cycle.choices.indices, id: \.self) { index in
+                                if let minutes = Int(cycle.choices[index]) {
+                                    Text(preferences.displayDigits(labels[index])).tag(minutes)
                                 }
                             }
                         }
@@ -324,8 +322,7 @@ struct PhoneAppearanceEditor: View {
             case .success(let url): importPalette(url)
             case .failure(let error as CocoaError) where error.code == .userCancelled: return
             case .failure(let error):
-                Logger(subsystem: "tv.miqat.ios", category: "Appearance")
-                    .error("Theme picker failed: \(error.localizedDescription, privacy: .private)")
+                PhoneThemeFile.logFailure("picker", error: error)
                 importFailed = true
             }
         }
@@ -410,40 +407,23 @@ struct PhoneAppearanceEditor: View {
 
     private func importPalette(_ url: URL) {
         importTask?.cancel()
-        let maximum = Int(ThemePalette.shared.importLimit())
         importTask = Task {
+            let data: Data
             do {
-                let data = try await Task.detached(priority: .userInitiated) {
-                    let scoped = url.startAccessingSecurityScopedResource()
-                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                    let file = try FileHandle(forReadingFrom: url)
-                    defer {
-                        do { try file.close() }
-                        catch {
-                            Logger(subsystem: "tv.miqat.ios", category: "Appearance")
-                                .error("Theme file close failed: \(error.localizedDescription, privacy: .private)")
-                        }
-                    }
-                    var data = Data()
-                    while let chunk = try file.read(upToCount: maximum - data.count + 1), !chunk.isEmpty {
-                        data.append(chunk)
-                        guard data.count <= maximum else { throw CocoaError(.fileReadTooLarge) }
-                    }
-                    return data
-                }.value
-                guard !Task.isCancelled else { return }
-                guard !data.isEmpty, let input = String(data: data, encoding: .utf8),
-                      let theme = PhoneAppearance.readTheme(input),
-                      let accepted = PhoneAppearance.acceptTheme(theme) else {
-                    importFailed = true
-                    return
-                }
-                stage(accepted)
+                data = try await PhoneThemeFile.read(url)
             } catch {
-                Logger(subsystem: "tv.miqat.ios", category: "Appearance")
-                    .error("Theme import failed: \(error.localizedDescription, privacy: .private)")
+                PhoneThemeFile.logFailure("import", error: error)
                 if !Task.isCancelled { importFailed = true }
+                return
             }
+            guard !Task.isCancelled else { return }
+            guard !data.isEmpty, let input = String(data: data, encoding: .utf8),
+                  let theme = PhoneAppearance.readTheme(input),
+                  let accepted = PhoneAppearance.acceptTheme(theme) else {
+                importFailed = true
+                return
+            }
+            stage(accepted)
         }
     }
 
@@ -507,8 +487,7 @@ private struct PhoneClockScreen: View {
                         let date = Date(timeIntervalSince1970: next.nextTime / 1000)
                         let calendar = PrayerSchedule.civilCalendar(preferences)
                         let tomorrow = calendar.startOfDay(for: date) > calendar.startOfDay(for: timeline.date)
-                        Text(preferences.text("phone_next") + (tomorrow ? " · " + preferences.text("phone_tomorrow") : ""))
-                            .font(.subheadline)
+                        PhoneNextPrayerHeading(preferences: preferences, tomorrow: tomorrow)
                         Text(preferences.prayerNames()[Int(next.next)] + " · " + preferences.time(date)).font(.title2)
                     } else {
                         Text(preferences.text("phone_unavailable"))

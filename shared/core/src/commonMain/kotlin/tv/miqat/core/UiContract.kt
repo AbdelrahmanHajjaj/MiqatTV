@@ -21,9 +21,9 @@ class UiControl(
 
 @JsExport
 object UiContract {
-    const val MIHRAB_OPACITY_MIN = UiCatalog.MIHRAB_OPACITY_MIN
-    const val MIHRAB_OPACITY_MAX = UiCatalog.MIHRAB_OPACITY_MAX
-    const val MIHRAB_OPACITY_STEP = UiCatalog.MIHRAB_OPACITY_STEP
+    const val MIHRAB_OPACITY_MIN = 50
+    const val MIHRAB_OPACITY_MAX = 100
+    const val MIHRAB_OPACITY_STEP = 5
     const val MIHRAB_OPACITY_DEFAULT = 85
 
     fun mihrabOpacity(value: Double): Int =
@@ -31,10 +31,6 @@ object UiContract {
             value.toInt() else MIHRAB_OPACITY_DEFAULT
 
     fun controls(): Array<UiControl> = UiCatalog.controls.copyOf()
-
-    fun prayerIds(): Array<String> = UiCatalog.prayerIds.copyOf()
-
-    fun prayerMode(id: String): Int = UiCatalog.prayerModes.indexOf(id)
 
     fun control(id: String): UiControl = UiCatalog.controls.firstOrNull { it.id == id }
         ?: throw IllegalArgumentException("Unknown UI control: $id")
@@ -45,13 +41,31 @@ object UiContract {
         return control
     }
 
-    fun minimum(id: String): Int = bind(id, "number").bounds[0]
+    fun minimum(id: String): Int = bind(id, "number").bounds.firstOrNull() ?: when (control(id).range) {
+        "mihrab-opacity" -> MIHRAB_OPACITY_MIN
+        "percent", "bearing" -> 0
+        else -> -maximum(id)
+    }
 
-    fun maximum(id: String): Int = bind(id, "number").bounds[1]
+    fun maximum(id: String): Int = bind(id, "number").bounds.getOrNull(1) ?: when (control(id).range) {
+        "mihrab-opacity" -> MIHRAB_OPACITY_MAX
+        "prayer-offset" -> PrayerRules.MAX_OFFSET_MINUTES
+        "hijri-offset" -> PrayerRules.MAX_HIJRI_OFFSET_DAYS
+        "percent" -> 100
+        "bearing" -> 359
+        else -> throw IllegalArgumentException("Unknown UI number range: $id")
+    }
 
     fun numberEditor(id: String): String = if (bind(id, "number").component == "compass") "bearing" else "inline"
 
-    fun numberStep(id: String): Int = bind(id, "number").bounds[2]
+    fun numberStep(id: String): Int {
+        bind(id, "number").bounds.getOrNull(2)?.let { return it }
+        return when (id) {
+            "appearance.mihrab-opacity" -> MIHRAB_OPACITY_STEP
+            "prayer.facing" -> 5
+            else -> 1
+        }
+    }
 
     fun adjustNumber(id: String, value: Double, direction: Double): Int {
         val low = minimum(id)

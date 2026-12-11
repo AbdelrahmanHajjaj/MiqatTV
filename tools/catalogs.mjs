@@ -1,12 +1,12 @@
 import { generateBranding } from './branding.mjs';
+import { checkAndroidPhoneSavedChoiceHistory } from './android-phone-saved-choice-history.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderText, validateSacredText } from './strings.mjs';
 import { appChangelog, renderChangelog } from './changelog.mjs';
 import { validateIcons, validatePrayerIcons, validateAppearance } from './design.mjs';
-import { phoneGapReport, resolvePhoneUi, validateUiContract, validateUiGaps, validateUiChoiceGaps, renderUiCatalog, renderUiGaps } from './ui-contract.mjs';
-import { checkGapApprovals, readGapCatalog } from './ui-gap-approvals.mjs';
+import { resolvePhoneUi, validateUiContract, validateUiGaps, validateUiChoiceGaps, renderUiCatalog, renderUiGaps } from './ui-contract.mjs';
 import { renderIOSSharedUi } from './ui-enforcement-ios.mjs';
 import { renderWebosUiValidator } from './ui-enforcement-webos.mjs';
 
@@ -135,6 +135,7 @@ function generate() {
     console.log('Portable reference methods match canonical data');
     return;
   }
+  if (args[0] === '--check') checkAndroidPhoneSavedChoiceHistory(root);
   generateBranding(args[0] === '--check');
   const phoneColorIds=['lapis-900','lapis-800','lapis-700','gold-400','gold-200','plaster-100','mist-400'];
   const designColors=JSON.parse(read('shared/design/mihrab/tokens.json')).color;
@@ -153,22 +154,22 @@ function generate() {
   const changelog = JSON.parse(read('shared/data/changelog.json'));
   const credits = validateCredits(JSON.parse(read('shared/data/credits.json')));
   const strings = JSON.parse(read('shared/data/strings.json'));
-  const gapCatalog = readGapCatalog(path => JSON.parse(read(path)));
-  const {controls: ui, phone, androidTv, webos} = gapCatalog;
+  const ui = JSON.parse(read('shared/data/ui-contract.json'));
   validateUiContract(ui, strings);
-  const [webosGaps, webosChoiceGaps] = webos;
+  const webosGaps = JSON.parse(read('platforms/webos/ui-gaps.json'));
+  const webosChoiceGaps = JSON.parse(read('platforms/webos/ui-choice-gaps.json'));
   const profiles = [
-    ['Android TV', ...androidTv],
-    ['LG webOS', ...webos],
+    ['Android TV', JSON.parse(read('platforms/android-tv/src/androidTest/assets/ui-gaps.json')), JSON.parse(read('platforms/android-tv/src/androidTest/assets/ui-choice-gaps.json'))],
+    ['LG webOS', webosGaps, webosChoiceGaps],
   ];
   for (const [, gaps, choices] of profiles) {
     validateUiGaps(gaps, ui);
     validateUiChoiceGaps(choices, ui, gaps);
   }
+  const phone = JSON.parse(read('shared/data/phone-ui-contract.json'));
   resolvePhoneUi(ui, phone);
-  resolvePhoneUi(ui, phone, 'ios');
-  profiles.push(...phoneGapReport(phone));
-  if (args[0] === '--check') checkGapApprovals(root, gapCatalog);
+  profiles.push(['Phone', phone.shared.filter(binding => binding.state), phone.choiceGaps]);
+  profiles.push(['Android phone', phone.androidGaps], ['iPhone', phone.iosGaps]);
   validateCatalog(cities, regions);
   validateStations(stations);
   validateVoices(voices);

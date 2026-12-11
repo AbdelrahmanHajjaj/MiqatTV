@@ -11,8 +11,8 @@ class PrayerSelection(val current: Int, val next: Int, val nextTime: Double)
 @JsExport
 object PrayerRules {
     const val CITY_DEFAULT_METHOD = "city-default"
-    const val MAX_OFFSET_MINUTES = UiCatalog.MAX_OFFSET_MINUTES
-    const val MAX_HIJRI_OFFSET_DAYS = UiCatalog.MAX_HIJRI_OFFSET_DAYS
+    const val MAX_OFFSET_MINUTES = 30
+    const val MAX_HIJRI_OFFSET_DAYS = 2
 
     fun zoneChoice(saved: String): String =
         if (saved in UiContract.control("prayer.zone").options) saved else "system"

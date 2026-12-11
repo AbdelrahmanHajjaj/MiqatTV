@@ -2,21 +2,14 @@
 package tv.miqat.core
 
 internal object UiCatalog {
-    val prayerIds = arrayOf("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha")
-    val prayerModes = arrayOf("off", "notification", "adhan", "vibration", "silent")
-    const val MIHRAB_OPACITY_MIN = 50
-    const val MIHRAB_OPACITY_MAX = 100
-    const val MIHRAB_OPACITY_STEP = 5
-    const val MAX_OFFSET_MINUTES = 30
-    const val MAX_HIJRI_OFFSET_DAYS = 2
-
+    val builtInThemeIds = arrayOf("mihrab", "aurora", "ember", "forest", "midnight", "rose", "sand", "slate", "glass", "frost", "cinema", "carbon", "neon", "blueprint", "signal", "arcade", "dusk", "oasis", "brass", "mosaic")
     val controls = arrayOf(
         UiControl("prayer.location", "prayer", "choice", "location", "immediate", "", "list", "", arrayOf("cairo", "giza", "alexandria", "mansoura", "tanta", "portsaid", "suez", "asyut", "luxor", "aswan", "makkah", "madinah", "riyadh", "jeddah", "dammam", "taif", "tabuk", "abha", "dubai", "abudhabi", "sharjah", "alain", "kuwait", "doha", "amman", "irbid", "zarqa", "aqaba", "jerusalem", "ramallah", "nablus", "hebron", "bethlehem", "jenin", "tulkarm", "qalqilya", "salfit", "tubas", "jericho", "gaza", "jabalia", "deiralbalah", "khanyunis", "rafah", "beirut", "tripoli", "sidon", "tyre", "baalbek", "damascus", "aleppo", "homs", "hama", "latakia", "deirezzor", "baghdad", "basra", "mosul", "erbil", "najaf", "karbala", "kirkuk", "sulaymaniyah", "manama", "muharraq", "muscat", "salalah", "sohar", "nizwa", "sanaa", "aden", "taiz", "hodeidah", "mukalla", "newyork", "chicago", "dallas", "houston", "losangeles", "toronto", "bangalore", "kozhikode", "mumbai", "delhi", "hyderabad", "chennai", "kolkata", "ahmedabad", "pune", "lucknow", "srinagar", "kochi", "malappuram", "bhopal", "patna", "karachi", "lahore", "islamabad", "rawalpindi", "peshawar", "dhaka", "chittagong", "colombo", "male", "jakarta", "surabaya", "bandung", "medan", "kualalumpur", "penang", "singapore", "brunei", "bangkok", "tokyo", "seoul", "istanbul", "ankara", "london", "birmingham", "manchester", "leamingtonspa", "paris", "berlin", "frankfurt", "amsterdam", "brussels", "vienna", "zurich", "rome", "madrid", "sarajevo", "nairobi", "lagos", "johannesburg", "sydney", "melbourne", "auckland")),
         UiControl("prayer.method", "prayer", "choice", "method", "immediate", "", "list", "", arrayOf("city-default", "EGYPTIAN", "UMM_AL_QURA", "MUSLIM_WORLD_LEAGUE", "KARACHI", "DUBAI", "KUWAIT", "QATAR", "NORTH_AMERICA", "MOON_SIGHTING_COMMITTEE", "SINGAPORE", "FRANCE", "TURKEY", "RUSSIA", "JAKIM", "KEMENAG", "TUNISIA", "ALGERIA", "MOROCCO", "GULF")),
         UiControl("prayer.asr", "prayer", "choice", "asrSchool", "immediate", "", "segments", "", arrayOf("shafi", "hanafi")),
         UiControl("prayer.zone", "prayer", "choice", "timeZone", "immediate", "", "list", "", arrayOf("system", "-720", "-705", "-690", "-675", "-660", "-645", "-630", "-615", "-600", "-585", "-570", "-555", "-540", "-525", "-510", "-495", "-480", "-465", "-450", "-435", "-420", "-405", "-390", "-375", "-360", "-345", "-330", "-315", "-300", "-285", "-270", "-255", "-240", "-225", "-210", "-195", "-180", "-165", "-150", "-135", "-120", "-105", "-90", "-75", "-60", "-45", "-30", "-15", "0", "15", "30", "45", "60", "75", "90", "105", "120", "135", "150", "165", "180", "195", "210", "225", "240", "255", "270", "285", "300", "315", "330", "345", "360", "375", "390", "405", "420", "435", "450", "465", "480", "495", "510", "525", "540", "555", "570", "585", "600", "615", "630", "645", "660", "675", "690", "705", "720", "735", "750", "765", "780", "795", "810", "825", "840")),
-        UiControl("prayer.hijri", "prayer", "number", "hijriAdjust", "immediate", "hijri-offset", "stepper", "", emptyArray(), intArrayOf(-2, 2, 1)),
-        UiControl("prayer.facing", "prayer", "number", "roomTitle", "immediate", "bearing", "compass", "", emptyArray(), intArrayOf(0, 359, 5)),
+        UiControl("prayer.hijri", "prayer", "number", "hijriAdjust", "immediate", "hijri-offset", "stepper", "", emptyArray()),
+        UiControl("prayer.facing", "prayer", "number", "roomTitle", "immediate", "bearing", "compass", "", emptyArray()),
         UiControl("prayer.today", "prayer", "action", "today", "action", "", "button", "", emptyArray()),
         UiControl("prayer.online", "prayer", "action", "checkOnline", "action", "", "button", "", emptyArray()),
         UiControl("reminders.enabled", "reminders", "toggle", "scheduledAlerts", "immediate", "", "toggle", "", emptyArray()),
@@ -58,8 +51,8 @@ internal object UiCatalog {
         UiControl("appearance.theme", "appearance", "choice", "themeRow", "apply", "", "carousel", "customize", arrayOf("mihrab", "aurora", "ember", "forest", "midnight", "rose", "sand", "slate", "glass", "frost", "cinema", "carbon", "neon", "blueprint", "signal", "arcade", "dusk", "oasis", "brass", "mosaic", "custom")),
         UiControl("appearance.background", "appearance", "choice", "backgroundRow", "apply", "", "carousel", "customize", arrayOf("miqat_signature", "theme", "lattice", "solid", "panorama", "daylight", "mountains", "dunes", "halo", "night_sky", "arches", "eight_point_stars", "mashrabiya", "arabesque", "star_tiles", "rosettes", "octagon_lattice", "corner_medallions", "dusk_peaks", "golden_coast", "moon_lake", "aurora_sky", "tea_hills", "monsoon", "miqat_quiet")),
         UiControl("appearance.apply", "appearance", "action", "applyAppearance", "action", "", "button", "appearance", emptyArray()),
-        UiControl("appearance.mihrab-opacity", "appearance", "number", "mihrabOpacity", "immediate", "mihrab-opacity", "stepper", "", emptyArray(), intArrayOf(50, 100, 5)),
-        UiControl("appearance.lighting", "appearance", "number", "lightingRow", "immediate", "percent", "stepper", "", emptyArray(), intArrayOf(0, 100, 1)),
+        UiControl("appearance.mihrab-opacity", "appearance", "number", "mihrabOpacity", "immediate", "mihrab-opacity", "stepper", "", emptyArray()),
+        UiControl("appearance.lighting", "appearance", "number", "lightingRow", "immediate", "percent", "stepper", "", emptyArray()),
         UiControl("appearance.cycle", "appearance", "choice", "appearanceCycle", "immediate", "", "segments", "", arrayOf("0", "15", "30")),
         UiControl("appearance.focus-lighting", "appearance", "toggle", "focusLighting", "immediate", "", "toggle", "", emptyArray()),
         UiControl("appearance.reduce-motion", "appearance", "toggle", "reduceMotion", "immediate", "", "toggle", "", emptyArray()),
@@ -91,12 +84,12 @@ internal object UiCatalog {
         UiControl("tests.announcement", "tests", "action", "testAnnouncement", "action", "", "button", "", emptyArray()),
         UiControl("tests.background", "tests", "action", "testBackground", "action", "", "button", "", emptyArray()),
         UiControl("tests.cancel", "tests", "action", "cancelTest", "action", "", "button", "", emptyArray()),
-        UiControl("offsets.fajr", "offsets", "number", "prayerNames:0", "immediate", "prayer-offset", "stepper", "", emptyArray(), intArrayOf(-30, 30, 1)),
-        UiControl("offsets.sunrise", "offsets", "number", "prayerNames:1", "immediate", "prayer-offset", "stepper", "", emptyArray(), intArrayOf(-30, 30, 1)),
-        UiControl("offsets.dhuhr", "offsets", "number", "prayerNames:2", "immediate", "prayer-offset", "stepper", "", emptyArray(), intArrayOf(-30, 30, 1)),
-        UiControl("offsets.asr", "offsets", "number", "prayerNames:3", "immediate", "prayer-offset", "stepper", "", emptyArray(), intArrayOf(-30, 30, 1)),
-        UiControl("offsets.maghrib", "offsets", "number", "prayerNames:4", "immediate", "prayer-offset", "stepper", "", emptyArray(), intArrayOf(-30, 30, 1)),
-        UiControl("offsets.isha", "offsets", "number", "prayerNames:5", "immediate", "prayer-offset", "stepper", "", emptyArray(), intArrayOf(-30, 30, 1)),
+        UiControl("offsets.fajr", "offsets", "number", "prayerNames:0", "immediate", "prayer-offset", "stepper", "", emptyArray()),
+        UiControl("offsets.sunrise", "offsets", "number", "prayerNames:1", "immediate", "prayer-offset", "stepper", "", emptyArray()),
+        UiControl("offsets.dhuhr", "offsets", "number", "prayerNames:2", "immediate", "prayer-offset", "stepper", "", emptyArray()),
+        UiControl("offsets.asr", "offsets", "number", "prayerNames:3", "immediate", "prayer-offset", "stepper", "", emptyArray()),
+        UiControl("offsets.maghrib", "offsets", "number", "prayerNames:4", "immediate", "prayer-offset", "stepper", "", emptyArray()),
+        UiControl("offsets.isha", "offsets", "number", "prayerNames:5", "immediate", "prayer-offset", "stepper", "", emptyArray()),
         UiControl("offsets.reset", "offsets", "action", "resetOffsets", "action", "", "button", "", emptyArray()),
         UiControl("prayer.adhan-fajr", "prayer-day", "toggle", "prayerNames:0", "immediate", "", "toggle", "", emptyArray()),
         UiControl("prayer.adhan-dhuhr", "prayer-day", "toggle", "prayerNames:2", "immediate", "", "toggle", "", emptyArray()),

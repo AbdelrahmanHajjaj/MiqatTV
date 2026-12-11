@@ -12,19 +12,23 @@ export function isChoiceTextList(entry) {
   const choices = entry?.choices;
   return Object.keys(entry ?? {}).join(',') === 'choices' && Array.isArray(choices) && choices.length > 0 &&
     choices.every(choice => choice && Object.keys(choice).sort().join(',') === 'ar,en,value' &&
-      typeof choice.value === 'string' && /^-?\d+$/.test(choice.value) &&
+      typeof choice.value === 'string' && /^(0|[1-9]\d*)$/.test(choice.value) &&
       [choice.ar, choice.en].every(label => typeof label === 'string' && label.trim())) &&
     new Set(choices.map(choice => choice.value)).size === choices.length;
 }
 
-export function indexedText(entry) {
+function indexedText(entry, values) {
   if (!entry?.choices) return entry;
-  const {choices} = entry;
-  return {values: choices.map(choice => choice.value), ar: choices.map(choice => choice.ar), en: choices.map(choice => choice.en)};
+  const choices = values === undefined ? entry.choices : values.map(value => {
+    const row = entry.choices.find(choice => choice.value === value);
+    if (!row) throw new Error('Missing minute picker translation for ' + value);
+    return row;
+  });
+  return {ar: choices.map(choice => choice.ar), en: choices.map(choice => choice.en)};
 }
 
-export function indexedStrings(strings) {
-  return Object.fromEntries(Object.entries(strings).map(([key, entry]) => [key, indexedText(entry)]));
+export function indexedStrings(strings, choicesByKey = {}) {
+  return Object.fromEntries(Object.entries(strings).map(([key, entry]) => [key, indexedText(entry, choicesByKey[key])]));
 }
 
 export function validateStrings(strings) {

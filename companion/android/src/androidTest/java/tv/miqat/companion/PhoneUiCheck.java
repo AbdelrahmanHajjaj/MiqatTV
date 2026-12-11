@@ -13,10 +13,13 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.*;
 import java.io.*;
+import java.lang.reflect.Field;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import tv.miqat.companion.core.PhonePrayerReference;
 import tv.miqat.companion.core.PhonePrayerReport;
@@ -165,10 +168,13 @@ final class PhoneUiCheck {
                     a.phoneUi.open("appearance");a.phoneUi.save("appearance.theme","dusk");check(a.ground==android.graphics.Color.parseColor("#211C32")&&a.color("lapis-700")==android.graphics.Color.parseColor("#403147"),"Phone theme not applied to all surfaces");
                 });
                 customTheme(test, a, capture);
+                retiredPresetBackground(test, a);
                 calculationControls(test, a, coverage);
                 checkFajrStepperTrack(test, a, coverage);
+                PhoneData installed = PhoneData.get(a);
+                List<String> backgrounds = installed.options(installed.controls.get("appearance.background"));
                 on(test,()->{
-                    boundControls(a, coverage);
+                    boundControls(a, coverage, backgrounds);
                     a.phoneUi.save("appearance.theme", a.phoneUi.data.defaults.get("appearance.theme"));
                     a.tab("prayers");
                     try {
@@ -216,6 +222,9 @@ final class PhoneUiCheck {
                     a.tab("phone-settings");check(a.section.isEmpty(),"Phone settings root tab did not return from its child page");
                     check(a.body.findViewWithTag("phone.section.widgets")!=null,"Widget customization needs a settings entry");
                 });
+                migratedDayOverride(test, a);
+                enableMigratedDayOverride(test, a, "silent", List.of("inherit", "adhan", "off"), "off", 0);
+                enableMigratedDayOverride(test, a, "vibration", List.of("inherit", "adhan", "off", "vibration"), "vibration", 3);
                 PhoneControlCheck.check(test, a, coverage);
                 onlineComparison(test, a);
                 clockFormat(test, a);
@@ -952,7 +961,7 @@ final class PhoneUiCheck {
                 "Fajr offset track must only open its numeric editor");
     }
 
-    private static void boundControls(MainActivity a, PhoneUiCoverage coverage) {
+    private static void boundControls(MainActivity a, PhoneUiCoverage coverage, List<String> backgrounds) {
         a.phoneUi.open("audio");
         check(a.phoneUi.settings.number("reminders.close") == 0, "Older phone settings use After adhan");
         a.body.findViewWithTag("phone.reminders.close.choices.5").performClick();
@@ -995,7 +1004,7 @@ final class PhoneUiCheck {
         PhoneUiCoverage.checkRejectedChild((ViewGroup) forest, duplicate, () -> coverage.collect(a), nested);
         duplicate.setTag(forest.getTag());
         PhoneUiCoverage.checkRejectedChild((ViewGroup) forest, duplicate, () -> coverage.collect(a), nested);
-        backgroundChoices(a);
+        backgroundChoices(a, backgrounds);
         a.body.findViewWithTag("phone.appearance.countdown.choices.hidden").performClick();
         a.body.findViewWithTag("phone.appearance.prayers.choices.none").performClick();
         a.tab("prayers");
@@ -1301,8 +1310,285 @@ final class PhoneUiCheck {
         }
     }
 
+    private static void retiredPresetBackground(Instrumentation test, MainActivity a) throws Exception {
+        int savedVersion = 18;
+        int targetVersion = 19;
+        String background = "appearance.background";
+        String option = "phone.appearance.background.option.";
+        PhoneData live = PhoneData.get(a);
+        Catalog historical = new Catalog(a);
+        historical.data.getJSONObject("themes").getJSONObject("ember").put("background", "dunes");
+        Catalog retiredEmber = new Catalog(a);
+        retiredEmber.data.getJSONObject("themes").remove("ember");
+        String laterSetting = "fixture.later-setting";
+        String laterPrayerSuffix = "fixture-later-setting";
+        String laterPrayerSetting = "call.fajr." + laterPrayerSuffix;
+        JSONObject installedSource = emptyMigrationFixture(live);
+        JSONObject installedContract = installedSource.getJSONObject("contract").put("version", Math.max(live.version, targetVersion));
+        installedContract.getJSONArray("controls").put(new JSONObject(Map.of("id", laterSetting, "section", "fixture",
+                "kind", "toggle", "label", "settings", "default", "false", "since", targetVersion)));
+        installedContract.getJSONArray("perPrayer").put(new JSONObject(Map.of("suffix", laterPrayerSuffix,
+                "kind", "toggle", "label", "settings", "default", "true", "since", targetVersion)));
+        PhoneData installedLater = new PhoneData(retiredEmber, installedSource);
+        JSONArray migrations = new JSONArray().put(new JSONObject().put("version", targetVersion)
+                .put("id", background).put("from", "dunes").put("to", "plain"));
+        JSONArray frames = new JSONArray().put(new JSONObject().put("version", targetVersion)
+                .put("recipes", new JSONObject().put("ember", "dunes")));
+        JSONArray replacedPreset = new JSONArray(migrations.toString());
+        for (String id : List.of("appearance.preset", "appearance.theme"))
+            replacedPreset.put(new JSONObject().put("version", targetVersion).put("id", id)
+                    .put("from", "ember").put("to", "mihrab"));
+        PhoneData replacement = presetBackgroundFixture(retiredEmber, installedLater, targetVersion, List.of("theme", "plain"),
+                replacedPreset, frames);
+        PhoneData previous = presetBackgroundFixture(historical, replacement, savedVersion, List.of("theme", "plain", "dunes"),
+                new JSONArray(), new JSONArray());
+        PhoneData target = presetBackgroundFixture(historical, replacement, targetVersion, List.of("theme", "plain"), migrations, frames);
+        check(!target.options(target.controls.get(background)).contains("dunes") && target.themeBackgrounds.contains("dunes")
+                        && target.background("theme", "ember", null).equals("dunes"),
+                "Dunes must be retired as a standalone choice while keeping Ember's recipe and palette support");
+
+        SharedPreferences prefs = PhoneStore.preferences(a);
+        String original = prefs.getString("settings", null);
+        Map<String, String> values = new LinkedHashMap<>(previous.defaults);
+        values.keySet().retainAll(previous.idsAt(savedVersion));
+        values.putAll(Map.of("appearance.preset", "ember", "appearance.theme", "ember", background, "dunes"));
+        JSONObject record = new JSONObject().put("version", savedVersion).put("values", new JSONObject(values));
+        String stored = record.toString();
+        check(!values.containsKey(laterSetting) && !values.containsKey(laterPrayerSetting)
+                        && PhoneStore.parse(previous, stored).values.equals(values),
+                "The schema 18 reader must open a record without settings introduced in schema 19");
+        record.getJSONObject("values").put("appearance.theme", "mihrab");
+        check(PhoneStore.parse(target, record.toString()).value(background).equals("plain"),
+                "A standalone background with a different theme must use the declared migration");
+
+        PhoneStore replaced = PhoneStore.parse(replacement, stored);
+        check(replaced.value(laterSetting).equals("false") && replaced.value(laterPrayerSetting).equals("true"),
+                "The schema 19 reader must add the defaults for settings introduced in schema 19");
+        check(replaced.value("appearance.preset").equals("mihrab") && replaced.value("appearance.theme").equals("mihrab")
+                        && replaced.value(background).equals("plain"),
+                "Replacing a preset and its background must not require the retired recipe");
+
+        int laterVersion = targetVersion + 1;
+        JSONArray laterRules = new JSONArray(migrations.toString());
+        for (String id : List.of("appearance.preset", "appearance.theme"))
+            laterRules.put(new JSONObject().put("version", laterVersion).put("id", id)
+                    .put("from", "ember").put("to", "mihrab"));
+        PhoneData later = presetBackgroundFixture(retiredEmber, replacement, laterVersion, List.of("theme", "plain"), laterRules, frames);
+        PhoneStore intermediate = PhoneStore.parse(target, stored);
+        Map<String, String> intermediateFields = new LinkedHashMap<>(intermediate.values);
+        intermediateFields.keySet().retainAll(target.idsAt(targetVersion));
+        String intermediateRecord = new JSONObject().put("version", targetVersion)
+                .put("values", new JSONObject(intermediateFields)).toString();
+        PhoneStore direct = PhoneStore.parse(later, stored);
+        PhoneStore stepwise = PhoneStore.parse(later, intermediateRecord);
+        check(direct.values.equals(stepwise.values) && direct.value("appearance.preset").equals("mihrab")
+                        && direct.value(background).equals("theme"),
+                "Replacing a preset later must keep the saved Theme selection in direct and stepwise upgrades");
+
+        String preset = "appearance.preset";
+        JSONObject presetRetired = new JSONObject(target.source.toString());
+        presetRetired.getJSONObject("contract").put("version", laterVersion);
+        List<String> remainingPresets = target.options(target.controls.get(preset));
+        check(remainingPresets.remove("ember"), "The previous catalog must offer the Ember preset");
+        appearanceFixtureControl(presetRetired, preset).put("choices", new JSONArray(remainingPresets)).put("default", "mihrab");
+        JSONObject presetRule = new JSONObject().put("version", laterVersion)
+                .put("id", preset).put("from", "ember").put("to", "mihrab");
+        presetRetired.getJSONArray("choiceMigrations").put(presetRule);
+        PhoneData retainedEmber = new PhoneData(historical, presetRetired);
+        JSONObject simultaneousRetirement = new JSONObject(presetRetired.toString());
+        simultaneousRetirement.getJSONObject("contract").put("version", targetVersion);
+        simultaneousRetirement.put("choiceMigrations", new JSONArray(migrations.toString())
+                .put(new JSONObject(presetRule.toString()).put("version", targetVersion)));
+        PhoneData simultaneousEmber = new PhoneData(historical, simultaneousRetirement);
+        JSONObject legacyBefore = new JSONObject(target.source.toString());
+        JSONObject legacyArt = legacyBefore.getJSONObject("backgroundArt");
+        check(legacyArt.getJSONObject("recipes").remove("ember") != null, "Ember must have a packaged theme recipe");
+        legacyArt.getJSONObject("recipeAliases").put("ember", "mihrab");
+        PhoneData legacyEmberPreset = new PhoneData(historical, legacyBefore);
+        JSONObject legacyRetired = new JSONObject(presetRetired.toString()).put("backgroundArt", legacyArt);
+        PhoneData legacyRetainedEmber = new PhoneData(historical, legacyRetired);
+
+        Field cache = cachedPhoneDataField();
+        AtomicReference<int[]> emberArtwork = new AtomicReference<>();
+        try {
+            synchronized (PhoneStore.LOCK) {
+                check(prefs.edit().putString("settings", stored).commit(), "Could not save the schema 18 Ember fixture");
+                cache.set(null, previous);
+            }
+            on(test, () -> {
+                a.phoneUi.open("appearance");
+                a.render();
+                LinearLayout ember = a.body.findViewWithTag("phone.appearance.preset.option.ember");
+                check(ember != null && ember.isSelected() && a.phoneUi.settings.value(background).equals("dunes"),
+                        "The schema 18 reader must display the saved Ember preset with Dunes");
+                emberArtwork.set(artworkRaster(ember.getChildAt(0)));
+            });
+            synchronized (PhoneStore.LOCK) {
+                cache.set(null, target);
+            }
+            on(test, () -> {
+                a.render();
+                LinearLayout ember = a.body.findViewWithTag("phone.appearance.preset.option.ember");
+                View preview = a.body.findViewWithTag("phone.appearance.preview");
+                check(ember != null && ember.isSelected() && Arrays.equals(artworkRaster(ember.getChildAt(0)), emberArtwork.get())
+                                && a.catalog.value("android", "appearance.theme", "ember", a.ar)
+                                        .contentEquals(ember.getContentDescription())
+                                && preview != null && Arrays.equals(artworkRaster((View) preview.getParent()), emberArtwork.get()),
+                        "The upgraded Ember selection and localized tile must keep their Dunes artwork");
+                a.body.findViewWithTag("phone.appearance.advanced").performClick();
+                View theme = a.body.findViewWithTag(option + "theme");
+                check(theme != null && theme.isSelected() && a.body.findViewWithTag(option + "dunes") == null
+                                && !a.body.findViewWithTag("phone.appearance.apply").isEnabled()
+                                && stored.equals(prefs.getString("settings", null)),
+                        "The upgraded preset must select Theme without rewriting the old record or offering Dunes");
+                a.body.findViewWithTag(option + "plain").performClick();
+                a.body.findViewWithTag("phone.appearance.apply").performClick();
+                String plainSaved = prefs.getString("settings", null);
+                check(a.phoneUi.settings.value(background).equals("plain") && plainSaved != null && !stored.equals(plainSaved),
+                        "An explicit Plain selection must apply independently of the preset");
+                a.body.findViewWithTag("phone.appearance.preset.option.ember").performClick();
+                preview = a.body.findViewWithTag("phone.appearance.preview");
+                View apply = a.body.findViewWithTag("phone.appearance.apply");
+                check(preview != null && Arrays.equals(artworkRaster((View) preview.getParent()), emberArtwork.get())
+                                && a.body.findViewWithTag(option + "theme").isSelected()
+                                && apply != null && apply.isEnabled() && plainSaved.equals(prefs.getString("settings", null)),
+                        "Reselecting Ember must preview Dunes through Theme and wait for Apply");
+                apply.performClick();
+                check(a.body.findViewWithTag("phone.appearance.preset.option.ember").isSelected()
+                                && !a.body.findViewWithTag("phone.appearance.apply").isEnabled(),
+                        "Ember must stay selected after Apply");
+            });
+            PhoneStore saved = PhoneStore.read(a);
+            check(saved.value("appearance.preset").equals("ember") && saved.value("appearance.theme").equals("ember")
+                            && saved.value(background).equals("theme") && saved.background().equals("dunes")
+                            && new JSONObject(prefs.getString("settings", "")).getInt("version") == targetVersion,
+                    "Apply must save the upgraded Ember preset and keep its Dunes artwork through Theme");
+
+            String previousSettings = prefs.getString("settings", null);
+            record RecipeVariant(PhoneData before, PhoneData after, String settings) {}
+            for (RecipeVariant variant : List.of(new RecipeVariant(target, retainedEmber, previousSettings),
+                    new RecipeVariant(legacyEmberPreset, legacyRetainedEmber, previousSettings),
+                    new RecipeVariant(previous, simultaneousEmber, stored))) {
+                synchronized (PhoneStore.LOCK) {
+                    check(prefs.edit().putString("settings", variant.settings()).commit(), "Could not seed the saved Ember theme");
+                    cache.set(null, variant.before());
+                }
+                check(PhoneStore.read(a).background().equals("dunes"), "The original Ember preset must resolve Dunes");
+                AtomicReference<int[]> beforeRetirement = new AtomicReference<>();
+                on(test, () -> {
+                    a.render();
+                    View preview = a.body.findViewWithTag("phone.appearance.preview");
+                    check(preview != null, "The original Ember preset must show its real preview");
+                    beforeRetirement.set(artworkRaster((View) preview.getParent()));
+                    if (variant.before() != legacyEmberPreset)
+                        check(Arrays.equals(beforeRetirement.get(), emberArtwork.get()),
+                                "The packaged Ember recipe must match the original Dunes artwork");
+                });
+                synchronized (PhoneStore.LOCK) {
+                    cache.set(null, variant.after());
+                }
+                check(PhoneStore.read(a).background().equals("dunes"), "The retained Ember theme must resolve Dunes");
+                on(test, () -> {
+                    a.render();
+                    LinearLayout ember = a.body.findViewWithTag("phone.appearance.theme.option.ember");
+                    View preview = a.body.findViewWithTag("phone.appearance.preview");
+                    check(a.body.findViewWithTag("phone.appearance.preset.option.ember") == null
+                                    && ember != null && ember.isSelected() && ember.isEnabled()
+                                    && a.catalog.value("android", "appearance.theme", "ember", a.ar)
+                                            .contentEquals(ember.getContentDescription()),
+                            "Retiring the Ember preset must keep the localized Ember theme selected");
+                    check(preview != null
+                                    && Arrays.equals(artworkRaster((View) preview.getParent()), beforeRetirement.get()),
+                            "Retiring the Ember preset must preserve the same-catalog Dunes raster");
+                    a.body.findViewWithTag("phone.appearance.theme.option.mihrab").performClick();
+                    a.body.findViewWithTag("phone.appearance.theme.option.ember").performClick();
+                    preview = a.body.findViewWithTag("phone.appearance.preview");
+                    View apply = a.body.findViewWithTag("phone.appearance.apply");
+                    check(preview != null && Arrays.equals(artworkRaster((View) preview.getParent()), beforeRetirement.get())
+                                    && a.body.findViewWithTag("phone.appearance.theme.option.ember").isSelected()
+                                    && apply != null && apply.isEnabled() && variant.settings().equals(prefs.getString("settings", null)),
+                            "Reselecting the retained Ember theme must preview Dunes before Apply");
+                    apply.performClick();
+                });
+                PhoneStore retained = PhoneStore.read(a);
+                check(retained.value(preset).equals("mihrab") && retained.value("appearance.theme").equals("ember")
+                                && retained.value(background).equals("theme") && retained.background().equals("dunes")
+                                && new JSONObject(prefs.getString("settings", "")).getInt("version") == variant.after().version,
+                        "Apply must persist only the preset replacement while keeping the Ember theme and Dunes");
+            }
+        } finally {
+            synchronized (PhoneStore.LOCK) {
+                cache.set(null, live);
+                check(prefs.edit().putString("settings", original).commit(), "Could not restore the Appearance test settings");
+            }
+            on(test, () -> {
+                if (!a.phoneUi.back()) a.render();
+            });
+        }
+    }
+
+    static JSONObject emptyMigrationFixture(PhoneData live) throws org.json.JSONException {
+        return new JSONObject(live.source.toString()).put("choiceMigrations", new JSONArray())
+                .put("paletteChoiceMigrations", new JSONArray()).put("presetBackgroundMigrations", new JSONArray())
+                .put("choiceMigrationDefaults", new JSONArray());
+    }
+
+    private static PhoneData presetBackgroundFixture(Catalog catalog, PhoneData live, int version, List<String> choices,
+            JSONArray migrations, JSONArray frames) throws Exception {
+        JSONArray backgrounds = new JSONArray(choices);
+        JSONObject source = emptyMigrationFixture(live).put("backgrounds", backgrounds)
+                .put("choiceMigrations", migrations).put("themeBackgrounds", new JSONArray(List.of("solid", "dunes")))
+                .put("presetBackgroundMigrations", frames);
+        JSONObject contract = source.getJSONObject("contract").put("version", version);
+        for (String group : List.of("controls", "perPrayer")) {
+            JSONArray installed = contract.getJSONArray(group);
+            JSONArray present = new JSONArray();
+            for (int index = 0; index < installed.length(); index++) {
+                JSONObject control = installed.getJSONObject(index);
+                if (control.optInt("since", 1) <= version) present.put(control);
+            }
+            contract.put(group, present);
+        }
+        appearanceFixtureControl(source, "appearance.background").put("choices", backgrounds).put("default", "plain");
+        boolean includeEmber = catalog.data.getJSONObject("themes").has("ember");
+        for (String id : List.of("appearance.preset", "appearance.theme")) {
+            List<String> offered = live.options(live.controls.get(id));
+            if (!offered.contains("mihrab")) offered.add("mihrab");
+            if (!includeEmber) offered.remove("ember");
+            else if (!offered.contains("ember")) offered.add("ember");
+            appearanceFixtureControl(source, id).put("choices", new JSONArray(offered)).put("default", "mihrab");
+        }
+        JSONObject recipes = source.getJSONObject("backgroundArt").getJSONObject("recipes");
+        if (includeEmber) recipes.put("ember", emberDunesRecipe());
+        else recipes.remove("ember");
+        return new PhoneData(catalog, source);
+    }
+
+    static JSONObject emberDunesRecipe() throws org.json.JSONException {
+        return new JSONObject().put("dunes", new JSONArray("""
+                [
+                  {"mask":"base","role":"lapis-900","opacity":1},
+                  {"mask":"glow","role":"gold-400","opacity":0.0756},
+                  {"mask":"dunes","role":"lapis-950","opacity":1}
+                ]
+                """));
+    }
+
+    private static JSONObject appearanceFixtureControl(JSONObject source, String id) throws org.json.JSONException {
+        JSONArray controls = source.getJSONObject("contract").getJSONArray("controls");
+        for (int i = 0; i < controls.length(); i++) {
+            JSONObject control = controls.getJSONObject(i);
+            if (control.getString("id").equals(id)) return control;
+        }
+        throw new AssertionError("Missing Appearance fixture setting: " + id);
+    }
+
     private static int backgroundPixels(LinearLayout tile) {
-        android.graphics.drawable.Drawable swatch = tile.getChildAt(0).getBackground();
+        return Arrays.hashCode(artworkRaster(tile.getChildAt(0)));
+    }
+
+    private static int[] artworkRaster(View frame) {
+        android.graphics.drawable.Drawable swatch = frame.getBackground();
         android.graphics.Rect previous = new android.graphics.Rect(swatch.getBounds());
         Bitmap bitmap = Bitmap.createBitmap(240, 135, Bitmap.Config.ARGB_8888);
         swatch.setBounds(0, 0, 240, 135);
@@ -1311,18 +1597,20 @@ final class PhoneUiCheck {
         int[] pixels = new int[240 * 135];
         bitmap.getPixels(pixels, 0, 240, 0, 0, 240, 135);
         bitmap.recycle();
-        return Arrays.hashCode(pixels);
+        return pixels;
     }
 
-    private static void backgroundChoices(MainActivity a) {
+    private static void backgroundChoices(MainActivity a, List<String> backgrounds) {
         JSONObject art = a.phoneUi.data.source.optJSONObject("backgroundArt");
         JSONObject labels = art.optJSONObject("labels");
         String original = a.phoneUi.settings.value("appearance.background");
+        String prefix = "phone.appearance.background.option.";
         Set<Integer> images = new HashSet<>();
-        for (Iterator<String> ids = labels.keys(); ids.hasNext();) {
-            String id = ids.next();
-            LinearLayout tile = a.body.findViewWithTag("phone.appearance.background.option." + id);
+        String candidate = null;
+        for (String id : backgrounds) {
+            LinearLayout tile = a.body.findViewWithTag(prefix + id);
             check(tile != null, "Missing background tile " + id);
+            if (!id.equals(original) && (candidate == null || id.equals("daylight"))) candidate = id;
             if (!id.equals("plain"))
                 check(tile.getContentDescription().equals(labels.optJSONObject(id).optString(a.ar ? "ar" : "en")),
                         "Missing localized background " + id);
@@ -1330,11 +1618,12 @@ final class PhoneUiCheck {
                 check(images.add(backgroundPixels(tile)), "Duplicate rendered background " + id);
             }
         }
-        a.body.findViewWithTag("phone.appearance.background.option.daylight").performClick();
+        check(candidate != null, "The carousel needs a second background choice");
+        a.body.findViewWithTag(prefix + candidate).performClick();
         check(a.phoneUi.settings.value("appearance.background").equals(original), "Preview saved before Apply");
         a.body.findViewWithTag("phone.appearance.apply").performClick();
-        check(a.phoneUi.settings.value("appearance.background").equals("daylight"), "Daylight did not persist");
-        a.body.findViewWithTag("phone.appearance.background.option." + original).performClick();
+        check(a.phoneUi.settings.value("appearance.background").equals(candidate), "Background did not persist");
+        a.body.findViewWithTag(prefix + original).performClick();
         a.body.findViewWithTag("phone.appearance.apply").performClick();
     }
 
@@ -1357,6 +1646,141 @@ final class PhoneUiCheck {
         a.body.findViewWithTag("phone.day.2").performClick();
         check(a.phoneUi.settings.value("call.fajr.day-2-sound").equals("inherit")
                 && a.body.findViewWithTag("phone.day.2.sound.silent")==null,"Disabling override failed to restore inheritance");
+    }
+
+    private static void migratedDayOverride(Instrumentation test, MainActivity a) throws Exception {
+        String sound = "call.fajr.day-0-sound";
+        JSONObject previous = emptyMigrationFixture(a.phoneUi.data);
+        weekdaySoundChoices(previous, List.of("inherit", "adhan", "notification", "silent"));
+        Catalog catalog = new Catalog(a);
+        PhoneData previousData = new PhoneData(catalog, previous);
+        Map<String, String> values = new LinkedHashMap<>(previousData.defaults);
+        values.keySet().retainAll(previousData.idsAt(18));
+        values.put("call.fajr.enabled", "true");
+        values.put("call.fajr.mode", "adhan");
+        values.put(sound, "notification");
+        String record = new JSONObject().put("version", 18).put("values", new JSONObject(values)).toString();
+        check(PhoneStore.parse(previousData, record).value(sound).equals("notification"),
+                "Schema 18 weekday sound must be accepted by the previous reader");
+
+        JSONObject updated = new JSONObject(previous.toString());
+        updated.getJSONObject("contract").put("version", Math.max(previousData.version, 19));
+        weekdaySoundChoices(updated, List.of("inherit", "adhan", "vibration", "silent"));
+        updated.getJSONArray("choiceMigrations").put(new JSONObject().put("version", 19)
+                .put("id", sound).put("from", "notification").put("to", "vibration"));
+        PhoneData targetData = new PhoneData(catalog, updated);
+        PhoneStore targetSettings = PhoneStore.parse(targetData, record);
+        check(targetSettings.value(sound).equals("vibration"), "Schema 18 weekday sound was not migrated");
+
+        on(test, () -> {
+            a.phoneUi.open("days:fajr");
+            PhoneData liveData = a.phoneUi.data;
+            PhoneStore liveSettings = a.phoneUi.settings;
+            try {
+                a.phoneUi.data = targetData;
+                a.phoneUi.settings = targetSettings;
+                a.body.removeAllViews();
+                a.phoneUi.render();
+                RadioButton vibration = a.body.findViewWithTag("phone.day.0.sound.vibration");
+                check(vibration != null && vibration.isShown() && vibration.isEnabled()
+                                && vibration.isSelected() && vibration.isChecked()
+                                && a.t("phone_vibration").contentEquals(vibration.getText())
+                                && a.t("phone_vibration").contentEquals(vibration.getContentDescription()),
+                        "The migrated weekday sound must show the selected localized vibration option");
+                check(a.body.findViewWithTag("phone.day.0.sound.notification") == null
+                                && a.body.findViewWithTag("phone.day.0.sound.inherit") == null,
+                        "The weekday sound row offered a retired or inherited choice");
+            } finally {
+                a.phoneUi.data = liveData;
+                a.phoneUi.settings = liveSettings;
+                a.phoneUi.back();
+            }
+        });
+    }
+
+    private static void enableMigratedDayOverride(Instrumentation test, MainActivity a, String inheritedMode,
+            List<String> choices, String overrideMode, int effectiveMode) throws Exception {
+        String sound = "call.fajr.day-0-sound";
+        String mode = "call.fajr.mode";
+        PhoneData live = PhoneData.get(a);
+        int version = live.version + 1;
+        JSONObject source = emptyMigrationFixture(live);
+        source.getJSONObject("contract").put("version", version);
+        weekdaySoundChoices(source, choices);
+        source.getJSONArray("choiceMigrations")
+                .put(new JSONObject().put("version", version).put("id", sound).put("from", "silent").put("to", "off"))
+                .put(new JSONObject().put("version", version).put("id", sound).put("from", "notification").put("to", "adhan"));
+        PhoneData target = new PhoneData(a.catalog, source);
+        Map<String, String> values = new LinkedHashMap<>(target.defaults);
+        values.putAll(Map.of("call.fajr.enabled", "true", mode, inheritedMode,
+                "reminders.enabled", "false", "prayer.location-ready", "false"));
+        for (int day = 0; day < 7; day++) values.put("call.fajr.day-" + day + "-sound", "inherit");
+        String fixture = new JSONObject().put("version", live.version).put("values", new JSONObject(values)).toString();
+        SharedPreferences prefs = PhoneStore.preferences(a);
+        String original = prefs.getString("settings", null);
+        Field cache = cachedPhoneDataField();
+        try {
+            synchronized (PhoneStore.LOCK) {
+                check(prefs.edit().putString("settings", fixture).commit(), "Could not seed inherited Fajr mode " + inheritedMode);
+                cache.set(null, target);
+            }
+            PhoneStore before = PhoneStore.read(a);
+            check(before.prayerEnabled(0) && before.value(mode).equals(inheritedMode) && before.value(sound).equals("inherit")
+                            && before.effectiveMode(0, 0) == before.modes[0],
+                    "Sunday must initially inherit the enabled Fajr mode " + inheritedMode);
+            on(test, () -> {
+                a.phoneUi.open("days:fajr");
+                Switch sunday = a.body.findViewWithTag("phone.day.0");
+                check(sunday != null && sunday.isShown() && sunday.isEnabled() && !sunday.isChecked(),
+                        "The migrated weekday editor must initially inherit " + inheritedMode);
+                sunday.performClick();
+                RadioButton selected = a.body.findViewWithTag("phone.day.0.sound." + overrideMode);
+                RadioButton adhan = a.body.findViewWithTag("phone.day.0.sound.adhan");
+                check(selected != null && selected.isChecked()
+                                && a.t("phone_" + overrideMode).contentEquals(selected.getContentDescription())
+                                && adhan != null && adhan.isEnabled() && !adhan.isChecked(),
+                        "Enabling the Sunday override from " + inheritedMode + " must select localized " + overrideMode
+                                + " and leave Adhan for explicit selection");
+            });
+            PhoneStore saved = PhoneStore.read(a);
+            check(saved.value(sound).equals(overrideMode) && saved.value(mode).equals(inheritedMode)
+                            && saved.effectiveMode(0, 0) == effectiveMode,
+                    "The Sunday override must persist " + overrideMode + " without changing Fajr's " + inheritedMode + " mode");
+            for (int day = 1; day < 7; day++) {
+                String daySetting = "call.fajr.day-" + day;
+                check(saved.value(daySetting + "-sound").equals(before.value(daySetting + "-sound"))
+                                && saved.value(daySetting + "-vibrate").equals(before.value(daySetting + "-vibrate"))
+                                && saved.effectiveMode(0, day) == before.effectiveMode(0, day),
+                        "The Sunday override changed another weekday");
+            }
+        } finally {
+            synchronized (PhoneStore.LOCK) {
+                cache.set(null, live);
+                check(prefs.edit().putString("settings", original).commit(), "Could not restore the weekday test settings");
+            }
+            PhoneAlarms.rebuild(a);
+            on(test, () -> {
+                if (!a.phoneUi.back()) a.render();
+            });
+        }
+    }
+
+    static Field cachedPhoneDataField() throws NoSuchFieldException {
+        Field cache = PhoneData.class.getDeclaredField("cached");
+        cache.setAccessible(true);
+        return cache;
+    }
+
+    private static void weekdaySoundChoices(JSONObject source, List<String> choices) throws Exception {
+        JSONArray settings = source.getJSONObject("contract").getJSONArray("perPrayer");
+        for (int index = 0; index < settings.length(); index++) {
+            JSONObject setting = settings.getJSONObject(index);
+            if (setting.getString("suffix").equals("day-0-sound")) {
+                setting.put("choices", new JSONArray(choices)).put("default", "inherit");
+                return;
+            }
+        }
+        throw new AssertionError("The weekday sound setting is missing from the fixture");
     }
 
     private static void clockFormat(Instrumentation test, MainActivity a) throws Exception {

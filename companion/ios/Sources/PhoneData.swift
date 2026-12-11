@@ -94,13 +94,6 @@ enum PhoneData {
         (sharedStrings[key] as? [String: [String]])?[arabic ? "ar" : "en"] ?? []
     }
 
-    static func choiceLabel(_ key: String, value: String, arabic: Bool) -> String {
-        guard let choices = sharedStrings[key] as? [String: [String]],
-              let index = choices["values"]?.firstIndex(of: value),
-              let labels = choices[arabic ? "ar" : "en"], labels.indices.contains(index) else { return value }
-        return labels[index]
-    }
-
     static func closestCity(latitude: Double, longitude: Double) -> City {
         func distance(to city: City) -> Double {
             LocationRules.shared.distanceKm(latitude: latitude, longitude: longitude,

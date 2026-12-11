@@ -25,11 +25,11 @@ struct AlertSettings: View {
             }
             Section {
                 let before = PhoneUi.bindRemindersBefore()
+                let labels = PhoneData.list("remindChoices", arabic: preferences.arabic)
                 before.picker(preferences, selection: $preferences.beforeReminder) {
-                    ForEach(before.choices, id: \.self) { value in
-                        if let minutes = Int(value) {
-                            let label = PhoneData.choiceLabel("remindChoices", value: value, arabic: preferences.arabic)
-                            Text(preferences.displayDigits(label)).tag(minutes)
+                    ForEach(before.choices.indices, id: \.self) { index in
+                        if let minutes = Int(before.choices[index]) {
+                            Text(preferences.displayDigits(labels[index])).tag(minutes)
                         }
                     }
                 }
@@ -42,11 +42,11 @@ struct AlertSettings: View {
                 PhoneUi.bindRemindersAnnounce().toggle($preferences)
                 Text(preferences.text("phone_announce_help")).foregroundStyle(.secondary)
                 let close = PhoneUi.bindRemindersClose()
+                let closeLabels = PhoneData.list("callCloseChoices", arabic: preferences.arabic)
                 close.picker(preferences, selection: $preferences.callClose) {
-                    ForEach(close.choices, id: \.self) { value in
-                        if let minutes = Int(value) {
-                            let label = PhoneData.choiceLabel("callCloseChoices", value: value, arabic: preferences.arabic)
-                            Text(preferences.displayDigits(label)).tag(minutes)
+                    ForEach(close.choices.indices, id: \.self) { index in
+                        if let minutes = Int(close.choices[index]) {
+                            Text(preferences.displayDigits(closeLabels[index])).tag(minutes)
                         }
                     }
                 }

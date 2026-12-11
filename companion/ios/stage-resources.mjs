@@ -5,17 +5,14 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { generate, generatePhone, shortTone } from '../generate.mjs';
 import { validateCredits } from '../../tools/catalogs.mjs';
-import { uiChoices } from '../../tools/ui-contract.mjs';
-import { indexedStrings } from '../../tools/strings.mjs';
-import { renderIOSSharedUi } from '../../tools/ui-enforcement-ios.mjs';
-import { readIOSSwiftSources, validateIOSRenderedUi } from '../../tools/validate-ios-rendered-ui.mjs';
+import { indexedPhoneStrings, uiChoices } from '../../tools/ui-contract.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(here, '../..');
 const destination = process.argv[2];
 if (!destination) throw new Error('Missing iOS resource destination');
 
-const { backgroundArt, voices, contract, themeGlassOpacity } = generatePhone('ios');
+const { backgroundArt, voices, contract, themeOrder, themeGlassOpacity } = generatePhone('ios');
 const { daylight, recipes, recipeAliases, groundRoles, ...art } = backgroundArt;
 const widgetOnly = process.argv[3] === '--widget';
 const stagedRecipes = widgetOnly ? Object.fromEntries(Object.entries(recipes)
@@ -31,13 +28,7 @@ if (widgetOnly) {
   process.exit(0);
 }
 
-const generatedContract = readFileSync(join(here, 'Sources/SharedPhoneUiContract.swift'), 'utf8').replaceAll('\r\n', '\n');
 const definitions = JSON.parse(readFileSync(join(root, 'shared/data/ui-contract.json'), 'utf8'));
-const phoneProfile = JSON.parse(readFileSync(join(root, 'shared/data/phone-ui-contract.json'), 'utf8'));
-if (generatedContract !== renderIOSSharedUi(definitions, phoneProfile)) {
-  throw new Error('iPhone shared UI bindings are stale. Run node tools/catalogs.mjs.');
-}
-validateIOSRenderedUi(definitions, phoneProfile, readIOSSwiftSources(join(here, 'Sources')));
 
 mkdirSync(join(destination, 'Notices'), { recursive: true });
 for (const name of [
@@ -47,7 +38,7 @@ for (const name of [
   copyFileSync(join(root, 'shared/data', name + '.json'), join(destination, name + '.json'));
 }
 const strings = JSON.parse(readFileSync(join(root, 'shared/data/strings.json'), 'utf8'));
-writeFileSync(join(destination, 'strings.json'), JSON.stringify(indexedStrings(strings)));
+writeFileSync(join(destination, 'strings.json'), JSON.stringify(indexedPhoneStrings(strings, contract.controls), null, 2) + '\n');
 copyFileSync(join(root, 'companion/strings.json'), join(destination, 'phone-strings.json'));
 copyFileSync(join(root, 'companion/android-shared/src/main/assets/changelog.json'), join(destination, 'changelog.json'));
 const credits = JSON.parse(readFileSync(join(root, 'shared/data/credits.json'), 'utf8'));
@@ -56,9 +47,8 @@ copyFileSync(join(root, 'tools/setup-steps.txt'), join(destination, 'android-set
 copyFileSync(join(root, 'tools/clean-catalog.tsv'), join(destination, 'android-clean-catalog.tsv'));
 const { themes, profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage } = generate();
 writeFileSync(join(destination, 'phone-ui-contract.json'), JSON.stringify(contract));
-const options = id => contract.controls.find(control => control.id === id).choices;
 writeFileSync(join(destination, 'phone-appearance.json'), JSON.stringify({
-  themes, backgroundArt: art, themeOrder: options('appearance.preset'), themeKeys, themeSurfaces, themeGlassOpacity,
+  themes, backgroundArt: art, themeOrder, themeKeys, themeSurfaces, themeGlassOpacity,
   themeBackgrounds: uiChoices(definitions.find(control => control.id === 'appearance.background')),
 }));
 writeFileSync(join(destination, 'tv-profiles.json'), JSON.stringify({ profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage }));
