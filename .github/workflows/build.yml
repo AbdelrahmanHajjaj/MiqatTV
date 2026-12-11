@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: Build channel
+        description: Build channel (staging publishes a signed preview on main)
         required: true
         type: choice
         options: [development, staging]
@@ -67,11 +67,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -S -B -m tools.release_source next
-      - name: Require this version in the changelog
-        if: inputs.channel == 'staging'
-        env:
-          VERSION: ${{ steps.release.outputs.version_name }}
-        run: node tools/changelog.mjs "$VERSION"
 
   build:
     needs: source
@@ -210,12 +205,15 @@ jobs:
         working-directory: state/release
         env:
           RELEASE_TAG: ${{ needs.source.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.source.outputs.version_name }}
         run: |
           packages=(miqat.apk miqat-phone.apk tv.miqat.webos_*_all.ipk screenshots.zip)
           test "${#packages[@]}" -eq 4
+          python3 ../../tools/check_staging_changelog.py "$RELEASE_VERSION" miqat-phone.apk miqat.apk tv.miqat.webos_*_all.ipk
           sha256sum -- "${packages[@]}" > SHA256SUMS
-          printf 'Miqat Phone, Android TV and LG webOS.\n\nBuild: https://github.com/%s/actions/runs/%s\n\nSource: %s\n' \
+          printf 'Miqat Phone, Android TV and LG webOS.\n\nBuild: https://github.com/%s/actions/runs/%s\n\nSource: %s\n\n' \
             "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_SHA" > ../release-notes.md
+          node ../../tools/changelog.mjs --notes "$RELEASE_VERSION" >> ../release-notes.md
           gh release create "$RELEASE_TAG" "${packages[@]}" SHA256SUMS --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --prerelease --latest=false --title "Miqat $RELEASE_TAG" \
             --notes-file ../release-notes.md

@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- GitHub preview builds now include pending changes in the in-app changelog.
 - Android TV rejects theme files with repeated fields.
 - Phones confirm a saved Custom TV theme after reconnecting when the save reply is lost.
 - On Android 12 and later, updates from About on Miqat Phone and Android TV install without Android’s confirmation screen.
