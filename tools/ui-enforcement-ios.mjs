@@ -1,4 +1,4 @@
-import { resolvePhoneUi, sharedUiMethodName } from './ui-contract.mjs';
+import { effectivePhoneGaps, resolvePhoneUi, sharedUiMethodName } from './ui-contract.mjs';
 
 const bindingTypes = {
   action: 'PhoneActionBinding',
@@ -12,8 +12,7 @@ const swiftString = value => '"' + value.replaceAll('\\', '\\\\').replaceAll('"'
 
 export function describeIOSSharedUi(controls, phone) {
   const profile = resolvePhoneUi(controls, phone, 'ios');
-  const gaps = new Map([...phone.shared.filter(binding => binding.state), ...(phone.iosGaps ?? [])]
-    .map(gap => [gap.id, gap]));
+  const gaps = new Map(effectivePhoneGaps(phone, 'ios').map(gap => [gap.id, gap]));
   const storage = new Map(phone.shared.map(binding => [binding.id, binding.storageId]));
   const options = new Map([...profile.controls, ...profile.actions].filter(control => Array.isArray(control.choices))
     .map(control => [control.id, control.choices]));
