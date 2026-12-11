@@ -33,7 +33,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-development-${{ github.ref }}
+  group: ${{ github.workflow_ref }}
   cancel-in-progress: true
 
 jobs:
