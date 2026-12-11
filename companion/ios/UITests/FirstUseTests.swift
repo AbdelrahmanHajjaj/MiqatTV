@@ -4,7 +4,7 @@ import XCTest
 final class FirstUseTests: XCTestCase {
     @MainActor
     func testManualCityWithLocationDenied() {
-        let app = launch(comparisonFixture: "london")
+        let app = launch(fixture: true, comparisonCity: "london")
         tap(app.buttons["Get started"])
         XCTAssertTrue(app.staticTexts["Location access is off. Allow it in app settings or choose your city."]
             .waitForExistence(timeout: 10))
@@ -83,8 +83,7 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     func testDeferLocationInArabic() {
-        let app = launch(language: "ar", region: "EG", radioFixture: true, testAudioFixture: true,
-                         comparisonFixture: "cairo")
+        let app = launch(language: "ar", region: "EG", fixture: true, comparisonCity: "cairo")
         XCTAssertTrue(app.staticTexts["مرحبًا بك في ميقات"].waitForExistence(timeout: 10))
         tap(app.buttons["ابدأ الآن"])
         let deferLocation = app.buttons["الإعداد لاحقاً"]
@@ -610,7 +609,7 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     private func checkNotificationChoice(allow: Bool) {
-        let app = launch(radioFixture: allow, testAudioFixture: true)
+        let app = launch(fixture: true, scheduledVoice: allow ? "alqatami" : nil)
         tap(app.buttons["Get started"])
         tap(app.buttons["miqat.location.confirm"])
         tap(app.buttons["Continue"])
@@ -670,18 +669,18 @@ final class FirstUseTests: XCTestCase {
         XCTAssertEqual(resume.label, arabic ? "الاستئناف بعد الأذان" : "Resume after Adhan")
         XCTAssertFalse(status.exists)
         setSwitch(playback, enabled: true, arabic: arabic)
-        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: "radio")
+        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: .radio)
         tap(app.buttons["radio.pause"])
         XCTAssertEqual(playback.value as? String, "0")
         XCTAssertTrue(stop.exists)
         tap(app.buttons["radio.play"])
-        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: "radio")
+        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: .radio)
         setSwitch(playback, enabled: false, arabic: arabic)
         XCTAssertFalse(status.exists)
         XCTAssertFalse(stop.exists)
         setSwitch(resume, enabled: true, arabic: arabic)
         tap(app.buttons["radio.play"])
-        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: "radio")
+        waitForRadioStatus(status, arabic ? "على الهواء" : "On air", owner: .radio)
         app.terminate()
         app.launch()
         tap(open)
@@ -700,9 +699,9 @@ final class FirstUseTests: XCTestCase {
         let status = app.staticTexts["radio.status"]
 
         tap(play)
-        waitForRadioStatus(status, "On air", owner: "radio")
+        waitForRadioStatus(status, "On air", owner: .radio)
         tap(app.buttons["radio.pause"])
-        waitForRadioStatus(status, "Paused", owner: "radio")
+        waitForRadioStatus(status, "Paused", owner: .radio)
         openPhoneTestsFromRadio(app)
         let localPreview = app.buttons["tests.adhan-full"]
         reveal(localPreview, in: app)
@@ -710,24 +709,24 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["phone.test.playing"].waitForExistence(timeout: 8))
         tap(app.tabBars.buttons["Prayer"])
         tap(app.buttons["phone.radio.open"])
-        waitForRadioStatus(status, "Paused", owner: "none")
+        waitForRadioStatus(status, "Paused", owner: .none)
 
         for enabled in [false, true] {
             if enabled { setSwitch(resume, enabled: true) }
             tap(play)
-            waitForRadioStatus(status, "On air", owner: "radio")
+            waitForRadioStatus(status, "On air", owner: .radio)
             startTestAdhanWithRadioOpen(app)
-            waitForRadioStatus(status, "Paused for Adhan", owner: "adhan", timeout: 45)
-            waitForRadioStatus(status, enabled ? "On air" : "Paused", owner: enabled ? "radio" : "none")
+            waitForRadioStatus(status, "Paused for Adhan", owner: .adhan, timeout: 45)
+            waitForRadioStatus(status, enabled ? "On air" : "Paused", owner: enabled ? .radio : .none)
             XCTAssertEqual(playback.value as? String, enabled ? "1" : "0")
         }
         tap(app.buttons["radio.stop"])
         XCTAssertFalse(status.exists)
 
         tap(play)
-        waitForRadioStatus(status, "On air", owner: "radio")
+        waitForRadioStatus(status, "On air", owner: .radio)
         startTestAdhanWithRadioOpen(app)
-        waitForRadioStatus(status, "Paused for Adhan", owner: "adhan", timeout: 45)
+        waitForRadioStatus(status, "Paused for Adhan", owner: .adhan, timeout: 45)
         setSwitch(playback, enabled: false)
         let adhanFinished = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: play)
         XCTAssertEqual(XCTWaiter.wait(for: [adhanFinished], timeout: 15), .completed)
@@ -760,11 +759,15 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func waitForRadioStatus(_ status: XCUIElement, _ label: String, owner: String, timeout: TimeInterval = 15) {
-        let matching = NSPredicate(format: "label == %@ AND value == %@", label, owner)
+    private func waitForRadioStatus(_ status: XCUIElement, _ label: String, owner: PlaybackOwner, timeout: TimeInterval = 15) {
+        let observation = PlaybackObservation()
+        let labelMatches = NSPredicate(format: "exists == true AND label == %@", label)
+        let matching = NSPredicate { element, _ in
+            labelMatches.evaluate(with: element) && observation.owner == owner
+        }
         let expected = XCTNSPredicateExpectation(predicate: matching, object: status)
         let result = XCTWaiter.wait(for: [expected], timeout: timeout)
-        XCTAssertEqual(result, .completed, "Expected '\(label)' and Now Playing owner '\(owner)', found '\(status.debugDescription)'")
+        XCTAssertEqual(result, .completed, "Expected '\(label)' and Now Playing owner '\(owner)', found '\(status.debugDescription)' with owner '\(observation.owner)'")
     }
 
     @MainActor
@@ -1051,14 +1054,13 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(language: String = "en", region: String = "US", radioFixture: Bool = false,
-                        testAudioFixture: Bool = false, comparisonFixture: String? = nil) -> XCUIApplication {
+    private func launch(language: String = "en", region: String = "US", fixture: Bool = false,
+                        comparisonCity: String? = nil, scheduledVoice: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = fixture ? XCUIApplication(bundleIdentifier: "tv.miqat.ios.fixture") : XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "\(language)_\(region)"]
-        if radioFixture { app.launchArguments.append("--miqat-radio-fixture") }
-        if testAudioFixture { app.launchArguments.append("--miqat-local-test-fixture") }
-        if let comparisonFixture { app.launchArguments.append("--miqat-comparison-\(comparisonFixture)") }
+        if let scheduledVoice { app.launchEnvironment["MIQAT_SCHEDULED_VOICE"] = scheduledVoice }
+        if let comparisonCity { app.launchEnvironment["MIQAT_REFERENCE_CITY"] = comparisonCity }
         app.launch()
         return app
     }
