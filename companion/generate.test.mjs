@@ -7,7 +7,7 @@ import {captureAndroidPhoneSavedChoices,generate,generatePhone,recordAndroidPhon
 import {vectorIcon} from './icons.mjs';
 import {firstAndroidPhoneSavedChoiceVersion} from '../tools/android-phone-saved-choice-history.mjs';
 import {androidPhoneBackgroundChoice,migrateAndroidPhoneChoice,recordAndroidPhoneChoiceHistory} from '../tools/android-phone-choice-migrations.mjs';
-import {renderUiCatalog,uiChoices} from '../tools/ui-contract.mjs';
+import {phoneGapStates,renderUiCatalog,uiChoices} from '../tools/ui-contract.mjs';
 import {renderAndroidBindings} from '../tools/ui-enforcement-android.mjs';
 import {renderIOSSharedUi} from '../tools/ui-enforcement-ios.mjs';
 import {readIOSSwiftSources, validateIOSRenderedUi} from '../tools/validate-ios-rendered-ui.mjs';
@@ -1213,6 +1213,10 @@ test('Android adapters must implement new visible controls and inherit only decl
   ];
   const gap = {id: 'display.margin', state: 'os-unsupported', reason: 'The system owns the margin.'};
   assert.throws(() => renderAndroidBindings(controls, [{...gap, reason: ''}]), /Invalid UI gap/);
+  const hidden = {...gap, state: 'product-hidden', reason: 'The Android phone omits the TV margin.'};
+  assert.throws(() => renderAndroidBindings(controls, [hidden]), /Invalid UI gap/);
+  const phone = Object.fromEntries(renderAndroidBindings(controls, [hidden], phoneGapStates));
+  assert.ok(phone['DeclaredUiGaps.java'].includes('control.hidden("product-hidden", "The Android phone omits the TV margin.")'));
   const files = Object.fromEntries(renderAndroidBindings(controls, [gap]));
   assert.match(files['SharedUiBindings.java'], /AndroidUiBinding bindAboutTools\(Action control\);/);
   assert.match(files['SharedUiBindings.java'], /AndroidUiBinding bindDisplayMargin\(NumberControl control\);/);

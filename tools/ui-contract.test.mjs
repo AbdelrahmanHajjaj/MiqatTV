@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { indexedPhoneStrings, resolvePhoneUi, validateUiContract, validateUiGaps, validateUiChoiceGaps, uiChoices, renderUiCatalog, renderUiGaps, sharedUiMethodName } from './ui-contract.mjs';
+import { effectivePhoneGaps, indexedPhoneStrings, resolvePhoneUi, validateUiContract, validateUiGaps, validateUiChoiceGaps, uiChoices, renderUiCatalog, renderUiGaps, sharedUiMethodName } from './ui-contract.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const json = path => JSON.parse(read(path));
@@ -31,6 +31,33 @@ for (const [id, key] of [['reminders.before', 'remindChoices'], ['reminders.clos
 }
 
 const phone = json('shared/data/phone-ui-contract.json');
+const bars = ['display.bar-mode', 'display.bar-position'];
+const digits = {id: 'display.digits', section: 'appearance', default: 'auto'};
+const fixtureControls = controls.filter(control => bars.includes(control.id) || control.id === digits.id);
+const common = {controls: [], actions: [], shared: [
+  ...bars.map(id => ({id, state: 'unimplemented', reason: 'The TV bar is hidden.'})), digits,
+]};
+const platformBars = reason => [...bars].reverse().map(id => ({id, state: 'product-hidden', reason}));
+const split = {...common, shared: [...bars.map(id => ({id})), digits],
+  androidGaps: platformBars('The Android phone omits the TV bar.'), iosGaps: platformBars('The iPhone omits the TV bar.')};
+for (const platform of ['android', 'ios']) {
+  assert.deepEqual(resolvePhoneUi(fixtureControls, split, platform), resolvePhoneUi(fixtureControls, common, platform));
+  const hidden = effectivePhoneGaps(split, platform);
+  assert.deepEqual(hidden.map(gap => gap.id), bars);
+  assert.ok(hidden.every(gap => gap.state === 'product-hidden'));
+}
+const hiddenChoice = {id: bars[0], values: ['tab'], state: 'unimplemented', reason: 'TV bar only.'};
+assert.throws(() => resolvePhoneUi(fixtureControls, {...split, choiceGaps: [hiddenChoice]}), /Invalid UI choice gap/);
+const missingIosBar = {...split, iosGaps: split.iosGaps.filter(gap => gap.id !== bars[0])};
+assert.throws(() => resolvePhoneUi(fixtureControls, missingIosBar), /ID-only phone binding needs a gap on both platforms: display\.bar-mode/);
+assert.throws(() => validateUiGaps(split.androidGaps, fixtureControls), /Invalid UI gap/);
+assert.throws(() => validateUiChoiceGaps([{...hiddenChoice, state: 'product-hidden'}], fixtureControls, []), /Invalid UI gap/);
+const digitGap = {id: digits.id, state: 'product-hidden', reason: 'The Android phone hides its digit picker.'};
+const singlePhone = {...common, androidGaps: [digitGap],
+  choiceGaps: [{id: digits.id, values: ['eastern'], state: 'unimplemented', reason: 'One digit option is missing.'}]};
+assert.ok(!resolvePhoneUi(fixtureControls, singlePhone).controls.some(control => control.id === digits.id));
+assert.deepEqual(resolvePhoneUi(fixtureControls, singlePhone, 'ios').controls.find(control => control.id === digits.id).choices,
+  ['auto', 'western']);
 const sharedVolume = controls.find(c => c.id === 'reminders.volume');
 const phoneVolume = resolvePhoneUi(controls, phone).controls.find(c => c.id === sharedVolume.id);
 assert.deepEqual([phoneVolume.minimum, phoneVolume.maximum, phoneVolume.step], sharedVolume.bounds);

@@ -4,7 +4,7 @@ import {resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {indexedStrings} from '../tools/strings.mjs';
-import {minutePickerLabels, resolvePhoneUi, uiChoices, validateUiContract} from '../tools/ui-contract.mjs';
+import {effectivePhoneGaps, minutePickerLabels, phoneGapStates, resolvePhoneUi, uiChoices, validateUiContract} from '../tools/ui-contract.mjs';
 import {androidPhoneChoiceMigrationsPath, androidPhoneSavedChoiceHistoryPath,
   validateIphoneChoiceHistory, validateAndroidNativeFieldIntroductions} from '../tools/android-phone-saved-choice-history.mjs';
 import {androidPhoneBackgroundChoice, androidPhonePrayerSlots, isPhoneSettingsVersion,
@@ -503,10 +503,10 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
   return {version:1,setupPlatforms:read('shared/data/tv-platforms.json'),commands,profiles,demoSystemLanguage:'ar',sections,colors,themeKeys:read('shared/design/appearance.json').colors,themeSurfaces:read('shared/design/appearance.json').surfaces,themes:themeData,appOptions,prayerNames:strings.prayerNames,text:phoneText(strings,controls), cities:cities.map(c=>({id:c.id,method:c.method,asr:cityAsr(c)}))};
 }
 
-function writeAndroidBindings(project, gaps) {
+function writeAndroidBindings(project, gaps, states) {
   const directory = new URL(project + '/build/generated/shared-ui/tv/miqat/ui/', root);
   mkdirSync(directory, {recursive: true});
-  for (const [name, source] of renderAndroidBindings(read('shared/data/ui-contract.json'), gaps))
+  for (const [name, source] of renderAndroidBindings(read('shared/data/ui-contract.json'), gaps, states))
     writeFileSync(new URL(name, directory), source);
 }
 
@@ -523,7 +523,7 @@ if (invoked && process.argv[2] === '--record-android-saved-choices') {
     if (!tv && process.argv[3] !== 'phone') throw new Error('Expected tv or phone');
     const profile = read('shared/data/phone-ui-contract.json');
     const gaps = tv ? read('platforms/android-tv/src/androidTest/assets/ui-gaps.json') :
-      [...profile.shared.filter(binding => binding.state), ...profile.androidGaps];
+      effectivePhoneGaps(profile, 'android');
     const visible = read('shared/data/ui-contract.json').filter(c => c.shared && !gaps.some(g => g.id === c.id));
     const config = tv ? null : generatePhone().contract;
     const rows = visible.map(({id}) => {
@@ -551,7 +551,7 @@ if (invoked && process.argv[2] === '--record-android-saved-choices') {
   writeFileSync(new URL('catalog.json',output),JSON.stringify(generate()));
   const phone=generatePhone();
   const profile=read('shared/data/phone-ui-contract.json');
-  writeAndroidBindings('companion/android', [...profile.shared.filter(binding => binding.state), ...profile.androidGaps]);
+  writeAndroidBindings('companion/android', effectivePhoneGaps(profile, 'android'), phoneGapStates);
   writeFileSync(new URL('phone.json',output),JSON.stringify(phone));
   const masks = new URL('masks/', output);
   mkdirSync(masks, {recursive: true});
