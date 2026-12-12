@@ -25,16 +25,20 @@ class InstallerAdbTest {
         data class Case(val records: AndroidPackageUpdate.Records, val pin: String, val host: String,
             val expected: AndroidPackageUpdate.Source)
         val cases = listOf(
-            Case(legacy, first, firstHost, AndroidPackageUpdate.Source.Current),
+            Case(legacy, first, firstHost, AndroidPackageUpdate.Source.Legacy(firstHost)),
+            Case(legacy.copy(serialsByHost = mapOf(firstHost to serial)), "other", firstHost, AndroidPackageUpdate.Source.Legacy(firstHost)),
             Case(one, second, secondHost, AndroidPackageUpdate.Source.Legacy(secondHost)),
             Case(one, first, secondHost, AndroidPackageUpdate.Source.Pairing(first)),
             Case(one.copy(hostsByPin = mapOf(first to secondHost)), second, secondHost, AndroidPackageUpdate.Source.Legacy(secondHost)),
             Case(both, first, firstHost, AndroidPackageUpdate.Source.Pairing(first)),
             Case(both, second, secondHost, AndroidPackageUpdate.Source.Pairing(second)),
-            Case(both, "new", moved, AndroidPackageUpdate.Source.Conflict),
+            Case(one.copy(serialsByHost = emptyMap(), hasCurrentPort = false), second, moved, AndroidPackageUpdate.Source.NewBinding),
+            Case(both, "new", moved, AndroidPackageUpdate.Source.NewBinding),
+            Case(legacy.copy(hasCurrentPort = false), "new", moved, AndroidPackageUpdate.Source.NewBinding),
+            Case(one.copy(selectedPredecessor = first, hasCurrentPort = false), second, moved, AndroidPackageUpdate.Source.Pairing(first)),
             Case(both.copy(selectedPredecessor = second), "new", moved, AndroidPackageUpdate.Source.Pairing(second)),
             Case(both.copy(selectedPredecessor = "unknown"), "new", moved, AndroidPackageUpdate.Source.Conflict),
-            Case(one.copy(serialsByHost = mapOf(secondHost to "different")), second, secondHost, AndroidPackageUpdate.Source.Conflict),
+            Case(one.copy(serialsByHost = mapOf(secondHost to "different")), second, secondHost, AndroidPackageUpdate.Source.NewBinding),
         )
         for ((records, pin, host, expected) in cases) {
             assertEquals(expected, AndroidPackageUpdate.installationSource(records, pin, host, serial))
@@ -52,17 +56,6 @@ class InstallerAdbTest {
         assertNull(AndroidPackageUpdate.movedLegacyInstallation(listOf(current), emptySet(), current))
         assertNull(AndroidPackageUpdate.movedLegacyInstallation(listOf(previous), setOf(previous), current))
         assertNull(AndroidPackageUpdate.movedLegacyInstallation(listOf(previous), setOf(current), current))
-    }
-
-    @Test
-    fun aVerifiedReinstallCanReplaceOnlyOneForgottenOrExplicitlySelectedBinding() {
-        val saved = setOf("old", "other", "new")
-        assertEquals("old", AndroidPackageUpdate.obsoleteInstallation(listOf("old"), saved, "old"))
-        assertEquals("old", AndroidPackageUpdate.obsoleteInstallation(listOf("old"), saved - "old", null))
-        assertNull(AndroidPackageUpdate.obsoleteInstallation(listOf("other"), saved, "old"))
-        assertNull(AndroidPackageUpdate.obsoleteInstallation(listOf("old"), saved, null))
-        assertNull(AndroidPackageUpdate.obsoleteInstallation(listOf("old", "other"), saved, "old"))
-        assertNull(AndroidPackageUpdate.obsoleteInstallation(emptyList(), saved, "old"))
     }
 
     @Test

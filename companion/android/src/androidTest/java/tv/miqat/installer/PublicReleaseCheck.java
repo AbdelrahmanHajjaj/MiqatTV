@@ -65,14 +65,15 @@ public final class PublicReleaseCheck {
         try {
             records.edit().putInt("port-" + oldHost, 5000).putString("serial-" + oldHost, "FIRST_TV").apply();
             rejects(() -> PairedDebuggingRecords.confirm(records, first, oldHost, 5000, "DIFFERENT_TV"));
-            PairedDebuggingRecords.confirm(records, first, oldHost, 5000, "FIRST_TV");
+            PairedAndroidUpdate.confirmConnection(records, oldHost, 5000, first, "FIRST_TV", comparison(first, "true"));
             PairedDebuggingRecords.confirm(records, second, newHost, 6000, "SECOND_TV");
             PairedDebuggingRecords.confirm(records, first, newHost, 7000, "FIRST_TV");
             check(PairedDebuggingRecords.port(records, first, oldHost) == 0
                             && PairedDebuggingRecords.port(records, first, newHost) == 7000
                             && PairedDebuggingRecords.port(records, second, newHost) == 6000
-                            && !records.contains("serial-" + oldHost) && !records.contains("port-" + oldHost),
-                    "Moving a verified TV preserves the other TV and retires its converted address");
+                            && "FIRST_TV".equals(records.getString("serial-" + oldHost, null))
+                            && records.getInt("port-" + oldHost, 0) == 5000,
+                    "Moving a verified TV must preserve the other TV and the unbound legacy address");
             String incompleteHost = "192.0.2.15", oldOnlyHost = "192.0.2.16";
             records.edit().putString("serial-" + oldHost, "FIRST_TV").putInt("port-" + oldHost, 5000)
                     .putInt("port-" + incompleteHost, 5050)
@@ -89,7 +90,7 @@ public final class PublicReleaseCheck {
             PairedAndroidUpdate.SetupQuery unexpected = path -> { throw new AssertionError("Unexpected setup query"); };
             check(PairedAndroidUpdate.checkRepair(records, newHost, 7000, first, "FIRST_TV", unexpected) == null,
                     "An ordinary upgrade of the same pairing works without a provider comparison");
-            rejects(() -> PairedAndroidUpdate.checkRepair(records, oldHost, 7000, third, "UNRELATED_TV", unexpected));
+            rejects(() -> PairedAndroidUpdate.checkRepair(records, oldHost, 7000, third, "UNRELATED_TV", comparison(third, "false")));
             rejects(() -> PairedAndroidUpdate.checkRepair(records, oldHost, 7000, "invalid/path", "FIRST_TV", unexpected));
             for (String answer : new String[]{null, "false", "1", "true extra"}) {
                 rejects(() -> PairedAndroidUpdate.checkRepair(records, oldHost, 7000, third, "FIRST_TV", path -> {
@@ -100,7 +101,6 @@ public final class PublicReleaseCheck {
             PairedAndroidUpdate.MatchedInstallation match = PairedAndroidUpdate.checkRepair(
                     records, "192.0.2.24", 7000, third, "FIRST_TV", path -> "true");
             Set<String> allSaved = Set.of(first, second, third);
-            rejects(() -> match.save(third, allSaved));
             rejects(() -> match.save(second, allSaved));
             rejects(() -> match.save(third, Set.of(second)));
             check(records.getAll().equals(before), "A refused repair must preserve every recorded installation");
@@ -116,31 +116,132 @@ public final class PublicReleaseCheck {
                     "Repair must replace only the selected pinned installation");
             String fourth = "d".repeat(64);
             PairedDebuggingRecords.remember(records, oldHost, 7000, "FIRST_TV");
+            Map<String, Object> independent = new HashMap<>(records.getAll());
             PairedAndroidUpdate.MatchedInstallation forgotten = PairedAndroidUpdate.checkRepair(
                     records, "192.0.2.18", 8000, fourth, "FIRST_TV", path -> "true");
             forgotten.save(fourth, Set.of(second, fourth));
-            check(!PairedDebuggingRecords.has(records, third) && PairedDebuggingRecords.port(records, fourth, "192.0.2.18") == 8000
-                            && PairedDebuggingRecords.port(records, second, newHost) == 6000
-                            && "FIRST_TV".equals(records.getString("serial-" + oldHost, null))
-                            && records.getInt("port-" + oldHost, 0) == 7000,
-                    "Retiring a pin must preserve the old address even when its legacy serial and port match");
+            independent.put("paired-serial-" + fourth, "FIRST_TV");
+            independent.put("paired-host-" + fourth, "192.0.2.18");
+            independent.put("paired-port-" + fourth, 8000);
+            check(records.getAll().equals(independent), "A forgotten pin must survive without an explicit replacement");
             movedLegacyInstallation(records, second, newHost);
             currentLegacyInstallation(records);
             sameSerialConnections(records, "2".repeat(64), "3".repeat(64), "192.0.2.40", "192.0.2.41", "SHARED_ONE", false);
             sameSerialConnections(records, "4".repeat(64), "5".repeat(64), "192.0.2.45", "192.0.2.44", "SHARED_TWO", true);
+            for (boolean setup : List.of(false, true)) separateTvRecords(context, setup);
+            independentLegacyUpdate(records);
         } finally {
             check(records.edit().clear().commit(), "Could not remove the test records");
         }
+    }
+
+    private static PairedAndroidUpdate.SetupQuery comparison(String pin, String answer) {
+        return path -> {
+            check(path.equals("matches-pairing/" + pin), "Comparison must identify the selected TV");
+            return answer;
+        };
+    }
+
+    private static void independentLegacyUpdate(android.content.SharedPreferences records) throws Exception {
+        String old = "8c".repeat(32), selected = "9b".repeat(32);
+        String serial = "MANUAL_SHARED_ID", host = "192.0.2.72";
+        PairedDebuggingRecords.confirm(records, old, "192.0.2.71", 7100, serial);
+        Map<String, ?> before = records.getAll();
+        PairedAndroidUpdate.MissingLegacyComparison missing;
+        try {
+            PairedAndroidUpdate.checkRepair(records, host, 7200, selected, serial, comparison(selected, null));
+            throw new AssertionError("An independent protocol-1 TV needs manual update recovery");
+        } catch (PairedAndroidUpdate.MissingLegacyComparison legacy) {
+            missing = legacy;
+        }
+        android.os.Bundle state = missing.save();
+        android.os.Bundle withPredecessor = new android.os.Bundle(state);
+        withPredecessor.putString("previousPin", old);
+        rejects(() -> PairedAndroidUpdate.MissingLegacyComparison.restore(withPredecessor, host, selected, records));
+        rejects(() -> PairedAndroidUpdate.MissingLegacyComparison.restore(state, host, old, records));
+        PairedAndroidUpdate.MissingLegacyComparison restored = PairedAndroidUpdate.MissingLegacyComparison.restore(state, host, selected, records);
+        PairedAndroidUpdate.Version expected = new PairedAndroidUpdate.Version("0.8.0", 880);
+        for (String reply : new String[]{null, "false", "invalid"})
+            rejects(() -> restored.afterUpdate(records, 7201, host, selected, serial, expected, expected, comparison(selected, reply)));
+        rejects(() -> restored.afterUpdate(records, 7201, host, selected, serial, expected,
+                new PairedAndroidUpdate.Version("0.7.20", 16), comparison(selected, "true")));
+        PairedAndroidUpdate.MatchedInstallation verified = restored.afterUpdate(records, 7201, host, selected, serial, expected,
+                expected, comparison(selected, "true"));
+        rejects(() -> verified.save(selected, Set.of(old)));
+        check(records.getAll().equals(before), "Preparing an independent update or failing to verify it must preserve every record");
+        verified.save(selected, Set.of(selected));
+        Map<String, Object> bound = new HashMap<>(before);
+        bound.put("paired-serial-" + selected, serial);
+        bound.put("paired-host-" + selected, host);
+        bound.put("paired-port-" + selected, 7201);
+        check(records.getAll().equals(bound), "Independent manual recovery may establish only the selected pin, even if its peer was forgotten");
+        rejects(() -> PairedAndroidUpdate.MissingLegacyComparison.restore(state, host, selected, records));
+        rejects(() -> restored.afterUpdate(records, 7201, host, selected, serial, expected, expected, comparison(selected, "true")));
+        check(records.getAll().equals(bound), "A stale independent snapshot may not reinterpret an existing binding");
+    }
+
+    private static void separateTvRecords(Context context, boolean setup) throws Exception {
+        android.content.SharedPreferences records = context.getSharedPreferences("test-separate-tv-records", 0);
+        check(records.getAll().isEmpty(), "Empty TV record fixture required");
+        String first = "10".repeat(32), second = "20".repeat(32), third = "30".repeat(32);
+        String original = "40".repeat(32), newlyPaired = "50".repeat(32);
+        String serial = "IDENTICAL_DEBUG_ID", reusedSerial = "REUSED_ADDRESS_ID";
+        try {
+            PairedDebuggingRecords.confirm(records, first, "192.0.2.51", 5100, serial);
+            verifySeparateTv(records, second, "192.0.2.52", 5200, serial, Set.of(first, second), setup);
+            verifySeparateTv(records, third, "192.0.2.53", 5300, serial, Set.of(first, second, third), setup);
+
+            String oldAddress = "192.0.2.54", movedAddress = "192.0.2.55";
+            PairedDebuggingRecords.remember(records, oldAddress, 5400, reusedSerial);
+            Set<String> saved = Set.of(original, newlyPaired, first, second, third);
+            verifySeparateTv(records, newlyPaired, oldAddress, 5450, reusedSerial, saved, setup);
+            verifySeparateTv(records, original, movedAddress, 5500, reusedSerial, saved, setup);
+
+            String earlier = "60".repeat(32), different = "70".repeat(32), sharedSerial = "MOVED_ADDRESS_ID";
+            String earlierHost = "192.0.2.56", differentHost = "192.0.2.57";
+            PairedDebuggingRecords.remember(records, earlierHost, 5600, sharedSerial);
+            Set<String> paired = Set.of(earlier, different);
+            verifySeparateTv(records, different, differentHost, 5700, sharedSerial, paired, true);
+            verifySeparateTv(records, earlier, earlierHost, 5600, sharedSerial, paired, setup);
+        } finally {
+            check(records.edit().clear().commit(), "Could not remove the separate TV records");
+        }
+    }
+
+    private static void verifySeparateTv(android.content.SharedPreferences records, String pin, String host,
+            int port, String serial, Set<String> saved, boolean setup) throws Exception {
+        Map<String, ?> before = records.getAll();
+        for (String answer : new String[]{null, "false"}) {
+            if (setup) rejects(() -> PairedAndroidUpdate.checkRepair(records, host, port, pin, serial, comparison(pin, answer)));
+            else rejects(() -> PairedAndroidUpdate.confirmConnection(records, host, port, pin, serial, comparison(pin, answer)));
+            check(records.getAll().equals(before), "Missing or negative comparison must preserve all TV records");
+        }
+        if (setup) {
+            PairedAndroidUpdate.MatchedInstallation verified =
+                    PairedAndroidUpdate.checkRepair(records, host, port, pin, serial, comparison(pin, "true"));
+            check(verified != null, "Adding a same-serial TV requires proof");
+            Set<String> revoked = new HashSet<>(saved);
+            revoked.remove(pin);
+            rejects(() -> verified.save(pin, revoked));
+            check(records.getAll().equals(before), "A revoked pairing cannot save an installation");
+            verified.save(pin, saved);
+        } else {
+            PairedAndroidUpdate.confirmConnection(records, host, port, pin, serial, comparison(pin, "true"));
+        }
+        Map<String, Object> expected = new HashMap<>(before);
+        expected.put("paired-serial-" + pin, serial);
+        expected.put("paired-host-" + pin, host);
+        expected.put("paired-port-" + pin, port);
+        check(records.getAll().equals(expected), "Only the verified TV's own installation may change");
     }
 
     private static void sameSerialConnections(android.content.SharedPreferences records, String first, String second,
             String firstHost, String secondHost, String serial, boolean reuseAddress) throws Exception {
         PairedDebuggingRecords.remember(records, firstHost, 5100, serial);
         PairedDebuggingRecords.remember(records, secondHost, 5200, serial);
-        PairedAndroidUpdate.SetupQuery unexpected = path -> { throw new AssertionError("Unexpected pairing comparison"); };
-        PairedAndroidUpdate.confirmConnection(records, firstHost, 5100, first, serial, unexpected);
-        check(!records.contains("serial-" + firstHost) && records.getInt("port-" + secondHost, 0) == 5200,
-                "Converting the selected TV must preserve the other TV's legacy address");
+        PairedAndroidUpdate.confirmConnection(records, firstHost, 5100, first, serial, comparison(first, "true"));
+        check(records.getInt("port-" + firstHost, 0) == 5100 && records.getInt("port-" + secondHost, 0) == 5200,
+                "Verifying the selected TV must preserve both legacy addresses");
         Map<String, ?> before = records.getAll();
         for (String answer : new String[]{null, "false", "invalid"}) {
             rejects(() -> PairedAndroidUpdate.confirmConnection(records, secondHost, 5300, first, serial, path -> answer));
@@ -167,13 +268,14 @@ public final class PublicReleaseCheck {
         int firstPort = reuseAddress ? 5300 : 5100;
         check(PairedDebuggingRecords.port(records, first, firstAddress) == firstPort
                         && PairedDebuggingRecords.port(records, second, secondHost) == 5200
-                        && records.contains("serial-" + secondHost) == reuseAddress,
+                        && serial.equals(records.getString("serial-" + secondHost, null))
+                        && records.getInt("port-" + secondHost, 0) == 5200,
                 "Both pinned TVs must retain independent ports and ambiguous legacy ownership must be preserved");
         knownLegacyUpdate(records, firstAddress, firstPort, first, second, serial);
         PairedAndroidUpdate.confirmConnection(records, secondHost, 5250, second, serial, secondProof);
         String replacement = (reuseAddress ? "6" : "7").repeat(64);
         String moved = reuseAddress ? "192.0.2.46" : "192.0.2.42";
-        rejects(() -> PairedAndroidUpdate.checkRepair(records, moved, 5500, replacement, serial, unexpected));
+        rejects(() -> PairedAndroidUpdate.checkRepair(records, moved, 5500, replacement, serial, comparison(replacement, "false")));
         PairedDebuggingRecords.afterPairing(records, second, replacement);
         before = records.getAll();
         try {
@@ -243,27 +345,19 @@ public final class PublicReleaseCheck {
                         .putString("serial-" + older, serial).putInt("port-" + older, 5050).commit(),
                 "Cannot prepare a current and historical legacy address for the same serial");
         Map<String, ?> before = records.getAll();
-        PairedAndroidUpdate.SetupQuery unexpected = path -> { throw new AssertionError("Unexpected comparison for a legacy connection"); };
-        rejects(() -> PairedAndroidUpdate.checkRepair(records, moved, 6100, pin, serial, unexpected));
+        rejects(() -> PairedAndroidUpdate.checkRepair(records, moved, 6100, pin, serial, comparison(pin, "false")));
         rejects(() -> PairedDebuggingRecords.confirm(records, pin, current, 6100, "DIFFERENT_TV"));
         check(records.getAll().equals(before), "A different serial or ambiguous noncurrent address must preserve all records");
-        check(PairedAndroidUpdate.checkRepair(records, current, 6100, pin, serial, unexpected) == null,
-                "The selected TV at its saved address must retain the old update route after an address change");
-        PairedDebuggingRecords.confirm(records, pin, current, 6100, serial);
+        rejects(() -> PairedDebuggingRecords.confirm(records, pin, current, 6100, serial));
+        PairedAndroidUpdate.confirmConnection(records, current, 6100, pin, serial, comparison(pin, "true"));
         Map<String, Object> bound = new HashMap<>(before);
-        bound.remove("serial-" + current);
-        bound.remove("port-" + current);
         bound.put("paired-serial-" + pin, serial);
         bound.put("paired-host-" + pin, current);
         bound.put("paired-port-" + pin, 6100);
-        check(records.getAll().equals(bound), "Only the confirmed current-address legacy tuple may be converted");
-        check(records.edit().putString("serial-" + current, serial).putInt("port-" + current, 5100).commit(),
-                "Cannot prepare a previously converted legacy record");
+        check(records.getAll().equals(bound), "Saving the selected TV must preserve both legacy tuples");
         rejects(() -> PairedDebuggingRecords.confirm(records, pin, current, 6100, serial));
         PairedAndroidUpdate.confirmConnection(records, current, 6100, pin, serial, path -> "true");
-        bound.put("serial-" + current, serial);
-        bound.put("port-" + current, 5100);
-        check(records.getAll().equals(bound), "A known pairing must preserve a later legacy record at its address");
+        check(records.getAll().equals(bound), "A known pairing must preserve the legacy record at its address");
         PairedDebuggingRecords.remember(records, current, 6300, serial);
         PairedDebuggingRecords.confirm(records, pin, moved, 6200, serial);
         bound.put("paired-host-" + pin, moved);
@@ -339,11 +433,12 @@ public final class PublicReleaseCheck {
         rejects(() -> previous.afterUpdate(records, 6100, newHost, pin, "OTHER_TV", selected, selected, noQuery));
         for (String reply : new String[]{null, "false", "invalid"})
             rejects(() -> previous.afterUpdate(records, 6100, newHost, pin, serial, selected, selected, path -> reply));
-        check(PairedAndroidUpdate.checkRepair(records, oldHost, 5100, pin, serial, noQuery) == null,
-                "A legacy TV at its saved address must retain its existing update route");
-        rejects(() -> PairedAndroidUpdate.checkRepair(records, otherHost, 6100, pin, serial, noQuery));
+        rejects(() -> PairedAndroidUpdate.checkRepair(records, oldHost, 5100, pin, serial, comparison(pin, "false")));
+        check(PairedAndroidUpdate.checkRepair(records, oldHost, 5100, pin, serial, comparison(pin, "true")) != null,
+                "A TV at the old address must prove its selected pairing");
+        rejects(() -> PairedAndroidUpdate.checkRepair(records, otherHost, 6100, pin, serial, comparison(pin, "false")));
         check(records.edit().putString("serial-" + duplicate, serial).commit(), "Cannot prepare a competing legacy owner");
-        rejects(() -> PairedAndroidUpdate.checkRepair(records, newHost, 6100, pin, serial, noQuery));
+        rejects(() -> PairedAndroidUpdate.checkRepair(records, newHost, 6100, pin, serial, comparison(pin, "false")));
         check(records.edit().remove("serial-" + duplicate).commit(), "Cannot remove the competing test record");
         check(records.getAll().equals(before), "Missing or ambiguous proof must preserve all installation records");
 
@@ -368,15 +463,14 @@ public final class PublicReleaseCheck {
                 records, changedPort, newHost, pin, serial, selected, selected, path -> "true");
         fresh.save(pin, pairings);
         Map<String, Object> migrated = new HashMap<>(before);
-        migrated.remove("port-" + oldHost);
-        migrated.remove("serial-" + oldHost);
         migrated.put("paired-serial-" + pin, serial);
         migrated.put("paired-host-" + pin, newHost);
         migrated.put("paired-port-" + pin, changedPort);
-        check(records.getAll().equals(migrated), "Migration must replace exactly the old legacy host with the selected pairing");
+        check(records.getAll().equals(migrated), "Verifying the moved TV must add its pairing and preserve the legacy host");
     }
 
     public static void run(Context context)throws Exception {
+        pairedDebuggingRecords(context);
         manualUpdateSupport();
         String hash="a".repeat(64);JSONObject apk=asset("miqat.apk","sha256:"+hash);JSONObject r=release(new JSONArray().put(apk));
         check(PublicRelease.parse(new JSONArray().put(r).toString(),false,"staging").staging,"Staging release not labelled");

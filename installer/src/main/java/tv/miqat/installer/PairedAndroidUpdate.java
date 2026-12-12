@@ -77,6 +77,7 @@ public final class PairedAndroidUpdate implements AutoCloseable {
             state.putString("host", host);
             state.putString("pin", pin);
             state.putString("serial", serial);
+            if (previous.equals(PairedDebuggingRecords.PreviousInstallation.NEW_BINDING)) state.putBoolean("newBinding", true);
             state.putString("previousPin", previous.pairingPin());
             state.putString("previousHost", previous.host());
             if (previous.port() != null) state.putInt("previousPort", previous.port());
@@ -90,12 +91,20 @@ public final class PairedAndroidUpdate implements AutoCloseable {
             String serial = state.getString("serial"), previousHost = state.getString("previousHost");
             String previousPin = state.getString("previousPin");
             Integer previousPort = state.containsKey("previousPort") ? state.getInt("previousPort") : null;
-            if (!PairedDebuggingRecords.validSerial(serial) || previousHost == null || previousHost.isEmpty()
-                    || previousPin != null && (!pin.equals(previousPin) || previousPort == null)
-                    || previousPort != null && (previousPort <= 0 || previousPort > 65535))
-                throw new IOException("Missing previous installation for the manual update");
-            PairedDebuggingRecords.PreviousInstallation saved = new PairedDebuggingRecords.PreviousInstallation(previousPin, previousHost, previousPort);
-            if (previousPin != null && !saved.equals(PairedDebuggingRecords.previousInstallation(records, pin, host, serial)))
+            if (!PairedDebuggingRecords.validSerial(serial)) throw new IOException("Invalid selected TV installation identity");
+            boolean newBinding = state.getBoolean("newBinding");
+            PairedDebuggingRecords.PreviousInstallation saved;
+            if (newBinding) {
+                if (previousPin != null || previousHost != null || previousPort != null)
+                    throw new IOException("An independent update cannot replace a previous installation");
+                saved = PairedDebuggingRecords.PreviousInstallation.NEW_BINDING;
+            } else {
+                if (previousHost == null || previousHost.isEmpty() || previousPin != null && (!pin.equals(previousPin) || previousPort == null)
+                        || previousPort != null && (previousPort <= 0 || previousPort > 65535))
+                    throw new IOException("Missing previous installation for the manual update");
+                saved = new PairedDebuggingRecords.PreviousInstallation(previousPin, previousHost, previousPort);
+            }
+            if ((newBinding || previousPin != null) && !saved.equals(PairedDebuggingRecords.previousInstallation(records, pin, host, serial)))
                 throw new IOException("The selected installation changed during the manual update");
             return new MissingLegacyComparison(host, pin, serial, saved);
         }
@@ -119,7 +128,7 @@ public final class PairedAndroidUpdate implements AutoCloseable {
         PairedDebuggingRecords.PreviousInstallation previous = PairedDebuggingRecords.previousInstallation(records, pin, host, serial);
         if (previous == null) return null;
         String comparison = query.read("matches-pairing/" + pin);
-        if (comparison == null && (previous.legacyHost() != null || pin.equals(previous.pairingPin())))
+        if (comparison == null && (previous.pairingPin() == null || pin.equals(previous.pairingPin())))
             throw new MissingLegacyComparison(host, pin, serial, previous);
         if (!"true".equals(comparison))
             throw new IOException("Selected TV pairing did not match the installed app");

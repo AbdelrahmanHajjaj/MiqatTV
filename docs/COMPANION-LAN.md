@@ -83,19 +83,19 @@ After reinstalling Miqat on an Android TV, pair it again in the usual way.
 If the saved installation record conflicts with that pairing, the Android phone
 confirms the new grant. Over the approved debugging connection it asks the
 installed app whether its public certificate matches the pairing QR. The TV
-answers yes or no. The phone then replaces the installation record for the
-selected or forgotten pairing. An ambiguous or unconfirmed record stays in place.
+answers yes or no. The phone replaces a previous pairing's installation record
+only when the user selected that pairing for repair and the new grant is still valid.
 
-Earlier versions of Miqat for Android stored installation records by address. If a TV moves to a
-new address, the phone can migrate a single matching record after the paired TV
-and the installation connection both confirm its identity. Two paired TVs can
-report the same debugging serial. The phone uses the selected pairing and the
-TV's protected identity check to distinguish their update connections. Back from paired
-update setup returns to the same TV, package source and release channel.
+Miqat 0.7.20 for Android saved the TV's address, debugging port and serial.
+Two TVs can share a serial or use the same address at different times. The phone
+keeps those historical records and can save a separate update connection for
+each verified pairing. Back from update setup returns to the selected TV,
+package source and release channel.
 
-A protocol-1 Android TV cannot answer the protected identity check. When its
-address has changed and its saved installation cannot be verified, the Android
-phone offers a manual update after reading the selected APK's package identity,
+A protocol-1 Android TV cannot answer the protected identity check. After a phone
+upgrade from 0.7.20, the first update can therefore require confirmation on the TV
+even if its address stayed the same. The Android phone offers a manual update
+after reading the selected APK's package identity,
 version and pairing-confirmation capability. The phone keeps a private copy for
 the document picker and verifies its SHA-256 when resuming. For a production release the TV can check for an
 update in About if that option is available. The phone can also save the selected
