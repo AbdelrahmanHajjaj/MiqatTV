@@ -17,6 +17,20 @@ class WebOsReleaseTest {
         assertFalse(WebOsRelease.validVersion("0.7.9.0.0"))
     }
 
+    @Test fun installationKeepsFreshSetupAndRequiresANewerPairedUpdate() {
+        assertTrue(WebOsRelease.canInstallPackage("", "1.2", false))
+        assertTrue(WebOsRelease.canInstallPackage("1.2", "1.2.0", false))
+        assertFalse(WebOsRelease.canInstallPackage("", "1.2", true))
+        assertFalse(WebOsRelease.canInstallPackage("1.2", "1.2.0", true))
+        for (updateOnly in listOf(false, true)) {
+            assertTrue(WebOsRelease.canInstallPackage("1.2.9", "1.2.10", updateOnly))
+            assertFalse(WebOsRelease.canInstallPackage("1.2.10", "1.2.9", updateOnly))
+            assertFalse(WebOsRelease.canInstallPackage("unknown", "1.3", updateOnly))
+            assertFalse(WebOsRelease.canInstallPackage("1.2", "1.3-preview.1", updateOnly))
+            assertFalse(WebOsRelease.canInstallPackage("", "invalid", updateOnly))
+        }
+    }
+
     @Test fun stableMetadataRequiresTheMatchingLgAsset() {
         assertEquals("0.7.9", WebOsRelease.stableVersion("v0.7.9", "tv.miqat.webos_0.7.9_all.ipk"))
         assertNull(WebOsRelease.stableVersion("v0.7.9", "tv.miqat.webos_0.7.8_all.ipk"))

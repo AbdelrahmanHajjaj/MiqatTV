@@ -1223,7 +1223,12 @@ final class LanCheck {
                             }
                             PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("tv.updates").performClick());
                             if (compatibleRemote) {
+                                LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.body.findViewWithTag("tv.update.setup") != null);
+                                LiveUiCheck.click(test, activity, "updates.channel.staging");
                                 openVerifiedSetup(test, activity, "tv-setup");
+                                PhoneUiCheck.on(test, () -> PhoneUiCheck.check(
+                                        activity.body.findViewWithTag("setup.channel.staging").isSelected(),
+                                        "Paired setup must open with the channel selected on Check for Updates"));
                                 fixture.store.update(phone, saved -> stale);
                                 try {
                                     PhoneUiCheck.on(test, () -> activity.getWindow().getDecorView().findViewWithTag("setup.continue").performClick());
@@ -1267,7 +1272,6 @@ final class LanCheck {
                                             "Cancel returns to the same enabled package action"));
                                 }
                                 LiveUiCheck.click(test, activity, "setup.advanced");
-                                LiveUiCheck.click(test, activity, "setup.channel.staging");
                                 int beforeConnection = requests.size();
                                 setupResult.set(SetupActivity.RESULT_UPDATE_CONNECTION);
                                 LiveUiCheck.click(test, activity, "setup.continue");
@@ -1466,6 +1470,10 @@ final class LanCheck {
             openVerifiedSetup(test, activity, "lg-setup");
             PhoneUiCheck.on(test, () -> {
                 checkGuide(activity, "tv_lg_paired_steps");
+                PhoneUiCheck.check(!activity.lgSetup.offersInstall("1.2", "1.2.0")
+                                && !activity.lgSetup.offersInstall("", "1.3")
+                                && activity.lgSetup.offersInstall("1.2", "1.3"),
+                        "Paired LG setup offers installation only for a newer version");
                 android.widget.EditText phrase = activity.body.findViewWithTag("lg.passphrase");
                 android.view.View connect = activity.getWindow().getDecorView().findViewWithTag("lg.connect");
                 PhoneUiCheck.check(phrase != null && phrase.isEnabled() && connect != null && connect.isEnabled(),

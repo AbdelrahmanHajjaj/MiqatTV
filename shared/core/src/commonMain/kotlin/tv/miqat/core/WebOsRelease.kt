@@ -37,6 +37,12 @@ object WebOsRelease {
         return 0
     }
 
+    fun canInstallPackage(installed: String, candidate: String, updateOnly: Boolean): Boolean {
+        if (installed.isEmpty()) return !updateOnly && validVersion(candidate)
+        val order = compareVersions(candidate, installed) ?: return false
+        return order > 0 || (!updateOnly && order == 0)
+    }
+
     fun stableVersion(tag: String, asset: String): String? {
         if (tag.isEmpty() || tag[0] != 'v') return null
         val version = tag.substring(1)

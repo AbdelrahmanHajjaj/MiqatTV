@@ -125,10 +125,10 @@ final class LGSetup: ObservableObject {
         }
     }
 
-    func install(_ package: TVPackageDownload.Package) {
+    func install(_ package: TVPackageDownload.Package, updateOnly: Bool) {
         guard let client, let version = package.version, !busy else { return }
         run("lg_sending") {
-            try await LGInstallation(transport: client).install(package.url, version: version) { update in
+            try await LGInstallation(transport: client).install(package.url, version: version, updateOnly: updateOnly) { update in
                 await self.report(update)
             }
             try Task.checkCancellation()

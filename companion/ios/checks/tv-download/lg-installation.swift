@@ -11,6 +11,22 @@ enum LGInstallationCheck {
         let journey = await valid.commands
         precondition(journey == ["list", "prepare", "upload", "digest", "install", "list", "clean", "launch"])
 
+        let upgrade = TV(digest: digest, before: "0.2.9", after: "0.2.28")
+        try await LGInstallation(transport: upgrade).install(package, version: "0.2.28", updateOnly: true) { _ in }
+        let updated = await upgrade.commands
+        precondition(updated == ["list", "prepare", "upload", "digest", "install", "list", "clean"])
+
+        let fresh = TV(digest: digest, after: "0.2.28")
+        try await LGInstallation(transport: fresh).install(package, version: "0.2.28") { _ in }
+        let installed = await fresh.commands
+        precondition(installed == updated)
+
+        for installedVersion in [nil, "0.2.28", "0.2.28.0", "0.2.100"] as [String?] {
+            let paired = TV(digest: digest, before: installedVersion, after: "0.2.28")
+            try await rejects(package, on: paired, with: installedVersion == "0.2.100" ? .downgrade : .unconfirmed,
+                              after: ["list"], updateOnly: true)
+        }
+
         let newer = TV(digest: digest, before: "0.2.100", after: "0.2.28")
         try await rejects(package, on: newer, with: .downgrade, after: ["list"])
 
@@ -44,9 +60,9 @@ enum LGInstallationCheck {
     }
 
     private static func rejects(_ url: URL, on tv: TV, with expected: LGInstallation.Failure,
-                                after sequence: [String], selection: String = "0.2.28") async throws {
+                                after sequence: [String], selection: String = "0.2.28", updateOnly: Bool = false) async throws {
         do {
-            try await LGInstallation(transport: tv).install(url, version: selection) { _ in }
+            try await LGInstallation(transport: tv).install(url, version: selection, updateOnly: updateOnly) { _ in }
             preconditionFailure("Expected \(expected).")
         } catch let actual as LGInstallation.Failure {
             precondition(actual == expected)

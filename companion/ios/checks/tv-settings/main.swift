@@ -212,12 +212,12 @@ for profile in ["android", "lg"] {
         } catch TVConnectionError.invalid { precondition(!update.matches(stale)) }
     }
 }
-precondition(AndroidInstallerPage(nil) == .setup)
-precondition(AndroidInstallerPage(.manageApps(savedTV)) == .manageApps)
-precondition(AndroidInstallerPage(.update(savedTV)) == .update)
+precondition(TVInstallerPage(nil) == .setup)
+precondition(TVInstallerPage(.manageApps(savedTV)) == .manageApps)
+precondition(TVInstallerPage(.update(savedTV)) == .update)
 var lgUpdateTarget = savedTV
 lgUpdateTarget.profile = "lg"
-precondition(AndroidInstallerPage(.update(lgUpdateTarget)) != .update)
+precondition(TVInstallerPage(.update(lgUpdateTarget)) == .update)
 let handoffAction = PairedInstallerAction.update(savedTV)
 var companionAvailable = true
 var identityChecks = 0

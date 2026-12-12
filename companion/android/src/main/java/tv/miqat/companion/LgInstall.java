@@ -3,6 +3,7 @@ package tv.miqat.companion;
 import android.util.Log;
 import com.jcraft.jsch.*;
 import org.json.*;
+import tv.miqat.core.WebOsRelease;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -95,14 +96,23 @@ final class LgInstall implements AutoCloseable {
     String installedVersion()throws Exception {
         JSONObject result=luna("com.webos.applicationManager/dev/listApps",new JSONObject().put("subscribe",false),false);
         JSONArray apps=result.optJSONArray("apps");if(apps==null)throw new IOException("LG did not return its app list");
-        for(int i=0;i<apps.length();i++){JSONObject app=apps.getJSONObject(i);if(LgPackage.ID.equals(app.optString("id")))return app.getString("version");}return "";
+        for (int i = 0; i < apps.length(); i++) {
+            JSONObject app = apps.getJSONObject(i);
+            if (LgPackage.ID.equals(app.optString("id"))) {
+                String version = app.getString("version");
+                if (!WebOsRelease.INSTANCE.validVersion(version)) throw new IOException("Invalid installed LG version");
+                return version;
+            }
+        }
+        return "";
     }
     void launch()throws Exception {luna("com.webos.applicationManager/launch",new JSONObject().put("id",LgPackage.ID),false);}
-    void install(LgPackage pkg, Progress progress)throws Exception {
+    void install(LgPackage pkg, boolean updateOnly, Progress progress)throws Exception {
         LgPackage checked=LgPackage.read(pkg.file);
         if(!checked.version.equals(pkg.version))throw new IOException("Selected IPK changed");
         String current=installedVersion();
-        if(!current.isEmpty()&&LgPackage.compareVersions(pkg.version,current)<0)throw new IOException("Downgrade refused to protect TV settings");
+        if (!WebOsRelease.INSTANCE.canInstallPackage(current, pkg.version, updateOnly))
+            throw new IOException("Selected IPK is ineligible for the installed LG version");
         String remote="/media/developer/temp/miqat-"+UUID.randomUUID()+".ipk";boolean finished=false;
         command("mkdir -p /media/developer/temp",null,false);
         try {

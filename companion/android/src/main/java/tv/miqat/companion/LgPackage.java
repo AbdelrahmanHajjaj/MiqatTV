@@ -48,11 +48,6 @@ final class LgPackage {
             throw new IOException("Choose a Miqat webOS IPK");
         return new LgPackage(file,version);
     }
-    static int compareVersions(String left,String right)throws IOException {
-        Integer order=WebOsRelease.INSTANCE.compareVersions(left,right);
-        if(order==null)throw new IOException("Invalid Miqat version");
-        return order;
-    }
 
     private static String control(byte[] compressed) throws IOException {
         try(InputStream in=new GZIPInputStream(new ByteArrayInputStream(compressed))) {

@@ -20,7 +20,7 @@ struct TVPackageView: View {
     let preferences: PhonePreferences
     private let setup: TVPackagePlatform?
     private let pairedAction: PairedInstallerAction?
-    private var androidPage: AndroidInstallerPage { AndroidInstallerPage(pairedAction) }
+    private var installerPage: TVInstallerPage { TVInstallerPage(pairedAction) }
     private var managedTV: PairedTV? {
         if case let .manageApps(tv)? = pairedAction { return tv }
         return nil
@@ -81,7 +81,7 @@ struct TVPackageView: View {
     private var connected: Bool { setup == .lg ? lg.connected : android.connected }
     private var setupBusy: Bool { setup == .lg ? lg.busy : android.busy }
     private var title: String {
-        if androidPage == .update { return "aboutCheckUpdates" }
+        if installerPage == .update { return "aboutCheckUpdates" }
         if managedTV != nil { return "tv_adb_cleanup_manage" }
         return switch setup {
         case .lg: "lg_intro"
@@ -131,16 +131,14 @@ struct TVPackageView: View {
                 if let package {
                     LabeledContent(package.url.lastPathComponent, value: setup != nil ? (package.version ?? package.tag) : package.tag)
                     if setup != nil {
-                        let eligible = androidPage != .update || AndroidTVInstallation.isUpdate(
-                            package.version.flatMap { UInt64($0) }, installed: android.installed)
                         Button(preferences.text("lg_install")) { confirmingInstall = true }
-                            .disabled(!connected || setupBusy || package.version == nil || !eligible)
+                            .disabled(!connected || setupBusy || !canInstall(package))
                             .confirmationDialog(preferences.text("lg_install_confirm"), isPresented: $confirmingInstall,
                                                 titleVisibility: .visible) {
                                 Button(preferences.text("lg_install")) {
                                     performInstallerAction {
-                                        if setup == .lg { lg.install(package) }
-                                        else { android.install(package, updateOnly: androidPage == .update) }
+                                        if setup == .lg { lg.install(package, updateOnly: installerPage == .update) }
+                                        else { android.install(package, updateOnly: installerPage == .update) }
                                     }
                                 }
                                 Button(preferences.text("cancel"), role: .cancel) {}
@@ -195,7 +193,8 @@ struct TVPackageView: View {
         .onChange(of: connected) { _, connected in
             guard installerAvailable else { return }
             if connected && managedTV != nil { android.reviewCleanup() }
-            else if setup != nil && androidPage != .update && connected && package == nil && !importing && task == nil { start() }
+            else if (setup == .lg || (setup == .android && installerPage == .setup)),
+                    connected, package == nil, !importing, task == nil { start() }
         }
         .onChange(of: android.recoveryBackup) { _, backup in
             exportingRecovery = backup != nil
@@ -282,7 +281,7 @@ struct TVPackageView: View {
                 LabeledContent(preferences.text("lg_address"), value: android.address)
                 if let version = android.installed {
                     LabeledContent(preferences.text("tv_adb_version"), value: String(version))
-                    if androidPage == .setup {
+                    if installerPage == .setup {
                         Button(preferences.text("lg_launch")) { android.launch() }.disabled(task != nil)
                         Button(preferences.text("tv_adb_configure")) { confirmingSetup = true }
                             .disabled(task != nil)
@@ -294,11 +293,11 @@ struct TVPackageView: View {
                         androidOptions
                         Button(preferences.text("tv_adb_personal")) { android.reviewPersonalization() }.disabled(task != nil)
                     }
-                    if androidPage != .update { androidCleanup }
+                    if installerPage != .update { androidCleanup }
                 } else {
                     Text(preferences.text("lg_not_installed")).foregroundStyle(.secondary)
                 }
-                if androidPage == .setup {
+                if installerPage == .setup {
                     Button(preferences.text("tv_adb_restore")) { confirmingRestore = true }
                         .disabled(task != nil)
                         .confirmationDialog(preferences.text("tv_adb_restore_info"), isPresented: $confirmingRestore,
@@ -323,7 +322,7 @@ struct TVPackageView: View {
                 .disabled(task != nil || importing)
             }
             if let status = android.status { Text(preferences.text(status)).foregroundStyle(.secondary) }
-            if androidPage == .setup && ["lg_installed", "lg_launched", "tv_adb_configured", "tv_adb_personal_saved"].contains(android.status ?? "") {
+            if installerPage == .setup && ["lg_installed", "lg_launched", "tv_adb_configured", "tv_adb_personal_saved"].contains(android.status ?? "") {
                 NavigationLink(preferences.text("tv_already")) { TVPairing(preferences: preferences) }
             }
         }
@@ -596,6 +595,15 @@ struct TVPackageView: View {
         task = Task {
             defer { task = nil }
             if await verify(pairedAction) { perform() }
+        }
+    }
+
+    private func canInstall(_ package: TVPackageDownload.Package) -> Bool {
+        guard let version = package.version else { return false }
+        guard installerPage == .update else { return true }
+        switch platform {
+        case .android: return AndroidTVInstallation.isUpdate(UInt64(version), installed: android.installed)
+        case .lg: return WebOsRelease.shared.canInstallPackage(installed: lg.installed ?? "", candidate: version, updateOnly: true)
         }
     }
 

@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import tv.miqat.companion.about.AboutUpdates;
 import tv.miqat.companion.core.AndroidPackageUpdate;
+import tv.miqat.core.WebOsRelease;
 import tv.miqat.installer.PairedAndroidUpdate;
 import tv.miqat.installer.PublicRelease;
 
@@ -108,7 +109,7 @@ final class TvUpdates {
         LanTv target = a.real();
         if (target != null && target == setupTarget) {
             a.views.button(a.body, a.t("tv_setup"), () -> authenticate(target,
-                    () -> a.tvSetup.openPlatform(target.phone.profile, target.phone)))
+                    () -> a.tvSetup.openPlatform(target.phone.profile, target.phone, channel)))
                     .setTag("tv.update.setup");
         } else if (status.equals("disconnected")) {
             a.views.button(a.body, a.t("scan_qr"), () -> a.navigate("pair")).setTag("tv.update.repair");
@@ -192,7 +193,7 @@ final class TvUpdates {
                     String installed = transport.installedVersion();
                     if (installed.isEmpty()) throw new IOException("Miqat is missing from the paired LG TV");
                     return new Check(installed, candidate != null
-                            && LgPackage.compareVersions(candidate.version(), installed) > 0 ? candidate : null);
+                            && WebOsRelease.INSTANCE.canInstallPackage(installed, candidate.version(), true) ? candidate : null);
                 } finally { lgTransport = null; }
             }
             try (PairedAndroidUpdate transport = new PairedAndroidUpdate(a, host, target.phone.pin, previousHost)) {
@@ -246,11 +247,8 @@ final class TvUpdates {
                 if (!pkg.version.equals(update.version())) throw new IOException("IPK release version mismatch");
                 try (LgInstall transport = new LgInstall()) {
                     openLg(transport, host, lgPin);
-                    String installed = transport.installedVersion();
-                    if (installed.isEmpty() || LgPackage.compareVersions(pkg.version, installed) <= 0)
-                        throw new IOException("A newer LG version is required");
                     requireActive();
-                    transport.install(pkg, (stage, percent) -> progress(generation, stage.label, percent));
+                    transport.install(pkg, true, (stage, percent) -> progress(generation, stage.label, percent));
                 } finally { lgTransport = null; }
             } else {
                 try (PairedAndroidUpdate transport = new PairedAndroidUpdate(a, host, target.phone.pin, previousHost)) {

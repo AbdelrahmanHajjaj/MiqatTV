@@ -7,6 +7,7 @@ import android.util.Log;
 import android.view.View;
 import android.widget.*;
 
+import tv.miqat.core.WebOsRelease;
 import tv.miqat.installer.PackageImport;
 import tv.miqat.installer.PublicRelease;
 
@@ -24,6 +25,7 @@ final class LgSetup {
     private static final String TAG = "MiqatLgSetup";
     private final MainActivity a;
     private final LgCredentials credentials;
+    private final boolean updateOnly;
     private volatile LgInstall client;
     private boolean connected;
     private String address = "";
@@ -49,7 +51,8 @@ final class LgSetup {
     LgSetup(MainActivity activity, String channel, boolean local) {
         a = activity;
         credentials = new LgCredentials(a.prefs());
-        address = a.tvSetup.targetHost == null ? a.prefs().getString("lg-host", "") : a.tvSetup.targetHost;
+        updateOnly = a.tvSetup.targetHost != null;
+        address = updateOnly ? a.tvSetup.targetHost : a.prefs().getString("lg-host", "");
         remember = credentials.has(address);
         this.channel = channel;
         this.local = local;
@@ -85,6 +88,10 @@ final class LgSetup {
                 Log.w(TAG, "LG package unavailable", invalid);
                 message = "lg_no_package";
             }
+    }
+
+    boolean offersInstall(String installed, String candidate) {
+        return !updateOnly || WebOsRelease.INSTANCE.canInstallPackage(installed, candidate, true);
     }
 
     void render(LinearLayout parent) {
@@ -138,7 +145,7 @@ final class LgSetup {
                             version.isEmpty() ? a.t("lg_not_installed") : "Miqat " + version,
                             16,
                             a.ink));
-            if (selected != null)
+            if (selected != null && offersInstall(version, selected.version))
                 a.views
                         .button(
                                 connect,
@@ -445,7 +452,7 @@ final class LgSetup {
                     else {
                         selected = (LgPackage) result[0];
                         preview = (Boolean) result[1];
-                        message = "lg_release_ready";
+                        message = offersInstall(version, selected.version) ? "lg_release_ready" : "lg_connected";
                     }
                     a.render();
                 },
@@ -481,15 +488,8 @@ final class LgSetup {
     private void install() {
         LgPackage pkg = selected;
         if (!connected || pkg == null) return;
-        try {
-            if (!version.isEmpty() && LgPackage.compareVersions(pkg.version, version) < 0) {
-                message = "lg_downgrade";
-                a.render();
-                return;
-            }
-        } catch (IOException invalid) {
-            Log.e(TAG, "LG setup failed", invalid);
-            message = "lg_failed";
+        if (!WebOsRelease.INSTANCE.canInstallPackage(version, pkg.version, updateOnly)) {
+            message = updateOnly ? "lg_failed" : "lg_downgrade";
             a.render();
             return;
         }
@@ -498,7 +498,7 @@ final class LgSetup {
         LgInstall transport = client;
         run(
                 () -> {
-                    transport.install(pkg, (stage, percent) -> postStage(generation, stage.label, percent));
+                    transport.install(pkg, updateOnly, (stage, percent) -> postStage(generation, stage.label, percent));
                     return pkg.version;
                 },
                 installed -> {

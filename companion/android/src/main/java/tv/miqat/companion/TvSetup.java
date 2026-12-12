@@ -74,13 +74,13 @@ final class TvSetup {
         source();
     }
 
-    void openPlatform(String id, Phones.Phone paired) {
+    void openPlatform(String id, Phones.Phone paired, String sourceChannel) {
         String host = paired == null ? null : java.net.URI.create(paired.url).getHost();
         String pin = paired == null ? null : paired.pin;
-        if (!platform.equals(id) || !java.util.Objects.equals(targetHost, host) || !java.util.Objects.equals(targetPin, pin)) {
-            channel = "production";
-            local = false;
-        }
+        boolean targetChanged = !platform.equals(id) || !java.util.Objects.equals(targetHost, host)
+                || !java.util.Objects.equals(targetPin, pin);
+        if (targetChanged) local = false;
+        if (targetChanged || paired != null) channel = sourceChannel;
         platform = id;
         targetHost = host;
         targetPin = pin;
@@ -123,7 +123,7 @@ final class TvSetup {
                             "tv",
                             a.catalog.label(item, a.ar),
                             "",
-                            () -> openPlatform(id, null));
+                            () -> openPlatform(id, null, "production"));
             row.setTag("setup.platform." + id);
             row.setContentDescription(a.catalog.label(item, a.ar));
         }

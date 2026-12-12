@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import MiqatKit
 
 struct LGInstallation {
     static let responseLimit = 1024 * 1024
@@ -39,15 +40,19 @@ struct LGInstallation {
         guard matches.count <= 1 else { throw Failure.invalidResponse }
         guard let match = matches.first else { return nil }
         guard let version = match.version else { throw Failure.invalidResponse }
-        _ = try LgPackage.versionComponents(version)
+        guard WebOsRelease.shared.validVersion(version: version) else { throw Failure.invalidResponse }
         return version
     }
 
-    func install(_ file: URL, version: String, report: @Sendable (Stage) async -> Void) async throws {
+    func install(_ file: URL, version: String, updateOnly: Bool = false, report: @Sendable (Stage) async -> Void) async throws {
         guard try LgPackage.version(of: file) == version else { throw Failure.changedPackage }
-        if let current = try await installedVersion(),
-           try LgPackage.versionComponents(version).lexicographicallyPrecedes(LgPackage.versionComponents(current)) {
-            throw Failure.downgrade
+        let current = try await installedVersion() ?? ""
+        let versions = WebOsRelease.shared
+        guard versions.canInstallPackage(installed: current, candidate: version, updateOnly: updateOnly) else {
+            if let order = versions.compareVersions(left: version, right: current), order.intValue < 0 {
+                throw Failure.downgrade
+            }
+            throw Failure.unconfirmed
         }
 
         let digest = try Self.transferDigest(file)
