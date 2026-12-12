@@ -65,6 +65,7 @@ protocol SharedPhoneUiContract {
     static func bindDeviceRepair() -> HiddenPhoneUiBinding<PhoneToggleBinding>
     static func bindDeviceAbout() -> PhoneActionBinding
     static func bindAboutCheckUpdates() -> HiddenPhoneUiBinding<PhoneActionBinding>
+    static func bindAboutAutoUpdates() -> HiddenPhoneUiBinding<PhoneToggleBinding>
     static func bindAboutChangelog() -> PhoneActionBinding
     static func bindAboutCredits() -> PhoneActionBinding
     static func bindDeviceStartup() -> HiddenPhoneUiBinding<PhoneToggleBinding>
@@ -188,6 +189,10 @@ extension SharedPhoneUiContract {
     static func bindAboutCheckUpdates() -> HiddenPhoneUiBinding<PhoneActionBinding> {
         HiddenPhoneUiBinding(id: "about.check-updates", state: "os-unsupported",
                              reason: "The iPhone app is updated through its Apple distribution channel.")
+    }
+    static func bindAboutAutoUpdates() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
+        HiddenPhoneUiBinding(id: "about.auto-updates", state: "os-unsupported",
+                             reason: "Apple manages automatic app updates on iPhone.")
     }
     static func bindDeviceStartup() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
         HiddenPhoneUiBinding(id: "device.startup", state: "os-unsupported",

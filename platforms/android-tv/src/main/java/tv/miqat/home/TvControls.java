@@ -83,6 +83,7 @@ final class TvControls extends DeclaredUiGaps {
     @Override public AndroidUiBinding bindDeviceRepair(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindDeviceAbout(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindAboutCheckUpdates(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindAboutAutoUpdates(Toggle control) { return control.switchRow(); }
     @Override public AndroidUiBinding bindAboutChangelog(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindAboutCredits(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindOffsetsFajr(NumberControl control) { return control.stepper(); }

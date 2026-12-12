@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import tv.miqat.companion.about.UpdateMetadataCheck;
 import tv.miqat.companion.core.PhonePrayerReference;
 import tv.miqat.companion.core.PhonePrayerReport;
 import tv.miqat.core.ThemeContrast;
@@ -29,6 +30,43 @@ import tv.miqat.ui.AndroidUiBinding.Widget;
 
 /** Real bound phone views and persistence; no network or TV is needed. */
 final class PhoneUiCheck {
+    static void backgroundUpdate(Instrumentation test) throws Exception {
+        Context context = test.getTargetContext();
+        check(context.getSystemService(android.net.ConnectivityManager.class).getActiveNetwork() == null,
+                "Disconnect the owned emulator so Android queues the update while the UI is closed");
+        Intent launch = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+        MainActivity activity = (MainActivity) test.startActivitySync(launch);
+        boolean enabled = PhoneStore.read(activity).value("about.auto-updates").equals("true");
+        try {
+            on(test, () -> {
+                activity.tab("phone-settings");
+                activity.phoneUi.open("about");
+                if (enabled) activity.phoneUi.save("about.auto-updates", "false");
+                activity.body.findViewWithTag("phone.about.auto-updates.edit").performClick();
+                UpdateMetadataCheck.daily(activity, true);
+                UpdateMetadataCheck.queueDailyDownload(activity);
+                UpdateMetadataCheck.automaticOffer(activity, activity.views.dialog(), activity.ar);
+                activity.body.findViewWithTag("phone.about.auto-updates.edit").performClick();
+                UpdateMetadataCheck.daily(activity, false);
+            });
+            LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
+            LiveUiCheck.untilUi(test, () -> !activity.section.equals("about"));
+            UpdateMetadataCheck.manualPending(context);
+            on(test, () -> UpdateMetadataCheck.failureVisit(activity, activity.views.dialog(), activity.ar));
+            on(test, activity::finish);
+            LiveUiCheck.untilUi(test, activity::isDestroyed);
+            UpdateMetadataCheck.manualPending(context);
+            UpdateMetadataCheck.notifications(context);
+        } finally {
+            UpdateMetadataCheck.cancelManual(context);
+            if (!activity.isDestroyed()) on(test, activity::finish);
+            if (Boolean.parseBoolean(PhoneStore.read(context).value("about.auto-updates")) != enabled) {
+                MainActivity restore = (MainActivity) test.startActivitySync(launch);
+                on(test, () -> { restore.phoneUi.save("about.auto-updates", Boolean.toString(enabled)); restore.finish(); });
+            }
+        }
+    }
+
     static void run(Instrumentation test,boolean capture)throws Exception {
         tv.miqat.companion.about.UpdateMetadataCheck.run();
         Context context=test.getTargetContext();SharedPreferences prefs=PhoneStore.preferences(context);
@@ -107,11 +145,19 @@ final class PhoneUiCheck {
                     check(a.body.findViewWithTag("phone.about.credits").isEnabled(), "About must offer credits");
                     Switch automatic = a.body.findViewWithTag("phone.about.auto-updates.edit");
                     check(automatic != null && !automatic.isChecked(), "Automatic updates must require opt-in");
+                    UpdateMetadataCheck.daily(a, false);
                     automatic.performClick();
                     check(a.phoneUi.settings.value("about.auto-updates").equals("true"), "Update opt-in must save immediately");
-                    a.body.findViewWithTag("phone.about.auto-updates.edit").performClick();
-                    check(a.phoneUi.settings.value("about.auto-updates").equals("false"), "Update opt-out must save immediately");
-                    tv.miqat.companion.about.UpdateMetadataCheck.automaticOffer(a, a.views.dialog(), a.ar);
+                    UpdateMetadataCheck.daily(a, true);
+                    try {
+                        UpdateMetadataCheck.automaticOffer(a, a.views.dialog(), a.ar);
+                        a.body.findViewWithTag("phone.about.auto-updates.edit").performClick();
+                        check(a.phoneUi.settings.value("about.auto-updates").equals("false"), "Update opt-out must save immediately");
+                        UpdateMetadataCheck.daily(a, false);
+                        UpdateMetadataCheck.manualPending(a);
+                    } finally {
+                        UpdateMetadataCheck.cancelManual(a);
+                    }
                     check(!a.body.findViewWithTag("phone.about.email").isEnabled(), "Email feedback must be disabled");
                 });
                 PhoneDialogCheck.aboutPages(test, a, capture);

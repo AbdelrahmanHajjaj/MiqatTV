@@ -19,6 +19,7 @@ import tv.miqat.companion.about.AboutMiqat;
 import tv.miqat.companion.about.AboutUpdates;
 import tv.miqat.companion.about.AboutText;
 import tv.miqat.companion.about.ReleaseNotes;
+import tv.miqat.companion.about.UpdateJob;
 import tv.miqat.companion.core.CompanionContract;
 import tv.miqat.companion.core.SettingSpec;
 import tv.miqat.ui.AndroidUiBinding.Widget;
@@ -29,7 +30,6 @@ import java.util.*;
 final class PhoneUi {
     private static final String TAG = "MiqatPhoneUi";
     private android.app.AlertDialog updateDialog;
-    private int foregroundUpdateCheck;
     final MainActivity a;
     PhoneData data;
     PhoneStore settings;
@@ -356,12 +356,13 @@ final class PhoneUi {
     }
 
     void checkForUpdates() {
-        if (!automaticUpdatesEnabled()) return;
-        int check = ++foregroundUpdateCheck;
-        AboutUpdates.checkInBackground(a, a.views.dialog(), a.ar, updateLabels(),
-                () -> check == foregroundUpdateCheck && a.isForegroundPhoneActivity() && automaticUpdatesEnabled()
-                        && (updateDialog == null || !updateDialog.isShowing()),
-                dialog -> updateDialog = dialog);
+        if (data == null) return;
+        boolean enabled = automaticUpdatesEnabled();
+        AboutUpdates.Labels labels = updateLabels();
+        if (!UpdateJob.setDaily(a, enabled, labels)) Log.w(TAG, "Could not schedule daily updates");
+        if (updateDialog == null || !updateDialog.isShowing()) {
+            updateDialog = AboutUpdates.onVisit(a, a.views.dialog(), a.ar, labels);
+        }
     }
 
     private void openAboutLink(String url) {
@@ -1121,6 +1122,9 @@ final class PhoneUi {
             changes.put("prayer.travel-refresh", "false");
         }
         if (!save(changes, id.equals("display.size"))) return;
+        if (id.equals("about.auto-updates") && value.equals("true") && Build.VERSION.SDK_INT >= 33
+                && a.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) requestNotifications();
         if (id.equals("reminders.enabled")
                 && !PhoneStore.preferences(a)
                         .edit()
@@ -1155,6 +1159,10 @@ final class PhoneUi {
                 settings = next;
             }
             if (redraw) pending = "";
+            if (changes.containsKey("about.auto-updates") && !UpdateJob.setDaily(a,
+                    settings.value("about.auto-updates").equals("true"), updateLabels())) {
+                a.notice("aboutUpdateFailed");
+            }
             PhoneAlarms.rebuild(a);
             PhoneBackgroundLocation.sync(a);
             if (redraw) {
@@ -1283,6 +1291,7 @@ final class PhoneUi {
                                                         .commit())
                                                     throw new IllegalStateException();
                                                 PhoneAudio.cleanup(a);
+                                                UpdateJob.setDaily(a, false, updateLabels());
                                                 resetNavigation();
                                                 a.section = "";
                                                 a.page = "onboarding";

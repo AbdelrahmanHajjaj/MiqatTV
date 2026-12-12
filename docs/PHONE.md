@@ -148,6 +148,8 @@ Android backup and device transfer.
 
 **Settings → About Miqat** shows the version, the changelog and a GitHub feedback
 link (sign-in required). **Check for updates** downloads and verifies a newer APK
-before Android's installer opens; you may need to allow installs from Miqat once.
-**Check for updates automatically** checks when Miqat opens and offers newer
-Production releases.
+in the background after you select **Download and install**.
+Enable **Check for updates automatically** for a daily check at local midnight.
+Android can defer it until the phone is awake and online. Pressing Back keeps
+an update running. If an update fails, Miqat tells you on your next visit.
+If Android needs approval, use the update notification or return to Miqat.

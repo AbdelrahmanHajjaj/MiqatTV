@@ -898,10 +898,6 @@ public final class MainActivity extends Activity {
         if (page.equals("updates") || lgSetup != null && page.equals("lg-setup")) render();
     }
 
-    boolean isForegroundPhoneActivity() {
-        return resumed.get() == this;
-    }
-
     private boolean checkedReleaseNotes;
 
     @Override

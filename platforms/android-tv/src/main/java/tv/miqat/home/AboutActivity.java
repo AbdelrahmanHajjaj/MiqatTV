@@ -11,9 +11,12 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 import tv.miqat.companion.about.AboutMiqat;
 import tv.miqat.companion.about.AboutUpdates;
+import tv.miqat.companion.about.UpdateJob;
 import tv.miqat.companion.about.AboutText;
 import tv.miqat.companion.qr.QrImage;
 import tv.miqat.ui.AndroidUiBinding.Widget;
@@ -21,6 +24,7 @@ import tv.miqat.ui.AndroidUiBinding.Widget;
 public final class AboutActivity extends Screen {
     static final String PAGE = "tv.miqat.home.ABOUT_PAGE";
     static final String CHANGELOG = "changelog", CREDITS = "credits";
+    static final String AUTO_UPDATES = "about.auto-updates";
     private static final float ACTION_GAP = 26;
     private String page;
     private boolean pageOnly;
@@ -101,9 +105,13 @@ public final class AboutActivity extends Screen {
         page.addView(actions, row);
 
         FocusTile back = action(t.back(), this::finish);
-        LinearLayout.LayoutParams backSize = new LinearLayout.LayoutParams(Ui.ipx(280 + 2 * reach), Ui.ipx(64 + 2 * reach));
+        LinearLayout footer = new LinearLayout(this);
+        footer.setClipChildren(false);
+        LinearLayout.LayoutParams backSize = new LinearLayout.LayoutParams(-1, Ui.ipx(64 + 2 * reach));
         backSize.topMargin = Ui.ipx(71 / scale - 2 * reach);
-        page.addView(back, backSize);
+        page.addView(footer, backSize);
+        footer.addView(back, new LinearLayout.LayoutParams(Ui.ipx(280 + 2 * reach), -1));
+        if (sideloaded) addAutoUpdates(footer);
         root.addView(page, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
         setContentView(root);
         back.requestFocus();
@@ -253,10 +261,42 @@ public final class AboutActivity extends Screen {
         return tile;
     }
 
-    private void checkForUpdates() {
-        AboutUpdates.show(this, new AlertDialog.Builder(this), rtl, new AboutUpdates.Labels(t.aboutCheckUpdates(), t.aboutCheckingUpdates(),
+    static AboutUpdates.Labels updateLabels(Text t) {
+        return new AboutUpdates.Labels(t.aboutCheckUpdates(), t.aboutCheckingUpdates(),
                 t.aboutNoUpdate(), t.aboutNewUpdate(), t.aboutUpdateFailed(), t.aboutInstallUpdate(),
-                t.aboutDownloadingUpdate(), t.aboutVerifyingUpdate(), t.aboutInstallUpdateFailed(), t.back()));
+                t.aboutDownloadingUpdate(), t.aboutVerifyingUpdate(), t.aboutInstallUpdateFailed(), t.back());
+    }
+
+    private void addAutoUpdates(LinearLayout footer) {
+        Switch automatic = new Switch(this);
+        automatic.setTag(TvControls.INSTANCE.binding(AUTO_UPDATES).require(Widget.SWITCH).getId());
+        automatic.setText(t.aboutAutoUpdates());
+        automatic.setTextColor(Palette.PLASTER_100);
+        automatic.setTypeface(ui500);
+        automatic.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Ui.px(28));
+        automatic.setSwitchPadding(Ui.ipx(20));
+        automatic.setFocusable(true);
+        automatic.setChecked(prefs().getBoolean(AUTO_UPDATES, false));
+        automatic.setOnClickListener(view -> {
+            boolean enabled = automatic.isChecked();
+            if (!UpdateJob.setDaily(this, enabled, updateLabels(t))) {
+                automatic.setChecked(!enabled);
+                Toast.makeText(this, t.aboutUpdateFailed(), Toast.LENGTH_LONG).show();
+                return;
+            }
+            prefs().edit().putBoolean(AUTO_UPDATES, enabled).apply();
+            if (enabled && android.os.Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
+        });
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-2, -1);
+        size.setMarginStart(Ui.ipx(ACTION_GAP));
+        footer.addView(automatic, size);
+    }
+
+    private void checkForUpdates() {
+        AboutUpdates.show(this, new AlertDialog.Builder(this), rtl, updateLabels(t));
     }
 
     private void drawQr(ImageView image, String url) throws Exception {

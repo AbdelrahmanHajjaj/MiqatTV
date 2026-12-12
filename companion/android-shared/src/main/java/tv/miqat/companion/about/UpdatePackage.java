@@ -1,6 +1,5 @@
 package tv.miqat.companion.about;
 
-import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
@@ -31,6 +30,7 @@ final class UpdatePackage {
 
     static int stage(Context context, AboutUpdates.Result update, IntConsumer progress)
             throws IOException, PackageManager.NameNotFoundException {
+        UpdateNotifications.takeFailure(context);
         Path apk = Files.createTempFile(context.getCacheDir().toPath(), "miqat-update-", ".apk");
         try {
             download(new URL(update.url()), apk, progress);
@@ -66,11 +66,13 @@ final class UpdatePackage {
         }
     }
 
-    static void confirm(Activity activity, int id, String failureText) throws IOException {
-        PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
-        Intent result = new Intent(activity, UpdateConfirmation.class).putExtra(UpdateConfirmation.FAILURE_TEXT, failureText);
+    static void confirm(Context context, int id, UpdateNotifications.Labels labels) throws IOException {
+        PackageInstaller installer = context.getPackageManager().getPackageInstaller();
+        Intent result = new Intent(context, UpdateConfirmation.class)
+                .putExtra(UpdateConfirmation.TITLE, labels.title())
+                .putExtra(UpdateConfirmation.INSTALL, labels.install());
         int flags = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
-        PendingIntent status = PendingIntent.getActivity(activity, id, result, flags);
+        PendingIntent status = PendingIntent.getBroadcast(context, id, result, flags);
         try (PackageInstaller.Session session = installer.openSession(id)) {
             session.commit(status.getIntentSender());
         } catch (IOException | RuntimeException failure) {

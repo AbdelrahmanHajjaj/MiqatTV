@@ -90,6 +90,8 @@ public class MainActivity extends Screen {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (prefs().getBoolean(AboutActivity.AUTO_UPDATES, false))
+            tv.miqat.companion.about.UpdateJob.setDaily(this, true, AboutActivity.updateLabels(t));
         if (readReplacement(getIntent())) build();
         runTest(getIntent());
     }
@@ -159,11 +161,23 @@ public class MainActivity extends Screen {
     }
 
     private boolean checkedReleaseNotes;
+    private boolean checkedUpdateResult;
+
+    @Override protected void onStart() {
+        super.onStart();
+        checkedUpdateResult = false;
+    }
 
     @Override
     public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
-        if (!focused || checkedReleaseNotes || t == null) return;
+        if (!focused || t == null) return;
+        if (!checkedUpdateResult) {
+            checkedUpdateResult = true;
+            if (tv.miqat.companion.about.AboutUpdates.onVisit(this, new android.app.AlertDialog.Builder(this),
+                    rtl, AboutActivity.updateLabels(t)) != null) return;
+        }
+        if (checkedReleaseNotes) return;
         checkedReleaseNotes = true;
         if (tv.miqat.companion.about.ReleaseNotes.claimAfterUpdate(this))
             startActivity(new Intent(this, AboutActivity.class).putExtra(AboutActivity.PAGE, AboutActivity.CHANGELOG));

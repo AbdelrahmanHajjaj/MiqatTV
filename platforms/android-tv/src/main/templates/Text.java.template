@@ -45,6 +45,7 @@ final class Text {
     String aboutEmail() { {{STRINGS:aboutEmail}} }
     String aboutBrowserUnavailable() { {{STRINGS:aboutBrowserUnavailable}} }
     String aboutCheckUpdates() { {{STRINGS:aboutCheckUpdates}} }
+    String aboutAutoUpdates() { {{STRINGS:aboutAutoUpdates}} }
     String aboutCheckingUpdates() { {{STRINGS:aboutCheckingUpdates}} }
     String aboutNoUpdate() { {{STRINGS:aboutNoUpdate}} }
     String aboutNewUpdate() { {{STRINGS:aboutNewUpdate}} }

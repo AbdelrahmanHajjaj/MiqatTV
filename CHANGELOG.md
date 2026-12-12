@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- Automatic updates on Miqat Phone and Android TV check at local midnight and install in the background. Pressing Back keeps an update running. If it fails, Miqat lets you know the next time you open it.
 - After an Android phone restarts, newly scheduled test alerts still arrive and results from before the restart are cleared.
 - GitHub preview builds now include pending changes in the in-app changelog.
 - Android TV rejects theme files with repeated fields.

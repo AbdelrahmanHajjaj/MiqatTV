@@ -46,9 +46,13 @@ dates, storage, scheduling, playback and UI stay in this shell.
   for the GitHub feedback form. GitHub sign-in is required. Email feedback is
   disabled.
 - On a sideloaded build, **Check for updates** compares the installed version
-  with the stable GitHub release. **Download and install** verifies the APK
-  before Android's installer opens. The changelog opens once after an upgrade
-  and stays under **About Miqat → Changelog**.
+  with the stable GitHub release. **Download and install** continues in the
+  background when you press Back. Turn on **Check for updates automatically**
+  to schedule a daily check for midnight in the TV's time zone. When Android
+  runs the check, Miqat downloads, verifies and installs newer releases. If
+  Android requires approval, open the update notification or return to Miqat.
+  Miqat shows installation failures when you next open Home. The changelog
+  opens once after an upgrade and stays under **About Miqat → Changelog**.
 - **Reminders & adhan → Adhan volume** runs from 0 to 100% in 5% steps. It
   applies to scheduled Adhan, tests and voice previews. At 100% playback follows
   the TV media volume.
