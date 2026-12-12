@@ -119,6 +119,11 @@ public final class UpdateMetadataCheck {
     }
 
     public static void automaticOffer(Activity activity, AlertDialog.Builder builder, boolean rtl) {
+        acceptedOffer(activity, builder, rtl).cancel();
+        manualPending(activity);
+    }
+
+    public static AlertDialog acceptedOffer(Activity activity, AlertDialog.Builder builder, boolean rtl) {
         AboutUpdates.Labels labels = labels();
         AboutUpdates.Result candidate = new AboutUpdates.Result(Integer.MAX_VALUE, "999.0.0",
                 "https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/v999.0.0/miqat-phone.apk");
@@ -131,8 +136,14 @@ public final class UpdateMetadataCheck {
             throw new AssertionError("An available foreground update must show its installation action");
         if (!dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick())
             throw new AssertionError("Could not accept the update offer");
-        if (dialog.isShowing()) dialog.cancel();
-        manualPending(activity);
+        if (!dialog.isShowing() || dialog.getButton(AlertDialog.BUTTON_POSITIVE).isShown())
+            throw new AssertionError("The accepted update should show its status with a Close action");
+        return dialog;
+    }
+
+    public static void assertNoFailure(Activity activity, AlertDialog.Builder builder, boolean rtl) {
+        if (AboutUpdates.onVisit(activity, builder, rtl, labels()) != null)
+            throw new AssertionError("Foreground failure was reported again on return");
     }
 
     public static void failureVisit(Activity activity, AlertDialog.Builder builder, boolean rtl) {
@@ -184,18 +195,24 @@ public final class UpdateMetadataCheck {
                 throw new IOException("Fixture metadata unavailable");
             }
         });
-        JobScheduler scheduler = context.getSystemService(JobScheduler.class);
-        JobInfo daily = scheduler.getPendingJob(UpdateJob.DAILY);
-        JobInfo lookup = new JobInfo.Builder(UpdateJob.MANUAL, daily.getService())
-                .setExtras(daily.getExtras()).setOverrideDeadline(0).build();
         try {
-            if (scheduler.schedule(lookup) != JobScheduler.RESULT_SUCCESS || !reading.await(30, TimeUnit.SECONDS))
+            startDailyLookup(context);
+            if (!reading.await(30, TimeUnit.SECONDS))
                 throw new AssertionError("The automatic worker did not start reading metadata");
             accept.run();
             manualPending(context);
         } finally {
             release.countDown();
         }
+    }
+
+    static void startDailyLookup(Context context) {
+        JobScheduler scheduler = context.getSystemService(JobScheduler.class);
+        JobInfo daily = scheduler.getPendingJob(UpdateJob.DAILY);
+        JobInfo lookup = new JobInfo.Builder(UpdateJob.MANUAL, daily.getService())
+                .setExtras(daily.getExtras()).setOverrideDeadline(0).build();
+        if (scheduler.schedule(lookup) != JobScheduler.RESULT_SUCCESS)
+            throw new AssertionError("Could not dispatch the automatic update fixture");
     }
 
     public static void manualPending(Context context) {
@@ -285,7 +302,8 @@ public final class UpdateMetadataCheck {
         }
     }
 
-    public static void approval(Instrumentation test, Activity activity) throws Exception {
+    public static void approval(Instrumentation test, Activity activity, java.util.concurrent.Callable<Void> returnToApp)
+            throws Exception {
         if (activity.getSystemService(NotificationManager.class).areNotificationsEnabled())
             throw new AssertionError("Disable notifications for the foreground approval case");
         PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
@@ -301,6 +319,14 @@ public final class UpdateMetadataCheck {
                 session.fsync(output);
             }
             UpdatePackage.confirm(activity, id, labels().notification());
+            if (returnToApp != null) {
+                long pendingDeadline = SystemClock.elapsedRealtime() + 30_000;
+                while (!UpdateConfirmation.pending(activity) && SystemClock.elapsedRealtime() < pendingDeadline)
+                    SystemClock.sleep(50);
+                if (!UpdateConfirmation.pending(activity))
+                    throw new AssertionError("Android did not request approval while Miqat was in the background");
+                returnToApp.call();
+            }
             long deadline = SystemClock.elapsedRealtime() + 30_000;
             boolean cancelled = false;
             while (SystemClock.elapsedRealtime() < deadline) {

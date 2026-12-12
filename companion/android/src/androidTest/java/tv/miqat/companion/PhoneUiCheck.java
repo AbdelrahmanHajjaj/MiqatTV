@@ -38,11 +38,89 @@ final class PhoneUiCheck {
                 activity.tab("phone-settings");
                 activity.phoneUi.open("about");
             });
-            UpdateMetadataCheck.approval(test, activity);
+            UpdateMetadataCheck.approval(test, activity, null);
+            LiveUiCheck.click(test, activity, "phone.about.credits");
+            LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_HOME);
+            LiveUiCheck.untilUi(test, () -> !activity.phoneForeground);
+            UpdateMetadataCheck.approval(test, activity, () -> {
+                PhoneRuntimeCheck.shell(test, "am task focus " + activity.getTaskId());
+                LiveUiCheck.untilUi(test, () -> activity.phoneForeground);
+                LiveUiCheck.until(() -> activeText(test, "Amiri by Khaled Hosny"));
+                LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
+                LiveUiCheck.until(() -> activeText(test, activity.t("aboutNewUpdate")));
+                LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
+                LiveUiCheck.untilUi(test, activity::hasWindowFocus);
+                LiveUiCheck.click(test, activity, "phone.about.check-updates");
+                return null;
+            });
             on(test, () -> check(activity.section.equals("about") && activity.hasWindowFocus(),
                     "After declining: page=" + activity.page + ", section=" + activity.section + ", focus=" + activity.hasWindowFocus()));
         } finally {
             on(test, activity::finish);
+        }
+    }
+
+    private static boolean activeText(Instrumentation test, String text) {
+        var root = test.getUiAutomation().getRootInActiveWindow();
+        return root != null && !root.findAccessibilityNodeInfosByText(text).isEmpty();
+    }
+
+    static void foregroundUpdate(Instrumentation test) throws Exception {
+        Context context = test.getTargetContext();
+        check(context.getSystemService(android.net.ConnectivityManager.class).getActiveNetwork() == null
+                        && !context.getSystemService(android.app.NotificationManager.class).areNotificationsEnabled(),
+                "Disable networking and notifications before the foreground failure check");
+        MainActivity activity = (MainActivity) test.startActivitySync(new Intent(context, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+        android.app.AlertDialog[] offer = new android.app.AlertDialog[1];
+        String run = "cmd jobscheduler run -f " + activity.getPackageName() + " " + tv.miqat.companion.about.UpdateJob.MANUAL;
+        try {
+            on(test, () -> {
+                activity.tab("phone-settings");
+                activity.phoneUi.open("about");
+                offer[0] = UpdateMetadataCheck.acceptedOffer(activity, activity.views.dialog(), activity.ar);
+            });
+            LiveUiCheck.until(() -> activeText(test, "Downloading"));
+            PhoneRuntimeCheck.shell(test, run);
+            LiveUiCheck.until(() -> activeText(test, "Install failed"));
+            on(test, () -> check(offer[0].getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick(),
+                    "Failed update did not offer an in-place retry"));
+            LiveUiCheck.until(() -> activeText(test, "Downloading"));
+            LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
+            LiveUiCheck.untilUi(test, activity::hasWindowFocus);
+            UpdateMetadataCheck.manualPending(activity);
+            LiveUiCheck.click(test, activity, "phone.about.check-updates");
+            LiveUiCheck.until(() -> activeText(test, activity.t("aboutDownloadingUpdate")));
+            PhoneRuntimeCheck.shell(test, run);
+            LiveUiCheck.until(() -> activeText(test, activity.t("aboutInstallUpdateFailed")));
+            LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
+            LiveUiCheck.untilUi(test, activity::hasWindowFocus);
+            on(test, () -> UpdateMetadataCheck.assertNoFailure(activity, activity.views.dialog(), activity.ar));
+        } finally {
+            UpdateMetadataCheck.cancelManual(context);
+            on(test, activity::finish);
+        }
+    }
+
+    static void updateOptOut(Instrumentation test) throws Exception {
+        Context context = test.getTargetContext();
+        Intent launch = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+        MainActivity activity = (MainActivity) test.startActivitySync(launch);
+        boolean original = PhoneStore.read(context).value("about.auto-updates").equals("true");
+        try {
+            on(test, () -> {
+                activity.tab("phone-settings");
+                activity.phoneUi.open("about");
+                if (original) activity.phoneUi.save("about.auto-updates", "false");
+            });
+            tv.miqat.companion.about.UpdateOptOutCheck.run(context, action -> on(test, action),
+                    () -> activity.body.findViewWithTag("phone.about.auto-updates.edit").performClick());
+        } finally {
+            UpdateMetadataCheck.cancelManual(context);
+            on(test, () -> {
+                activity.phoneUi.save("about.auto-updates", Boolean.toString(original));
+                activity.finish();
+            });
         }
     }
 

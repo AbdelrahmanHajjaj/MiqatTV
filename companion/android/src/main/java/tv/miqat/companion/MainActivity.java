@@ -904,7 +904,8 @@ public final class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
-        if (!focused || checkedReleaseNotes || phoneUi == null || page.equals("onboarding")
+        if (!focused || phoneUi == null || phoneUi.showUpdateResultOnFocus()) return;
+        if (checkedReleaseNotes || page.equals("onboarding")
                 || android.appwidget.AppWidgetManager.ACTION_APPWIDGET_CONFIGURE.equals(getIntent().getAction())) return;
         checkedReleaseNotes = true;
         phoneUi.showReleaseNotesAfterUpdate();

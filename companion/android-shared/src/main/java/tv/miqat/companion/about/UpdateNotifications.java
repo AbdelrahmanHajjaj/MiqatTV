@@ -25,15 +25,20 @@ final class UpdateNotifications {
         long now = SystemClock.elapsedRealtime();
         if (percent > 0 && percent < 100 && now - lastProgress < 1000) return;
         lastProgress = now;
+        AboutUpdates.progress(percent);
         String text = percent == UpdatePackage.VERIFYING ? labels.verifying() : labels.downloading();
         post(context, labels.title(), builder(context, labels.title(), text)
                 .setOngoing(true).setProgress(100, Math.max(0, percent), percent < 0));
     }
 
     static synchronized void failed(Context context) {
+        clear(context);
+        if (AboutUpdates.showFailure()) {
+            takeFailure(context);
+            return;
+        }
         if (!context.getSharedPreferences(CHANNEL, Context.MODE_PRIVATE).edit().putBoolean("failed", true).commit())
             Log.w("MiqatUpdate", "Could not save the failed update for the next visit");
-        clear(context);
     }
 
     static synchronized boolean takeFailure(Context context) {

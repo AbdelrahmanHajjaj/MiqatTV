@@ -28,6 +28,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
     }
 
     public static void onPause(Activity activity) {
+        AboutUpdates.onPause(activity);
         if (foreground.get() == activity) foreground.clear();
     }
 
@@ -79,6 +80,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
                 PendingIntent open = PendingIntent.getActivity(context, id, new Intent(confirm).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
                 UpdateNotifications.approval(context, title, result.getStringExtra(INSTALL), open);
+                AboutUpdates.dismissProgress();
                 Activity host = foreground.get();
                 if (host != null && !host.isFinishing() && !host.isDestroyed()) {
                     try {
@@ -99,6 +101,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
             offeredSession = -1;
         }
         if (status == PackageInstaller.STATUS_SUCCESS || status == PackageInstaller.STATUS_FAILURE_ABORTED) {
+            AboutUpdates.dismissProgress();
             UpdateNotifications.takeFailure(context);
             UpdateNotifications.clear(context);
         } else {

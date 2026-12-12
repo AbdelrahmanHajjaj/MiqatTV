@@ -16,6 +16,7 @@ import java.util.function.ObjLongConsumer;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import javax.net.ssl.HttpsURLConnection;
@@ -28,6 +29,8 @@ public final class AboutUpdates {
     private static final String DOWNLOAD = "https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/";
     private static final int MAX_BYTES = 4096;
     private static final int TIMEOUT_MS = 5000;
+    private static WeakReference<AlertDialog> progressDialog = new WeakReference<>(null);
+    private static Labels progressLabels;
 
     public record Labels(String title, String checking, String current, String available,
                          String failed, String install, String downloading, String verifying,
@@ -80,6 +83,12 @@ public final class AboutUpdates {
         if (!available(activity)) return null;
         if (UpdateConfirmation.resume(activity)) return null;
         AlertDialog dialog = dialog(builder, rtl, labels, labels.checking());
+        Result queued = UpdateJob.manualOffer(activity);
+        if (queued != null) {
+            offer(activity, dialog, queued, labels);
+            watch(activity, dialog, labels);
+            return dialog;
+        }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.GONE);
         check(activity, (found, installed) -> {
             if (!dialog.isShowing()) return;
@@ -137,9 +146,48 @@ public final class AboutUpdates {
         dialog.setMessage(labels.available() + " · \u2066" + update.version() + "\u2069");
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.VISIBLE);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-            if (UpdateConfirmation.resume(activity) || UpdateJob.install(activity, update, labels.notification())) dialog.dismiss();
-            else dialog.setMessage(labels.installFailed());
+            if (UpdateConfirmation.resume(activity)) {
+                dialog.dismiss();
+                return;
+            }
+            watch(activity, dialog, labels);
+            UpdateJob.install(activity, update, labels.notification());
         });
+    }
+
+    private static void watch(Activity activity, AlertDialog dialog, Labels labels) {
+        dialog.setOwnerActivity(activity);
+        progressDialog = new WeakReference<>(dialog);
+        progressLabels = labels;
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.GONE);
+        progress(UpdatePackage.INDETERMINATE);
+    }
+
+    static void progress(int percent) {
+        AlertDialog dialog = progressDialog.get();
+        if (dialog == null || !dialog.isShowing()) return;
+        String message = percent == UpdatePackage.VERIFYING ? progressLabels.verifying() : progressLabels.downloading();
+        dialog.setMessage(percent < 0 ? message : message + " " + percent + "%");
+    }
+
+    static boolean showFailure() {
+        AlertDialog dialog = progressDialog.get();
+        if (dialog == null || !dialog.isShowing()) return false;
+        dialog.setMessage(progressLabels.installFailed());
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.VISIBLE);
+        progressDialog.clear();
+        return true;
+    }
+
+    static void dismissProgress() {
+        AlertDialog dialog = progressDialog.get();
+        if (dialog != null && dialog.isShowing()) dialog.dismiss();
+        progressDialog.clear();
+    }
+
+    static void onPause(Activity activity) {
+        AlertDialog dialog = progressDialog.get();
+        if (dialog != null && dialog.getOwnerActivity() == activity) dismissProgress();
     }
 
     private static void check(Activity activity, ObjLongConsumer<Result> finished) {

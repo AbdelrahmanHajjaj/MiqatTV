@@ -27,7 +27,8 @@ public final class CompanionCheck extends Instrumentation {
     String backgroundSuite = "";
     boolean calendarReturn, phoneControls, phoneDialog, phoneTests, phoneLibrary, phoneAudioRoute, setupLocation, widgetSmall;
     boolean mapNetwork, phoneFasting, phoneFocus;
-    boolean updateInstall, updateInstalled, updateBackground, updateApproval;
+    boolean updateForeground;
+    boolean updateInstall, updateInstalled, updateBackground, updateApproval, updateOptOut;
     boolean guidedCleanup;
     boolean tvTabOnly;
     String radio = "";
@@ -73,7 +74,9 @@ public final class CompanionCheck extends Instrumentation {
         updateInstall = suite.equals("update-install");
         updateInstalled = suite.equals("update-installed");
         updateBackground = suite.equals("update-background");
+        updateForeground = suite.equals("update-foreground");
         updateApproval = suite.equals("update-approval");
+        updateOptOut = suite.equals("update-opt-out");
         guidedCleanup = suite.equals("guided-tv-cleanup");
         tvTabOnly = suite.equals("phone-tv-tab");
         locationApprox = suite.equals("phone-location-approx");
@@ -127,9 +130,21 @@ public final class CompanionCheck extends Instrumentation {
                 finish(-1, result);
                 return;
             }
+            if (updateOptOut) {
+                PhoneUiCheck.updateOptOut(this);
+                result.putString("stream", "PASS: disabling automatic updates stops lookup and abandons a staged APK before commit");
+                finish(-1, result);
+                return;
+            }
             if (updateBackground) {
                 PhoneUiCheck.backgroundUpdate(this);
                 result.putString("stream", "PASS: daily update schedule, manual install after Back and activity finish, progress notification\n");
+                finish(-1, result);
+                return;
+            }
+            if (updateForeground) {
+                PhoneUiCheck.foregroundUpdate(this);
+                result.putString("stream", "PASS: foreground progress, offline failure and retry, Back and About reattachment\n");
                 finish(-1, result);
                 return;
             }

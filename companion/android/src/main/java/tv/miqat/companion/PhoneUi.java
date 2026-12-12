@@ -30,6 +30,8 @@ import java.util.*;
 final class PhoneUi {
     private static final String TAG = "MiqatPhoneUi";
     private android.app.AlertDialog updateDialog;
+    private AlertDialog visitDialog;
+    private boolean updateVisitDue;
     final MainActivity a;
     PhoneData data;
     PhoneStore settings;
@@ -360,9 +362,14 @@ final class PhoneUi {
         boolean enabled = automaticUpdatesEnabled();
         AboutUpdates.Labels labels = updateLabels();
         if (!UpdateJob.setDaily(a, enabled, labels)) Log.w(TAG, "Could not schedule daily updates");
-        if (updateDialog == null || !updateDialog.isShowing()) {
-            updateDialog = AboutUpdates.onVisit(a, a.views.dialog(), a.ar, labels);
-        }
+        updateVisitDue = visitDialog == null || !visitDialog.isShowing();
+    }
+
+    boolean showUpdateResultOnFocus() {
+        if (!updateVisitDue || !a.phoneForeground || updateDialog != null && updateDialog.isShowing()) return false;
+        updateVisitDue = false;
+        visitDialog = AboutUpdates.onVisit(a, a.views.dialog(), a.ar, updateLabels());
+        return visitDialog != null;
     }
 
     private void openAboutLink(String url) {
