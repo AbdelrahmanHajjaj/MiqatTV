@@ -22,6 +22,7 @@ final class PhoneAlertTest {
     private static final int REQUEST = 41703;
     private static final String PENDING = "test-event", ACTIVE = "active-test";
     static final String PLAY_PREVIEW = "tv.miqat.companion.PLAY_TEST_PREVIEW";
+    private static final String RESULT = "test-result", RESULT_BOOT = "test-result-boot";
     private static String previewRequest;
 
     enum Result {
@@ -42,11 +43,30 @@ final class PhoneAlertTest {
     private static int boot(Context c) {
         return Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
     }
-    private static JSONObject read(Context c, String key) throws IOException, JSONException {
-        String raw = PhoneStore.preferences(c).getString(key, "");
-        if (raw.isEmpty()) return null;
-        if (raw.length() > 1024) throw new IOException("Invalid test record");
-        JSONObject value = new JSONObject(raw);
+    private static JSONObject currentRecord(Context c, String key) {
+        SharedPreferences prefs = PhoneStore.preferences(c);
+        if (!prefs.contains(key)) return null;
+        int current = boot(c);
+        JSONObject value = null;
+        try {
+            String raw = prefs.getString(key, "");
+            if (raw.length() > 1024) throw new IOException("Invalid test record");
+            value = new JSONObject(raw);
+            if (sameBoot(value, current)) {
+                validateRecord(value);
+                return value;
+            }
+        } catch (IOException | JSONException | ClassCastException invalid) {
+            Log.w(TAG, "Invalid " + key + " test record", invalid);
+        }
+        SharedPreferences.Editor edit = prefs.edit().remove(key);
+        if (sameBoot(value, current)) storeResult(edit, current, Result.FAILED);
+        if (PENDING.equals(key)) manager(c).cancel(operation(c, ""));
+        edit.apply();
+        return null;
+    }
+
+    private static void validateRecord(JSONObject value) throws IOException, JSONException {
         String id = value.getString("id"), mode = value.getString("mode");
         long created = value.getLong("created"), due = value.getLong("due");
         if (!id.matches("phone:test:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")
@@ -55,11 +75,40 @@ final class PhoneAlertTest {
                 || value.has("prayer") && (!mode.equals("adhan")
                     || !PhoneTestPreview.Companion.isPrayer(value.getInt("prayer"))))
             throw new IOException("Invalid test record");
-        return value;
     }
-    private static boolean valid(Context c, JSONObject record, long now) throws JSONException {
-        return record != null && record.getInt("boot") == boot(c)
-                && now >= record.getLong("created") && now < record.getLong("due") + EXPIRY_MS;
+    private static boolean sameBoot(JSONObject record, int current) {
+        return current >= 0 && record != null && Integer.valueOf(current).equals(record.opt("boot"));
+    }
+
+    private static boolean valid(JSONObject record, long now) {
+        return record != null && now >= record.optLong("created") && now < record.optLong("due") + EXPIRY_MS;
+    }
+
+    private static SharedPreferences.Editor clearResult(SharedPreferences.Editor edit) {
+        return edit.remove(RESULT).remove(RESULT_BOOT);
+    }
+
+    private static SharedPreferences.Editor storeResult(SharedPreferences.Editor edit, int current, Result result) {
+        if (current < 0 || result.messageKey.isEmpty()) return clearResult(edit);
+        return edit.putString(RESULT, result.messageKey).putInt(RESULT_BOOT, current);
+    }
+
+    static String result(Context c) {
+        synchronized (PhoneStore.LOCK) {
+            SharedPreferences prefs = PhoneStore.preferences(c);
+            if (!prefs.contains(RESULT) && !prefs.contains(RESULT_BOOT)) return "";
+            int current = boot(c);
+            try {
+                if (current >= 0 && prefs.getInt(RESULT_BOOT, -1) == current) {
+                    String value = prefs.getString(RESULT, "");
+                    if (!value.isEmpty()) return value;
+                }
+            } catch (ClassCastException invalid) {
+                Log.w(TAG, "Invalid stored test result or boot count", invalid);
+            }
+            clearResult(prefs.edit()).apply();
+            return "";
+        }
     }
 
     static Result schedule(Context c, boolean adhan) { return schedule(c, adhan, null); }
@@ -76,12 +125,14 @@ final class PhoneAlertTest {
                 PhoneStore settings = PhoneStore.read(c);
                 String channel = adhan ? PhoneAlarms.playbackChannel(c, settings.value("reminders.full-screen").equals("true")) : PhoneAlarms.ALERTS;
                 if (!PhoneAlarms.channel(c, channel)) return Result.PERMISSION_MISSING;
+                int currentBoot = boot(c);
+                if (currentBoot < 0) throw new IOException("Cannot determine boot count for test alert");
                 long now = SystemClock.elapsedRealtime();
                 JSONObject record = new JSONObject().put("id", "phone:test:" + UUID.randomUUID())
                         .put("mode", adhan ? "adhan" : "notification").put("created", now)
-                        .put("due", now + GRACE_MS).put("boot", boot(c)).put("prayer", prayer);
-                if (!PhoneStore.preferences(c).edit().putString(PENDING, record.toString())
-                        .remove(ACTIVE).remove("test-result").commit()) throw new IOException("Cannot save test");
+                        .put("due", now + GRACE_MS).put("boot", currentBoot).put("prayer", prayer);
+                if (!clearResult(PhoneStore.preferences(c).edit()).putString(PENDING, record.toString())
+                        .remove(ACTIVE).commit()) throw new IOException("Cannot save test");
                 PendingIntent pending = operation(c, record.getString("id"));
                 boolean exact = PhoneAlarms.exact(c);
                 if (exact) {
@@ -135,7 +186,9 @@ final class PhoneAlertTest {
     }
 
     static void saveResult(Context c, Result result) {
-        PhoneStore.preferences(c).edit().putString("test-result", result.messageKey).apply();
+        synchronized (PhoneStore.LOCK) {
+            storeResult(PhoneStore.preferences(c).edit(), boot(c), result).apply();
+        }
     }
 
     static Result preview(Context c, int prayer, PhoneTestPreview kind) {
@@ -158,32 +211,31 @@ final class PhoneAlertTest {
 
     static boolean pending(Context c) {
         synchronized (PhoneStore.LOCK) {
-            String key = PENDING;
-            try {
-                JSONObject record = read(c, PENDING);
-                if (record == null) {
-                    key = ACTIVE;record = read(c, ACTIVE);
-                    if (record == null || !record.optString("state").equals("claimed")) return false;
-                }
-                if (valid(c, record, SystemClock.elapsedRealtime())) return true;
-            } catch (IOException | JSONException | ClassCastException invalid) { Log.w(TAG, "Test alert token invalid", invalid); }
-            PhoneStore.preferences(c).edit().remove(key).putString("test-result", Result.FAILED.messageKey).apply();
+            for (String key : new String[] {PENDING, ACTIVE}) {
+                JSONObject record = currentRecord(c, key);
+                if (record == null || (ACTIVE.equals(key) && !"claimed".equals(record.optString("state")))) continue;
+                if (valid(record, SystemClock.elapsedRealtime())) return true;
+                storeResult(PhoneStore.preferences(c).edit().remove(key), boot(c), Result.FAILED).apply();
+            }
             return false;
         }
     }
     static long remainingSeconds(Context c) {
         synchronized (PhoneStore.LOCK) {
-            try { JSONObject record = read(c, PENDING);return record == null ? 0 : Math.max(0, (record.getLong("due") - SystemClock.elapsedRealtime() + 999) / 1000); }
-            catch (IOException | JSONException | ClassCastException invalid) { Log.w(TAG, "Test alert state invalid", invalid); return 0; }
+            JSONObject record = currentRecord(c, PENDING);
+            return record == null ? 0 : Math.max(0, (record.optLong("due") - SystemClock.elapsedRealtime() + 999) / 1000);
         }
     }
     // Persist one-shot consumption before any output can begin, including stale callback cleanup.
     @android.annotation.SuppressLint("ApplySharedPref")
     static JSONObject claim(Context c, String id, long now) throws IOException, JSONException {
         synchronized (PhoneStore.LOCK) {
-            JSONObject record = read(c, PENDING);
+            JSONObject record = currentRecord(c, PENDING);
             if (record == null || !record.getString("id").equals(id)) return null;
-            if (!valid(c, record, now)) { PhoneStore.preferences(c).edit().remove(PENDING).putString("test-result", Result.FAILED.messageKey).commit();return null; }
+            if (!valid(record, now)) {
+                storeResult(PhoneStore.preferences(c).edit().remove(PENDING), boot(c), Result.FAILED).commit();
+                return null;
+            }
             if (now < record.getLong("due")) return null;
             record.put("state", "claimed");
             if (!PhoneStore.preferences(c).edit().remove(PENDING).putString(ACTIVE, record.toString()).commit())
@@ -194,23 +246,23 @@ final class PhoneAlertTest {
     static boolean starting(Context c, String id) {
         synchronized (PhoneStore.LOCK) {
             try {
-                JSONObject record = read(c, ACTIVE);
+                JSONObject record = currentRecord(c, ACTIVE);
                 long now = SystemClock.elapsedRealtime();
-                if (!valid(c, record, now) || !record.getString("id").equals(id)
+                if (!valid(record, now) || !record.getString("id").equals(id)
                         || !record.getString("mode").equals("adhan") || !record.optString("state").equals("claimed")
                         || now < record.getLong("due")) return false;
                 record.put("state", "playing");
                 return PhoneStore.preferences(c).edit().putString(ACTIVE, record.toString()).commit();
-            } catch (IOException | JSONException | ClassCastException invalid) { Log.w(TAG, "Test alert state invalid", invalid); return false; }
+            } catch (JSONException invalid) { Log.w(TAG, "Test alert state invalid", invalid); return false; }
         }
     }
     static boolean allowed(Context c, String id) {
         synchronized (PhoneStore.LOCK) {
             try {
-                JSONObject record = read(c, ACTIVE);
-                return record != null && record.getInt("boot") == boot(c) && record.getString("id").equals(id)
+                JSONObject record = currentRecord(c, ACTIVE);
+                return record != null && record.getString("id").equals(id)
                         && record.optString("state").equals("playing") && record.getString("mode").equals("adhan");
-            } catch (IOException | JSONException | ClassCastException invalid) { Log.w(TAG, "Test alert state invalid", invalid); return false; }
+            } catch (JSONException invalid) { Log.w(TAG, "Test alert state invalid", invalid); return false; }
         }
     }
     // Complete the durable token before a later callback or service start can inspect it.
@@ -218,22 +270,35 @@ final class PhoneAlertTest {
     static void finished(Context c, String id, Result result) {
         synchronized (PhoneStore.LOCK) {
             try {
-                JSONObject record = read(c, ACTIVE);
+                JSONObject record = currentRecord(c, ACTIVE);
                 if (record == null || !record.getString("id").equals(id)) return;
-                PhoneStore.preferences(c).edit().remove(ACTIVE).putString("test-result", result.messageKey).commit();
-            } catch (IOException | JSONException | ClassCastException invalid) {
+                storeResult(PhoneStore.preferences(c).edit().remove(ACTIVE), boot(c), result).commit();
+            } catch (JSONException invalid) {
                 Log.w(TAG, "Test alert token invalid", invalid);
                 PhoneStore.preferences(c).edit().remove(ACTIVE).apply();
             }
         }
     }
+    static void onSystemBroadcast(Context c, String action) {
+        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+            cancel(c);
+            return;
+        }
+        if (!Intent.ACTION_BOOT_COMPLETED.equals(action) && !Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(action)) return;
+        synchronized (PhoneStore.LOCK) {
+            currentRecord(c, PENDING);
+            currentRecord(c, ACTIVE);
+            result(c);
+        }
+    }
+
     // Cancellation must be visible to queued receivers before this method returns.
     @android.annotation.SuppressLint("ApplySharedPref")
     static void cancel(Context c) {
         synchronized (PhoneStore.LOCK) {
             previewRequest = null;
             manager(c).cancel(operation(c, ""));
-            PhoneStore.preferences(c).edit().remove(PENDING).remove(ACTIVE).remove("test-result").commit();
+            clearResult(PhoneStore.preferences(c).edit()).remove(PENDING).remove(ACTIVE).commit();
             if (PhonePlayback.testPlaying()) PhonePlayback.stop(c);
             c.getSystemService(NotificationManager.class).cancel(NOTICE);
         }
@@ -246,8 +311,8 @@ final class PhoneAlertTest {
             if (!PhoneAlarms.notifications(c)) { finished(c, id, Result.PERMISSION_MISSING); return; }
             if (record.getString("mode").equals("notification")) {
                 synchronized (PhoneStore.LOCK) {
-                    JSONObject active = read(c, ACTIVE);
-                    if (!valid(c, active, SystemClock.elapsedRealtime()) || !active.getString("id").equals(id)
+                    JSONObject active = currentRecord(c, ACTIVE);
+                    if (!valid(active, SystemClock.elapsedRealtime()) || !active.getString("id").equals(id)
                             || !active.optString("state").equals("claimed")) return;
                     finished(c, id, PhoneAlarms.notifyTest(c, false) ? Result.SENT : Result.PERMISSION_MISSING);
                 }
@@ -270,7 +335,7 @@ final class PhoneAlertTest {
             }
         } catch (IOException | JSONException | ClassCastException | IllegalArgumentException failed) {
             Log.e(TAG, "Test alert finish failed", failed);
-            PhoneStore.preferences(c).edit().remove(PENDING).remove(ACTIVE).putString("test-result", Result.FAILED.messageKey).apply();
+            finished(c, id, Result.FAILED);
         }
     }
 }

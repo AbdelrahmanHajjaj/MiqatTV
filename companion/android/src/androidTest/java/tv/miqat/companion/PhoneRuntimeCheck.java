@@ -104,6 +104,31 @@ final class PhoneRuntimeCheck {
         }
     }
 
+    static PhoneStore withDistantFajr(PhoneStore settings, String mode) throws Exception {
+        Map<String, String> changes = new LinkedHashMap<>();
+        changes.put("reminders.enabled", "true");
+        changes.put("prayer.location-ready", "true");
+        changes.put("call.fajr.mode", mode);
+        changes.put("call.fajr.enabled", "true");
+        changes.put("call.fajr.weekdays", "127");
+        changes.put("quiet.enabled", "false");
+        changes.put("prayer.latitude", "30.0444");
+        changes.put("prayer.longitude", "31.2357");
+        changes.put("prayer.method", "EGYPTIAN");
+        changes.put("prayer.zone", "Africa/Cairo");
+        changes.put("call.fajr.offset", "0");
+        for (String prayer : new String[] {"dhuhr", "asr", "maghrib", "isha"})
+            changes.put("call." + prayer + ".mode", "off");
+        PhoneStore base = settings.changed(changes);
+        long now = System.currentTimeMillis();
+        return base.changed(Collections.singletonMap("call.fajr.offset", base.day(now, 0).times[0] >= now ? "30" : "-30"));
+    }
+
+    static void checkRegisteredAlarm(Context c, long expected) {
+        AlarmManager.AlarmClockInfo alarm = c.getSystemService(AlarmManager.class).getNextAlarmClock();
+        CompanionCheck.check(alarm != null && alarm.getTriggerTime() == expected, "Actual OS alarm clock registration");
+    }
+
     static void run(Instrumentation test) throws Exception {
         PhoneAudioRouteCheck.run(test,false);
         PhonePresentationCheck.run(test,"all",false);
@@ -128,33 +153,11 @@ final class PhoneRuntimeCheck {
             PhonePlayback.stop(c);
             PhoneAlarms.cancel(c);
             Map<String, String> changes = new LinkedHashMap<>();
-            changes.put("reminders.enabled", "true");
-            changes.put("prayer.location-ready", "true");
             changes.put("reminders.volume", "0");
             changes.put("reminders.duration", "30");
             changes.put("reminders.full-screen", "false");
             changes.put("reminders.volume-keys", "false");
-            changes.put("call.fajr.mode", "adhan");
-            changes.put("call.fajr.enabled", "true");
-            changes.put("call.fajr.weekdays", "127");
-            changes.put("quiet.enabled", "false");
-            changes.put("prayer.latitude", "30.0444");
-            changes.put("prayer.longitude", "31.2357");
-            changes.put("prayer.method", "EGYPTIAN");
-            changes.put("prayer.zone", "Africa/Cairo");
-            changes.put("call.fajr.offset", "0");
-            for (String prayer : new String[] {"dhuhr", "asr", "maghrib", "isha"})
-                changes.put("call." + prayer + ".mode", "off");
-            PhoneStore base = PhoneStore.read(c).changed(changes);
-            // Keep real calculated Fajr away from this fixture's three-second alarm.
-            base =
-                    base.changed(
-                            Collections.singletonMap(
-                                    "call.fajr.offset",
-                                    base.day(System.currentTimeMillis(), 0).times[0]
-                                                    >= System.currentTimeMillis()
-                                            ? "30"
-                                            : "-30"));
+            PhoneStore base = withDistantFajr(PhoneStore.read(c).changed(changes), "adhan");
             base.save(c);
             PhoneAlarms.channels(c);
             c.sendBroadcast(new Intent(c, PrayerAlarm.class).setAction(PhoneAlarms.REFRESH));
@@ -183,11 +186,7 @@ final class PhoneRuntimeCheck {
             ReminderEvent event =
                     new ReminderEvent("phone:call:0:" + time, "call", 0, time, now - 65 * 60000L);
             PhoneAlarms.arm(c, event, now);
-            AlarmManager.AlarmClockInfo system =
-                    c.getSystemService(AlarmManager.class).getNextAlarmClock();
-            CompanionCheck.check(
-                    system != null && system.getTriggerTime() == time,
-                    "Actual OS alarm clock registration");
+            checkRegisteredAlarm(c, time);
             shell(test, "input keyevent KEYCODE_SLEEP");
             await(
                     test,
