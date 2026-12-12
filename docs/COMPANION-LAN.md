@@ -79,6 +79,13 @@ Mode installation flow. Those flows require their own TV authorization. Fresh
 pairing uses the current QR format. If the TV refuses the credential, the iPhone
 stops recording uploads and clears cached remote controls.
 
+After reinstalling Miqat on an Android TV, pair it again in the usual way.
+If the saved installation record conflicts with that pairing, the Android phone
+confirms the new grant. Over the approved debugging connection it asks the
+installed app whether its public certificate matches the pairing QR. The TV
+answers yes or no. The phone then replaces the installation record for the
+selected or forgotten pairing. An ambiguous or unconfirmed record stays in place.
+
 ## QR schema 4
 
 `MIQ4:` followed by 108 Base45 alphanumeric characters contains a 72-byte frame.

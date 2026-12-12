@@ -107,7 +107,7 @@ final class TvSetup {
         }, verified -> {
             if (a.page.equals(page) && selectedHost.equals(targetHost) && java.util.Objects.equals(pin, targetPin)) next.run();
         }, () -> {
-            if (a.page.equals(page)) a.navigate("pair");
+            if (a.page.equals(page)) a.pairingUi.openRepair(pin);
         });
     }
 

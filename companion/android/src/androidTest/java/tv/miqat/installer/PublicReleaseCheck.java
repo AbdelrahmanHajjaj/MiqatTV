@@ -50,6 +50,44 @@ public final class PublicReleaseCheck {
             rejects(() -> PairedDebuggingRecords.confirm(records, first, oldHost, 8000, ""));
             rejects(() -> PairedDebuggingRecords.confirm(records, "", oldHost, 8000, "FIRST_TV"));
             check(records.getAll().equals(before), "A refused connection must retain every TV's saved identity");
+            PairedAndroidUpdate.SetupQuery unexpected = path -> { throw new AssertionError("Unexpected setup query"); };
+            check(PairedAndroidUpdate.checkRepair(records, newHost, 7000, first, "FIRST_TV", unexpected) == null,
+                    "An ordinary upgrade of the same pairing works without a provider comparison");
+            rejects(() -> PairedAndroidUpdate.checkRepair(records, oldHost, 7000, third, "UNRELATED_TV", unexpected));
+            rejects(() -> PairedAndroidUpdate.checkRepair(records, oldHost, 7000, "invalid/path", "FIRST_TV", unexpected));
+            for (String answer : new String[]{null, "false", "1", "true extra"}) {
+                rejects(() -> PairedAndroidUpdate.checkRepair(records, oldHost, 7000, third, "FIRST_TV", path -> {
+                    check(path.equals("matches-pairing/" + third), "The setup query must check the selected pairing");
+                    return answer;
+                }));
+            }
+            PairedAndroidUpdate.MatchedInstallation match = PairedAndroidUpdate.checkRepair(
+                    records, oldHost, 7000, third, "FIRST_TV", path -> "true");
+            Set<String> allSaved = Set.of(first, second, third);
+            rejects(() -> match.save(third, allSaved));
+            rejects(() -> match.save(second, allSaved));
+            rejects(() -> match.save(third, Set.of(second)));
+            check(records.getAll().equals(before), "A refused repair must preserve every recorded installation");
+            PairedDebuggingRecords.afterPairing(records, first, third);
+            PairedAndroidUpdate.MatchedInstallation ambiguous = PairedAndroidUpdate.checkRepair(
+                    records, newHost, 7000, third, "FIRST_TV", path -> "true");
+            rejects(() -> ambiguous.save(third, allSaved));
+            match.save(third, allSaved);
+            check(!PairedDebuggingRecords.has(records, first) && PairedDebuggingRecords.port(records, third, oldHost) == 7000
+                            && PairedDebuggingRecords.port(records, second, newHost) == 6000
+                            && !records.contains("serial-" + oldHost) && !records.contains("port-" + oldHost)
+                            && "LEGACY_ONLY".equals(records.getString("serial-" + oldOnlyHost, null)),
+                    "Repair must replace the selected installation and only its matching legacy address");
+            String fourth = "d".repeat(64);
+            PairedAndroidUpdate.MatchedInstallation forgotten = PairedAndroidUpdate.checkRepair(
+                    records, "192.0.2.18", 8000, fourth, "FIRST_TV", path -> "true");
+            forgotten.save(fourth, Set.of(second, fourth));
+            check(!PairedDebuggingRecords.has(records, third) && PairedDebuggingRecords.port(records, fourth, "192.0.2.18") == 8000
+                            && PairedDebuggingRecords.port(records, second, newHost) == 6000,
+                    "Re-pairing after Forget TV must retire only that TV's obsolete installation");
+            PairedDebuggingRecords.confirm(records, first, oldHost, 9000, "DIFFERENT_TV");
+            check(PairedDebuggingRecords.port(records, first, oldHost) == 9000,
+                    "Another TV can use the vacated address after the matching legacy record is retired");
         } finally {
             check(records.edit().clear().commit(), "Could not remove the test records");
         }

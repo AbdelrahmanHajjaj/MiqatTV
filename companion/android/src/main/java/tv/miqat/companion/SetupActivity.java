@@ -44,7 +44,8 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
                 | org.json.JSONException | IllegalStateException | IllegalArgumentException failure) {
             Log.w(TAG, "Saved TV identity could not be verified for setup", failure);
             runOnUiThread(() -> {
-                setResult(RESULT_REPAIR_PAIRING);
+                setResult(RESULT_REPAIR_PAIRING, new android.content.Intent().putExtra(EXTRA_PAIRED_PIN,
+                        getIntent().getStringExtra(EXTRA_PAIRED_PIN)));
                 finish();
             });
             throw failure;
@@ -57,6 +58,12 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
                 || !verified.pin.equals(getIntent().getStringExtra(EXTRA_PAIRED_PIN)))
             throw new java.io.IOException("No verified pairing for the selected TV");
         return verified.pin;
+    }
+
+    @Override protected void repairPairedInstallation(String host, tv.miqat.installer.PairedAndroidUpdate.MatchedInstallation match)
+            throws Exception {
+        if (!verifyPairedTarget(host).consume()) throw new java.io.IOException("TV installation repair was interrupted");
+        new Phones(this).repairInstallation(selected, match);
     }
 
     @Override protected String pairedConnectInstruction() throws Exception {

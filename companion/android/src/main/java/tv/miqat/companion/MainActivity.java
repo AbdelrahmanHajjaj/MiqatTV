@@ -179,6 +179,8 @@ public final class MainActivity extends Activity {
             }
             if (state != null) {
                 settingsUi.restore(state);
+                if (page.equals("pair") && real() != null && real().phone.pin.equals(state.getString("repair-pin")))
+                    pairingUi.repairPin = real().phone.pin;
                 if (page.equals("lg-setup")) {
                     lgSetup = new LgSetup(this, tvSetup.channel);
                     lgSetup.restore(state);
@@ -472,6 +474,7 @@ public final class MainActivity extends Activity {
     }
 
     void navigate(String target) {
+        if (!page.equals(target)) pairingUi.repairPin = null;
         if (!page.equals(target) && tvUpdates.checkingIdentity()) cancelNetwork();
         if (phoneUi != null) phoneUi.locationUi.cancelLocation();
         if (qibla != null) qibla.stop();
@@ -804,7 +807,8 @@ public final class MainActivity extends Activity {
         if (request == SetupActivity.REQUEST_SETUP) {
             if (result == SetupActivity.RESULT_UPDATE_CONNECTION) tvUpdates.afterSetup(data);
             else if (result == RESULT_OK) pairingUi.openAfterSetup();
-            else if (result == SetupActivity.RESULT_REPAIR_PAIRING) navigate("pair");
+            else if (result == SetupActivity.RESULT_REPAIR_PAIRING)
+                pairingUi.openRepair(data == null ? null : data.getStringExtra(SetupActivity.EXTRA_PAIRED_PIN));
             else if (result == RESULT_CANCELED) render();
         }
         if (request == 73 && result == RESULT_OK && data != null && data.getData() != null) {
@@ -1047,6 +1051,7 @@ public final class MainActivity extends Activity {
         state.putBoolean("radio-popup", radio != null && radio.popup != null && radio.popup.isShowing());
         state.putInt("selected", selected);
         state.putString("page", page);
+        if (page.equals("pair") && pairingUi != null) state.putString("repair-pin", pairingUi.repairPin);
         state.putString("section", section);
         state.putString("query", query);
         if (real() != null) state.putString("selected-pin", real().phone.pin);

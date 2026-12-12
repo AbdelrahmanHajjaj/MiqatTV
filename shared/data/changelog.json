@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "After reinstalling Miqat on an Android TV, pair it again to update it from your Android phone.",
+     "ar": "بعد إعادة تثبيت ميقات على تلفاز أندرويد، أعد إقرانه لتحديثه من هاتف أندرويد."},
     {"en": "GitHub preview builds now include pending changes in the in-app changelog.",
      "ar": "يعرض سجل التغييرات داخل التطبيق الآن التغييرات المرتقبة في الإصدارات التجريبية المنشورة على GitHub."},
     {"en": "Android TV rejects theme files with repeated fields.",

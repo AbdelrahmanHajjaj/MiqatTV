@@ -112,7 +112,7 @@ final class TvUpdates {
                     () -> a.tvSetup.openPlatform(target.phone.profile, target.phone, channel)))
                     .setTag("tv.update.setup");
         } else if (status.equals("disconnected")) {
-            a.views.button(a.body, a.t("scan_qr"), () -> a.navigate("pair")).setTag("tv.update.repair");
+            a.views.button(a.body, a.t("scan_qr"), () -> a.pairingUi.openRepair(target.phone.pin)).setTag("tv.update.repair");
         }
         Check checked = result;
         if (checked != null && checked.available() != null) {

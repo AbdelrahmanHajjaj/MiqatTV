@@ -10,6 +10,17 @@ import kotlin.test.assertTrue
 
 class InstallerAdbTest {
     @Test
+    fun aVerifiedReinstallCanReplaceOnlyOneForgottenOrExplicitlySelectedBinding() {
+        val saved = setOf("old", "other", "new")
+        assertEquals("old", AndroidPackageUpdate.obsoleteInstallation(listOf("old"), saved, "old"))
+        assertEquals("old", AndroidPackageUpdate.obsoleteInstallation(listOf("old"), saved - "old", null))
+        assertNull(AndroidPackageUpdate.obsoleteInstallation(listOf("other"), saved, "old"))
+        assertNull(AndroidPackageUpdate.obsoleteInstallation(listOf("old"), saved, null))
+        assertNull(AndroidPackageUpdate.obsoleteInstallation(listOf("old", "other"), saved, "old"))
+        assertNull(AndroidPackageUpdate.obsoleteInstallation(emptyList(), saved, "old"))
+    }
+
+    @Test
     fun pairedUpdateNeedsAnInstalledPackageAndANewerVersion() {
         assertFalse(AndroidPackageUpdate.available(0, 7))
         assertFalse(AndroidPackageUpdate.available(-1, 7))

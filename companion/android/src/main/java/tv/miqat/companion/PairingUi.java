@@ -22,6 +22,7 @@ final class PairingUi {
     String pairState = "", pairCode = "";
     private final Handler polling = new Handler(Looper.getMainLooper());
     private boolean offerSync;
+    String repairPin;
 
     PairingUi(MainActivity activity) {
         a = activity;
@@ -32,6 +33,7 @@ final class PairingUi {
 
     private static final class Session {
         final PairRequest request;
+        final String previousPin;
         private final Handler replies = new Handler(Looper.getMainLooper());
         private final ExecutorService io = Executors.newSingleThreadExecutor();
         PairingUi attached;
@@ -41,6 +43,7 @@ final class PairingUi {
         Session(PairRequest request, PairingUi attached) {
             this.request = request;
             this.attached = attached;
+            this.previousPin = attached.repairPin;
         }
 
         void submit(Callable<Phones.Phone> exchange) {
@@ -116,6 +119,12 @@ final class PairingUi {
     void openAfterSetup() {
         a.navigate("pair");
         offerSync = true;
+    }
+
+    void openRepair(String pin) {
+        a.navigate("pair");
+        LanTv selected = a.real();
+        repairPin = selected != null && "android".equals(selected.phone.profile) && selected.phone.pin.equals(pin) ? pin : null;
     }
 
     void render() {
@@ -231,17 +240,29 @@ final class PairingUi {
     }
 
     private void requestPairing(PairRequest request) {
-        session = new Session(request, this);
+        Session requesting = new Session(request, this);
+        session = requesting;
         pairState = "requesting";
         requestBusy(true);
         a.render();
         String name = a.prefs().getString("phone-name", android.os.Build.MODEL);
         String phoneName = name.substring(0, Math.min(64, name.length()));
-        session.submit(() -> {
+        requesting.submit(() -> {
             Phones.Phone known = request.reconnect();
             if (known == null) request.request(phoneName);
-            return known;
+            return confirmedForRepair(known, requesting.previousPin);
         });
+    }
+
+    private Phones.Phone confirmedForRepair(Phones.Phone confirmed, String previousPin) {
+        if (confirmed != null && previousPin != null && "android".equals(confirmed.profile)) {
+            try {
+                tv.miqat.installer.PairedAndroidUpdate.afterPairing(a, previousPin, confirmed.pin);
+            } catch (IOException storageFailure) {
+                Log.w(TAG, "Could not record the TV selected for installation repair", storageFailure);
+            }
+        }
+        return confirmed;
     }
 
     private void requestBusy(boolean busy) {
@@ -282,7 +303,7 @@ final class PairingUi {
         polling.removeCallbacksAndMessages(null);
         polling.postDelayed(() -> {
             if (session == waiting && a.phoneForeground && a.page.equals("pair"))
-                waiting.submit(waiting.request::poll);
+                waiting.submit(() -> confirmedForRepair(waiting.request.poll(), waiting.previousPin));
         }, 1500);
     }
 
@@ -297,6 +318,7 @@ final class PairingUi {
             a.settingsUi.clearPending();
             boolean sync = offerSync;
             cancelPairing();
+            repairPin = null;
             a.page = sync ? "settings" : "overview";
             a.section = sync ? "sync" : "";
             if (sync) a.render();

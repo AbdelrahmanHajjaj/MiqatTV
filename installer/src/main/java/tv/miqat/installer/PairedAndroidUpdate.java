@@ -28,6 +28,49 @@ public final class PairedAndroidUpdate implements AutoCloseable {
                 && new File(context.getFilesDir(), "adb.crt").isFile();
     }
 
+    public static void afterPairing(Context context, String previous, String pin) throws IOException {
+        PairedDebuggingRecords.afterPairing(settings(context), previous, pin);
+    }
+
+    public static final class MatchedInstallation {
+        private final SharedPreferences records;
+        private final String host, pin, serial, previousPin;
+        private final int port;
+
+        private MatchedInstallation(SharedPreferences records, String host, int port, String pin, String serial, String previousPin) {
+            this.records = records;
+            this.host = host;
+            this.port = port;
+            this.pin = pin;
+            this.serial = serial;
+            this.previousPin = previousPin;
+        }
+
+        public void save(String currentPin, java.util.Set<String> savedPairings) throws IOException {
+            if (!pin.equals(currentPin)) throw new IOException("Selected TV changed during installation repair");
+            PairedDebuggingRecords.repair(records, pin, host, port, serial, previousPin, savedPairings);
+        }
+    }
+
+    interface SetupQuery {
+        String read(String path) throws IOException, InterruptedException;
+    }
+
+    static MatchedInstallation checkRepair(SharedPreferences records, String host, int port, String pin, String serial, SetupQuery query)
+            throws IOException, InterruptedException {
+        if (pin == null || !pin.matches("[0-9a-f]{64}") || !PairedDebuggingRecords.validSerial(serial))
+            throw new IOException("Invalid selected TV installation identity");
+        java.util.List<String> owners = PairedDebuggingRecords.serialOwners(records, serial);
+        if (PairedDebuggingRecords.has(records, pin) || owners.isEmpty()) {
+            PairedDebuggingRecords.verify(records, pin, host, serial);
+            return null;
+        }
+        if (owners.size() != 1) throw new IOException("More than one saved TV has this debugging identity");
+        if (!"true".equals(query.read("matches-pairing/" + pin)))
+            throw new IOException("Selected TV pairing did not match the installed app");
+        return new MatchedInstallation(records, host, port, pin, serial, owners.get(0));
+    }
+
     static void remember(Context context, String host, int port, Adb adb) throws IOException, InterruptedException {
         if (host == null || port <= 0) return;
         remember(context, host, port, serial(adb));
@@ -155,12 +198,12 @@ public final class PairedAndroidUpdate implements AutoCloseable {
         return actual;
     }
 
-    private static String serial(Adb adb) throws IOException, InterruptedException {
+    static String serial(Adb adb) throws IOException, InterruptedException {
         String value = adb.shell("getprop ro.serialno").out;
         return PairedDebuggingRecords.validSerial(value) ? value : "";
     }
 
-    private static SharedPreferences settings(Context context) {
+    static SharedPreferences settings(Context context) {
         return context.getSharedPreferences("android-tv-installation", Context.MODE_PRIVATE);
     }
 

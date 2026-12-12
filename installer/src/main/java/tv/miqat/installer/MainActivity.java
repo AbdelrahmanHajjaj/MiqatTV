@@ -52,6 +52,8 @@ public abstract class MainActivity extends Activity {
 
     protected abstract String verifiedPairingPin(String host) throws IOException;
 
+    protected abstract void repairPairedInstallation(String host, PairedAndroidUpdate.MatchedInstallation match) throws Exception;
+
     protected abstract String pairedConnectInstruction() throws Exception;
 
     protected InstallerPalette createPalette() { return InstallerPalette.DEFAULT; }
@@ -626,12 +628,19 @@ public abstract class MainActivity extends Activity {
     private File localApk;
     private int connectedPort;
 
-    private void connected(int generation, int port, Adb connection) {
+    private void connected(int generation, int port, Adb connection) throws Exception {
         String pin;
         String serial;
         try {
             pin = manageHost == null && targetHost != null ? verifiedPairingPin(targetHost) : null;
-            serial = pin == null ? null : PairedAndroidUpdate.verifiedSerial(this, targetHost, pin, connection);
+            serial = pin == null ? null : PairedAndroidUpdate.serial(connection);
+            if (pin != null) {
+                PairedAndroidUpdate.MatchedInstallation repair =
+                        PairedAndroidUpdate.checkRepair(PairedAndroidUpdate.settings(this), targetHost, port, pin, serial,
+                                new Tv(connection)::query);
+                if (generation != gen) return;
+                if (repair != null) repairPairedInstallation(targetHost, repair);
+            }
         } catch (IOException | InterruptedException error) {
             Log.w("MiqatInstaller", "Could not confirm the paired update connection", error);
             if (error instanceof InterruptedException) Thread.currentThread().interrupt();

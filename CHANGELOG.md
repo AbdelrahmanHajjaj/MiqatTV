@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- After reinstalling Miqat on an Android TV, pair it again to update it from your Android phone.
 - GitHub preview builds now include pending changes in the in-app changelog.
 - Android TV rejects theme files with repeated fields.
 - Phones confirm a saved Custom TV theme after reconnecting when the save reply is lost.

@@ -50,7 +50,7 @@ final class Tv {
     String query(String path) throws IOException, InterruptedException {
         Adb.Result r = adb.shell("content query --uri " + SETUP + path);
         int at = r.out.indexOf("json=");
-        return at < 0 ? null : r.out.substring(at + 5).trim();
+        return !r.ok() || at < 0 ? null : r.out.substring(at + 5).trim();
     }
 
     JSONObject info() throws IOException, InterruptedException {

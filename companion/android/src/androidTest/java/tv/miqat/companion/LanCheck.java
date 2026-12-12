@@ -1313,7 +1313,8 @@ final class LanCheck {
                                             "Unconfirmed identity keeps paired setup and installation unavailable");
                                     activity.body.findViewWithTag("tv.update.repair").performClick();
                                     PhoneUiCheck.check(activity.page.equals("pair") && activity.getWindow().getDecorView().findViewWithTag("pair.scan") != null
-                                                    && installer.get() == null, "Unconfirmed identity directs the user to scan the TV code");
+                                                    && phone.pin.equals(activity.pairingUi.repairPin) && installer.get() == null,
+                                            "Repair opens the normal QR scanner for the selected Android TV");
                                 });
                             }
                         } finally {
