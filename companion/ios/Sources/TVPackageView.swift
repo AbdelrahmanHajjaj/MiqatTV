@@ -18,9 +18,9 @@ struct TVPackageView: View {
 
     private static let platforms: [Platform] = PhoneData.load("tv-platforms")
     let preferences: PhonePreferences
-    private let setup: TVPackagePlatform?
-    private let pairedAction: PairedInstallerAction?
-    private var installerPage: TVInstallerPage { TVInstallerPage(pairedAction) }
+    private let installerPage: TVInstallerPage
+    private var setup: TVPackagePlatform? { installerPage.installer }
+    private var pairedAction: PairedInstallerAction? { installerPage.pairedAction }
     private var managedTV: PairedTV? {
         if case let .manageApps(tv)? = pairedAction { return tv }
         return nil
@@ -51,17 +51,15 @@ struct TVPackageView: View {
     @State private var verificationFailure: String?
     @State private var cleanupPackage: String?
 
-    init(preferences: PhonePreferences, setup: TVPackagePlatform? = nil, host: String = "", port: Int = 5555,
-         wireless: Bool = false, pairingPort: Int? = nil, pairedAction: PairedInstallerAction? = nil) {
+    init(preferences: PhonePreferences, page: TVInstallerPage = .packages, host: String = "", port: Int = 5555,
+         wireless: Bool = false, pairingPort: Int? = nil) {
         self.preferences = preferences
-        self.pairedAction = pairedAction
-        let platform = pairedAction.map { TVPackagePlatform(rawValue: $0.tv.profile) } ?? setup
-        self.setup = platform
-        let address = pairedAction.map { TVSetupAddress.paired($0.tv.endpoint.url.host ?? "") } ?? .editable(host)
+        installerPage = page
+        let address = page.pairedAction.map { TVSetupAddress.paired($0.tv.endpoint.url.host ?? "") } ?? .editable(host)
         _lg = StateObject(wrappedValue: LGSetup(address: address))
         _android = StateObject(wrappedValue: AndroidTVSetup(address: address, port: port, wireless: wireless,
-                                                           pairingPort: pairingPort, pairedAction: pairedAction))
-        _platform = State(initialValue: platform ?? .android)
+                                                           pairingPort: pairingPort))
+        _platform = State(initialValue: page.installer ?? .android)
     }
 
     private var savedTV: PairedTV? {
@@ -81,7 +79,7 @@ struct TVPackageView: View {
     private var connected: Bool { setup == .lg ? lg.connected : android.connected }
     private var setupBusy: Bool { setup == .lg ? lg.busy : android.busy }
     private var title: String {
-        if installerPage == .update { return "aboutCheckUpdates" }
+        if installerPage == .updateOnTV || installerPage.updatesLG { return "aboutCheckUpdates" }
         if managedTV != nil { return "tv_adb_cleanup_manage" }
         return switch setup {
         case .lg: "lg_intro"
@@ -92,7 +90,10 @@ struct TVPackageView: View {
 
     var body: some View {
         Form {
-            if setup == .lg {
+            if installerPage == .updateOnTV {
+                if channel == .production { Text(preferences.text("tv_manual_update_on_tv")) }
+                Text(preferences.text("tv_manual_update_usb"))
+            } else if setup == .lg {
                 lgConnection.disabled(!installerAvailable)
             } else if setup == .android {
                 if installerAvailable { androidConnection }
@@ -137,16 +138,14 @@ struct TVPackageView: View {
                                                 titleVisibility: .visible) {
                                 Button(preferences.text("lg_install")) {
                                     performInstallerAction {
-                                        if setup == .lg { lg.install(package, updateOnly: installerPage == .update) }
+                                        if setup == .lg { lg.install(package, updateOnly: installerPage.updatesLG) }
                                         else { android.install(package) }
                                     }
                                 }
                                 Button(preferences.text("cancel"), role: .cancel) {}
                             }
                     }
-                    if setup != .android || installerPage != .update || (connected && canInstall(package)) {
-                        ShareLink(item: package.url).disabled(setupBusy)
-                    }
+                    ShareLink(item: package.url).disabled(setupBusy)
                 }
                 if let task {
                     Button(preferences.text("cancel")) { task.cancel() }
@@ -195,11 +194,11 @@ struct TVPackageView: View {
         .onChange(of: connected) { _, connected in
             guard installerAvailable else { return }
             if connected && managedTV != nil { android.reviewCleanup() }
-            else if (setup == .lg || (setup == .android && installerPage == .setup)),
+            else if (setup == .lg || (setup == .android && installerPage == .setup(.android))),
                     connected, package == nil, !importing, task == nil { start() }
         }
         .onChange(of: lg.installed) { _, installed in
-            guard setup == .lg, installerPage == .update, let package, !package.isLocal, !canInstall(package) else { return }
+            guard setup == .lg, installerPage.updatesLG, let package, !package.isLocal, !canInstall(package) else { return }
             clearPackage()
             if installed != nil { status = "aboutNoUpdate" }
         }
@@ -288,7 +287,7 @@ struct TVPackageView: View {
                 LabeledContent(preferences.text("lg_address"), value: android.address)
                 if let version = android.installed {
                     LabeledContent(preferences.text("tv_adb_version"), value: String(version))
-                    if installerPage == .setup {
+                    if installerPage == .setup(.android) {
                         Button(preferences.text("lg_launch")) { android.launch() }.disabled(task != nil)
                         Button(preferences.text("tv_adb_configure")) { confirmingSetup = true }
                             .disabled(task != nil)
@@ -300,11 +299,11 @@ struct TVPackageView: View {
                         androidOptions
                         Button(preferences.text("tv_adb_personal")) { android.reviewPersonalization() }.disabled(task != nil)
                     }
-                    if installerPage != .update { androidCleanup }
+                    androidCleanup
                 } else {
                     Text(preferences.text("lg_not_installed")).foregroundStyle(.secondary)
                 }
-                if installerPage == .setup {
+                if installerPage == .setup(.android) {
                     Button(preferences.text("tv_adb_restore")) { confirmingRestore = true }
                         .disabled(task != nil)
                         .confirmationDialog(preferences.text("tv_adb_restore_info"), isPresented: $confirmingRestore,
@@ -329,7 +328,7 @@ struct TVPackageView: View {
                 .disabled(task != nil || importing)
             }
             if let status = android.status { Text(preferences.text(status)).foregroundStyle(.secondary) }
-            if installerPage == .setup && ["lg_installed", "lg_launched", "tv_adb_configured", "tv_adb_personal_saved"].contains(android.status ?? "") {
+            if installerPage == .setup(.android) && ["lg_installed", "lg_launched", "tv_adb_configured", "tv_adb_personal_saved"].contains(android.status ?? "") {
                 NavigationLink(preferences.text("tv_already")) { TVPairing(preferences: preferences) }
             }
         }
@@ -562,7 +561,6 @@ struct TVPackageView: View {
             }
             guard !Task.isCancelled, retry == verification.retry else { return false }
             guard scenePhase == .active, action.matches(savedTV) else { throw TVConnectionError.invalid }
-            android.verifiedProtocol = verified.version
             verification.target = VerifiedInstallerTarget(tv: verified.tv,
                 wirelessCode: WirelessCodeHandoff(verifiedAtMillis: uptimeMillis, windowMillis: Int64(TVProtocol.current.pairWindowMillis)))
             verificationFailure = nil
@@ -608,11 +606,8 @@ struct TVPackageView: View {
 
     private func canInstall(_ package: TVPackageDownload.Package) -> Bool {
         guard let version = package.version else { return false }
-        guard installerPage == .update else { return true }
-        switch platform {
-        case .android: return AndroidTVInstallation.isUpdate(UInt64(version), installed: android.installed)
-        case .lg: return WebOsRelease.shared.canInstallPackage(installed: lg.installed ?? "", candidate: version, updateOnly: true)
-        }
+        guard installerPage.updatesLG else { return true }
+        return WebOsRelease.shared.canInstallPackage(installed: lg.installed ?? "", candidate: version, updateOnly: true)
     }
 
     private func clearPackage() {
@@ -640,7 +635,7 @@ struct TVPackageView: View {
                 && channel == selection.1 && lg.updateConnection === connection
         }
         let readInstalled: TVPackageDownload.LGVersionReader?
-        if installerPage == .update && platform == .lg {
+        if installerPage.updatesLG {
             guard let connection else { return }
             readInstalled = {
                 guard currentSelection() else { throw CancellationError() }

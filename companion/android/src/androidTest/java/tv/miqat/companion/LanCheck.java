@@ -55,7 +55,7 @@ final class LanCheck {
                     if (current.equals("disconnected")) throw new java.io.EOFException("LG session ended");
                     return current;
                 };
-                LgPackage.Transfer transfer = directory -> {
+                LgPublicDownload.Transfer transfer = directory -> {
                     installed.set(after);
                     downloaded.set(Files.createFile(directory.toPath().resolve("fixture.ipk")));
                     return downloaded.get().toFile();
@@ -198,11 +198,9 @@ final class LanCheck {
         java.util.concurrent.CountDownLatch
                 remoteStarted = new java.util.concurrent.CountDownLatch(1),
                 remoteRelease = new java.util.concurrent.CountDownLatch(1),
-                updateIdentityStarted = new java.util.concurrent.CountDownLatch(1),
                 syncStarted = new java.util.concurrent.CountDownLatch(1),
                 syncRelease = new java.util.concurrent.CountDownLatch(1);
         boolean[] delayRemote = {false};
-        AtomicReference<HeldIdentity> heldIdentity = new AtomicReference<>();
         java.util.concurrent.atomic.AtomicBoolean rejectSync = new java.util.concurrent.atomic.AtomicBoolean();
         int[] reads = {0}, writes = {0}, commands = {0};
         String[] setting = {"100"};
@@ -356,10 +354,6 @@ final class LanCheck {
                                 config,
                                 request -> {
                                     requests.add(request.method + " " + request.path);
-                                    if (request.path.equals("/v1/info")) {
-                                        HeldIdentity waiting = heldIdentity.getAndSet(null);
-                                        if (waiting != null) waiting.hold();
-                                    }
                                     int peerVersion = fixtureVersion.get();
                                     if (peerVersion == CompanionProtocol.LEGACY_VERSION
                                             && "1".equals(request.headers.get("miqat-protocol"))) {
@@ -792,7 +786,7 @@ final class LanCheck {
             check(adapter.connect() && !adapter.protocolMismatch() && adapter.needsRefresh);
             adapter.read();
             adapter.readRemote();
-            checkMismatchUi(test, fixture, adapter.phone, oldCompact.toString(), config.version, fixtureVersion, requests, legacyInput, heldIdentity);
+            checkMismatchUi(test, fixture, adapter.phone, oldCompact.toString(), config.version, fixtureVersion, requests, legacyInput);
             check(writes[0] == writesBefore);
             check(adapter.command("device.home", "").getString("status").equals("accepted"));
             dropCommand[0] = true;
@@ -861,17 +855,15 @@ final class LanCheck {
                 });
                 if (uiFailure[0] != null) throw new AssertionError(uiFailure[0]);
                 check(remoteStarted.await(5, java.util.concurrent.TimeUnit.SECONDS));
-                heldIdentity.set(new HeldIdentity(updateIdentityStarted, remoteRelease));
                 PhoneUiCheck.on(test, () -> {
                     check(activity.remoteUi.remoteLoading && !activity.networkBusy);
                     activity.body.findViewWithTag("tv.updates").performClick();
                 });
-                check(updateIdentityStarted.await(5, java.util.concurrent.TimeUnit.SECONDS));
                 test.runOnMainSync(() -> {
                     try {
                         android.view.View toolbar = activity.getWindow().getDecorView();
                         android.view.View back = toolbar.findViewWithTag("navigation.back");
-                        check(activity.page.equals("updates") && activity.networkBusy && activity.remoteUi.remoteLoading
+                        check(activity.page.equals("updates") && !activity.networkBusy && activity.remoteUi.remoteLoading
                                 && back.isEnabled() && toolbar.findViewWithTag("tv-nav.settings").isEnabled()
                                 && activity.body.findViewWithTag("tv.update.setup") == null
                                 && activity.body.findViewWithTag("tv.update.install") == null);
@@ -1118,24 +1110,18 @@ final class LanCheck {
 
     private static void checkMismatchUi(android.app.Instrumentation test, PhoneFixture fixture,
             Phones.Phone phone, String legacyQr, int currentVersion, AtomicInteger fixtureVersion, List<String> requests,
-            AtomicReference<String> legacyInput, AtomicReference<HeldIdentity> heldIdentity) throws Exception {
+            AtomicReference<String> legacyInput) throws Exception {
         Context context = test.getTargetContext();
         PhoneUiCheck.check(new Phones(context).read().isEmpty(), "Mismatch UI requires an unused emulator phone vault");
         android.content.SharedPreferences prefs = context.getSharedPreferences("companion", 0);
         String cacheKey = "cache-tv-" + phone.pin;
         String savedLanguage = prefs.getString("language", null), savedCache = prefs.getString(cacheKey, null);
-        android.content.SharedPreferences installs = context.getSharedPreferences("android-tv-installation", Context.MODE_PRIVATE);
         String otherPin = "d".repeat(64);
         String oldAddress = phone.url.replace("127.0.0.1", "127.0.0.2");
         check(!oldAddress.equals(phone.url));
         Phones.Phone other = new Phones.Phone(oldAddress, otherPin, phone.certificate,
                 "I".repeat(43), "S".repeat(43), "Other fixture TV", "android", false);
-        String serialKey = "paired-serial-" + otherPin, hostKey = "paired-host-" + otherPin, portKey = "paired-port-" + otherPin;
-        String predecessorKey = "repair-pairing-" + phone.pin;
-        check(!phone.pin.equals(otherPin) && !installs.contains(serialKey) && !installs.contains(hostKey)
-                && !installs.contains(portKey) && !installs.contains(predecessorKey));
-        check(installs.edit().putString(serialKey, "OTHER_TV").putString(hostKey, java.net.URI.create(phone.url).getHost())
-                .putInt(portKey, 5050).commit());
+        check(!phone.pin.equals(otherPin));
         try {
             fixture.store.put(other);
             for (String language : new String[]{"en", "ar"}) {
@@ -1156,15 +1142,14 @@ final class LanCheck {
                             throw new IllegalStateException("Could not attach fixture TV", failure);
                         }
                         activity.selected = 3;
-                        activity.pairingUi.openRepair(otherPin);
-                        PhoneUiCheck.check(otherPin.equals(activity.pairingUi.repairPin), "Repair starts on the other saved TV");
+                        activity.navigate("pair");
                         activity.pairingUi.beginPairing(legacyQr);
                     });
                     LiveUiCheck.untilUi(test, () -> !activity.networkBusy && !activity.remoteUi.remoteLoading
                             && activity.page.equals("overview") && activity.remoteUi.commandOffered("device.home"));
                     Phones.Phone repaired = fixture.store.read().get(0);
-                    PhoneUiCheck.check(!installs.contains(predecessorKey) && installs.getInt(portKey, 0) == 5050,
-                            "Scanning an already paired TV cannot nominate the other saved TV as its predecessor");
+                    PhoneUiCheck.check(fixture.store.read().stream().anyMatch(record -> record.pin.equals(otherPin)),
+                            "Scanning another saved TV must keep the original paired TV");
                     PhoneUiCheck.check(repaired.url.equals(phone.url) && repaired.pin.equals(stale.pin)
                                     && repaired.certificate.equals(stale.certificate) && repaired.credential().equals(stale.credential())
                                     && repaired.name.equals(stale.name) && repaired.profile.equals(stale.profile) && !repaired.pending,
@@ -1246,25 +1231,13 @@ final class LanCheck {
                                 "Mismatch keeps phone preferences and encrypted credentials unchanged");
                         if (compatibleRemote) checkWithdrawnInput(test, activity, requests, legacyInput);
                         String host = java.net.URI.create(phone.url).getHost();
-                        String lastHost = activity.getSharedPreferences("SetupActivity", Context.MODE_PRIVATE).getString("last_tv", "");
-                        PhoneUiCheck.check(!tv.miqat.installer.PairedAndroidUpdate.remembered(activity, host, phone.pin, lastHost),
-                                "Update navigation requires the fixture TV to have no saved installation connection");
                         AtomicReference<android.content.Intent> installer = new AtomicReference<>();
                         AtomicInteger setupResult = new AtomicInteger(android.app.Activity.RESULT_CANCELED);
                         android.app.Instrumentation.ActivityMonitor monitor = new android.app.Instrumentation.ActivityMonitor() {
                             @Override public android.app.Instrumentation.ActivityResult onStartActivity(android.content.Intent intent) {
                                 if (intent.getComponent() == null || !SetupActivity.class.getName().equals(intent.getComponent().getClassName())) return null;
                                 installer.set(intent);
-                                int result = setupResult.get();
-                                android.content.Intent data = result == SetupActivity.RESULT_UPDATE_CONNECTION
-                                        ? new android.content.Intent()
-                                                .putExtra(SetupActivity.EXTRA_SETUP_HOST, intent.getStringExtra(SetupActivity.EXTRA_SETUP_HOST))
-                                                .putExtra(SetupActivity.EXTRA_PAIRED_PIN, intent.getStringExtra(SetupActivity.EXTRA_PAIRED_PIN))
-                                                .putExtra("release-channel", intent.getStringExtra("release-channel"))
-                                        : null;
-                                if (data != null && intent.getBooleanExtra("choose-local", false))
-                                    data.putExtra(SetupActivity.EXTRA_LOCAL_SOURCE, "00000000-0000-0000-0000-000000000001.apk");
-                                return new android.app.Instrumentation.ActivityResult(result, data);
+                                return new android.app.Instrumentation.ActivityResult(setupResult.get(), null);
                             }
                         };
                         test.addMonitor(monitor);
@@ -1285,102 +1258,25 @@ final class LanCheck {
                                 setupResult.set(android.app.Activity.RESULT_CANCELED);
                                 PhoneUiCheck.on(test, () -> activity.navigate("overview"));
                             }
-                            PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("tv.updates").performClick());
-                            if (compatibleRemote) {
-                                LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.body.findViewWithTag("tv.update.setup") != null);
-                                LiveUiCheck.click(test, activity, "updates.channel.production");
-                                checkGuideBack(test, activity, "tv-setup", true);
-                                openVerifiedSetup(test, activity, "tv-setup");
-                                PhoneUiCheck.on(test, () -> PhoneUiCheck.check(
-                                        activity.body.findViewWithTag("setup.channel.staging").isSelected(),
-                                        "Paired setup must open with the channel selected on Check for Updates"));
-                                fixture.store.update(phone, saved -> stale);
-                                try {
-                                    PhoneUiCheck.on(test, () -> activity.getWindow().getDecorView().findViewWithTag("setup.continue").performClick());
-                                    LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.page.equals("pair"));
-                                    PhoneUiCheck.check(installer.get() == null, "An address change after verification requires a rescan");
-                                } finally {
-                                    fixture.store.update(stale, saved -> phone);
-                                }
-                                PhoneUiCheck.on(test, activity.tvUpdates::open);
-                                checkSetupIdentityBeforeNavigation(test, activity, heldIdentity, "tv.update.setup", () ->
-                                        PhoneUiCheck.check(activity.page.equals("updates")
-                                                        && activity.body.findViewWithTag("setup.instruction.1") == null,
-                                                "The TV must be verified before the phone shows its Settings directions"));
-                                LiveUiCheck.untilUi(test, () -> activity.page.equals("tv-setup")
-                                        && activity.body.findViewWithTag("setup.instruction.1") != null);
-                                PhoneUiCheck.on(test, () -> {
-                                    checkGuide(activity, "tv_android_paired_steps");
-                                    activity.body.findViewWithTag("setup.advanced").performClick();
-                                    checkGuide(activity, "tv_android_paired_steps");
-                                    PhoneUiCheck.check(activity.body.findViewWithTag("setup.local").isEnabled()
-                                                    && activity.getWindow().getDecorView().findViewWithTag("setup.continue") == null,
-                                            "Paired local setup continues through the file picker");
-                                    activity.body.findViewWithTag("setup.advanced").performClick();
-                                });
-                                for (String action : new String[]{"setup.continue", "setup.local"}) {
-                                    boolean local = action.equals("setup.local");
-                                    if (local) LiveUiCheck.click(test, activity, "setup.advanced");
-                                    checkSetupIdentityBeforeNavigation(test, activity, heldIdentity, action, () ->
-                                            PhoneUiCheck.check(installer.get() == null && activity.page.equals("tv-setup")
-                                                            && !activity.body.findViewWithTag("setup.advanced").isEnabled(),
-                                                    "The guide waits for the selected TV before opening " + action));
-                                    LiveUiCheck.untilUi(test, () -> installer.get() != null && activity.page.equals("tv-setup")
-                                            && activity.body.findViewWithTag("setup.advanced").isEnabled());
-                                    android.content.Intent canceled = installer.getAndSet(null);
-                                    PhoneUiCheck.check(host.equals(canceled.getStringExtra(SetupActivity.EXTRA_SETUP_HOST))
-                                                    && phone.pin.equals(canceled.getStringExtra(SetupActivity.EXTRA_PAIRED_PIN))
-                                                    && "staging".equals(canceled.getStringExtra("release-channel"))
-                                                    && local == canceled.getBooleanExtra("choose-local", false),
-                                            "The canceled installer receives the selected TV, channel and package source");
-                                    PhoneUiCheck.on(test, () -> PhoneUiCheck.check(
-                                            activity.getWindow().getDecorView().findViewWithTag(action).isEnabled(),
-                                            "Cancel returns to the same enabled package action"));
-                                }
-                                LiveUiCheck.click(test, activity, "setup.advanced");
-                                int beforeConnection = requests.size();
-                                setupResult.set(SetupActivity.RESULT_UPDATE_CONNECTION);
-                                LiveUiCheck.click(test, activity, "setup.continue");
-                                LiveUiCheck.untilUi(test, () -> activity.page.equals("updates") && !activity.networkBusy
-                                        && activity.body.findViewWithTag("tv.update.setup") != null);
-                                PhoneUiCheck.on(test, () -> PhoneUiCheck.check(
-                                        phone.pin.equals(activity.real().phone.pin)
-                                                && activity.body.findViewWithTag("updates.channel.staging").isSelected()
-                                                && activity.body.findViewWithTag("tv.update.check").isEnabled()
-                                                && activity.body.findViewWithTag("tv.update.install") == null,
-                                        "A verified public connection returns to the selected TV and channel without starting installation"));
-                                synchronized (requests) {
-                                    PhoneUiCheck.check(requests.subList(beforeConnection, requests.size()).equals(
-                                                    Arrays.asList("GET /v1/info", "GET /v1/info")),
-                                            "Returning from a verified connection rechecks the TV without pairing or sending changes");
-                                }
-                                openVerifiedSetup(test, activity, "tv-setup");
-                                LiveUiCheck.click(test, activity, "setup.advanced");
-                                LiveUiCheck.click(test, activity, "setup.local");
-                                LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.page.equals("updates")
-                                        && hasText(activity.body, activity.t("tv_local"))
-                                        && activity.body.findViewWithTag("tv.update.setup") != null);
-                                checkGuideBack(test, activity, "tv-setup", false);
-                                LiveUiCheck.click(test, activity, "navigation.back");
-                                LiveUiCheck.click(test, activity, "tv.updates");
-                                LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.page.equals("updates")
-                                        && activity.body.findViewWithTag("tv.update.setup") != null);
-                                PhoneUiCheck.on(test, () -> PhoneUiCheck.check(
-                                        activity.body.findViewWithTag("updates.channel.staging").isSelected()
-                                                && activity.body.findViewWithTag("tv.update.install") == null,
-                                        "The next public update check keeps the channel from the local APK handoff"));
-                            } else {
-                                LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.body.findViewWithTag("tv.update.repair") != null);
-                                PhoneUiCheck.on(test, () -> {
-                                    PhoneUiCheck.check(activity.body.findViewWithTag("tv.update.setup") == null
-                                                    && activity.body.findViewWithTag("tv.update.install") == null,
-                                            "Unconfirmed identity keeps paired setup and installation unavailable");
-                                    activity.body.findViewWithTag("tv.update.repair").performClick();
-                                    PhoneUiCheck.check(activity.page.equals("pair") && activity.getWindow().getDecorView().findViewWithTag("pair.scan") != null
-                                                    && phone.pin.equals(activity.pairingUi.repairPin) && installer.get() == null,
-                                            "Repair opens the normal QR scanner for the selected Android TV");
-                                });
+                            int beforeUpdates = requests.size();
+                            LiveUiCheck.click(test, activity, "tv.updates");
+                            LiveUiCheck.untilUi(test, () -> activity.page.equals("updates")
+                                    && activity.body.findViewWithTag("tv.update.usb") != null);
+                            for (String channel : new String[]{"production", "staging"}) {
+                                LiveUiCheck.click(test, activity, "updates.channel." + channel);
+                                if (compatibleRemote && channel.equals("production"))
+                                    PhoneUiCheck.capture(test, activity, language + "-manual-update", ((CompanionCheck)test).captures);
+                                PhoneUiCheck.on(test, () -> PhoneUiCheck.check(!activity.networkBusy
+                                                && activity.body.findViewWithTag("updates.channel." + channel).isSelected()
+                                                && (activity.body.findViewWithTag("tv.update.on-tv") != null) == channel.equals("production")
+                                                && activity.body.findViewWithTag("tv.update.usb") != null
+                                                && activity.body.findViewWithTag("tv.update.local").isEnabled()
+                                                && activity.body.findViewWithTag("tv.update.download").isEnabled()
+                                                && activity.body.findViewWithTag("tv.update.install") == null
+                                                && installer.get() == null,
+                                        "Paired Android TV update choices must work without a debugging connection"));
                             }
+                            PhoneUiCheck.check(beforeUpdates == requests.size(), "Opening Android TV updates contacted the TV");
                         } finally {
                             test.removeMonitor(monitor);
                         }
@@ -1393,7 +1289,6 @@ final class LanCheck {
             }
         } finally {
             fixture.store.remove(other);
-            check(installs.edit().remove(serialKey).remove(hostKey).remove(portKey).remove(predecessorKey).commit());
             check(prefs.edit().putString("language", savedLanguage).putString(cacheKey, savedCache).commit());
         }
         android.os.Bundle result = new android.os.Bundle();
@@ -1416,27 +1311,6 @@ final class LanCheck {
         }
     }
 
-    private record HeldIdentity(CountDownLatch started, CountDownLatch release) {
-        void hold() throws InterruptedException, java.io.IOException {
-            started.countDown();
-            if (!release.await(10, TimeUnit.SECONDS)) throw new java.io.IOException("TV identity fixture timed out");
-        }
-    }
-
-    private static void checkSetupIdentityBeforeNavigation(android.app.Instrumentation test, MainActivity activity,
-            AtomicReference<HeldIdentity> heldIdentity, String tag, Runnable whileWaiting) throws Exception {
-        LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.getWindow().getDecorView().findViewWithTag(tag) != null);
-        HeldIdentity waiting = new HeldIdentity(new CountDownLatch(1), new CountDownLatch(1));
-        check(heldIdentity.compareAndSet(null, waiting));
-        try {
-            PhoneUiCheck.on(test, () -> check(activity.getWindow().getDecorView().findViewWithTag(tag).performClick()));
-            PhoneUiCheck.check(waiting.started().await(5, TimeUnit.SECONDS), "Expected a selected-TV identity check for " + tag);
-            PhoneUiCheck.on(test, whileWaiting);
-        } finally {
-            waiting.release().countDown();
-            heldIdentity.compareAndSet(waiting, null);
-        }
-    }
 
     private static void openVerifiedSetup(android.app.Instrumentation test, MainActivity activity, String page) throws Exception {
         LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.body.findViewWithTag("tv.update.setup") != null);

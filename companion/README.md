@@ -29,11 +29,17 @@ phones** on the TV. [Pairing protocol](../docs/COMPANION-LAN.md)
 
 ## Update a paired TV
 
-Open a paired TV, choose **Check for updates**, pick **Production** or
-**Staging** and confirm. The phone uses the TV's saved installation connection:
-Android TV needs the existing debugging authorization (wireless debugging may
-need re-enabling after a restart); LG needs an active Developer Mode session with
-saved credentials.
+Open the paired TV on the phone and choose **Check for updates**.
+
+On Android TV, use the TV's app store or the update check in Miqat's About
+screen when available. For a manual update, select a local Android TV APK on
+the phone, or download a Production or Staging APK while the phone is online.
+Save it to USB, open it on the TV and confirm installation. The TV can be
+offline throughout a manual update.
+
+For LG, choose Production or Staging and confirm. The phone uses the TV's
+authorized Developer Mode session to check its installed version and install
+the update.
 
 ## Development
 

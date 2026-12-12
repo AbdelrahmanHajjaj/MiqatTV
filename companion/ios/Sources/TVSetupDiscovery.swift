@@ -161,7 +161,7 @@ struct TVSetupDiscoveryView: View {
             ForEach(discovery.ports) { port in
                 if let host = port.privateIPv4 {
                     NavigationLink {
-                        TVPackageView(preferences: preferences, setup: .android, host: host,
+                        TVPackageView(preferences: preferences, page: .setup(.android), host: host,
                                       port: port.id.type == .pairing ? otherPort(for: host, type: .wireless) ?? 0 : port.number,
                                       wireless: port.id.type != .classic, pairingPort: port.id.type == .pairing
                                       ? port.number : otherPort(for: host, type: .pairing))

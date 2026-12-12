@@ -155,6 +155,7 @@ public final class MainActivity extends Activity {
             if (state != null) {
                 selected = state.getInt("selected");
                 page = state.getString("page", "prayers");
+                if (page.equals("tv-setup") && tvSetup.pairedAndroidGuide()) page = "updates";
                 if (page.equals("preferences")) page = "phone-settings";
                 section = state.getString("section", "");
                 query = state.getString("query", "");
@@ -179,8 +180,6 @@ public final class MainActivity extends Activity {
             }
             if (state != null) {
                 settingsUi.restore(state);
-                if (page.equals("pair") && real() != null && real().phone.pin.equals(state.getString("repair-pin")))
-                    pairingUi.repairPin = real().phone.pin;
                 if (page.equals("lg-setup")) {
                     lgSetup = new LgSetup(this, tvSetup.channel);
                     lgSetup.restore(state);
@@ -332,6 +331,10 @@ public final class MainActivity extends Activity {
     }
 
     <T> void network(Callable<T> task, Consumer<T> done, Consumer<Exception> failed) {
+        network(task, done, failed, null);
+    }
+
+    <T> void network(Callable<T> task, Consumer<T> done, Consumer<Exception> failed, Consumer<T> discarded) {
         if (networkBusy) return;
         networkBusy = true;
         final int generation = ++networkGeneration;
@@ -341,7 +344,10 @@ public final class MainActivity extends Activity {
                     try {
                         T result = task.call();
                         runOnUiThread(() -> {
-                            if (isDestroyed() || generation != networkGeneration) return;
+                            if (isDestroyed() || generation != networkGeneration) {
+                                if (discarded != null) discarded.accept(result);
+                                return;
+                            }
                             networkTask = null;
                             networkBusy = false;
                             networkMessage = "working";
@@ -382,6 +388,7 @@ public final class MainActivity extends Activity {
         Runnable change =
                 () -> {
                     if (tvUpdates.checkingIdentity()) cancelNetwork();
+                    if (page.equals("updates")) tvUpdates.leave();
                     if (phoneUi != null) {
                         phoneUi.resetNavigation();
                     }
@@ -474,7 +481,7 @@ public final class MainActivity extends Activity {
     }
 
     void navigate(String target) {
-        if (!page.equals(target)) pairingUi.repairPin = null;
+        if (page.equals("updates") && !page.equals(target)) tvUpdates.leave();
         if (!page.equals(target) && tvUpdates.checkingIdentity()) cancelNetwork();
         if (phoneUi != null) phoneUi.locationUi.cancelLocation();
         if (qibla != null) qibla.stop();
@@ -805,12 +812,13 @@ public final class MainActivity extends Activity {
             if (qr != null) pairingUi.beginPairing(qr);
         }
         if (request == SetupActivity.REQUEST_SETUP) {
-            if (result == SetupActivity.RESULT_UPDATE_CONNECTION) tvUpdates.afterSetup(data);
-            else if (result == RESULT_OK) pairingUi.openAfterSetup();
+            if (result == RESULT_OK) pairingUi.openAfterSetup();
             else if (result == SetupActivity.RESULT_REPAIR_PAIRING)
-                pairingUi.openRepair(data == null ? null : data.getStringExtra(SetupActivity.EXTRA_PAIRED_PIN));
+                navigate("pair");
             else if (result == RESULT_CANCELED) render();
         }
+        if (request == AndroidTvUpdateFiles.PICK_APK || request == AndroidTvUpdateFiles.SAVE_APK)
+            tvUpdates.fileResult(request, result, data);
         if (request == 73 && result == RESULT_OK && data != null && data.getData() != null) {
             if (lgSetup == null) lgSetup = new LgSetup(this);
             lgSetup.select(data.getData());
@@ -966,6 +974,7 @@ public final class MainActivity extends Activity {
         if (radio != null) radio.dismiss();
         pairingUi.cancelPairing();
         if (lgSetup != null) lgSetup.close();
+        if (isFinishing() && tvUpdates != null) tvUpdates.leave();
         io.shutdownNow();
         super.onDestroy();
     }
@@ -1047,7 +1056,6 @@ public final class MainActivity extends Activity {
         state.putBoolean("radio-popup", radio != null && radio.popup != null && radio.popup.isShowing());
         state.putInt("selected", selected);
         state.putString("page", page);
-        if (page.equals("pair") && pairingUi != null) state.putString("repair-pin", pairingUi.repairPin);
         state.putString("section", section);
         state.putString("query", query);
         if (real() != null) state.putString("selected-pin", real().phone.pin);

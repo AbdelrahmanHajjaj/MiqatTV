@@ -6,9 +6,6 @@ import tv.miqat.companion.lan.LanClient;
 import tv.miqat.companion.core.WirelessCodeHandoff;
 import tv.miqat.companion.lan.LanConfig;
 import tv.miqat.companion.lan.Pairing;
-import tv.miqat.core.CompanionProtocol;
-import tv.miqat.installer.PairedAndroidUpdate;
-import tv.miqat.installer.PublicRelease;
 
 /** Host the shared installer with the companion's selected language. */
 public final class SetupActivity extends tv.miqat.installer.MainActivity {
@@ -36,9 +33,6 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
             String pin = getIntent().getStringExtra(EXTRA_PAIRED_PIN);
             PairRequest.Confirmed confirmed = LanTv.verifySetupTarget(this, store, pin, host, "android");
             Phones.Phone verified = confirmed.phone();
-            String expectedGrant = manualUpdateGrant();
-            if (expectedGrant != null && !Pairing.equal(expectedGrant, verified.grantFingerprint()))
-                throw new LanClient.PairingRejected("Selected TV grant changed during manual update");
             if (selected != null && !Pairing.equal(selected.phone().credential(), verified.credential()))
                 throw new LanClient.PairingRejected("Selected TV grant changed");
             selected = confirmed;
@@ -51,16 +45,9 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
         } catch (java.io.IOException | java.security.GeneralSecurityException | java.net.URISyntaxException
                 | org.json.JSONException | IllegalStateException | IllegalArgumentException failure) {
             Log.w(TAG, "Saved TV identity could not be verified for setup", failure);
-            if (!checkingManualUpdate() || pairingRejected(failure)) returnToPairing();
+            returnToPairing();
             throw failure;
         }
-    }
-
-    private static boolean pairingRejected(Throwable failure) {
-        for (Throwable cause = failure; cause != null; cause = cause.getCause())
-            if (cause instanceof LanClient.PairingRejected || cause instanceof java.security.cert.CertificateException
-                    || cause instanceof javax.net.ssl.SSLPeerUnverifiedException) return true;
-        return false;
     }
 
     private void returnToPairing() {
@@ -69,53 +56,6 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
                     getIntent().getStringExtra(EXTRA_PAIRED_PIN)));
             finish();
         });
-    }
-
-    private PairRequest.Confirmed selectedTarget(String host) throws java.io.IOException {
-        PairRequest.Confirmed confirmed = selected;
-        Phones.Phone verified = confirmed == null ? null : confirmed.phone();
-        if (verified == null || !host.equals(java.net.URI.create(verified.url).getHost())
-                || !verified.pin.equals(getIntent().getStringExtra(EXTRA_PAIRED_PIN)))
-            throw new java.io.IOException("No verified pairing for the selected TV");
-        return confirmed;
-    }
-
-    @Override protected String verifiedPairingPin(String host) throws java.io.IOException {
-        return selectedTarget(host).phone().pin;
-    }
-
-    @Override protected String verifiedGrantFingerprint(String host) throws java.io.IOException {
-        return selectedTarget(host).phone().grantFingerprint();
-    }
-
-    @Override protected boolean verifiedLegacyPairing(String host) throws java.io.IOException, org.json.JSONException {
-        int peer = selectedTarget(host).version();
-        int local = new LanConfig(this).version;
-        if (CompanionProtocol.INSTANCE.remoteVersion(local, peer) == CompanionProtocol.NO_VERSION)
-            throw new java.io.IOException("Unsupported protocol for manual TV update");
-        return peer == CompanionProtocol.LEGACY_VERSION;
-    }
-
-    @Override protected PairedAndroidUpdate.Version publicUpdateVersion(PublicRelease.Asset asset) throws Exception {
-        return new PairedAndroidUpdate.Version(asset.version(), TvUpdates.androidVersionCode(asset));
-    }
-
-    @Override protected String manualUpdateInstruction(boolean stable, String version) throws java.io.IOException, org.json.JSONException {
-        return PhoneData.get(this).text(stable ? "tv_manual_update_stable" : "tv_manual_update_apk",
-                PhoneAlarms.arabic(this)).replace("{version}", version);
-    }
-
-    @Override protected void repairPairedInstallation(String host, tv.miqat.installer.PairedAndroidUpdate.MatchedInstallation match)
-            throws Exception {
-        WirelessCodeAuthorization authorization = verifyPairedTarget(host);
-        try {
-            if (!authorization.consume()) throw new java.io.IOException("TV installation repair was interrupted");
-            new Phones(this).repairInstallation(selected.phone(), match);
-        } catch (LanClient.PairingRejected changed) {
-            Log.w(TAG, "Saved pairing changed before installation repair", changed);
-            returnToPairing();
-            throw changed;
-        }
     }
 
     @Override protected String pairedConnectInstruction() throws Exception {

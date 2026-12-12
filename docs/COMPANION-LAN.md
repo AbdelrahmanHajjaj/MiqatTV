@@ -23,15 +23,11 @@ window, 16 phones, body and timeout bounds) are in
   requests with an `Origin` header and unauthenticated settings calls. Credentials
   and QR secrets are never logged.
 - Reconnecting to a known address only reads identity and status. Rescanning the
-  same pinned TV can repair a changed address. Both phones verify the saved TV's
-  identity before allowing a paired update. If verification fails, scan the QR
-  code on the intended TV to reconnect. After enabling Android TV debugging, reopen
-  Miqat on the TV before continuing setup on the phone. For first-time wireless
-  pairing, enter the port and code on the phone while the TV displays them.
-  After pairing, reopen Miqat on the TV and select Connect on the phone. On LG,
-  enter the Developer Mode passphrase on the phone, reopen Miqat on the TV, then
-  select Connect to TV on the phone. The phone verifies the selected TV again
-  before installation.
+  same pinned TV can repair a changed address. If verification fails, scan the QR
+  code on the intended TV. For a paired LG update, enter the Developer Mode
+  passphrase on the phone, reopen Miqat on the TV and select Connect on the phone.
+  The phone verifies the selected TV before installation. For Android TV, the
+  phone can show update instructions and prepare a USB copy while the TV is offline.
 - The server runs only while Miqat is in the foreground on the TV: Android through
   the activity lifecycle, LG through a foreground app subscription.
 
@@ -74,52 +70,18 @@ protocol 2.
 
 An authenticated incompatible request receives HTTP 409 with
 `{"error":"protocol-mismatch"}`. The phone shows which device needs an update.
-Open the saved TV's update action to use the Android debugging or LG Developer
-Mode installation flow. Those flows require their own TV authorization. Fresh
-pairing uses the current QR format. If the TV refuses the credential, the iPhone
-stops recording uploads and clears cached remote controls.
+For a paired Android TV, open **Check for updates** on the phone. On an online
+TV, use the store that installed Miqat or check for updates in Miqat’s About
+screen when available. If the TV is offline or cannot update itself, choose a
+Miqat Android TV APK on the phone, save it to USB and open it on the TV to
+install. A phone with internet access can download the selected production or
+staging build. A local APK can be used offline.
 
-After reinstalling Miqat on an Android TV, pair it again in the usual way.
-If the saved installation record conflicts with that pairing, the Android phone
-confirms the new grant. Over the approved debugging connection it asks the
-installed app whether its public certificate matches the pairing QR. The TV
-answers yes or no. The phone replaces a previous pairing's installation record
-only if the user selected it for repair, it is no longer among the saved TVs,
-and the new grant is still valid. Scanning another saved TV keeps both records.
-The setup provider continues to report API 2 from its info endpoint so existing
-iPhones can personalize the TV. The APK declares support for the protected
-identity check separately.
-
-Miqat 0.7.20 for Android saved the TV's address, debugging port and serial.
-Two TVs can share a serial or use the same address at different times. The phone
-keeps those historical records and can save a separate update connection for
-each verified pairing. Each paired Android update connection checks the
-installed app's identity, including when the address is unchanged or the TV
-supplies no debugging serial. Back from update setup returns to the selected TV,
-package source and release channel.
-
-A protocol-1 Android TV cannot answer the protected identity check. After a phone
-upgrade from 0.7.20, the first update can therefore require confirmation on the TV
-even if its address stayed the same. The Android phone offers a manual update
-after reading the selected APK's package identity,
-version and pairing-confirmation capability. The phone keeps a private copy for
-the document picker and verifies its SHA-256 when resuming. For a production release the TV can check for an
-update in About if that option is available. The phone can also save the selected
-APK to local storage, including USB. Open it on the TV and confirm installation
-in Android. Reopen Miqat on the TV and select **Check installed update** on the
-phone. If Miqat is still starting or the connection drops, retry from the same
-screen. The phone keeps the selected APK. It looks up the TV's current wireless
-debugging port and verifies the selected version, pairing and installation
-before linking the record. The remote remains available during this process.
-
-On iPhone, a saved debugging address can help reconnect. A paired Android TV
-update saves its own connection after the installed app confirms the selected
-TV’s certificate. The iPhone checks that identity again before sending the APK.
-Older address records and other TVs’ pairings are preserved. If a protocol-1
-TV lacks the identity check, update Miqat through the TV’s app store or through
-Settings → About when the updater is available. Reopen Miqat on the TV and
-reconnect from the iPhone. The iPhone cannot verify the selected TV’s installed
-version or the required APK capability for a USB handoff in this case.
+The paired remote keeps its saved connection. Re-pair in the usual way if the TV
+has forgotten the grant. First-time installation and Manage TV Apps use their
+own Android authorization. A paired LG TV uses its authorized Developer Mode
+connection. If the TV refuses the phone’s Miqat credential, the iPhone stops
+recording uploads and clears cached remote controls.
 
 ## QR schema 4
 

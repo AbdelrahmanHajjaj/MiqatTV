@@ -62,12 +62,6 @@ public final class SetupProvider extends ContentProvider {
             switch (first(uri)) {
                 case "theme": json = new JSONObject(Prefs.of(c).getString("theme_json", "{\"version\":1}")); break;
                 case "info": json = info(c); break;
-                case "matches-pairing":
-                    List<String> parts = uri.getPathSegments();
-                    tv.miqat.companion.lan.TlsIdentity current = ((CompanionApplication)c.getApplicationContext()).identity;
-                    json = parts.size() == 2 && parts.get(1).matches("[0-9a-f]{64}")
-                            && current != null && current.pin.equals(parts.get(1));
-                    break;
                 case "cities": json = cities(); break;
                 case "regions": json = regions(); break;
                 case "apps": json = apps(c); break;

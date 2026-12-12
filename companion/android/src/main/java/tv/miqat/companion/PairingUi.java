@@ -22,7 +22,6 @@ final class PairingUi {
     String pairState = "", pairCode = "";
     private final Handler polling = new Handler(Looper.getMainLooper());
     private boolean offerSync;
-    String repairPin;
 
     PairingUi(MainActivity activity) {
         a = activity;
@@ -33,7 +32,6 @@ final class PairingUi {
 
     private static final class Session {
         final PairRequest request;
-        final String previousPin;
         private final Handler replies = new Handler(Looper.getMainLooper());
         private final ExecutorService io = Executors.newSingleThreadExecutor();
         PairingUi attached;
@@ -43,7 +41,6 @@ final class PairingUi {
         Session(PairRequest request, PairingUi attached) {
             this.request = request;
             this.attached = attached;
-            this.previousPin = attached.repairPin;
         }
 
         void submit(Callable<Phones.Phone> exchange) {
@@ -119,12 +116,6 @@ final class PairingUi {
     void openAfterSetup() {
         a.navigate("pair");
         offerSync = true;
-    }
-
-    void openRepair(String pin) {
-        a.navigate("pair");
-        LanTv selected = a.real();
-        repairPin = selected != null && "android".equals(selected.phone.profile) && selected.phone.pin.equals(pin) ? pin : null;
     }
 
     void render() {
@@ -254,17 +245,6 @@ final class PairingUi {
         });
     }
 
-    private Phones.Phone confirmedForRepair(Phones.Phone confirmed, Session waiting) {
-        if (confirmed != null && !waiting.request.previouslySaved && waiting.previousPin != null && "android".equals(confirmed.profile)) {
-            try {
-                tv.miqat.installer.PairedAndroidUpdate.afterPairing(a, waiting.previousPin, confirmed.pin);
-            } catch (IOException storageFailure) {
-                Log.w(TAG, "Could not record the TV selected for installation repair", storageFailure);
-            }
-        }
-        return confirmed;
-    }
-
     private void requestBusy(boolean busy) {
         a.networkBusy = busy;
         a.networkMessage = busy ? "pair_connecting" : "working";
@@ -303,7 +283,7 @@ final class PairingUi {
         polling.removeCallbacksAndMessages(null);
         polling.postDelayed(() -> {
             if (session == waiting && a.phoneForeground && a.page.equals("pair"))
-                waiting.submit(() -> confirmedForRepair(waiting.request.poll(), waiting));
+                waiting.submit(waiting.request::poll);
         }, 1500);
     }
 
@@ -318,7 +298,6 @@ final class PairingUi {
             a.settingsUi.clearPending();
             boolean sync = offerSync;
             cancelPairing();
-            repairPin = null;
             a.page = sync ? "settings" : "overview";
             a.section = sync ? "sync" : "";
             if (sync) a.render();

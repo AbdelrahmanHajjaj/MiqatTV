@@ -1,7 +1,5 @@
 package tv.miqat.installer;
 
-import tv.miqat.companion.core.AndroidPackageUpdate;
-
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -45,26 +43,6 @@ import io.github.muntashirakon.adb.AdbPairingRequiredException;
 public abstract class MainActivity extends Activity {
     InstallerPalette palette = InstallerPalette.DEFAULT;
 
-    @FunctionalInterface
-    protected interface WirelessCodeAuthorization {
-        boolean consume() throws Exception;
-    }
-
-    protected abstract WirelessCodeAuthorization verifyPairedTarget(String host) throws Exception;
-
-    protected abstract String verifiedPairingPin(String host) throws IOException;
-    protected abstract String verifiedGrantFingerprint(String host) throws IOException;
-
-    protected abstract void repairPairedInstallation(String host, PairedAndroidUpdate.MatchedInstallation match) throws Exception;
-
-    protected abstract String pairedConnectInstruction() throws Exception;
-
-    protected abstract boolean verifiedLegacyPairing(String host) throws IOException, org.json.JSONException;
-
-    protected abstract PairedAndroidUpdate.Version publicUpdateVersion(PublicRelease.Asset asset) throws Exception;
-
-    protected abstract String manualUpdateInstruction(boolean stable, String version) throws IOException, org.json.JSONException;
-
     protected InstallerPalette createPalette() { return InstallerPalette.DEFAULT; }
 
     static final int PREPARE = 0, CONNECT = 1, INSTALL = 2, PERSONAL = 3;
@@ -73,19 +51,15 @@ public abstract class MainActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private Finder finder, pairFinder;
     private Adb adb;
-    public static final String EXTRA_SETUP_HOST = "setup-host";
     public static final String EXTRA_PAIRED_PIN = "paired-tv-pin";
-    public static final String EXTRA_LOCAL_SOURCE = "local-source";
-    public static final int RESULT_UPDATE_CONNECTION = RESULT_FIRST_USER + 1;
     private String manageHost;
-    private String targetHost;
-    private ManualTvUpdate manualUpdate;
 
-    protected final boolean checkingManualUpdate() { return manualUpdate != null; }
-    protected final String manualUpdateGrant() { return manualUpdate == null ? null : manualUpdate.grantFingerprint; }
-    private Bundle restoringManualUpdate;
-    private String restoredLocalSource;
-    private android.net.Uri manualDestination;
+    protected interface WirelessCodeAuthorization {
+        boolean consume() throws Exception;
+    }
+
+    protected abstract WirelessCodeAuthorization verifyPairedTarget(String host) throws Exception;
+    protected abstract String pairedConnectInstruction() throws Exception;
     private CleanupUi cleanup;
 
     private LinearLayout stages, footer;
@@ -137,61 +111,13 @@ public abstract class MainActivity extends Activity {
         finder = new Finder(this, tvs -> runOnUiThread(() -> showTvs(tvs)));
 
         manageHost = getIntent().getStringExtra("manage-tv-apps");
-        targetHost = manageHost == null ? getIntent().getStringExtra(EXTRA_SETUP_HOST) : manageHost;
-        if (state != null && state.containsKey("manualUpdate")) {
-            restoringManualUpdate = state.getBundle("manualUpdate");
-            restoredLocalSource = state.getString("manualSource");
-            String destination = state.getString("manualDestination");
-            if (destination != null) manualDestination = android.net.Uri.parse(destination);
-            restoreManualUpdate();
-            return;
-        }
         if (manageHost != null) {
-            int port = PairedAndroidUpdate.rememberedPort(this, manageHost, getIntent().getStringExtra(EXTRA_PAIRED_PIN));
+            int port = PairedAndroidUpdate.rememberedPort(this, manageHost);
             if (port > 0) typed(manageHost + ":" + port); else showFind();
         }
         else if(getIntent().getBooleanExtra("choose-local",false)){showGuide();chooseLocal();}
         else if(getIntent().getBooleanExtra("prepared",false))showFind();
         else showGuide();
-    }
-
-    @Override protected void onSaveInstanceState(Bundle state) {
-        super.onSaveInstanceState(state);
-        Bundle selection = manualUpdate == null ? restoringManualUpdate : manualUpdate.save();
-        if (selection != null) {
-            state.putBundle("manualUpdate", selection);
-            state.putString("manualSource", localApk == null ? restoredLocalSource : localApk.getName());
-            if (manualDestination != null) state.putString("manualDestination", manualDestination.toString());
-        }
-    }
-
-    private void restoreManualUpdate() {
-        Bundle selection = restoringManualUpdate;
-        int generation = gen;
-        frame(INSTALL, Hero.Mode.TV, getString(R.string.manual_update_title), getString(R.string.install_check_package));
-        work.execute(() -> {
-            try {
-                ManualTvUpdate restored = ManualTvUpdate.restore(this, selection, targetHost, getIntent().getStringExtra(EXTRA_PAIRED_PIN));
-                post(generation, () -> {
-                    manualUpdate = restored;
-                    restoringManualUpdate = null;
-                    if (manualDestination == null) renderManualUpdate(); else exportManualUpdate();
-                });
-            } catch (IOException | org.json.JSONException error) {
-                Log.w("MiqatInstaller", "Could not restore the selected TV update", error);
-                post(generation, this::unavailableManualUpdate);
-            }
-        });
-    }
-
-    private void unavailableManualUpdate() {
-        gen++;
-        restoringManualUpdate = null;
-        manualDestination = null;
-        frame(INSTALL, Hero.Mode.PROBLEM, getString(R.string.manual_update_title), getString(R.string.manual_update_save_failed));
-        stages.setVisibility(View.GONE);
-        back = this::finish;
-        foot(Ui.secondary(this, getString(R.string.cancel), v -> finish()));
     }
 
     @Override
@@ -216,16 +142,6 @@ public abstract class MainActivity extends Activity {
         gen++;
         stopFinders();
         work.shutdownNow();
-        if (isFinishing() && manualUpdate != null) {
-            ManualUpdatePackage candidate = manualUpdate.candidate;
-            new Thread(() -> {
-                try {
-                    candidate.discard();
-                } catch (IOException failure) {
-                    Log.w("MiqatInstaller", "Could not remove the finished manual update package", failure);
-                }
-            }).start();
-        }
         if (adb != null) {
             Adb a = adb;
             new Thread(() -> { try { a.disconnect(); } catch (IOException failure) { Log.w("MiqatInstaller", "Could not disconnect from the TV", failure); } }).start();
@@ -335,7 +251,7 @@ public abstract class MainActivity extends Activity {
         if (tvList == null || tvList.getParent() == null) return;
         tvList.removeAllViews();
         for (Finder.Tv t : tvs) {
-            if (targetHost != null && !targetHost.equals(t.host)) continue;
+            if (manageHost != null && !manageHost.equals(t.host)) continue;
             if (t.classic == 0 && t.tls == 0 && t.pairing == 0) continue;
             tvList.addView(tvCard(t), Ui.wide(this, tvList.getChildCount() == 0 ? 8 : 10));
         }
@@ -408,8 +324,7 @@ public abstract class MainActivity extends Activity {
         field.setBackground(Ui.round(Ui.palette(this).ground, 12, this));
         field.setPadding(dp(14), dp(12), dp(14), dp(12));
         Ui.latin(field);
-        if (manageHost != null) field.setText(String.join(":", manageHost, Integer.toString(Finder.CLASSIC_PORT)));
-        else field.setText(targetHost == null ? getPreferences(MODE_PRIVATE).getString("last_tv", "") : targetHost);
+        field.setText(manageHost == null ? getPreferences(MODE_PRIVATE).getString("last_tv", "") : manageHost + ":5555");
         row.addView(field, Ui.fill(this));
         TextView go = Ui.primary(this, getString(R.string.connect), v -> typed(field.getText().toString()));
         go.setMinHeight(dp(46));
@@ -430,16 +345,16 @@ public abstract class MainActivity extends Activity {
         String s = text.trim().replace(" ", "");
         if (s.isEmpty()) return;
         int colon = s.lastIndexOf(':');
-        String address = colon > 0 ? s.substring(0, colon) : s;
-        if ((manageHost != null && colon <= 0) || (targetHost != null && !targetHost.equals(address))) {
+        if (manageHost != null && (colon <= 0 || !manageHost.equals(s.substring(0, colon)))) {
             fieldMismatch();
             return;
         }
         if (colon > 0) {
             int port = port(s.substring(colon + 1));
             if (port == 0) return;
-            if (port == Finder.CLASSIC_PORT) go(() -> connect(address, 0, port));
-            else go(() -> connect(address, port, 0));
+            String host = s.substring(0, colon);
+            if (port == Finder.CLASSIC_PORT) go(() -> connect(host, 0, port));
+            else go(() -> connect(host, port, 0));
         } else {
             go(() -> scan(s));
         }
@@ -459,10 +374,10 @@ public abstract class MainActivity extends Activity {
         int g = gen;
         work.execute(() -> {
             try {
-                WirelessCodeAuthorization authorization = targetHost == null ? null : verifyPairedTarget(host);
-                Adb a = transport();
+                WirelessCodeAuthorization authorization = manageHost == null ? null : verifyPairedTarget(host);
                 List<Integer> open = Finder.scanPorts(host);
                 if (g != gen) return;
+                Adb a = adb();
                 for (int port : open) {
                     if (port == Finder.CLASSIC_PORT) continue;
                     // Wireless debugging answers a stranger with "pairing required"; anything else isn't ADB.
@@ -470,7 +385,7 @@ public abstract class MainActivity extends Activity {
                     try {
                         a.disconnect();
                         if (a.connect(host, port)) {
-                            connected(g, port, a);
+                            connected(g, port);
                             return;
                         }
                     } catch (AdbPairingRequiredException e) {
@@ -500,20 +415,15 @@ public abstract class MainActivity extends Activity {
         this.host = host;
         stopFinders();
         frame(CONNECT, Hero.Mode.SEARCH, getString(R.string.connecting_title), getString(R.string.connecting, host));
-        back = manualUpdate == null ? () -> go(this::showFind) : null;
-        if (back != null) foot(Ui.secondary(this, getString(R.string.back), v -> back.run()));
+        foot(Ui.secondary(this, getString(R.string.back), v -> go(this::showFind)));
+        back = () -> go(this::showFind);
         int g = gen;
         work.execute(() -> {
             Adb a;
             WirelessCodeAuthorization authorization;
             try {
-                authorization = targetHost == null ? null : verifyPairedTarget(host);
-                a = transport();
-                if (manualUpdate != null) {
-                    int port = PairedAndroidUpdate.reconnectManual(this, host, manualUpdate.port, a);
-                    connected(g, port, a);
-                    return;
-                }
+                authorization = manageHost == null ? null : verifyPairedTarget(host);
+                a = adb();
                 a.disconnect();
             } catch (Exception e) {
                 Log.w("MiqatInstaller", "Could not prepare the TV connection", e);
@@ -523,7 +433,7 @@ public abstract class MainActivity extends Activity {
             if (tls > 0) {
                 try {
                     if (a.connect(host, tls)) {
-                        connected(g, tls, a);
+                        connected(g, tls);
                         return;
                     }
                 } catch (AdbPairingRequiredException e) {
@@ -542,7 +452,7 @@ public abstract class MainActivity extends Activity {
                 post(g, this::showAllow);
                 try {
                     if (a.connect(host, classic)) {
-                        connected(g, classic, a);
+                        connected(g, classic);
                         return;
                     }
                     fail(g, getString(R.string.not_accepted));
@@ -662,18 +572,18 @@ public abstract class MainActivity extends Activity {
         int g = gen;
         work.execute(() -> {
             try {
-                if (targetHost != null && (authorization == null || !authorization.consume())) {
+                if (manageHost != null && (authorization == null || !authorization.consume())) {
                     fail(g, getString(R.string.cleanup_reconnect));
                     return;
                 }
-                Adb a = transport();
+                Adb a = adb();
                 a.pair(host, pairPort, code);
                 a.disconnect();
-                if (targetHost != null) {
+                if (manageHost != null) {
                     String instruction = pairedConnectInstruction();
                     post(g, () -> showPairedConnect(instruction, () -> connect(host, tlsPort, 0)));
                 } else if (a.connect(host, tlsPort)) {
-                    connected(g, tlsPort, a);
+                    connected(g, tlsPort);
                 } else {
                     fail(g, getString(R.string.error_connect, host));
                 }
@@ -707,118 +617,11 @@ public abstract class MainActivity extends Activity {
     private File localApk;
     private int connectedPort;
 
-    private void connected(int generation, int port, Adb connection) throws Exception {
-        if (generation != gen) return;
-        if (manageHost != null || targetHost == null) {
-            post(generation, () -> {
-                connectedPort = port;
-                if (manageHost != null) manage(port); else install();
-            });
-            return;
-        }
-        try {
-            String pin = verifiedPairingPin(targetHost);
-            String serial = PairedAndroidUpdate.serial(connection);
-            Tv installed = new Tv(connection);
-            PairedAndroidUpdate.MatchedInstallation repair;
-            if (manualUpdate != null) {
-                if (verifiedLegacyPairing(targetHost)) throw new IOException("The TV still needs the selected update");
-                repair = manualUpdate.previous.afterUpdate(PairedAndroidUpdate.settings(this), port, targetHost,
-                        pin, serial, manualUpdate.version, PairedAndroidUpdate.version(installed), installed::query);
-            } else {
-                try {
-                    repair = PairedAndroidUpdate.checkRepair(PairedAndroidUpdate.settings(this), targetHost, port, pin,
-                            serial, installed::query);
-                } catch (PairedAndroidUpdate.MissingLegacyComparison missing) {
-                    Log.i("MiqatInstaller", "The previous installation cannot confirm its pairing", missing);
-                    if (!verifiedLegacyPairing(targetHost)) throw missing;
-                    prepareManualUpdate(generation, port, missing, installed);
-                    return;
-                }
-            }
-            if (generation != gen) return;
-            repairPairedInstallation(targetHost, repair);
-            post(generation, () -> finishPairedConnection(pin));
-        } catch (IOException | InterruptedException error) {
-            Log.w("MiqatInstaller", "Could not confirm the paired update connection", error);
-            if (error instanceof InterruptedException) Thread.currentThread().interrupt();
-            fail(generation, manualUpdate == null ? getString(R.string.error_connect, message(error))
-                    : getString(R.string.manual_update_check_failed));
-        }
-    }
-
-    private void prepareManualUpdate(int generation, int port, PairedAndroidUpdate.MissingLegacyComparison missing, Tv installed)
-            throws Exception {
-        PairedAndroidUpdate.Version before = PairedAndroidUpdate.version(installed);
-        if (!ManualTvUpdate.supportsManualUpdate(installed.info(), before))
-            throw new IOException("Could not verify the legacy Miqat installation");
-        String channel = getIntent().getStringExtra("release-channel");
-        if (!"production".equals(channel) && !"staging".equals(channel)) throw new IOException("Unknown release channel");
-        PublicRelease.Asset release = localApk == null ? PublicRelease.latest(false, channel) : null;
-        PairedAndroidUpdate.Version expected = release == null ? PairedAndroidUpdate.archiveVersion(this, localApk)
-                : publicUpdateVersion(release);
-        if (!AndroidPackageUpdate.INSTANCE.available(before.code(), expected.code())) {
-            fail(generation, getString(R.string.manual_update_unsupported));
-            return;
-        }
-        ManualUpdatePackage candidate;
-        try {
-            candidate = ManualUpdatePackage.freeze(this, localApk, release, expected);
-        } catch (ManualUpdatePackage.Unsupported unsupported) {
-            Log.i("MiqatInstaller", "Selected release lacks pairing confirmation", unsupported);
-            fail(generation, getString(R.string.manual_update_unsupported));
-            return;
-        }
-        ManualTvUpdate selected = new ManualTvUpdate(missing, verifiedGrantFingerprint(targetHost), before, candidate,
-                manualUpdateInstruction(candidate.stable, expected.name()), port);
-        post(generation, () -> showManualUpdate(selected));
-    }
-
-    void showManualUpdate(ManualTvUpdate selected) {
-        manualUpdate = selected;
-        renderManualUpdate();
-    }
-
-    private void renderManualUpdate() {
-        ManualTvUpdate selected = manualUpdate;
-        showManualUpdate(selected.instruction, () -> {
-            try {
-                ManualUpdateExport.choose(this, selected.version);
-            } catch (android.content.ActivityNotFoundException unavailable) {
-                Log.w("MiqatInstaller", "The update document picker is unavailable", unavailable);
-                manualStatus(R.string.manual_update_save_failed);
-            }
-        },
-                () -> go(() -> connect(targetHost, 0, 0)));
-    }
-
-    private void manualStatus(int text) {
-        renderManualUpdate();
-        add(Ui.small(this, getString(text)), 8);
-    }
-
-    void showManualUpdate(String instruction, Runnable save, Runnable check) {
-        frame(INSTALL, Hero.Mode.TV, getString(R.string.manual_update_title), instruction);
-        stages.setVisibility(View.GONE);
-        TextView export = Ui.primary(this, getString(R.string.manual_update_save), v -> save.run());
-        export.setTag("manual.update.save");
-        foot(export);
-        TextView verify = Ui.secondary(this, getString(R.string.manual_update_check), v -> check.run());
-        verify.setTag("manual.update.check");
-        foot(verify);
-        back = () -> go(this::finish);
-        TextView cancel = Ui.secondary(this, getString(R.string.cancel), v -> back.run());
-        cancel.setTag("manual.update.cancel");
-        foot(cancel);
-    }
-
-    void finishPairedConnection(String pin) {
-        setResult(RESULT_UPDATE_CONNECTION, new android.content.Intent()
-                .putExtra(EXTRA_SETUP_HOST, targetHost)
-                .putExtra(EXTRA_PAIRED_PIN, pin)
-                .putExtra(EXTRA_LOCAL_SOURCE, localApk == null ? restoredLocalSource : localApk.getName())
-                .putExtra("release-channel", getIntent().getStringExtra("release-channel")));
-        finish();
+    private void connected(int generation, int port) {
+        post(generation, () -> {
+            connectedPort = port;
+            if (manageHost == null) install(); else manage(port);
+        });
     }
 
     private void manage(int port) {
@@ -828,13 +631,14 @@ public abstract class MainActivity extends Activity {
         int generation = gen;
         work.execute(() -> {
             try {
-                Adb connection = adb(manageHost);
-                String pin = verifiedPairingPin(manageHost);
+                Adb connection = adb();
+                verifyPairedTarget(manageHost);
+                PairedAndroidUpdate.verifyRemembered(this, manageHost, connection);
                 Tv target = new Tv(connection);
                 if (Integer.parseInt(connection.shell("getprop ro.build.version.sdk").out) < 26
                         || target.miqatVersion() == null) throw new IOException("Miqat Android TV is unavailable");
-                PairedAndroidUpdate.confirmConnection(this, manageHost, port, pin, connection);
                 target.recovery = new Recovery(connection, getFilesDir(), manageHost, target);
+                PairedAndroidUpdate.remember(this, manageHost, port, connection);
                 post(generation, () -> openCleanup(target, false, this::finish));
             } catch (Exception error) {
                 Log.w("MiqatInstaller", "Could not reconnect to the TV for cleanup", error);
@@ -859,7 +663,7 @@ public abstract class MainActivity extends Activity {
         int g = gen;
         work.execute(() -> {
             try {
-                Adb a = adb(host);
+                Adb a = adb();
                 tv = new Tv(a);
                 Adb.Result sdk = a.shell("getprop ro.build.version.sdk");
                 int api = 0;
@@ -1073,7 +877,6 @@ public abstract class MainActivity extends Activity {
     }
 
     private void recoveryActions() {
-        if (manageHost == null && targetHost != null) return;
         if (tv == null || tv.recovery == null) return;
         foot(Ui.secondary(this, getString(R.string.export_backup), v -> {
             android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
@@ -1094,23 +897,13 @@ public abstract class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
         super.onActivityResult(request, result, data);
-        if (request == ManualUpdateExport.REQUEST) {
-            if (result == RESULT_OK) {
-                manualDestination = data == null ? null : data.getData();
-                if (manualDestination == null || manualUpdate == null && restoringManualUpdate == null) unavailableManualUpdate();
-                else if (manualUpdate != null) exportManualUpdate();
-            }
-            return;
-        }
         if(request==81&&(result!=RESULT_OK||data==null||data.getData()==null)&&getIntent().getBooleanExtra("choose-local",false)){finish();return;}
         if (request == 81 && result == RESULT_OK && data != null && data.getData() != null) {
             android.net.Uri uri = data.getData();
             final int generation=gen;
             work.execute(() -> {
                 try {
-                    File selected = targetHost != null
-                            ? PairedAndroidUpdate.importLocal(this, uri)
-                            : PackageImport.copy(getContentResolver().openInputStream(uri),new File(getCacheDir(),"local-miqat.apk"),PackageImport.MAX_APK_BYTES,file->{
+                    File selected=PackageImport.copy(getContentResolver().openInputStream(uri),new File(getCacheDir(),"local-miqat.apk"),PackageImport.MAX_APK_BYTES,file->{
                         android.content.pm.PackageInfo archive=getPackageManager().getPackageArchiveInfo(file.getPath(),0);
                         if(archive==null||!Setup.PACKAGE.equals(archive.packageName))throw new IOException("Choose a Miqat APK");
                     });
@@ -1133,28 +926,6 @@ public abstract class MainActivity extends Activity {
         });
     }
 
-    private void exportManualUpdate() {
-        ManualTvUpdate selected = manualUpdate;
-        android.net.Uri destination = manualDestination;
-        int generation = ++gen;
-        frame(INSTALL, Hero.Mode.TV, getString(R.string.manual_update_save), getString(R.string.install_check_package));
-        back = null;
-        work.execute(() -> {
-            try {
-                selected.candidate.export(this, destination);
-                post(generation, () -> finishManualExport(R.string.manual_update_saved));
-            } catch (IOException | SecurityException error) {
-                Log.w("MiqatInstaller", "Could not save the selected TV update", error);
-                post(generation, () -> finishManualExport(R.string.manual_update_save_failed));
-            }
-        });
-    }
-
-    private void finishManualExport(int message) {
-        manualDestination = null;
-        manualStatus(message);
-    }
-
     /** The connection, for a last command after the work is done; null if there is none. */
     Adb adbOrNull() {
         return adb;
@@ -1165,10 +936,6 @@ public abstract class MainActivity extends Activity {
     private void fail(int g, String message) {
         post(g, () -> {
             stopFinders();
-            if (manualUpdate != null) {
-                manualStatus(R.string.manual_update_check_failed);
-                return;
-            }
             frame(stage, Hero.Mode.PROBLEM, getString(R.string.problem_title), message);
             LinearLayout card = Ui.card(this);
             card.addView(Ui.label(this, getString(R.string.check_title)));
@@ -1280,12 +1047,7 @@ public abstract class MainActivity extends Activity {
         pairFinder = null;
     }
 
-    private Adb adb(String address) throws Exception {
-        if (targetHost != null) verifyPairedTarget(address);
-        return transport();
-    }
-
-    private synchronized Adb transport() throws Exception {
+    private synchronized Adb adb() throws Exception {
         if (adb == null) adb = new Adb(this);
         return adb;
     }

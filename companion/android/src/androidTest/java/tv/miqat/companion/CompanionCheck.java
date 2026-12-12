@@ -102,7 +102,7 @@ public final class CompanionCheck extends Instrumentation {
         try {
             if (manualExport) {
                 InstallationCheck.recreatedManualExport(this);
-                result.putString("stream", "PASS: recreated installer exported the exact selected TV APK through the document picker\n");
+                result.putString("stream", "PASS: offline phone exported the selected TV APK through both document pickers after recreation\n");
                 finish(-1, result);
                 return;
             }

@@ -75,8 +75,8 @@ struct YourTVs: View {
 
     private var setupOptions: some View {
         List {
-            NavigationLink(preferences.text("tv_adb_setup")) { TVPackageView(preferences: preferences, setup: .android) }
-            NavigationLink(preferences.text("lg_intro")) { TVPackageView(preferences: preferences, setup: .lg) }
+            NavigationLink(preferences.text("tv_adb_setup")) { TVPackageView(preferences: preferences, page: .setup(.android)) }
+            NavigationLink(preferences.text("lg_intro")) { TVPackageView(preferences: preferences, page: .setup(.lg)) }
             NavigationLink(preferences.text("tv_find_search")) { TVSetupDiscoveryView(preferences: preferences) }
             NavigationLink(preferences.text("tv_public_download")) { TVPackageView(preferences: preferences) }
         }
@@ -307,15 +307,15 @@ struct TVDetails: View {
             .pickerStyle(.segmented)
             if let status { Text(preferences.text(status)).foregroundStyle(.secondary) }
             if action != nil { ProgressView() }
-            if let tv, !tv.pending, tv.endpoint.valid, TVPackagePlatform(rawValue: tv.profile) != nil {
+            if let tv, !tv.pending, tv.endpoint.valid, let update = TVInstallerPage.update(tv) {
                 NavigationLink(preferences.text("aboutCheckUpdates")) {
-                    TVPackageView(preferences: preferences, pairedAction: .update(tv))
+                    TVPackageView(preferences: preferences, page: update)
                         .id(tv.endpoint.url)
                 }
             }
             if page == "settings", profile == "android", let tv {
                 NavigationLink(preferences.text("tv_adb_cleanup_manage")) {
-                    TVPackageView(preferences: preferences, pairedAction: .manageApps(tv))
+                    TVPackageView(preferences: preferences, page: .paired(.manageApps(tv)))
                         .id(tv.endpoint.url)
                 }
                 .disabled(action != nil || pendingEdit != nil)

@@ -187,7 +187,7 @@ precondition(pendingTV.repairingAddress(newAddress)?.pending == true)
 for profile in ["android", "lg"] {
     var target = savedTV
     target.profile = profile
-    let update = PairedInstallerAction.update(target)
+    let update: PairedInstallerAction = profile == "android" ? .manageApps(target) : .updateLG(target)
     let verified = try await update.authorize(saved: target) { selected in
         precondition(selected == target)
         return 1
@@ -212,20 +212,24 @@ for profile in ["android", "lg"] {
         } catch TVConnectionError.invalid { precondition(!update.matches(stale)) }
     }
 }
-precondition(TVInstallerPage(nil) == .setup)
-precondition(TVInstallerPage(.manageApps(savedTV)) == .manageApps)
-precondition(TVInstallerPage(.update(savedTV)) == .update)
-precondition(PairedInstallerAction.manageApps(savedTV).androidPairingPin == savedTV.endpoint.pin)
-precondition(PairedInstallerAction.update(savedTV).androidPairingPin == savedTV.endpoint.pin)
-precondition(TVInstallerPage(.manageApps(savedTV)).usesLegacyManagement(peer: 1))
-precondition(!TVInstallerPage(.manageApps(savedTV)).usesLegacyManagement(peer: 2))
-precondition(!TVInstallerPage(.update(savedTV)).usesLegacyManagement(peer: 1))
-precondition(!TVInstallerPage(nil).usesLegacyManagement(peer: 1))
+let androidUpdate = TVInstallerPage.update(savedTV)
+precondition(androidUpdate == .updateOnTV && androidUpdate?.installer == nil && androidUpdate?.pairedAction == nil)
+precondition(TVInstallerPage.setup(.android).installer == .android)
+precondition(TVInstallerPage.paired(.manageApps(savedTV)).installer == .android)
+do {
+    _ = try await PairedInstallerAction.updateLG(savedTV).authorize(saved: savedTV) { _ in
+        preconditionFailure("An Android TV update reached the LG installer")
+    }
+    preconditionFailure("The LG installer accepted an Android TV")
+} catch TVConnectionError.invalid {}
 var lgUpdateTarget = savedTV
 lgUpdateTarget.profile = "lg"
-precondition(TVInstallerPage(.update(lgUpdateTarget)) == .update)
-precondition(PairedInstallerAction.update(lgUpdateTarget).androidPairingPin == nil)
-let handoffAction = PairedInstallerAction.update(savedTV)
+let lgUpdate = TVInstallerPage.update(lgUpdateTarget)
+precondition(lgUpdate?.pairedAction == .updateLG(lgUpdateTarget) && lgUpdate?.installer == .lg)
+var unknownPlatform = savedTV
+unknownPlatform.profile = "unknown"
+precondition(TVInstallerPage.update(unknownPlatform) == nil)
+let handoffAction = PairedInstallerAction.manageApps(savedTV)
 var companionAvailable = true
 var identityChecks = 0
 @MainActor func checkHandoffIdentity(_ target: PairedTV) throws -> Int32 {

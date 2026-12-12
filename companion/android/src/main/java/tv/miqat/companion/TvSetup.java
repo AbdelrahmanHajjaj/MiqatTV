@@ -68,6 +68,8 @@ final class TvSetup {
         return "tv-setup:" + platform + ":" + step + ":" + local;
     }
 
+    boolean pairedAndroidGuide() { return platform.equals("android") && targetPin != null; }
+
     void render() {
         if (step == 0) {
             platforms();
@@ -78,6 +80,10 @@ final class TvSetup {
     }
 
     void openPlatform(String id, Phones.Phone paired, String sourceChannel, boolean localSource) {
+        if (paired != null && "android".equals(id)) {
+            a.tvUpdates.open();
+            return;
+        }
         String host = paired == null ? null : java.net.URI.create(paired.url).getHost();
         String pin = paired == null ? null : paired.pin;
         boolean targetChanged = !platform.equals(id) || !java.util.Objects.equals(targetHost, host)
@@ -112,7 +118,7 @@ final class TvSetup {
         }, verified -> {
             if (a.page.equals(page) && selectedHost.equals(targetHost) && java.util.Objects.equals(pin, targetPin)) next.run();
         }, () -> {
-            if (a.page.equals(page)) a.pairingUi.openRepair(pin);
+            if (a.page.equals(page)) a.navigate("pair");
         });
     }
 
@@ -145,7 +151,7 @@ final class TvSetup {
         a.views.button(a.body, a.t("tv_already"), () -> a.navigate("pair")).setTag("setup.pair");
         boolean paired = targetHost != null;
         String steps = platform.equals("android")
-                ? (paired ? "tv_android_paired_steps" : "tv_android_steps")
+                ? "tv_android_steps"
                 : (paired ? "tv_lg_paired_steps" : "tv_lg_steps");
         a.views.numberedSteps(a.body, a.t(steps), "setup.instruction");
     }
@@ -208,8 +214,6 @@ final class TvSetup {
 
     private void startAndroidSetup(boolean chooseLocal) {
         Intent setup = new Intent(a, SetupActivity.class)
-                .putExtra(SetupActivity.EXTRA_SETUP_HOST, targetHost)
-                .putExtra(SetupActivity.EXTRA_PAIRED_PIN, targetPin)
                 .putExtra("release-channel", channel)
                 .putExtra("choose-local", chooseLocal)
                 .putExtra("prepared", true);

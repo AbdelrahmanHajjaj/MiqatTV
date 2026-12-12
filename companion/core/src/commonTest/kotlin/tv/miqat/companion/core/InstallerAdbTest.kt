@@ -3,10 +3,8 @@ package tv.miqat.companion.core
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class InstallerAdbTest {
     @Test
@@ -17,99 +15,6 @@ class InstallerAdbTest {
             "v0.8.0-staging.01", "v0.8.0-staging.1234", "v1000000.0.0")) {
             assertNull(PublicReleaseVersion.fromTag(invalid), invalid)
         }
-    }
-
-    @Test
-    fun duplicateSerialInstallationSources() {
-        val serial = "shared"
-        val first = "first"
-        val second = "second"
-        val firstHost = "192.0.2.1"
-        val secondHost = "192.0.2.2"
-        val moved = "192.0.2.3"
-        val legacy = AndroidPackageUpdate.Records(emptyMap(), emptyMap(), mapOf(firstHost to serial, secondHost to serial), true, null)
-        val one = legacy.copy(serialsByPin = mapOf(first to serial), hostsByPin = mapOf(first to firstHost),
-            serialsByHost = mapOf(secondHost to serial))
-        val both = one.copy(serialsByPin = mapOf(first to serial, second to serial),
-            hostsByPin = mapOf(first to firstHost, second to secondHost), serialsByHost = emptyMap(), hasCurrentPort = false)
-        data class Case(val records: AndroidPackageUpdate.Records, val pin: String, val host: String,
-            val expected: AndroidPackageUpdate.Source)
-        val cases = listOf(
-            Case(legacy, first, firstHost, AndroidPackageUpdate.Source.Legacy(firstHost)),
-            Case(legacy.copy(serialsByHost = emptyMap(), hasCurrentPort = false), first, firstHost,
-                AndroidPackageUpdate.Source.NewBinding),
-            Case(one, first, firstHost, AndroidPackageUpdate.Source.Pairing(first)),
-            Case(one, first, moved, AndroidPackageUpdate.Source.Pairing(first)),
-            Case(legacy.copy(serialsByHost = mapOf(firstHost to serial)), "other", firstHost, AndroidPackageUpdate.Source.Legacy(firstHost)),
-            Case(one, second, secondHost, AndroidPackageUpdate.Source.Legacy(secondHost)),
-            Case(one, first, secondHost, AndroidPackageUpdate.Source.Pairing(first)),
-            Case(one.copy(hostsByPin = mapOf(first to secondHost)), second, secondHost, AndroidPackageUpdate.Source.Legacy(secondHost)),
-            Case(both, first, firstHost, AndroidPackageUpdate.Source.Pairing(first)),
-            Case(both, second, secondHost, AndroidPackageUpdate.Source.Pairing(second)),
-            Case(one.copy(serialsByHost = emptyMap(), hasCurrentPort = false), second, moved, AndroidPackageUpdate.Source.NewBinding),
-            Case(both, "new", moved, AndroidPackageUpdate.Source.NewBinding),
-            Case(legacy.copy(hasCurrentPort = false), "new", moved, AndroidPackageUpdate.Source.NewBinding),
-            Case(one.copy(selectedPredecessor = first, hasCurrentPort = false), second, moved, AndroidPackageUpdate.Source.Pairing(first)),
-            Case(both.copy(selectedPredecessor = second), "new", moved, AndroidPackageUpdate.Source.Pairing(second)),
-            Case(both.copy(selectedPredecessor = "unknown"), "new", moved, AndroidPackageUpdate.Source.Conflict),
-            Case(one.copy(serialsByHost = mapOf(secondHost to "different")), second, secondHost, AndroidPackageUpdate.Source.NewBinding),
-        )
-        for ((records, pin, host, expected) in cases) {
-            assertEquals(expected, AndroidPackageUpdate.installationSource(records, pin, host, serial))
-        }
-        assertEquals(AndroidPackageUpdate.Source.Pairing(first), AndroidPackageUpdate.installationSource(
-            one.copy(selectedPredecessor = first), second, firstHost, ""))
-        assertEquals(AndroidPackageUpdate.Source.Pairing(first), AndroidPackageUpdate.installationSource(one, first, moved, ""))
-        assertEquals(AndroidPackageUpdate.Source.Pairing(first), AndroidPackageUpdate.installationSource(
-            one.copy(serialsByPin = mapOf(first to "")), first, moved, serial))
-    }
-
-    @Test
-    fun selectedPredecessorUsesOnlyKnownSerialDifferences() {
-        val old = "old"
-        val host = "192.0.2.1"
-        fun source(saved: String, observed: String, predecessor: String? = old) =
-            AndroidPackageUpdate.installationSource(AndroidPackageUpdate.Records(mapOf(old to saved),
-                mapOf(old to host), mapOf(host to ""), true, predecessor), "new", host, observed)
-        assertEquals(AndroidPackageUpdate.Source.Pairing(old), source("", "visible"))
-        assertEquals(AndroidPackageUpdate.Source.Pairing(old), source("visible", ""))
-        assertEquals(AndroidPackageUpdate.Source.Pairing(old), source("", ""))
-        assertEquals(AndroidPackageUpdate.Source.NewBinding, source("first", "second"))
-        assertEquals(AndroidPackageUpdate.Source.NewBinding, source("", "", null))
-        assertEquals(AndroidPackageUpdate.Source.Conflict, source("", "", "missing"))
-    }
-
-    @Test
-    fun verifiedRepairOnlyRetiresAForgottenPredecessor() {
-        val saved = setOf("selected", "other")
-        assertNull(AndroidPackageUpdate.retiredPredecessor("other", "selected", saved))
-        assertNull(AndroidPackageUpdate.retiredPredecessor("selected", "selected", saved))
-        assertNull(AndroidPackageUpdate.retiredPredecessor(null, "selected", saved))
-        assertEquals("forgotten", AndroidPackageUpdate.retiredPredecessor("forgotten", "selected", saved))
-    }
-
-    @Test
-    fun aMovedLegacyInstallationRequiresOneSourceAndTwoUnclaimedAddresses() {
-        val previous = "192.0.2.2"
-        val current = "192.0.2.3"
-        val other = "192.0.2.4"
-        assertEquals(previous, AndroidPackageUpdate.movedLegacyInstallation(listOf(previous), setOf(other), current))
-        assertNull(AndroidPackageUpdate.movedLegacyInstallation(emptyList(), emptySet(), current))
-        assertNull(AndroidPackageUpdate.movedLegacyInstallation(listOf(previous, other), emptySet(), current))
-        assertNull(AndroidPackageUpdate.movedLegacyInstallation(listOf(current), emptySet(), current))
-        assertNull(AndroidPackageUpdate.movedLegacyInstallation(listOf(previous), setOf(previous), current))
-        assertNull(AndroidPackageUpdate.movedLegacyInstallation(listOf(previous), setOf(current), current))
-    }
-
-    @Test
-    fun pairedUpdateNeedsAnInstalledPackageAndANewerVersion() {
-        assertFalse(AndroidPackageUpdate.available(0, 7))
-        assertFalse(AndroidPackageUpdate.available(-1, 7))
-        assertFalse(AndroidPackageUpdate.available(7, 0))
-        assertFalse(AndroidPackageUpdate.available(7, 6))
-        assertFalse(AndroidPackageUpdate.available(7, 7))
-        assertTrue(AndroidPackageUpdate.available(7, 8))
-        assertTrue(AndroidPackageUpdate.available(Long.MAX_VALUE - 1, Long.MAX_VALUE))
     }
 
     @Test

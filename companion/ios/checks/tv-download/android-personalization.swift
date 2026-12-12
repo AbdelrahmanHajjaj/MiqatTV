@@ -2,14 +2,14 @@ import Foundation
 
 enum AndroidPersonalizationCheck {
     static func run() async throws {
-        for api in [1, 2, 3] {
+        for api in [1, 2] {
             try await verifyPersonalization(api: api)
         }
         do {
-            _ = try await client(TV(api: 4)).load()
+            _ = try await client(TV(api: 3)).load()
             preconditionFailure("An unknown setup API must be rejected.")
         } catch AndroidTVPersonalization.Failure.unavailable {}
-        print("Android personalisation verified setup APIs 1 through 3, future API rejection, readback, conflicts and input validation.")
+        print("Android personalisation verified setup APIs 1 and 2, future API rejection, readback, conflicts and input validation.")
     }
 
     private static func verifyPersonalization(api: Int) async throws {

@@ -409,8 +409,8 @@ final class LgSetup {
     }
 
     static Download stagePublicPackage(Callable<String> pairedVersion, String tag, boolean staging, File cache,
-            LgPackage.Transfer transfer) throws Exception {
-        LgPackage.Checked<LgPackage> checked = LgPackage.withPublicPackage(cache, tag, pairedVersion, transfer, pkg -> {
+            LgPublicDownload.Transfer transfer) throws Exception {
+        LgPublicDownload.Checked<LgPackage> checked = LgPublicDownload.withPublicPackage(cache, tag, pairedVersion, transfer, pkg -> {
             File cached = new File(cache, "lg-selected.ipk");
             Files.move(pkg.file.toPath(), cached.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             return LgPackage.read(cached);

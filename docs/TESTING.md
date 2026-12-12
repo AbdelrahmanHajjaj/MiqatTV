@@ -117,7 +117,7 @@ prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line.
 | `phone-background-prepare`, then `phone-background-verify` | Closed-process periodic location update. | See below. |
 | `widget-small` | Every widget at minimum and larger bounds, both languages and text scales, circle ring refresh. | Exact alarms available; up to 11 minutes. |
 | `public-release` | Release selection, checksums and atomic downloads, without network. | — |
-| `manual-update-export` | Recreate the installer while the system document picker is open and compare the exported APK with the selection. | Disposable phone emulator with the current Android TV APK in the phone app cache as `manual-update-fixture.apk`. |
+| `manual-update-export` | With the TV offline, select a local TV APK in Downloads, recreate the phone activity in the destination picker and compare the saved file with the original. | Disposable phone emulator with the current Android TV APK in Downloads as `miqat-offline-source.apk` and in the phone app cache as `manual-update-fixture.apk`. |
 | `update-install` | Update identity check; Android's install confirmation below API 31. | Newer same-signed APK at the app cache's `update-fixture.apk`. |
 | `update-installed` | On API 31+, after `update-install`, the fixture version is installed. | Wait for the update to finish; watch that no Android confirmation opens. |
 | `lan` | Pinned TLS, approval/revocation, credential recovery, QR decoding, no replay. | — |

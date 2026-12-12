@@ -69,8 +69,6 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false">
 
-        <meta-data android:name="tv.miqat.home.setup.matchesPairing" android:value="true" />
-
         <activity
             android:name=".MainActivity"
             android:exported="true"

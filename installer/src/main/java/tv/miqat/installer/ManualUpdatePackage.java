@@ -1,113 +1,126 @@
 package tv.miqat.installer;
 
 import android.app.Activity;
-import android.content.Context;
-import android.content.pm.PackageInfo;
-import android.content.pm.PackageManager;
+import android.content.ContentResolver;
 import android.net.Uri;
-import java.io.File;
+import android.os.Bundle;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.util.UUID;
 
-final class ManualUpdatePackage {
-    private static final String CAPABILITY = "tv.miqat.home.setup.matchesPairing";
+public final class ManualUpdatePackage {
     private static final int BUFFER_SIZE = 64 * 1024;
-    final PairedAndroidUpdate.Version version;
-    final String digest;
-    final String token;
-    final boolean stable;
     private final Path file;
+    private final String digest;
+    private final PairedAndroidUpdate.Version version;
 
-    static final class Unsupported extends IOException {
-        private static final long serialVersionUID = 1L;
-
-        Unsupported() {
-            super("The selected Miqat build cannot confirm this TV installation");
-        }
-    }
-
-    private ManualUpdatePackage(Path directory, String token, String digest, PairedAndroidUpdate.Version version, boolean stable) {
-        this.token = token;
-        this.file = directory.resolve("selected-" + token + ".apk");
+    private ManualUpdatePackage(Path file, String digest, PairedAndroidUpdate.Version version) {
+        this.file = file;
         this.digest = digest;
         this.version = version;
-        this.stable = stable;
     }
 
     private static Path directory(Activity activity) {
-        return activity.getCacheDir().toPath().resolve("manual-tv-update").resolve(Integer.toString(activity.getTaskId()));
+        return activity.getCacheDir().toPath().resolve("tv-apk-exports").resolve(Integer.toString(activity.getTaskId()));
     }
 
-    static synchronized ManualUpdatePackage freeze(Activity activity, File local, PublicRelease.Asset release,
-            PairedAndroidUpdate.Version expected) throws IOException {
-        if ((local == null) == (release == null)) throw new IOException("Select one Miqat update package");
+    public static ManualUpdatePackage fromLocal(Activity activity, Uri source) throws IOException {
+        if (source == null || !ContentResolver.SCHEME_CONTENT.equals(source.getScheme()))
+            throw new IOException("Choose an Android TV APK document");
         Path directory = Files.createDirectories(directory(activity));
-        try (var partials = Files.newDirectoryStream(directory, "miqat-download-*.part")) {
-            for (Path partial : partials) Files.deleteIfExists(partial);
-        }
-        Path candidate = directory.resolve(release == null ? "local.apk" : release.name);
+        Path selected = directory.resolve(UUID.randomUUID() + ".apk");
+        PairedAndroidUpdate.Version[] version = new PairedAndroidUpdate.Version[1];
+        boolean ready = false;
         try {
-            if (release == null) Files.copy(local.toPath(), candidate, StandardCopyOption.REPLACE_EXISTING);
-            else release.download(directory.toFile(), (done, total) -> {});
-            verifyArchive(activity, candidate, expected);
-            String digest = digest(candidate);
-            ManualUpdatePackage selected = new ManualUpdatePackage(directory, UUID.randomUUID().toString(), digest,
-                    expected, release != null && !release.staging);
-            Files.move(candidate, selected.file, StandardCopyOption.ATOMIC_MOVE);
-            try (var prior = Files.newDirectoryStream(directory, "selected-*.apk")) {
-                for (Path path : prior) if (!path.equals(selected.file)) Files.deleteIfExists(path);
-            }
-            return selected;
+            PackageImport.copy(activity.getContentResolver().openInputStream(source), selected.toFile(),
+                    PackageImport.MAX_APK_BYTES, candidate -> version[0] = PairedAndroidUpdate.archiveVersion(activity, candidate));
+            ManualUpdatePackage result = new ManualUpdatePackage(selected, digest(selected), version[0]);
+            ready = true;
+            return result;
         } finally {
-            Files.deleteIfExists(candidate);
+            if (!ready) Files.deleteIfExists(selected);
         }
     }
 
-    static synchronized ManualUpdatePackage restore(Activity activity, String token, String digest, PairedAndroidUpdate.Version version,
-            boolean stable) throws IOException {
-        if (token == null || !token.matches("[0-9a-f-]{36}")) throw new IOException("Invalid saved update selection");
-        ManualUpdatePackage selected = new ManualUpdatePackage(directory(activity), token, digest, version, stable);
-        if (!digest(selected.file).equals(digest)) throw new IOException("The saved TV update package changed");
-        verifyArchive(activity, selected.file, version);
+    public static ManualUpdatePackage fromRelease(Activity activity, PublicRelease.Asset release,
+            PairedAndroidUpdate.Version expected) throws IOException {
+        if (release == null || expected == null) throw new IOException("Choose a Miqat TV release");
+        Path directory = Files.createDirectories(directory(activity));
+        Path transfer = Files.createTempDirectory(directory, "download-");
+        try {
+            Path archive = release.download(transfer.toFile(), (done, total) -> {}).toPath();
+            try {
+                ManualUpdatePackage candidate = checked(activity, archive, expected);
+                Path selected = directory.resolve(UUID.randomUUID() + ".apk");
+                Files.move(archive, selected, StandardCopyOption.ATOMIC_MOVE);
+                return new ManualUpdatePackage(selected, candidate.digest, candidate.version);
+            } finally {
+                Files.deleteIfExists(archive);
+            }
+        } finally {
+            Files.delete(transfer);
+        }
+    }
+
+    private static ManualUpdatePackage checked(Activity activity, Path path, PairedAndroidUpdate.Version expected)
+            throws IOException {
+        PairedAndroidUpdate.Version actual = PairedAndroidUpdate.archiveVersion(activity, path.toFile());
+        if (expected != null && !expected.equals(actual))
+            throw new IOException("Miqat package disagrees with the selected release");
+        return new ManualUpdatePackage(path, digest(path), actual);
+    }
+
+    public PairedAndroidUpdate.Version version() {
+        return version;
+    }
+
+    public Bundle save() {
+        Bundle saved = new Bundle();
+        saved.putString("apk", file.getFileName().toString());
+        saved.putString("digest", digest);
+        saved.putString("name", version.name());
+        saved.putLong("code", version.code());
+        return saved;
+    }
+
+    public static ManualUpdatePackage restore(Activity activity, Bundle saved) throws IOException {
+        String name = saved == null ? null : saved.getString("apk");
+        if (name == null || !name.matches("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}[.]apk"))
+            throw new IOException("Invalid saved APK selection");
+        ManualUpdatePackage selected = checked(activity, directory(activity).resolve(name),
+                new PairedAndroidUpdate.Version(saved.getString("name"), saved.getLong("code")));
+        if (!selected.digest.equals(saved.getString("digest"))) throw new IOException("The selected APK changed");
         return selected;
     }
 
-    @SuppressWarnings("deprecation")
-    private static void verifyArchive(Context context, Path path, PairedAndroidUpdate.Version expected) throws IOException {
-        requireSupport(context.getPackageManager().getPackageArchiveInfo(path.toString(), PackageManager.GET_META_DATA), expected);
-    }
-
-    static void requireSupport(PackageInfo archive, PairedAndroidUpdate.Version expected) throws IOException {
-        if (!PairedAndroidUpdate.archiveVersion(archive).equals(expected))
-            throw new IOException("Miqat package disagrees with the selected update");
-        if (archive.applicationInfo == null || archive.applicationInfo.metaData == null
-                || !archive.applicationInfo.metaData.getBoolean(CAPABILITY))
-            throw new Unsupported();
-    }
-
     private static String digest(Path path) throws IOException {
-        MessageDigest digest = PublicRelease.sha256();
+        MessageDigest hash = PublicRelease.sha256();
         try (InputStream input = Files.newInputStream(path)) {
             byte[] buffer = new byte[BUFFER_SIZE];
             int count;
-            while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
+            while ((count = input.read(buffer)) != -1) hash.update(buffer, 0, count);
         }
-        return PublicRelease.hex(digest.digest());
+        return PublicRelease.hex(hash.digest());
     }
 
-    void export(Context context, Uri destination) throws IOException {
+    public void export(Activity activity, Uri destination) throws IOException {
+        if (destination == null || !ContentResolver.SCHEME_CONTENT.equals(destination.getScheme()))
+            throw new IOException("Choose a document for the TV update");
         synchronized (ManualUpdatePackage.class) {
-            if (!digest(file).equals(digest)) throw new IOException("The selected TV update package changed");
-            ManualUpdateExport.write(context, destination, file.toFile());
+            if (!digest.equals(digest(file))) throw new IOException("The selected APK changed");
+            try (OutputStream output = activity.getContentResolver().openOutputStream(destination, "wt")) {
+                if (output == null) throw new IOException("Cannot open the selected update destination");
+                Files.copy(file, output);
+            }
         }
     }
 
-    void discard() throws IOException {
+    public void discard() throws IOException {
         synchronized (ManualUpdatePackage.class) {
             Files.deleteIfExists(file);
         }

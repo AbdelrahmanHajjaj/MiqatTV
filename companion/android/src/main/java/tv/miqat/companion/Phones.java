@@ -43,7 +43,6 @@ final class Phones {
             this.url=url;this.pin=pin;this.certificate=certificate;this.id=id;this.secret=secret;this.name=name;this.profile=profile;this.pending=pending;
         }
         String credential(){return id+"."+secret;}
-        String grantFingerprint() { return Pairing.hash(pin + "." + credential()); }
         String protocolKey(int version) { return Pairing.hash(pin + "." + credential() + "." + version); }
         Phone withPendingProtocol(int version) {
             return new Phone(url, pin, certificate, id, secret, name, profile, pending, version);
@@ -140,21 +139,6 @@ final class Phones {
         }
     }}
 
-    void repairInstallation(Phone expected, tv.miqat.installer.PairedAndroidUpdate.MatchedInstallation match)
-            throws Exception {
-        synchronized (LOCK) {
-            Set<String> savedPins = new HashSet<>();
-            boolean confirmed = false;
-            for (Phone saved : load()) {
-                savedPins.add(saved.pin);
-                if (saved.pin.equals(expected.pin) && !saved.pending && saved.url.equals(expected.url)
-                        && saved.profile.equals("android") && Pairing.equal(saved.credential(), expected.credential()))
-                    confirmed = true;
-            }
-            if (!confirmed) throw new tv.miqat.companion.lan.LanClient.PairingRejected("Selected TV grant changed during installation repair");
-            match.save(expected.pin, savedPins);
-        }
-    }
     Phone update(Phone expected,java.util.function.UnaryOperator<Phone> change)throws Exception {synchronized(LOCK){
         List<Phone> phones=load();
         for(int i=0;i<phones.size();i++)if(phones.get(i).pin.equals(expected.pin)) {

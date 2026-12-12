@@ -153,33 +153,46 @@ struct VerifiedInstallerTarget {
     }
 }
 
-enum TVInstallerPage {
-    case setup, update, manageApps
+enum TVInstallerPage: Equatable {
+    case packages, setup(TVPackagePlatform), updateOnTV, paired(PairedInstallerAction)
 
-    func usesLegacyManagement(peer: Int32?) -> Bool {
-        self == .manageApps && peer == CompanionProtocol.shared.LEGACY_VERSION
+    static func update(_ tv: PairedTV) -> Self? {
+        switch TVPackagePlatform(rawValue: tv.profile) {
+        case .android: .updateOnTV
+        case .lg: .paired(.updateLG(tv))
+        case nil: nil
+        }
     }
 
-    init(_ action: PairedInstallerAction?) {
-        switch action {
-        case .update?: self = .update
-        case .manageApps?: self = .manageApps
-        default: self = .setup
+    var installer: TVPackagePlatform? {
+        switch self {
+        case .packages, .updateOnTV: nil
+        case .setup(let platform): platform
+        case .paired(.manageApps): .android
+        case .paired(.updateLG): .lg
         }
+    }
+
+    var pairedAction: PairedInstallerAction? {
+        if case let .paired(action) = self { return action }
+        return nil
+    }
+
+    var updatesLG: Bool {
+        if case .paired(.updateLG) = self { return true }
+        return false
     }
 }
 
-enum PairedInstallerAction {
-    case update(PairedTV)
+enum PairedInstallerAction: Equatable {
+    case updateLG(PairedTV)
     case manageApps(PairedTV)
 
     var tv: PairedTV {
         switch self {
-        case let .update(tv), let .manageApps(tv): tv
+        case let .updateLG(tv), let .manageApps(tv): tv
         }
     }
-
-    var androidPairingPin: String? { tv.profile == "android" ? tv.endpoint.pin : nil }
 
     func matches(_ saved: PairedTV?) -> Bool {
         !tv.pending && tv.confirmed(replacing: tv, latest: saved) != nil
@@ -187,7 +200,10 @@ enum PairedInstallerAction {
 
     @MainActor func authorize(saved: PairedTV?, verify: (PairedTV) async throws -> Int32) async throws -> (tv: PairedTV, version: Int32) {
         guard matches(saved) else { throw TVConnectionError.invalid }
-        if case .manageApps = self, tv.profile != "android" { throw TVConnectionError.invalid }
+        switch self {
+        case .manageApps where tv.profile == "android", .updateLG where tv.profile == "lg": break
+        default: throw TVConnectionError.invalid
+        }
         let version = try await verify(tv)
         try Task.checkCancellation()
         return (tv, version)

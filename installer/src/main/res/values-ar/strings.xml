@@ -206,13 +206,6 @@
     <string name="restore_backup_help">استعادة الشاشة الرئيسية والتطبيقات والإعدادات المسجلة؟ ستبقى ميقات مثبّتة.</string>
     <string name="backup_restored">تمت استعادة إعدادات التلفزيون الأصلية</string>
     <string name="choose_local_apk">تثبيت نسخة التطبيق من الهاتف</string>
-    <string name="manual_update_title">تحديث هذا التلفاز يدويًا</string>
-    <string name="manual_update_unsupported">اختر تحديثًا أحدث لميقات يدعم التحقّق من إقران التلفاز.</string>
-    <string name="manual_update_save">حفظ ملف التحديث</string>
-    <string name="manual_update_check">التحقّق من التحديث المثبّت</string>
-    <string name="manual_update_saved">حُفظ ملف التحديث.</string>
-    <string name="manual_update_save_failed">تعذّر حفظ ملف التحديث. جرّب مكانًا آخر.</string>
-    <string name="manual_update_check_failed">تعذّر التحقّق من التحديث. افتح ميقات مجددًا على التلفاز ثم أعد المحاولة.</string>
     <string name="advanced_setup">خيارات متقدمة</string>
     <string name="public_download_help">ينزّل ميقات إصدار التلفاز المنشور من GitHub ويتحقق منه تلقائيًا. ملفات APK المحلية في الخيارات المتقدمة.</string>
     <string name="use_public_download">استخدام التنزيل العام (افتراضي)</string>

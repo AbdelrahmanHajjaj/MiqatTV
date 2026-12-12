@@ -158,24 +158,10 @@ final class CompanionDeviceCheck {
             String rawQr=QrScan.decode(QrScan.reader(),frame,width,height);check(rawQr!=null,"Phone scanner reads the pairing QR");
             PairingQr.Data decoded=PairingQr.decode(rawQr);
             check(decoded.pin.equals(app.identity.pin)&&decoded.token.equals(app.token),"QR carries this TV's live identity/window");
-            Bundle metadata = activity.getPackageManager().getApplicationInfo(activity.getPackageName(),
-                    android.content.pm.PackageManager.GET_META_DATA).metaData;
-            check(metadata != null && metadata.getBoolean("tv.miqat.home.setup.matchesPairing"),
-                    "The installed TV APK advertises its pairing comparison capability");
             android.net.Uri infoUri = android.net.Uri.parse("content://tv.miqat.home.setup/info");
             try (android.database.Cursor info = activity.getContentResolver().query(infoUri, null, null, null, null)) {
                 check(info != null && info.moveToFirst() && new JSONObject(info.getString(0)).getInt("api") == 2,
                         "Older iPhone clients can still personalize this TV through the setup info endpoint");
-            }
-            String otherPin=(decoded.pin.startsWith("0")?"1":"0")+decoded.pin.substring(1);
-            for(String proposed:new String[]{decoded.pin,otherPin,"invalid"}) {
-                android.net.Uri comparison=new android.net.Uri.Builder().scheme("content")
-                        .authority("tv.miqat.home.setup").appendPath("matches-pairing").appendPath(proposed).build();
-                try(android.database.Cursor answer=activity.getContentResolver().query(comparison,null,null,null,null)) {
-                    check(answer!=null&&answer.moveToFirst()&&answer.getColumnCount()==1
-                            &&Boolean.toString(decoded.pin.equals(proposed)).equals(answer.getString(0))
-                            &&!answer.moveToNext(),"Setup returns only whether the proposed identity matches the pairing QR");
-                }
             }
             new Endpoint(decoded.url,decoded.pin,app.config.port,false);
             check(rawQr.startsWith("MIQ4:")&&decoded.protocolVersion==app.config.version,"Compact QR advertises the TV's LAN protocol");

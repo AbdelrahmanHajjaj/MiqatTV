@@ -4,12 +4,8 @@ struct AndroidTVSetupProvider {
     private static let prefix = "content://tv.miqat.home.setup/"
     let shell: @Sendable (String) async throws -> String
 
-    func read(_ path: String) async throws -> String {
-        try await shell("content query --uri \(Self.prefix)\(path)")
-    }
-
     func query<Value: Decodable>(_ type: Value.Type, path: String) async throws -> Value {
-        let result = try await read(path)
+        let result = try await shell("content query --uri \(Self.prefix)\(path)")
         let row = "Row: 0 json="
         guard result.hasPrefix(row) else { throw AndroidTVPersonalization.Failure.unavailable }
         do { return try JSONDecoder().decode(type, from: Data(result.dropFirst(row.count).utf8)) }
@@ -76,13 +72,12 @@ struct AndroidTVPersonalization {
         let current: Draft
     }
 
-    private static let supportedAPIs = 1...3
     static let locales = ["system", "en", "ar"]
     let provider: AndroidTVSetupProvider
 
     func load() async throws -> Snapshot {
         let info = try await provider.query(Info.self, path: "info")
-        guard Self.supportedAPIs.contains(info.api), Self.locales.contains(info.locale), (4...9).contains(info.favouriteSlots) else {
+        guard (1...2).contains(info.api), Self.locales.contains(info.locale), (4...9).contains(info.favouriteSlots) else {
             throw Failure.unavailable
         }
         let cities = try await provider.query([City].self, path: "cities")

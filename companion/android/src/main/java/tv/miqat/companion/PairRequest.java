@@ -18,7 +18,6 @@ final class PairRequest {
     private static final String TAG = "MiqatPairRequest";
     final Endpoint endpoint;
     final int protocolVersion;
-    boolean previouslySaved;
     String certificate;
     final String token,nonce,code;
     LanClient client;
@@ -59,7 +58,6 @@ final class PairRequest {
     Phones.Phone reconnect()throws Exception {
         for (Phones.Phone known : store.read()) {
             if (!known.pin.equals(endpoint.pin)) continue;
-            previouslySaved = true;
             certificate = known.certificate;
             client = new LanClient(endpoint, config, certificate);
             Confirmed confirmed = recover(known, client, store, endpoint.url, protocolVersion);

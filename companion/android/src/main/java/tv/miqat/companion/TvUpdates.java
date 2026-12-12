@@ -11,26 +11,22 @@ import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.atomic.AtomicReference;
-import tv.miqat.companion.about.AboutUpdates;
-import tv.miqat.companion.core.AndroidPackageUpdate;
 import tv.miqat.core.WebOsRelease;
-import tv.miqat.installer.PairedAndroidUpdate;
 import tv.miqat.installer.PublicRelease;
 
 /** Foreground update flow for the currently paired TV. No setup steps run during an update. */
 final class TvUpdates {
     private static final String TAG = "MiqatTvUpdates";
-    private record Update(String version, long code, PublicRelease.Asset release, File local) {}
+    private record Update(String version, PublicRelease.Asset release) {}
     private record Check(String installed, Update available) {}
     record Installation(String version, boolean updated) {}
     private interface LgWork<T> { T run(LgInstall transport) throws Exception; }
 
     private final MainActivity a;
     private final LgCredentials lgCredentials;
+    private final AndroidTvUpdateFiles androidFiles;
     private final AtomicReference<LgInstall> lgTransport = new AtomicReference<>();
     private String channel = "production";
-    private String localTargetPin;
-    private String localSource;
     private String status = "";
     private Check result;
     private LanTv setupTarget;
@@ -39,17 +35,15 @@ final class TvUpdates {
 
     TvUpdates(MainActivity activity) {
         a = activity;
+        androidFiles = new AndroidTvUpdateFiles(activity);
         lgCredentials = new LgCredentials(a.prefs());
     }
 
-    static long androidVersionCode(PublicRelease.Asset asset) throws IOException, org.json.JSONException {
-        return asset.staging ? asset.stagingAndroidCode() : AboutUpdates.androidTvCode(asset.tag);
-    }
-
     void open() {
-        localSource = null;
-        localTargetPin = null;
-        openSelectedSource();
+        clearCheck();
+        androidFiles.clear();
+        a.navigate("updates");
+        if (a.real() != null && a.real().phone.profile.equals("lg")) check();
     }
 
     void backFromGuide(String selectedChannel) {
@@ -60,37 +54,21 @@ final class TvUpdates {
         a.navigate("updates");
     }
 
-    void afterSetup(android.content.Intent data) {
-        LanTv target = a.real();
-        if (data == null || target == null || !a.page.equals("tv-setup") || !target.phone.profile.equals("android")
-                || !target.phone.pin.equals(data.getStringExtra(SetupActivity.EXTRA_PAIRED_PIN))
-                || !URI.create(target.phone.url).getHost().equals(data.getStringExtra(SetupActivity.EXTRA_SETUP_HOST))) {
-            a.navigate("pair");
-            return;
-        }
-        localSource = data.getStringExtra(SetupActivity.EXTRA_LOCAL_SOURCE);
-        localTargetPin = localSource == null ? null : target.phone.pin;
-        channel = "staging".equals(data.getStringExtra("release-channel")) ? "staging" : "production";
-        openSelectedSource();
-    }
-
     void save(android.os.Bundle state) {
-        state.putString("update-local-target", localTargetPin);
-        state.putString("update-local-source", localSource);
+        androidFiles.save(state);
         state.putString("update-channel", channel);
     }
 
     void restore(android.os.Bundle state) {
-        localTargetPin = state.getString("update-local-target");
-        localSource = state.getString("update-local-source");
+        androidFiles.restore(state);
         channel = "staging".equals(state.getString("update-channel")) ? "staging" : "production";
     }
 
-    private void openSelectedSource() {
-        clearCheck();
-        a.navigate("updates");
-        check();
+    void fileResult(int request, int result, android.content.Intent data) {
+        androidFiles.result(request, result, data);
     }
+
+    void leave() { androidFiles.clear(); }
 
     private void clearCheck() {
         setupTarget = null;
@@ -113,27 +91,36 @@ final class TvUpdates {
     }
 
     void render() {
-        if (localTargetPin != null) a.body.addView(a.views.text(a.t("tv_local"), 15, a.ink));
-        else a.views.segmentedChoices(a.body, "updates.channel", Arrays.asList(
+        LanTv target = a.real();
+        if (target == null) return;
+        boolean androidTv = "android".equals(target.phone.profile);
+        if (androidTv) androidFiles.instructions(channel);
+        a.views.segmentedChoices(a.body, "updates.channel", Arrays.asList(
                 new Choices.Option("production", a.t("tv_channel_production")),
                 new Choices.Option("staging", a.t("tv_channel_staging"))), channel, value -> {
             if (a.networkBusy || channel.equals(value)) return;
             channel = value;
-            check();
+            if (androidTv) {
+                androidFiles.clear();
+                a.render();
+            } else check();
         });
+        if (androidTv) {
+            androidFiles.render(channel);
+            return;
+        }
         if (result != null && !result.installed().isEmpty()) a.body.addView(a.views.text("Miqat " + result.installed(), 16, a.ink));
         if (!status.isEmpty()) a.body.addView(a.views.text(a.t(status), 15, a.accent));
         progress = a.views.text(a.networkBusy ? a.t(a.networkMessage) : "", 14, a.muted);
         progress.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
         if (a.networkBusy) a.body.addView(progress);
         a.views.button(a.body, a.t("aboutCheckUpdates"), this::check).setTag("tv.update.check");
-        LanTv target = a.real();
-        if (target != null && target == setupTarget) {
+        if (target == setupTarget) {
             a.views.button(a.body, a.t("tv_setup"), () -> authenticate(target,
-                    () -> a.tvSetup.openPlatform(target.phone.profile, target.phone, channel, localSource != null)))
+                    () -> a.tvSetup.openPlatform(target.phone.profile, target.phone, channel, false)))
                     .setTag("tv.update.setup");
         } else if (status.equals("disconnected")) {
-            a.views.button(a.body, a.t("scan_qr"), () -> a.pairingUi.openRepair(target.phone.pin)).setTag("tv.update.repair");
+            a.views.button(a.body, a.t("scan_qr"), () -> a.navigate("pair")).setTag("tv.update.repair");
         }
         Check checked = result;
         if (checked != null && checked.available() != null) {
@@ -148,7 +135,7 @@ final class TvUpdates {
 
     private void check() {
         LanTv target = a.real();
-        if (target == null || a.networkBusy) return;
+        if (target == null || !"lg".equals(target.phone.profile) || a.networkBusy) return;
         clearCheck();
         a.networkMessage = "aboutCheckingUpdates";
         identityCheckGeneration = a.networkGeneration + 1;
@@ -172,53 +159,32 @@ final class TvUpdates {
     }
 
     private void checkAuthenticated(LanTv target) {
-        boolean lg = target.phone.profile.equals("lg");
         String host = URI.create(target.phone.url).getHost();
-        String previousHost = previousAndroidHost();
         String lgPin = savedLgPin(host);
-        if (lg ? lgPin.isEmpty() || !lgCredentials.has(host)
-                : !PairedAndroidUpdate.remembered(a, host, target.phone.pin, previousHost)) {
+        if (lgPin.isEmpty() || !lgCredentials.has(host)) {
             setupTarget = target;
-            status = lg ? "tv_update_lg_setup" : "tv_update_android_setup";
+            status = "tv_update_lg_setup";
             a.render();
             return;
         }
-        if (localTargetPin != null && !localTargetPin.equals(target.phone.pin)) {
-            a.navigate("pair");
-            return;
-        }
-        String selectedLocal = localSource;
         String chosenChannel = channel;
         a.networkMessage = "aboutCheckingUpdates";
         a.network(() -> {
-            Update candidate;
-            if (selectedLocal != null) {
-                File local = PairedAndroidUpdate.localPackage(a, selectedLocal);
-                PairedAndroidUpdate.Version archive = PairedAndroidUpdate.archiveVersion(a, local);
-                candidate = new Update(archive.name(), archive.code(), null, local);
-            } else {
-                try {
-                    PublicRelease.Asset asset = PublicRelease.latest(lg, chosenChannel);
-                    long code = lg ? 0 : androidVersionCode(asset);
-                    candidate = new Update(asset.version(), code, asset, null);
-                } catch (PublicRelease.Unavailable unavailable) {
-                    Log.w(TAG, "Public release unavailable", unavailable);
-                    candidate = null;
-                }
+            Update release;
+            try {
+                PublicRelease.Asset asset = PublicRelease.latest(true, chosenChannel);
+                release = new Update(asset.version(), asset);
+            } catch (PublicRelease.Unavailable unavailable) {
+                Log.w(TAG, "Public release unavailable", unavailable);
+                release = null;
             }
-            if (lg) {
-                return withLg(host, lgPin, transport -> {
-                    String installed = transport.installedVersion();
-                    if (installed.isEmpty()) throw new IOException("Miqat is missing from the paired LG TV");
-                    return new Check(installed, candidate != null
-                            && WebOsRelease.INSTANCE.canInstallPackage(installed, candidate.version(), true) ? candidate : null);
-                });
-            }
-            try (PairedAndroidUpdate transport = new PairedAndroidUpdate(a, host, target.phone.pin, previousHost)) {
-                PairedAndroidUpdate.Version installed = transport.version();
-                return new Check(installed.name(), candidate != null
-                        && AndroidPackageUpdate.INSTANCE.available(installed.code(), candidate.code()) ? candidate : null);
-            }
+            Update candidate = release;
+            return withLg(host, lgPin, transport -> {
+                String installed = transport.installedVersion();
+                if (installed.isEmpty()) throw new IOException("Miqat is missing from the paired LG TV");
+                return new Check(installed, candidate != null
+                        && WebOsRelease.INSTANCE.canInstallPackage(installed, candidate.version(), true) ? candidate : null);
+            });
         }, checked -> {
             if (a.real() != target || !a.page.equals("updates") || !chosenChannel.equals(channel)) return;
             result = checked;
@@ -227,7 +193,7 @@ final class TvUpdates {
         }, () -> {
             if (a.real() == target && a.page.equals("updates") && chosenChannel.equals(channel)) {
                 setupTarget = target;
-                failed(lg);
+                failed();
             }
         });
     }
@@ -244,19 +210,18 @@ final class TvUpdates {
     }
 
     static Installation installConfirmedLg(File cache, String tag, Callable<String> installed,
-            LgPackage.Transfer download, LgPackage.Use<String> install) throws Exception {
-        LgPackage.Checked<String> checked = LgPackage.withPublicPackage(cache, tag, installed, download, install);
+            LgPublicDownload.Transfer download, LgPublicDownload.Use<String> install) throws Exception {
+        LgPublicDownload.Checked<String> checked = LgPublicDownload.withPublicPackage(cache, tag, installed, download, install);
         return checked.value() == null ? new Installation(checked.installed(), false) : new Installation(checked.value(), true);
     }
 
     private void install(LanTv target, Check checked, String chosenChannel) {
         if (a.real() != target || checked != result || !chosenChannel.equals(channel) || a.networkBusy) return;
-        boolean lg = target.phone.profile.equals("lg");
+        if (!"lg".equals(target.phone.profile)) return;
         String host = URI.create(target.phone.url).getHost();
-        String previousHost = previousAndroidHost();
         String lgPin = savedLgPin(host);
         Update update = checked.available();
-        a.networkMessage = lg ? "aboutCheckingUpdates" : update.local() == null ? "tv_public_downloading" : "lg_sending";
+        a.networkMessage = "aboutCheckingUpdates";
         int generation = a.networkGeneration + 1;
         a.network(() -> {
             int[] last = {-1};
@@ -266,27 +231,18 @@ final class TvUpdates {
                 last[0] = percent;
                 progress(generation, "tv_public_downloading", percent);
             };
-            if (lg) {
-                verify(target, host);
-                return withLg(host, lgPin, transport -> installConfirmedLg(a.getCacheDir(), update.release().tag, () -> {
-                    requireSelection(target, checked, chosenChannel, generation);
-                    String installed = transport.installedVersion();
-                    requireSelection(target, checked, chosenChannel, generation);
-                    return installed;
-                }, directory -> update.release().download(directory, receiving), pkg -> {
-                    verify(target, host);
-                    requireSelection(target, checked, chosenChannel, generation);
-                    transport.install(pkg, true, (stage, percent) -> progress(generation, stage.label, percent));
-                    return pkg.version;
-                }));
-            }
-            File file = update.local() != null ? update.local() : update.release().download(a.getCacheDir(), receiving);
             verify(target, host);
-            try (PairedAndroidUpdate transport = new PairedAndroidUpdate(a, host, target.phone.pin, previousHost)) {
-                transport.install(a, file, new PairedAndroidUpdate.Version(update.version(), update.code()),
-                        percent -> progress(generation, "lg_sending", percent));
-            }
-            return new Installation(update.version(), true);
+            return withLg(host, lgPin, transport -> installConfirmedLg(a.getCacheDir(), update.release().tag, () -> {
+                requireSelection(target, checked, chosenChannel, generation);
+                String installed = transport.installedVersion();
+                requireSelection(target, checked, chosenChannel, generation);
+                return installed;
+            }, directory -> update.release().download(directory, receiving), pkg -> {
+                verify(target, host);
+                requireSelection(target, checked, chosenChannel, generation);
+                transport.install(pkg, true, (stage, percent) -> progress(generation, stage.label, percent));
+                return pkg.version;
+            }));
         }, completed -> {
             if (a.real() != target || !a.page.equals("updates") || !chosenChannel.equals(channel) || result != checked) return;
             result = new Check(completed.version(), null);
@@ -296,7 +252,7 @@ final class TvUpdates {
             if (a.real() != target || !a.page.equals("updates") || !chosenChannel.equals(channel) || result != checked) return;
             authenticate(target, () -> {
                 setupTarget = target;
-                failed(lg);
+                failed();
             });
         });
     }
@@ -336,13 +292,9 @@ final class TvUpdates {
 
     private String savedLgPin(String host) { return a.prefs().getString("lg-key-" + host, ""); }
 
-    private String previousAndroidHost() {
-        return a.getSharedPreferences("SetupActivity", MainActivity.MODE_PRIVATE).getString("last_tv", "");
-    }
-
-    private void failed(boolean lg) {
+    private void failed() {
         result = null;
-        status = lg ? "tv_update_lg_failed" : "tv_update_android_failed";
+        status = "tv_update_lg_failed";
         a.render();
     }
 
@@ -357,6 +309,11 @@ final class TvUpdates {
 
     void stop() {
         if (!a.page.equals("updates") || !a.networkBusy) return;
+        if (a.real() != null && "android".equals(a.real().phone.profile)) {
+            androidFiles.interrupted();
+            a.cancelNetwork();
+            return;
+        }
         a.cancelNetwork();
         LgInstall transport = lgTransport.getAndSet(null);
         if (transport != null) transport.close();
