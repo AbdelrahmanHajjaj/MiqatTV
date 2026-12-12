@@ -31,7 +31,7 @@ final class PhoneData {
     final float themeGlassOpacity;
     private final Catalog catalog;
 
-    static PhoneData get(Context context) throws Exception {
+    static PhoneData get(Context context) throws IOException, JSONException {
         PhoneData value = cached;
         if (value != null) return value;
         synchronized (PhoneData.class) {
@@ -53,7 +53,7 @@ final class PhoneData {
         }
     }
 
-    PhoneData(Catalog catalog, JSONObject source) throws Exception {
+    PhoneData(Catalog catalog, JSONObject source) throws IOException, JSONException {
         this.catalog = catalog;
         this.source = source;
         cities = source.getJSONArray("cities");
@@ -203,7 +203,7 @@ final class PhoneData {
         throw new IllegalArgumentException("Missing phone action " + id);
     }
 
-    private void add(JSONObject c) throws Exception {
+    private void add(JSONObject c) throws IOException, JSONException {
         String id = c.getString("id");
         if (nativeFieldIntroductions.containsKey(id))
             throw new IOException("Phone control shadows native Android setting: " + id);
@@ -266,7 +266,7 @@ final class PhoneData {
         return best;
     }
 
-    List<String> options(JSONObject c) throws Exception {
+    List<String> options(JSONObject c) throws JSONException {
         Object definition = c.opt("choices");
         List<String> values = new ArrayList<>();
         if (definition instanceof JSONArray) {
@@ -312,7 +312,7 @@ final class PhoneData {
         return values;
     }
 
-    SettingSpec spec(JSONObject c) throws Exception {
+    SettingSpec spec(JSONObject c) throws JSONException {
         String semanticId = c.getString("kind").equals("number") ? c.optString("semanticId") : "";
         tv.miqat.core.UiContract ui = tv.miqat.core.UiContract.INSTANCE;
         return new SettingSpec(
@@ -334,7 +334,7 @@ final class PhoneData {
         return ids;
     }
 
-    void validate(Map<String, String> values) throws Exception {
+    void validate(Map<String, String> values) throws JSONException {
         if (!values.keySet().equals(defaults.keySet()))
             throw new IllegalArgumentException("Invalid phone setting IDs");
         for (JSONObject c : controls.values()) {
