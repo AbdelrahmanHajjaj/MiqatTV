@@ -336,16 +336,18 @@ class Gate:
     def approved_commit(self, pull, login, sha=None, users_only=False):
         """The commit of the account's latest approving or changes-requesting review of the head, or of an earlier head
         with the same patch, when that review approves it; otherwise None. The one check for the reviewer's approval
-        and an owner's."""
+        and an owner's. Reviews are read newest first and the first that covers the head decides, so older heads are
+        compared with the base only until then."""
         sha = sha or pull["head"]["sha"]
-        latest, covers = None, {}
-        for review in self.decisions(pull["number"], login, users_only):
+        compared = set()
+        for review in reversed(self.decisions(pull["number"], login, users_only)):
             commit = review["commit_id"]
-            if commit not in covers:
-                covers[commit] = commit == sha or self.same_patch(pull["base"]["ref"], commit, sha)
-            if covers[commit]:
-                latest = review
-        return latest["commit_id"] if latest and latest["state"] == "APPROVED" else None
+            if commit in compared:
+                continue
+            if commit == sha or self.same_patch(pull["base"]["ref"], commit, sha):
+                return commit if review["state"] == "APPROVED" else None
+            compared.add(commit)
+        return None
 
     def approval_problem(self, pull, sha=None):
         """Why the reviewer's approval of this head (the current one by default) is not valid."""
