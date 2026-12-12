@@ -16,9 +16,7 @@ public final class PrayerAlarm extends BroadcastReceiver {
             PhoneAlertTest.fire(context, intent.getStringExtra("event"));
             return;
         }
-        if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())
-                || Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(intent.getAction())
-                || Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) PhoneAlertTest.cancel(context);
+        PhoneAlertTest.onSystemBroadcast(context, intent.getAction());
         if (PhoneAlarms.FIRE.equals(intent.getAction())) {
             ReminderEvent event = null;
             try {

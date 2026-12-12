@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "On Android phones, test alerts scheduled just after a restart are no longer canceled by a late startup signal.",
+     "ar": "على هواتف أندرويد، لم تعد إشارة بدء التشغيل المتأخرة تلغي تنبيهًا تجريبيًا جرت جدولته بعد إعادة تشغيل الهاتف."},
     {"en": "GitHub preview builds now include pending changes in the in-app changelog.",
      "ar": "يعرض سجل التغييرات داخل التطبيق الآن التغييرات المرتقبة في الإصدارات التجريبية المنشورة على GitHub."},
     {"en": "Android TV rejects theme files with repeated fields.",

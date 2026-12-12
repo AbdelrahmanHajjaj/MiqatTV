@@ -5,6 +5,7 @@ import android.content.*;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
+import org.json.JSONException;
 import org.json.JSONObject;
 import java.io.IOException;
 import java.util.Calendar;
@@ -31,7 +32,7 @@ final class PhoneAlertTest {
     private static int boot(Context c) {
         return Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
     }
-    private static JSONObject read(Context c, String key) throws Exception {
+    private static JSONObject read(Context c, String key) throws IOException, JSONException {
         String raw = PhoneStore.preferences(c).getString(key, "");
         if (raw.isEmpty()) return null;
         if (raw.length() > 1024) throw new IOException("Invalid test record");
@@ -48,8 +49,12 @@ final class PhoneAlertTest {
             throw new IOException("Invalid test record");
         return value;
     }
-    private static boolean valid(Context c, JSONObject record, long now) throws Exception {
-        return record != null && record.getInt("boot") == boot(c)
+    private static boolean sameBoot(JSONObject record, int current) {
+        return current >= 0 && record != null && Integer.valueOf(current).equals(record.opt("boot"));
+    }
+
+    private static boolean valid(Context c, JSONObject record, long now) throws JSONException {
+        return sameBoot(record, boot(c))
                 && now >= record.getLong("created") && now < record.getLong("due") + EXPIRY_MS;
     }
 
@@ -71,10 +76,12 @@ final class PhoneAlertTest {
                 PhoneStore settings = PhoneStore.read(c);
                 String channel = adhan ? PhoneAlarms.playbackChannel(c, settings.value("reminders.full-screen").equals("true")) : PhoneAlarms.ALERTS;
                 if (!PhoneAlarms.channel(c, channel)) return "phone_permission_missing";
+                int currentBoot = boot(c);
+                if (currentBoot < 0) throw new IOException("Cannot determine boot count for test alert");
                 long now = SystemClock.elapsedRealtime();
                 JSONObject record = new JSONObject().put("id", "phone:test:" + UUID.randomUUID())
                         .put("mode", adhan ? "adhan" : "notification").put("created", now)
-                        .put("due", now + GRACE_MS).put("boot", boot(c)).put("cap", capSeconds).put("prayer", prayer);
+                        .put("due", now + GRACE_MS).put("boot", currentBoot).put("cap", capSeconds).put("prayer", prayer);
                 if (!PhoneStore.preferences(c).edit().putString(PENDING, record.toString())
                         .remove(ACTIVE).remove("test-result").commit()) throw new IOException("Cannot save test");
                 PendingIntent pending = operation(c, record.getString("id"));
@@ -204,7 +211,7 @@ final class PhoneAlertTest {
         synchronized (PhoneStore.LOCK) {
             try {
                 JSONObject record = read(c, ACTIVE);
-                return record != null && record.getInt("boot") == boot(c) && record.getString("id").equals(id)
+                return sameBoot(record, boot(c)) && record.getString("id").equals(id)
                         && record.optString("state").equals("playing") && record.getString("mode").equals("adhan");
             } catch (Exception invalid) { Log.w(TAG, "Test alert state invalid", invalid); return false; }
         }
@@ -220,6 +227,30 @@ final class PhoneAlertTest {
             } catch (Exception invalid) { Log.w(TAG, "Test alert token invalid", invalid); PhoneStore.preferences(c).edit().remove(ACTIVE).apply(); }
         }
     }
+    static void onSystemBroadcast(Context c, String action) {
+        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+            cancel(c);
+            return;
+        }
+        if (!Intent.ACTION_BOOT_COMPLETED.equals(action) && !Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(action)) return;
+        synchronized (PhoneStore.LOCK) {
+            int current = boot(c);
+            SharedPreferences prefs = PhoneStore.preferences(c);
+            SharedPreferences.Editor edit = prefs.edit();
+            for (String key : new String[] {PENDING, ACTIVE}) {
+                if (!prefs.contains(key)) continue;
+                try {
+                    if (sameBoot(read(c, key), current)) continue;
+                } catch (IOException | JSONException | ClassCastException invalid) {
+                    Log.w(TAG, "Invalid " + key + " record during boot cleanup", invalid);
+                }
+                edit.remove(key);
+                if (PENDING.equals(key)) manager(c).cancel(operation(c, ""));
+            }
+            edit.apply();
+        }
+    }
+
     // Cancellation must be visible to queued receivers before this method returns.
     @android.annotation.SuppressLint("ApplySharedPref")
     static void cancel(Context c) {
