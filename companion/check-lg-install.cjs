@@ -65,4 +65,7 @@ const listen=(server,port)=>new Promise((resolve,reject)=>{server.once('error',r
   assert.equal(authenticated,3);assert.equal(installs,2);assert.equal(launches,1);assert.equal(files.size,1);
   assert.equal(keyDownloads,5,'the remembered setup reopens without requesting the Developer Mode key again');
   console.log('PASS: local SSH fixture observed only explicit Miqat operations; no arbitrary commands or automatic retry');
-})().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{for(const c of clients)c.destroy();ssh.close();api.close();api.closeAllConnections();privateKey.fill?.(0);});
+})().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{
+  for(const client of clients)client.end();
+  ssh.close();api.close();api.closeAllConnections();privateKey.fill?.(0);
+});
