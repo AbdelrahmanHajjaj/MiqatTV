@@ -1,6 +1,7 @@
 package tv.miqat.companion;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.AtomicFile;
@@ -42,28 +43,29 @@ final class Phones {
             this.url=url;this.pin=pin;this.certificate=certificate;this.id=id;this.secret=secret;this.name=name;this.profile=profile;this.pending=pending;
         }
         String credential(){return id+"."+secret;}
-        JSONObject json()throws Exception{return new JSONObject().put("url",url).put("pin",pin).put("certificate",certificate).put("id",id).put("secret",secret).put("name",name).put("profile",profile).put("pending",pending).put("pendingProtocol", pendingProtocol == CompanionProtocol.NO_VERSION ? null : pendingProtocol);}
+        String protocolKey(int version) { return Pairing.hash(pin + "." + credential() + "." + version); }
+        Phone withPendingProtocol(int version) {
+            return new Phone(url, pin, certificate, id, secret, name, profile, pending, version);
+        }
+        JSONObject json()throws Exception{return new JSONObject().put("url",url).put("pin",pin).put("certificate",certificate).put("id",id).put("secret",secret).put("name",name).put("profile",profile).put("pending",pending);}
         static Phone read(JSONObject value)throws Exception {
-            Json.keys(value,"url","pin","certificate","id","secret","name","profile","pending","pendingProtocol");
-            int protocol = CompanionProtocol.NO_VERSION;
-            if (value.has("pendingProtocol")) {
-                if (!(value.get("pendingProtocol") instanceof Number number) || number.doubleValue() != number.intValue() || number.intValue() <= CompanionProtocol.NO_VERSION)
-                    throw new IllegalArgumentException("Invalid pending protocol");
-                protocol = number.intValue();
-            }
+            Json.keys(value,"url","pin","certificate","id","secret","name","profile","pending");
             if(!(value.get("pending") instanceof Boolean))throw new IllegalArgumentException("Invalid grant state");
-            return new Phone(Json.string(value,"url"),Json.string(value,"pin"),Json.string(value,"certificate"),Json.string(value,"id"),Json.string(value,"secret"),Json.string(value,"name"),Json.string(value,"profile"),value.getBoolean("pending"),protocol);
+            return new Phone(Json.string(value,"url"),Json.string(value,"pin"),Json.string(value,"certificate"),Json.string(value,"id"),Json.string(value,"secret"),Json.string(value,"name"),Json.string(value,"profile"),value.getBoolean("pending"));
         }
     }
+    static final String PROTOCOL_PREFERENCES = "paired-tv-pending-protocols";
     private static final String ALIAS="companion-phone-credentials";
     // Activities overlap during recreation; AtomicFile supplies no lock.
     private static final Object LOCK=new Object();
     private static final byte[] AAD="Miqat paired TVs v1".getBytes(StandardCharsets.UTF_8);
     private final AtomicFile file;
+    private final SharedPreferences protocols;
     Phones(Context context) throws IOException {
         File directory = context.getFilesDir();
         if (directory == null) throw new IOException("Paired TV storage unavailable");
         file = new AtomicFile(new File(directory, "paired-tvs.bin"));
+        protocols = context.getSharedPreferences(PROTOCOL_PREFERENCES, Context.MODE_PRIVATE);
     }
     private SecretKey key(boolean create)throws Exception {
         KeyStore store=KeyStore.getInstance("AndroidKeyStore");store.load(null);
@@ -92,7 +94,33 @@ final class Phones {
         JSONObject plain=Json.read(new String(cipher.doFinal(data,13,data.length-13),StandardCharsets.UTF_8));Json.keys(plain,"phones");
         JSONArray entries=plain.getJSONArray("phones");if(entries.length()>64)throw new IllegalStateException("Paired TV store too large");
         List<Phone> phones=new ArrayList<>();Set<String> pins=new HashSet<>();
-        for(int i=0;i<entries.length();i++){Phone phone=Phone.read(entries.getJSONObject(i));if(!pins.add(phone.pin))throw new IllegalStateException("Duplicate paired TV");phones.add(phone);}
+        Map<String, ?> savedProtocols = protocols.getAll();
+        Set<Integer> versions = new HashSet<>();
+        for (Object value : savedProtocols.values())
+            if (value instanceof Integer version && version > CompanionProtocol.NO_VERSION) versions.add(version);
+        boolean migrate = false;
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject entry = entries.getJSONObject(i);
+            Object embedded = entry.remove("pendingProtocol");
+            Phone phone = Phone.read(entry);
+            if (!pins.add(phone.pin)) throw new IllegalStateException("Duplicate paired TV");
+            if (embedded != null) {
+                if (!(embedded instanceof Number number) || number.doubleValue() != number.intValue()
+                        || number.intValue() <= CompanionProtocol.NO_VERSION)
+                    throw new IllegalArgumentException("Invalid pending protocol");
+                phone = phone.withPendingProtocol(number.intValue());
+                migrate = true;
+            } else if (phone.pending) {
+                for (int version : versions) {
+                    if (Integer.valueOf(version).equals(savedProtocols.get(phone.protocolKey(version)))) {
+                        phone = phone.withPendingProtocol(version);
+                        break;
+                    }
+                }
+            }
+            phones.add(phone);
+        }
+        if (migrate) write(phones);
         return phones;
     }
     void put(Phone phone)throws Exception {synchronized(LOCK){
@@ -143,6 +171,16 @@ final class Phones {
         byte[] encrypted=cipher.doFinal(plain),iv=cipher.getIV();
         if(iv.length!=12 || encrypted.length+13>262144)throw new IllegalStateException("Invalid encrypted TV store size");
         byte[] data = ByteBuffer.allocate(13 + encrypted.length).put((byte) 1).put(iv).put(encrypted).array();
+        Set<String> obsolete = new HashSet<>(protocols.getAll().keySet());
+        SharedPreferences.Editor additions = protocols.edit();
+        for (Phone phone : phones) {
+            if (phone.pendingProtocol == CompanionProtocol.NO_VERSION) continue;
+            String key = phone.protocolKey(phone.pendingProtocol);
+            obsolete.remove(key);
+            additions.putInt(key, phone.pendingProtocol);
+        }
+        // SharedPreferences and AtomicFile do not share a transaction.
+        if (!additions.commit()) throw new IOException("Cannot save pending pairing protocol");
         FileOutputStream out = file.startWrite();
         try {
             out.write(data);
@@ -153,5 +191,10 @@ final class Phones {
         }
         file.finishWrite(out);
         if (!Arrays.equals(data, file.readFully())) throw new IOException("Paired TV save could not be confirmed");
+        if (!obsolete.isEmpty()) {
+            SharedPreferences.Editor removals = protocols.edit();
+            for (String key : obsolete) removals.remove(key);
+            if (!removals.commit()) throw new IOException("Cannot remove obsolete pending pairing protocol");
+        }
     }
 }
