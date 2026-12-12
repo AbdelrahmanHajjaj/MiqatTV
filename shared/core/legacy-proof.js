@@ -148,6 +148,9 @@ function verifyIslamicTVCore(core) {
   check(settingChanges.conflicts(settingIds, settingGroups, ['100', 'new', 'solid'], ['100', 'old', 'lattice'], ['display.size']).length === 0, 'unrelated settings edits are preserved');
   check(settingChanges.conflicts(settingIds, settingGroups, ['100', 'new', 'solid'], ['100', 'old', 'lattice'], ['appearance.background']).join(',') === 'appearance.theme,appearance.background', 'appearance group conflicts');
   check(settingChanges.conflicts(settingIds, settingGroups, ['100', 'new', 'solid'], [null, 'new', 'solid'], ['appearance.background']).length === 0, 'unrelated baseline is optional');
+  var protocol = core.tv.miqat.core.CompanionProtocol;
+  check(protocol.validCommandId('future.open-panel') && !protocol.validCommandId('future.open.panel'), 'companion command ID grammar');
+  check(protocol.request(2, 2, '2', false).accepted && protocol.response(2, '02', 0).advertised === protocol.NO_VERSION, 'companion request and response version parsing');
   var release = core.tv.miqat.core.WebOsRelease;
   check(release.stableVersion('v0.7.20', 'tv.miqat.webos_0.7.20_all.ipk') === '0.7.20', 'stable LG update metadata');
   check(release.stableVersion('v0.7.20', 'tv.miqat.webos_0.7.9_all.ipk') === null, 'LG asset version agrees with the stable tag');

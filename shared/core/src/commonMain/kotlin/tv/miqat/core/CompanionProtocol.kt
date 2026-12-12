@@ -17,9 +17,12 @@ object CompanionProtocol {
     private const val MAX_COMMAND_VALUE_LENGTH = 2048
     private const val MAX_VERSION = 999
 
-    private val commandId = Regex("[a-z]+\\.[a-z-]+")
-
-    fun validCommandId(id: String): Boolean = commandId.matches(id)
+    fun validCommandId(id: String): Boolean {
+        val dot = id.indexOf('.')
+        if (dot <= 0 || dot == id.lastIndex) return false
+        return id.substring(0, dot).all { it in 'a'..'z' } &&
+            id.substring(dot + 1).all { it in 'a'..'z' || it == '-' }
+    }
 
     fun refreshAfterCommand(status: String): Boolean = status == "accepted" || status == "unavailable"
 

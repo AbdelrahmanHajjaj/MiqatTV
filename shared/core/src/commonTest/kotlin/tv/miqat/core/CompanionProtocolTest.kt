@@ -26,8 +26,11 @@ class CompanionProtocolTest {
     fun additionalCommandIdsFollowThePublishedSyntax() {
         assertTrue(CompanionProtocol.validCommandId("device.home"))
         assertTrue(CompanionProtocol.validCommandId("future.open-panel"))
-        assertFalse(CompanionProtocol.validCommandId("future"))
-        assertFalse(CompanionProtocol.validCommandId("device.Home"))
+        assertTrue(CompanionProtocol.validCommandId("a.-"))
+        for (invalid in listOf("", ".home", "device.", "future", "device.Home", "t-v.home", "a.b.c",
+            "tv.h0me", "tv.\u00e9", "device.home\n")) {
+            assertFalse(CompanionProtocol.validCommandId(invalid), invalid)
+        }
     }
 
     @Test
