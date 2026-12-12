@@ -74,10 +74,16 @@ final class LgInstallCheck {
             CompanionCheck.check(tv.installedVersion().equals("0.2.0"),"Failed install changed version");
             List<Integer> sent = Collections.synchronizedList(new ArrayList<>());
             List<LgInstall.Stage> stages = Collections.synchronizedList(new ArrayList<>());
-            tv.install(pkg, true, (stage, percent) -> {
-                if (stage == LgInstall.Stage.SEND) sent.add(percent);
-                if (stages.isEmpty() || stages.get(stages.size() - 1) != stage) stages.add(stage);
-            });
+            TvUpdates.Installation completed = TvUpdates.installConfirmedLg(fixture.getParentFile(), "v" + pkg.version,
+                    tv::installedVersion, directory -> java.nio.file.Files.copy(fixture.toPath(),
+                            directory.toPath().resolve("update.ipk")).toFile(), candidate -> {
+                        tv.install(candidate, true, (stage, percent) -> {
+                            if (stage == LgInstall.Stage.SEND) sent.add(percent);
+                            if (stages.isEmpty() || stages.get(stages.size() - 1) != stage) stages.add(stage);
+                        });
+                        return candidate.version;
+                    });
+            CompanionCheck.check(completed.updated() && completed.version().equals(pkg.version), "Reported confirmed LG update");
             CompanionCheck.check(sent.size() > 2 && sent.get(0) == 0 && sent.get(sent.size() - 1) == 100,
                     "LG transfer must report intermediate percentages and completion");
             for (int i = 1; i < sent.size(); i++)

@@ -7,6 +7,7 @@ import tv.miqat.companion.core.AndroidPackageUpdate;
 final class ManualTvUpdate {
     private static final int LEGACY_SETUP_API = 2;
     final PairedAndroidUpdate.MissingLegacyComparison previous;
+    final String grantFingerprint;
     final PairedAndroidUpdate.Version version;
     final ManualUpdatePackage candidate;
     final String instruction;
@@ -18,11 +19,14 @@ final class ManualTvUpdate {
                 && installed.name().equals(info.opt("version"));
     }
 
-    ManualTvUpdate(PairedAndroidUpdate.MissingLegacyComparison previous, PairedAndroidUpdate.Version installed,
+    ManualTvUpdate(PairedAndroidUpdate.MissingLegacyComparison previous, String grantFingerprint, PairedAndroidUpdate.Version installed,
             ManualUpdatePackage candidate, String instruction, int port)
             throws IOException {
         if (!AndroidPackageUpdate.INSTANCE.available(installed.code(), candidate.version.code()))
             throw new IOException("A newer selected Miqat Android TV package is required");
+        if (grantFingerprint == null || !grantFingerprint.matches("[0-9a-f]{64}"))
+            throw new IOException("Missing verified grant for manual TV update");
+        this.grantFingerprint = grantFingerprint;
         this.previous = previous;
         this.installed = installed;
         this.version = candidate.version;
@@ -34,6 +38,7 @@ final class ManualTvUpdate {
     Bundle save() {
         Bundle state = new Bundle();
         state.putBundle("comparison", previous.save());
+        state.putString("grantFingerprint", grantFingerprint);
         state.putString("installedName", installed.name());
         state.putLong("installedCode", installed.code());
         state.putString("name", version.name());
@@ -52,7 +57,7 @@ final class ManualTvUpdate {
         PairedAndroidUpdate.Version version = new PairedAndroidUpdate.Version(state.getString("name"), state.getLong("code"));
         ManualUpdatePackage candidate = ManualUpdatePackage.restore(activity, state.getString("token"),
                 state.getString("digest"), version, state.getBoolean("stable"));
-        return new ManualTvUpdate(previous, installed, candidate,
+        return new ManualTvUpdate(previous, state.getString("grantFingerprint"), installed, candidate,
                 activity.manualUpdateInstruction(candidate.stable, version.name()), state.getInt("port"));
     }
 }

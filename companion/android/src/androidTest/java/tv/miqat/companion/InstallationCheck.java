@@ -281,17 +281,20 @@ final class InstallationCheck {
         TlsServer server = null;
         boolean deleted = false;
         try {
-            PublicReleaseCheck.openManualExport(test, original, candidate);
+            PublicReleaseCheck.openManualExport(test, original, candidate, saved.grantFingerprint());
             checkManualRetry(test, original);
             AtomicInteger status = new AtomicInteger(503);
             AtomicInteger served = new AtomicInteger();
+            AtomicReference<String> acceptedGrant = new AtomicReference<>(saved.credential());
+            String info = new org.json.JSONObject().put("protocol", tv.miqat.core.CompanionProtocol.LEGACY_VERSION)
+                    .put("profile", "android").put("name", saved.name).toString();
             server = new TlsServer(identity, config, request -> {
                 if (!request.method.equals("GET") || !request.path.equals("/v1/info")
-                        || !("Bearer " + saved.credential()).equals(request.headers.get("authorization")))
+                        || !("Bearer " + acceptedGrant.get()).equals(request.headers.get("authorization")))
                     return new TlsServer.Response(404, "{}");
                 int reply = status.get();
                 served.set(reply);
-                return new TlsServer.Response(reply, "{}");
+                return new TlsServer.Response(reply, reply == 200 ? info : "{}");
             }, true);
             checkManualRetry(test, original);
             CompanionCheck.check(served.get() == 503, "The TV starting up did not return the temporary failure");
@@ -328,12 +331,17 @@ final class InstallationCheck {
             CompanionCheck.check(android.provider.DocumentsContract.deleteDocument(phone.getContentResolver(), output),
                     "Could not remove the manual export fixture document");
             deleted = true;
+            status.set(200);
+            guide.verifyPairedTarget("127.0.0.1");
+            CompanionCheck.check(served.get() == 200, "The recreated selection must accept the original authenticated grant");
             status.set(403);
             clickManualCheck(test, guide);
             LiveUiCheck.untilUi(test, () -> guide.isDestroyed() && phone.hasWindowFocus()
                     && phone.page.equals("pair") && saved.pin.equals(phone.pairingUi.repairPin)
                     && phone.getWindow().getDecorView().findViewWithTag("pair.scan") != null);
             CompanionCheck.check(served.get() == 403, "The selected TV did not reject the pairing");
+            status.set(200);
+            changedGrantAfterRecreation(test, phone, saved, candidate, acceptedGrant, served);
         } finally {
             if (server != null) server.close();
             service.flags = originalFlags;
@@ -347,6 +355,42 @@ final class InstallationCheck {
             if (restored != null) test.runOnMainSync(restored::finish);
             if (!original.isDestroyed()) test.runOnMainSync(original::finish);
             test.runOnMainSync(phone::finish);
+        }
+    }
+
+    private static void changedGrantAfterRecreation(Instrumentation test, MainActivity phone, Phones.Phone saved, File candidate,
+            AtomicReference<String> acceptedGrant, AtomicInteger served) throws Exception {
+        String host = java.net.URI.create(saved.url).getHost();
+        SetupActivity original = openPaired(test, phone, host, saved.pin);
+        SetupActivity restored = null;
+        Phones vault = new Phones(phone);
+        Instrumentation.ActivityMonitor monitor = test.addMonitor(SetupActivity.class.getName(), null, false);
+        try {
+            original.verifyPairedTarget(host);
+            PublicReleaseCheck.openManualExport(test, original, candidate, original.verifiedGrantFingerprint(host));
+            test.runOnMainSync(original::recreate);
+            restored = (SetupActivity) monitor.waitForActivityWithTimeout(10000);
+            CompanionCheck.check(restored != null && restored != original, "The manual update guide did not recreate");
+            SetupActivity guide = restored;
+            LiveUiCheck.untilUi(test, () -> guide.getWindow().getDecorView().findViewWithTag("manual.update.check") != null);
+            Phones.Phone replacement = new Phones.Phone(saved.url, saved.pin, saved.certificate, saved.id, "r".repeat(43),
+                    saved.name, saved.profile, false);
+            vault.put(replacement);
+            acceptedGrant.set(replacement.credential());
+            served.set(0);
+            android.content.SharedPreferences records = phone.getSharedPreferences("android-tv-installation", 0);
+            java.util.Map<String, ?> before = records.getAll();
+            clickManualCheck(test, guide);
+            LiveUiCheck.untilUi(test, () -> guide.isDestroyed() && phone.hasWindowFocus() && phone.page.equals("pair")
+                    && saved.pin.equals(phone.pairingUi.repairPin) && phone.getWindow().getDecorView().findViewWithTag("pair.scan") != null);
+            CompanionCheck.check(served.get() == 200 && before.equals(records.getAll()),
+                    "A replacement grant authenticated by the same TV must return to pairing and preserve the installation");
+        } finally {
+            acceptedGrant.set(saved.credential());
+            vault.put(saved);
+            test.removeMonitor(monitor);
+            if (restored != null) test.runOnMainSync(restored::finish);
+            if (!original.isDestroyed()) test.runOnMainSync(original::finish);
         }
     }
 

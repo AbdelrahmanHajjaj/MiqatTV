@@ -18,7 +18,7 @@ public final class PublicReleaseCheck {
         ManualUpdateExport.write(context, destination, apk);
     }
 
-    public static void openManualExport(android.app.Instrumentation test, MainActivity installer, File fixture) throws Exception {
+    public static void openManualExport(android.app.Instrumentation test, MainActivity installer, File fixture, String grantFingerprint) throws Exception {
         String host = installer.getIntent().getStringExtra(MainActivity.EXTRA_SETUP_HOST);
         String pin = installer.getIntent().getStringExtra(MainActivity.EXTRA_PAIRED_PIN);
         String serial = "MANUAL_EXPORT_FIXTURE";
@@ -33,10 +33,10 @@ public final class PublicReleaseCheck {
             PairedAndroidUpdate.Version version = PairedAndroidUpdate.archiveVersion(installer, fixture);
             rejects(() -> ManualUpdatePackage.freeze(installer, null, null, version));
             ManualUpdatePackage candidate = ManualUpdatePackage.freeze(installer, fixture, null, version);
-            rejects(() -> new ManualTvUpdate(previous, version, candidate, "", 5555));
-            rejects(() -> new ManualTvUpdate(previous, new PairedAndroidUpdate.Version(version.name(), version.code() + 1),
+            rejects(() -> new ManualTvUpdate(previous, grantFingerprint, version, candidate, "", 5555));
+            rejects(() -> new ManualTvUpdate(previous, grantFingerprint, new PairedAndroidUpdate.Version(version.name(), version.code() + 1),
                     candidate, "", 5555));
-            ManualTvUpdate selection = new ManualTvUpdate(previous, new PairedAndroidUpdate.Version("0.7.19", 1),
+            ManualTvUpdate selection = new ManualTvUpdate(previous, grantFingerprint, new PairedAndroidUpdate.Version("0.7.19", 1),
                     candidate, installer.manualUpdateInstruction(false, version.name()), 5555);
             test.runOnMainSync(() -> installer.showManualUpdate(selection));
         } finally {

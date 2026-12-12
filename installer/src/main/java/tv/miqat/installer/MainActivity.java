@@ -53,6 +53,7 @@ public abstract class MainActivity extends Activity {
     protected abstract WirelessCodeAuthorization verifyPairedTarget(String host) throws Exception;
 
     protected abstract String verifiedPairingPin(String host) throws IOException;
+    protected abstract String verifiedGrantFingerprint(String host) throws IOException;
 
     protected abstract void repairPairedInstallation(String host, PairedAndroidUpdate.MatchedInstallation match) throws Exception;
 
@@ -81,6 +82,7 @@ public abstract class MainActivity extends Activity {
     private ManualTvUpdate manualUpdate;
 
     protected final boolean checkingManualUpdate() { return manualUpdate != null; }
+    protected final String manualUpdateGrant() { return manualUpdate == null ? null : manualUpdate.grantFingerprint; }
     private Bundle restoringManualUpdate;
     private String restoredLocalSource;
     private android.net.Uri manualDestination;
@@ -767,7 +769,7 @@ public abstract class MainActivity extends Activity {
             fail(generation, getString(R.string.manual_update_unsupported));
             return;
         }
-        ManualTvUpdate selected = new ManualTvUpdate(missing, before, candidate,
+        ManualTvUpdate selected = new ManualTvUpdate(missing, verifiedGrantFingerprint(targetHost), before, candidate,
                 manualUpdateInstruction(candidate.stable, expected.name()), port);
         post(generation, () -> showManualUpdate(selected));
     }

@@ -38,28 +38,45 @@ final class LanCheck {
     }
 
     private static void checkLgUpdateDuringDownload(java.io.File cache) throws Exception {
-        for (String after : List.of("1.2.0", "1.3.0", "", "disconnected")) {
-            java.nio.file.Path downloaded = Files.createTempFile(cache.toPath(), "lg-download-", ".ipk");
-            AtomicReference<String> installed = new AtomicReference<>("1.0.0");
-            List<String> reads = new ArrayList<>();
-            try {
-                LgSetup.Download result = LgSetup.stagePublicPackage(() -> {
+        for (String installed : List.of("1.2.0", "1.3.0", "")) {
+            TvUpdates.Installation result = TvUpdates.installConfirmedLg(cache, "v1.2.0", () -> installed,
+                    directory -> { throw new AssertionError("An ineligible confirmed LG release must not download"); },
+                    pkg -> { throw new AssertionError("An ineligible confirmed LG release must not install"); });
+            check(!result.updated() && result.version().equals(installed));
+        }
+        for (boolean direct : List.of(false, true)) {
+            for (String after : List.of("1.2.0", "1.3.0", "", "disconnected")) {
+                AtomicReference<String> installed = new AtomicReference<>("1.0.0");
+                AtomicReference<java.nio.file.Path> downloaded = new AtomicReference<>();
+                List<String> reads = new ArrayList<>();
+                java.util.concurrent.Callable<String> liveVersion = () -> {
                     String current = installed.get();
                     reads.add(current);
                     if (current.equals("disconnected")) throw new java.io.EOFException("LG session ended");
                     return current;
-                }, "v1.2.0", false, cache, () -> {
+                };
+                LgPackage.Transfer transfer = directory -> {
                     installed.set(after);
-                    return downloaded.toFile();
-                });
-                check(!after.equals("disconnected") && result.selected() == null && result.status().equals("aboutNoUpdate")
-                        && result.installed().equals(after));
-            } catch (java.io.EOFException ended) {
-                check(after.equals("disconnected"));
-            } finally {
-                boolean discarded = !Files.exists(downloaded);
-                Files.deleteIfExists(downloaded);
-                check(discarded && reads.equals(List.of("1.0.0", after)));
+                    downloaded.set(Files.createFile(directory.toPath().resolve("fixture.ipk")));
+                    return downloaded.get().toFile();
+                };
+                try {
+                    if (direct) {
+                        TvUpdates.Installation result = TvUpdates.installConfirmedLg(cache, "v1.2.0", liveVersion, transfer,
+                                pkg -> { throw new AssertionError("A stale confirmed LG release must not install"); });
+                        check(!result.updated() && result.version().equals(after));
+                    } else {
+                        LgSetup.Download result = LgSetup.stagePublicPackage(liveVersion, "v1.2.0", false, cache, transfer);
+                        check(result.selected() == null && result.status().equals("aboutNoUpdate") && result.installed().equals(after));
+                    }
+                    check(!after.equals("disconnected"));
+                } catch (java.io.EOFException ended) {
+                    check(after.equals("disconnected"));
+                } finally {
+                    java.nio.file.Path file = downloaded.get();
+                    check(file != null && !Files.exists(file) && !Files.exists(file.getParent()));
+                    check(reads.equals(List.of("1.0.0", after)));
+                }
             }
         }
     }
@@ -1271,8 +1288,8 @@ final class LanCheck {
                             PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("tv.updates").performClick());
                             if (compatibleRemote) {
                                 LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.body.findViewWithTag("tv.update.setup") != null);
-                                LiveUiCheck.click(test, activity, "updates.channel.staging");
-                                checkGuideBack(test, activity, "tv-setup");
+                                LiveUiCheck.click(test, activity, "updates.channel.production");
+                                checkGuideBack(test, activity, "tv-setup", true);
                                 openVerifiedSetup(test, activity, "tv-setup");
                                 PhoneUiCheck.on(test, () -> PhoneUiCheck.check(
                                         activity.body.findViewWithTag("setup.channel.staging").isSelected(),
@@ -1343,7 +1360,7 @@ final class LanCheck {
                                 LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.page.equals("updates")
                                         && hasText(activity.body, activity.t("tv_local"))
                                         && activity.body.findViewWithTag("tv.update.setup") != null);
-                                checkGuideBack(test, activity, "tv-setup");
+                                checkGuideBack(test, activity, "tv-setup", false);
                                 LiveUiCheck.click(test, activity, "navigation.back");
                                 LiveUiCheck.click(test, activity, "tv.updates");
                                 LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.page.equals("updates")
@@ -1428,7 +1445,7 @@ final class LanCheck {
                 && activity.body.findViewWithTag("setup.instruction.1") != null);
     }
 
-    private static void checkGuideBack(android.app.Instrumentation test, MainActivity activity, String page) throws Exception {
+    private static void checkGuideBack(android.app.Instrumentation test, MainActivity activity, String page, boolean changeChannel) throws Exception {
         android.os.Bundle source = new android.os.Bundle();
         PhoneUiCheck.on(test, () -> activity.tvUpdates.save(source));
         String channel = source.getString("update-channel");
@@ -1439,6 +1456,11 @@ final class LanCheck {
                         ? activity.body.findViewWithTag("setup.channel." + channel).isSelected()
                         : activity.body.findViewWithTag("setup.local") != null,
                 "The verified setup guide must use the selected update source"));
+        if (changeChannel) {
+            PhoneUiCheck.check(local == null && "production".equals(channel), "The public guide starts on Production");
+            LiveUiCheck.click(test, activity, "setup.channel.staging");
+        }
+        String expectedChannel = changeChannel ? "staging" : channel;
         java.util.function.Supplier<String> diagnostic = () -> guideBackState(test, activity);
         PhoneRuntimeCheck.await(test, () -> activity.isForegroundPhoneActivity() && activity.hasWindowFocus(),
                 5000, diagnostic);
@@ -1452,13 +1474,21 @@ final class LanCheck {
             activity.tvUpdates.save(returned);
             PhoneUiCheck.check(activity.real() != null && pin.equals(activity.real().phone.pin)
                             && activity.body.findViewWithTag("tv.update.check").isEnabled()
-                            && channel.equals(returned.getString("update-channel"))
+                            && expectedChannel.equals(returned.getString("update-channel"))
                             && java.util.Objects.equals(local, returned.getString("update-local-source"))
                             && java.util.Objects.equals(source.getString("update-local-target"), returned.getString("update-local-target"))
-                            && (local == null ? activity.body.findViewWithTag("updates.channel." + channel).isSelected()
+                            && (local == null ? activity.body.findViewWithTag("updates.channel." + expectedChannel).isSelected()
                                     : hasText(activity.body, activity.t("tv_local"))),
                     "Back must keep the selected TV, package source and release channel in Updates");
+            if (changeChannel) PhoneUiCheck.check(activity.body.findViewWithTag("tv.update.setup") == null
+                            && activity.body.findViewWithTag("tv.update.install") == null
+                            && !hasText(activity.body, activity.t(page.equals("lg-setup") ? "tv_update_lg_setup" : "tv_update_android_setup")),
+                    "Results from Production must be cleared before checking Staging");
         });
+        if (changeChannel) {
+            LiveUiCheck.click(test, activity, "tv.update.check");
+            LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.body.findViewWithTag("tv.update.setup") != null);
+        }
     }
 
     private static String guideBackState(android.app.Instrumentation test, MainActivity activity) {
@@ -1577,13 +1607,15 @@ final class LanCheck {
         try {
             check(preferences.edit().putString("lg-host", "192.0.2.2").commit());
             PhoneUiCheck.on(test, activity.tvUpdates::open);
-            checkGuideBack(test, activity, "lg-setup");
+            LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.body.findViewWithTag("tv.update.setup") != null);
+            LiveUiCheck.click(test, activity, "updates.channel.production");
+            checkGuideBack(test, activity, "lg-setup", true);
             checkLgGuideBackInOtherLanguage(test, activity, saved);
             openVerifiedSetup(test, activity, "lg-setup");
             checkLgUpdateDuringDownload(activity.getCacheDir());
             for (String tag : List.of("v1.2.0", "v1.2.0-staging.1")) {
                 for (String installed : List.of("1.2", "1.2.1", "")) {
-                    LgSetup.Download noUpdate = LgSetup.stagePublicPackage(() -> installed, tag, true, activity.getCacheDir(), () -> {
+                    LgSetup.Download noUpdate = LgSetup.stagePublicPackage(() -> installed, tag, true, activity.getCacheDir(), directory -> {
                         throw new AssertionError("An ineligible LG package must not start a transfer");
                     });
                     check(noUpdate.selected() == null && noUpdate.status().equals("aboutNoUpdate"));
@@ -1689,7 +1721,7 @@ final class LanCheck {
                 PhoneUiCheck.on(test, other.tvUpdates::open);
                 LiveUiCheck.untilUi(test, () -> !other.networkBusy && other.body.findViewWithTag("tv.update.setup") != null);
                 LiveUiCheck.click(test, other, "updates.channel.staging");
-                checkGuideBack(test, other, "lg-setup");
+                checkGuideBack(test, other, "lg-setup", false);
             } finally {
                 PhoneUiCheck.on(test, other::finish);
                 LiveUiCheck.untilUi(test, caller::hasWindowFocus);

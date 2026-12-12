@@ -43,6 +43,7 @@ final class Phones {
             this.url=url;this.pin=pin;this.certificate=certificate;this.id=id;this.secret=secret;this.name=name;this.profile=profile;this.pending=pending;
         }
         String credential(){return id+"."+secret;}
+        String grantFingerprint() { return Pairing.hash(pin + "." + credential()); }
         String protocolKey(int version) { return Pairing.hash(pin + "." + credential() + "." + version); }
         Phone withPendingProtocol(int version) {
             return new Phone(url, pin, certificate, id, secret, name, profile, pending, version);

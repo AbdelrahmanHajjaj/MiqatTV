@@ -55,7 +55,8 @@ final class TvSetup {
     void back() {
         if (targetPin != null) {
             LanTv selected = a.real();
-            a.navigate(selected != null && targetPin.equals(selected.phone.pin) ? "updates" : "tvs");
+            if (selected != null && targetPin.equals(selected.phone.pin)) a.tvUpdates.backFromGuide(channel);
+            else a.navigate("tvs");
         } else if (step == 0) a.navigate("tvs");
         else {
             step = 0;

@@ -36,6 +36,9 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
             String pin = getIntent().getStringExtra(EXTRA_PAIRED_PIN);
             PairRequest.Confirmed confirmed = LanTv.verifySetupTarget(this, store, pin, host, "android");
             Phones.Phone verified = confirmed.phone();
+            String expectedGrant = manualUpdateGrant();
+            if (expectedGrant != null && !Pairing.equal(expectedGrant, verified.grantFingerprint()))
+                throw new LanClient.PairingRejected("Selected TV grant changed during manual update");
             if (selected != null && !Pairing.equal(selected.phone().credential(), verified.credential()))
                 throw new LanClient.PairingRejected("Selected TV grant changed");
             selected = confirmed;
@@ -79,6 +82,10 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
 
     @Override protected String verifiedPairingPin(String host) throws java.io.IOException {
         return selectedTarget(host).phone().pin;
+    }
+
+    @Override protected String verifiedGrantFingerprint(String host) throws java.io.IOException {
+        return selectedTarget(host).phone().grantFingerprint();
     }
 
     @Override protected boolean verifiedLegacyPairing(String host) throws java.io.IOException, org.json.JSONException {

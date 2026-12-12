@@ -7,7 +7,6 @@ import android.util.Log;
 import android.view.View;
 import android.widget.*;
 
-import tv.miqat.companion.core.PublicReleaseVersion;
 import tv.miqat.core.WebOsRelease;
 import tv.miqat.installer.PackageImport;
 import tv.miqat.installer.PublicRelease;
@@ -25,7 +24,6 @@ import java.util.function.Consumer;
 final class LgSetup {
     private static final String TAG = "MiqatLgSetup";
     record Download(LgPackage selected, boolean staging, String status, String installed) {}
-    interface PackageTransfer { File download() throws IOException; }
     private final MainActivity a;
     private final LgCredentials credentials;
     private final boolean updateOnly;
@@ -411,31 +409,14 @@ final class LgSetup {
     }
 
     static Download stagePublicPackage(Callable<String> pairedVersion, String tag, boolean staging, File cache,
-            PackageTransfer transfer) throws Exception {
-        String expected = null;
-        String installed = null;
-        if (pairedVersion != null) {
-            expected = PublicReleaseVersion.INSTANCE.fromTag(tag);
-            if (expected == null) throw new IOException("Invalid Miqat release version");
-            installed = pairedVersion.call();
-            if (!WebOsRelease.INSTANCE.canInstallPackage(installed, expected, true))
-                return new Download(null, false, "aboutNoUpdate", installed);
-        }
-        File file = transfer.download();
-        try {
-            if (pairedVersion != null) {
-                installed = pairedVersion.call();
-                if (!WebOsRelease.INSTANCE.canInstallPackage(installed, expected, true))
-                    return new Download(null, false, "aboutNoUpdate", installed);
-            }
-            LgPackage pkg = LgPackage.read(file);
-            if (expected != null && !expected.equals(pkg.version)) throw new IOException("IPK release version mismatch");
+            LgPackage.Transfer transfer) throws Exception {
+        LgPackage.Checked<LgPackage> checked = LgPackage.withPublicPackage(cache, tag, pairedVersion, transfer, pkg -> {
             File cached = new File(cache, "lg-selected.ipk");
-            Files.move(file.toPath(), cached.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            return new Download(LgPackage.read(cached), staging, "lg_release_ready", installed);
-        } finally {
-            Files.deleteIfExists(file.toPath());
-        }
+            Files.move(pkg.file.toPath(), cached.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            return LgPackage.read(cached);
+        });
+        boolean available = checked.value() != null;
+        return new Download(checked.value(), available && staging, available ? "lg_release_ready" : "aboutNoUpdate", checked.installed());
     }
 
     private void download() {
@@ -456,9 +437,9 @@ final class LgSetup {
                 () -> {
                     try {
                         PublicRelease.Asset asset = PublicRelease.latest(true, selectedChannel);
-                        return stagePublicPackage(pairedVersion, asset.tag, asset.staging, a.getCacheDir(), () -> {
+                        return stagePublicPackage(pairedVersion, asset.tag, asset.staging, a.getCacheDir(), directory -> {
                             postStage(generation, "tv_public_downloading", 0);
-                            return asset.download(a.getCacheDir(), new PublicRelease.Progress() {
+                            return asset.download(directory, new PublicRelease.Progress() {
                                 private int last;
 
                                 @Override public void on(long done, long total) {
