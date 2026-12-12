@@ -49,6 +49,7 @@ public final class UpdateOptOutCheck extends URLStreamHandler {
         URL.setURLStreamHandlerFactory(protocol -> "https".equals(protocol) ? release : null);
         PackageInstaller installer = context.getPackageManager().getPackageInstaller();
         if (!installer.getMySessions().isEmpty()) throw new AssertionError("Expected a clean installer before opt-out checks");
+        release.checkStagingRecovery(test, installer);
         for (int scenario = 0; scenario < 3; scenario++) {
             int previousDownloads = release.downloads;
             boolean staging = scenario > 0;
@@ -93,6 +94,42 @@ public final class UpdateOptOutCheck extends URLStreamHandler {
         onMain.accept(toggle);
         release.checkScheduling(test, onMain, saveOff);
         onMain.accept(reconcileOff);
+    }
+
+    private void checkStagingRecovery(Instrumentation test, PackageInstaller installer) throws Exception {
+        Context context = test.getTargetContext();
+        var params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(context.getPackageName());
+        var sessions = new java.util.ArrayList<Integer>();
+        Path cache = context.getCacheDir().toPath();
+        Path leftover = Files.createTempFile(cache, "miqat-update-", ".apk");
+        Path live = null;
+        try {
+            int orphan = installer.createSession(params);
+            sessions.add(orphan);
+            try (var session = installer.openSession(orphan); var output = session.openWrite("base.apk", 0, 1024)) {
+                output.write(new byte[1024]);
+                session.fsync(output);
+            }
+            params.setAppPackageName(test.getContext().getPackageName());
+            int other = installer.createSession(params);
+            sessions.add(other);
+            gate = new Gate(true);
+            gate.release.countDown();
+            AboutUpdates.Result update = AboutUpdates.read(new String(metadata, StandardCharsets.UTF_8), context.getPackageName());
+            int staged = UpdatePackage.stage(context, update, percent -> {});
+            sessions.add(staged);
+            if (installer.getSessionInfo(orphan) != null || installer.getSessionInfo(other) == null || Files.exists(leftover))
+                throw new AssertionError("First update staging must reclaim only interrupted self-update files and sessions");
+            live = Files.createTempFile(cache, "miqat-update-", ".apk");
+            sessions.add(UpdatePackage.stage(context, update, percent -> {}));
+            if (installer.getSessionInfo(staged) == null || installer.getSessionInfo(other) == null || !Files.exists(live))
+                throw new AssertionError("A second transfer discarded a live unsealed session or download");
+        } finally {
+            for (int id : sessions) if (installer.getSessionInfo(id) != null) installer.abandonSession(id);
+            Files.deleteIfExists(leftover);
+            if (live != null) Files.deleteIfExists(live);
+        }
     }
 
     private void checkScheduling(Instrumentation test, Consumer<Runnable> onMain, Runnable saveOff) throws Exception {

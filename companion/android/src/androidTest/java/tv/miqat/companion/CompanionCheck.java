@@ -76,7 +76,9 @@ public final class CompanionCheck extends Instrumentation {
         updateInstalled = suite.equals("update-installed");
         updateBackground = suite.equals("update-background");
         updateForeground = suite.equals("update-foreground");
-        if (suite.equals("update-recovery-prepare") || suite.equals("update-recovery")) updateRecovery = suite;
+        if (suite.equals("update-recovery-prepare") || suite.equals("update-recovery-approved-prepare")
+                || suite.equals("update-recovery") || suite.equals("update-recovery-expired"))
+            updateRecovery = suite;
         updateApproval = suite.equals("update-approval");
         updateOptOut = suite.equals("update-opt-out");
         guidedCleanup = suite.equals("guided-tv-cleanup");
@@ -151,7 +153,7 @@ public final class CompanionCheck extends Instrumentation {
                 return;
             }
             if (!updateRecovery.isEmpty()) {
-                tv.miqat.companion.about.UpdateMetadataCheck.recovery(getTargetContext(), updateRecovery.equals("update-recovery-prepare"));
+                tv.miqat.companion.about.UpdateMetadataCheck.recovery(this, updateRecovery);
                 result.putString("stream", "PASS: " + updateRecovery + "\n");
                 finish(-1, result);
                 return;

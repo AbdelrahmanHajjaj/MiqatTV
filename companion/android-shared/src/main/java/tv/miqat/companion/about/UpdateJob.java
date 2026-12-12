@@ -209,14 +209,7 @@ public final class UpdateJob extends JobService {
     private static boolean committed(Context context) {
         PackageInstaller installer = context.getPackageManager().getPackageInstaller();
         for (PackageInstaller.SessionInfo session : installer.getMySessions()) {
-            if (!context.getPackageName().equals(session.getAppPackageName()) || !session.isSealed()) continue;
-            int id = session.getSessionId();
-            if (UpdateConfirmation.hasApproval(context, id) || UpdatePackage.hasCallback(context, id)) return true;
-            try {
-                installer.abandonSession(id);
-            } catch (SecurityException unavailable) {
-                Log.w(TAG, "Could not abandon interrupted self-update session " + id, unavailable);
-            }
+            if (UpdateConfirmation.reusable(context, installer, session)) return true;
         }
         return false;
     }

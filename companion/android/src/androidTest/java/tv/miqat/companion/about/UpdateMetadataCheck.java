@@ -312,13 +312,17 @@ public final class UpdateMetadataCheck {
         UpdateApprovalCheck.run(test, activity, fixture(activity), labels(), returnToApp);
     }
 
-    public static void recovery(Context context, boolean prepare) throws Exception {
+    public static void recovery(Instrumentation test, String suite) throws Exception {
+        Context context = test.getTargetContext();
         PackageInstaller installer = context.getPackageManager().getPackageInstaller();
         var state = context.getSharedPreferences("installer-recovery-test", Context.MODE_PRIVATE);
         var receiver = new android.content.ComponentName(context, UpdateConfirmation.class);
         var packages = context.getPackageManager();
         int boot = android.provider.Settings.Global.getInt(context.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT);
-        if (prepare) {
+        var candidate = new AboutUpdates.Result(Integer.MAX_VALUE, "999.0.0",
+                "https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/v999.0.0/miqat-phone.apk");
+        if (suite.endsWith("-prepare")) {
+            boolean saved = suite.equals("update-recovery-approved-prepare");
             if (!installer.getMySessions().isEmpty()) throw new AssertionError("Expected a clean installer");
             PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
             params.setAppPackageName(context.getPackageName());
@@ -332,11 +336,20 @@ public final class UpdateMetadataCheck {
                     java.nio.file.Files.copy(apk, output);
                     session.fsync(output);
                 }
-                packages.setComponentEnabledSetting(receiver, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+                if (saved) {
+                    context.getSharedPreferences("update-offer", Context.MODE_PRIVATE).edit().putLong("code", candidate.code())
+                            .putString("version", candidate.version()).putString("url", candidate.url()).commit();
+                } else {
+                    packages.setComponentEnabledSetting(receiver, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+                }
                 UpdatePackage.confirm(context, id, labels().notification());
+                long deadline = SystemClock.elapsedRealtime() + 30_000;
+                while (saved && !UpdateConfirmation.hasApproval(context, id) && SystemClock.elapsedRealtime() < deadline)
+                    SystemClock.sleep(50);
+                if (saved) test.waitForIdleSync();
                 if (!installer.getSessionInfo(id).isSealed() || !UpdatePackage.hasCallback(context, id)
-                        || UpdateConfirmation.hasApproval(context, id)) throw new AssertionError("Expected a live, sealed self-update");
-                if (!state.edit().putInt("session", id).putInt("boot", boot).putInt("receiver", enabled).commit())
+                        || UpdateConfirmation.hasApproval(context, id) != saved) throw new AssertionError("Expected a live, sealed self-update");
+                if (!state.edit().putInt("session", id).putInt("boot", boot).putInt("receiver", enabled).putBoolean("saved", saved).commit())
                     throw new AssertionError("Unable to record recovery setup");
             } catch (Exception | AssertionError failure) {
                 packages.setComponentEnabledSetting(receiver, enabled, PackageManager.DONT_KILL_APP);
@@ -348,16 +361,27 @@ public final class UpdateMetadataCheck {
         int id = state.getInt("session", -1);
         if (id < 0) throw new AssertionError("Prepare the interrupted installer session first");
         boolean rebooted = boot != state.getInt("boot", boot);
+        boolean saved = state.getBoolean("saved", false);
         if (rebooted) packages.setComponentEnabledSetting(receiver, state.getInt("receiver", PackageManager.COMPONENT_ENABLED_STATE_DEFAULT),
                 PackageManager.DONT_KILL_APP);
         var orphan = installer.getSessionInfo(id);
-        if (orphan == null || !orphan.isSealed() || UpdateConfirmation.hasApproval(context, id))
-            throw new AssertionError("Expected the original sealed session without an approval callback");
-        var candidate = new AboutUpdates.Result(Integer.MAX_VALUE, "999.0.0",
-                "https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/v999.0.0/miqat-phone.apk");
-        if (!UpdateJob.install(context, candidate, labels().notification())) throw new AssertionError("Manual install was rejected");
+        if (orphan == null || !orphan.isSealed() || UpdateConfirmation.hasApproval(context, id) != saved)
+            throw new AssertionError("Expected the original sealed session and approval state");
+        if (suite.equals("update-recovery-expired")) {
+            if (!saved || !rebooted || UpdatePackage.hasCallback(context, id)) throw new AssertionError("Expected a lost approval callback");
+            installer.abandonSession(id);
+            long deadline = SystemClock.elapsedRealtime() + 5_000;
+            while (installer.getSessionInfo(id) != null && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(25);
+            if (installer.getSessionInfo(id) != null) throw new AssertionError("Expected the installer session to be gone");
+        }
+        if (saved && rebooted) {
+            retryOnVisit(test, context);
+        } else if (!UpdateJob.install(context, candidate, labels().notification())) {
+            throw new AssertionError("Manual install was rejected");
+        }
         if (!rebooted) {
-            if (!UpdatePackage.hasCallback(context, id) || installer.getSessionInfo(id) == null || UpdateJob.manualOffer(context) != null)
+            if (!UpdatePackage.hasCallback(context, id) || installer.getSessionInfo(id) == null || UpdateJob.manualOffer(context) != null
+                    || UpdateConfirmation.pending(context) != saved)
                 throw new AssertionError("The live installer callback was lost across process restart");
             return;
         }
@@ -365,11 +389,36 @@ public final class UpdateMetadataCheck {
             manualPending(context);
             long deadline = SystemClock.elapsedRealtime() + 5_000;
             while (installer.getSessionInfo(id) != null && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(25);
-            if (installer.getSessionInfo(id) != null || UpdatePackage.hasCallback(context, id))
+            if (installer.getSessionInfo(id) != null || UpdatePackage.hasCallback(context, id) || UpdateConfirmation.hasApproval(context, id)
+                    || UpdateNotifications.takeFailure(context))
                 throw new AssertionError("The interrupted session survived recovery or acquired a new callback");
         } finally {
             cancelManual(context);
             state.edit().clear().commit();
+        }
+    }
+
+    private static void retryOnVisit(Instrumentation test, Context context) {
+        Activity activity = test.startActivitySync(new Intent().setClassName(context, "tv.miqat.companion.MainActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+        try {
+            long deadline = SystemClock.elapsedRealtime() + 20_000;
+            while (SystemClock.elapsedRealtime() < deadline) {
+                AccessibilityNodeInfo root = test.getUiAutomation().getRootInActiveWindow();
+                if (root != null && !root.findAccessibilityNodeInfosByText("Couldn’t download or install").isEmpty()
+                        && !root.findAccessibilityNodeInfosByText("999.0.0").isEmpty()) {
+                    for (AccessibilityNodeInfo button : root.findAccessibilityNodeInfosByText("Download and install")) {
+                        if (button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                            test.waitForIdleSync();
+                            return;
+                        }
+                    }
+                }
+                SystemClock.sleep(50);
+            }
+            throw new AssertionError("Returning to Miqat did not offer a retry for the interrupted approval");
+        } finally {
+            test.runOnMainSync(activity::finish);
         }
     }
 

@@ -58,11 +58,40 @@ public final class UpdateConfirmation extends BroadcastReceiver {
         SharedPreferences pending = context.getSharedPreferences(APPROVAL, Context.MODE_PRIVATE);
         int id = pending.getInt("session", -1);
         if (id == -1) return -1;
-        PackageInstaller.SessionInfo session = context.getPackageManager().getPackageInstaller().getSessionInfo(id);
-        if (session != null && session.isSealed() && context.getPackageName().equals(session.getAppPackageName())) return id;
-        pending.edit().clear().apply();
-        UpdateNotifications.clear(context);
+        PackageInstaller installer = context.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionInfo session = installer.getSessionInfo(id);
+        if (session != null && reusable(context, installer, session)) return id;
+        if (pending.getInt("session", -1) == id) {
+            boolean interrupted = false;
+            if (session == null && !UpdatePackage.hasCallback(context, id)) {
+                AboutUpdates.Result offer = UpdateJob.lastOffer(context);
+                interrupted = offer != null && offer.code() > AboutUpdates.code(AboutMiqat.packageInfo(context));
+            }
+            clearApproval(context, interrupted);
+        }
         return -1;
+    }
+
+    static synchronized boolean reusable(Context context, PackageInstaller installer, PackageInstaller.SessionInfo session) {
+        String name = context.getPackageName();
+        if (!session.isSealed() || !name.equals(session.getInstallerPackageName()) || !name.equals(session.getAppPackageName()))
+            return false;
+        int id = session.getSessionId();
+        if (UpdatePackage.hasCallback(context, id)) return true;
+        if (hasApproval(context, id)) clearApproval(context, true);
+        try {
+            installer.abandonSession(id);
+        } catch (SecurityException unavailable) {
+            Log.w("MiqatUpdate", "Could not abandon interrupted self-update session " + id, unavailable);
+        }
+        return false;
+    }
+
+    private static void clearApproval(Context context, boolean interrupted) {
+        if (interrupted) UpdateNotifications.saveFailure(context);
+        if (!context.getSharedPreferences(APPROVAL, Context.MODE_PRIVATE).edit().clear().commit())
+            Log.w("MiqatUpdate", "Could not clear the installer approval");
+        UpdateNotifications.clear(context);
     }
 
     static boolean hasApproval(Context context, int id) {
@@ -83,8 +112,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
             Log.w("MiqatUpdate", "Could not resume the installer confirmation", unavailable);
             activity.getPackageManager().getPackageInstaller().abandonSession(pending.getInt("session", -1));
         }
-        pending.edit().clear().apply();
-        UpdateNotifications.clear(activity);
+        clearApproval(activity, false);
         return false;
     }
 
@@ -99,7 +127,8 @@ public final class UpdateConfirmation extends BroadcastReceiver {
                     : result.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirm != null) {
                 confirm.setFlags(confirm.getFlags() & ~Intent.FLAG_ACTIVITY_NEW_TASK);
-                pending.edit().putInt("session", id).putString("intent", confirm.toUri(Intent.URI_INTENT_SCHEME)).apply();
+                if (!pending.edit().putInt("session", id).putString("intent", confirm.toUri(Intent.URI_INTENT_SCHEME)).commit())
+                    Log.w("MiqatUpdate", "Could not save the installer approval for session " + id);
                 PendingIntent open = PendingIntent.getActivity(context, id, new Intent(confirm).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
                 UpdateNotifications.approval(context, title, result.getStringExtra(INSTALL), open);
@@ -117,7 +146,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
             }
             if (id != -1) context.getPackageManager().getPackageInstaller().abandonSession(id);
         }
-        if (pending.getInt("session", -1) == id) pending.edit().clear().apply();
+        if (pending.getInt("session", -1) == id) clearApproval(context, false);
         if (offeredSession == id) {
             AlertDialog dialog = approvalOffer.get();
             if (dialog != null && dialog.isShowing()) dialog.dismiss();
