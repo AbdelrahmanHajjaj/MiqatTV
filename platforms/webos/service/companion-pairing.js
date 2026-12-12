@@ -51,21 +51,30 @@ function Pairing(store, config) {
   };
   this.close = close;
   this.state = function (now) { expire(now); return {open: !!window, pending: copy(pending), approved: grant !== null}; };
-  this.request = function (candidate, phoneName, nonce, now) {
+  function verifyRequest(candidate, phoneName, nonce, now) {
     check(candidate, now);
     if (!name(phoneName) || !tokenShape(nonce)) { throw new Error('Invalid pairing request'); }
-    if (pending) {
-      if (!equal(pending.nonce, nonce) || pending.name !== phoneName) { throw new Error('Pairing busy'); }
-    } else { pending = {name: phoneName, nonce: nonce, code: code(window, nonce)}; }
+    if (pending && (!equal(pending.nonce, nonce) || pending.name !== phoneName)) { throw new Error('Pairing busy'); }
+  }
+  function verifyPoll(candidate, nonce, now) { check(candidate, now); requestMatches(nonce, now); }
+  function verifyGrant(id, secret, now) {
+    expire(now);
+    if (!grant || !tokenShape(id) || !tokenShape(secret) || !equal(grant.id, id) || !equal(grant.secret, secret)) { throw new Error('Unknown grant'); }
+  }
+  this.verifyRequest = verifyRequest;
+  this.verifyPoll = verifyPoll;
+  this.verifyGrant = verifyGrant;
+  this.request = function (candidate, phoneName, nonce, now) {
+    verifyRequest(candidate, phoneName, nonce, now);
+    if (!pending) { pending = {name: phoneName, nonce: nonce, code: code(window, nonce)}; }
     return copy(pending);
   };
   // Only the sender-checked local TV service methods may call approve/reject/revoke.
   this.approve = function (nonce, now) { requestMatches(nonce, now); if (!grant) { grant = {id: token(), secret: token()}; } };
   this.reject = function (nonce, now) { requestMatches(nonce, now); close(); };
-  this.poll = function (candidate, nonce, now) { check(candidate, now); requestMatches(nonce, now); return copy(grant); };
+  this.poll = function (candidate, nonce, now) { verifyPoll(candidate, nonce, now); return copy(grant); };
   this.finish = function (id, secret, now) {
-    expire(now);
-    if (!grant || !tokenShape(id) || !tokenShape(secret) || !equal(grant.id, id) || !equal(grant.secret, secret)) { throw new Error('Unknown grant'); }
+    verifyGrant(id, secret, now);
     var next = copy(clients); next.push({id: id, name: pending.name, hash: hash(secret)});
     store.write(copy(next)); clients = next; close();
   };

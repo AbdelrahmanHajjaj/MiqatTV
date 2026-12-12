@@ -14,7 +14,7 @@ struct YourTVs: View {
 #endif
 
     var body: some View {
-        let records = store.records.filter { !$0.pending }
+        let records = store.records
         ScrollView {
             VStack(spacing: 16) {
 #if DEBUG
@@ -98,7 +98,11 @@ struct YourTVs: View {
             ForEach(records) { tv in
                 ZStack(alignment: .topTrailing) {
                     NavigationLink {
-                        TVDetails(preferences: preferences, tv: tv, profile: tv.profile)
+                        if tv.pending {
+                            TVPendingGrant(preferences: preferences, saved: tv)
+                        } else {
+                            TVDetails(preferences: preferences, tv: tv, profile: tv.profile)
+                        }
                     } label: {
                         thumbnail(tv.name)
                     }
@@ -199,10 +203,22 @@ struct TVSettingsState: Decodable {
     var values: [String: String]
     var status: String?
     var systemLanguage: String?
+    var systemClock: TVPreviewLayout.SystemClock? = nil
+    var customPalette: TVThemeDraft.PreviewPalette? = nil
     var conflicts: [String]?
     var customAdhanSync: Bool? = nil
     var customAdhanDefault: Bool? = nil
     var customAdhanFajr: Bool? = nil
+
+    var previewLayout: TVPreviewLayout {
+        let twelveHourClock = DisplayText.shared.previewTwelveHourClock(
+            choice: values["display.clock"], systemClock: systemClock?.value)
+        return TVPreviewLayout(values: values, systemLanguage: systemLanguage, twelveHourClock: twelveHourClock)
+    }
+
+    var customThemeControl: TVControl? {
+        controls.first { $0.id == "appearance.custom-theme" && $0.supported }
+    }
 }
 
 struct TVProfileCatalog: Decodable {
@@ -224,7 +240,7 @@ struct TVDetails: View {
     var demoName: Binding<String>?
     @State private var page = "settings"
     @State private var snapshot: TVSettingsState?
-    @State private var remote: TVRemoteState?
+    @State private var remote: TVRemoteInventory?
     @State private var action: Task<Void, Never>?
     @State private var status: String?
     @State private var editable = false
@@ -291,9 +307,16 @@ struct TVDetails: View {
             .pickerStyle(.segmented)
             if let status { Text(preferences.text(status)).foregroundStyle(.secondary) }
             if action != nil { ProgressView() }
+            if let tv, !tv.pending, tv.endpoint.valid, TVPackagePlatform(rawValue: tv.profile) != nil {
+                NavigationLink(preferences.text("aboutCheckUpdates")) {
+                    TVPackageView(preferences: preferences, pairedAction: .update(tv))
+                        .id(tv.endpoint.url)
+                }
+            }
             if page == "settings", profile == "android", let tv {
                 NavigationLink(preferences.text("tv_adb_cleanup_manage")) {
-                    TVPackageView(preferences: preferences, managedTV: tv)
+                    TVPackageView(preferences: preferences, pairedAction: .manageApps(tv))
+                        .id(tv.endpoint.url)
                 }
                 .disabled(action != nil || pendingEdit != nil)
             }
@@ -331,7 +354,7 @@ struct TVDetails: View {
                     .disabled(!editable || action != nil || pendingEdit != nil)
                 }
             } else if page == "remote", let remote {
-                remoteRows(remote)
+                remoteRows(remote.state)
             }
         }
         .navigationTitle(name)
@@ -354,6 +377,9 @@ struct TVDetails: View {
         .sheet(isPresented: $syncOpen) {
             NavigationStack {
                 Form {
+                    if let status, TVConnectionError.isUpdateMessage(status) {
+                        Text(preferences.text(status)).foregroundStyle(.secondary)
+                    }
                     if let syncReport {
                         Section {
                             ForEach(syncReport.rows, id: \.id) { row in
@@ -407,13 +433,22 @@ struct TVDetails: View {
                 Image(systemName: "ellipsis.circle").accessibilityLabel(preferences.text("more_actions"))
             }
         }
-        .onAppear { load() }
+        .task {
+            await action?.value
+            if !Task.isCancelled { load() }
+        }
         .onChange(of: page) { _, _ in editable = false; action?.cancel(); loadAfterCancel() }
-        .onDisappear { action?.cancel() }
+        .onDisappear {
+            action?.cancel()
+            if tv != nil { editable = false }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 action?.cancel()
-                if tv != nil { editable = false; status = "stale" }
+                if tv != nil {
+                    editable = false
+                    if !TVConnectionError.isUpdateMessage(status) { status = "stale" }
+                }
             }
         }
     }
@@ -445,12 +480,12 @@ struct TVDetails: View {
 
     private func load() {
         guard action == nil, scenePhase == .active else { return }
-        if tv == nil {
+        guard let tv else {
             if demoTV == nil { demoTV = TVDemo(profile: profile, controls: TVProfileCatalog.data.profiles[profile] ?? []) }
             guard let demoTV else { return }
             editable = demoTV.endpoint.online
             if editable { useRefreshedSettings(demoTV.read()) }
-            remote = demoTV.remote
+            remote = TVRemoteInventory(version: Int32(TVProtocol.current.version), state: demoTV.remote)
             status = editable ? nil : "disconnected"
             return
         }
@@ -463,7 +498,7 @@ struct TVDetails: View {
                 try Task.checkCancellation()
                 useRefreshedSettings(state)
             } else {
-                let state = try await $0.remote(credential: $1)
+                let state = try await $0.remote(for: tv)
                 try Task.checkCancellation()
                 remote = state
             }
@@ -474,7 +509,8 @@ struct TVDetails: View {
     private func set(_ id: String, _ value: String) {
         guard action == nil, editable, let snapshot, snapshot.values[id] != value else { return }
         if id == "appearance.theme", value == "custom",
-           snapshot.values["appearance.custom-theme"]?.isEmpty != false {
+           TVThemeDraft.opensEditor(palette: snapshot.values["appearance.custom-theme"],
+                                    editingAvailable: snapshot.customThemeControl != nil) {
             editTheme(snapshot)
             return
         }
@@ -531,7 +567,7 @@ struct TVDetails: View {
     private func syncPhone() {
         guard editable, action == nil, scenePhase == .active, !syncGroups.isEmpty else { return }
         var phone: [String: String] = [
-            "prayer.method": preferences.effectiveMethod, "prayer.asr": preferences.hanafi ? "hanafi" : "shafi",
+            "prayer.method": preferences.method, "prayer.asr": preferences.hanafi ? "hanafi" : "shafi",
             "prayer.hijri": String(preferences.hijriOffset), "reminders.adhan": String(preferences.alertsEnabled),
             "reminders.voice": preferences.adhan.selection.voice, "reminders.volume": String(preferences.adhan.selection.level),
             "reminders.fajr-voice": preferences.adhan.forPrayer(0, settings: preferences.prayerAlerts[0]).voice,
@@ -617,6 +653,8 @@ struct TVDetails: View {
                     }
                 } catch {
                     try Task.checkCancellation()
+                    if TVConnectionError.invalidatesAccess(error) { throw error }
+                    TVConnection.reportFailure(error, action: "TV recording upload")
                 }
             }
             if selected.contains("custom") {
@@ -633,7 +671,7 @@ struct TVDetails: View {
     }
 
     private func apply(_ changes: [String: String], expected: [String: String]) {
-        guard action == nil, editable, let snapshot else { return }
+        guard action == nil, editable, page == "settings", scenePhase == .active, let snapshot else { return }
         let draft = TVSettingEdit(baseline: expected, changes: changes)
         guard !draft.remaining(against: snapshot.values).isEmpty else {
             pendingEdit = nil
@@ -687,8 +725,11 @@ struct TVDetails: View {
                 apply(changes, expected: snapshot.values)
             }
             .disabled(!canReplace)
-            Button(preferences.text("keep_current"), role: .cancel) { pendingEdit = nil; status = nil }
-                .disabled(action != nil)
+            Button(preferences.text("keep_current"), role: .cancel) {
+                pendingEdit = nil
+                if !TVConnectionError.isUpdateMessage(status) { status = nil }
+            }
+            .disabled(action != nil)
         }
     }
 
@@ -703,7 +744,7 @@ struct TVDetails: View {
     private func editTheme(_ snapshot: TVSettingsState) {
         let values = snapshot.values
         guard editable, action == nil,
-              let control = snapshot.controls.first(where: { $0.id == "appearance.custom-theme" && $0.supported }),
+              let control = snapshot.customThemeControl,
               let value = values[control.id], var draft = TVThemeDraft.read(value) else {
             status = "invalid"
             return
@@ -721,7 +762,7 @@ struct TVDetails: View {
         })
         themeEdit = ThemeEdit(baseline: values, title: control.title.value(preferences.arabic),
                               backgrounds: backgrounds, maximum: control.textLimit, draft: draft,
-                              layout: TVPreviewLayout(values: values, systemLanguage: snapshot.systemLanguage))
+                              layout: snapshot.previewLayout)
     }
 
     private func editRedirects(_ snapshot: TVSettingsState, control: TVControl) {
@@ -735,12 +776,13 @@ struct TVDetails: View {
                                     apps: apps, savedValue: installed?.value, draft: draft)
     }
 
-    private func themeColors(_ values: [String: String]) -> [String: String] {
+    private func themeColors(_ values: [String: String], previewPalette: [String: String]? = nil) -> [String: String] {
         let themes = PhoneAppearance.catalog.themes
         let id = values["appearance.theme"] ?? "mihrab"
         let base = themes["mihrab"]?.colors ?? [:]
-        if id == "custom", let draft = TVThemeDraft.read(values["appearance.custom-theme"] ?? "") {
-            return base.merging(draft.colors ?? [:]) { _, custom in custom }
+        if id == "custom" {
+            let editable = values["appearance.custom-theme"].flatMap(TVThemeDraft.read)?.colors
+            return base.merging(previewPalette ?? editable ?? [:]) { _, custom in custom }
         }
         return base.merging(themes[id]?.colors ?? [:]) { _, selected in selected }
     }
@@ -751,8 +793,15 @@ struct TVDetails: View {
         let theme = PhoneAppearance.catalog.themes[id]
         let custom = id == "custom" ? TVThemeDraft.read(values["appearance.custom-theme"] ?? "") : nil
         let background = values["appearance.background"]
-        return TVAppearancePreview(layout: TVPreviewLayout(values: values, systemLanguage: snapshot.systemLanguage),
-            colors: themeColors(values),
+        let previewPalette: [String: String]?
+        if profile == "lg", id == "custom", let reported = snapshot.customPalette?.colors,
+           ThemePalette.shared.completePalette(roles: TVProfileCatalog.data.themeKeys, colors: reported) {
+            previewPalette = reported
+        } else {
+            previewPalette = nil
+        }
+        return TVAppearancePreview(layout: snapshot.previewLayout,
+            colors: themeColors(values, previewPalette: previewPalette),
             background: background == "theme" || background == nil ? custom?.background ?? theme?.background : background,
             lighting: values["appearance.lighting"].flatMap { Int($0) } ?? custom?.lighting ?? theme?.lighting)
     }
@@ -769,8 +818,10 @@ struct TVDetails: View {
             } catch {
                 onFailure?()
                 if !Task.isCancelled {
-                    status = failure
+                    TVConnection.reportFailure(error, action: "Paired TV request")
+                    status = TVConnectionError.message(for: error, fallback: failure)
                     editable = false
+                    if TVConnectionError.invalidatesAccess(error) { remote = nil }
                 }
             }
         }
@@ -837,38 +888,42 @@ struct TVDetails: View {
     }
 
     private func canSend(_ id: String, value: String = "") -> Bool {
-        action == nil && scenePhase == .active
+        action == nil && page == "remote" && scenePhase == .active
             && remote?.permits(id, value: value, fresh: editable, allowed: TVProtocol.current.commands) == true
     }
 
     private func command(_ id: String, value: String) {
         guard canSend(id, value: value) else { return }
-        if tv == nil {
-            demoTV?.send(id, value: value)
-            remote = demoTV?.remote
+        guard let tv else {
+            guard let demoTV else { return }
+            demoTV.send(id, value: value)
+            remote = TVRemoteInventory(version: Int32(TVProtocol.current.version), state: demoTV.remote)
             return
         }
-        connect(failure: "remote_uncertain") {
-            let result = try await $0.request("command", as: TVRemoteState.Result.self,
-                body: ["id": id, "value": value], credential: $1)
+        connect(failure: "remote_uncertain") { link, _ in
+            let result = try await link.command(id, value: value, on: tv)
             try Task.checkCancellation()
+            self.remote = result.inventory
             switch result.status {
             case .uncertain:
                 self.status = "remote_uncertain"
                 self.editable = false
             case .busy: self.status = "tv_busy"
-            case .unavailable: self.status = "unavailable"
-            case .accepted:
+            case .unavailable where !result.needsReadback: self.status = "unavailable"
+            case .accepted, .unavailable:
                 do {
-                    let state = try await $0.remote(credential: $1)
+                    let state = try await link.remote(for: tv)
                     try Task.checkCancellation()
                     self.remote = state
-                    self.status = "remote_accepted"
+                    self.status = result.status == .accepted ? "remote_accepted" : "unavailable"
                     self.editable = true
                 } catch {
                     if !Task.isCancelled {
-                        self.status = "remote_readback_failed"
+                        TVConnection.reportFailure(error, action: "TV remote readback")
+                        let fallback = result.status == .accepted ? "remote_readback_failed" : "unavailable"
+                        self.status = TVConnectionError.message(for: error, fallback: fallback)
                         self.editable = false
+                        if TVConnectionError.invalidatesAccess(error) { self.remote = nil }
                     }
                 }
             }

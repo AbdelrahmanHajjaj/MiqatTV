@@ -41,6 +41,12 @@ final class TvSettingsUi {
     }
 
     void restore(Bundle state) {
+        LanTv tv = a.real();
+        if (tv != null && (!tv.currentSnapshot()
+                || state.getInt("tv-settings-protocol") != tv.snapshotProtocol())) {
+            snapshot = tv.cached().getValues().isEmpty() ? null : tv.cached();
+            return;
+        }
         if (state.containsKey("snapshot"))
             snapshot = new SettingsSnapshot(MainActivity.decode(state.getString("snapshot")));
         pendingId = state.getString("pending-id", "");
@@ -50,6 +56,8 @@ final class TvSettingsUi {
     }
 
     void saveState(Bundle state) {
+        if (a.real() != null)
+            state.putInt("tv-settings-protocol", a.real().snapshotProtocol());
         if (snapshot != null)
             state.putString("snapshot", MainActivity.encode(snapshot.getValues()));
         if (!pendingId.isEmpty()) {
@@ -113,12 +121,12 @@ final class TvSettingsUi {
                             a.render();
                         }
                     },
-                    () -> {
+                    error -> {
                         a.cacheReal(tv);
                         if (a.real() == tv) {
                             snapshot = tv.cached().getValues().isEmpty() ? null : tv.cached();
                             a.render();
-                            a.notice("read_failed");
+                            if (!LanTv.isProtocolMismatch(error)) a.notice("read_failed");
                         }
                     });
             return;
@@ -145,8 +153,10 @@ final class TvSettingsUi {
             a.views.navigationRow(a.body, "refresh", a.t("tv_sync_settings"), "", () -> openSection("sync"))
                     .setTag("tv.sync-phone");
         if (!a.online() || a.real() != null && a.real().needsRefresh) {
-            a.body.addView(
-                    a.views.text(a.t(snapshot == null ? "no_cache" : "stale"), 14, a.accent));
+            String update = a.real() == null ? null : a.real().protocolUpdateMessage();
+            a.body.addView(a.views.text(
+                    a.t(update != null ? update : snapshot == null ? "no_cache" : "stale"),
+                    14, a.accent));
             a.views.bindAction(
                     a.views.button(
                             a.body,
@@ -175,7 +185,9 @@ final class TvSettingsUi {
                             a.ar,
                             a.real() == null
                                     ? a.catalog.data.optString("demoSystemLanguage")
-                                    : a.real().systemLanguage);
+                                    : a.real().systemLanguage,
+                            a.real() == null ? null : a.real().systemClock,
+                            a.real() == null ? null : a.real().customPalette);
             preview.setTag("appearance-preview");
             a.body.addView(preview, new LinearLayout.LayoutParams(-1, -2));
         }
@@ -469,7 +481,7 @@ final class TvSettingsUi {
         s.validate(value);
         a.stopAudio();
         if (id.equals("appearance.theme") && value.equals("custom")
-                && snapshot.getValues().get("appearance.custom-theme").isEmpty()) {
+                && "".equals(snapshot.getValues().get("appearance.custom-theme"))) {
             clearPending();
             edit("appearance.custom-theme");
             return;
@@ -915,11 +927,12 @@ final class TvSettingsUi {
                         a.cacheReal(tv);
                         if (a.real() == tv) saveResult(result, baseline, patch, isAppearance);
                     },
-                    () -> {
+                    error -> {
                         tv.needsRefresh = true;
                         tv.online = false;
+                        if (LanTv.isProtocolMismatch(error) && editor != null) editor.dismiss();
                         a.render();
-                        a.info(a.t("settings"), a.t("uncertain"));
+                        if (!LanTv.isProtocolMismatch(error)) a.info(a.t("settings"), a.t("uncertain"));
                     });
             return;
         }

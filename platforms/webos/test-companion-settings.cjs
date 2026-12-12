@@ -10,11 +10,11 @@ module.exports = function checkCompanionSettings(adapter, core) {
   assert.equal(baseline['appearance.background'], 'miqat_signature');
   const background = adapter.snapshot(state).controls.find(control => control.id === 'appearance.background');
   for (const id of ['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky']) {
-    assert.ok(!background.options.some(option => option.value === id));
-    assert.throws(() => adapter.patch(state, baseline, {'appearance.background':id}), /Invalid choice/);
+    assert.ok(background.options.some(option => option.value === id));
+    assert.equal(adapter.patch(state, baseline, {'appearance.background':id}).prefs.background, id);
     const updated = {...state, prefs: core.prefs({...state.prefs, background:id})};
     const projected = adapter.snapshot(updated).values;
-    assert.equal(projected['appearance.background'], 'miqat_signature');
+    assert.equal(projected['appearance.background'], id);
     assert.equal(adapter.patch(updated, projected, {'reminders.volume':'30'}).prefs.background, id);
     assert.equal(adapter.patch(updated, projected, {'appearance.background':'solid'}).prefs.background, 'plain');
   }
@@ -35,18 +35,28 @@ module.exports = function checkCompanionSettings(adapter, core) {
   const palette = Object.fromEntries(Object.entries(require('../../shared/design/mihrab/tokens.json').color)
     .filter(([role]) => require('../../shared/design/appearance.json').colors.includes(role)).map(([role, token]) => [role, token.$value]));
   const local = {prefs:core.prefs({theme:'custom', preset:'mosaic', customPalette:palette})};
-  const legacy = adapter.snapshot(local);
-  assert.equal(legacy.values['appearance.theme'], 'mosaic');
-  assert.deepEqual(Array.from(legacy.controls.find(c => c.id === 'appearance.theme').options, o => o.value), require('../../shared/design/themes.json').filter(id=>id !== 'custom'));
-  assert.ok(!legacy.controls.some(c => c.id === 'appearance.custom-theme'));
-  assert.throws(()=>adapter.patch(local, legacy.values, {'appearance.theme':'custom'}));
+  const savedCustom = adapter.snapshot(local);
+  assert.equal(savedCustom.values['appearance.theme'], 'custom');
+  assert.deepEqual(Array.from(savedCustom.controls.find(c => c.id === 'appearance.theme').options, o => o.value), require('../../shared/design/themes.json'));
+  assert.deepEqual(savedCustom.customPalette, local.prefs.customPalette);
+  assert.equal(savedCustom.values.customPalette, undefined);
+  assert.ok(!savedCustom.controls.some(c => c.id === 'appearance.custom-theme'));
+  assert.equal(snapshot.customPalette, undefined);
+  assert.ok(!snapshot.controls.find(c => c.id === 'appearance.theme').options.some(o => o.value === 'custom'));
+  assert.throws(() => adapter.patch(local, savedCustom.values, {customPalette: JSON.stringify(palette)}), /Unknown setting/);
+  assert.throws(()=>adapter.patch(state, baseline, {'appearance.theme':'custom'}), /No saved Custom palette/);
   for (const [id, text] of [['radio.resume','false'], ['appearance.background','solid']]) {
-    const saved = adapter.patch(local, legacy.values, {[id]:text}).prefs;
+    const saved = adapter.patch(local, savedCustom.values, {[id]:text}).prefs;
     assert.equal(saved.theme, 'custom');
     assert.deepEqual(saved.customPalette, local.prefs.customPalette);
   }
-  const switched = adapter.patch(local, legacy.values, {'appearance.theme':'aurora'}).prefs;
+  const switched = adapter.patch(local, savedCustom.values, {'appearance.theme':'aurora'}).prefs;
   assert.equal(switched.theme, 'aurora'); assert.deepEqual(switched.customPalette, local.prefs.customPalette);
+  const presetSnapshot = adapter.snapshot({prefs:switched});
+  assert.equal(presetSnapshot.customPalette, undefined);
+  const reselected = adapter.patch({prefs:switched}, presetSnapshot.values, {'appearance.theme':'custom'}).prefs;
+  assert.equal(reselected.theme, 'custom');
+  assert.deepEqual(adapter.snapshot({prefs:reselected}).customPalette, local.prefs.customPalette);
   for (const invalid of [null, {}, {...palette, 'lapis-900':'#FFFFFF'}, {...palette, 'gold-200':'red'}, {...palette, url:'bad'}]) {
     assert.throws(()=>core.prefs({theme:'custom', customPalette:invalid}), /Invalid preferences/);
   }
@@ -57,10 +67,10 @@ module.exports = function checkCompanionSettings(adapter, core) {
   const followsTv = {...state, prefs:core.prefs({lang:'system',clock:'system'})};
   const followSnapshot = adapter.snapshot(followsTv, tv);
   assert.equal(followSnapshot.systemLanguage, 'en');
-  assert.equal(followSnapshot.values['display.language'], 'en');
-  assert.equal(followSnapshot.values['display.clock'], '24');
+  assert.equal(followSnapshot.values['display.language'], 'system');
+  assert.equal(followSnapshot.values['display.clock'], 'system');
   for (const id of ['display.language', 'display.clock']) {
-    assert.ok(!followSnapshot.controls.find(control => control.id === id).options.some(option => option.value === 'system'));
+    assert.ok(followSnapshot.controls.find(control => control.id === id).options.some(option => option.value === 'system'));
   }
   const otherEdit = adapter.patch(followsTv, followSnapshot.values, {'reminders.volume':'45'}, tv);
   assert.equal(otherEdit.prefs.lang, 'system');
@@ -68,7 +78,7 @@ module.exports = function checkCompanionSettings(adapter, core) {
   const explicit = adapter.patch(followsTv, followSnapshot.values, {'display.clock':'12'}, tv);
   assert.equal(explicit.prefs.clock, '12');
   assert.equal(explicit.prefs.lang, 'system');
-  assert.deepEqual(Array.from(adapter.patch(followsTv, followSnapshot.values, {'display.clock':'12'}, {language:'en',clock:'12'}).conflicts), ['display.clock']);
+  assert.deepEqual(Array.from(adapter.patch(followsTv, followSnapshot.values, {'display.clock':'12'}, {language:'en',clock:'12'}).conflicts), []);
   assert.equal(baseline['appearance.lighting'], '35');
   assert.equal(baseline['appearance.cycle'], '0');
   for (const id of ['appearance.focus-lighting', 'appearance.reduce-motion']) {
@@ -98,7 +108,10 @@ module.exports = function checkCompanionSettings(adapter, core) {
   newState.prefs.homeLayout='compact';
   assert.deepEqual(Array.from(adapter.patch(newState,baseline,{'appearance.theme':'aurora'}).conflicts),['appearance.countdown']);
   const city=adapter.patch(state,baseline,{'prayer.location':'london'}).prefs;
-  assert.equal(city.city,'london'); assert.equal(city.method,core.city('london').method); assert.equal(city.hanafi,core.city('london').hanafi);
+  assert.equal(city.city,'london'); assert.equal(city.method,null); assert.equal(city.hanafi,core.city('london').hanafi);
+  assert.equal(adapter.snapshot({prefs:city}).values['prayer.method'], 'city-default');
+  const fixedMethod = adapter.patch(state, baseline, {'prayer.location':'london','prayer.method':'EGYPTIAN'}).prefs;
+  assert.equal(fixedMethod.method, 'EGYPTIAN');
   const startup=adapter.patch(state,baseline,{'device.startup':'false'});
   assert.equal(startup.startup,false); assert.deepEqual(startup.prefs,core.prefs(state.prefs),'startup is a separately orchestrated OS operation');
   for (const bad of [{'appearance.mihrab-opacity':'49'},{'appearance.mihrab-opacity':'86'},{},{'display.size':'85'},{'reminders.volume':'101'},{'offsets.fajr':'1.5'},{'prayer.zone':'15.0'},

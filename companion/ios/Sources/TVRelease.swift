@@ -3,11 +3,49 @@ import Foundation
 enum TVPackagePlatform: String, CaseIterable {
     case android, lg
 
+    func setupGuide(paired: Bool, wireless: Bool) -> (steps: String, beforeConnect: String?) {
+        switch self {
+        case .android:
+            if wireless { return ("tv_adb_wireless_steps", nil) }
+            return ("tv_adb_steps", paired ? "tv_adb_paired_continue" : nil)
+        case .lg:
+            return (paired ? "tv_lg_paired_steps" : "tv_lg_steps", nil)
+        }
+    }
+
     fileprivate func accepts(_ name: String) -> Bool {
         switch self {
         case .android: name == "miqat.apk"
         case .lg: name == "miqat-webos.ipk" || name.range(of: "^tv\\.miqat\\.webos_[0-9]+(?:\\.[0-9]+)*_all\\.ipk$", options: .regularExpression) != nil
         }
+    }
+}
+
+enum TVSetupAddress {
+    case editable(String)
+    case paired(String)
+
+    var value: String {
+        get {
+            switch self {
+            case let .editable(host), let .paired(host): host
+            }
+        }
+        set {
+            if case .editable = self { self = .editable(newValue) }
+        }
+    }
+
+    var wirelessPairingInstruction: String {
+        switch self {
+        case .paired: "tv_adb_reopen_miqat"
+        case .editable: "tv_adb_paired"
+        }
+    }
+
+    func restoring(_ remembered: @autoclosure () -> String?) -> Self {
+        guard case .editable("") = self, let host = remembered() else { return self }
+        return .editable(host)
     }
 }
 

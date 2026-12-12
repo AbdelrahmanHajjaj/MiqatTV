@@ -1,4 +1,227 @@
 import Foundation
+import MiqatKit
+
+enum TVConnectionError: Error, Equatable {
+    case invalid, unconfirmed, credentialStorage, remoteUnavailable, uncertainCommand, denied, unconfirmedProtocol
+    case protocolMismatch(peer: Int32)
+
+    var mismatchedPeer: Int32? {
+        if case let .protocolMismatch(peer) = self { return peer }
+        return nil
+    }
+
+    static func httpFailure(status: Int, path: String) -> Self? {
+        switch status {
+        case 200, Int(CompanionProtocol.shared.MISMATCH_STATUS): return nil
+        case 403: return .denied
+        case 404 where path == "remote": return .remoteUnavailable
+        default: return .unconfirmed
+        }
+    }
+
+    static func invalidatesAccess(_ error: Error) -> Bool {
+        let failure = error as? Self
+        return failure?.mismatchedPeer != nil || failure == .unconfirmedProtocol || failure == .denied
+    }
+
+    static func requireCompleteReply(_ count: Int, expected: Int64, command: Bool) throws {
+        guard expected > 0, Int64(count) == expected else {
+            throw command ? Self.uncertainCommand : Self.unconfirmedProtocol
+        }
+    }
+}
+
+struct TVEndpoint: Codable, Equatable {
+    let url: URL
+    let pin: String
+}
+
+struct PairedTV: Codable, Equatable, Identifiable {
+    var endpoint: TVEndpoint
+    let clientID: String
+    let secret: String
+    var name: String
+    var profile: String
+    var pending: Bool
+    var grantVersion: Int? = nil
+    var id: String { endpoint.pin }
+    var credential: String { clientID + "." + secret }
+
+    func repairingAddress(_ endpoint: TVEndpoint) -> Self? {
+        guard id == endpoint.pin else { return nil }
+        var record = self
+        record.endpoint = endpoint
+        return record
+    }
+
+    @MainActor func reconnect(scannedVersion: Int?, localVersion: Int,
+                              readIdentity: () async throws -> TVIdentity?,
+                              complete: () async throws -> Bool) async throws -> Self {
+        var expected = scannedVersion
+        let identity: TVIdentity
+        if let active = try await readIdentity() {
+            identity = active
+        } else {
+            let rules = CompanionProtocol.shared
+            let absent = Int(rules.NO_VERSION)
+            guard let local = Int32(exactly: localVersion), let scanned = Int32(exactly: scannedVersion ?? absent),
+                  let issued = Int32(exactly: grantVersion ?? absent),
+                  rules.canCompletePendingGrant(local: local, pending: pending, scannedVersion: scanned, issuedVersion: issued)
+            else { throw TVConnectionError.denied }
+            let denied = try await complete()
+            guard let active = try await readIdentity() else {
+                throw denied ? TVConnectionError.denied : TVConnectionError.unconfirmed
+            }
+            expected = localVersion
+            identity = active
+        }
+        let expectedProfile = pending && profile.isEmpty ? identity.profile : profile
+        guard identity.verifiedVersion(savedProfile: expectedProfile, scannedVersion: expected) != nil
+        else { throw TVConnectionError.unconfirmedProtocol }
+        var record = self
+        if pending {
+            record.name = identity.name
+            record.profile = identity.profile
+            record.pending = false
+            record.grantVersion = nil
+        }
+        return record
+    }
+
+    func confirmed(replacing saved: Self, latest: Self?) -> Self? {
+        guard id == saved.id, let latest, latest.endpoint == saved.endpoint,
+              latest.clientID == saved.clientID, latest.secret == saved.secret,
+              latest.profile == saved.profile, latest.pending == saved.pending,
+              latest.grantVersion == saved.grantVersion else { return nil }
+        var confirmed = self
+        if !latest.pending { confirmed.name = latest.name }
+        return confirmed
+    }
+}
+
+struct WirelessPairingInput {
+    enum Failure: Error { case port, code }
+
+    let port: UInt16
+    let code: String
+
+    private init(port: UInt16, code: String) {
+        self.port = port
+        self.code = code
+    }
+
+    static func parse(port: String, code: String) -> Result<Self, Failure> {
+        guard let number = Int(port), let port = UInt16(exactly: number), port > 0 else { return .failure(.port) }
+        let wire = AdbPairingWire.shared
+        guard wire.password(code: code, exporter: KotlinByteArray(size: wire.exporterSize)) != nil else { return .failure(.code) }
+        return .success(Self(port: port, code: code))
+    }
+}
+
+struct InstallerVerification {
+    var target: VerifiedInstallerTarget?
+    private(set) var retry = 0
+    private(set) var preparingWireless = false
+
+    mutating func clear() {
+        target?.wirelessCode.cancel()
+        target = nil
+    }
+
+    mutating func refresh() {
+        clear()
+        retry += 1
+    }
+
+    mutating func selectWireless(_ enabled: Bool) {
+        preparingWireless = enabled
+        if enabled { refresh() }
+        else { target?.wirelessCode.cancel() }
+    }
+}
+
+struct VerifiedInstallerTarget {
+    let tv: PairedTV
+    let wirelessCode: WirelessCodeHandoff
+
+    @MainActor func submitCode(_ input: WirelessPairingInput, for action: PairedInstallerAction, saved: PairedTV?, foreground: Bool,
+                               nowMillis: Int64, pair: (WirelessPairingInput) -> Void) -> Bool {
+        let selected = foreground && tv.profile == "android" && action.matches(tv) && action.matches(saved)
+        guard wirelessCode.consume(nowMillis: nowMillis, sameTarget: selected) else { return false }
+        pair(input)
+        return true
+    }
+}
+
+enum AndroidInstallerPage {
+    case setup, update, manageApps
+
+    init(_ action: PairedInstallerAction?) {
+        switch action {
+        case let .update(tv)? where tv.profile == "android": self = .update
+        case .manageApps?: self = .manageApps
+        default: self = .setup
+        }
+    }
+}
+
+enum PairedInstallerAction {
+    case update(PairedTV)
+    case manageApps(PairedTV)
+
+    var tv: PairedTV {
+        switch self {
+        case let .update(tv), let .manageApps(tv): tv
+        }
+    }
+
+    func matches(_ saved: PairedTV?) -> Bool {
+        !tv.pending && tv.confirmed(replacing: tv, latest: saved) != nil
+    }
+
+    @MainActor func authorize(saved: PairedTV?, verify: (PairedTV) async throws -> Int32) async throws -> PairedTV {
+        guard matches(saved) else { throw TVConnectionError.invalid }
+        if case .manageApps = self, tv.profile != "android" { throw TVConnectionError.invalid }
+        _ = try await verify(tv)
+        try Task.checkCancellation()
+        return tv
+    }
+}
+
+struct TVIdentity: Decodable {
+    let protocolVersion: Int
+    let profile: String
+    let name: String
+    private enum CodingKeys: String, CodingKey { case protocolVersion = "protocol", profile, name }
+    func valid(for version: Int) -> Bool {
+        protocolVersion == version && ["android", "lg"].contains(profile)
+            && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && name.utf8.count <= 256
+    }
+
+    func verifiedVersion(savedProfile: String, scannedVersion: Int? = nil) -> Int32? {
+        guard protocolVersion > 0, profile == savedProfile, valid(for: protocolVersion),
+              scannedVersion == nil || scannedVersion == protocolVersion else { return nil }
+        return Int32(exactly: protocolVersion)
+    }
+}
+
+struct TVRemoteInventory {
+    let version: Int32
+    let state: TVRemoteState
+
+    @MainActor func perform(_ command: String, value: String, allowed: [String],
+                            send: () async throws -> TVRemoteState.Result) async rethrows
+        -> (inventory: Self, status: TVRemoteState.Result.Status, needsReadback: Bool) {
+        guard state.offers(command, value: value, allowed: allowed) else { return (self, .unavailable, false) }
+        let status = try await send().status
+        return (self, status, CompanionProtocol.shared.refreshAfterCommand(status: status.rawValue))
+    }
+
+    func permits(_ command: String, value: String = "", fresh: Bool, allowed: [String]) -> Bool {
+        (fresh || command == "radio.stop" || command == "tests.cancel")
+            && state.offers(command, value: value, allowed: allowed)
+    }
+}
 
 struct TVRemoteState: Decodable {
     struct Input: Decodable { let value: String; let label: String }
@@ -14,18 +237,19 @@ struct TVRemoteState: Decodable {
     var media: Media?
     var input: String?
 
-    func valid(allowed: [String]) -> Bool {
-        Set(commands).count == commands.count && commands.allSatisfy(allowed.contains)
-            && inputs.count <= 128 && Set(inputs.map(\.value)).count == inputs.count
-            && inputs.allSatisfy { (1...2048).contains($0.value.utf16.count) && (1...255).contains($0.label.utf16.count) }
+    func supported(allowed: [String]) -> Self? {
+        guard Set(commands).count == commands.count,
+              commands.allSatisfy({ CompanionProtocol.shared.validCommandId(id: $0) }),
+              inputs.count <= 128, Set(inputs.map(\.value)).count == inputs.count,
+              inputs.allSatisfy({ (1...2048).contains($0.value.utf16.count) && (1...255).contains($0.label.utf16.count) })
+        else { return nil }
+        return Self(commands: commands.filter(allowed.contains), inputs: inputs, media: media, input: input)
     }
 
-    func permits(_ command: String, value: String = "", fresh: Bool, allowed: [String]) -> Bool {
-        guard allowed.contains(command), commands.contains(command), value.utf16.count <= 2048 else { return false }
-        if !value.isEmpty {
-            guard command == "device.inputs", inputs.contains(where: { $0.value == value }) else { return false }
-        }
-        return fresh || command == "radio.stop" || command == "tests.cancel"
+    func offers(_ command: String, value: String = "", allowed: [String]) -> Bool {
+        guard allowed.contains(command), commands.contains(command),
+              CompanionProtocol.shared.acceptsCommandValue(command: command, value: value) else { return false }
+        return value.isEmpty || inputs.contains(where: { $0.value == value })
     }
 
     func statusKey(for kind: String) -> String? {

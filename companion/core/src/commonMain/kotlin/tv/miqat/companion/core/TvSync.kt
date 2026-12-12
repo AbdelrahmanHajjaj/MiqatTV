@@ -57,17 +57,8 @@ object TvSync {
             }
         }
         if ("prayer.location" in changes) {
-            // Setting a TV city normally applies its defaults, including on older TVs.
             for (id in listOf("prayer.method", "prayer.asr")) {
                 current[id]?.let { value -> changes.getOrPut(id) { value } }
-            }
-            val matchingCalculation = "calculation" in selected && fields.getValue("calculation").all { id ->
-                id !in uploads && supportedPhoneValue(id)?.let { it == current[id] } == true
-            }
-            if (matchingCalculation) {
-                // A v1 Location-only sync echoes Method and Asr but omits Hijri.
-                changes["prayer.hijri"] = current.getValue("prayer.hijri")
-                writing += "calculation"
             }
         }
         return Result(changes, writing, unavailable)

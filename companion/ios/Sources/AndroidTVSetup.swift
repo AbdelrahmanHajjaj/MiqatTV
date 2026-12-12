@@ -10,9 +10,15 @@ final class AndroidTVSetup: ObservableObject {
         fileprivate let client: AndroidADB
     }
 
-    @Published var address: String
+    @Published private var destination: TVSetupAddress
+    var address: String {
+        get { destination.value }
+        set { destination.value = newValue }
+    }
     @Published var port: String
-    @Published var wireless: Bool
+    @Published var wireless: Bool {
+        didSet { if !wireless { clearPairedConnectInstruction() } }
+    }
     @Published var wirelessPort: String
     @Published var pairingPort: String
     @Published var pairingCode = ""
@@ -53,8 +59,8 @@ final class AndroidTVSetup: ObservableObject {
     var paired: Bool { pairedHost == host }
     private var host: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    init(address: String = "", port: Int = 5555, wireless: Bool = false, pairingPort: Int? = nil) {
-        self.address = address
+    init(address: TVSetupAddress, port: Int = 5555, wireless: Bool = false, pairingPort: Int? = nil) {
+        destination = address
         self.port = wireless ? "5555" : String(port)
         self.wireless = wireless
         wirelessPort = wireless && port > 0 ? String(port) : ""
@@ -75,34 +81,52 @@ final class AndroidTVSetup: ObservableObject {
         connect()
     }
 
+    private func clearPairedConnectInstruction() {
+        if case .paired = destination, status == destination.wirelessPairingInstruction {
+            status = nil
+        }
+    }
+
     func pairAgain() {
+        clearPairedConnectInstruction()
         pairedHost = nil
         pairedGUID = nil
         rememberedPin = nil
         pairingCode = ""
     }
 
-    func pair() {
-        guard wireless, !connected, !busy, wirelessApproval == nil else { return }
-        let host = self.host
-        guard TVEndpoint.isPrivateIPv4(host), let port = Int(pairingPort), (1...65535).contains(port) else {
+    func pairingInput() -> WirelessPairingInput? {
+        guard wireless, !connected, !busy, wirelessApproval == nil else { return nil }
+        guard TVEndpoint.isPrivateIPv4(host) else {
             status = "tv_adb_invalid_address"
-            return
+            return nil
         }
-        let code = pairingCode
+        switch WirelessPairingInput.parse(port: pairingPort, code: pairingCode) {
+        case let .success(input): return input
+        case .failure(.port): status = "tv_adb_invalid_address"
+        case .failure(.code): status = "tv_adb_pairing_failed"
+        }
+        return nil
+    }
+
+    func pair(_ input: WirelessPairingInput, onFailure: (@MainActor (String) -> Void)? = nil) {
+        let host = self.host
         pairingCode = ""
         pairedHost = nil
         pairedGUID = nil
         rememberedPin = nil
         run("tv_adb_pairing") {
             do {
-                let guid = try await AndroidADBPairing.pair(host: host, port: port, code: code)
+                let guid = try await AndroidADBPairing.pair(host: host, input: input)
                 try Task.checkCancellation()
                 self.pairedGUID = guid
                 self.pairedHost = host
-                self.status = "tv_adb_paired"
+                self.status = self.destination.wirelessPairingInstruction
             } catch {
-                if !Task.isCancelled { self.status = "tv_adb_pairing_failed" }
+                guard !Task.isCancelled else { return }
+                TVConnection.reportFailure(error, action: "Wireless TV pairing")
+                let message = "tv_adb_pairing_failed"
+                if let onFailure { onFailure(message) } else { self.status = message }
             }
         }
     }
@@ -178,10 +202,10 @@ final class AndroidTVSetup: ObservableObject {
         }
     }
 
-    func install(_ package: TVPackageDownload.Package) {
+    func install(_ package: TVPackageDownload.Package, updateOnly: Bool) {
         guard let client, let version = package.version, !busy else { return }
         run("lg_sending") {
-            try await Self.installer(client).install(package.url, version: version) { await self.report($0) }
+            try await Self.installer(client).install(package.url, version: version, updateOnly: updateOnly) { await self.report($0) }
             try Task.checkCancellation()
             self.installed = UInt64(version)
             self.optionStatus = [:]

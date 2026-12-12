@@ -17,13 +17,18 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.SSLSocket;
+import tv.miqat.core.CompanionProtocol;
 
 public final class TlsServer implements AutoCloseable {
     private static final String TAG = "MiqatLan";
     public interface Handler { Response handle(Http.Request request)throws Exception; }
     public static final class Response {
         public final int status;public final String json;
-        public Response(int status,String json){this.status=status;this.json=json;}
+        final int protocolVersion;
+        public Response(int status,String json){this(status,json,CompanionProtocol.NO_VERSION);}
+        Response(int status,String json,int protocolVersion){
+            this.status=status;this.json=json;this.protocolVersion=protocolVersion;
+        }
     }
     private final SSLServerSocket listener;
     private final ThreadPoolExecutor workers=new ThreadPoolExecutor(2,2,0,TimeUnit.SECONDS,new ArrayBlockingQueue<>(8));
@@ -78,11 +83,12 @@ public final class TlsServer implements AutoCloseable {
                 response=handler.handle(request);
             }
             catch(SecurityException denied){Log.w(TAG,"A request was denied",denied);response=new Response(403,"{\"error\":\"denied\"}");}
-            catch(IllegalArgumentException|IOException|org.json.JSONException malformed){Log.w(TAG,"A request was malformed",malformed);response=new Response(400,"{\"error\":\"invalid\"}");}
+            catch(IllegalArgumentException|IOException|org.json.JSONException malformed){Log.w(TAG,"A request was malformed",withoutRequestData(malformed));response=new Response(400,"{\"error\":\"invalid\"}");}
             catch(Exception failed){Log.w(TAG,"A request failed",failed);response=new Response(500,"{\"error\":\"failed\"}");}
             byte[] body=response.json.getBytes(StandardCharsets.UTF_8);
             if(body.length>config.maxResponseBytes){response=new Response(500,"");body="{}".getBytes(StandardCharsets.UTF_8);}
-            byte[] header=("HTTP/1.1 "+response.status+" Result\r\nContent-Type: application/json\r\nContent-Length: "+body.length+
+            String version=response.protocolVersion==CompanionProtocol.NO_VERSION?"":CompanionProtocol.HEADER+": "+response.protocolVersion+"\r\n";
+            byte[] header=("HTTP/1.1 "+response.status+" Result\r\nContent-Type: application/json\r\n"+version+"Content-Length: "+body.length+
                 "\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
             // A non-reading peer must not hold either worker indefinitely.
             java.util.concurrent.ScheduledFuture<?> timeout=writeTimeout.schedule(()->{try{owned.close();}catch(IOException closeFailure){Log.w(TAG,"Could not close a stalled connection",closeFailure);}},config.timeoutMillis,TimeUnit.MILLISECONDS);
@@ -90,6 +96,11 @@ public final class TlsServer implements AutoCloseable {
         } catch(Exception failure) {
             Log.w(TAG,"A connection ended with an error",failure);
         } finally {sockets.remove(socket);}
+    }
+    private static Exception withoutRequestData(Exception malformed) {
+        Exception sanitized=new Exception(malformed.getClass().getSimpleName());
+        sanitized.setStackTrace(malformed.getStackTrace());
+        return sanitized;
     }
     private final java.util.concurrent.ScheduledThreadPoolExecutor writeTimeout=new java.util.concurrent.ScheduledThreadPoolExecutor(1);
     {writeTimeout.setRemoveOnCancelPolicy(true);}

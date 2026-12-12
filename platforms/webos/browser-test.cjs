@@ -34,7 +34,9 @@ const server = http.createServer((req, res) => {
     const locatorPrototype=Object.getPrototypeOf(page.locator('body')), originalClick=locatorPrototype.click;
     locatorPrototype.click=async function(...args) { await originalClick.apply(this,args); await page.waitForFunction(() => document.querySelector('#screen')?.getAttribute('aria-busy') !== 'true'); };
     const identity=await new Promise((resolve,reject)=>require('./build/service/companion-identity').load({read:()=>null,write(){}},(error,value)=>error?reject(error):resolve(value)));
-    const qrFixture={type:'miqat-tv-pair',version:3,url:'https://192.168.1.5:45761',pin:identity.pin,token:require('./service/companion-pairing').token()};
+    const config = require('../../companion/protocol/lan.json');
+    const qrFixture={type:'miqat-tv-pair',version:config.qrVersion,protocolVersion:config.version,
+      url:'https://192.168.1.5:45761',pin:identity.pin,token:require('./service/companion-pairing').token()};
     await page.addInitScript(qrFixture => {
       // Mock the TV boundary and decoder events; the physical LG validates actual picture/sound.
       window.mediaCalls = [];
@@ -611,8 +613,10 @@ const server = http.createServer((req, res) => {
       await assertClock(true);
       const report = await page.evaluate(() => window.systemFormatReports.at(-1));
       const snapshot = require('./build/service/companion-settings').snapshot({prefs:await stored()}, report);
-      assert.equal(snapshot.values['display.clock'], '12');
-      assert.equal(snapshot.values['display.language'], other);
+      assert.equal(snapshot.values['display.clock'], 'system');
+      assert.equal(snapshot.systemClock, '12');
+      assert.equal(snapshot.values['display.language'], 'system');
+      assert.equal(snapshot.systemLanguage, other);
       assert.equal((await stored()).clock, 'system');
       await queueLocale(lang, '12');
       await page.evaluate(() => {
@@ -1771,11 +1775,50 @@ const server = http.createServer((req, res) => {
       const approve = page.locator('[data-action=pairing-approve]');
       const isFocused = locator => locator.evaluate(el => el === document.activeElement);
       await reject.waitFor();
+      assert.equal(await page.locator('.pairing-code').innerText(), '123456');
       assert.ok(await isFocused(reject), 'new requests default to Reject');
       await page.keyboard.press('ArrowDown');
       assert.ok(await isFocused(approve), 'Down advances from Reject to Approve');
       await page.keyboard.press('ArrowUp');
       assert.ok(await isFocused(reject), 'Up returns to Reject without approving');
+    }
+
+    async function pairingUpdateNotice() {
+      const notice=page.locator('#notice[role=status]');
+      const {lang,size}=await page.evaluate(()=>({lang:document.documentElement.lang,
+        size:window.Miqat.prefs(JSON.parse(localStorage.getItem('fixture')).prefs).uiScale}));
+      const retained=()=>page.evaluate(()=>({prefs:JSON.parse(localStorage.getItem('fixture')).prefs,
+        open:window.companionState.open,pending:!!window.companionState.pending,phones:window.companionState.phones.length,
+        pairingActions:window.companionCalls.filter(call=>call.method==='companionPairing').length}));
+      await page.locator('[data-action=pairing-back]').focus();
+      await page.keyboard.press('ArrowDown');
+      const focus=()=>page.locator(':focus').getAttribute('data-action');
+      assert.equal(await focus(),'pairing-cancel');
+      await page.evaluate(()=>{window.pairingQrNode=document.querySelector('.pairing-qr');});
+      const before=await retained();
+      for(const [target,protocolUpdate] of [['phone','pairPhoneProtocolUpdate'],['tv','pairProtocolUpdate']]) {
+        await page.evaluate(protocolUpdate=>window.publishCompanion({protocolUpdate}),protocolUpdate);
+        await notice.waitFor();
+        assert.equal(await notice.innerText(),strings[protocolUpdate][lang]);
+        assert.ok(await notice.evaluate(el=>{
+          const box=el.getBoundingClientRect();
+          return box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight&&el.scrollWidth<=el.clientWidth;
+        }),'localized update message fits the screen');
+        assert.ok(await notice.evaluate(el => {
+          const noticeBox = el.getBoundingClientRect();
+          return [document.querySelector('.pairing-page .header'), document.querySelector('.pairing-qr'), document.activeElement]
+            .every(node => {
+              const area = node.getBoundingClientRect();
+              return noticeBox.left >= area.right || noticeBox.right <= area.left ||
+                noticeBox.top >= area.bottom || noticeBox.bottom <= area.top;
+            });
+        }), 'update notice leaves the heading, QR and focused action clear');
+        assert.equal(await focus(),'pairing-cancel','update notice keeps remote focus');
+        assert.equal(await page.evaluate(()=>document.querySelector('.pairing-qr')===window.pairingQrNode),true,'update notice preserves the current QR');
+        assert.deepEqual(await retained(),before,'update notice does not edit preferences or pairing');
+        if(capture)await page.screenshot({path:path.join(shots,'companion-browser-update-'+target+'-'+lang+'-'+size+'.png')});
+        await page.clock.fastForward(9000);await notice.waitFor({state:'hidden'});
+      }
     }
 
     async function pairingControls(collect=async()=>{}) {
@@ -1796,6 +1839,7 @@ const server = http.createServer((req, res) => {
       const assertQrVisible=async()=>assert.ok(await page.locator('.pairing-symbol').evaluate(el=>{const qr=el.getBoundingClientRect(),body=el.closest('.pairing-body').getBoundingClientRect();return qr.left>=body.left&&qr.right<=body.right&&qr.top>=body.top&&qr.bottom<=body.bottom;}),'complete QR and quiet zone stay visible at the chosen UI size');
       await assertQrVisible();
       assert.equal(await page.locator('.pairing-qr').getAttribute('role'),'img');await collect();
+      await pairingUpdateNotice();
       await page.locator('[data-action=pairing-cancel]').click();await page.locator('.pairing-qr').waitFor({state:'detached'});
       await page.evaluate(()=>{window.qrMakes=0;window.originalQrFactory=window.originalQrFactory||window.qrcode;window.qrcode=(...args)=>{window.qrMakes++;return window.originalQrFactory(...args);};});
       await page.locator('[data-action=pairing-open]').click();await page.locator('.pairing-qr').waitFor();
@@ -1806,7 +1850,7 @@ const server = http.createServer((req, res) => {
       assert.ok(await page.locator('[data-action=pairing-reject]').evaluate(el=>{const box=el.getBoundingClientRect(),frame=el.closest('.pairing-body').getBoundingClientRect();const scale=window.Miqat.prefs(JSON.parse(localStorage.getItem('fixture')).prefs).uiScale/100;return box.left>=frame.left+10*scale&&box.right<=frame.right-10*scale;}),'focused pairing controls reserve the complete shared focus ring');
       assert.equal(await page.evaluate(()=>window.qrMakes),1,'phone request does not regenerate an unchanged QR while approval waits');
       assert.equal(await page.evaluate(()=>document.querySelector('.pairing-qr')===window.pairingQrNode),true,'pending phone preserves the actual QR DOM and decoded artwork');
-      assert.equal(await page.locator('.pairing-code').innerText(),'123456');assert.equal(await page.locator('.pairing-controls h2 b').count(),0,'phone names are escaped');await collect();
+      assert.equal(await page.locator('.pairing-controls h2 b').count(),0,'phone names are escaped');await collect();
       await assertQrVisible();
       if(process.argv.includes('--pairing-only')) {
         const label=await page.evaluate(()=>document.documentElement.lang+'-'+window.Miqat.prefs(JSON.parse(localStorage.getItem('fixture')).prefs).uiScale);
@@ -1887,7 +1931,7 @@ const server = http.createServer((req, res) => {
         assert.equal(binding.logo,binding.expectedLogo,'centre mark follows '+theme);assert.equal(binding.paper,binding.expected,'pairing paper follows '+theme);assert.equal(binding.rim,binding.expectedRim,'finder colour follows '+theme);
         if(capture)await page.screenshot({path:path.join(shots,'companion-approved-'+theme+'-en.png')});
       }
-      assert.deepEqual(errors,[]);console.log('PASS: LG bilingual pairing QR, default Reject, approve/complete/revoke/failure, Back/background cleanup and unsupported state at 80/100/150%; actual theme binding in Mihrab/Mosaic/Brass/Rose. Luna/media are mocked.');return;
+      assert.deepEqual(errors,[]);console.log('PASS: LG bilingual pairing QR and protocol update notice, default Reject, approve/complete/revoke/failure, Back/background cleanup and unsupported state at 80/100/150%; actual theme binding in Mihrab/Mosaic/Brass/Rose. Luna/media are mocked.');return;
     }
     await page.evaluate(() => { window.originalVideo = document.getElementById('input-video'); });
     // Magic Remote OK becomes a click while its pointer is visible.

@@ -1,4 +1,5 @@
 import Foundation
+import MiqatKit
 
 struct AndroidTVInstallation {
     enum Failure: Error, Equatable {
@@ -35,11 +36,18 @@ struct AndroidTVInstallation {
         return code
     }
 
-    func install(_ file: URL, version: String, report: @escaping @Sendable (Stage) async -> Void) async throws {
+    static func isUpdate(_ candidate: UInt64?, installed: UInt64?) -> Bool {
+        AndroidPackageUpdate.shared.available(installed: installed.flatMap { Int64(exactly: $0) } ?? 0,
+                                              candidate: candidate.flatMap { Int64(exactly: $0) } ?? 0)
+    }
+
+    func install(_ file: URL, version: String, updateOnly: Bool = false, report: @escaping @Sendable (Stage) async -> Void) async throws {
         guard let code = UInt64(version), try AndroidTVPackage.version(of: file) == version else {
             throw Failure.changedPackage
         }
-        if let installed = try await installedVersion(), code < installed { throw Failure.downgrade }
+        let installed = try await installedVersion()
+        if let installed, code < installed { throw Failure.downgrade }
+        if updateOnly && !Self.isUpdate(code, installed: installed) { throw Failure.unconfirmed }
 
         let bytes = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
         guard (1...AndroidTVPackage.maximumSize).contains(bytes) else { throw Failure.changedPackage }

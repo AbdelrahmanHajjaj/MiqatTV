@@ -436,6 +436,8 @@ final class Text {
     String pairingEmpty() { {{STRINGS:pairingEmpty}} }
     String pairingForeground() { {{STRINGS:pairingForeground}} }
     String pairingFailed() { {{STRINGS:pairingFailed}} }
+    String pairProtocolUpdate() { {{STRINGS:pairProtocolUpdate}} }
+    String pairPhoneProtocolUpdate() { {{STRINGS:pairPhoneProtocolUpdate}} }
     String onlineAdvisory() { {{STRINGS:onlineAdvisory}} }
     String onlineContext(String place, PrayerMethod method, Madhab school, String date, String zone) {
         return place + sep() + methodName(method) + sep() + school(school) + sep() + d(date) + sep() + zone;

@@ -1,31 +1,100 @@
 package tv.miqat.companion.lan;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import android.util.Log;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.io.File;
 import java.io.FileInputStream;
+import java.math.BigDecimal;
 import java.net.Proxy;
 import java.net.URL;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.cert.X509Certificate;
 import java.security.cert.CertificateFactory;
 import java.security.KeyStore;
 import java.io.ByteArrayInputStream;
 import java.util.Base64;
+import java.util.List;
+import java.util.Map;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManagerFactory;
+import tv.miqat.core.CompanionProtocol;
+import tv.miqat.core.CompanionProtocolMatch;
 
 /** The TV's scanned certificate is the trust anchor for this client only. */
 public final class LanClient {
+    public static final class ProtocolMismatch extends IOException {
+        private static final long serialVersionUID=1L;
+        public final int localVersion,peerVersion;
+        public ProtocolMismatch(int localVersion,int peerVersion){
+            super("TV companion protocol differs");
+            this.localVersion=localVersion;this.peerVersion=peerVersion;
+        }
+    }
+
     public static final class Result {
         public final int status;public final JSONObject body;
         Result(int status,JSONObject body){this.status=status;this.body=body;}
     }
+    private enum Reply { CURRENT, PAIRED_IDENTITY, LEGACY_REMOTE }
+
+    public final class Remote {
+        private final String credential;
+        private final int version;
+
+        private Remote(String credential, int version) {
+            this.credential = credential;
+            this.version = version;
+        }
+
+        public boolean current() { return version == config.version; }
+
+        public Result read() throws Exception {
+            return request("GET", "/v1/remote", null, null, credential, null, responseMode());
+        }
+
+        public Result command(JSONObject command) throws Exception {
+            return request("POST", "/v" + version + "/command", command, null, credential, null, responseMode());
+        }
+
+        private Reply responseMode() {
+            return version == config.version ? Reply.CURRENT : Reply.LEGACY_REMOTE;
+        }
+    }
+
+    public Result authenticatedIdentity(String credential) throws Exception {
+        if (credential == null) throw new IOException("Missing paired TV credential");
+        Result info = request("GET", "/v1/info", null, null, credential, null, Reply.PAIRED_IDENTITY);
+        if (info.status != 200 && info.status != 403) throw new IOException("Paired TV identity was not confirmed");
+        return info;
+    }
+
+    public Result pairedIdentity(String credential, String profile) throws Exception {
+        Result info = authenticatedIdentity(credential);
+        if (info.status == 200 && !profile.equals(info.body.opt("profile"))) throw new IOException("TV platform changed");
+        return info;
+    }
+
+    public int pairedVersion(String credential, String profile) throws Exception {
+        Result info = pairedIdentity(credential, profile);
+        if (info.status != 200) throw new IOException("Paired TV credential was not accepted");
+        return info.body.getInt("protocol");
+    }
+
+    public Remote pairedRemote(String credential, String profile) throws Exception {
+        int peer = pairedVersion(credential, profile);
+        int version = CompanionProtocol.INSTANCE.remoteVersion(config.version, peer);
+        if (version == CompanionProtocol.NO_VERSION) throw new ProtocolMismatch(config.version, peer);
+        return new Remote(credential, version);
+    }
+
     private final Endpoint endpoint;
     private final LanConfig config;
     private final SSLSocketFactory factory;
@@ -58,7 +127,7 @@ public final class LanClient {
             }
         }
     }
-    public LanClient(Endpoint endpoint,LanConfig config,String encodedCertificate)throws Exception {
+    public LanClient(Endpoint endpoint,LanConfig config,String encodedCertificate)throws IOException,java.security.GeneralSecurityException {
         this.endpoint=endpoint;this.config=config;SSLContext tls=SSLContext.getInstance("TLS");
         if(encodedCertificate.length()>4096)throw new IllegalArgumentException("TV certificate too large");
         byte[] der=Base64.getDecoder().decode(encodedCertificate);
@@ -75,17 +144,21 @@ public final class LanClient {
         tls.init(null,trust.getTrustManagers(),null);factory=tls.getSocketFactory();
     }
     public Result call(String method,String path,JSONObject body,String credential)throws Exception {
-        if(!(method.equals("GET")||method.equals("POST")) || !path.matches("/v1/[a-z-]+") || method.equals("POST")!=(body!=null))throw new IllegalArgumentException();
-        return request(method,path,body,null,credential,null);
+        boolean post=method.equals("POST");
+        int routeVersion=post?config.version:CompanionProtocol.LEGACY_VERSION;
+        if(!(method.equals("GET")||post)||!path.matches("/v"+routeVersion+"/[a-z-]+")||post!=(body!=null))
+            throw new IllegalArgumentException("Invalid companion route");
+        return request(method,path,body,null,credential,null,Reply.CURRENT);
     }
+    public int protocolVersion(){return config.version;}
     public Result recording(boolean fajr,File file,String credential)throws Exception {
         return recording(fajr,file,credential,null);
     }
     public Result recording(boolean fajr,File file,String credential,java.util.function.IntConsumer progress)throws Exception {
         if(credential==null || file.length()<1 || file.length()>Http.MAX_RECORDING_BYTES)throw new IOException("Invalid recording");
-        return request("POST",fajr?"/v1/adhan-fajr":"/v1/adhan-default",null,file,credential,progress);
+        return request("POST","/v"+config.version+(fajr?"/adhan-fajr":"/adhan-default"),null,file,credential,progress,Reply.CURRENT);
     }
-    private Result request(String method,String path,JSONObject body,File file,String credential,java.util.function.IntConsumer progress)throws Exception {
+    private Result request(String method,String path,JSONObject body,File file,String credential,java.util.function.IntConsumer progress,Reply reply)throws Exception {
         certificate.checkValidity();
         HttpsURLConnection connection=(HttpsURLConnection)new URL(endpoint.url+path).openConnection(Proxy.NO_PROXY);
         try {
@@ -98,6 +171,8 @@ public final class LanClient {
             connection.setReadTimeout(file==null?config.timeoutMillis:Http.RECORDING_TIMEOUT_MILLIS);
             connection.setRequestMethod(method);connection.setRequestProperty("Accept","application/json");
             connection.setRequestProperty("Connection","close");
+            int wireVersion = reply == Reply.LEGACY_REMOTE ? CompanionProtocol.LEGACY_VERSION : config.version;
+            connection.setRequestProperty(CompanionProtocol.HEADER,Integer.toString(wireVersion));
             if(credential!=null) {
                 if(!credential.matches("[A-Za-z0-9_-]{43}\\.[A-Za-z0-9_-]{43}"))throw new IllegalArgumentException("Invalid credential");
                 connection.setRequestProperty("Authorization","Bearer "+credential);
@@ -130,7 +205,8 @@ public final class LanClient {
             int status=connection.getResponseCode();
             if(status>=300 && status<400)throw new IOException("TV redirect refused");
             if(!"application/json".equalsIgnoreCase(connection.getContentType()))throw new IOException("Invalid TV response type");
-            if(connection.getContentLengthLong()>config.maxResponseBytes)throw new IOException("TV response too large");
+            long length=connection.getContentLengthLong();
+            if(length>config.maxResponseBytes)throw new IOException("TV response too large");
             try(InputStream input=status>=400?connection.getErrorStream():connection.getInputStream()) {
                 if(input==null)throw new IOException("Missing TV response");
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] buffer=new byte[8192];int count;
@@ -138,8 +214,83 @@ public final class LanClient {
                 while((count=input.read(buffer))!=-1) {
                     if(System.nanoTime()>=deadline || bytes.size()+count>config.maxResponseBytes)throw new IOException("TV response limit exceeded");bytes.write(buffer,0,count);
                 }
-                return new Result(status,Json.read(new String(bytes.toByteArray(),StandardCharsets.UTF_8)));
+                JSONObject result=Json.read(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes.toByteArray())).toString());
+                if(!requiresLegacyIdentity(connection,method,path,credential,status,length==bytes.size(),result,reply))
+                    return new Result(status,result);
             }
         } finally{connection.disconnect();}
+        if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("TV discovery cancelled");
+        call("GET","/v1/info",null,credential);
+        throw new IOException("Invalid TV protocol response");
     }
+
+    private boolean requiresLegacyIdentity(HttpsURLConnection connection,String method,String path,String credential,
+            int status,boolean complete,JSONObject result,Reply reply)throws IOException {
+        boolean success=status>=200&&status<300;
+        boolean refusal=status==CompanionProtocol.MISMATCH_STATUS&&result.length()==1
+            &&CompanionProtocol.MISMATCH_ERROR.equals(result.opt("error"));
+        if(!success&&!refusal)return false;
+        String declared=null;
+        for(Map.Entry<String,List<String>> entry:connection.getHeaderFields().entrySet()){
+            if(!CompanionProtocol.HEADER.equalsIgnoreCase(entry.getKey()))continue;
+            if(declared!=null||entry.getValue().size()!=1)throw new IOException("Invalid TV protocol header");
+            declared=entry.getValue().get(0);
+        }
+        boolean legacyRead=declared==null&&status==200&&complete&&credential!=null&&method.equals("GET");
+        boolean legacy=legacyRead&&path.equals("/v1/info")&&identity(result,CompanionProtocol.LEGACY_VERSION);
+        if (success && reply == Reply.LEGACY_REMOTE) {
+            if (status != 200 || !complete || declared != null && !declared.equals(Integer.toString(CompanionProtocol.LEGACY_VERSION)))
+                throw new IOException("Invalid paired remote response");
+            if (method.equals("GET") && !legacyRemote(result)) throw new IOException("Invalid paired remote controls");
+            return false;
+        }
+        CompanionProtocolMatch match=CompanionProtocol.INSTANCE.response(config.version,declared,
+            legacy?CompanionProtocol.LEGACY_VERSION:CompanionProtocol.NO_VERSION);
+        if (success && reply == Reply.PAIRED_IDENTITY) {
+            int peer = match.getAdvertised();
+            if (status != 200 || !complete || peer == CompanionProtocol.NO_VERSION || !identity(result,peer))
+                throw new IOException("Invalid paired TV identity");
+            return false;
+        }
+        if(match.getMismatch())throw new ProtocolMismatch(config.version,match.getAdvertised());
+        if(legacyRead&&(path.equals("/v1/settings")&&legacySettings(result)
+                ||path.equals("/v1/remote")&&legacyRemote(result)))return true;
+        if(refusal||!match.getAccepted())throw new IOException("Invalid TV protocol response");
+        return false;
+    }
+
+    private static boolean identity(JSONObject result,int version){
+        Object protocol=result.opt("protocol");
+        return knownProfile(result)&&protocol instanceof BigDecimal
+            &&BigDecimal.valueOf(version).compareTo((BigDecimal)protocol)==0
+            &&result.opt("name") instanceof String name&&!name.trim().isEmpty()
+            &&name.getBytes(StandardCharsets.UTF_8).length<=256;
+    }
+
+    private static boolean legacySettings(JSONObject result){
+        JSONArray controls=result.optJSONArray("controls");
+        JSONObject values=result.optJSONObject("values");
+        if(!knownProfile(result)||!(result.opt("systemLanguage") instanceof String)
+                ||!itemsOfType(controls,JSONObject.class)||values==null)return false;
+        for(java.util.Iterator<String> keys=values.keys();keys.hasNext();)
+            if(!(values.opt(keys.next()) instanceof String))return false;
+        return true;
+    }
+
+    private static boolean legacyRemote(JSONObject result){
+        return itemsOfType(result.optJSONArray("commands"),String.class)
+            &&itemsOfType(result.optJSONArray("inputs"),JSONObject.class);
+    }
+
+    private static boolean itemsOfType(JSONArray items,Class<?> type){
+        if(items==null)return false;
+        for(int i=0;i<items.length();i++)if(!type.isInstance(items.opt(i)))return false;
+        return true;
+    }
+
+    private static boolean knownProfile(JSONObject result){
+        Object profile=result.opt("profile");
+        return "android".equals(profile)||"lg".equals(profile);
+    }
+
 }

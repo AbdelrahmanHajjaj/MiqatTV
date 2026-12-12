@@ -3,10 +3,12 @@ package tv.miqat.companion.lan;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.UnknownHostException;
 
 public final class Endpoint {
     public final String url,pin;
-    public Endpoint(String url,String pin,int port,boolean allowLoopback)throws Exception {
+    public Endpoint(String url,String pin,int port,boolean allowLoopback)throws URISyntaxException,UnknownHostException {
         URI uri=new URI(url);String host=uri.getHost();
         if(!"https".equals(uri.getScheme()) || host==null || uri.getPort()!=port || uri.getRawUserInfo()!=null ||
             uri.getRawQuery()!=null || uri.getRawFragment()!=null || !"".equals(uri.getRawPath()) || !pin.matches("[0-9a-f]{64}"))

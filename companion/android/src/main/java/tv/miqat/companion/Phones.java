@@ -8,6 +8,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import tv.miqat.companion.lan.Json;
 import tv.miqat.companion.lan.Pairing;
+import tv.miqat.core.CompanionProtocol;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
@@ -29,17 +30,29 @@ final class Phones {
     static final class Phone {
         final String url,pin,certificate,id,secret,name,profile;
         final boolean pending;
+        final int pendingProtocol;
         Phone(String url,String pin,String certificate,String id,String secret,String name,String profile,boolean pending) {
+            this(url, pin, certificate, id, secret, name, profile, pending, CompanionProtocol.NO_VERSION);
+        }
+        Phone(String url,String pin,String certificate,String id,String secret,String name,String profile,boolean pending,int pendingProtocol) {
+            if (pendingProtocol < CompanionProtocol.NO_VERSION || !pending && pendingProtocol != CompanionProtocol.NO_VERSION) throw new IllegalArgumentException("Invalid pending protocol");
+            this.pendingProtocol = pendingProtocol;
             if(!pin.matches("[0-9a-f]{64}") || !Pairing.tokenShape(id) || !Pairing.tokenShape(secret) || name.trim().isEmpty() || name.length()>64 ||
                 !Arrays.asList("","android","lg").contains(profile) || certificate.length()>4096 || url.length()>80)throw new IllegalArgumentException("Invalid paired TV");
             this.url=url;this.pin=pin;this.certificate=certificate;this.id=id;this.secret=secret;this.name=name;this.profile=profile;this.pending=pending;
         }
         String credential(){return id+"."+secret;}
-        JSONObject json()throws Exception{return new JSONObject().put("url",url).put("pin",pin).put("certificate",certificate).put("id",id).put("secret",secret).put("name",name).put("profile",profile).put("pending",pending);}
+        JSONObject json()throws Exception{return new JSONObject().put("url",url).put("pin",pin).put("certificate",certificate).put("id",id).put("secret",secret).put("name",name).put("profile",profile).put("pending",pending).put("pendingProtocol", pendingProtocol == CompanionProtocol.NO_VERSION ? null : pendingProtocol);}
         static Phone read(JSONObject value)throws Exception {
-            Json.keys(value,"url","pin","certificate","id","secret","name","profile","pending");
+            Json.keys(value,"url","pin","certificate","id","secret","name","profile","pending","pendingProtocol");
+            int protocol = CompanionProtocol.NO_VERSION;
+            if (value.has("pendingProtocol")) {
+                if (!(value.get("pendingProtocol") instanceof Number number) || number.doubleValue() != number.intValue() || number.intValue() <= CompanionProtocol.NO_VERSION)
+                    throw new IllegalArgumentException("Invalid pending protocol");
+                protocol = number.intValue();
+            }
             if(!(value.get("pending") instanceof Boolean))throw new IllegalArgumentException("Invalid grant state");
-            return new Phone(Json.string(value,"url"),Json.string(value,"pin"),Json.string(value,"certificate"),Json.string(value,"id"),Json.string(value,"secret"),Json.string(value,"name"),Json.string(value,"profile"),value.getBoolean("pending"));
+            return new Phone(Json.string(value,"url"),Json.string(value,"pin"),Json.string(value,"certificate"),Json.string(value,"id"),Json.string(value,"secret"),Json.string(value,"name"),Json.string(value,"profile"),value.getBoolean("pending"),protocol);
         }
     }
     private static final String ALIAS="companion-phone-credentials";

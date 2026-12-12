@@ -7,6 +7,7 @@
   var uiContract = window['tv.miqat:core'].tv.miqat.core.UiContract;
   var qiblaRules = window['tv.miqat:core'].tv.miqat.core.QiblaRules;
   var displayText = window['tv.miqat:core'].tv.miqat.core.DisplayText;
+  var companionProtocol = window['tv.miqat:core'].tv.miqat.core.CompanionProtocol;
   var offsetsControl = uiContract.bind('prayer.offsets', 'action');
   var facingControl = uiContract.bind('prayer.facing', 'number');
   var AppearanceDraft = window['tv.miqat:core'].tv.miqat.core.AppearanceDraft;
@@ -298,6 +299,9 @@
       var focus = focusRestoreSelector();
       var refresh = false, conflict = reply.currentUnavailable;
       if (conflict) { notify(s('pairingFailed')); }
+      if (reply.protocolUpdate === 'pairPhoneProtocolUpdate' || reply.protocolUpdate === 'pairProtocolUpdate') {
+        notify(s(reply.protocolUpdate), null, view === 'pairing' ? 'pairing-update' : '');
+      }
       if (reply.current) {
         try {
           if (!reply.current.prefs || Object.keys(reply.current.prefs).sort().join(',') !== Object.keys(A.defaults).sort().join(',') || typeof reply.current.startup !== 'boolean') { throw new Error('Incomplete settings notification'); }
@@ -362,7 +366,8 @@
 
   function runRemoteCommand(command) {
     if (!command || typeof command.request !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(command.request) ||
-        D.companionCommands.indexOf(command.id) < 0 || typeof command.value !== 'string' || command.value.length > 2048 || lastRemoteRequest === command.request) { return; }
+        D.companionCommands.indexOf(command.id) < 0 || typeof command.value !== 'string' ||
+        !companionProtocol.acceptsCommandValue(command.id, command.value) || lastRemoteRequest === command.request) { return; }
     lastRemoteRequest = command.request;
     function done(status) { request('companionResult', {session: companionSession, request: command.request, status: status}); }
     var stopping = command.id === 'radio.stop' || command.id === 'tests.cancel';
@@ -399,8 +404,8 @@
       else { companionUiState(); }
     });
   }
-  function notify(text, error) {
-    var el = document.getElementById('notice'); el.textContent = text; el.style.display = 'block';
+  function notify(text, error, className) {
+    var el = document.getElementById('notice'); el.className = className || ''; el.textContent = text; el.style.display = 'block';
     clearTimeout(noticeTimer); noticeTimer = setTimeout(function () { el.style.display = 'none'; }, 9000);
     if (error) { lastError = error; report('error'); }
   }

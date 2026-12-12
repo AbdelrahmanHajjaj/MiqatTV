@@ -11,6 +11,7 @@ import org.json.JSONObject;
 import tv.miqat.companion.ThemeJson;
 import tv.miqat.companion.lan.Json;
 import tv.miqat.companion.lan.PairingRoutes;
+import tv.miqat.core.CompanionProtocol;
 import tv.miqat.core.PrayerRules;
 import tv.miqat.core.SettingChanges;
 import tv.miqat.core.ThemeDocument;
@@ -66,7 +67,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         finally{future.cancel(false);}
     }
     @Override public JSONObject info()throws Exception {
-        return new JSONObject().put("protocol",1).put("profile","android").put("name",android.os.Build.MODEL)
+        return new JSONObject().put("protocol",app.config.version).put("profile","android").put("name",android.os.Build.MODEL)
             .put("version",app.getPackageManager().getPackageInfo(app.getPackageName(),0).versionName)
             .put("systemLanguage",app.getResources().getConfiguration().getLocales().get(0).getLanguage());
     }
@@ -108,7 +109,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
     });}
     @Override public JSONObject command(String id,String value)throws Exception{return onMain(()->{
         if(!app.foreground)throw new IllegalStateException("Launcher inactive");
-        if(!app.config.commands.contains(id)||value.length()>2048||!id.equals("device.inputs")&&!value.isEmpty())throw new IllegalArgumentException("Unsupported command");
+        if(!app.config.commands.contains(id)||!CompanionProtocol.INSTANCE.acceptsCommandValue(id,value))throw new IllegalArgumentException("Unsupported command");
         boolean stopping=id.equals("radio.stop")||id.equals("tests.cancel");
         if(!stopping&&app.busy())return Json.object("status","busy");
         Activity activity=app.activity();
@@ -180,10 +181,10 @@ final class CompanionSettings implements PairingRoutes.Settings {
     private String value(String id,JSONObject c,Map<Integer,String> mappings)throws Exception {
         SharedPreferences p=Prefs.of(app);
         if(id.equals("prayer.location"))return Prefs.city(app).id;
-        if(id.equals("prayer.method"))return Prefs.method(app).name();
+        if(id.equals("prayer.method"))return Prefs.methodChoice(app);
         if(id.equals("prayer.zone"))return Prefs.zoneChoice(app);
         if(id.equals("prayer.asr"))return Prefs.madhab(app)==com.batoulapps.adhan.Madhab.HANAFI?"hanafi":"shafi";
-        if(id.equals("display.digits"))return Screen.loadText(app).eastern?"eastern":"western";
+        if(id.equals("display.digits"))return Prefs.digits(app);
         if(id.equals("display.clock"))return Prefs.clock(app);
         if(id.equals("display.bar-position"))return p.getString("dock_position","bottom");
         if(id.equals("display.bar-timeout"))return String.valueOf(Prefs.dockTimeout(app));
@@ -229,12 +230,8 @@ final class CompanionSettings implements PairingRoutes.Settings {
             String id=it.next();patch.put(id,validatedValue(id,Json.string(changes,id),specs));
         }
         String requestedCity=patch.get("prayer.location");
-        boolean methodOverride=PrayerRules.INSTANCE.hasPairedMethodOverride(Prefs.methodChoice(app),
-            requestedCity!=null&&!requestedCity.equals(values.getString("prayer.location")),
-            values.getString("prayer.method"),values.getString("prayer.asr"),patch.get("prayer.method"),patch.get("prayer.asr"),
-            patch.containsKey("prayer.hijri"));
         if(requestedCity!=null)for(Prefs.City city:Prefs.CITIES)if(city.id.equals(requestedCity)) {
-            if(!methodOverride)patch.put("prayer.method",city.method.name());
+            patch.putIfAbsent("prayer.method",PrayerRules.INSTANCE.methodAfterCitySelection(Prefs.methodChoice(app),city.method.name()));
             patch.putIfAbsent("prayer.asr",city.madhab==com.batoulapps.adhan.Madhab.HANAFI?"hanafi":"shafi");
         }
         for(Iterator<String> it=expected.keys();it.hasNext();)if(!specs.containsKey(it.next()))throw new IllegalArgumentException("Unknown baseline");
@@ -247,7 +244,10 @@ final class CompanionSettings implements PairingRoutes.Settings {
         SharedPreferences.Editor save=Prefs.of(app).edit();LinkedHashMap<Integer,String> mapping=mappings();boolean keysChanged=false;
         for(Map.Entry<String,String> item:patch.entrySet()) {
             String id=item.getKey(),value=item.getValue();
-            if(id.equals("prayer.method") && !methodOverride)Prefs.applyCityMethod(app,save,value);
+            if(id.equals("prayer.method")) {
+                if(PrayerRules.CITY_DEFAULT_METHOD.equals(value))save.remove("method");
+                else save.putString("method",value);
+            }
             else if(strings.containsKey(id))save.putString(strings.get(id),value);
             else if(numbers.containsKey(id))save.putInt(numbers.get(id),Integer.parseInt(value));
             else if(toggles.containsKey(id))save.putBoolean(toggles.get(id),Boolean.parseBoolean(value));

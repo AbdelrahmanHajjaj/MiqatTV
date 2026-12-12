@@ -22,19 +22,20 @@ var specs = Object.create(null);
 controls.forEach(function (control) {
   if (control.available && control.kind !== 'action' && control.section !== 'tests') { specs[control.id] = control; }
 });
-function value(p, state, id, system) {
-  if (id === 'appearance.theme' && p.theme === 'custom') { return p.preset || core.defaults.theme; }
-  if (id === 'display.language') { return portable.DisplayText.language(p.lang, system ? system.language : ''); }
-  if (id === 'display.clock') { return portable.DisplayText.clock(p.clock, system ? system.clock : '', ''); }
+var builtInControls = controls.map(function (control) {
+  if (control.id !== 'appearance.theme') { return control; }
+  var entry = {};
+  Object.keys(control).forEach(function (key) { entry[key] = control[key]; });
+  entry.options = control.options.filter(function (option) { return option.value !== 'custom'; });
+  return entry;
+});
+function value(p, state, id) {
   if (id === 'appearance.lighting') { return String(core.lighting(p)); }
   if (fields[id]) { return String(p[fields[id]]); }
-  if (id === 'prayer.method') { return p.method || core.city(p.city).method; }
+  if (id === 'prayer.method') { return portable.PrayerRules.methodChoice(p.method); }
   if (id === 'prayer.asr') { return p.hanafi ? 'hanafi' : 'shafi'; }
   if (id === 'prayer.zone') { return p.utcOffset === null ? 'system' : String(p.utcOffset); }
-  if (id === 'appearance.background') {
-    var background = p.background === 'plain' ? 'solid' : p.background;
-    return specs[id].options.some(function (option) { return option.value === background; }) ? background : specs[id].default;
-  }
+  if (id === 'appearance.background') { return p.background === 'plain' ? 'solid' : p.background; }
   if (id === 'device.startup') { return String(!!(state.startup && state.startup.enabled)); }
   if (id.indexOf('offsets.') === 0) { return String(p.offsets[prayers.indexOf(id.slice(8))]); }
   if (id.indexOf('prayer.adhan-') === 0) { return String(p.bells[prayers.indexOf(id.slice(13))]); }
@@ -42,8 +43,11 @@ function value(p, state, id, system) {
 }
 function snapshot(state, system) {
   var p = core.prefs(state.prefs), values = {};
-  Object.keys(specs).forEach(function (id) { values[id] = value(p, state, id, system); });
-  return {profile: 'lg', systemLanguage: system ? system.language : '', controls: controls, values: values};
+  Object.keys(specs).forEach(function (id) { values[id] = value(p, state, id); });
+  var result = {profile: 'lg', systemLanguage: system ? system.language : '', controls: p.customPalette ? controls : builtInControls, values: values};
+  if (system && (system.clock === '12' || system.clock === '24')) { result.systemClock = system.clock; }
+  if (p.theme === 'custom') { result.customPalette = p.customPalette; }
+  return result;
 }
 function record(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) { throw new Error('Invalid settings patch'); }
@@ -67,9 +71,12 @@ function patch(state, expected, changes, system) {
   var edits = Object.keys(changes), next = core.prefs(state.prefs), request = Object.create(null);
   if (!edits.length) { throw new Error('Empty settings patch'); }
   edits.forEach(function (id) { validate(id, changes[id]); request[id] = changes[id]; });
+  if (request['appearance.theme'] === 'custom' && !next.customPalette) { throw new Error('No saved Custom palette'); }
   if (request['prayer.location'] !== undefined) {
     var city = core.city(request['prayer.location']);
-    if (request['prayer.method'] === undefined) { request['prayer.method'] = city.method; }
+    if (request['prayer.method'] === undefined) {
+      request['prayer.method'] = portable.PrayerRules.methodAfterCitySelection(portable.PrayerRules.methodChoice(next.method), city.method);
+    }
     if (request['prayer.asr'] === undefined) { request['prayer.asr'] = city.hanafi ? 'hanafi' : 'shafi'; }
   }
   edits = Object.keys(request);
@@ -81,7 +88,7 @@ function patch(state, expected, changes, system) {
   edits.forEach(function (id) {
     var text = request[id], field = fields[id];
     if (field) { next[field] = typeof core.defaults[field] === 'boolean' ? text === 'true' : typeof core.defaults[field] === 'number' ? Number(text) : text; }
-    else if (id === 'prayer.method') { next.method = text; }
+    else if (id === 'prayer.method') { next.method = text === portable.PrayerRules.CITY_DEFAULT_METHOD ? null : text; }
     else if (id === 'prayer.asr') { next.hanafi = text === 'hanafi'; }
     else if (id === 'prayer.zone') { next.utcOffset = text === 'system' ? null : Number(text); }
     else if (id === 'appearance.background') { next.background = text === 'solid' ? 'plain' : text; }

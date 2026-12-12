@@ -24,6 +24,16 @@ class DisplayTextTest {
         assertEquals("12", DisplayText.clock("12", "24", "24"))
     }
 
+    @Test fun pairedTvPreviewUsesVerifiedSystemClockAndPreservesTheTwentyFourHourDefault() {
+        for (format in listOf(null, "12", "24", "", "unknown")) {
+            assertTrue(DisplayText.previewTwelveHourClock("12", format))
+            assertFalse(DisplayText.previewTwelveHourClock("24", format))
+            assertEquals(format == "12", DisplayText.previewTwelveHourClock("system", format))
+        }
+        assertFalse(DisplayText.previewTwelveHourClock(null, "12"))
+        assertFalse(DisplayText.previewTwelveHourClock("unknown", "12"))
+    }
+
     @Test fun normalizesSavedTvDigitChoicesIncludingLegacyValues() {
         assertEquals("auto", DisplayText.digitChoice(""))
         assertEquals("auto", DisplayText.digitChoice("auto"))

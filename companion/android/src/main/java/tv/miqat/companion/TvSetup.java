@@ -10,6 +10,8 @@ import org.json.*;
 final class TvSetup {
     private final MainActivity a;
     private String platform = "";
+    String targetHost;
+    private String targetPin;
     String channel = "production";
     private int step;
     private boolean local;
@@ -20,6 +22,8 @@ final class TvSetup {
 
     void restore(Bundle state) {
         platform = state.getString("setup-platform", "");
+        targetHost = state.getString("setup-target-host");
+        targetPin = state.getString("setup-target-pin");
         channel = "staging".equals(state.getString("setup-channel")) ? "staging" : "production";
         step = Math.max(0, Math.min(1, state.getInt("setup-step")));
         if (!(platform.equals("android") || platform.equals("lg"))) {
@@ -31,6 +35,8 @@ final class TvSetup {
 
     void save(Bundle state) {
         state.putString("setup-platform", platform);
+        state.putString("setup-target-host", targetHost);
+        state.putString("setup-target-pin", targetPin);
         state.putString("setup-channel", channel);
         state.putInt("setup-step", step);
         state.putBoolean("setup-local", local);
@@ -39,6 +45,8 @@ final class TvSetup {
     void open() {
         step = 0;
         platform = "";
+        targetHost = null;
+        targetPin = null;
         channel = "production";
         local = false;
         a.navigate("tv-setup");
@@ -66,6 +74,43 @@ final class TvSetup {
         source();
     }
 
+    void openPlatform(String id, Phones.Phone paired) {
+        String host = paired == null ? null : java.net.URI.create(paired.url).getHost();
+        String pin = paired == null ? null : paired.pin;
+        if (!platform.equals(id) || !java.util.Objects.equals(targetHost, host) || !java.util.Objects.equals(targetPin, pin)) {
+            channel = "production";
+            local = false;
+        }
+        platform = id;
+        targetHost = host;
+        targetPin = pin;
+        step = 1;
+        if (id.equals("lg")) {
+            a.lgSetup = new LgSetup(a, channel, local);
+            a.navigate("lg-setup");
+        } else a.navigate("tv-setup");
+    }
+
+    void withVerifiedTarget(String host, Runnable next) {
+        if (targetHost == null) {
+            next.run();
+            return;
+        }
+        String page = a.page;
+        String pin = targetPin;
+        String profile = platform;
+        String selectedHost = targetHost;
+        a.network(() -> {
+            if (!selectedHost.equals(host)) throw new java.io.IOException("TV setup address changed");
+            LanTv.verifySetupTarget(a, a.phones, pin, host, profile);
+            return host;
+        }, verified -> {
+            if (a.page.equals(page) && selectedHost.equals(targetHost) && java.util.Objects.equals(pin, targetPin)) next.run();
+        }, () -> {
+            if (a.page.equals(page)) a.navigate("pair");
+        });
+    }
+
     private void platforms() {
         JSONArray platforms = a.catalog.data.optJSONArray("setupPlatforms");
         for (int i = 0; i < platforms.length(); i++) {
@@ -78,18 +123,7 @@ final class TvSetup {
                             "tv",
                             a.catalog.label(item, a.ar),
                             "",
-                            () -> {
-                                if (!platform.equals(id)) {
-                                    channel = "production";
-                                    local = false;
-                                }
-                                platform = id;
-                                step = 1;
-                                if (id.equals("lg")) {
-                                    a.lgSetup = new LgSetup(a, channel, local);
-                                    a.navigate("lg-setup");
-                                } else a.render();
-                            });
+                            () -> openPlatform(id, null));
             row.setTag("setup.platform." + id);
             row.setContentDescription(a.catalog.label(item, a.ar));
         }
@@ -104,16 +138,17 @@ final class TvSetup {
 
     private void guide() {
         a.views.button(a.body, a.t("tv_already"), () -> a.navigate("pair")).setTag("setup.pair");
-        a.views.numberedSteps(
-                a.body,
-                a.t(platform.equals("android") ? "tv_android_steps" : "tv_lg_steps"),
-                "setup.instruction");
+        boolean paired = targetHost != null;
+        String steps = platform.equals("android")
+                ? (paired ? "tv_android_paired_steps" : "tv_android_steps")
+                : (paired ? "tv_lg_paired_steps" : "tv_lg_steps");
+        a.views.numberedSteps(a.body, a.t(steps), "setup.instruction");
     }
 
     void footer(LinearLayout shell) {
         if (step == 0 || local) return;
         a.views
-                .primaryAction(a.views.actionBar(shell), a.t("tv_continue"), this::proceed)
+                .primaryAction(a.views.actionBar(shell), a.t("tv_continue"), () -> withVerifiedTarget(targetHost, this::proceed))
                 .setTag("setup.continue");
     }
 
@@ -142,7 +177,7 @@ final class TvSetup {
                             a.t("tv_local") + " · " + (platform.equals("android") ? "APK" : "IPK"),
                             16,
                             a.ink));
-            a.views.button(a.body, a.t("tv_local"), this::chooseFile).setTag("setup.local");
+            a.views.button(a.body, a.t("tv_local"), () -> withVerifiedTarget(targetHost, this::chooseFile)).setTag("setup.local");
             a.views.button(
                     a.body,
                     a.t("tv_public"),
@@ -170,9 +205,11 @@ final class TvSetup {
         if (platform.equals("android"))
             a.startActivityForResult(
                     new Intent(a, SetupActivity.class)
+                            .putExtra(SetupActivity.EXTRA_SETUP_HOST, targetHost)
+                            .putExtra(SetupActivity.EXTRA_PAIRED_PIN, targetPin)
                             .putExtra("release-channel", channel)
                             .putExtra("prepared", true),
-                    72);
+                    SetupActivity.REQUEST_SETUP);
         else {
             a.lgSetup = new LgSetup(a, channel, local);
             a.navigate("lg-setup");
@@ -183,9 +220,11 @@ final class TvSetup {
         if (platform.equals("android"))
             a.startActivityForResult(
                     new Intent(a, SetupActivity.class)
+                            .putExtra(SetupActivity.EXTRA_SETUP_HOST, targetHost)
+                            .putExtra(SetupActivity.EXTRA_PAIRED_PIN, targetPin)
                             .putExtra("choose-local", true)
                             .putExtra("prepared", true),
-                    72);
+                    SetupActivity.REQUEST_SETUP);
         else {
             if (a.lgSetup == null) a.lgSetup = new LgSetup(a, channel, local);
             a.lgSetup.source(channel, local);

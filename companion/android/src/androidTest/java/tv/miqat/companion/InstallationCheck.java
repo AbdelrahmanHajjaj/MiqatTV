@@ -93,6 +93,7 @@ final class InstallationCheck {
                     "Embedded installer must keep the phone's selected palette");
             CompanionCheck.check(
                     key.exists() == hadKey, "Opening setup must not create ADB credentials");
+            waitsForPairedConnect(test, (SetupActivity) installer, phone.t("tv_adb_reopen_miqat"));
             rejectsOutOfRangePairingPort(test, installer);
             test.runOnMainSync(installer::onBackPressed);
             test.waitForIdleSync();
@@ -127,6 +128,7 @@ final class InstallationCheck {
             } finally {
                 test.removeMonitor(picker);
             }
+            pairedConnectionReturnsWithoutSetup(test, phone, key, hadKey);
             installer = open(test, phone);
             showDone(test, installer, false);
             Activity partial = installer;
@@ -166,9 +168,11 @@ final class InstallationCheck {
                                     && phone.page.equals("pair")
                                     && phone.hasWindowFocus(),
                     "Completed setup must open ordinary pairing");
-            CompanionCheck.check(
-                    phone.pairingUi.pairing == null,
-                    "Setup must not automatically approve a phone");
+            test.runOnMainSync(() -> {
+                View scan = phone.getWindow().getDecorView().findViewWithTag("pair.scan");
+                CompanionCheck.check(phone.pairingUi.pairState.isEmpty() && scan != null && scan.isEnabled(),
+                        "Setup must not automatically approve a phone");
+            });
             test.runOnMainSync(phone::finish);
             test.waitForIdleSync();
         } finally {
@@ -179,14 +183,70 @@ final class InstallationCheck {
         }
     }
 
+    private static void pairedConnectionReturnsWithoutSetup(Instrumentation test, MainActivity phone,
+            File adbKey, boolean hadKey) throws Exception {
+        String host = "192.0.2.127";
+        String serial = "MIQAT_TEST_TV";
+        int port = 12345;
+        android.content.SharedPreferences links = phone.getSharedPreferences("android-tv-installation", 0);
+        String pin = "3".repeat(64);
+        String portKey = "paired-port-" + pin, serialKey = "paired-serial-" + pin, hostKey = "paired-host-" + pin;
+        CompanionCheck.check(!links.contains(portKey) && !links.contains(serialKey) && !links.contains(hostKey)
+                && !links.contains("serial-" + host), "Fresh paired update fixture required");
+        android.content.SharedPreferences wizard = phone.getSharedPreferences("SetupActivity", 0);
+        String firstInstallHost = wizard.getString("last_tv", null);
+        Instrumentation.ActivityMonitor monitor = test.addMonitor(SetupActivity.class.getName(), null, false);
+        try {
+            test.runOnMainSync(() -> phone.startActivityForResult(new Intent(phone, SetupActivity.class)
+                    .putExtra("prepared", true).putExtra(SetupActivity.EXTRA_SETUP_HOST, host)
+                    .putExtra(SetupActivity.EXTRA_PAIRED_PIN, pin).putExtra("release-channel", "staging"),
+                    SetupActivity.REQUEST_SETUP));
+            Activity paired = test.waitForMonitorWithTimeout(monitor, 5000);
+            CompanionCheck.check(paired != null, "Paired setup activity did not open");
+            tv.miqat.installer.PublicReleaseCheck.verifyPairedConnection(test, (SetupActivity) paired, port, pin, serial);
+            await(test, () -> paired.isDestroyed() && phone.hasWindowFocus(), "Paired connection did not return");
+            CompanionCheck.check(links.getInt(portKey, -1) == port && serial.equals(links.getString(serialKey, null))
+                            && host.equals(links.getString(hostKey, null)) && !links.contains("serial-" + host)
+                            && java.util.Objects.equals(firstInstallHost, wizard.getString("last_tv", null))
+                            && adbKey.exists() == hadKey && phone.page.equals("pair"),
+                    "Paired setup must record only the verified connection and reject a changed selected TV");
+        } finally {
+            test.removeMonitor(monitor);
+            CompanionCheck.check(links.edit().remove(portKey).remove(serialKey).remove(hostKey).commit(), "Cannot clear the test connection");
+        }
+    }
+
+    private static void waitsForPairedConnect(Instrumentation test, SetupActivity installer, String expected) throws Exception {
+        String instruction = installer.pairedConnectInstruction();
+        CompanionCheck.check(expected.equals(instruction), "Paired setup instruction must use the phone language");
+        java.lang.reflect.Method show = tv.miqat.installer.MainActivity.class.getDeclaredMethod(
+                "showPairedConnect", String.class, Runnable.class);
+        show.setAccessible(true);
+        test.runOnMainSync(() -> {
+            int[] attempts = {0};
+            Runnable connect = () -> attempts[0]++;
+            try {
+                show.invoke(installer, instruction, connect);
+            } catch (ReflectiveOperationException error) {
+                throw new AssertionError(error);
+            }
+            View root = installer.getWindow().getDecorView();
+            View button = find(root, installer.getString(tv.miqat.installer.R.string.stage_connect));
+            CompanionCheck.check(find(root, expected) != null && button != null && attempts[0] == 0,
+                    "Showing the paired setup instruction must wait for Connect");
+            CompanionCheck.check(button.performClick() && attempts[0] == 1, "Connect must continue the selected setup once");
+        });
+    }
+
     private static void rejectsOutOfRangePairingPort(Instrumentation test, Activity installer) {
         test.runOnMainSync(() -> {
             try {
                 java.lang.reflect.Method pair =
                         tv.miqat.installer.MainActivity.class.getDeclaredMethod(
-                                "showPair", String.class, int.class);
+                                "showPair", String.class, int.class,
+                                Class.forName("tv.miqat.installer.MainActivity$WirelessCodeAuthorization"));
                 pair.setAccessible(true);
-                pair.invoke(installer, "192.0.2.1", 0);
+                pair.invoke(installer, "192.0.2.1", 0, null);
             } catch (ReflectiveOperationException error) {
                 throw new AssertionError(error);
             }

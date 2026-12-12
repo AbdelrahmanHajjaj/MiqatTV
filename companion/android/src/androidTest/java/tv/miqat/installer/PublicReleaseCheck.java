@@ -9,11 +9,52 @@ import org.json.*;
 
 /** Deterministic native parser and interrupted-download checks; no network or TV. */
 public final class PublicReleaseCheck {
+    public static void verifyPairedConnection(android.app.Instrumentation test, MainActivity installer, int port, String pin, String serial) throws Exception {
+        pairedDebuggingRecords(test.getTargetContext());
+        test.runOnMainSync(() -> {
+            installer.useConnection(port, pin, serial);
+            check(installer.isFinishing(), "A paired connection must return before first-install setup");
+        });
+    }
+
     private static void check(boolean value,String message){if(!value)throw new AssertionError(message);}
     interface Bad {void run()throws Exception;}
     private static void rejects(Bad bad)throws Exception{try{bad.run();}catch(IOException expected){return;}throw new AssertionError("Invalid release/download accepted");}
     private static JSONObject asset(String name,String digest)throws Exception{return new JSONObject().put("name",name).put("size",2048).put("state","uploaded").put("digest",digest).put("browser_download_url","https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/v1.0.0-staging.1/"+name);}
     private static JSONObject release(JSONArray assets)throws Exception{return new JSONObject().put("draft",false).put("prerelease",true).put("published_at","2026-11-19T10:00:00Z").put("tag_name","v1.0.0-staging.1").put("assets",assets);}
+    private static void pairedDebuggingRecords(Context context) throws Exception {
+        android.content.SharedPreferences records = context.getSharedPreferences("test-paired-debugging-records", 0);
+        check(records.getAll().isEmpty(), "Empty test records required");
+        String first = "a".repeat(64), second = "b".repeat(64), third = "c".repeat(64);
+        String oldHost = "192.0.2.11", newHost = "192.0.2.12";
+        try {
+            records.edit().putInt("port-" + oldHost, 5000).putString("serial-" + oldHost, "FIRST_TV").apply();
+            rejects(() -> PairedDebuggingRecords.confirm(records, first, oldHost, 5000, "DIFFERENT_TV"));
+            PairedDebuggingRecords.confirm(records, first, oldHost, 5000, "FIRST_TV");
+            PairedDebuggingRecords.confirm(records, second, newHost, 6000, "SECOND_TV");
+            PairedDebuggingRecords.confirm(records, first, newHost, 7000, "FIRST_TV");
+            check(PairedDebuggingRecords.port(records, first, oldHost) == 0
+                            && PairedDebuggingRecords.port(records, first, newHost) == 7000
+                            && PairedDebuggingRecords.port(records, second, newHost) == 6000
+                            && "FIRST_TV".equals(records.getString("serial-" + oldHost, "")),
+                    "Moving a verified TV preserves the other TV and old migration record");
+            String incompleteHost = "192.0.2.15", oldOnlyHost = "192.0.2.16";
+            records.edit().putInt("port-" + incompleteHost, 5050)
+                    .putString("serial-" + oldOnlyHost, "LEGACY_ONLY").apply();
+            java.util.Map<String, ?> before = records.getAll();
+            rejects(() -> PairedDebuggingRecords.confirm(records, third, incompleteHost, 5050, "THIRD_TV"));
+            rejects(() -> PairedDebuggingRecords.confirm(records, third, "192.0.2.17", 5050, "LEGACY_ONLY"));
+            rejects(() -> PairedDebuggingRecords.confirm(records, first, newHost, 8000, "SECOND_TV"));
+            rejects(() -> PairedDebuggingRecords.confirm(records, third, newHost, 8000, "THIRD_TV"));
+            rejects(() -> PairedDebuggingRecords.confirm(records, third, "192.0.2.13", 8000, "FIRST_TV"));
+            rejects(() -> PairedDebuggingRecords.confirm(records, first, oldHost, 8000, ""));
+            rejects(() -> PairedDebuggingRecords.confirm(records, "", oldHost, 8000, "FIRST_TV"));
+            check(records.getAll().equals(before), "A refused connection must retain every TV's saved identity");
+        } finally {
+            check(records.edit().clear().commit(), "Could not remove the test records");
+        }
+    }
+
     public static void run(Context context)throws Exception {
         String hash="a".repeat(64);JSONObject apk=asset("miqat.apk","sha256:"+hash);JSONObject r=release(new JSONArray().put(apk));
         check(PublicRelease.parse(new JSONArray().put(r).toString(),false,"staging").staging,"Staging release not labelled");

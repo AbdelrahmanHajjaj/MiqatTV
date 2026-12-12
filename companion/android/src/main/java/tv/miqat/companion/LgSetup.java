@@ -49,7 +49,7 @@ final class LgSetup {
     LgSetup(MainActivity activity, String channel, boolean local) {
         a = activity;
         credentials = new LgCredentials(a.prefs());
-        address = a.prefs().getString("lg-host", "");
+        address = a.tvSetup.targetHost == null ? a.prefs().getString("lg-host", "") : a.tvSetup.targetHost;
         remember = credentials.has(address);
         this.channel = channel;
         this.local = local;
@@ -71,7 +71,7 @@ final class LgSetup {
 
     void restore(android.os.Bundle state) {
         local = state.getBoolean("lg-local", local);
-        address = state.getString("lg-address", address);
+        if (a.tvSetup.targetHost == null) address = state.getString("lg-address", address);
         remember = credentials.has(address.trim());
         String version = state.getString("lg-selected-version", "");
         if (!version.isEmpty())
@@ -97,6 +97,7 @@ final class LgSetup {
             a.tvSetup.lgGuide();
             EditText host = field(parent, a.t("lg_address"), address, false);
             host.setTag("lg.host");
+            host.setEnabled(a.tvSetup.targetHost == null);
             EditText phrase = field(parent, a.t("lg_passphrase"), passphrase, true);
             phrase.setTag("lg.passphrase");
             phrase.addTextChangedListener(MainActivity.watcher(value -> passphrase = value));
@@ -114,7 +115,7 @@ final class LgSetup {
             }));
             if (!message.equals("lg_intro"))
                 parent.addView(a.views.text(a.t(message), 14, a.accent));
-            String hostToForget = a.prefs().getString("lg-host", "");
+            String hostToForget = a.tvSetup.targetHost == null ? a.prefs().getString("lg-host", "") : a.tvSetup.targetHost;
             if (!a.prefs().getString("lg-key-" + hostToForget, "").isEmpty())
                 forgetButton(parent, hostToForget);
             return;
@@ -153,7 +154,7 @@ final class LgSetup {
                                                 .setNegativeButton(a.t("cancel"), null)
                                                 .setPositiveButton(
                                                         a.t("lg_install"),
-                                                        (dialog, which) -> install())
+                                                        (dialog, which) -> a.tvSetup.withVerifiedTarget(address, this::install))
                                                 .show())
                         .setTag("lg.install");
             if (!version.isEmpty())
@@ -249,7 +250,10 @@ final class LgSetup {
     }
 
     private void connect() {
-        if (a.networkBusy) return;
+        if (!a.networkBusy) a.tvSetup.withVerifiedTarget(address.trim(), this::connectVerified);
+    }
+
+    private void connectVerified() {
         final String host;
         try {
             host = LgInstall.host(address.trim());

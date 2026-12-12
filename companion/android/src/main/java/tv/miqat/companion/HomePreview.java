@@ -4,7 +4,11 @@ import android.content.Context;
 import android.graphics.*;
 import android.util.Log;
 import android.view.View;
+import org.json.JSONException;
 import org.json.JSONObject;
+import tv.miqat.core.ThemeDocument;
+import tv.miqat.core.ThemePalette;
+import java.util.Iterator;
 import java.util.Map;
 
 /** Small illustrative Home, not the TV renderer or a calculated prayer schedule. */
@@ -16,30 +20,45 @@ final class HomePreview extends View {
     private final Map<String,String> values;
     private final JSONObject colors;
     private final boolean ar;
+    final boolean twelveHourClock;
 
-    HomePreview(Context context,Catalog catalog,Map<String,String> values,boolean ar) {
-        this(context,catalog,values,ar,catalog.data.optString("demoSystemLanguage"));
-    }
-    HomePreview(Context context,Catalog catalog,Map<String,String> values,boolean ar,String systemLanguage) {
+    HomePreview(Context context,Catalog catalog,Map<String,String> values,boolean ar,String systemLanguage,
+                String systemClock,JSONObject customPalette) {
         super(context);this.values=values;
+        twelveHourClock=tv.miqat.core.DisplayText.INSTANCE.previewTwelveHourClock(values.get("display.clock"),systemClock);
         String language=values.get("display.language");
         this.ar="ar".equals(language)||"system".equals(language)&&systemLanguage.equals("ar");
-        JSONObject palette=catalog.data.optJSONObject("colors");
-        JSONObject theme=catalog.data.optJSONObject("themes").optJSONObject(values.get("appearance.theme"));
-        if(theme!=null) {
-            JSONObject changes=theme.optJSONObject("colors");
-            if(changes!=null) {try{palette=new JSONObject(palette.toString());java.util.Iterator<String> keys=changes.keys();while(keys.hasNext()){String k=keys.next();palette.put(k,changes.getString(k));}}catch(Exception e){throw new IllegalStateException(e);}}
+        String themeId=values.get("appearance.theme");
+        JSONObject theme=catalog.data.optJSONObject("themes").optJSONObject(themeId);
+        JSONObject overrides=theme==null?null:theme.optJSONObject("colors");
+        if("custom".equals(themeId)) {
+            overrides=customPalette;
+            String saved=values.get("appearance.custom-theme");
+            if(overrides==null && saved!=null && !saved.isEmpty()) {
+                ThemeDocument document = ThemeDocument.Companion.parse(saved, ThemePalette.INSTANCE.importLimit(),
+                        ThemeDocument.IntegerPolicy.EXACT_VALUE, true);
+                if (document == null) Log.w(TAG, "Invalid saved TV theme in Home preview");
+                else if (document.getColors() != null) overrides = new JSONObject(document.getColors());
+            }
         }
-        if("custom".equals(values.get("appearance.theme"))) {
-            try {
-                JSONObject changes=new JSONObject(values.get("appearance.custom-theme")).getJSONObject("colors");
-                palette=new JSONObject(palette.toString());java.util.Iterator<String> keys=changes.keys();while(keys.hasNext()){String k=keys.next();palette.put(k,changes.getString(k));}
-            } catch(Exception ignored) {Log.w(TAG,"Custom preview colours unavailable",ignored); }
-        }
-        colors=palette;
+        colors=mergeColors(catalog.data.optJSONObject("colors"),overrides);
         setContentDescription(catalog.label(catalog.data.optJSONObject("text").optJSONObject("preview"),ar));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
+    private static JSONObject mergeColors(JSONObject base,JSONObject overrides) {
+        if(overrides==null) return base;
+        try {
+            JSONObject result=new JSONObject(base.toString());
+            for(Iterator<String> keys=overrides.keys();keys.hasNext();) {
+                String role=keys.next();
+                result.put(role,overrides.getString(role));
+            }
+            return result;
+        } catch(JSONException invalid) {
+            throw new IllegalStateException("Invalid preview colours",invalid);
+        }
+    }
+
     private int color(String key){return Color.parseColor(colors.optString(key));}
     private void rect(Canvas c,float x,float y,float w,float h,String color){paint.setColor(color(color));paint.setStyle(Paint.Style.FILL);c.drawRoundRect(x,y,x+w,y+h,8,8,paint);}
     private void text(Canvas c,String text,float x,float y,int size,String color){
@@ -58,7 +77,7 @@ final class HomePreview extends View {
             for(int x=0;x<1000;x+=48)c.drawLine(x,0,x-360,360,paint);
             paint.setAlpha(255);paint.setStyle(Paint.Style.FILL);
         }
-        text(c,"12".equals(values.get("display.clock"))?"2:30 PM":"14:30",ar?90:550,45,24,"plaster-100");
+        text(c,twelveHourClock?"2:30 PM":"14:30",ar?90:550,45,24,"plaster-100");
         text(c,ar?"غرفة المعيشة":"Living room",320,43,19,"gold-400");
         String layout=values.get("appearance.countdown");
         boolean hidden="hidden".equals(layout),compact="compact".equals(layout);

@@ -1,6 +1,30 @@
+import Foundation
+import OSLog
+
 struct TVPreviewLayout {
     enum Countdown: Equatable {
         case hidden, mihrabLeft, mihrabRight, stripTop, stripBottom
+    }
+
+    struct SystemClock: Decodable {
+        private static let logger = Logger(subsystem: "tv.miqat.ios", category: "Companion LAN")
+        let value: String?
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if container.decodeNil() {
+                value = nil
+                return
+            }
+            do {
+                let format = try container.decode(String.self)
+                value = format == "12" || format == "24" ? format : nil
+            } catch DecodingError.typeMismatch(_, let context) {
+                let stack = Thread.callStackSymbols.joined(separator: "\n")
+                Self.logger.warning("Invalid TV clock format: \(context.debugDescription, privacy: .private)\n\(stack, privacy: .private)")
+                value = nil
+            }
+        }
     }
 
     let arabic: Bool
@@ -11,12 +35,12 @@ struct TVPreviewLayout {
     let favouriteRows: Int
     let opacity: Double
 
-    init(values: [String: String], systemLanguage: String?) {
+    init(values: [String: String], systemLanguage: String?, twelveHourClock: Bool? = nil) {
         let language = values["display.language"] ?? "system"
         arabic = language == "ar" || (language == "system" && systemLanguage == "ar")
         let digits = values["display.digits"] ?? "western"
         easternDigits = digits == "eastern" || (digits == "auto" && arabic)
-        twelveHourClock = values["display.clock"] == "12"
+        self.twelveHourClock = twelveHourClock ?? (values["display.clock"] == "12")
         switch values["appearance.countdown"] ?? "mihrab" {
         case "hidden":
             countdown = .hidden

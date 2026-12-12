@@ -172,7 +172,13 @@ const fakeFs = {
 };
 let companionIo;
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'service/service.js'), 'utf8'), {
-  require(name) { return name === 'fs' ? fakeFs : name === 'webos-service' ? Service : name === './companion-session' ? (service,io)=>{companionIo=io;return require('./build/service/companion-session')(service,io);} : name === './companion-settings' ? require('./build/service/companion-settings') : A; },
+  require(name) {
+    if (name === 'fs') return fakeFs;
+    if (name === 'webos-service') return Service;
+    if (name === './companion-session') return (service,io)=>{companionIo=io;return require('./build/service/companion-session')(service,io);};
+    if (['./companion-settings','./companion-lan.json','./package.json'].includes(name)) return require('./build/service/'+name.slice(2));
+    return A;
+  },
   process: {getuid() { return 5901; }}, setTimeout, clearTimeout, Date: TestDate
 });
 function invoke(name, payload = {}, activity = ['startupTick', 'firePrayer', 'fireTest'].includes(name) ? {} : undefined) {
@@ -368,20 +374,28 @@ assert.equal(JSON.stringify(invoke('status').state.prefs),startupPrefs,'startup 
 assert.equal(invoke('savePrefs', prefsRequest({lang:'system',clock:'system'})).returnValue, true);
 const systemReport = {view:'home', instance:'123-2', input:null, systemFormats:{language:'en',clock:'24'}};
 assert.equal(invoke('report', systemReport).returnValue, true);
+assert.equal(companionIo.info().protocol, require('./build/service/companion-lan.json').version);
 assert.equal(companionIo.info().systemLanguage, 'en');
-assert.equal(companionIo.snapshot().values['display.language'], 'en');
-assert.equal(companionIo.snapshot().values['display.clock'], '24');
+function assertSystemChoices() {
+  const {values}=companionIo.snapshot();
+  assert.equal(values['display.language'], 'system');
+  assert.equal(values['display.clock'], 'system');
+}
+assertSystemChoices();
 assert.equal(invoke('status').state.prefs.lang, 'system');
 assert.equal(invoke('status').state.prefs.clock, 'system');
 assert.equal(invoke('status').state.ui.systemFormats, undefined, 'reported OS formats are session metadata');
 assert.equal(invoke('report', {...systemReport, systemFormats:{language:'unknown',clock:'24'}}).returnValue, false);
-assert.equal(companionIo.snapshot().values['display.language'], 'en');
+assert.equal(companionIo.info().systemLanguage, 'en');
+assertSystemChoices();
 for (const view of ['about', 'about-text']) {
-  assert.equal(invoke('report', {...systemReport, view:'hidden', systemFormats:{language:'en',clock:'12'}}).returnValue, true);
-  assert.equal(companionIo.snapshot().values['display.clock'], '12');
+  assert.equal(invoke('report', {...systemReport, view:'hidden', systemFormats:{language:'ar',clock:'12'}}).returnValue, true);
+  assert.equal(companionIo.info().systemLanguage, 'ar');
+  assertSystemChoices();
   assert.equal(invoke('report', {...systemReport, view}).returnValue, true, view + ' reports its foreground status');
   assert.equal(invoke('status').state.ui.view, view);
-  assert.equal(companionIo.snapshot().values['display.clock'], '24');
+  assert.equal(companionIo.info().systemLanguage, 'en');
+  assertSystemChoices();
   assert.equal(invoke('testAlert', {mode:'banner', prayer:0}).returnValue, true);
   const scheduled = invoke('status').state.test;
   clockNow = scheduled.time;

@@ -10,6 +10,21 @@ import kotlin.test.assertTrue
 
 class AdbPairingWireTest {
     @Test
+    fun onlyOneCodeSubmissionCanUseTheCurrentVerifiedTargetWithinTheWindow() {
+        val current = WirelessCodeHandoff(100, 30)
+        assertTrue(current.consume(129, true))
+        assertFalse(current.consume(129, true))
+        val cancelled = WirelessCodeHandoff(100, 30)
+        cancelled.cancel()
+        assertFalse(cancelled.consume(101, true))
+        for ((now, selected) in listOf(99L to true, 130L to true, 101L to false)) {
+            val invalid = WirelessCodeHandoff(100, 30)
+            assertFalse(invalid.consume(now, selected))
+            assertFalse(invalid.consume(101, true))
+        }
+    }
+
+    @Test
     fun validatesFirstFrameBeforeReadingTheBoundedPayload() {
         val challenge = byteArrayOf(1, 0, 0, 0, 0, 32)
         val peer = byteArrayOf(1, 1, 0, 0, 0x20, 0x10)

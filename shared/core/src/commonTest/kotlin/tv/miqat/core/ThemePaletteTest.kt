@@ -23,6 +23,19 @@ class ThemePaletteTest {
     }
 
     @Test
+    fun previewMetadataRequiresEveryCanonicalRoleAndReadableColors() {
+        val colors = mapOf("lapis-950" to "#080808", "lapis-900" to "#101010", "lapis-800" to "#222222",
+            "lapis-700" to "#181818", "gold-400" to "#AABBCC", "plaster-100" to "#FFFFFF",
+            "mist-400" to "#BBBBBB", "gold-200" to "#FFFFFF")
+        val roles = colors.keys.toList()
+        assertTrue(ThemePalette.completePalette(roles, colors))
+        assertFalse(ThemePalette.completePalette(roles, colors - "gold-200"))
+        assertFalse(ThemePalette.completePalette(roles, colors + ("extra-role" to "#FFFFFF")))
+        assertFalse(ThemePalette.completePalette(roles, colors + ("gold-200" to "white")))
+        assertFalse(ThemePalette.completePalette(roles, colors + ("lapis-900" to "#FFFFFF")))
+    }
+
+    @Test
     fun glassChecksThePanelOverWhiteArtwork() {
         val colors = mapOf("lapis-950" to "#080808", "lapis-900" to "#101010", "lapis-800" to "#303030",
             "lapis-700" to "#181818", "gold-400" to "#A8A8A8", "plaster-100" to "#FFFFFF", "mist-400" to "#AAAAAA")

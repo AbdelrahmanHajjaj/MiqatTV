@@ -49,7 +49,7 @@ public final class PairingActivity extends Screen {
         } else if(open && !h.endpoint().isEmpty() && !h.token.isEmpty() && h.identity!=null) {
             state.setText(t.pairingScan());
             try {
-                String qr=tv.miqat.companion.lan.PairingQr.encode(h.endpoint(),h.identity.pin,h.token);
+                String qr=tv.miqat.companion.lan.PairingQr.encode(h.endpoint(),h.identity.pin,h.token,h.config.version);
                 ImageView image=new ImageView(this);image.setTag("pairing.qr");
                 image.setImageBitmap(tv.miqat.companion.qr.QrImage.create(this,qr,800,new int[]{Palette.LAPIS_900,Palette.LAPIS_700,Palette.GOLD_400,Palette.PLASTER_100,Tokens.PLASTER_100}));
                 image.setContentDescription(t.pairingScan());

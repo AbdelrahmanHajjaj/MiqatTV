@@ -141,7 +141,10 @@ public final class MainActivity extends Activity {
             qibla = new QiblaUi(this);
             radio = new PhoneRadioUi(this, PhoneData.get(this));
             widgetUi = new WidgetUi(this);
-            if (state != null) tvSetup.restore(state);
+            if (state != null) {
+                tvSetup.restore(state);
+                tvUpdates.restore(state);
+            }
             try {
                 phones = new Phones(this);
                 for (Phones.Phone phone : phones.read()) addPhone(phone);
@@ -199,14 +202,19 @@ public final class MainActivity extends Activity {
             settingsUi.resumeEdit();
             for (LanTv tv : lanTvs)
                 io.execute(() -> {
-                    tv.connect();
+                    try {
+                        tv.connect();
+                    } catch (LanTv.ProtocolMismatch mismatch) {
+                        Log.i(TAG, "Saved TV requires a companion protocol update", mismatch);
+                    }
                     runOnUiThread(() -> {
                         if (!isDestroyed() && !networkBusy) {
                             if (page.equals("overview")
                                     && real() == tv
                                     && tv.online
                                     && tv.remote.length() == 0) remoteUi.readRemote();
-                            else if (page.equals("tvs") || page.equals("overview")) render();
+                            else if (page.equals("tvs") || page.equals("overview")
+                                    || real() == tv && page.equals("settings") && tv.protocolMismatch()) render();
                         }
                     });
                 });
@@ -308,7 +316,7 @@ public final class MainActivity extends Activity {
     void cacheReal(LanTv tv) {
         try {
             catalog.install(tv);
-            if (!tv.cached().getValues().isEmpty())
+            if (!tv.needsRefresh && !tv.cached().getValues().isEmpty())
                 prefs().edit().putString("cache-" + tv.key, tv.cache()).apply();
         } catch (Exception invalid) {
             Log.w(TAG, "TV status refresh failed", invalid);
@@ -318,6 +326,10 @@ public final class MainActivity extends Activity {
     }
 
     <T> void network(Callable<T> task, Consumer<T> done, Runnable failed) {
+        network(task, done, error -> failed.run());
+    }
+
+    <T> void network(Callable<T> task, Consumer<T> done, Consumer<Exception> failed) {
         if (networkBusy) return;
         networkBusy = true;
         final int generation = ++networkGeneration;
@@ -334,13 +346,14 @@ public final class MainActivity extends Activity {
                             done.accept(result);
                         });
                     } catch (Exception error) {
-                        Log.w(TAG, "Network task failed", error);
+                        if (LanTv.isProtocolMismatch(error)) Log.i(TAG, "TV companion protocol differs", error);
+                        else Log.w(TAG, "Network task failed", error);
                         runOnUiThread(() -> {
                             if (isDestroyed() || generation != networkGeneration) return;
                             networkTask = null;
                             networkBusy = false;
                             networkMessage = "working";
-                            failed.run();
+                            failed.accept(error);
                         });
                     }
                 });
@@ -355,13 +368,18 @@ public final class MainActivity extends Activity {
         if (pending != null) pending.cancel(true);
     }
 
+    private boolean canNavigate() {
+        return !networkBusy || tvUpdates.checkingIdentity();
+    }
+
     void tab(String target) {
-        if (networkBusy) return;
+        if (!canNavigate()) return;
         if (page.equals(target)
                 && (!Arrays.asList("settings", "phone-settings").contains(target)
                         || section.isEmpty())) return;
         Runnable change =
                 () -> {
+                    if (tvUpdates.checkingIdentity()) cancelNetwork();
                     if (phoneUi != null) {
                         phoneUi.resetNavigation();
                     }
@@ -454,6 +472,7 @@ public final class MainActivity extends Activity {
     }
 
     void navigate(String target) {
+        if (!page.equals(target) && tvUpdates.checkingIdentity()) cancelNetwork();
         if (phoneUi != null) phoneUi.locationUi.cancelLocation();
         if (qibla != null) qibla.stop();
         stopAudio();
@@ -579,7 +598,7 @@ public final class MainActivity extends Activity {
                 || page.equals("phone-settings") && !section.isEmpty())
             views.iconButton(toolbar, "back", t("back"), this::back).setTag("navigation.back");
         View backButton = toolbar.findViewWithTag("navigation.back");
-        if (backButton != null) backButton.setEnabled(!networkBusy || page.equals("pair"));
+        if (backButton != null) backButton.setEnabled(canNavigate() || page.equals("pair"));
         if (page.equals("tvs") || page.equals("prayers")) {
             ImageView brand = new ImageView(this);
             brand.setImageResource(R.drawable.miqat_mark);
@@ -667,7 +686,7 @@ public final class MainActivity extends Activity {
                 item.setTag("tv-nav." + target);
                 item.setSelected(page.equals(target));
                 item.setTextColor(page.equals(target) ? accent : muted);
-                item.setEnabled(!networkBusy);
+                item.setEnabled(canNavigate());
                 if (target.equals("settings")) views.bindAction(item, "open-settings");
             }
         }
@@ -782,7 +801,12 @@ public final class MainActivity extends Activity {
             String qr = data.getStringExtra("qr");
             if (qr != null) pairingUi.beginPairing(qr);
         }
-        if (request == 72 && result == RESULT_OK) pairingUi.openAfterSetup();
+        if (request == SetupActivity.REQUEST_SETUP) {
+            if (result == SetupActivity.RESULT_UPDATE_CONNECTION) tvUpdates.afterSetup(data);
+            else if (result == RESULT_OK) pairingUi.openAfterSetup();
+            else if (result == SetupActivity.RESULT_REPAIR_PAIRING) navigate("pair");
+            else if (result == RESULT_CANCELED) render();
+        }
         if (request == 73 && result == RESULT_OK && data != null && data.getData() != null) {
             if (lgSetup == null) lgSetup = new LgSetup(this);
             lgSetup.select(data.getData());
@@ -952,7 +976,7 @@ public final class MainActivity extends Activity {
 
     void back() {
         if (phoneUi != null) phoneUi.locationUi.cancelLocation();
-        if (networkBusy && !page.equals("pair")) return;
+        if (!canNavigate() && !page.equals("pair")) return;
         stopAudio();
         if (page.equals("widgets") && widgetUi.cancel()) return;
         if (page.equals("onboarding")) {
@@ -1001,7 +1025,8 @@ public final class MainActivity extends Activity {
             section = "";
             query = "";
             render();
-        } else if (page.equals("settings") || page.equals("updates")) navigate("overview");
+        } else if (page.equals("settings")) tab("overview");
+        else if (page.equals("updates")) navigate("overview");
         else if (!page.equals("tvs")) navigate("tvs");
         else finish();
     }
@@ -1016,6 +1041,7 @@ public final class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         if (tvSetup != null) tvSetup.save(state);
+        if (tvUpdates != null) tvUpdates.save(state);
         if (phoneUi != null) phoneUi.save(state);
         if (widgetUi != null) widgetUi.save(state);
         state.putBoolean("radio-popup", radio != null && radio.popup != null && radio.popup.isShowing());

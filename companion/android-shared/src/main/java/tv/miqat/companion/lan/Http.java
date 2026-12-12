@@ -16,19 +16,22 @@ public final class Http {
     public static final int RECORDING_TIMEOUT_MILLIS = 60000;
     private Http() {}
     public static final class Request {
-        public final String method,path,body;
+        public final String method,path,action,body;
+        public final int routeVersion;
         public final Map<String,String> headers;
         public final InputStream recording;
         public final int recordingLength;
         Request(String method,String path,String body,Map<String,String> headers,InputStream recording,int recordingLength) {
             this.method=method;this.path=path;this.body=body;this.headers=headers;
+            int slash=path.indexOf('/',2);
+            routeVersion=Integer.parseInt(path.substring(2,slash));action=path.substring(slash+1);
             this.recording=recording;this.recordingLength=recordingLength;
         }
     }
     public static Request read(InputStream input,int maximumBody) throws IOException {
         int[] budget={8192};
         String first=line(input,budget);
-        if(!first.matches("(GET|POST) /v1/[a-z-]+ HTTP/1\\.[01]"))throw new IOException("Invalid request line");
+        if(!first.matches("(GET|POST) /v[1-9][0-9]{0,2}/[a-z-]+ HTTP/1\\.[01]"))throw new IOException("Invalid request line");
         String[] parts=first.split(" ");Map<String,String> headers=new LinkedHashMap<>();
         for(String line;(line=line(input,budget)).length()>0;) {
             int split=line.indexOf(':');
@@ -43,7 +46,7 @@ public final class Http {
             if(!length.matches("0|[1-9][0-9]{0,8}"))throw new IOException("Invalid length");
             count=Integer.parseInt(length);
         }
-        if(parts[0].equals("POST") && parts[1].matches("/v1/adhan-(default|fajr)")
+        if(parts[0].equals("POST") && parts[1].matches("/v[1-9][0-9]{0,2}/adhan-(default|fajr)")
                 && "application/octet-stream".equalsIgnoreCase(headers.get("content-type"))) {
             if(count<1 || count>MAX_RECORDING_BYTES)throw new IOException("Invalid recording length");
             return new Request(parts[0],parts[1],"",headers,input,count);
