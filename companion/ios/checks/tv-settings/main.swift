@@ -376,6 +376,13 @@ precondition(InstallerVerificationFailure.temporarilyUnavailable(TVConnectionErr
 precondition(!InstallerVerificationFailure.temporarilyUnavailable(TVConnectionError.httpFailure(status: 403, path: "info")!))
 precondition(InstallerVerificationFailure.pairingRejected(TVConnectionError.denied))
 precondition(!InstallerVerificationFailure.pairingRejected(TVConnectionError.unconfirmedProtocol))
+do {
+    let identity = Data(#"{"protocol":1,"profile":"lg","name":"TV"}"#.utf8)
+    try TVConnectionError.requireCompleteReply(identity.count, expected: Int64(identity.count + 1), command: false)
+    preconditionFailure("A short identity response was accepted")
+} catch TVConnectionError.unconfirmedProtocol {
+    precondition(!InstallerVerificationFailure.temporarilyUnavailable(TVConnectionError.unconfirmedProtocol))
+}
 for failure in [TVConnectionError.denied, .unconfirmedProtocol, .protocolMismatch(peer: 1)] {
     precondition(TVConnectionError.invalidatesAccess(failure))
 }

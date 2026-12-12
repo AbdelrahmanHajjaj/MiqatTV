@@ -34,8 +34,8 @@ final class LGIdentityProtocol: URLProtocol {
         }
         let status: Int
         switch attempt {
-        case 1, 3: status = 503
-        case 2, 4: status = 200
+        case 1: status = 503
+        case 2...4: status = 200
         default:
             if ProcessInfo.processInfo.environment["MIQAT_LG_REJECTION"] == "certificate" {
                 client?.urlProtocol(self, didFailWithError: URLError(.serverCertificateUntrusted))
@@ -50,6 +50,11 @@ final class LGIdentityProtocol: URLProtocol {
             return
         }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        if attempt == 3 {
+            client?.urlProtocol(self, didLoad: body.prefix(body.count / 2))
+            client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+            return
+        }
         client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
     }

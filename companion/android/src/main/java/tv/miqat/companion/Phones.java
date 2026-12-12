@@ -59,6 +59,8 @@ final class Phones {
     private static final String ALIAS="companion-phone-credentials";
     // Activities overlap during recreation; AtomicFile supplies no lock.
     private static final Object LOCK=new Object();
+    // SharedPreferences can update its process-wide map even when commit reports a disk failure.
+    private static final Set<SharedPreferences> UNFLUSHED_PROTOCOLS = Collections.newSetFromMap(new WeakHashMap<>());
     private static final byte[] AAD="Miqat paired TVs v1".getBytes(StandardCharsets.UTF_8);
     private final AtomicFile file;
     private final SharedPreferences protocols;
@@ -184,11 +186,13 @@ final class Phones {
     }
 
     private void removeObsoleteProtocols(Set<String> obsolete) {
-        if (obsolete.isEmpty()) return;
+        if (obsolete.isEmpty() && !UNFLUSHED_PROTOCOLS.contains(protocols)) return;
+        UNFLUSHED_PROTOCOLS.add(protocols);
         try {
             SharedPreferences.Editor removals = protocols.edit();
             for (String key : obsolete) removals.remove(key);
-            if (!removals.commit()) Log.w("MiqatPairing", "Obsolete pairing metadata could not be removed");
+            if (removals.commit()) UNFLUSHED_PROTOCOLS.remove(protocols);
+            else Log.w("MiqatPairing", "Obsolete pairing metadata could not be removed");
         } catch (IllegalStateException | SecurityException failure) {
             Log.w("MiqatPairing", "Could not remove obsolete pairing metadata", failure);
         }

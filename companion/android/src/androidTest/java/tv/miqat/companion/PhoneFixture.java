@@ -16,7 +16,11 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import tv.miqat.companion.lan.*;
 
@@ -135,51 +139,81 @@ final class PhoneFixture implements AutoCloseable {
                 pairing.token(), pairing.token(), "Pending fixture", "", true, version);
         Phones.Phone replacement = new Phones.Phone(pending.url, pending.pin, pending.certificate,
                 pairing.token(), pairing.token(), pending.name, "", true, version);
-        AtomicInteger failures = new AtomicInteger();
-        Phones failing = new Phones(new ContextWrapper(isolated) {
+        AtomicInteger failuresRemaining = new AtomicInteger(2);
+        Set<String> unflushedRemovals = new HashSet<>();
+        Context failedWrites = new ContextWrapper(isolated) {
+            private SharedPreferences memory;
             @Override public SharedPreferences getSharedPreferences(String name, int mode) {
                 SharedPreferences prefs = super.getSharedPreferences(name, mode);
                 if (!name.equals(Phones.PROTOCOL_PREFERENCES)) return prefs;
-                return (SharedPreferences) Proxy.newProxyInstance(SharedPreferences.class.getClassLoader(),
+                if (memory != null) return memory;
+                memory = (SharedPreferences) Proxy.newProxyInstance(SharedPreferences.class.getClassLoader(),
                         new Class<?>[]{SharedPreferences.class}, (proxy, method, args) -> {
+                            if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
+                            if (method.getName().equals("equals")) return proxy == args[0];
+                            if (method.getName().equals("getAll")) {
+                                Map<String, ?> visible = new HashMap<>(prefs.getAll());
+                                visible.keySet().removeAll(unflushedRemovals);
+                                return visible;
+                            }
                             if (!method.getName().equals("edit")) return method.invoke(prefs, args);
                             SharedPreferences.Editor editing = prefs.edit();
-                            boolean[] removing = {false};
+                            Set<String> removing = new HashSet<>(), adding = new HashSet<>();
                             return Proxy.newProxyInstance(SharedPreferences.Editor.class.getClassLoader(),
                                     new Class<?>[]{SharedPreferences.Editor.class}, (editor, operation, values) -> {
-                                        if (operation.getName().equals("remove")) removing[0] = true;
-                                        if (removing[0] && operation.getName().equals("commit")) {
-                                            failures.incrementAndGet();
-                                            return false;
+                                        if (operation.getName().equals("remove")) removing.add((String) values[0]);
+                                        if (operation.getName().equals("putInt")) adding.add((String) values[0]);
+                                        if (operation.getName().equals("commit")) {
+                                            unflushedRemovals.addAll(removing);
+                                            unflushedRemovals.removeAll(adding);
+                                            if (!unflushedRemovals.isEmpty() && failuresRemaining.get() > 0) {
+                                                failuresRemaining.decrementAndGet();
+                                                return false;
+                                            }
+                                            for (String key : unflushedRemovals) editing.remove(key);
+                                            if (!editing.commit()) throw new AssertionError("Fixture metadata write failed");
+                                            unflushedRemovals.clear();
+                                            return true;
                                         }
                                         Object result = operation.invoke(editing, values);
                                         return result == editing ? editor : result;
                                     });
                         });
+                return memory;
             }
-        });
+        };
+        Phones failing = new Phones(failedWrites);
         store.put(other);
         store.put(pending);
         Phones.Phone accepted = failing.update(pending, current -> new Phones.Phone(current.url, current.pin,
                 current.certificate, current.id, current.secret, current.name, "android", false));
-        LanCheck.check(!accepted.pending && failures.get() == 1);
-        verifyReopenedCleanup(metadata, pending, accepted, other);
+        SharedPreferences memory = failedWrites.getSharedPreferences(Phones.PROTOCOL_PREFERENCES, Context.MODE_PRIVATE);
+        LanCheck.check(!accepted.pending && failuresRemaining.get() == 1);
+        String acceptedKey = pending.protocolKey(version);
+        LanCheck.check(metadata.contains(acceptedKey) && !memory.getAll().containsKey(acceptedKey));
+        Phones sameProcess = new Phones(failedWrites);
+        sameProcess.read();
+        LanCheck.check(failuresRemaining.get() == 0 && metadata.contains(acceptedKey));
+        verifyReopenedCleanup(metadata, memory, sameProcess, pending, accepted, other);
         store.remove(accepted);
         store.put(pending);
+        failuresRemaining.set(1);
         failing.put(replacement);
-        LanCheck.check(failures.get() == 2);
-        verifyReopenedCleanup(metadata, pending, replacement, other);
+        LanCheck.check(failuresRemaining.get() == 0);
+        verifyReopenedCleanup(metadata, memory, new Phones(isolated), pending, replacement, other);
+        sameProcess.read();
+        failuresRemaining.set(1);
         failing.remove(replacement);
-        LanCheck.check(failures.get() == 3);
-        verifyReopenedCleanup(metadata, replacement, null, other);
+        LanCheck.check(failuresRemaining.get() == 0);
+        verifyReopenedCleanup(metadata, memory, sameProcess, replacement, null, other);
         store.remove(other);
     }
 
-    private void verifyReopenedCleanup(SharedPreferences metadata, Phones.Phone obsolete, Phones.Phone expected,
-            Phones.Phone other) throws Exception {
+    private void verifyReopenedCleanup(SharedPreferences metadata, SharedPreferences memory, Phones reopened,
+            Phones.Phone obsolete, Phones.Phone expected, Phones.Phone other) throws Exception {
         String oldKey = obsolete.protocolKey(obsolete.pendingProtocol);
-        LanCheck.check(metadata.contains(oldKey));
-        List<Phones.Phone> saved = new Phones(isolated).read();
+        LanCheck.check(metadata.contains(oldKey) && !memory.getAll().containsKey(oldKey));
+        List<Phones.Phone> saved = reopened.read();
         LanCheck.check(!metadata.contains(oldKey) && metadata.contains(other.protocolKey(other.pendingProtocol)));
         LanCheck.check(saved.stream().anyMatch(phone -> phone.credential().equals(other.credential())
                 && phone.pendingProtocol == other.pendingProtocol));

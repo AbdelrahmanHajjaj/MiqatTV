@@ -364,6 +364,9 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
                 throw TVConnectionError.unconfirmedProtocol
             }
             return try decoder.decode(Result.self, from: result)
+        } catch let error as URLError where remoteExchange == .identity {
+            try Task.checkCancellation()
+            throw error
         } catch let error where requiresCompleteLength && !TVConnectionError.invalidatesAccess(error) {
             try Task.checkCancellation()
             Self.reportFailure(error, action: "TV protocol reply")

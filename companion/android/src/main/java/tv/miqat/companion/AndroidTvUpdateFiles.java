@@ -21,7 +21,6 @@ final class AndroidTvUpdateFiles {
     private final MainActivity a;
     private Bundle selection;
     private ManualUpdatePackage selectedFile;
-    private Uri destination;
     private String targetPin;
     private int picker;
     private String status = "";
@@ -30,15 +29,12 @@ final class AndroidTvUpdateFiles {
 
     void save(Bundle state) {
         state.putBundle("android-update-package", selection);
-        state.putString("android-update-destination", destination == null ? null : destination.toString());
         state.putString("android-update-target", targetPin);
         state.putInt("android-update-picker", picker);
     }
 
     void restore(Bundle state) {
         selection = state.getBundle("android-update-package");
-        String uri = state.getString("android-update-destination");
-        destination = uri == null ? null : Uri.parse(uri);
         targetPin = state.getString("android-update-target");
         picker = state.getInt("android-update-picker");
     }
@@ -47,7 +43,6 @@ final class AndroidTvUpdateFiles {
         discard(selectedFile, selection);
         selection = null;
         selectedFile = null;
-        destination = null;
         targetPin = null;
         picker = 0;
         status = "";
@@ -84,7 +79,6 @@ final class AndroidTvUpdateFiles {
             a.views.button(a.body, a.t("tv_manual_update_save"), () -> choose(SAVE_APK)).setTag("tv.update.save");
         }
         if (a.networkBusy || !status.isEmpty()) a.body.addView(a.views.text(a.t(a.networkBusy ? a.networkMessage : status), 15, a.accent));
-        if (destination != null && !a.networkBusy && a.phoneForeground) a.body.post(this::export);
     }
 
     private boolean current() {
@@ -132,8 +126,7 @@ final class AndroidTvUpdateFiles {
         } else if (request == PICK_APK) {
             load("tv_public_verifying", "tv_local_invalid", () -> ManualUpdatePackage.fromLocal(a, uri));
         } else if (selection != null) {
-            destination = uri;
-            export();
+            export(uri);
         }
     }
 
@@ -151,11 +144,13 @@ final class AndroidTvUpdateFiles {
         }, stale -> discard(stale, null));
     }
 
-    private void export() {
-        if (a.networkBusy || destination == null || selection == null || !current()) return;
+    private void export(Uri output) {
+        if (a.networkBusy) {
+            exportFinished("tv_manual_update_save_failed");
+            return;
+        }
         Bundle selected = selection;
         ManualUpdatePackage cached = selectedFile;
-        Uri output = destination;
         status = "";
         a.networkMessage = "tv_manual_update_save";
         a.network(() -> {
@@ -166,7 +161,6 @@ final class AndroidTvUpdateFiles {
     }
 
     private void exportFinished(String message) {
-        destination = null;
         status = message;
         a.render();
     }

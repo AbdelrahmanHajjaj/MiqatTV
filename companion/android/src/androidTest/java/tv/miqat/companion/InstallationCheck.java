@@ -264,13 +264,8 @@ final class InstallationCheck {
             CompanionCheck.check(restored != null && restored != phone, "Save did not return to the recreated phone");
             MainActivity current = restored;
             LiveUiCheck.untilUi(test, () -> find(current.body, current.t("tv_manual_update_saved")) != null);
-            try (InputStream actual = current.getContentResolver().openInputStream(output);
-                    InputStream expected = Files.newInputStream(candidate.toPath())) {
-                CompanionCheck.check(actual != null && java.util.Arrays.equals(digest(actual), digest(expected)),
-                        "The APK saved after recreation differs from the selected Android TV APK");
-            }
-            CompanionCheck.check(android.provider.DocumentsContract.deleteDocument(current.getContentResolver(), output),
-                    "Could not remove the export fixture document");
+            checkSavedApk(current, output, candidate);
+            interruptedExport(test, current, output, candidate);
             deleted = true;
         } finally {
             service.flags = originalFlags;
@@ -283,6 +278,70 @@ final class InstallationCheck {
                         "Could not remove the export fixture document");
             if (restored != null) test.runOnMainSync(restored::finish);
             if (!phone.isDestroyed()) test.runOnMainSync(phone::finish);
+        }
+    }
+
+    private static void interruptedExport(Instrumentation test, MainActivity phone, Uri output, File candidate) throws Exception {
+        Intent destination = new Intent().setData(output);
+        Instrumentation.ActivityMonitor choose = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                return Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())
+                        ? new Instrumentation.ActivityResult(Activity.RESULT_OK, destination) : null;
+            }
+        };
+        test.addMonitor(choose);
+        Instrumentation.ActivityMonitor recreated = null;
+        MainActivity replacement = null;
+        try {
+            synchronized (tv.miqat.installer.ManualUpdatePackage.class) {
+                startSave(test, phone);
+                PhoneUiCheck.on(test, () -> phone.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)));
+                LiveUiCheck.untilUi(test, () -> !phone.phoneForeground);
+                LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
+                checkSaveAvailable(test, phone);
+                startSave(test, phone);
+                recreated = test.addMonitor(MainActivity.class.getName(), null, false);
+                test.runOnMainSync(phone::recreate);
+                replacement = (MainActivity) recreated.waitForActivityWithTimeout(10000);
+                CompanionCheck.check(replacement != null && replacement != phone, "Exporting activity was not recreated");
+                checkSaveAvailable(test, replacement);
+            }
+            CompanionCheck.check(phone.io.awaitTermination(25, java.util.concurrent.TimeUnit.SECONDS),
+                    "Interrupted export worker did not finish");
+            LiveUiCheck.click(test, replacement, "tv.update.save");
+            MainActivity current = replacement;
+            LiveUiCheck.untilUi(test, () -> find(current.body, current.t("tv_manual_update_saved")) != null);
+            CompanionCheck.check(choose.getHits() == 3, "Each explicit Save must open one destination picker");
+            checkSavedApk(current, output, candidate);
+            CompanionCheck.check(android.provider.DocumentsContract.deleteDocument(current.getContentResolver(), output),
+                    "Could not remove the export fixture document");
+        } finally {
+            if (recreated != null) test.removeMonitor(recreated);
+            test.removeMonitor(choose);
+            if (replacement != null) test.runOnMainSync(replacement::finish);
+        }
+    }
+
+    private static void startSave(Instrumentation test, MainActivity phone) throws Exception {
+        LiveUiCheck.click(test, phone, "tv.update.save");
+        LiveUiCheck.untilUi(test, () -> phone.networkBusy && "tv_manual_update_save".equals(phone.networkMessage));
+    }
+
+    private static void checkSaveAvailable(Instrumentation test, MainActivity phone) throws Exception {
+        LiveUiCheck.untilUi(test, () -> phone.phoneForeground && phone.hasWindowFocus());
+        test.waitForIdleSync();
+        PhoneUiCheck.on(test, () -> {
+            View save = phone.body.findViewWithTag("tv.update.save");
+            CompanionCheck.check(!phone.networkBusy && save != null && save.isEnabled(),
+                    "Returning to Updates must preserve the selected APK without restarting an export");
+        });
+    }
+
+    private static void checkSavedApk(MainActivity current, Uri output, File candidate) throws Exception {
+        try (InputStream actual = current.getContentResolver().openInputStream(output);
+                InputStream expected = Files.newInputStream(candidate.toPath())) {
+            CompanionCheck.check(actual != null && java.util.Arrays.equals(digest(actual), digest(expected)),
+                    "The saved document differs from the selected Android TV APK");
         }
     }
 
