@@ -52,20 +52,22 @@ final class PairedDebuggingRecords {
         String retiringPin = retiring == null ? null : retiring.pairingPin();
         String previousHost = retiring == null ? null : retiring.storedHost(records);
         boolean known = has(records, pin);
+        Map<String, ?> stored = records.getAll();
+        boolean currentLegacy = actual.equals(stored.get("serial-" + host));
         if (known && !actual.equals(records.getString(key, ""))) throw new IOException("Paired TV debugging identity changed");
-        for (Map.Entry<String, ?> entry : records.getAll().entrySet()) {
+        for (Map.Entry<String, ?> entry : stored.entrySet()) {
             if (retiringPin != null && (entry.getKey().equals(SERIAL + retiringPin) || entry.getKey().equals(HOST + retiringPin))) continue;
             if (entry.getKey().startsWith(SERIAL) && !entry.getKey().equals(key) && actual.equals(entry.getValue()))
                 throw new IOException("TV debugging identity belongs to another pairing");
             if (!known && entry.getKey().startsWith(HOST) && host.equals(entry.getValue()))
                 throw new IOException("Previously saved address belongs to another pairing");
-            if (!known && entry.getKey().startsWith("serial-") && !entry.getKey().equals("serial-" + host)
+            if (!known && !currentLegacy && entry.getKey().startsWith("serial-")
                     && !(previousHost != null && entry.getKey().equals("serial-" + previousHost))
                     && actual.equals(entry.getValue()))
                 throw new IOException("Legacy debugging identity has a different saved address");
         }
         if (!known && (records.contains("serial-" + host) || records.contains("port-" + host))
-                && !actual.equals(records.getString("serial-" + host, "")))
+                && !currentLegacy)
             throw new IOException("Previously saved TV debugging identity changed");
     }
 
@@ -134,20 +136,19 @@ final class PairedDebuggingRecords {
             PreviousInstallation retiring) throws IOException {
         if (port <= 0 || port > 65535) throw new IOException("Invalid paired TV port");
         verify(records, pin, host, actual, retiring);
-        if (actual.equals(records.getString(SERIAL + pin, null)) && host.equals(records.getString(HOST + pin, null))
+        String previousHost = retiring == null ? records.getString(HOST + pin, null) : retiring.storedHost(records);
+        Map<String, ?> stored = records.getAll();
+        boolean clearCurrent = actual.equals(stored.get("serial-" + host));
+        if (!clearCurrent && actual.equals(records.getString(SERIAL + pin, null)) && host.equals(previousHost)
                 && records.getInt(PORT + pin, 0) == port) return;
         SharedPreferences.Editor editor = records.edit().remove(PREVIOUS + pin);
-        if (retiring != null) {
-            String previousHost = retiring.storedHost(records);
-            if (retiring.pairingPin() != null) {
-                String previousPin = retiring.pairingPin();
-                editor.remove(SERIAL + previousPin).remove(HOST + previousPin).remove(PORT + previousPin);
-            }
-            if (previousHost != null && actual.equals(records.getString("serial-" + previousHost, null)))
-                editor.remove("serial-" + previousHost).remove("port-" + previousHost);
-            if (actual.equals(records.getString("serial-" + host, null)))
-                editor.remove("serial-" + host).remove("port-" + host);
+        if (retiring != null && retiring.pairingPin() != null) {
+            String previousPin = retiring.pairingPin();
+            editor.remove(SERIAL + previousPin).remove(HOST + previousPin).remove(PORT + previousPin);
         }
+        if (previousHost != null && !host.equals(previousHost) && actual.equals(stored.get("serial-" + previousHost)))
+            editor.remove("serial-" + previousHost).remove("port-" + previousHost);
+        if (clearCurrent) editor.remove("serial-" + host).remove("port-" + host);
         if (!editor.putString(SERIAL + pin, actual).putString(HOST + pin, host).putInt(PORT + pin, port).commit())
             throw new IOException("Could not save paired TV debugging identity");
     }

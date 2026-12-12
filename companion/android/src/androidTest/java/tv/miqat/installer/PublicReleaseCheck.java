@@ -36,10 +36,11 @@ public final class PublicReleaseCheck {
             check(PairedDebuggingRecords.port(records, first, oldHost) == 0
                             && PairedDebuggingRecords.port(records, first, newHost) == 7000
                             && PairedDebuggingRecords.port(records, second, newHost) == 6000
-                            && "FIRST_TV".equals(records.getString("serial-" + oldHost, "")),
-                    "Moving a verified TV preserves the other TV and old migration record");
+                            && !records.contains("serial-" + oldHost) && !records.contains("port-" + oldHost),
+                    "Moving a verified TV preserves the other TV and retires its converted address");
             String incompleteHost = "192.0.2.15", oldOnlyHost = "192.0.2.16";
-            records.edit().putInt("port-" + incompleteHost, 5050)
+            records.edit().putString("serial-" + oldHost, "FIRST_TV").putInt("port-" + oldHost, 5000)
+                    .putInt("port-" + incompleteHost, 5050)
                     .putString("serial-" + oldOnlyHost, "LEGACY_ONLY").apply();
             java.util.Map<String, ?> before = records.getAll();
             rejects(() -> PairedDebuggingRecords.confirm(records, third, incompleteHost, 5050, "THIRD_TV"));
@@ -89,9 +90,47 @@ public final class PublicReleaseCheck {
             check(PairedDebuggingRecords.port(records, first, oldHost) == 9000,
                     "Another TV can use the vacated address after the matching legacy record is retired");
             movedLegacyInstallation(records, second, newHost);
+            currentLegacyInstallation(records);
         } finally {
             check(records.edit().clear().commit(), "Could not remove the test records");
         }
+    }
+
+    private static void currentLegacyInstallation(android.content.SharedPreferences records) throws Exception {
+        String pin = "f".repeat(64), serial = "CURRENT_LEGACY_TV";
+        String older = "192.0.2.31", current = "192.0.2.32", moved = "192.0.2.33";
+        check(records.edit().putString("serial-" + current, serial).putInt("port-" + current, 5100)
+                        .putString("serial-" + older, serial).putInt("port-" + older, 5050).commit(),
+                "Cannot prepare a current and historical legacy address for the same serial");
+        Map<String, ?> before = records.getAll();
+        PairedAndroidUpdate.SetupQuery unexpected = path -> { throw new AssertionError("Unexpected comparison for a legacy connection"); };
+        rejects(() -> PairedAndroidUpdate.checkRepair(records, moved, 6100, pin, serial, unexpected));
+        rejects(() -> PairedDebuggingRecords.confirm(records, pin, current, 6100, "DIFFERENT_TV"));
+        check(records.getAll().equals(before), "A different serial or ambiguous noncurrent address must preserve all records");
+        check(PairedAndroidUpdate.checkRepair(records, current, 6100, pin, serial, unexpected) == null,
+                "The selected TV at its saved address must retain the old update route after an address change");
+        PairedDebuggingRecords.confirm(records, pin, current, 6100, serial);
+        Map<String, Object> bound = new HashMap<>(before);
+        bound.remove("serial-" + current);
+        bound.remove("port-" + current);
+        bound.put("paired-serial-" + pin, serial);
+        bound.put("paired-host-" + pin, current);
+        bound.put("paired-port-" + pin, 6100);
+        check(records.getAll().equals(bound), "Only the confirmed current-address legacy tuple may be converted");
+        check(records.edit().putString("serial-" + current, serial).putInt("port-" + current, 5100).commit(),
+                "Cannot prepare a previously converted legacy record");
+        PairedDebuggingRecords.confirm(records, pin, current, 6100, serial);
+        check(records.getAll().equals(bound), "An unchanged pairing must also retire its leftover matching legacy tuple");
+        check(records.edit().putString("serial-" + current, serial).putInt("port-" + current, 5100).commit(),
+                "Cannot prepare a saved installation before moving");
+        PairedDebuggingRecords.confirm(records, pin, moved, 6200, serial);
+        bound.put("paired-host-" + pin, moved);
+        bound.put("paired-port-" + pin, 6200);
+        check(records.getAll().equals(bound), "Moving the verified pairing must free its old address and preserve uncertain aliases");
+        String nextPin = "1".repeat(64);
+        PairedDebuggingRecords.confirm(records, nextPin, current, 6300, "NEXT_LEGACY_TV");
+        check(PairedDebuggingRecords.port(records, nextPin, current) == 6300 && PairedDebuggingRecords.port(records, pin, moved) == 6200,
+                "A different TV can occupy the vacated address while the original TV keeps its pairing");
     }
 
     private static void movedLegacyInstallation(android.content.SharedPreferences records, String otherPin, String otherHost)
