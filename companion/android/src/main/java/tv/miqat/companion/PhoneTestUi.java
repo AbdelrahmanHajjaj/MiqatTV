@@ -15,8 +15,8 @@ final class PhoneTestUi {
         if (!pending && !running && !previews) for (boolean adhan : new boolean[] {true, false}) {
             View action = a.views.navigationRow(parent, adhan ? "mihrab" : "bell",
                     label(a, adhan ? "tests.phone-adhan" : "tests.phone-notification"), a.t("phone_test_delay"), () -> {
-                        String result = PhoneAlertTest.schedule(a, adhan);
-                        if (!PhoneAlertTest.pending(a)) a.notice(result);
+                        PhoneAlertTest.Result result = PhoneAlertTest.schedule(a, adhan);
+                        if (!PhoneAlertTest.pending(a)) a.notice(result.messageKey);
                         a.render();
                     });
             action.setTag(adhan ? "phone.test.adhan" : "phone.test.notification");
@@ -57,7 +57,7 @@ final class PhoneTestUi {
     }
 
     private static boolean running() {
-        return PhoneAlertTest.previewing() || PhonePlayback.currentId().startsWith("phone:test:");
+        return PhonePlayback.testPlaying();
     }
 
     private static void renderSamples(MainActivity a, LinearLayout parent) {
@@ -87,16 +87,16 @@ final class PhoneTestUi {
                 preview(a, prayer, PhoneTestPreview.ANNOUNCEMENT)).setTag(announcement);
         String background = PhoneControls.id("tests.background", Widget.BUTTON);
         a.views.navigationRow(parent, "clock", label(a, background), "", () -> {
-            String result = PhoneAlertTest.schedule(a, prayer);
-            if (!PhoneAlertTest.pending(a)) a.notice(result);
+            PhoneAlertTest.Result result = PhoneAlertTest.schedule(a, prayer);
+            if (!PhoneAlertTest.pending(a)) a.notice(result.messageKey);
             a.render();
         }).setTag(background);
     }
 
     private static Runnable preview(MainActivity a, int prayer, PhoneTestPreview kind) {
         return () -> {
-            String result = PhoneAlertTest.preview(a, prayer, kind);
-            if (!result.isEmpty()) a.notice(result);
+            PhoneAlertTest.Result result = PhoneAlertTest.preview(a, prayer, kind);
+            if (result != PhoneAlertTest.Result.STARTED) a.notice(result.messageKey);
         };
     }
 

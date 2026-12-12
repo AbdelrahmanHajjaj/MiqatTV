@@ -4,6 +4,7 @@ import android.content.Context;
 
 import android.util.Log;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import tv.miqat.companion.core.DemoTv;
@@ -11,6 +12,7 @@ import tv.miqat.companion.core.SettingSpec;
 import tv.miqat.core.UiContract;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -22,7 +24,7 @@ final class Catalog {
     private static final String TAG = "MiqatCatalog";
     final JSONObject data;
 
-    Catalog(Context context) throws Exception {
+    Catalog(Context context) throws IOException, JSONException {
         try (InputStream input = context.getAssets().open("catalog.json")) {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             byte[] buffer = new byte[8192];

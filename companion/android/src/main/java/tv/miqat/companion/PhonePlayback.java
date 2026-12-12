@@ -37,7 +37,7 @@ public final class PhonePlayback extends Service {
             catch(Exception failure){Log.e(TAG,"Playback tick failed",failure);failed();}
         }
     };
-    private boolean preview, started, paused, defaultAudio, lengthPreview, testing;
+    private boolean preview, started, paused, defaultAudio, lengthPreview, testing, testPreview;
     private boolean mediaWasPlaying;
     private String eventId = "", customHash = "", recordingName = "";
     private android.graphics.Bitmap artwork;
@@ -71,6 +71,16 @@ public final class PhonePlayback extends Service {
 
     static String currentId() {
         return active == null ? "" : active.eventId;
+    }
+
+    static boolean testPreviewPlaying() {
+        PhonePlayback service = active;
+        return service != null && service.testPreview;
+    }
+
+    static boolean testPlaying() {
+        PhonePlayback service = active;
+        return service != null && (service.testing || service.testPreview);
     }
 
     static void openControls(Activity activity) {
@@ -155,14 +165,15 @@ public final class PhonePlayback extends Service {
         }
         String id = intent.getStringExtra("id");
         if (active == this && Objects.equals(id, eventId)) return START_NOT_STICKY;
-        if (PhoneAlertTest.isPreview(id)) {
+        boolean incomingPreview = PhoneAlertTest.PLAY_PREVIEW.equals(action);
+        if (incomingPreview) {
             if (!PhoneAlertTest.admitPreview(id)) {
                 if (active != this) stopSelf(startId);
                 return START_NOT_STICKY;
             }
             if (active != null) {
                 if (!PhoneAlertTest.previewing()) {
-                    PhoneAlertTest.previewResult(this, "phone_stop_first");
+                    PhoneAlertTest.saveResult(this, PhoneAlertTest.Result.STOP_FIRST);
                     MainActivity.refreshTestPreviews();
                 }
                 return START_NOT_STICKY;
@@ -171,19 +182,19 @@ public final class PhonePlayback extends Service {
         String testToken = intent.getStringExtra("test-token");
         if (testToken != null) {
             if (!testToken.equals(id) || scheduled() || !PhoneAlertTest.starting(this, id)) {
-                PhoneAlertTest.finished(this, testToken, "phone_stop_first");
+                PhoneAlertTest.finished(this, testToken, PhoneAlertTest.Result.STOP_FIRST);
                 if (active != this) stopSelf();
                 return START_NOT_STICKY;
             }
         }
         release();
         testing = testToken != null;
+        testPreview = incomingPreview;
         active = this;
         preview = intent.getBooleanExtra("preview", false);
         lengthPreview = preview && intent.getBooleanExtra("length-preview", false);
         previewPercent = intent.getIntExtra("length-percent", 100);
-        previewCapSeconds = preview ? intent.getIntExtra("preview-cap-seconds", 0)
-                : testing ? intent.getIntExtra("test-cap-seconds", 0) : 0;
+        previewCapSeconds = preview ? intent.getIntExtra("preview-cap-seconds", 0) : 0;
         customHash = preview ? intent.getStringExtra("custom-audio-hash") : "";
         if (customHash == null) customHash = "";
         eventId = id == null ? "" : id;
@@ -522,8 +533,8 @@ public final class PhonePlayback extends Service {
             settings = PhoneStore.read(this);
             boolean notifications = PhoneAlarms.notifications(this);
             if (!notifications || !preview && !allowed(settings, prayer)) {
-                if (!notifications && PhoneAlertTest.isPreview(eventId))
-                    PhoneAlertTest.previewResult(this, "phone_permission_missing");
+                if (!notifications && testPreview)
+                    PhoneAlertTest.saveResult(this, PhoneAlertTest.Result.PERMISSION_MISSING);
                 stopSelf();
                 return;
             }
@@ -541,7 +552,7 @@ public final class PhonePlayback extends Service {
             publishPlayback();
             progressClock.postDelayed(progressTick,1000);
             MainActivity.showPlayingAdhan();
-            if (!testing && !PhoneAlertTest.isPreview(eventId))
+            if (!testing && !testPreview)
                 PhoneStore.preferences(this).edit().remove("audio-error").apply();
             Vibrator vibrator = getSystemService(Vibrator.class);
             if (!preview && !testing && vibrator != null && vibrator.hasVibrator()
@@ -556,8 +567,8 @@ public final class PhonePlayback extends Service {
     }
 
     private void reportPlaybackError() {
-        if (testing) PhoneAlertTest.finished(this, eventId, "phone_test_failed");
-        else if (PhoneAlertTest.isPreview(eventId)) PhoneAlertTest.previewResult(this, "audio_failed");
+        if (testing) PhoneAlertTest.finished(this, eventId, PhoneAlertTest.Result.FAILED);
+        else if (testPreview) PhoneAlertTest.saveResult(this, PhoneAlertTest.Result.PREVIEW_FAILED);
         else PhoneStore.preferences(this).edit().putString("audio-error", "phone_audio_failed").apply();
     }
 
@@ -605,14 +616,13 @@ public final class PhonePlayback extends Service {
         Vibrator vibrator = getSystemService(Vibrator.class);
         if (vibrator != null) vibrator.cancel();
         if (testing) {
-            PhoneAlertTest.finished(this, eventId, "phone_test_finished");
+            PhoneAlertTest.finished(this, eventId, PhoneAlertTest.Result.FINISHED);
             testing = false;
         }
     }
 
     @Override
     public void onDestroy() {
-        boolean testPreview = PhoneAlertTest.isPreview(eventId);
         release();
         if (active == this) active = null;
         PhoneRadio.adhanEnded();

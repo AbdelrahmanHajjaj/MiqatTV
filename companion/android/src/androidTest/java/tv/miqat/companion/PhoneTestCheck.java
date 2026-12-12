@@ -8,11 +8,14 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ListView;
 import android.widget.TextView;
+import org.json.JSONException;
 import org.json.JSONObject;
 import tv.miqat.companion.core.PhoneTestPreview;
 import tv.miqat.core.UiContract;
 import tv.miqat.core.ReminderEvent;
 import tv.miqat.ui.AndroidUiBinding.Widget;
+
+import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
@@ -27,6 +30,9 @@ final class PhoneTestCheck {
     private static final String REAL_SCHEDULE_FIXTURE =
             "{\"id\":\"real-schedule\",\"kind\":\"call\",\"prayer\":0,\"time\":1,\"prayerTime\":1}";
     private static final String REAL_CLAIMS_FIXTURE = "[\"real-claim\"]";
+    private static final int CONFIGURED_TEST_DURATION_SECONDS = 30;
+    private static final long FINISH_TOLERANCE_MS = 2_000L;
+    private static final long FINISH_DEADLINE_MARGIN_MS = 6_000L;
 
     private static android.service.notification.StatusBarNotification notice(Context c) {
         return Arrays.stream(c.getSystemService(NotificationManager.class).getActiveNotifications())
@@ -45,7 +51,9 @@ final class PhoneTestCheck {
             PhoneAlarms.cancel(c);PhoneAlertTest.cancel(c);
             Map<String,String> values=new LinkedHashMap<>();values.put("reminders.enabled","false");
             values.put("prayer.location-ready","false");values.put("reminders.voice","almalki");
-            values.put("reminders.volume","0");values.put("reminders.duration","0");values.put("reminders.length-percent","100");
+            values.put("reminders.volume","0");
+            values.put("reminders.duration", Integer.toString(CONFIGURED_TEST_DURATION_SECONDS));
+            values.put("reminders.length-percent","100");
             values.put("reminders.full-screen","false");
             for(String prayer:PhoneStore.PRAYERS)if(!prayer.equals("sunrise")) {
                 values.put("call."+prayer+".enabled","false");values.put("call."+prayer+".mode","off");values.put("call."+prayer+".weekdays","0");
@@ -55,11 +63,14 @@ final class PhoneTestCheck {
             PhoneStore.read(c).changed(values).save(c);
             prefs.edit().putBoolean("onboarding-seen", true).commit();
             String savedSettings=prefs.getString("settings","");
+            wrongSettingsTypeReportsFailure(c, prefs, savedSettings);
+            invalidSettingsReleaseClaim(test, c, prefs, savedSettings);
             bootBroadcastsPreserveCurrentTests(c, prefs);
             selectedTestPreviews(test, app);
             CompanionCheck.check(savedSettings.equals(prefs.getString("settings","")), "Local tests changed the prayer settings");
             seedRealPrayerState(prefs);
-            CompanionCheck.check(PhoneAlertTest.scheduleFixture(c,true,12).equals("phone_test_pending"),"Disabled prayer flags must not block an explicit test");
+            CompanionCheck.check(PhoneAlertTest.schedule(c, true) == PhoneAlertTest.Result.PENDING,
+                    "Disabled prayer flags must not block an explicit test");
             JSONObject cancelled=new JSONObject(prefs.getString("test-event",""));
             CompanionCheck.check(cancelled.getLong("due")-cancelled.getLong("created")==30000
                     && PhoneAlertTest.claim(c,cancelled.getString("id"),cancelled.getLong("due")-1)==null
@@ -75,7 +86,7 @@ final class PhoneTestCheck {
             JSONObject claimed=new JSONObject(prefs.getString("test-event",""));
             CompanionCheck.check(PhoneAlertTest.claim(c,claimed.getString("id"),claimed.getLong("due"))!=null,
                     "Could not model the claimed receiver-to-service handoff");
-            CompanionCheck.check(PhoneAlertTest.pending(c)&&PhoneAlertTest.schedule(c,false).equals("phone_test_pending"),
+            CompanionCheck.check(PhoneAlertTest.pending(c) && PhoneAlertTest.schedule(c, false) == PhoneAlertTest.Result.PENDING,
                     "Claimed test lost cancellation or allowed a second test before service startup");
             PhoneAlertTest.cancel(c);
             CompanionCheck.check(!PhoneAlertTest.pending(c)&&!prefs.contains("active-test"),"Cancelled claimed test left a ghost counter");
@@ -88,7 +99,8 @@ final class PhoneTestCheck {
                     && realPrayerStatePreserved(prefs),"Explicit tests modified real prayer state");
             PhoneAlertTest.cancel(c);
             prefs.edit().putString("audio-error", "fixture-live-audio-error").commit();
-            CompanionCheck.check(PhoneAlertTest.scheduleFixture(c,true,12).equals("phone_test_pending"),"Adhan test did not arm normally");
+            CompanionCheck.check(PhoneAlertTest.schedule(c, true) == PhoneAlertTest.Result.PENDING,
+                    "Adhan test did not arm normally");
             JSONObject adhan=new JSONObject(prefs.getString("test-event",""));
             PhoneAlarms.rebuild(c);
             CompanionCheck.check(PhoneAlertTest.pending(c)&&new JSONObject(prefs.getString("test-event","")).getString("id").equals(adhan.getString("id")),
@@ -101,8 +113,11 @@ final class PhoneTestCheck {
                     && PhonePlayback.currentId().equals(adhan.getString("id")),"Test playback bypassed grace/token validation");
             long started=SystemClock.elapsedRealtime();
             PhoneAlertTest.fire(c,adhan.getString("id"));
-            PhoneRuntimeCheck.await(test,()->!PhonePlayback.playing(),16000,"Fixture test audio exceeded its explicit twelve-second cap");
-            CompanionCheck.check(SystemClock.elapsedRealtime()-started>=10000&&!prefs.contains("active-test")
+            long durationMs = CONFIGURED_TEST_DURATION_SECONDS * 1000L;
+            PhoneRuntimeCheck.await(test, () -> !PhonePlayback.playing(), durationMs + FINISH_DEADLINE_MARGIN_MS,
+                    "Scheduled test audio exceeded the configured duration");
+            CompanionCheck.check(SystemClock.elapsedRealtime() - started >= durationMs - FINISH_TOLERANCE_MS
+                    && !prefs.contains("active-test")
                     && !prefs.contains("test-event")
                     && "phone_test_finished".equals(PhoneAlertTest.result(c)),
                     "Test did not finish and release its one-shot token");
@@ -135,7 +150,7 @@ final class PhoneTestCheck {
 
     private static void bootBroadcastsPreserveCurrentTests(Context c, SharedPreferences prefs) throws Exception {
         for (String action : new String[] {Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_BOOT_COMPLETED}) {
-            CompanionCheck.check(PhoneAlertTest.schedule(c, true).equals("phone_test_pending"), "Cannot arm boot test");
+            CompanionCheck.check(PhoneAlertTest.schedule(c, true) == PhoneAlertTest.Result.PENDING, "Cannot arm boot test");
             String pending = prefs.getString("test-event", "");
             JSONObject record = new JSONObject(pending);
             int currentBoot = record.getInt("boot");
@@ -161,7 +176,7 @@ final class PhoneTestCheck {
             CompanionCheck.check(!prefs.contains("test-event") && !prefs.contains("active-test"),
                     "Boot broadcast retained an invalid boot epoch");
         }
-        CompanionCheck.check(PhoneAlertTest.schedule(c, false).equals("phone_test_pending"), "Cannot arm replacement test");
+        CompanionCheck.check(PhoneAlertTest.schedule(c, false) == PhoneAlertTest.Result.PENDING, "Cannot arm replacement test");
         PhoneAlertTest.onSystemBroadcast(c, Intent.ACTION_MY_PACKAGE_REPLACED);
         CompanionCheck.check(!prefs.contains("test-event") && !PhoneAlertTest.pending(c),
                 "Package replacement retained a pending test");
@@ -175,6 +190,57 @@ final class PhoneTestCheck {
     private static boolean realPrayerStatePreserved(SharedPreferences prefs) {
         return REAL_SCHEDULE_FIXTURE.equals(prefs.getString("next-event", null))
                 && REAL_CLAIMS_FIXTURE.equals(prefs.getString("handled", null));
+    }
+
+    private static void wrongSettingsTypeReportsFailure(Context c, SharedPreferences prefs, String savedSettings)
+            throws JSONException {
+        try {
+            CompanionCheck.check(prefs.edit().putInt("settings", 0).commit(), "Cannot prepare wrong settings type");
+            try {
+                PhoneStore.read(c);
+                throw new AssertionError("Settings read accepted a non-text preference");
+            } catch (IOException invalid) {
+                Throwable cause = invalid.getCause();
+                CompanionCheck.check(cause instanceof PhoneFailure
+                                && ClassCastException.class.getName().equals(cause.getMessage())
+                                && Arrays.stream(cause.getStackTrace()).anyMatch(frame ->
+                                        PhoneStore.class.getName().equals(frame.getClassName())
+                                                && "read".equals(frame.getMethodName())),
+                        "Settings read lost the redacted preference type exception or stack");
+            }
+            CompanionCheck.check(PhoneAlertTest.schedule(c, true) == PhoneAlertTest.Result.FAILED,
+                    "Wrong settings type did not report a scheduling failure");
+            CompanionCheck.check(PhoneAlertTest.preview(c, 0, PhoneTestPreview.ADHAN_SHORT) == PhoneAlertTest.Result.PREVIEW_FAILED
+                    && !PhoneAlertTest.pending(c) && !PhonePlayback.playing(), "Wrong settings type did not reject the preview");
+        } finally {
+            prefs.edit().putString("settings", savedSettings).apply();
+            PhoneAlertTest.cancel(c);
+        }
+    }
+
+    private static void invalidSettingsReleaseClaim(Instrumentation test, Context c, SharedPreferences prefs, String savedSettings)
+            throws JSONException {
+        PhoneRuntimeCheck.await(test, () -> SystemClock.elapsedRealtime() >= PhoneAlertTest.GRACE_MS,
+                PhoneAlertTest.GRACE_MS, "Emulator did not reach the test alert grace period");
+        CompanionCheck.check(PhoneAlertTest.schedule(c, true) == PhoneAlertTest.Result.PENDING,
+                "Cannot arm the Adhan test for invalid settings");
+        JSONObject record = new JSONObject(prefs.getString("test-event", ""));
+        long due = SystemClock.elapsedRealtime();
+        record.put("created", due - PhoneAlertTest.GRACE_MS).put("due", due);
+        JSONObject invalid = new JSONObject(savedSettings);
+        invalid.getJSONObject("values").put("prayer.location", "fixture-unknown-city");
+        try {
+            CompanionCheck.check(prefs.edit().putString("test-event", record.toString())
+                    .putString("settings", invalid.toString()).commit(), "Cannot prepare invalid phone settings");
+            CompanionCheck.check(PhoneAlertTest.pending(c), "Invalid-settings callback did not have a valid due token");
+            PhoneAlertTest.fire(c, record.getString("id"));
+            CompanionCheck.check(!prefs.contains("test-event") && !prefs.contains("active-test")
+                    && PhoneAlertTest.Result.FAILED.messageKey.equals(PhoneAlertTest.result(c))
+                    && !PhonePlayback.playing(), "Invalid settings retained a claimed Adhan test");
+        } finally {
+            prefs.edit().putString("settings", savedSettings).apply();
+            PhoneAlertTest.cancel(c);
+        }
     }
 
     private static void selectedTestPreviews(Instrumentation test, SharedPreferences app) throws Exception {
@@ -246,7 +312,7 @@ final class PhoneTestCheck {
 
     private static void checkBootResultUi(Instrumentation test, MainActivity activity) throws Exception {
         SharedPreferences prefs = PhoneStore.preferences(activity);
-        PhoneAlertTest.previewResult(activity, "phone_test_sent");
+        PhoneAlertTest.saveResult(activity, PhoneAlertTest.Result.SENT);
         int current = prefs.getInt("test-result-boot", -1);
         CompanionCheck.check(current >= 0, "The test result has no boot count");
         for (String action : new String[] {Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_BOOT_COMPLETED}) {
@@ -254,7 +320,7 @@ final class PhoneTestCheck {
             checkRenderedResult(test, activity, "phone_test_sent");
         }
 
-        CompanionCheck.check(PhoneAlertTest.schedule(activity, false).equals("phone_test_pending"),
+        CompanionCheck.check(PhoneAlertTest.schedule(activity, false) == PhoneAlertTest.Result.PENDING,
                 "Could not prepare a test record for the previous boot");
         JSONObject record = new JSONObject(prefs.getString("test-event", ""));
         int prior = current == 0 ? 1 : current - 1;
@@ -591,7 +657,7 @@ final class PhoneTestCheck {
                     "A failed test preview overwrote the real Adhan error");
             PhoneRuntimeCheck.await(test, () -> !PhonePlayback.playing(), 5000, "Failed preview retained playback");
 
-            CompanionCheck.check(PhoneAlertTest.schedule(activity, 0).equals("phone_test_pending"),
+            CompanionCheck.check(PhoneAlertTest.schedule(activity, 0) == PhoneAlertTest.Result.PENDING,
                     "Selected scheduled test did not arm");
             JSONObject record = new JSONObject(prefs.getString("test-event", ""));
             long due = SystemClock.elapsedRealtime();
