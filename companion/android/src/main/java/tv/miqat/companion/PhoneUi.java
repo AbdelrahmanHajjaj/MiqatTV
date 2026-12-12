@@ -30,8 +30,6 @@ import java.util.*;
 final class PhoneUi {
     private static final String TAG = "MiqatPhoneUi";
     private android.app.AlertDialog updateDialog;
-    private AlertDialog visitDialog;
-    private boolean updateVisitDue;
     final MainActivity a;
     PhoneData data;
     PhoneStore settings;
@@ -348,28 +346,15 @@ final class PhoneUi {
         updateDialog = ReleaseNotes.showAfterUpdate(a.views.dialog(), a.ar, a.t(data.actionLabel(PhoneControls.id("about.changelog", Widget.BUTTON))), a.t("back"));
     }
 
-    private boolean automaticUpdatesEnabled() {
-        try {
-            return PhoneStore.read(a).value("about.auto-updates").equals("true");
-        } catch (Exception unavailable) {
-            Log.w(TAG, "Setting state unavailable", unavailable);
-            return false;
-        }
-    }
-
     void checkForUpdates() {
         if (data == null) return;
-        boolean enabled = automaticUpdatesEnabled();
         AboutUpdates.Labels labels = updateLabels();
-        if (!UpdateJob.setDaily(a, enabled, labels)) Log.w(TAG, "Could not schedule daily updates");
-        updateVisitDue = visitDialog == null || !visitDialog.isShowing();
+        if (!UpdateJob.reconcileDaily(a, labels)) Log.w(TAG, "Could not schedule daily updates");
     }
 
     boolean showUpdateResultOnFocus() {
-        if (!updateVisitDue || !a.phoneForeground || updateDialog != null && updateDialog.isShowing()) return false;
-        updateVisitDue = false;
-        visitDialog = AboutUpdates.onVisit(a, a.views.dialog(), a.ar, updateLabels());
-        return visitDialog != null;
+        return (updateDialog == null || !updateDialog.isShowing()) && tv.miqat.companion.about.UpdateVisits.takeFocus(a)
+                && AboutUpdates.onVisit(a, a.views.dialog(), a.ar, updateLabels()) != null;
     }
 
     private void openAboutLink(String url) {
@@ -1166,8 +1151,7 @@ final class PhoneUi {
                 settings = next;
             }
             if (redraw) pending = "";
-            if (changes.containsKey("about.auto-updates") && !UpdateJob.setDaily(a,
-                    settings.value("about.auto-updates").equals("true"), updateLabels())) {
+            if (changes.containsKey("about.auto-updates") && !UpdateJob.reconcileDaily(a, updateLabels())) {
                 a.notice("aboutUpdateFailed");
             }
             PhoneAlarms.rebuild(a);
@@ -1298,7 +1282,7 @@ final class PhoneUi {
                                                         .commit())
                                                     throw new IllegalStateException();
                                                 PhoneAudio.cleanup(a);
-                                                UpdateJob.setDaily(a, false, updateLabels());
+                                                UpdateJob.reconcileDaily(a, updateLabels());
                                                 resetNavigation();
                                                 a.section = "";
                                                 a.page = "onboarding";

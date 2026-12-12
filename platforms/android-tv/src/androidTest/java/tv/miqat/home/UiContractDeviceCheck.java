@@ -5,6 +5,7 @@ import android.app.Instrumentation;
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.RectF;
@@ -54,6 +55,7 @@ final class UiContractDeviceCheck {
         SettingsActivity[] active = new SettingsActivity[1];
         StringBuilder trace = new StringBuilder();
         try {
+            checkDailyStartup(test);
             Prefs.City city = Prefs.city(test.getTargetContext());
             PrayerMethod customMethod = city.method == PrayerMethod.EGYPTIAN ? PrayerMethod.UMM_AL_QURA : PrayerMethod.EGYPTIAN;
             prefs.edit().putString("city", city.id).putString("method", customMethod.name())
@@ -1249,6 +1251,32 @@ final class UiContractDeviceCheck {
         }
         aboutAfterUpdate(test, settings);
         waitFocus(settings);
+    }
+
+    static void checkDailyStartup(Instrumentation test) {
+        Context context = test.getTargetContext();
+        JobScheduler jobs = context.getSystemService(JobScheduler.class);
+        JobInfo original = jobs.getPendingJob(UpdateJob.DAILY);
+        SharedPreferences prefs = Prefs.of(context);
+        boolean present = prefs.contains(AboutActivity.AUTO_UPDATES);
+        boolean enabled = prefs.getBoolean(AboutActivity.AUTO_UPDATES, false);
+        Activity home = null;
+        try {
+            check(prefs.edit().putBoolean(AboutActivity.AUTO_UPDATES, false).commit(), "Save TV update opt-out");
+            JobInfo stale = new JobInfo.Builder(UpdateJob.DAILY, new android.content.ComponentName(context, UpdateJob.class))
+                    .setPersisted(true).setMinimumLatency(86_400_000).build();
+            check(jobs.schedule(stale) == JobScheduler.RESULT_SUCCESS, "Queue a stale TV daily job");
+            home = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            check(jobs.getPendingJob(UpdateJob.DAILY) == null, "Starting Home removes a stale job with automatic updates off");
+        } finally {
+            if (home != null) onMain(test, home::finish);
+            SharedPreferences.Editor restore = prefs.edit();
+            if (present) restore.putBoolean(AboutActivity.AUTO_UPDATES, enabled);
+            else restore.remove(AboutActivity.AUTO_UPDATES);
+            check(restore.commit(), "Restore saved TV update preference");
+            if (original == null) jobs.cancel(UpdateJob.DAILY);
+            else check(jobs.schedule(original) == JobScheduler.RESULT_SUCCESS, "Restore original TV daily job");
+        }
     }
 
     private static void checkDailyUpdate(Instrumentation test, AboutActivity about) {

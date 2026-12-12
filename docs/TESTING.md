@@ -118,9 +118,10 @@ prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line.
 | `widget-small` | Every widget at minimum and larger bounds, both languages and text scales, circle ring refresh. | Exact alarms available; up to 11 minutes. |
 | `public-release` | Release selection, checksums and atomic downloads, without network. | — |
 | `update-background` | Scheduling the next local midnight, calculating midnight across daylight-saving transitions, opt-in and opt-out, a manually accepted offer surviving Back and activity destruction, update progress and a single failure report on return. | Owned offline phone emulator with notifications enabled. |
-| `update-opt-out` | Disabling the About switch during release lookup prevents download. Disabling it with a verified APK staged abandons the session before commit. | Owned phone emulator with notifications enabled, no pending installer sessions and a newer same-signed `update-fixture.apk` in the app cache. |
+| `update-opt-out` | Saving an opt-out prevents lookup or commit even with a stale job. A time-zone change can defer a queued transfer to local midnight. An OS interruption keeps the transfer eligible for retry. | Owned phone emulator with notifications enabled, no pending installer sessions and a newer same-signed `update-fixture.apk` in the app cache. |
 | `update-install` | APK identity and commit after the activity finishes. Below API 31 the notification opens Android's confirmation. | Newer same-signed APK at the app cache's `update-fixture.apk`, notifications enabled. |
-| `update-approval` | Android approval while About is open and after returning to Credits. Back dismisses the deferred offer, and cancelling the installer returns to About. | Owned English emulator with notifications disabled, installs from Miqat allowed, and a newer same-signed `update-fixture.apk` in the app cache. |
+| `update-approval` | Android approval while About is open, after returning to Credits, and after a translucent activity pauses Miqat without stopping it. A later visit can recover a dismissed approval. Back dismisses the deferred offer, and cancelling the installer returns to About. | Owned English emulator with notifications disabled, installs from Miqat allowed, and a newer same-signed `update-fixture.apk` in the app cache. |
+| `update-recovery-prepare`, then `update-recovery` | Run the recovery check once in a fresh process, reboot the emulator, and run it again. A live installer callback survives the process restart. After reboot, a sealed session that lost its callback allows a new manual install. | Owned offline emulator with installs from Miqat allowed, an empty installer queue and a newer same-signed `update-fixture.apk` in the app cache. |
 | `update-installed` | On API 31+, after `update-install`, the fixture version is installed. | Wait for the update to finish; watch that no Android confirmation opens. |
 | `update-foreground` | Manual progress, offline failure and retry in the open popup. Back leaves the job queued and reopening Check for updates follows it. | Owned offline emulator with notifications disabled. |
 | `lan` | Pinned TLS, approval/revocation, credential recovery, QR decoding, no replay. | — |
@@ -148,7 +149,7 @@ QR decoding is also checked with `node companion/check-qr.cjs <zxing-core.jar>`.
 
 Runner: `tv.miqat.home.test/tv.miqat.home.AppearanceCycleDeviceCheck` with
 `-e check prayer|ui|size|size-windows|dock-timeout|online|online-network|opacity|call|companion|companion-host`;
-no argument runs the appearance-cycle check. `size` accepts `-e refresh both|focused`.
+`-e check update-visit` verifies approval and failure recovery after a translucent activity pauses TV Home or About, including navigation after dismissing an offer. Use an English emulator with notifications disabled and installs from Miqat allowed. With no argument the runner checks the appearance cycle. `size` accepts `-e refresh both|focused`.
 `size-windows` needs an isolated API 29+ emulator and changes system settings.
 See [Android TV](ANDROID-TV.md#native-runtime-check).
 

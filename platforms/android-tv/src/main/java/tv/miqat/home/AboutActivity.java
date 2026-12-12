@@ -21,7 +21,7 @@ import tv.miqat.companion.about.AboutText;
 import tv.miqat.companion.qr.QrImage;
 import tv.miqat.ui.AndroidUiBinding.Widget;
 
-public final class AboutActivity extends Screen {
+public final class AboutActivity extends Screen implements tv.miqat.companion.about.UpdateVisits.Host {
     static final String PAGE = "tv.miqat.home.ABOUT_PAGE";
     static final String CHANGELOG = "changelog", CREDITS = "credits";
     static final String AUTO_UPDATES = "about.auto-updates";
@@ -31,14 +31,14 @@ public final class AboutActivity extends Screen {
     private LinearLayout aboutPage;
     private FrameLayout popup;
 
-    @Override protected void onResume() {
-        super.onResume();
-        tv.miqat.companion.about.UpdateConfirmation.onResume(this);
+    @Override public boolean showUpdateResult() {
+        return t != null && tv.miqat.companion.about.UpdateVisits.takeFocus(this)
+                && AboutUpdates.onVisit(this, new AlertDialog.Builder(this), rtl, updateLabels(t)) != null;
     }
 
-    @Override protected void onPause() {
-        tv.miqat.companion.about.UpdateConfirmation.onPause(this);
-        super.onPause();
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) showUpdateResult();
     }
 
     @Override protected void onCreate(android.os.Bundle state) {
@@ -289,12 +289,13 @@ public final class AboutActivity extends Screen {
         automatic.setChecked(prefs().getBoolean(AUTO_UPDATES, false));
         automatic.setOnClickListener(view -> {
             boolean enabled = automatic.isChecked();
-            if (!UpdateJob.setDaily(this, enabled, updateLabels(t))) {
+            if (!prefs().edit().putBoolean(AUTO_UPDATES, enabled).commit()) {
                 automatic.setChecked(!enabled);
                 Toast.makeText(this, t.aboutUpdateFailed(), Toast.LENGTH_LONG).show();
                 return;
             }
-            prefs().edit().putBoolean(AUTO_UPDATES, enabled).apply();
+            if (!UpdateJob.reconcileDaily(this, updateLabels(t)))
+                Toast.makeText(this, t.aboutUpdateFailed(), Toast.LENGTH_LONG).show();
             if (enabled && android.os.Build.VERSION.SDK_INT >= 33
                     && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                     != android.content.pm.PackageManager.PERMISSION_GRANTED)

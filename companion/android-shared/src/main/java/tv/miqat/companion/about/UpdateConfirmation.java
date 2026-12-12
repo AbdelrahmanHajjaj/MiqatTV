@@ -23,29 +23,51 @@ public final class UpdateConfirmation extends BroadcastReceiver {
     private static WeakReference<AlertDialog> approvalOffer = new WeakReference<>(null);
     private static int offeredSession = -1;
 
-    public static void onResume(Activity activity) {
+    private static int presentedSession = -1;
+
+    static void startVisit() {
+        AlertDialog dialog = approvalOffer.get();
+        presentedSession = dialog != null && dialog.isShowing() ? offeredSession : -1;
+    }
+
+    static void onResume(Activity activity) {
         foreground = new WeakReference<>(activity);
     }
 
-    public static void onPause(Activity activity) {
+    static void onPause(Activity activity) {
         AboutUpdates.onPause(activity);
         if (foreground.get() == activity) foreground.clear();
     }
 
-    static void trackOffer(Context context, AlertDialog dialog) {
+    static void trackOffer(int session, AlertDialog dialog) {
         approvalOffer = new WeakReference<>(dialog);
-        offeredSession = context.getSharedPreferences(APPROVAL, Context.MODE_PRIVATE).getInt("session", -1);
+        offeredSession = session;
+        presentedSession = session;
     }
 
     static boolean pending(Context context) {
+        return pendingSession(context) != -1;
+    }
+
+    static int unpresentedSession(Context context) {
+        int session = pendingSession(context);
+        return session == presentedSession ? -1 : session;
+    }
+
+    private static int pendingSession(Context context) {
         SharedPreferences pending = context.getSharedPreferences(APPROVAL, Context.MODE_PRIVATE);
         int id = pending.getInt("session", -1);
-        if (id == -1) return false;
+        if (id == -1) return -1;
         PackageInstaller.SessionInfo session = context.getPackageManager().getPackageInstaller().getSessionInfo(id);
-        if (session != null && session.isSealed() && context.getPackageName().equals(session.getAppPackageName())) return true;
+        if (session != null && session.isSealed() && context.getPackageName().equals(session.getAppPackageName())) return id;
         pending.edit().clear().apply();
         UpdateNotifications.clear(context);
-        return false;
+        return -1;
+    }
+
+    static boolean hasApproval(Context context, int id) {
+        SharedPreferences pending = context.getSharedPreferences(APPROVAL, Context.MODE_PRIVATE);
+        return pending.getInt("session", -1) == id && pending.contains("intent");
     }
 
     static boolean resume(Activity activity) {
@@ -55,6 +77,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
             Intent confirm = Intent.parseUri(pending.getString("intent", ""), Intent.URI_INTENT_SCHEME);
             confirm.setFlags(confirm.getFlags() & ~Intent.FLAG_ACTIVITY_NEW_TASK);
             activity.startActivity(confirm);
+            presentedSession = pending.getInt("session", -1);
             return true;
         } catch (URISyntaxException | ActivityNotFoundException | SecurityException unavailable) {
             Log.w("MiqatUpdate", "Could not resume the installer confirmation", unavailable);
@@ -85,6 +108,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
                 if (host != null && !host.isFinishing() && !host.isDestroyed()) {
                     try {
                         host.startActivity(confirm);
+                        presentedSession = id;
                     } catch (ActivityNotFoundException | SecurityException unavailable) {
                         Log.w("MiqatUpdate", "Could not open the foreground installer confirmation", unavailable);
                     }

@@ -11,6 +11,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -103,7 +104,7 @@ public final class UpdateMetadataCheck {
         if (enabled) {
             JobInfo job = context.getSystemService(JobScheduler.class).getPendingJob(UpdateJob.DAILY);
             long now = System.currentTimeMillis();
-            long midnight = UpdateJob.nextMidnight(now, TimeZone.getDefault());
+            long midnight = UpdateJob.midnight(java.time.LocalDate.now().plusDays(1), TimeZone.getDefault());
             if (job == null || job.isPeriodic() || !job.isPersisted() || job.getNetworkType() != JobInfo.NETWORK_TYPE_ANY
                     || Math.abs(job.getMinLatencyMillis() - (midnight - now)) > 10_000)
                 throw new AssertionError("The next daily update must wait for local midnight and a network");
@@ -113,7 +114,9 @@ public final class UpdateMetadataCheck {
     }
 
     private static void checkMidnight(String start, String expected) {
-        long next = UpdateJob.nextMidnight(Instant.parse(start).toEpochMilli(), TimeZone.getTimeZone("Europe/London"));
+        TimeZone zone = TimeZone.getTimeZone("Europe/London");
+        var nextDay = Instant.parse(start).atZone(zone.toZoneId()).toLocalDate().plusDays(1);
+        long next = UpdateJob.midnight(nextDay, zone);
         if (next != Instant.parse(expected).toEpochMilli())
             throw new AssertionError("Update missed local midnight across the clock change at " + start);
     }
@@ -209,15 +212,17 @@ public final class UpdateMetadataCheck {
     static void startDailyLookup(Context context) {
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
         JobInfo daily = scheduler.getPendingJob(UpdateJob.DAILY);
+        var extras = new android.os.PersistableBundle(daily.getExtras());
+        extras.putLong("slot", java.time.LocalDate.now().toEpochDay());
         JobInfo lookup = new JobInfo.Builder(UpdateJob.MANUAL, daily.getService())
-                .setExtras(daily.getExtras()).setOverrideDeadline(0).build();
+                .setExtras(extras).setOverrideDeadline(0).build();
         if (scheduler.schedule(lookup) != JobScheduler.RESULT_SUCCESS)
             throw new AssertionError("Could not dispatch the automatic update fixture");
     }
 
     public static void manualPending(Context context) {
         JobInfo manual = context.getSystemService(JobScheduler.class).getPendingJob(UpdateJob.MANUAL);
-        if (manual == null || manual.isPeriodic() || manual.getExtras().getLong("code") != Integer.MAX_VALUE
+        if (manual == null || manual.isPeriodic() || !manual.isPersisted() || manual.getExtras().getLong("code") != Integer.MAX_VALUE
                 || !manual.getService().getClassName().equals(UpdateJob.class.getName()))
             throw new AssertionError("The manually accepted update did not survive leaving the offer");
     }
@@ -304,48 +309,67 @@ public final class UpdateMetadataCheck {
 
     public static void approval(Instrumentation test, Activity activity, java.util.concurrent.Callable<Void> returnToApp)
             throws Exception {
-        if (activity.getSystemService(NotificationManager.class).areNotificationsEnabled())
-            throw new AssertionError("Disable notifications for the foreground approval case");
-        PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
-        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-        params.setAppPackageName(activity.getPackageName());
-        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
-        int id = installer.createSession(params);
-        try {
-            Path apk = fixture(activity);
-            try (PackageInstaller.Session session = installer.openSession(id);
-                 var output = session.openWrite("base.apk", 0, java.nio.file.Files.size(apk))) {
-                java.nio.file.Files.copy(apk, output);
-                session.fsync(output);
-            }
-            UpdatePackage.confirm(activity, id, labels().notification());
-            if (returnToApp != null) {
-                long pendingDeadline = SystemClock.elapsedRealtime() + 30_000;
-                while (!UpdateConfirmation.pending(activity) && SystemClock.elapsedRealtime() < pendingDeadline)
-                    SystemClock.sleep(50);
-                if (!UpdateConfirmation.pending(activity))
-                    throw new AssertionError("Android did not request approval while Miqat was in the background");
-                returnToApp.call();
-            }
-            long deadline = SystemClock.elapsedRealtime() + 30_000;
-            boolean cancelled = false;
-            while (SystemClock.elapsedRealtime() < deadline) {
-                AccessibilityNodeInfo root = test.getUiAutomation().getRootInActiveWindow();
-                if (root != null && root.getPackageName() != null && root.getPackageName().toString().contains("packageinstaller")) {
-                    for (AccessibilityNodeInfo button : root.findAccessibilityNodeInfosByText("Cancel")) {
-                        if (button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) cancelled = true;
-                    }
+        UpdateApprovalCheck.run(test, activity, fixture(activity), labels(), returnToApp);
+    }
+
+    public static void recovery(Context context, boolean prepare) throws Exception {
+        PackageInstaller installer = context.getPackageManager().getPackageInstaller();
+        var state = context.getSharedPreferences("installer-recovery-test", Context.MODE_PRIVATE);
+        var receiver = new android.content.ComponentName(context, UpdateConfirmation.class);
+        var packages = context.getPackageManager();
+        int boot = android.provider.Settings.Global.getInt(context.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT);
+        if (prepare) {
+            if (!installer.getMySessions().isEmpty()) throw new AssertionError("Expected a clean installer");
+            PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            params.setAppPackageName(context.getPackageName());
+            if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
+            int id = installer.createSession(params);
+            int enabled = packages.getComponentEnabledSetting(receiver);
+            try {
+                Path apk = fixture(context);
+                try (PackageInstaller.Session session = installer.openSession(id);
+                     var output = session.openWrite("base.apk", 0, java.nio.file.Files.size(apk))) {
+                    java.nio.file.Files.copy(apk, output);
+                    session.fsync(output);
                 }
-                if (cancelled && installer.getSessionInfo(id) == null && activity.hasWindowFocus()) break;
-                SystemClock.sleep(100);
+                packages.setComponentEnabledSetting(receiver, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+                UpdatePackage.confirm(context, id, labels().notification());
+                if (!installer.getSessionInfo(id).isSealed() || !UpdatePackage.hasCallback(context, id)
+                        || UpdateConfirmation.hasApproval(context, id)) throw new AssertionError("Expected a live, sealed self-update");
+                if (!state.edit().putInt("session", id).putInt("boot", boot).putInt("receiver", enabled).commit())
+                    throw new AssertionError("Unable to record recovery setup");
+            } catch (Exception | AssertionError failure) {
+                packages.setComponentEnabledSetting(receiver, enabled, PackageManager.DONT_KILL_APP);
+                installer.abandonSession(id);
+                throw failure;
             }
-            if (!cancelled || installer.getSessionInfo(id) != null)
-                throw new AssertionError("Foreground Android approval did not open and cancel without notifications");
-            test.waitForIdleSync();
-            if (UpdateConfirmation.pending(activity) || UpdateNotifications.takeFailure(activity))
-                throw new AssertionError("Cancellation left a pending approval or an update failure");
+            return;
+        }
+        int id = state.getInt("session", -1);
+        if (id < 0) throw new AssertionError("Prepare the interrupted installer session first");
+        boolean rebooted = boot != state.getInt("boot", boot);
+        if (rebooted) packages.setComponentEnabledSetting(receiver, state.getInt("receiver", PackageManager.COMPONENT_ENABLED_STATE_DEFAULT),
+                PackageManager.DONT_KILL_APP);
+        var orphan = installer.getSessionInfo(id);
+        if (orphan == null || !orphan.isSealed() || UpdateConfirmation.hasApproval(context, id))
+            throw new AssertionError("Expected the original sealed session without an approval callback");
+        var candidate = new AboutUpdates.Result(Integer.MAX_VALUE, "999.0.0",
+                "https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/v999.0.0/miqat-phone.apk");
+        if (!UpdateJob.install(context, candidate, labels().notification())) throw new AssertionError("Manual install was rejected");
+        if (!rebooted) {
+            if (!UpdatePackage.hasCallback(context, id) || installer.getSessionInfo(id) == null || UpdateJob.manualOffer(context) != null)
+                throw new AssertionError("The live installer callback was lost across process restart");
+            return;
+        }
+        try {
+            manualPending(context);
+            long deadline = SystemClock.elapsedRealtime() + 5_000;
+            while (installer.getSessionInfo(id) != null && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(25);
+            if (installer.getSessionInfo(id) != null || UpdatePackage.hasCallback(context, id))
+                throw new AssertionError("The interrupted session survived recovery or acquired a new callback");
         } finally {
-            if (installer.getSessionInfo(id) != null) installer.abandonSession(id);
+            cancelManual(context);
+            state.edit().clear().commit();
         }
     }
 

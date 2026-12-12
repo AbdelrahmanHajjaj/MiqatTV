@@ -1,0 +1,62 @@
+package tv.miqat.companion.about;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.app.NotificationManager;
+import android.content.pm.PackageInstaller;
+import android.os.Build;
+import android.os.SystemClock;
+import android.view.accessibility.AccessibilityNodeInfo;
+import java.nio.file.Path;
+
+public final class UpdateApprovalCheck {
+    private UpdateApprovalCheck() {}
+
+    public static void run(Instrumentation test, Activity activity, Path apk, AboutUpdates.Labels labels,
+                           java.util.concurrent.Callable<Void> returnToApp)
+            throws Exception {
+        if (activity.getSystemService(NotificationManager.class).areNotificationsEnabled())
+            throw new AssertionError("Disable notifications for the foreground approval case");
+        PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(activity.getPackageName());
+        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
+        int id = installer.createSession(params);
+        try {
+            try (PackageInstaller.Session session = installer.openSession(id);
+                 var output = session.openWrite("base.apk", 0, java.nio.file.Files.size(apk))) {
+                java.nio.file.Files.copy(apk, output);
+                session.fsync(output);
+            }
+            UpdatePackage.confirm(activity, id, labels.notification());
+            if (returnToApp != null) {
+                long pendingDeadline = SystemClock.elapsedRealtime() + 30_000;
+                while (!UpdateConfirmation.pending(activity) && SystemClock.elapsedRealtime() < pendingDeadline)
+                    SystemClock.sleep(50);
+                if (!UpdateConfirmation.pending(activity))
+                    throw new AssertionError("Android did not request approval while Miqat was in the background");
+                returnToApp.call();
+            }
+            long deadline = SystemClock.elapsedRealtime() + 30_000;
+            boolean cancelled = false;
+            while (SystemClock.elapsedRealtime() < deadline) {
+                AccessibilityNodeInfo root = test.getUiAutomation().getRootInActiveWindow();
+                if (root != null && root.getPackageName() != null && root.getPackageName().toString().contains("packageinstaller")) {
+                    for (AccessibilityNodeInfo button : root.findAccessibilityNodeInfosByText("Cancel")) {
+                        if (button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) cancelled = true;
+                    }
+                }
+                if (cancelled && installer.getSessionInfo(id) == null
+                        && root != null && activity.getPackageName().contentEquals(root.getPackageName())) break;
+                SystemClock.sleep(100);
+            }
+            if (!cancelled || installer.getSessionInfo(id) != null)
+                throw new AssertionError("Foreground Android approval did not open and cancel without notifications");
+            test.waitForIdleSync();
+            if (UpdateConfirmation.pending(activity) || UpdateNotifications.takeFailure(activity))
+                throw new AssertionError("Cancellation left a pending approval or an update failure");
+        } finally {
+            if (installer.getSessionInfo(id) != null) installer.abandonSession(id);
+        }
+    }
+}

@@ -1,9 +1,13 @@
 package tv.miqat.companion.about;
 
+import android.app.Instrumentation;
+import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
+import android.os.ParcelFileDescriptor;
+import android.os.PersistableBundle;
 import android.os.SystemClock;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -15,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.cert.Certificate;
+import java.time.LocalDate;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -37,12 +42,17 @@ public final class UpdateOptOutCheck extends URLStreamHandler {
                 .toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    public static void run(Context context, Consumer<Runnable> onMain, Runnable toggle) throws Exception {
+    public static void run(Instrumentation test, Consumer<Runnable> onMain, Runnable toggle,
+                           Runnable saveOff, Runnable reconcileOff) throws Exception {
+        Context context = test.getTargetContext();
         UpdateOptOutCheck release = new UpdateOptOutCheck(context);
         URL.setURLStreamHandlerFactory(protocol -> "https".equals(protocol) ? release : null);
         PackageInstaller installer = context.getPackageManager().getPackageInstaller();
         if (!installer.getMySessions().isEmpty()) throw new AssertionError("Expected a clean installer before opt-out checks");
-        for (boolean staging : new boolean[] {false, true}) {
+        for (int scenario = 0; scenario < 3; scenario++) {
+            int previousDownloads = release.downloads;
+            boolean staging = scenario > 0;
+            boolean savedOnly = scenario == 2;
             Gate gate = new Gate(staging);
             release.gate = gate;
             try {
@@ -56,8 +66,13 @@ public final class UpdateOptOutCheck extends URLStreamHandler {
                         if (sessions.size() != 1 || sessions.get(0).isSealed())
                             throw new AssertionError("Expected one verified, uncommitted installer session");
                     }
-                    toggle.run();
-                    UpdateMetadataCheck.daily(context, false);
+                    if (savedOnly) {
+                        saveOff.run();
+                        UpdateMetadataCheck.daily(context, true);
+                    } else {
+                        toggle.run();
+                        UpdateMetadataCheck.daily(context, false);
+                    }
                 });
                 gate.finishWorker();
             } finally {
@@ -68,8 +83,115 @@ public final class UpdateOptOutCheck extends URLStreamHandler {
             while (SystemClock.elapsedRealtime() < deadline &&
                     (jobs.getPendingJob(UpdateJob.MANUAL) != null || !installer.getMySessions().isEmpty())) SystemClock.sleep(25);
             if (jobs.getPendingJob(UpdateJob.MANUAL) != null || !installer.getMySessions().isEmpty()
-                    || release.downloads != (staging ? 1 : 0) || UpdateNotifications.takeFailure(context))
+                    || release.downloads - previousDownloads != (staging ? 1 : 0) || UpdateNotifications.takeFailure(context))
                 throw new AssertionError("Disabling automatic updates left work, an installer session, or a failure");
+            if (savedOnly) {
+                onMain.accept(reconcileOff);
+                UpdateMetadataCheck.daily(context, false);
+            }
+        }
+        onMain.accept(toggle);
+        release.checkScheduling(test, onMain, saveOff);
+        onMain.accept(reconcileOff);
+    }
+
+    private void checkScheduling(Instrumentation test, Consumer<Runnable> onMain, Runnable saveOff) throws Exception {
+        Context context = test.getTargetContext();
+        JobScheduler jobs = context.getSystemService(JobScheduler.class);
+        JobInfo nightly = jobs.getPendingJob(UpdateJob.DAILY);
+        PersistableBundle extras = new PersistableBundle(nightly.getExtras());
+        extras.putLong("due", System.currentTimeMillis() - 300_000);
+        if (jobs.schedule(new JobInfo.Builder(UpdateJob.DAILY, nightly.getService()).setExtras(extras)
+                .setMinimumLatency(86_400_000).build()) != JobScheduler.RESULT_SUCCESS)
+            throw new AssertionError("Could not schedule an overdue old-zone job");
+        new UpdateJob.ClockChanged().onReceive(context, new android.content.Intent(android.content.Intent.ACTION_TIMEZONE_CHANGED));
+        UpdateMetadataCheck.daily(context, true);
+        if (jobs.getPendingJob(UpdateJob.DAILY).getExtras().getLong("due") <= System.currentTimeMillis())
+            throw new AssertionError("An old-zone deadline made the next local day run early");
+
+        PersistableBundle legacy = new PersistableBundle(extras);
+        legacy.remove("slot");
+        long today = LocalDate.now().toEpochDay();
+        legacy.putLong("due", UpdateJob.midnight(LocalDate.ofEpochDay(today), java.util.TimeZone.getDefault()) + 60_000);
+        if (jobs.schedule(new JobInfo.Builder(UpdateJob.DAILY, nightly.getService()).setExtras(legacy)
+                .setMinimumLatency(86_400_000).build()) != JobScheduler.RESULT_SUCCESS)
+            throw new AssertionError("Could not restore a legacy daily job");
+        new UpdateJob.ClockChanged().onReceive(context, new android.content.Intent(android.content.Intent.ACTION_TIME_CHANGED));
+        if (jobs.getPendingJob(UpdateJob.DAILY).getExtras().getLong("slot") != today + 1)
+            throw new AssertionError("A legacy deadline must recover at the next local midnight");
+
+        if (jobs.schedule(new JobInfo.Builder(UpdateJob.DAILY, nightly.getService()).setExtras(extras)
+                .setOverrideDeadline(0).build()) != JobScheduler.RESULT_SUCCESS)
+            throw new AssertionError("Could not deliver a premature nightly callback");
+        awaitDaily(jobs);
+        if (jobs.getPendingJob(UpdateJob.MANUAL) != null)
+            throw new AssertionError("A stale daily callback dispatched before the local date");
+        if (jobs.schedule(new JobInfo.Builder(UpdateJob.MANUAL, nightly.getService()).setExtras(extras)
+                .setOverrideDeadline(0).build()) != JobScheduler.RESULT_SUCCESS)
+            throw new AssertionError("Could not deliver a premature automatic transfer");
+        long wait = SystemClock.elapsedRealtime() + 5_000;
+        while (SystemClock.elapsedRealtime() < wait) {
+            JobInfo transfer = jobs.getPendingJob(UpdateJob.MANUAL);
+            if (transfer != null && transfer.getMinLatencyMillis() > 0 && transfer.isPersisted()) break;
+            SystemClock.sleep(25);
+        }
+        JobInfo delayed = jobs.getPendingJob(UpdateJob.MANUAL);
+        if (delayed == null || delayed.getMinLatencyMillis() <= 0 || !delayed.isPersisted())
+            throw new AssertionError("A dispatched automatic transfer lost its future slot after a clock change");
+        jobs.cancel(UpdateJob.MANUAL);
+        extras.putLong("slot", LocalDate.now().toEpochDay());
+        gate = new Gate(false);
+        var state = context.getSharedPreferences("update-offer", Context.MODE_PRIVATE);
+        String last = state.getString("last-check", null);
+        state.edit().remove("last-check").commit();
+        try {
+            if (jobs.schedule(new JobInfo.Builder(UpdateJob.DAILY, nightly.getService()).setExtras(extras)
+                    .setOverrideDeadline(0).build()) != JobScheduler.RESULT_SUCCESS)
+                throw new AssertionError("Could not dispatch today's automatic job");
+            long deadline = SystemClock.elapsedRealtime() + 10_000;
+            while (jobs.getPendingJob(UpdateJob.MANUAL) == null && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(25);
+            JobInfo transfer = jobs.getPendingJob(UpdateJob.MANUAL);
+            if (transfer == null || !transfer.isPersisted() || transfer.getExtras().containsKey("code"))
+                throw new AssertionError("Today's automatic transfer did not survive reboot after dispatch");
+            shell(test, "run -f", UpdateJob.MANUAL);
+            if (!gate.entered.await(10, TimeUnit.SECONDS)) throw new AssertionError("The automatic transfer did not start");
+            shell(test, "timeout", UpdateJob.MANUAL);
+            gate.worker.join(10_000);
+            if (gate.worker.isAlive() || jobs.getPendingJob(UpdateJob.MANUAL) == null || UpdateNotifications.takeFailure(context))
+                throw new AssertionError("An OS interruption discarded the automatic transfer or showed a failure");
+
+            onMain.accept(saveOff);
+            gate = new Gate(false);
+            gate.release.countDown();
+            shell(test, "run -f", UpdateJob.MANUAL);
+            deadline = SystemClock.elapsedRealtime() + 10_000;
+            while (jobs.getPendingJob(UpdateJob.MANUAL) != null && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(25);
+            if (gate.entered.getCount() == 0 || jobs.getPendingJob(UpdateJob.MANUAL) != null)
+                throw new AssertionError("A stale automatic transfer ignored the saved opt-out");
+            shell(test, "run -f", UpdateJob.DAILY);
+            deadline = SystemClock.elapsedRealtime() + 10_000;
+            while (jobs.getPendingJob(UpdateJob.DAILY) != null && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(25);
+            UpdateMetadataCheck.daily(context, false);
+        } finally {
+            gate.release.countDown();
+            state.edit().putString("last-check", last).commit();
+        }
+    }
+
+    private static void awaitDaily(JobScheduler jobs) {
+        long deadline = SystemClock.elapsedRealtime() + 5_000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            JobInfo job = jobs.getPendingJob(UpdateJob.DAILY);
+            if (job != null && job.getMinLatencyMillis() > 0) return;
+            SystemClock.sleep(25);
+        }
+        throw new AssertionError("The premature daily callback did not reschedule");
+    }
+
+    private static void shell(Instrumentation test, String action, int jobId) throws IOException {
+        String command = "cmd jobscheduler " + action + " " + test.getTargetContext().getPackageName() + " " + jobId;
+        try (InputStream output = new ParcelFileDescriptor.AutoCloseInputStream(test.getUiAutomation().executeShellCommand(command))) {
+            while (output.read() != -1) { }
         }
     }
 

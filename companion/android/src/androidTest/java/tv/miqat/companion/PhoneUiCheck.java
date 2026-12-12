@@ -53,6 +53,26 @@ final class PhoneUiCheck {
                 LiveUiCheck.click(test, activity, "phone.about.check-updates");
                 return null;
             });
+            on(test, () -> activity.startActivity(new Intent().setClassName(test.getContext(), "android.app.Activity")));
+            LiveUiCheck.until(() -> {
+                var root = test.getUiAutomation().getRootInActiveWindow();
+                return root != null && test.getContext().getPackageName().contentEquals(root.getPackageName());
+            });
+            on(test, () -> check(activity.phoneForeground, "Translucent activity stopped Miqat"));
+            UpdateMetadataCheck.approval(test, activity, () -> {
+                LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
+                LiveUiCheck.until(() -> activeText(test, activity.t("aboutNewUpdate")));
+                LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
+                LiveUiCheck.untilUi(test, activity::hasWindowFocus);
+                LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_HOME);
+                LiveUiCheck.untilUi(test, () -> !activity.phoneForeground);
+                PhoneRuntimeCheck.shell(test, "am task focus " + activity.getTaskId());
+                LiveUiCheck.until(() -> activeText(test, activity.t("aboutNewUpdate")));
+                LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
+                LiveUiCheck.untilUi(test, activity::hasWindowFocus);
+                LiveUiCheck.click(test, activity, "phone.about.check-updates");
+                return null;
+            });
             on(test, () -> check(activity.section.equals("about") && activity.hasWindowFocus(),
                     "After declining: page=" + activity.page + ", section=" + activity.section + ", focus=" + activity.hasWindowFocus()));
         } finally {
@@ -113,8 +133,14 @@ final class PhoneUiCheck {
                 activity.phoneUi.open("about");
                 if (original) activity.phoneUi.save("about.auto-updates", "false");
             });
-            tv.miqat.companion.about.UpdateOptOutCheck.run(context, action -> on(test, action),
-                    () -> activity.body.findViewWithTag("phone.about.auto-updates.edit").performClick());
+            tv.miqat.companion.about.UpdateOptOutCheck.run(test, action -> on(test, action),
+                    () -> activity.body.findViewWithTag("phone.about.auto-updates.edit").performClick(), () -> {
+                        try {
+                            PhoneStore.read(context).changed(java.util.Map.of("about.auto-updates", "false")).save(context);
+                        } catch (Exception failure) {
+                            throw new AssertionError(failure);
+                        }
+                    }, () -> activity.phoneUi.save("about.auto-updates", "false"));
         } finally {
             UpdateMetadataCheck.cancelManual(context);
             on(test, () -> {

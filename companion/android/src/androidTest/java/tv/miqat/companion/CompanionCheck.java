@@ -28,6 +28,7 @@ public final class CompanionCheck extends Instrumentation {
     boolean calendarReturn, phoneControls, phoneDialog, phoneTests, phoneLibrary, phoneAudioRoute, setupLocation, widgetSmall;
     boolean mapNetwork, phoneFasting, phoneFocus;
     boolean updateForeground;
+    String updateRecovery = "";
     boolean updateInstall, updateInstalled, updateBackground, updateApproval, updateOptOut;
     boolean guidedCleanup;
     boolean tvTabOnly;
@@ -75,6 +76,7 @@ public final class CompanionCheck extends Instrumentation {
         updateInstalled = suite.equals("update-installed");
         updateBackground = suite.equals("update-background");
         updateForeground = suite.equals("update-foreground");
+        if (suite.equals("update-recovery-prepare") || suite.equals("update-recovery")) updateRecovery = suite;
         updateApproval = suite.equals("update-approval");
         updateOptOut = suite.equals("update-opt-out");
         guidedCleanup = suite.equals("guided-tv-cleanup");
@@ -145,6 +147,12 @@ public final class CompanionCheck extends Instrumentation {
             if (updateForeground) {
                 PhoneUiCheck.foregroundUpdate(this);
                 result.putString("stream", "PASS: foreground progress, offline failure and retry, Back and About reattachment\n");
+                finish(-1, result);
+                return;
+            }
+            if (!updateRecovery.isEmpty()) {
+                tv.miqat.companion.about.UpdateMetadataCheck.recovery(getTargetContext(), updateRecovery.equals("update-recovery-prepare"));
+                result.putString("stream", "PASS: " + updateRecovery + "\n");
                 finish(-1, result);
                 return;
             }

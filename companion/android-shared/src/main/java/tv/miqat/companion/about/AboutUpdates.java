@@ -101,13 +101,14 @@ public final class AboutUpdates {
 
     public static AlertDialog onVisit(Activity activity, AlertDialog.Builder builder, boolean rtl, Labels labels) {
         if (activity.isFinishing() || activity.isDestroyed() || !available(activity)) return null;
-        if (UpdateConfirmation.pending(activity)) {
+        int session = UpdateConfirmation.unpresentedSession(activity);
+        if (session != -1) {
             AlertDialog approval = dialog(builder, rtl, labels, labels.available());
             approval.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
                 approval.dismiss();
                 UpdateConfirmation.resume(activity);
             });
-            UpdateConfirmation.trackOffer(activity, approval);
+            UpdateConfirmation.trackOffer(session, approval);
             return approval;
         }
         if (!UpdateNotifications.takeFailure(activity)) return null;

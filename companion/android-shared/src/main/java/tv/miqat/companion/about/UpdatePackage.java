@@ -71,14 +71,22 @@ final class UpdatePackage {
         Intent result = new Intent(context, UpdateConfirmation.class)
                 .putExtra(UpdateConfirmation.TITLE, labels.title())
                 .putExtra(UpdateConfirmation.INSTALL, labels.install());
-        int flags = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
-        PendingIntent status = PendingIntent.getBroadcast(context, id, result, flags);
+        PendingIntent status = callback(context, id, result, 0);
         try (PackageInstaller.Session session = installer.openSession(id)) {
             session.commit(status.getIntentSender());
         } catch (IOException | RuntimeException failure) {
             status.cancel();
             throw failure;
         }
+    }
+
+    static boolean hasCallback(Context context, int id) {
+        return callback(context, id, new Intent(context, UpdateConfirmation.class), PendingIntent.FLAG_NO_CREATE) != null;
+    }
+
+    private static PendingIntent callback(Context context, int id, Intent result, int flags) {
+        if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
+        return PendingIntent.getBroadcast(context, id, result, flags);
     }
 
     @SuppressWarnings("deprecation")

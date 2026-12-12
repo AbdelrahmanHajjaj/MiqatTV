@@ -18,6 +18,7 @@ import android.os.PersistableBundle;
 import android.util.Log;
 import java.io.IOException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.TimeZone;
 import org.json.JSONException;
 
@@ -28,51 +29,85 @@ public final class UpdateJob extends JobService {
     private final Handler main = new Handler(Looper.getMainLooper());
     private Thread running;
 
-    public static boolean dailyEnabled(Context context) {
-        return context.getSystemService(JobScheduler.class).getPendingJob(DAILY) != null;
+    public interface Preferences {
+        boolean automaticUpdatesEnabled();
     }
 
-    public static boolean setDaily(Context context, boolean enabled, AboutUpdates.Labels labels) {
+    private static boolean optedIn(Context context) {
+        return ((Preferences) context.getApplicationContext()).automaticUpdatesEnabled();
+    }
+
+    public static boolean reconcileDaily(Context context, AboutUpdates.Labels labels) {
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
-        if (!enabled || !AboutUpdates.available(context)) {
-            if (dailyEnabled(context)) scheduler.cancel(DAILY);
-            JobInfo transfer = scheduler.getPendingJob(MANUAL);
-            if (transfer != null && !transfer.getExtras().containsKey("code")) scheduler.cancel(MANUAL);
-            return !enabled;
+        if (!optedIn(context) || !AboutUpdates.available(context)) {
+            cancelAutomatic(scheduler);
+            return true;
         }
-        PersistableBundle extras = pack(labels.notification());
         JobInfo current = scheduler.getPendingJob(DAILY);
         long now = System.currentTimeMillis();
-        long due = nextMidnight(now, TimeZone.getDefault());
-        if (current != null) {
-            long scheduled = current.getExtras().getLong("due");
-            if (scheduled <= now && scheduled > 0) due = scheduled;
-            if (due == scheduled && labels.title().equals(current.getExtras().getString("title"))) return true;
+        TimeZone zone = TimeZone.getDefault();
+        LocalDate slot = current == null ? date(now, zone).plusDays(1) : slot(current.getExtras(), now, zone);
+        long due = midnight(slot, zone);
+        if (current != null && current.getExtras().containsKey("slot") && due == current.getExtras().getLong("due")
+                && labels.title().equals(current.getExtras().getString("title"))) return true;
+        return scheduleDaily(context, pack(labels.notification()), now, slot, zone);
+    }
+
+    private static void cancelAutomatic(JobScheduler scheduler) {
+        if (scheduler.getPendingJob(DAILY) != null) scheduler.cancel(DAILY);
+        JobInfo transfer = scheduler.getPendingJob(MANUAL);
+        if (transfer != null && !transfer.getExtras().containsKey("code")) scheduler.cancel(MANUAL);
+    }
+
+    private static LocalDate date(long time, TimeZone zone) {
+        return Instant.ofEpochMilli(time).atZone(zone.toZoneId()).toLocalDate();
+    }
+
+    static long midnight(LocalDate day, TimeZone zone) {
+        return day.atStartOfDay(zone.toZoneId()).toInstant().toEpochMilli();
+    }
+
+    private static LocalDate slot(PersistableBundle extras, long now, TimeZone zone) {
+        LocalDate today = date(now, zone);
+        long tomorrow = today.plusDays(1).toEpochDay();
+        long day = extras.getLong("slot", tomorrow);
+        if (!extras.containsKey("slot") && extras.containsKey("due")) {
+            long oldDue = extras.getLong("due");
+            LocalDate local = date(oldDue, zone);
+            day = (oldDue == midnight(local, zone) ? local : local.plusDays(1)).toEpochDay();
         }
-        return scheduleDaily(context, extras, now, due);
+        return LocalDate.ofEpochDay(Math.min(tomorrow, Math.max(today.toEpochDay(), day)));
     }
 
-    static long nextMidnight(long now, TimeZone zone) {
-        return Instant.ofEpochMilli(now).atZone(zone.toZoneId()).toLocalDate().plusDays(1)
-                .atStartOfDay(zone.toZoneId()).toInstant().toEpochMilli();
-    }
-
-    private static boolean scheduleDaily(Context context, PersistableBundle extras, long now, long due) {
+    private static boolean scheduleDaily(Context context, PersistableBundle extras, long now, LocalDate slot, TimeZone zone) {
+        long due = midnight(slot, zone);
+        extras.putLong("slot", slot.toEpochDay());
         extras.putLong("due", due);
         return schedule(context.getSystemService(JobScheduler.class), builder(context, DAILY, extras)
-                .setMinimumLatency(Math.max(0, due - now)).setPersisted(true).build());
+                .setMinimumLatency(Math.max(0, due - now)).build());
     }
 
     public static final class ClockChanged extends BroadcastReceiver {
         @Override public void onReceive(Context context, Intent intent) {
             String action = intent.getAction();
             if (!Intent.ACTION_TIME_CHANGED.equals(action) && !Intent.ACTION_TIMEZONE_CHANGED.equals(action)) return;
-            JobInfo job = context.getSystemService(JobScheduler.class).getPendingJob(DAILY);
-            if (job == null) return;
+            JobScheduler scheduler = context.getSystemService(JobScheduler.class);
+            if (!optedIn(context)) {
+                cancelAutomatic(scheduler);
+                return;
+            }
             long now = System.currentTimeMillis();
-            long due = job.getExtras().getLong("due");
-            scheduleDaily(context, new PersistableBundle(job.getExtras()), now,
-                    due <= now ? now : nextMidnight(now, TimeZone.getDefault()));
+            TimeZone zone = TimeZone.getDefault();
+            JobInfo transfer = scheduler.getPendingJob(MANUAL);
+            if (transfer != null && !transfer.getExtras().containsKey("code")) {
+                PersistableBundle extras = transfer.getExtras();
+                if (waitingForSlot(extras, now, zone) || extras.getBoolean("delayed"))
+                    scheduleTransferAtSlot(context, extras, now, zone);
+            }
+            JobInfo job = scheduler.getPendingJob(DAILY);
+            if (job == null) return;
+            PersistableBundle extras = new PersistableBundle(job.getExtras());
+            if (!scheduleDaily(context, extras, now, slot(extras, now, zone), zone)) UpdateNotifications.failed(context);
         }
     }
 
@@ -122,7 +157,22 @@ public final class UpdateJob extends JobService {
         return schedule(scheduler, builder(context, MANUAL, extras).setMinimumLatency(0).build());
     }
 
+    private static boolean waitingForSlot(PersistableBundle extras, long now, TimeZone zone) {
+        return !extras.containsKey("code") && extras.getLong("slot", Long.MIN_VALUE) > date(now, zone).toEpochDay();
+    }
+
+    private static void scheduleTransferAtSlot(Context context, PersistableBundle previous, long now, TimeZone zone) {
+        PersistableBundle extras = new PersistableBundle(previous);
+        LocalDate pending = slot(extras, now, zone);
+        long delay = Math.max(0, midnight(pending, zone) - now);
+        extras.putLong("slot", pending.toEpochDay());
+        extras.putBoolean("delayed", delay > 0);
+        if (!schedule(context.getSystemService(JobScheduler.class), builder(context, MANUAL, extras)
+                .setMinimumLatency(delay).build())) UpdateNotifications.failed(context);
+    }
+
     private static boolean sameCandidate(PersistableBundle first, PersistableBundle second) {
+        if (!first.containsKey("code") && !second.containsKey("code")) return first.getLong("slot") == second.getLong("slot");
         return first.getLong("code") == second.getLong("code")
                 && java.util.Objects.equals(first.getString("version"), second.getString("version"))
                 && java.util.Objects.equals(first.getString("url"), second.getString("url"));
@@ -136,12 +186,13 @@ public final class UpdateJob extends JobService {
     private boolean requested(JobParameters params) {
         JobInfo queued = getSystemService(JobScheduler.class).getPendingJob(MANUAL);
         return queued != null && sameCandidate(queued.getExtras(), params.getExtras())
-                && (params.getExtras().containsKey("code") || dailyEnabled(this));
+                && (params.getExtras().containsKey("code") || optedIn(this)
+                    && !waitingForSlot(params.getExtras(), System.currentTimeMillis(), TimeZone.getDefault()));
     }
 
     private static JobInfo.Builder builder(Context context, int id, PersistableBundle extras) {
         return new JobInfo.Builder(id, new ComponentName(context, UpdateJob.class))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setExtras(extras);
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).setExtras(extras);
     }
 
     private static boolean schedule(JobScheduler scheduler, JobInfo job) {
@@ -156,8 +207,16 @@ public final class UpdateJob extends JobService {
     }
 
     private static boolean committed(Context context) {
-        for (PackageInstaller.SessionInfo session : context.getPackageManager().getPackageInstaller().getMySessions()) {
-            if (context.getPackageName().equals(session.getAppPackageName()) && session.isSealed()) return true;
+        PackageInstaller installer = context.getPackageManager().getPackageInstaller();
+        for (PackageInstaller.SessionInfo session : installer.getMySessions()) {
+            if (!context.getPackageName().equals(session.getAppPackageName()) || !session.isSealed()) continue;
+            int id = session.getSessionId();
+            if (UpdateConfirmation.hasApproval(context, id) || UpdatePackage.hasCallback(context, id)) return true;
+            try {
+                installer.abandonSession(id);
+            } catch (SecurityException unavailable) {
+                Log.w(TAG, "Could not abandon interrupted self-update session " + id, unavailable);
+            }
         }
         return false;
     }
@@ -179,7 +238,10 @@ public final class UpdateJob extends JobService {
             dispatchDaily(extras);
             return false;
         }
-        if (!requested(params)) return false;
+        if (!requested(params)) {
+            deferPremature(params);
+            return false;
+        }
         UpdateNotifications.Labels labels = new UpdateNotifications.Labels(extras.getString("title"),
                 extras.getString("install"), extras.getString("downloading"), extras.getString("verifying"));
         Thread thread = new Thread(() -> {
@@ -187,6 +249,10 @@ public final class UpdateJob extends JobService {
             try {
                 AboutUpdates.Result update = candidate(extras);
                 if (update == null) {
+                    if (!requested(params)) {
+                        main.post(() -> finish(params, worker));
+                        return;
+                    }
                     offerStore(this).edit().remove("code").remove("version").remove("url").apply();
                     update = AboutUpdates.latest(getPackageName());
                 }
@@ -215,16 +281,25 @@ public final class UpdateJob extends JobService {
     }
 
     private void dispatchDaily(PersistableBundle extras) {
+        if (!optedIn(this)) {
+            cancelAutomatic(getSystemService(JobScheduler.class));
+            return;
+        }
         long now = System.currentTimeMillis();
         TimeZone zone = TimeZone.getDefault();
-        String today = Instant.ofEpochMilli(now).atZone(zone.toZoneId()).toLocalDate().toString();
-        SharedPreferences state = offerStore(this);
-        boolean scheduled = scheduleDaily(this, new PersistableBundle(extras), now, nextMidnight(now, zone));
-        if (!today.equals(state.getString("last-check", ""))) {
-            state.edit().putString("last-check", today).apply();
-            if (!startWork(this, extras)) UpdateNotifications.failed(this);
+        LocalDate today = date(now, zone);
+        LocalDate pending = slot(extras, now, zone);
+        if (!pending.isAfter(today)) {
+            SharedPreferences state = offerStore(this);
+            if (!today.toString().equals(state.getString("last-check", ""))) {
+                PersistableBundle transfer = new PersistableBundle(extras);
+                transfer.putLong("slot", today.toEpochDay());
+                if (!startWork(this, transfer)) UpdateNotifications.failed(this);
+                state.edit().putString("last-check", today.toString()).apply();
+            }
+            pending = today.plusDays(1);
         }
-        if (!scheduled) UpdateNotifications.failed(this);
+        if (!scheduleDaily(this, new PersistableBundle(extras), now, pending, zone)) UpdateNotifications.failed(this);
     }
 
     private void stage(JobParameters params, Thread worker, AboutUpdates.Result update, UpdateNotifications.Labels labels)
@@ -254,9 +329,20 @@ public final class UpdateJob extends JobService {
         });
     }
 
+    private void deferPremature(JobParameters params) {
+        PersistableBundle extras = params.getExtras();
+        long now = System.currentTimeMillis();
+        TimeZone zone = TimeZone.getDefault();
+        if (waitingForSlot(extras, now, zone) && optedIn(this)) {
+            JobInfo transfer = getSystemService(JobScheduler.class).getPendingJob(MANUAL);
+            if (transfer != null && sameCandidate(transfer.getExtras(), extras)) scheduleTransferAtSlot(this, extras, now, zone);
+        }
+    }
+
     private void finish(JobParameters params, Thread worker) {
         if (running == worker) {
             running = null;
+            deferPremature(params);
             jobFinished(params, false);
         }
     }
@@ -265,15 +351,7 @@ public final class UpdateJob extends JobService {
         if (params.getJobId() != MANUAL || running == null) return false;
         running.interrupt();
         running = null;
-        if (superseded(params) || !params.getExtras().containsKey("code") && !dailyEnabled(this)) {
-            UpdateNotifications.clear(this);
-            return false;
-        }
-        if (params.getExtras().containsKey("code")) {
-            UpdateNotifications.clear(this);
-            return true;
-        }
-        UpdateNotifications.failed(this);
-        return false;
+        UpdateNotifications.clear(this);
+        return !superseded(params) && (params.getExtras().containsKey("code") || optedIn(this));
     }
 }
