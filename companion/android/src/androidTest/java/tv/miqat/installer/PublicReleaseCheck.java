@@ -108,12 +108,12 @@ public final class PublicReleaseCheck {
             rejects(() -> PairedAndroidUpdate.checkRepair(records, newHost, 7000, third, "FIRST_TV", path -> "true")
                     .save(third, allSaved));
             PairedAndroidUpdate.checkRepair(records, oldHost, 7000, third, "FIRST_TV", path -> "true").save(third, allSaved);
-            check(!PairedDebuggingRecords.has(records, first) && PairedDebuggingRecords.port(records, third, oldHost) == 7000
+            check(PairedDebuggingRecords.port(records, first, newHost) == 7000 && PairedDebuggingRecords.port(records, third, oldHost) == 7000
                             && PairedDebuggingRecords.port(records, second, newHost) == 6000
                             && "FIRST_TV".equals(records.getString("serial-" + oldHost, null))
                             && records.getInt("port-" + oldHost, 0) == 5000
                             && "LEGACY_ONLY".equals(records.getString("serial-" + oldOnlyHost, null)),
-                    "Repair must replace only the selected pinned installation");
+                    "A comparison for the scanned TV cannot retire a different still-paired TV with the same serial");
             String fourth = "d".repeat(64);
             PairedDebuggingRecords.remember(records, oldHost, 7000, "FIRST_TV");
             Map<String, Object> independent = new HashMap<>(records.getAll());

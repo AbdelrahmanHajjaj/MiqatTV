@@ -100,8 +100,8 @@ final class PairedDebuggingRecords {
                 && port == records.getInt(PORT + pin, 0)) return;
         PreviousInstallation previous = previousInstallation(records, pin, host, actual);
         if (!expected.equals(previous)) throw new IOException("TV installation record changed during verification");
-        String owner = previous.pairingPin();
-        writeBinding(records, pin, host, port, actual, pin.equals(owner) ? null : owner);
+        String retired = AndroidPackageUpdate.INSTANCE.retiredPredecessor(previous.pairingPin(), pin, savedPairings);
+        writeBinding(records, pin, host, port, actual, retired);
     }
 
     static synchronized void confirmCurrent(SharedPreferences records, String pin, String host, int port, String actual,

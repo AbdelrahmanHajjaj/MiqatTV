@@ -67,7 +67,7 @@ final class LanTv implements TvSettings {
         Phones.Phone saved = savedSetupTarget(store, pin, host, profile);
         int version = client(context, new LanConfig(context), saved).pairedVersion(saved.credential(), profile);
         Phones.Phone current = savedSetupTarget(store, pin, host, profile);
-        if (!Pairing.equal(saved.credential(), current.credential())) throw new IOException("Saved TV grant changed");
+        if (!Pairing.equal(saved.credential(), current.credential())) throw new LanClient.PairingRejected("Saved TV grant changed");
         return new PairRequest.Confirmed(current, version);
     }
 
@@ -76,7 +76,7 @@ final class LanTv implements TvSettings {
             if (saved.pin.equals(pin) && !saved.pending && saved.profile.equals(profile)
                     && host.equals(java.net.URI.create(saved.url).getHost())) return saved;
         }
-        throw new IOException("Saved TV pairing or address changed");
+        throw new LanClient.PairingRejected("Saved TV pairing or address changed");
     }
 
     @Override

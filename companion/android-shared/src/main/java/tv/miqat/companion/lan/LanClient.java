@@ -30,6 +30,12 @@ import tv.miqat.core.CompanionProtocolMatch;
 
 /** The TV's scanned certificate is the trust anchor for this client only. */
 public final class LanClient {
+    public static final class PairingRejected extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        public PairingRejected(String message) { super(message); }
+    }
+
     public static final class ProtocolMismatch extends IOException {
         private static final long serialVersionUID=1L;
         public final int localVersion,peerVersion;
@@ -70,7 +76,7 @@ public final class LanClient {
     }
 
     public Result authenticatedIdentity(String credential) throws Exception {
-        if (credential == null) throw new IOException("Missing paired TV credential");
+        if (credential == null) throw new PairingRejected("Missing paired TV credential");
         Result info = request("GET", "/v1/info", null, null, credential, null, Reply.PAIRED_IDENTITY);
         if (info.status != 200 && info.status != 403) throw new IOException("Paired TV identity was not confirmed");
         return info;
@@ -78,13 +84,13 @@ public final class LanClient {
 
     public Result pairedIdentity(String credential, String profile) throws Exception {
         Result info = authenticatedIdentity(credential);
-        if (info.status == 200 && !profile.equals(info.body.opt("profile"))) throw new IOException("TV platform changed");
+        if (info.status == 200 && !profile.equals(info.body.opt("profile"))) throw new PairingRejected("TV platform changed");
         return info;
     }
 
     public int pairedVersion(String credential, String profile) throws Exception {
         Result info = pairedIdentity(credential, profile);
-        if (info.status != 200) throw new IOException("Paired TV credential was not accepted");
+        if (info.status != 200) throw new PairingRejected("Paired TV credential was not accepted");
         return info.body.getInt("protocol");
     }
 

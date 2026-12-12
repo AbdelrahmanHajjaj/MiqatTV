@@ -24,6 +24,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import tv.miqat.installer.PairedAndroidUpdate;
 import tv.miqat.installer.PublicReleaseCheck;
+import tv.miqat.companion.lan.LanConfig;
+import tv.miqat.companion.lan.TlsIdentity;
+import tv.miqat.companion.lan.TlsServer;
 
 /** Native host navigation only: no TV connection, installation or package changes. */
 @SuppressWarnings("deprecation")
@@ -231,8 +234,29 @@ final class InstallationCheck {
     }
 
     static void recreatedManualExport(Instrumentation test) throws Exception {
+        android.content.Context context = test.getTargetContext();
+        TlsIdentity identity = new TlsIdentity();
+        LanConfig config = new LanConfig(context);
+        Phones vault = new Phones(context);
+        CompanionCheck.check(vault.read().isEmpty(), "Manual update check requires an unused phone vault");
+        Phones.Phone saved = new Phones.Phone("https://127.0.0.1:" + config.port, identity.pin, identity.encodedCertificate(),
+                "i".repeat(43), "s".repeat(43), "Manual update fixture", "android", false);
+        vault.put(saved);
+        try {
+            recreatedManualExport(test, saved, identity, config);
+        } finally {
+            vault.remove(saved);
+        }
+    }
+
+    private static void recreatedManualExport(Instrumentation test, Phones.Phone saved, TlsIdentity identity, LanConfig config)
+            throws Exception {
         MainActivity phone = LiveUiCheck.launch(test);
-        SetupActivity original = openPaired(test, phone, "192.0.2.35", "4".repeat(64));
+        test.runOnMainSync(() -> {
+            phone.selected = 2;
+            CompanionCheck.check(phone.real() != null && phone.real().phone.pin.equals(saved.pin), "Fixture TV was not selected");
+        });
+        SetupActivity original = openPaired(test, phone, "127.0.0.1", saved.pin);
         File candidate = new File(phone.getCacheDir(), "manual-update-fixture.apk");
         String name = "Miqat-fixture-" + java.util.UUID.randomUUID() + ".apk";
         String provider = "com.android.externalstorage.documents";
@@ -254,8 +278,23 @@ final class InstallationCheck {
         int originalFlags = service.flags;
         service.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
         automation.setServiceInfo(service);
+        TlsServer server = null;
+        boolean deleted = false;
         try {
             PublicReleaseCheck.openManualExport(test, original, candidate);
+            checkManualRetry(test, original);
+            AtomicInteger status = new AtomicInteger(503);
+            AtomicInteger served = new AtomicInteger();
+            server = new TlsServer(identity, config, request -> {
+                if (!request.method.equals("GET") || !request.path.equals("/v1/info")
+                        || !("Bearer " + saved.credential()).equals(request.headers.get("authorization")))
+                    return new TlsServer.Response(404, "{}");
+                int reply = status.get();
+                served.set(reply);
+                return new TlsServer.Response(reply, "{}");
+            }, true);
+            checkManualRetry(test, original);
+            CompanionCheck.check(served.get() == 503, "The TV starting up did not return the temporary failure");
             test.addMonitor(picker);
             test.runOnMainSync(() -> CompanionCheck.check(original.getWindow().getDecorView()
                     .findViewWithTag("manual.update.save").performClick(), "Could not open DocumentsUI"));
@@ -286,12 +325,22 @@ final class InstallationCheck {
                 CompanionCheck.check(actual != null && java.util.Arrays.equals(digest(actual), digest(expected)),
                         "Recreated installer exported different bytes from the selected TV APK");
             }
+            CompanionCheck.check(android.provider.DocumentsContract.deleteDocument(phone.getContentResolver(), output),
+                    "Could not remove the manual export fixture document");
+            deleted = true;
+            status.set(403);
+            clickManualCheck(test, guide);
+            LiveUiCheck.untilUi(test, () -> guide.isDestroyed() && phone.hasWindowFocus()
+                    && phone.page.equals("pair") && saved.pin.equals(phone.pairingUi.repairPin)
+                    && phone.getWindow().getDecorView().findViewWithTag("pair.scan") != null);
+            CompanionCheck.check(served.get() == 403, "The selected TV did not reject the pairing");
         } finally {
+            if (server != null) server.close();
             service.flags = originalFlags;
             automation.setServiceInfo(service);
             if (recreated != null) test.removeMonitor(recreated);
             test.removeMonitor(picker);
-            if (phone.checkUriPermission(output, android.os.Process.myPid(), android.os.Process.myUid(),
+            if (!deleted && phone.checkUriPermission(output, android.os.Process.myPid(), android.os.Process.myUid(),
                     Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
                 CompanionCheck.check(android.provider.DocumentsContract.deleteDocument(phone.getContentResolver(), output),
                         "Could not remove the manual export fixture document");
@@ -299,6 +348,18 @@ final class InstallationCheck {
             if (!original.isDestroyed()) test.runOnMainSync(original::finish);
             test.runOnMainSync(phone::finish);
         }
+    }
+
+    private static void clickManualCheck(Instrumentation test, SetupActivity guide) {
+        test.runOnMainSync(() -> CompanionCheck.check(guide.getWindow().getDecorView()
+                .findViewWithTag("manual.update.check").performClick(), "Could not check the manual update"));
+    }
+
+    private static void checkManualRetry(Instrumentation test, SetupActivity guide) throws Exception {
+        clickManualCheck(test, guide);
+        LiveUiCheck.untilUi(test, () -> guide.hasWindowFocus() && find(guide.getWindow().getDecorView(),
+                guide.getString(tv.miqat.installer.R.string.manual_update_check_failed)) != null
+                && guide.getWindow().getDecorView().findViewWithTag("manual.update.save").isEnabled());
     }
 
     private static byte[] digest(InputStream input) throws java.io.IOException, java.security.NoSuchAlgorithmException {

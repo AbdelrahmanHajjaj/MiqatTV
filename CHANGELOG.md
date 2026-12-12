@@ -3,6 +3,9 @@
 
 ## Unreleased
 
+- If the TV is still starting after a manual update, you can retry from the phone. Miqat keeps the selected APK.
+- When you check for an update on a paired LG TV, the phone downloads the public update package only if it is newer than the installed version.
+- From a paired phone, choose City default for the calculation method or Automatic for digits on Android TV. On LG, choose the TV’s saved Custom palette, select additional backgrounds, or follow the TV’s system language and clock format.
 - After upgrading Miqat on your Android phone from 0.7.20, you may need to confirm the first update on an older paired TV. Check for updates in About on the TV if available, or save the APK to USB and install it on the TV. Your remote keeps working. Once the phone verifies the updated TV, you can update it from the phone again.
 - On Android phones, Back from TV update setup returns to the selected TV and release channel. If the TV changes address, Miqat can reuse an older update connection after confirming the TV’s identity.
 - After reinstalling Miqat on an Android TV, pair it again to update it from your Android phone. Two TVs with the same debugging serial can each keep their own update connection.

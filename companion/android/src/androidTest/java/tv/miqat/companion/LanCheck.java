@@ -1082,17 +1082,22 @@ final class LanCheck {
         String savedLanguage = prefs.getString("language", null), savedCache = prefs.getString(cacheKey, null);
         android.content.SharedPreferences installs = context.getSharedPreferences("android-tv-installation", Context.MODE_PRIVATE);
         String otherPin = "d".repeat(64);
+        String oldAddress = phone.url.replace("127.0.0.1", "127.0.0.2");
+        check(!oldAddress.equals(phone.url));
+        Phones.Phone other = new Phones.Phone(oldAddress, otherPin, phone.certificate,
+                "I".repeat(43), "S".repeat(43), "Other fixture TV", "android", false);
         String serialKey = "paired-serial-" + otherPin, hostKey = "paired-host-" + otherPin, portKey = "paired-port-" + otherPin;
-        check(!phone.pin.equals(otherPin) && !installs.contains(serialKey) && !installs.contains(hostKey) && !installs.contains(portKey));
+        String predecessorKey = "repair-pairing-" + phone.pin;
+        check(!phone.pin.equals(otherPin) && !installs.contains(serialKey) && !installs.contains(hostKey)
+                && !installs.contains(portKey) && !installs.contains(predecessorKey));
         check(installs.edit().putString(serialKey, "OTHER_TV").putString(hostKey, java.net.URI.create(phone.url).getHost())
                 .putInt(portKey, 5050).commit());
         try {
+            fixture.store.put(other);
             for (String language : new String[]{"en", "ar"}) {
                 check(prefs.edit().putString("language", language).commit());
                 MainActivity activity = LiveUiCheck.launch(test);
                 try {
-                    String oldAddress = phone.url.replace("127.0.0.1", "127.0.0.2");
-                    check(!oldAddress.equals(phone.url));
                     Phones.Phone stale = fixture.store.update(phone, saved -> new Phones.Phone(oldAddress, saved.pin, saved.certificate,
                             saved.id, saved.secret, saved.name, saved.profile, saved.pending));
                     fixtureVersion.set(CompanionProtocol.LEGACY_VERSION);
@@ -1102,15 +1107,20 @@ final class LanCheck {
                         activity.lanTvs.clear();
                         try {
                             activity.addPhone(stale);
+                            activity.addPhone(other);
                         } catch (Exception failure) {
                             throw new IllegalStateException("Could not attach fixture TV", failure);
                         }
-                        activity.selected = 2;
+                        activity.selected = 3;
+                        activity.pairingUi.openRepair(otherPin);
+                        PhoneUiCheck.check(otherPin.equals(activity.pairingUi.repairPin), "Repair starts on the other saved TV");
                         activity.pairingUi.beginPairing(legacyQr);
                     });
                     LiveUiCheck.untilUi(test, () -> !activity.networkBusy && !activity.remoteUi.remoteLoading
                             && activity.page.equals("overview") && activity.remoteUi.commandOffered("device.home"));
                     Phones.Phone repaired = fixture.store.read().get(0);
+                    PhoneUiCheck.check(!installs.contains(predecessorKey) && installs.getInt(portKey, 0) == 5050,
+                            "Scanning an already paired TV cannot nominate the other saved TV as its predecessor");
                     PhoneUiCheck.check(repaired.url.equals(phone.url) && repaired.pin.equals(stale.pin)
                                     && repaired.certificate.equals(stale.certificate) && repaired.credential().equals(stale.credential())
                                     && repaired.name.equals(stale.name) && repaired.profile.equals(stale.profile) && !repaired.pending,
@@ -1338,7 +1348,8 @@ final class LanCheck {
                 }
             }
         } finally {
-            check(installs.edit().remove(serialKey).remove(hostKey).remove(portKey).commit());
+            fixture.store.remove(other);
+            check(installs.edit().remove(serialKey).remove(hostKey).remove(portKey).remove(predecessorKey).commit());
             check(prefs.edit().putString("language", savedLanguage).putString(cacheKey, savedCache).commit());
         }
         android.os.Bundle result = new android.os.Bundle();
@@ -1542,9 +1553,18 @@ final class LanCheck {
             checkGuideBack(test, activity, "lg-setup");
             checkLgGuideBackInOtherLanguage(test, activity, saved);
             openVerifiedSetup(test, activity, "lg-setup");
+            for (String tag : List.of("v1.2.0", "v1.2.0-staging.1")) {
+                for (String installed : List.of("1.2", "1.2.1", "")) {
+                    LgSetup.Download noUpdate = LgSetup.stagePublicPackage(installed, tag, true, activity.getCacheDir(), () -> {
+                        throw new AssertionError("An ineligible LG package must not start a transfer");
+                    });
+                    check(noUpdate.selected() == null && noUpdate.status().equals("aboutNoUpdate"));
+                }
+            }
             PhoneUiCheck.on(test, () -> {
                 checkGuide(activity, "tv_lg_paired_steps");
                 PhoneUiCheck.check(!activity.lgSetup.offersInstall("1.2", "1.2.0")
+                                && !activity.lgSetup.offersInstall("1.2.10", "1.2.9")
                                 && !activity.lgSetup.offersInstall("", "1.3")
                                 && activity.lgSetup.offersInstall("1.2", "1.3"),
                         "Paired LG setup offers installation only for a newer version");

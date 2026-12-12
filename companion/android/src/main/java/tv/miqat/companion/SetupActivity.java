@@ -2,6 +2,7 @@ package tv.miqat.companion;
 
 import android.os.SystemClock;
 import android.util.Log;
+import tv.miqat.companion.lan.LanClient;
 import tv.miqat.companion.core.WirelessCodeHandoff;
 import tv.miqat.companion.lan.LanConfig;
 import tv.miqat.companion.lan.Pairing;
@@ -36,24 +37,35 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
             PairRequest.Confirmed confirmed = LanTv.verifySetupTarget(this, store, pin, host, "android");
             Phones.Phone verified = confirmed.phone();
             if (selected != null && !Pairing.equal(selected.phone().credential(), verified.credential()))
-                throw new java.io.IOException("Selected TV grant changed");
+                throw new LanClient.PairingRejected("Selected TV grant changed");
             selected = confirmed;
             WirelessCodeHandoff handoff = new WirelessCodeHandoff(SystemClock.elapsedRealtime(), new LanConfig(this).pairWindowMillis);
             return () -> {
                 Phones.Phone current = LanTv.savedSetupTarget(store, pin, host, "android");
-                return handoff.consume(SystemClock.elapsedRealtime(), session != null && session == foregroundSession
-                        && Pairing.equal(verified.credential(), current.credential()));
+                if (!Pairing.equal(verified.credential(), current.credential())) throw new LanClient.PairingRejected("Selected TV grant changed");
+                return handoff.consume(SystemClock.elapsedRealtime(), session != null && session == foregroundSession);
             };
         } catch (java.io.IOException | java.security.GeneralSecurityException | java.net.URISyntaxException
                 | org.json.JSONException | IllegalStateException | IllegalArgumentException failure) {
             Log.w(TAG, "Saved TV identity could not be verified for setup", failure);
-            runOnUiThread(() -> {
-                setResult(RESULT_REPAIR_PAIRING, new android.content.Intent().putExtra(EXTRA_PAIRED_PIN,
-                        getIntent().getStringExtra(EXTRA_PAIRED_PIN)));
-                finish();
-            });
+            if (!checkingManualUpdate() || pairingRejected(failure)) returnToPairing();
             throw failure;
         }
+    }
+
+    private static boolean pairingRejected(Throwable failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause())
+            if (cause instanceof LanClient.PairingRejected || cause instanceof java.security.cert.CertificateException
+                    || cause instanceof javax.net.ssl.SSLPeerUnverifiedException) return true;
+        return false;
+    }
+
+    private void returnToPairing() {
+        runOnUiThread(() -> {
+            setResult(RESULT_REPAIR_PAIRING, new android.content.Intent().putExtra(EXTRA_PAIRED_PIN,
+                    getIntent().getStringExtra(EXTRA_PAIRED_PIN)));
+            finish();
+        });
     }
 
     private PairRequest.Confirmed selectedTarget(String host) throws java.io.IOException {
@@ -88,8 +100,15 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
 
     @Override protected void repairPairedInstallation(String host, tv.miqat.installer.PairedAndroidUpdate.MatchedInstallation match)
             throws Exception {
-        if (!verifyPairedTarget(host).consume()) throw new java.io.IOException("TV installation repair was interrupted");
-        new Phones(this).repairInstallation(selected.phone(), match);
+        WirelessCodeAuthorization authorization = verifyPairedTarget(host);
+        try {
+            if (!authorization.consume()) throw new java.io.IOException("TV installation repair was interrupted");
+            new Phones(this).repairInstallation(selected.phone(), match);
+        } catch (LanClient.PairingRejected changed) {
+            Log.w(TAG, "Saved pairing changed before installation repair", changed);
+            returnToPairing();
+            throw changed;
+        }
     }
 
     @Override protected String pairedConnectInstruction() throws Exception {

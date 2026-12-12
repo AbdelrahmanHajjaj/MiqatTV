@@ -1,6 +1,12 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "If the TV is still starting after a manual update, you can retry from the phone. Miqat keeps the selected APK.",
+     "ar": "إذا لم يكتمل تشغيل ميقات على التلفاز بعد التحديث اليدوي، يمكنك إعادة المحاولة من الهاتف. يحتفظ ميقات بملف APK الذي اخترته."},
+    {"en": "When you check for an update on a paired LG TV, the phone downloads the public update package only if it is newer than the installed version.",
+     "ar": "عند البحث عن تحديث لتلفاز LG مقترن، ينزّل الهاتف حزمة التحديث المنشورة فقط إذا كانت أحدث من الإصدار المثبّت على التلفاز."},
+    {"en": "From a paired phone, choose City default for the calculation method or Automatic for digits on Android TV. On LG, choose the TV’s saved Custom palette, select additional backgrounds, or follow the TV’s system language and clock format.",
+     "ar": "من الهاتف المقترن، يمكنك اختيار «حسب المدينة» لطريقة الحساب أو «تلقائي» للأرقام على تلفاز أندرويد. وعلى تلفاز LG، يمكنك اختيار لوحة الألوان المخصّصة المحفوظة على التلفاز، أو الاختيار من خلفيات إضافية، أو استخدام لغة النظام وتنسيق الساعة في التلفاز."},
     {"en": "After upgrading Miqat on your Android phone from 0.7.20, you may need to confirm the first update on an older paired TV. Check for updates in About on the TV if available, or save the APK to USB and install it on the TV. Your remote keeps working. Once the phone verifies the updated TV, you can update it from the phone again.",
      "ar": "بعد ترقية ميقات من الإصدار 0.7.20 على هاتف أندرويد، قد تحتاج إلى تأكيد أول تحديث على التلفاز المقترن إذا كان يعمل بإصدار قديم. ابحث عن تحديث في صفحة «حول» على التلفاز إن كان الخيار متاحًا، أو احفظ ملف APK على وحدة USB وثبّته على التلفاز. يظلّ جهاز التحكّم متاحًا. بعد أن يتحقّق الهاتف من التلفاز المحدَّث، يمكنك تحديثه من الهاتف مجددًا."},
     {"en": "On Android phones, Back from TV update setup returns to the selected TV and release channel. If the TV changes address, Miqat can reuse an older update connection after confirming the TV’s identity.",

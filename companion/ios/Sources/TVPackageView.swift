@@ -196,6 +196,11 @@ struct TVPackageView: View {
             else if (setup == .lg || (setup == .android && installerPage == .setup)),
                     connected, package == nil, !importing, task == nil { start() }
         }
+        .onChange(of: lg.installed) { _, installed in
+            guard setup == .lg, installerPage == .update, let package, !package.isLocal, !canInstall(package) else { return }
+            clearPackage()
+            if installed != nil { status = "aboutNoUpdate" }
+        }
         .onChange(of: android.recoveryBackup) { _, backup in
             exportingRecovery = backup != nil
         }
@@ -627,17 +632,29 @@ struct TVPackageView: View {
         clearPackage()
         progress = .lookup
         let selection = (platform, channel)
+        let pairedLGInstalled = installerPage == .update && platform == .lg ? (lg.installed ?? "") : nil
         task = Task {
             defer {
                 task = nil
                 progress = nil
             }
             do {
-                let ready = try await TVPackageDownload.download(platform: selection.0, channel: selection.1) { update in
+                let ready = try await TVPackageDownload.download(platform: selection.0, channel: selection.1,
+                                                                 pairedLGInstalled: pairedLGInstalled) { update in
                     await MainActor.run { if !Task.isCancelled { progress = update } }
                 }
                 if Task.isCancelled { ready.discard(); return }
+                if pairedLGInstalled != nil {
+                    guard installerAvailable && lg.connected else { ready.discard(); return }
+                    guard canInstall(ready) else {
+                        ready.discard()
+                        status = "aboutNoUpdate"
+                        return
+                    }
+                }
                 package = ready
+            } catch TVReleaseError.noUpdate {
+                if !Task.isCancelled { status = "aboutNoUpdate" }
             } catch TVReleaseError.unavailable {
                 status = "tv_public_unavailable"
             } catch {

@@ -150,7 +150,7 @@ final class Phones {
                         && saved.profile.equals("android") && Pairing.equal(saved.credential(), expected.credential()))
                     confirmed = true;
             }
-            if (!confirmed) throw new IOException("Selected TV grant changed during installation repair");
+            if (!confirmed) throw new tv.miqat.companion.lan.LanClient.PairingRejected("Selected TV grant changed during installation repair");
             match.save(expected.pin, savedPins);
         }
     }

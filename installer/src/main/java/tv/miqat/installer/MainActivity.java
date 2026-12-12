@@ -79,6 +79,8 @@ public abstract class MainActivity extends Activity {
     private String manageHost;
     private String targetHost;
     private ManualTvUpdate manualUpdate;
+
+    protected final boolean checkingManualUpdate() { return manualUpdate != null; }
     private Bundle restoringManualUpdate;
     private String restoredLocalSource;
     private android.net.Uri manualDestination;

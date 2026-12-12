@@ -54,7 +54,7 @@ enum TVPackageChannel: String, CaseIterable {
 }
 
 enum TVReleaseError: Error {
-    case unavailable, invalidMetadata, untrustedSource, invalidDownload
+    case unavailable, noUpdate, invalidMetadata, untrustedSource, invalidDownload
 }
 
 struct TVRelease {

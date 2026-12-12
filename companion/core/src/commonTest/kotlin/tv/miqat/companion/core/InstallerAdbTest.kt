@@ -10,6 +10,16 @@ import kotlin.test.assertTrue
 
 class InstallerAdbTest {
     @Test
+    fun publicPackageVersionsUseTheStableOrStagingTag() {
+        assertEquals("0.7.20", PublicReleaseVersion.fromTag("v0.7.20"))
+        assertEquals("0.8.0", PublicReleaseVersion.fromTag("v0.8.0-staging.12"))
+        for (invalid in listOf("0.8.0", "v0.8", "v0.8.0-staging.0", "v0.8.0-preview.1",
+            "v0.8.0-staging.01", "v0.8.0-staging.1234", "v1000000.0.0")) {
+            assertNull(PublicReleaseVersion.fromTag(invalid), invalid)
+        }
+    }
+
+    @Test
     fun duplicateSerialInstallationSources() {
         val serial = "shared"
         val first = "first"
@@ -43,6 +53,15 @@ class InstallerAdbTest {
         for ((records, pin, host, expected) in cases) {
             assertEquals(expected, AndroidPackageUpdate.installationSource(records, pin, host, serial))
         }
+    }
+
+    @Test
+    fun verifiedRepairOnlyRetiresAForgottenPredecessor() {
+        val saved = setOf("selected", "other")
+        assertNull(AndroidPackageUpdate.retiredPredecessor("other", "selected", saved))
+        assertNull(AndroidPackageUpdate.retiredPredecessor("selected", "selected", saved))
+        assertNull(AndroidPackageUpdate.retiredPredecessor(null, "selected", saved))
+        assertEquals("forgotten", AndroidPackageUpdate.retiredPredecessor("forgotten", "selected", saved))
     }
 
     @Test

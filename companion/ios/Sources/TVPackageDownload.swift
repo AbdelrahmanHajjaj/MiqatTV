@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import MiqatKit
 
 enum TVPackageDownload {
     enum Progress: Sendable {
@@ -10,21 +11,40 @@ enum TVPackageDownload {
         let url: URL
         let tag: String
         let version: String?
+        let isLocal: Bool
 
-        init(url: URL, tag: String, version: String? = nil) {
+        init(url: URL, tag: String, version: String? = nil, isLocal: Bool = false) {
             self.url = url
             self.tag = tag
             self.version = version
+            self.isLocal = isLocal
         }
 
         func discard() { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
     }
 
-    static func download(platform: TVPackagePlatform, channel: TVPackageChannel,
+    static func download(platform: TVPackagePlatform, channel: TVPackageChannel, pairedLGInstalled: String?,
                          report: @Sendable (Progress) async -> Void) async throws -> Package {
         await report(.lookup)
         let list = try await metadata(TVRelease.list, limit: 2 * 1024 * 1024)
         let release = try TVRelease.select(from: list, platform: platform, channel: channel)
+        return try await download(release, platform: platform, pairedLGInstalled: pairedLGInstalled, report: report)
+    }
+
+    static func download(_ release: TVRelease, platform: TVPackagePlatform, pairedLGInstalled: String?,
+                         report: @Sendable (Progress) async -> Void) async throws -> Package {
+        let expectedLG: String?
+        if let installed = pairedLGInstalled {
+            guard platform == .lg, let version = PublicReleaseVersion.shared.fromTag(tag: release.tag) else {
+                throw TVReleaseError.invalidMetadata
+            }
+            guard WebOsRelease.shared.canInstallPackage(installed: installed, candidate: version, updateOnly: true) else {
+                throw TVReleaseError.noUpdate
+            }
+            expectedLG = version
+        } else {
+            expectedLG = nil
+        }
         let digest: String
         if let expected = release.digest {
             digest = expected
@@ -42,8 +62,12 @@ enum TVPackageDownload {
         let ready = try await stage(bytes, release: release, digest: digest, report: report)
         do {
             let version: String
-            if platform == .lg { version = try LgPackage.version(of: ready.url) }
-            else { version = try AndroidTVPackage.version(of: ready.url) }
+            if platform == .lg {
+                version = try LgPackage.version(of: ready.url)
+                if let expectedLG, version != expectedLG { throw TVReleaseError.invalidDownload }
+            } else {
+                version = try AndroidTVPackage.version(of: ready.url)
+            }
             return Package(url: ready.url, tag: ready.tag, version: version)
         } catch {
             ready.discard()
@@ -86,7 +110,7 @@ enum TVPackageDownload {
                 version = try AndroidTVPackage.version(of: output)
             }
             try Task.checkCancellation()
-            return Package(url: output, tag: version, version: version)
+            return Package(url: output, tag: version, version: version, isLocal: true)
         } catch {
             staged.discard()
             throw error

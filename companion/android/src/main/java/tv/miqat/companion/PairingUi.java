@@ -250,14 +250,14 @@ final class PairingUi {
         requesting.submit(() -> {
             Phones.Phone known = request.reconnect();
             if (known == null) request.request(phoneName);
-            return confirmedForRepair(known, requesting.previousPin);
+            return known;
         });
     }
 
-    private Phones.Phone confirmedForRepair(Phones.Phone confirmed, String previousPin) {
-        if (confirmed != null && previousPin != null && "android".equals(confirmed.profile)) {
+    private Phones.Phone confirmedForRepair(Phones.Phone confirmed, Session waiting) {
+        if (confirmed != null && !waiting.request.previouslySaved && waiting.previousPin != null && "android".equals(confirmed.profile)) {
             try {
-                tv.miqat.installer.PairedAndroidUpdate.afterPairing(a, previousPin, confirmed.pin);
+                tv.miqat.installer.PairedAndroidUpdate.afterPairing(a, waiting.previousPin, confirmed.pin);
             } catch (IOException storageFailure) {
                 Log.w(TAG, "Could not record the TV selected for installation repair", storageFailure);
             }
@@ -303,7 +303,7 @@ final class PairingUi {
         polling.removeCallbacksAndMessages(null);
         polling.postDelayed(() -> {
             if (session == waiting && a.phoneForeground && a.page.equals("pair"))
-                waiting.submit(() -> confirmedForRepair(waiting.request.poll(), waiting.previousPin));
+                waiting.submit(() -> confirmedForRepair(waiting.request.poll(), waiting));
         }, 1500);
     }
 

@@ -1,6 +1,7 @@
 package tv.miqat.installer;
 
 import org.json.*;
+import tv.miqat.companion.core.PublicReleaseVersion;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -23,9 +24,9 @@ public final class PublicRelease {
         final long size;
         Asset(String name,String tag,boolean staging,String url,String digest,String sums,long size){this.name=name;this.tag=tag;this.staging=staging;this.url=url;this.digest=digest;this.sums=sums;this.size=size;}
         public String version() throws IOException {
-            if (!tag.matches("v[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6}(?:-staging\\.[1-9][0-9]{0,2})?"))
-                throw new IOException("Invalid Miqat release version");
-            return tag.substring(1).split("-", 2)[0];
+            String version = PublicReleaseVersion.INSTANCE.fromTag(tag);
+            if (version == null) throw new IOException("Invalid Miqat release version");
+            return version;
         }
 
         public long stagingAndroidCode() throws IOException {

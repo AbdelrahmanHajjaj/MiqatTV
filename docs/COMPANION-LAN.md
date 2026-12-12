@@ -84,7 +84,8 @@ If the saved installation record conflicts with that pairing, the Android phone
 confirms the new grant. Over the approved debugging connection it asks the
 installed app whether its public certificate matches the pairing QR. The TV
 answers yes or no. The phone replaces a previous pairing's installation record
-only when the user selected that pairing for repair and the new grant is still valid.
+only if the user selected it for repair, it is no longer among the saved TVs,
+and the new grant is still valid. Scanning another saved TV keeps both records.
 
 Miqat 0.7.20 for Android saved the TV's address, debugging port and serial.
 Two TVs can share a serial or use the same address at different times. The phone
@@ -101,9 +102,10 @@ the document picker and verifies its SHA-256 when resuming. For a production rel
 update in About if that option is available. The phone can also save the selected
 APK to local storage, including USB. Open it on the TV and confirm installation
 in Android. Reopen Miqat on the TV and select **Check installed update** on the
-phone. The phone looks up the TV's current wireless debugging port and verifies
-the selected version, pairing and installation before
-linking the record. The remote remains available during this process.
+phone. If Miqat is still starting or the connection drops, retry from the same
+screen. The phone keeps the selected APK. It looks up the TV's current wireless
+debugging port and verifies the selected version, pairing and installation
+before linking the record. The remote remains available during this process.
 
 ## QR schema 4
 

@@ -7,6 +7,7 @@ import android.util.Log;
 import android.view.View;
 import android.widget.*;
 
+import tv.miqat.companion.core.PublicReleaseVersion;
 import tv.miqat.core.WebOsRelease;
 import tv.miqat.installer.PackageImport;
 import tv.miqat.installer.PublicRelease;
@@ -23,6 +24,8 @@ import java.util.function.Consumer;
 /** Uses the companion's native surfaces/controls; all privileged work is explicit. */
 final class LgSetup {
     private static final String TAG = "MiqatLgSetup";
+    record Download(LgPackage selected, boolean staging, String status) {}
+    interface PackageTransfer { File download() throws IOException; }
     private final MainActivity a;
     private final LgCredentials credentials;
     private final boolean updateOnly;
@@ -349,7 +352,7 @@ final class LgSetup {
                         message = "lg_connected";
                     }
                     a.render();
-                    if (connected && selected == null && !local) download();
+                    if (connected && !local && (selected == null || updateOnly)) download();
                 },
                 () -> {
                     if (client != null) client.close();
@@ -407,9 +410,29 @@ final class LgSetup {
         a.render();
     }
 
+    static Download stagePublicPackage(String installedForUpdate, String tag, boolean staging, File cache,
+            PackageTransfer transfer) throws IOException {
+        String expected = null;
+        if (installedForUpdate != null) {
+            expected = PublicReleaseVersion.INSTANCE.fromTag(tag);
+            if (expected == null) throw new IOException("Invalid Miqat release version");
+            if (!WebOsRelease.INSTANCE.canInstallPackage(installedForUpdate, expected, true))
+                return new Download(null, false, "aboutNoUpdate");
+        }
+        File file = transfer.download();
+        LgPackage pkg = LgPackage.read(file);
+        if (expected != null && !expected.equals(pkg.version)) throw new IOException("IPK release version mismatch");
+        File cached = new File(cache, "lg-selected.ipk");
+        Files.move(file.toPath(), cached.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        return new Download(LgPackage.read(cached), staging, "lg_release_ready");
+    }
+
     private void download() {
         if (a.networkBusy) return;
         downloading = true;
+        selected = null;
+        preview = false;
+        String installedForUpdate = updateOnly ? version : null;
         setStage("tv_public_lookup", -1);
         int generation = a.networkGeneration + 1;
         String selectedChannel = channel;
@@ -417,37 +440,33 @@ final class LgSetup {
                 () -> {
                     try {
                         PublicRelease.Asset asset = PublicRelease.latest(true, selectedChannel);
-                        postStage(generation, "tv_public_downloading", 0);
-                        File file = asset.download(a.getCacheDir(), new PublicRelease.Progress() {
-                            private int last;
+                        return stagePublicPackage(installedForUpdate, asset.tag, asset.staging, a.getCacheDir(), () -> {
+                            postStage(generation, "tv_public_downloading", 0);
+                            return asset.download(a.getCacheDir(), new PublicRelease.Progress() {
+                                private int last;
 
-                            @Override public void on(long done, long total) {
-                                int next = (int) (100 * done / total);
-                                if (next != last) postStage(generation, "tv_public_downloading", next);
-                                last = next;
-                                if (done == total) postStage(generation, "tv_public_verifying", -1);
-                            }
+                                @Override public void on(long done, long total) {
+                                    int next = (int) (100 * done / total);
+                                    if (next != last) postStage(generation, "tv_public_downloading", next);
+                                    last = next;
+                                    if (done == total) postStage(generation, "tv_public_verifying", -1);
+                                }
+                            });
                         });
-                        LgPackage.read(file);
-                        File cached = new File(a.getCacheDir(), "lg-selected.ipk");
-                        Files.move(
-                                file.toPath(),
-                                cached.toPath(),
-                                StandardCopyOption.ATOMIC_MOVE,
-                                StandardCopyOption.REPLACE_EXISTING);
-                        return new Object[] {LgPackage.read(cached), asset.staging};
                     } catch (PublicRelease.Unavailable unavailable) {
                         Log.w(TAG, "LG release unavailable", unavailable);
-                        return null;
+                        return new Download(null, false, "tv_public_unavailable");
                     }
                 },
                 result -> {
                     downloading = false;
-                    if (result == null) message = "tv_public_unavailable";
-                    else {
-                        selected = (LgPackage) result[0];
-                        preview = (Boolean) result[1];
-                        message = offersInstall(version, selected.version) ? "lg_release_ready" : "lg_connected";
+                    if (!connected || a.lgSetup != this || !a.page.equals("lg-setup")) return;
+                    if (result.selected() != null && !offersInstall(version, result.selected().version)) {
+                        message = "aboutNoUpdate";
+                    } else {
+                        selected = result.selected();
+                        preview = result.staging();
+                        message = result.status();
                     }
                     a.render();
                 },

@@ -62,6 +62,23 @@ struct DownloadCheck {
 
         let lg = try select([listing(stable, [asset("tv.miqat.webos_1.2.0_all.ipk", stable), asset("SHA256SUMS", stable)], day: 2)],
                             platform: .lg)
+        for tag in [stable, stable + "-staging.1"] {
+            let offline = TVRelease(name: lg.name, tag: tag, size: lg.size, url: lg.url, digest: nil, checksums: nil)
+            for installed in ["1.2", "1.2.1", ""] {
+                do {
+                    _ = try await TVPackageDownload.download(offline, platform: .lg, pairedLGInstalled: installed) { _ in
+                        preconditionFailure("An ineligible LG release must not start a transfer.")
+                    }
+                    preconditionFailure("The paired TV must require a newer package.")
+                } catch TVReleaseError.noUpdate {}
+            }
+            for installed: String? in [nil, "1.1.9"] {
+                do {
+                    _ = try await TVPackageDownload.download(offline, platform: .lg, pairedLGInstalled: installed) { _ in }
+                    preconditionFailure("An eligible download must require checksum metadata.")
+                } catch TVReleaseError.invalidMetadata {}
+            }
+        }
         let sums = "\(digest) *./\(lg.name)"
         let expected = try TVRelease.checksum(sums, for: lg.name)
         precondition(lg.digest == nil && lg.checksums != nil && expected == digest)
@@ -105,7 +122,7 @@ struct DownloadCheck {
             defer { ready.discard() }
             let expected = try Data(contentsOf: original)
             let imported = try Data(contentsOf: ready.url)
-            precondition(ready.tag == version && ready.version == version && ready.url != original && imported == expected)
+            precondition(ready.isLocal && ready.tag == version && ready.version == version && ready.url != original && imported == expected)
         }
         for url in try FileManager.default.contentsOfDirectory(at: fixture, includingPropertiesForKeys: nil)
             where valid[url.lastPathComponent] == nil {
