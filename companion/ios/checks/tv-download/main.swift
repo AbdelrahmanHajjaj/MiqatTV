@@ -66,15 +66,16 @@ struct DownloadCheck {
             let offline = TVRelease(name: lg.name, tag: tag, size: lg.size, url: lg.url, digest: nil, checksums: nil)
             for installed in ["1.2", "1.2.1", ""] {
                 do {
-                    _ = try await TVPackageDownload.download(offline, platform: .lg, pairedLGInstalled: installed) { _ in
+                    _ = try await TVPackageDownload.download(offline, platform: .lg, readInstalled: { installed }) { _ in
                         preconditionFailure("An ineligible LG release must not start a transfer.")
                     }
                     preconditionFailure("The paired TV must require a newer package.")
                 } catch TVReleaseError.noUpdate {}
             }
-            for installed: String? in [nil, "1.1.9"] {
+            let paired: TVPackageDownload.LGVersionReader = { "1.1.9" }
+            for reader in [nil, paired] {
                 do {
-                    _ = try await TVPackageDownload.download(offline, platform: .lg, pairedLGInstalled: installed) { _ in }
+                    _ = try await TVPackageDownload.download(offline, platform: .lg, readInstalled: reader) { _ in }
                     preconditionFailure("An eligible download must require checksum metadata.")
                 } catch TVReleaseError.invalidMetadata {}
             }

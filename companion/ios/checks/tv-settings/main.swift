@@ -215,9 +215,16 @@ for profile in ["android", "lg"] {
 precondition(TVInstallerPage(nil) == .setup)
 precondition(TVInstallerPage(.manageApps(savedTV)) == .manageApps)
 precondition(TVInstallerPage(.update(savedTV)) == .update)
+precondition(PairedInstallerAction.manageApps(savedTV).androidPairingPin == savedTV.endpoint.pin)
+precondition(PairedInstallerAction.update(savedTV).androidPairingPin == savedTV.endpoint.pin)
+precondition(TVInstallerPage(.manageApps(savedTV)).usesLegacyManagement(peer: 1))
+precondition(!TVInstallerPage(.manageApps(savedTV)).usesLegacyManagement(peer: 2))
+precondition(!TVInstallerPage(.update(savedTV)).usesLegacyManagement(peer: 1))
+precondition(!TVInstallerPage(nil).usesLegacyManagement(peer: 1))
 var lgUpdateTarget = savedTV
 lgUpdateTarget.profile = "lg"
 precondition(TVInstallerPage(.update(lgUpdateTarget)) == .update)
+precondition(PairedInstallerAction.update(lgUpdateTarget).androidPairingPin == nil)
 let handoffAction = PairedInstallerAction.update(savedTV)
 var companionAvailable = true
 var identityChecks = 0

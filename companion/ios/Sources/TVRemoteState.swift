@@ -156,6 +156,10 @@ struct VerifiedInstallerTarget {
 enum TVInstallerPage {
     case setup, update, manageApps
 
+    func usesLegacyManagement(peer: Int32?) -> Bool {
+        self == .manageApps && peer == CompanionProtocol.shared.LEGACY_VERSION
+    }
+
     init(_ action: PairedInstallerAction?) {
         switch action {
         case .update?: self = .update
@@ -174,6 +178,8 @@ enum PairedInstallerAction {
         case let .update(tv), let .manageApps(tv): tv
         }
     }
+
+    var androidPairingPin: String? { tv.profile == "android" ? tv.endpoint.pin : nil }
 
     func matches(_ saved: PairedTV?) -> Bool {
         !tv.pending && tv.confirmed(replacing: tv, latest: saved) != nil

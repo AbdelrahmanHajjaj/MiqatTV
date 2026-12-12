@@ -12,7 +12,8 @@ final class PairedDebuggingRecords {
     private static final String HOST = "paired-host-";
     private static final String PORT = "paired-port-";
     private static final String PREVIOUS = "repair-pairing-";
-    record PreviousInstallation(String pairingPin, String host, Integer port) {
+    record PreviousInstallation(String pairingPin, String host, Integer port, String predecessorSerial) {
+        PreviousInstallation(String pairingPin, String host, Integer port) { this(pairingPin, host, port, null); }
         static final PreviousInstallation NEW_BINDING = new PreviousInstallation(null, null, null);
     }
 
@@ -57,18 +58,18 @@ final class PairedDebuggingRecords {
                 records.getString(PREVIOUS + pin, null));
         AndroidPackageUpdate.Source source = AndroidPackageUpdate.INSTANCE.installationSource(installations, pin, host, actual);
         if (source instanceof AndroidPackageUpdate.Source.Pairing pairing)
-            return pinnedSource(stored, pairing.getPin());
+            return pinnedSource(stored, pin, pairing.getPin());
         if (source == AndroidPackageUpdate.Source.NewBinding.INSTANCE)
             return PreviousInstallation.NEW_BINDING;
         if (source instanceof AndroidPackageUpdate.Source.Legacy legacy) return legacySource(stored, legacy.getHost());
         throw new IOException("TV installation records conflict with the selected pairing");
     }
 
-    private static PreviousInstallation pinnedSource(Map<String, ?> stored, String owner) throws IOException {
+    private static PreviousInstallation pinnedSource(Map<String, ?> stored, String selected, String owner) throws IOException {
         Object host = stored.get(HOST + owner), port = stored.get(PORT + owner);
         if (!(host instanceof String address) || address.isEmpty() || !(port instanceof Integer number) || number <= 0 || number > 65535)
             throw new IOException("Incomplete paired TV installation");
-        return new PreviousInstallation(owner, address, number);
+        return new PreviousInstallation(owner, address, number, owner.equals(selected) ? null : (String)stored.get(SERIAL + owner));
     }
 
     private static Map<String, String> entries(Map<String, ?> stored, String prefix) throws IOException {

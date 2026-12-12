@@ -57,11 +57,26 @@ class InstallerAdbTest {
         for ((records, pin, host, expected) in cases) {
             assertEquals(expected, AndroidPackageUpdate.installationSource(records, pin, host, serial))
         }
-        assertEquals(AndroidPackageUpdate.Source.NewBinding, AndroidPackageUpdate.installationSource(
+        assertEquals(AndroidPackageUpdate.Source.Pairing(first), AndroidPackageUpdate.installationSource(
             one.copy(selectedPredecessor = first), second, firstHost, ""))
         assertEquals(AndroidPackageUpdate.Source.Pairing(first), AndroidPackageUpdate.installationSource(one, first, moved, ""))
         assertEquals(AndroidPackageUpdate.Source.Pairing(first), AndroidPackageUpdate.installationSource(
             one.copy(serialsByPin = mapOf(first to "")), first, moved, serial))
+    }
+
+    @Test
+    fun selectedPredecessorUsesOnlyKnownSerialDifferences() {
+        val old = "old"
+        val host = "192.0.2.1"
+        fun source(saved: String, observed: String, predecessor: String? = old) =
+            AndroidPackageUpdate.installationSource(AndroidPackageUpdate.Records(mapOf(old to saved),
+                mapOf(old to host), mapOf(host to ""), true, predecessor), "new", host, observed)
+        assertEquals(AndroidPackageUpdate.Source.Pairing(old), source("", "visible"))
+        assertEquals(AndroidPackageUpdate.Source.Pairing(old), source("visible", ""))
+        assertEquals(AndroidPackageUpdate.Source.Pairing(old), source("", ""))
+        assertEquals(AndroidPackageUpdate.Source.NewBinding, source("first", "second"))
+        assertEquals(AndroidPackageUpdate.Source.NewBinding, source("", "", null))
+        assertEquals(AndroidPackageUpdate.Source.Conflict, source("", "", "missing"))
     }
 
     @Test

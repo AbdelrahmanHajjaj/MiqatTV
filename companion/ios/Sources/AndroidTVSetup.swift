@@ -38,11 +38,12 @@ final class AndroidTVSetup: ObservableObject {
     private var client: AndroidADB?
     private var pairedGUID: String?
     private var rememberedPin: String?
-    private let updatePin: String?
+    private let pairingPin: String?
+    private let page: TVInstallerPage
     var verifiedProtocol: Int32?
 
     private var recordOwner: AndroidTVDebuggingRecord.Owner {
-        updatePin.map(AndroidTVDebuggingRecord.Owner.pairing) ?? .address(host)
+        pairingPin.map(AndroidTVDebuggingRecord.Owner.pairing) ?? .address(host)
     }
     private var task: Task<Void, Never>?
 
@@ -50,9 +51,10 @@ final class AndroidTVSetup: ObservableObject {
     var paired: Bool { pairedHost == host }
     private var host: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    init(address: TVSetupAddress, port: Int = 5555, wireless: Bool = false, pairingPort: Int? = nil, updatePin: String? = nil) {
+    init(address: TVSetupAddress, port: Int = 5555, wireless: Bool = false, pairingPort: Int? = nil, pairedAction: PairedInstallerAction? = nil) {
         destination = address
-        self.updatePin = updatePin
+        pairingPin = pairedAction?.androidPairingPin
+        page = TVInstallerPage(pairedAction)
         self.port = wireless ? "5555" : String(port)
         self.wireless = wireless
         wirelessPort = wireless && port > 0 ? String(port) : ""
@@ -188,9 +190,15 @@ final class AndroidTVSetup: ObservableObject {
             func connection(_ device: String?) -> AndroidTVDebuggingRecord {
                 .init(port: number, wireless: wireless, device: device, guid: wireless ? pairedGUID : nil, pin: pin, host: host)
             }
-            if let updatePin {
+            if let pairingPin {
                 guard version != nil else { throw AndroidTVInstallation.Failure.unconfirmed }
-                try await installer.rememberPairing(updatePin, connection: connection(nil))
+                if page.usesLegacyManagement(peer: verifiedProtocol) {
+                    try await installer.confirmConnection(pairingPin, connection: connection(nil), legacyManagementDevice: {
+                        try await Self.recovery(opened).deviceID()
+                    })
+                } else {
+                    try await installer.confirmConnection(pairingPin, connection: connection(nil))
+                }
             } else {
                 let device: String?
                 do { device = try await Self.recovery(opened).deviceID() }
@@ -215,9 +223,9 @@ final class AndroidTVSetup: ObservableObject {
     }
 
     func install(_ package: TVPackageDownload.Package) {
-        guard let client, let version = package.version, !busy else { return }
+        guard page != .manageApps, page == .setup || pairingPin != nil, let client, let version = package.version, !busy else { return }
         run("lg_sending") {
-            try await Self.installer(client).install(package.url, version: version, pairedTo: self.updatePin) { await self.report($0) }
+            try await Self.installer(client).install(package.url, version: version, pairedTo: self.pairingPin) { await self.report($0) }
             try Task.checkCancellation()
             self.installed = UInt64(version)
             self.optionStatus = [:]

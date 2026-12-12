@@ -136,6 +136,10 @@ public final class PublicReleaseCheck {
             for (boolean setup : List.of(false, true)) separateTvRecords(context, setup);
             independentLegacyUpdate(records, "8c".repeat(32), "9b".repeat(32), "MANUAL_SHARED_ID");
             independentLegacyUpdate(records, "ad".repeat(32), "be".repeat(32), "");
+            optionalPredecessorSerial(records, "c1", "c2", "", "NOW_VISIBLE", false, true);
+            optionalPredecessorSerial(records, "c3", "c4", "HISTORIC", "unknown", false, true);
+            optionalPredecessorSerial(records, "c5", "c6", "", "", true, false);
+            optionalPredecessorSerial(records, "c7", "c8", "HISTORIC", "DIFFERENT", false, false);
         } finally {
             check(records.edit().clear().commit(), "Could not remove the test records");
         }
@@ -146,6 +150,39 @@ public final class PublicReleaseCheck {
             check(path.equals("matches-pairing/" + pin), "Comparison must identify the selected TV");
             return answer;
         };
+    }
+
+    private static void optionalPredecessorSerial(android.content.SharedPreferences records, String oldId, String newId,
+            String savedSerial, String observedSerial, boolean keepPaired, boolean retire) throws Exception {
+        String old = oldId.repeat(32), selected = newId.repeat(32);
+        String host = "192.0.2." + Integer.parseInt(oldId, 16);
+        PairedAndroidUpdate.confirmConnection(records, host, 5100, old, savedSerial, comparison(old, "true"));
+        PairedDebuggingRecords.afterPairing(records, old, selected);
+        Map<String, ?> before = records.getAll();
+        for (String reply : new String[]{null, "false", "invalid"}) {
+            rejects(() -> PairedAndroidUpdate.checkRepair(records, host, 5200, selected, observedSerial, comparison(selected, reply)));
+        }
+        PairedAndroidUpdate.MatchedInstallation match = PairedAndroidUpdate.checkRepair(
+                records, host, 5200, selected, observedSerial, comparison(selected, "true"));
+        rejects(() -> match.save(selected, Set.of(old)));
+        if (retire) {
+            check(records.edit().putString("paired-serial-" + old, "CHANGED").commit(), "Could not change predecessor metadata");
+            rejects(() -> match.save(selected, Set.of(selected)));
+            check(records.edit().putString("paired-serial-" + old, savedSerial).commit(), "Could not restore predecessor metadata");
+        }
+        check(before.equals(records.getAll()), "Refused or stale repair must preserve every installation");
+        match.save(selected, keepPaired ? Set.of(old, selected) : Set.of(selected));
+        Map<String, Object> expected = new HashMap<>(before);
+        expected.remove("repair-pairing-" + selected);
+        if (retire) {
+            expected.remove("paired-host-" + old);
+            expected.remove("paired-port-" + old);
+            expected.remove("paired-serial-" + old);
+        }
+        expected.put("paired-host-" + selected, host);
+        expected.put("paired-port-" + selected, 5200);
+        expected.put("paired-serial-" + selected, "unknown".equals(observedSerial) ? "" : observedSerial);
+        check(records.getAll().equals(expected), "Only the verified pairing and its eligible predecessor may change");
     }
 
     private static void independentLegacyUpdate(android.content.SharedPreferences records,

@@ -3,6 +3,8 @@ import Foundation
 import MiqatKit
 
 enum TVPackageDownload {
+    typealias LGVersionReader = @MainActor @Sendable () async throws -> String?
+
     enum Progress: Sendable {
         case lookup, receiving(Double), verifying
     }
@@ -20,7 +22,7 @@ enum TVPackageDownload {
             self.isLocal = isLocal
         }
 
-        func confirmLGUpdate(readInstalled: () async throws -> String?) async throws {
+        func confirmLGUpdate(readInstalled: LGVersionReader) async throws {
             do {
                 let installed = try await readInstalled()
                 try Task.checkCancellation()
@@ -37,22 +39,24 @@ enum TVPackageDownload {
         func discard() { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
     }
 
-    static func download(platform: TVPackagePlatform, channel: TVPackageChannel, pairedLGInstalled: String?,
+    static func download(platform: TVPackagePlatform, channel: TVPackageChannel, readInstalled: LGVersionReader?,
                          report: @Sendable (Progress) async -> Void) async throws -> Package {
         await report(.lookup)
         let list = try await metadata(TVRelease.list, limit: 2 * 1024 * 1024)
         let release = try TVRelease.select(from: list, platform: platform, channel: channel)
-        return try await download(release, platform: platform, pairedLGInstalled: pairedLGInstalled, report: report)
+        return try await download(release, platform: platform, readInstalled: readInstalled, report: report)
     }
 
-    static func download(_ release: TVRelease, platform: TVPackagePlatform, pairedLGInstalled: String?,
+    static func download(_ release: TVRelease, platform: TVPackagePlatform, readInstalled: LGVersionReader?,
                          report: @Sendable (Progress) async -> Void) async throws -> Package {
         let expectedLG: String?
-        if let installed = pairedLGInstalled {
+        if let readInstalled {
             guard platform == .lg, let version = PublicReleaseVersion.shared.fromTag(tag: release.tag) else {
                 throw TVReleaseError.invalidMetadata
             }
-            guard WebOsRelease.shared.canInstallPackage(installed: installed, candidate: version, updateOnly: true) else {
+            let installed = try await readInstalled()
+            try Task.checkCancellation()
+            guard WebOsRelease.shared.canInstallPackage(installed: installed ?? "", candidate: version, updateOnly: true) else {
                 throw TVReleaseError.noUpdate
             }
             expectedLG = version

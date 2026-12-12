@@ -59,11 +59,8 @@ struct TVPackageView: View {
         self.setup = platform
         let address = pairedAction.map { TVSetupAddress.paired($0.tv.endpoint.url.host ?? "") } ?? .editable(host)
         _lg = StateObject(wrappedValue: LGSetup(address: address))
-        let updatePin: String?
-        if case .update(let tv)? = pairedAction, platform == .android { updatePin = tv.endpoint.pin }
-        else { updatePin = nil }
         _android = StateObject(wrappedValue: AndroidTVSetup(address: address, port: port, wireless: wireless,
-                                                           pairingPort: pairingPort, updatePin: updatePin))
+                                                           pairingPort: pairingPort, pairedAction: pairedAction))
         _platform = State(initialValue: platform ?? .android)
     }
 
@@ -635,12 +632,27 @@ struct TVPackageView: View {
 
     private func start() {
         guard task == nil, setup == nil || (connected && !setupBusy) else { return }
-        clearPackage()
-        progress = .lookup
         let selection = (platform, channel)
-        let pairedLGInstalled = installerPage == .update && platform == .lg ? (lg.installed ?? "") : nil
         let connection = lg.updateConnection
         let targetID = savedTV?.id
+        let currentSelection: @MainActor @Sendable () -> Bool = {
+            !Task.isCancelled && installerAvailable && savedTV?.id == targetID && platform == selection.0
+                && channel == selection.1 && lg.updateConnection === connection
+        }
+        let readInstalled: TVPackageDownload.LGVersionReader?
+        if installerPage == .update && platform == .lg {
+            guard let connection else { return }
+            readInstalled = {
+                guard currentSelection() else { throw CancellationError() }
+                let version = try await lg.refreshInstalled(on: connection)
+                guard currentSelection() else { throw CancellationError() }
+                return version
+            }
+        } else {
+            readInstalled = nil
+        }
+        clearPackage()
+        progress = .lookup
         task = Task {
             defer {
                 task = nil
@@ -648,20 +660,17 @@ struct TVPackageView: View {
             }
             do {
                 let ready = try await TVPackageDownload.download(platform: selection.0, channel: selection.1,
-                                                                 pairedLGInstalled: pairedLGInstalled) { update in
+                                                                 readInstalled: readInstalled) { update in
                     await MainActor.run { if !Task.isCancelled { progress = update } }
                 }
                 if Task.isCancelled { ready.discard(); return }
-                if pairedLGInstalled != nil {
-                    guard let connection else { ready.discard(); return }
-                    try await ready.confirmLGUpdate { try await lg.refreshInstalled(on: connection) }
-                    guard installerAvailable, savedTV?.id == targetID, platform == selection.0, channel == selection.1,
-                          lg.updateConnection === connection, !Task.isCancelled else { ready.discard(); return }
+                if let readInstalled {
+                    try await ready.confirmLGUpdate(readInstalled: readInstalled)
+                    guard currentSelection() else { ready.discard(); return }
                 }
                 package = ready
             } catch TVReleaseError.noUpdate {
-                if !Task.isCancelled && installerAvailable && savedTV?.id == targetID && channel == selection.1
-                    && lg.updateConnection === connection { status = "aboutNoUpdate" }
+                if currentSelection() { status = "aboutNoUpdate" }
             } catch TVReleaseError.unavailable {
                 status = "tv_public_unavailable"
             } catch {

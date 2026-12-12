@@ -49,7 +49,7 @@ enum AndroidInstallationCheck {
         precondition(oldHint == old)
         let firstPin = String(repeating: "a", count: 64)
         let other = AndroidTVDebuggingRecord(port: 40000, wireless: true, device: nil, guid: "a", pin: "a", host: host)
-        try await installer(TV(before: 41, after: 42, identity: firstPin)).rememberPairing(firstPin, connection: other, in: defaults)
+        try await installer(TV(before: 41, after: 42, identity: firstPin)).confirmConnection(firstPin, connection: other, in: defaults)
         let current = AndroidTVDebuggingRecord(port: 40001, wireless: true, device: nil, guid: "b", pin: "b", host: host)
         let service = installer(TV(before: 41, after: 42))
         let probes: [(String, Int, AndroidTVInstallation.Failure)] = [
@@ -59,7 +59,7 @@ enum AndroidInstallationCheck {
         for (reply, code, expected) in probes {
             let tv = TV(before: 41, after: 42, comparison: (reply, code))
             do {
-                try await installer(tv).rememberPairing(selectedPin, connection: current, in: defaults)
+                try await installer(tv).confirmConnection(selectedPin, connection: current, in: defaults)
                 preconditionFailure("Unverified debugging connection was saved")
             } catch let failure as AndroidTVInstallation.Failure {
                 precondition(failure == expected)
@@ -71,15 +71,44 @@ enum AndroidInstallationCheck {
             try await rejects(file, tv: TV(before: 41, after: 42, comparison: (reply, code)), expected: expected,
                               calls: ["list", "version", "pairing"], updateOnly: true)
         }
-        try await service.rememberPairing(selectedPin, connection: current, in: defaults)
+        let historical = AndroidTVDebuggingRecord(port: 5555, wireless: false, device: nil, guid: nil, pin: nil, host: host)
+        let legacy = installer(TV(before: 41, after: 42, comparison: ("No result found.", 0)))
+        try await legacy.confirmConnection(selectedPin, connection: historical, legacyManagementDevice: { "old-serial" }, in: defaults)
+        let afterManagement = try AndroidTVDebuggingRecord.Owner.pairing(selectedPin).read(from: defaults)
+        precondition(afterManagement == nil && defaults.data(forKey: "android-debugging." + host) == oldData)
+        try await rejectsConnection(.differentTV) {
+            try await legacy.confirmConnection(selectedPin, connection: historical, legacyManagementDevice: { "other-TV" }, in: defaults)
+        }
+        try await rejectsConnection(.differentTV) {
+            let wrongTV = installer(TV(before: 41, after: 42, identity: firstPin))
+            try await wrongTV.confirmConnection(selectedPin, connection: historical,
+                                                legacyManagementDevice: { preconditionFailure("A mismatch reached the address record") }, in: defaults)
+        }
+        try await service.confirmConnection(selectedPin, connection: current, in: defaults)
+        let managed = try AndroidTVDebuggingRecord.Owner.pairing(selectedPin).forReconnection(at: host, from: defaults)
+        precondition(managed == current)
+        try await rejectsConnection(.missingPairingComparison) {
+            try await legacy.confirmConnection(selectedPin, connection: historical,
+                                               legacyManagementDevice: { preconditionFailure("Pairing was downgraded to an address") }, in: defaults)
+        }
         let moved = AndroidTVDebuggingRecord(port: 5555, wireless: false, device: nil, guid: nil, pin: nil, host: "192.168.1.30")
-        try await service.rememberPairing(selectedPin, connection: moved, in: defaults)
+        try await service.confirmConnection(selectedPin, connection: moved, in: defaults)
         let first = try AndroidTVDebuggingRecord.Owner.pairing(firstPin).read(from: defaults)
         let second = try AndroidTVDebuggingRecord.Owner.pairing(selectedPin).read(from: defaults)
         precondition(first == other && second == moved && defaults.data(forKey: "android-debugging." + host) == oldData)
         let previousAddress = try AndroidTVDebuggingRecord.Owner.pairing(selectedPin).forReconnection(at: host, from: defaults)
         let currentAddress = try AndroidTVDebuggingRecord.Owner.pairing(selectedPin).forReconnection(at: moved.host!, from: defaults)
         precondition(previousAddress == nil && currentAddress == moved)
+    }
+
+    @MainActor private static func rejectsConnection(_ expected: AndroidTVInstallation.Failure,
+                                                     operation: @MainActor () async throws -> Void) async throws {
+        do {
+            try await operation()
+            preconditionFailure("Unverified management connection succeeded")
+        } catch let failure as AndroidTVInstallation.Failure {
+            precondition(failure == expected)
+        }
     }
 
     private static func rejects(_ file: URL, tv: TV, expected: AndroidTVInstallation.Failure,

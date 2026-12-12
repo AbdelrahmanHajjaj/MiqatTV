@@ -16,6 +16,7 @@ enum LGInstallationCheck {
         let updated = await upgrade.commands
         precondition(updated == ["list", "prepare", "upload", "digest", "install", "list", "clean"])
 
+        try await checkUpdateBeforeDownload(digest: digest)
         try await checkUpdateDuringDownload(package, digest: digest)
 
         let fresh = TV(digest: digest, after: "0.2.28")
@@ -59,6 +60,30 @@ enum LGInstallationCheck {
         let partial = try LGInstallation.installCompleted(Data(#"{"returnValue":true,"details":{"state":"INSTALLED"}"#.utf8))
         precondition(!partial)
         print("LG installation fixture verified command order, downgrade protection, transfer integrity and post-install version.")
+    }
+
+    private static func checkUpdateBeforeDownload(digest: String) async throws {
+        let offline = TVRelease(name: "tv.miqat.webos_0.2.28_all.ipk", tag: "v0.2.28", size: 1024,
+                                url: TVRelease.list, digest: nil, checksums: nil)
+        for (previous, live, eligible) in [("0.2.1", "0.2.28", false), ("0.2.28", "0.2.1", true)] {
+            let tv = TV(digest: digest, before: previous, after: "0.2.28")
+            let installation = LGInstallation(transport: tv)
+            let atConnection = try await installation.installedVersion()
+            precondition(atConnection == previous)
+            await tv.changeInstalled(to: live)
+            do {
+                _ = try await TVPackageDownload.download(offline, platform: .lg, readInstalled: {
+                    try await installation.installedVersion()
+                }) { _ in preconditionFailure("An offline fixture must not transfer any bytes.") }
+                preconditionFailure("There is no downloadable package.")
+            } catch TVReleaseError.noUpdate {
+                precondition(!eligible)
+            } catch TVReleaseError.invalidMetadata {
+                precondition(eligible)
+            }
+            let commands = await tv.commands
+            precondition(commands == ["list", "list"])
+        }
     }
 
     private static func checkUpdateDuringDownload(_ file: URL, digest: String) async throws {

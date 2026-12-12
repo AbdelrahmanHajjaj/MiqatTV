@@ -9,7 +9,7 @@
 - After upgrading Miqat on your Android phone from 0.7.20, you may need to confirm the first update on an older paired TV. Check for updates in About on the TV if available, or save the APK to USB and install it on the TV. Your remote keeps working. Once the phone verifies the updated TV, you can update it from the phone again.
 - On Android phones, Back from TV update setup returns to the selected TV and release channel. If the TV changes address, Miqat can reuse an older update connection after confirming the TV’s identity.
 - After reinstalling Miqat on Android TV, pair it again to update it from your phone. Miqat checks which TV it reached even if its debugging serial is missing or shared with another TV.
-- Your iPhone can still personalize an updated Android TV. If an older paired TV asks for an update on the TV itself, update Miqat there, then reconnect from the iPhone.
+- Your iPhone can still personalize an updated Android TV and use its saved update connection to manage TV apps. If an older paired TV asks for an update on the TV itself, update Miqat there, then reconnect from the iPhone.
 - After an Android phone restarts, newly scheduled test alerts still arrive and results from before the restart are cleared.
 - GitHub preview builds now include pending changes in the in-app changelog.
 - Android TV rejects theme files with repeated fields.

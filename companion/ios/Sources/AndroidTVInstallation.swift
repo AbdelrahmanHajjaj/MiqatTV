@@ -59,23 +59,44 @@ struct AndroidTVInstallation {
         self.exchange = exchange
     }
 
-    func confirmPairing(_ pin: String) async throws {
+    private func pairingReply(_ pin: String) async throws -> Bool? {
         guard pin.utf8.count == 64, pin.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil else {
             throw Failure.differentTV
         }
         let provider = AndroidTVSetupProvider { try await shell($0) }
         let result = try await provider.read("matches-pairing/" + pin)
         switch result {
-        case "Row: 0 json=true": return
-        case "Row: 0 json=false": throw Failure.differentTV
-        case "No result found.": throw Failure.missingPairingComparison
+        case "Row: 0 json=true": return true
+        case "Row: 0 json=false": return false
+        case "No result found.": return nil
         default: throw Failure.unreadableStatus
         }
     }
 
-    @MainActor func rememberPairing(_ pin: String, connection: AndroidTVDebuggingRecord,
+    private static func requireMatch(_ reply: Bool?) throws {
+        guard let reply else { throw Failure.missingPairingComparison }
+        guard reply else { throw Failure.differentTV }
+    }
+
+    @MainActor func confirmConnection(_ pin: String, connection: AndroidTVDebuggingRecord,
+                                    legacyManagementDevice: (@MainActor () async throws -> String)? = nil,
                                     in defaults: UserDefaults = .standard) async throws {
-        try await confirmPairing(pin)
+        let reply = try await pairingReply(pin)
+        if reply == nil, let legacyManagementDevice, let host = connection.host {
+            let owner = AndroidTVDebuggingRecord.Owner.address(host)
+            guard try AndroidTVDebuggingRecord.Owner.pairing(pin).read(from: defaults) == nil,
+                  let legacy = try owner.read(from: defaults), let expected = legacy.device else {
+                throw Failure.missingPairingComparison
+            }
+            guard legacy.wireless == connection.wireless,
+                  !legacy.wireless || (legacy.guid != nil && legacy.guid == connection.guid && legacy.pin != nil && legacy.pin == connection.pin),
+                  try await legacyManagementDevice() == expected else { throw Failure.differentTV }
+            try Task.checkCancellation()
+            guard try owner.read(from: defaults) == legacy,
+                  try AndroidTVDebuggingRecord.Owner.pairing(pin).read(from: defaults) == nil else { throw Failure.differentTV }
+            return
+        }
+        try Self.requireMatch(reply)
         try Task.checkCancellation()
         try AndroidTVDebuggingRecord.Owner.pairing(pin).save(connection, in: defaults)
     }
@@ -110,7 +131,7 @@ struct AndroidTVInstallation {
         if let installed, code < installed { throw Failure.downgrade }
         if let pin {
             guard Self.isUpdate(code, installed: installed) else { throw Failure.unconfirmed }
-            try await confirmPairing(pin)
+            try Self.requireMatch(try await pairingReply(pin))
         }
 
         let bytes = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
