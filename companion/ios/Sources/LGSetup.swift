@@ -38,6 +38,16 @@ final class LGSetup: ObservableObject {
     }
 
     var busy: Bool { stage != nil }
+    var updateConnection: LGSSH? { connected ? client : nil }
+
+    func refreshInstalled(on connection: LGSSH) async throws -> String? {
+        guard updateConnection === connection else { throw CancellationError() }
+        let current = try await LGInstallation(transport: connection).installedVersion()
+        try Task.checkCancellation()
+        guard updateConnection === connection else { throw CancellationError() }
+        installed = current
+        return current
+    }
 
     func refreshIdentity() {
         let record: LGInstallCredentials.Record?

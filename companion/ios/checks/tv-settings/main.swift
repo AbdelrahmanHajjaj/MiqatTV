@@ -192,7 +192,7 @@ for profile in ["android", "lg"] {
         precondition(selected == target)
         return 1
     }
-    precondition(update.matches(verified))
+    precondition(update.matches(verified.tv) && verified.version == 1)
     precondition(!update.matches(target.repairingAddress(newAddress)))
     precondition(!update.matches(replacementTV))
     var identityReads = 0
@@ -227,7 +227,7 @@ var identityChecks = 0
     return 1
 }
 let beforeCode = try await handoffAction.authorize(saved: savedTV, verify: checkHandoffIdentity)
-let handoff = VerifiedInstallerTarget(tv: beforeCode, wirelessCode: WirelessCodeHandoff(verifiedAtMillis: 10, windowMillis: 5))
+let handoff = VerifiedInstallerTarget(tv: beforeCode.tv, wirelessCode: WirelessCodeHandoff(verifiedAtMillis: 10, windowMillis: 5))
 var codeSubmissions = 0
 companionAvailable = false
 for (port, code, expected) in [("", "123456", WirelessPairingInput.Failure.port), ("0", "123456", .port),
@@ -251,8 +251,8 @@ do {
 } catch TVConnectionError.unconfirmed { precondition(identityChecks == 2) }
 companionAvailable = true
 let afterCode = try await handoffAction.authorize(saved: savedTV, verify: checkHandoffIdentity)
-precondition(afterCode == savedTV && identityChecks == 3)
-let refreshed = VerifiedInstallerTarget(tv: afterCode, wirelessCode: WirelessCodeHandoff(verifiedAtMillis: 20, windowMillis: 5))
+precondition(afterCode.tv == savedTV && identityChecks == 3)
+let refreshed = VerifiedInstallerTarget(tv: afterCode.tv, wirelessCode: WirelessCodeHandoff(verifiedAtMillis: 20, windowMillis: 5))
 precondition(refreshed.submitCode(corrected, for: handoffAction, saved: savedTV, foreground: true, nowMillis: 21) { _ in
     codeSubmissions += 1
 })
@@ -267,7 +267,7 @@ for (saved, foreground, now) in [(replacementTV, true, 11), (repairedTV, true, 1
 var modeVerification = InstallerVerification()
 modeVerification.selectWireless(true)
 let firstWirelessCheck = try await handoffAction.authorize(saved: savedTV, verify: checkHandoffIdentity)
-let originalWirelessTarget = VerifiedInstallerTarget(tv: firstWirelessCheck,
+let originalWirelessTarget = VerifiedInstallerTarget(tv: firstWirelessCheck.tv,
     wirelessCode: WirelessCodeHandoff(verifiedAtMillis: 30, windowMillis: 5))
 modeVerification.target = originalWirelessTarget
 let firstAttempt = modeVerification.retry
@@ -285,7 +285,7 @@ do {
 } catch TVConnectionError.unconfirmed { precondition(modeVerification.target == nil) }
 companionAvailable = true
 let verifiedAgain = try await handoffAction.authorize(saved: savedTV, verify: checkHandoffIdentity)
-modeVerification.target = VerifiedInstallerTarget(tv: verifiedAgain,
+modeVerification.target = VerifiedInstallerTarget(tv: verifiedAgain.tv,
     wirelessCode: WirelessCodeHandoff(verifiedAtMillis: 35, windowMillis: 5))
 precondition(modeVerification.target?.submitCode(corrected, for: handoffAction, saved: savedTV, foreground: true, nowMillis: 36) { _ in
     codeSubmissions += 1

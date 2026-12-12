@@ -20,6 +20,20 @@ enum TVPackageDownload {
             self.isLocal = isLocal
         }
 
+        func confirmLGUpdate(readInstalled: () async throws -> String?) async throws {
+            do {
+                let installed = try await readInstalled()
+                try Task.checkCancellation()
+                guard let version, WebOsRelease.shared.canInstallPackage(installed: installed ?? "", candidate: version,
+                                                                         updateOnly: true) else {
+                    throw TVReleaseError.noUpdate
+                }
+            } catch {
+                discard()
+                throw error
+            }
+        }
+
         func discard() { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
     }
 

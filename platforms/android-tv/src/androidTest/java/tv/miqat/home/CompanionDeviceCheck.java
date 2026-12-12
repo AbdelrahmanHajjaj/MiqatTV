@@ -162,6 +162,11 @@ final class CompanionDeviceCheck {
                     android.content.pm.PackageManager.GET_META_DATA).metaData;
             check(metadata != null && metadata.getBoolean("tv.miqat.home.setup.matchesPairing"),
                     "The installed TV APK advertises its pairing comparison capability");
+            android.net.Uri infoUri = android.net.Uri.parse("content://tv.miqat.home.setup/info");
+            try (android.database.Cursor info = activity.getContentResolver().query(infoUri, null, null, null, null)) {
+                check(info != null && info.moveToFirst() && new JSONObject(info.getString(0)).getInt("api") == 2,
+                        "Older iPhone clients can still personalize this TV through the setup info endpoint");
+            }
             String otherPin=(decoded.pin.startsWith("0")?"1":"0")+decoded.pin.substring(1);
             for(String proposed:new String[]{decoded.pin,otherPin,"invalid"}) {
                 android.net.Uri comparison=new android.net.Uri.Builder().scheme("content")

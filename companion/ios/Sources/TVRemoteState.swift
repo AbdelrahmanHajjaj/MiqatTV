@@ -179,12 +179,12 @@ enum PairedInstallerAction {
         !tv.pending && tv.confirmed(replacing: tv, latest: saved) != nil
     }
 
-    @MainActor func authorize(saved: PairedTV?, verify: (PairedTV) async throws -> Int32) async throws -> PairedTV {
+    @MainActor func authorize(saved: PairedTV?, verify: (PairedTV) async throws -> Int32) async throws -> (tv: PairedTV, version: Int32) {
         guard matches(saved) else { throw TVConnectionError.invalid }
         if case .manageApps = self, tv.profile != "android" { throw TVConnectionError.invalid }
-        _ = try await verify(tv)
+        let version = try await verify(tv)
         try Task.checkCancellation()
-        return tv
+        return (tv, version)
     }
 }
 

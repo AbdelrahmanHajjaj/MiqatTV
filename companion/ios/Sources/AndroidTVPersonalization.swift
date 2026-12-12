@@ -4,8 +4,12 @@ struct AndroidTVSetupProvider {
     private static let prefix = "content://tv.miqat.home.setup/"
     let shell: @Sendable (String) async throws -> String
 
+    func read(_ path: String) async throws -> String {
+        try await shell("content query --uri \(Self.prefix)\(path)")
+    }
+
     func query<Value: Decodable>(_ type: Value.Type, path: String) async throws -> Value {
-        let result = try await shell("content query --uri \(Self.prefix)\(path)")
+        let result = try await read(path)
         let row = "Row: 0 json="
         guard result.hasPrefix(row) else { throw AndroidTVPersonalization.Failure.unavailable }
         do { return try JSONDecoder().decode(type, from: Data(result.dropFirst(row.count).utf8)) }

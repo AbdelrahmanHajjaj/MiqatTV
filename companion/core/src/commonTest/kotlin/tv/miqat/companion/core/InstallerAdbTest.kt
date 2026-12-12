@@ -36,6 +36,10 @@ class InstallerAdbTest {
             val expected: AndroidPackageUpdate.Source)
         val cases = listOf(
             Case(legacy, first, firstHost, AndroidPackageUpdate.Source.Legacy(firstHost)),
+            Case(legacy.copy(serialsByHost = emptyMap(), hasCurrentPort = false), first, firstHost,
+                AndroidPackageUpdate.Source.NewBinding),
+            Case(one, first, firstHost, AndroidPackageUpdate.Source.Pairing(first)),
+            Case(one, first, moved, AndroidPackageUpdate.Source.Pairing(first)),
             Case(legacy.copy(serialsByHost = mapOf(firstHost to serial)), "other", firstHost, AndroidPackageUpdate.Source.Legacy(firstHost)),
             Case(one, second, secondHost, AndroidPackageUpdate.Source.Legacy(secondHost)),
             Case(one, first, secondHost, AndroidPackageUpdate.Source.Pairing(first)),
@@ -53,6 +57,11 @@ class InstallerAdbTest {
         for ((records, pin, host, expected) in cases) {
             assertEquals(expected, AndroidPackageUpdate.installationSource(records, pin, host, serial))
         }
+        assertEquals(AndroidPackageUpdate.Source.NewBinding, AndroidPackageUpdate.installationSource(
+            one.copy(selectedPredecessor = first), second, firstHost, ""))
+        assertEquals(AndroidPackageUpdate.Source.Pairing(first), AndroidPackageUpdate.installationSource(one, first, moved, ""))
+        assertEquals(AndroidPackageUpdate.Source.Pairing(first), AndroidPackageUpdate.installationSource(
+            one.copy(serialsByPin = mapOf(first to "")), first, moved, serial))
     }
 
     @Test

@@ -16,6 +16,8 @@ enum LGInstallationCheck {
         let updated = await upgrade.commands
         precondition(updated == ["list", "prepare", "upload", "digest", "install", "list", "clean"])
 
+        try await checkUpdateDuringDownload(package, digest: digest)
+
         let fresh = TV(digest: digest, after: "0.2.28")
         try await LGInstallation(transport: fresh).install(package, version: "0.2.28") { _ in }
         let installed = await fresh.commands
@@ -59,6 +61,35 @@ enum LGInstallationCheck {
         print("LG installation fixture verified command order, downgrade protection, transfer integrity and post-install version.")
     }
 
+    private static func checkUpdateDuringDownload(_ file: URL, digest: String) async throws {
+        for current in ["0.2.9", "0.2.28", "0.3.0", nil] as [String?] {
+            let tv = TV(digest: digest, before: "0.2.8", after: "0.2.28")
+            let installation = LGInstallation(transport: tv)
+            let previous = try await installation.installedVersion()
+            precondition(previous == "0.2.8")
+            let staged = try await TVPackageDownload.importLocal(file, platform: .lg)
+            let ready = TVPackageDownload.Package(url: staged.url, tag: "v0.2.28", version: staged.version)
+            defer { if FileManager.default.fileExists(atPath: ready.url.path) { ready.discard() } }
+            await tv.changeInstalled(to: current)
+            do {
+                try await ready.confirmLGUpdate { try await installation.installedVersion() }
+                precondition(current == "0.2.9" && FileManager.default.fileExists(atPath: ready.url.path))
+            } catch TVReleaseError.noUpdate {
+                precondition(current != "0.2.9" && !FileManager.default.fileExists(atPath: ready.url.path))
+            }
+            let commands = await tv.commands
+            precondition(commands == ["list", "list"])
+        }
+        let staged = try await TVPackageDownload.importLocal(file, platform: .lg)
+        let disconnected = TVPackageDownload.Package(url: staged.url, tag: "v0.2.28", version: staged.version)
+        do {
+            try await disconnected.confirmLGUpdate { throw CancellationError() }
+            preconditionFailure("A closed LG connection must discard the download.")
+        } catch is CancellationError {
+            precondition(!FileManager.default.fileExists(atPath: disconnected.url.path))
+        }
+    }
+
     private static func rejects(_ url: URL, on tv: TV, with expected: LGInstallation.Failure,
                                 after sequence: [String], selection: String = "0.2.28", updateOnly: Bool = false) async throws {
         do {
@@ -73,7 +104,7 @@ enum LGInstallationCheck {
 
     private actor TV: LGInstallation.Transport {
         let digest: String
-        let before: String?
+        var before: String?
         let after: String
         let terminal: String
         let uploadFailure: LGInstallation.Failure?
@@ -89,6 +120,8 @@ enum LGInstallationCheck {
             self.terminal = terminal
             self.uploadFailure = uploadFailure
         }
+
+        func changeInstalled(to version: String?) { before = version }
 
         func run(_ command: LGInstallation.Command, progress: @Sendable (Double) async -> Void) async throws -> Data {
             let text = command.text

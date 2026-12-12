@@ -707,44 +707,42 @@ public abstract class MainActivity extends Activity {
 
     private void connected(int generation, int port, Adb connection) throws Exception {
         if (generation != gen) return;
-        String pin;
-        String serial;
+        if (manageHost != null || targetHost == null) {
+            post(generation, () -> {
+                connectedPort = port;
+                if (manageHost != null) manage(port); else install();
+            });
+            return;
+        }
         try {
-            pin = manageHost == null && targetHost != null ? verifiedPairingPin(targetHost) : null;
-            serial = pin == null ? null : PairedAndroidUpdate.serial(connection);
-            if (pin != null) {
-                Tv installed = new Tv(connection);
-                PairedAndroidUpdate.MatchedInstallation repair;
-                if (manualUpdate != null) {
-                    if (verifiedLegacyPairing(targetHost)) throw new IOException("The TV still needs the selected update");
-                    repair = manualUpdate.previous.afterUpdate(PairedAndroidUpdate.settings(this), port, targetHost,
-                            pin, serial, manualUpdate.version, PairedAndroidUpdate.version(installed), installed::query);
-                } else {
-                    try {
-                        repair = PairedAndroidUpdate.checkRepair(PairedAndroidUpdate.settings(this), targetHost, port, pin,
-                                serial, installed::query);
-                    } catch (PairedAndroidUpdate.MissingLegacyComparison missing) {
-                        Log.i("MiqatInstaller", "The previous installation cannot confirm its pairing", missing);
-                        if (!verifiedLegacyPairing(targetHost)) throw missing;
-                        prepareManualUpdate(generation, port, missing, installed);
-                        return;
-                    }
-                }
-                if (generation != gen) return;
-                if (repair != null) {
-                    repairPairedInstallation(targetHost, repair);
-                    post(generation, () -> finishPairedConnection(pin));
+            String pin = verifiedPairingPin(targetHost);
+            String serial = PairedAndroidUpdate.serial(connection);
+            Tv installed = new Tv(connection);
+            PairedAndroidUpdate.MatchedInstallation repair;
+            if (manualUpdate != null) {
+                if (verifiedLegacyPairing(targetHost)) throw new IOException("The TV still needs the selected update");
+                repair = manualUpdate.previous.afterUpdate(PairedAndroidUpdate.settings(this), port, targetHost,
+                        pin, serial, manualUpdate.version, PairedAndroidUpdate.version(installed), installed::query);
+            } else {
+                try {
+                    repair = PairedAndroidUpdate.checkRepair(PairedAndroidUpdate.settings(this), targetHost, port, pin,
+                            serial, installed::query);
+                } catch (PairedAndroidUpdate.MissingLegacyComparison missing) {
+                    Log.i("MiqatInstaller", "The previous installation cannot confirm its pairing", missing);
+                    if (!verifiedLegacyPairing(targetHost)) throw missing;
+                    prepareManualUpdate(generation, port, missing, installed);
                     return;
                 }
             }
+            if (generation != gen) return;
+            repairPairedInstallation(targetHost, repair);
+            post(generation, () -> finishPairedConnection(pin));
         } catch (IOException | InterruptedException error) {
             Log.w("MiqatInstaller", "Could not confirm the paired update connection", error);
             if (error instanceof InterruptedException) Thread.currentThread().interrupt();
             fail(generation, manualUpdate == null ? getString(R.string.error_connect, message(error))
                     : getString(R.string.manual_update_check_failed));
-            return;
         }
-        post(generation, () -> useConnection(port, pin, serial));
     }
 
     private void prepareManualUpdate(int generation, int port, PairedAndroidUpdate.MissingLegacyComparison missing, Tv installed)
@@ -812,27 +810,7 @@ public abstract class MainActivity extends Activity {
         foot(cancel);
     }
 
-    void useConnection(int port, String pin, String verifiedSerial) {
-        connectedPort = port;
-        if (manageHost != null) {
-            manage(port);
-        } else if (targetHost == null) {
-            install();
-        } else {
-            try {
-                if (pin == null || !pin.equals(getIntent().getStringExtra(EXTRA_PAIRED_PIN)))
-                    throw new IOException("Selected TV pairing changed");
-                PairedAndroidUpdate.rememberPaired(this, pin, targetHost, port, verifiedSerial);
-            } catch (IOException error) {
-                Log.w("MiqatInstaller", "Could not save the verified update connection", error);
-                fail(gen, getString(R.string.cleanup_reconnect));
-                return;
-            }
-            finishPairedConnection(pin);
-        }
-    }
-
-    private void finishPairedConnection(String pin) {
+    void finishPairedConnection(String pin) {
         setResult(RESULT_UPDATE_CONNECTION, new android.content.Intent()
                 .putExtra(EXTRA_SETUP_HOST, targetHost)
                 .putExtra(EXTRA_PAIRED_PIN, pin)

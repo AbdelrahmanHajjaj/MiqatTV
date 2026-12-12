@@ -45,7 +45,7 @@ import java.util.List;
  * Each query is one row with one column, "json". Bump {@link #API} when the contract changes; never break it.
  */
 public final class SetupProvider extends ContentProvider {
-    static final int API = 3;
+    static final int API = 2;
     private static final int ICON_PX = 96;
 
     @Override

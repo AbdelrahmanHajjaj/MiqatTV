@@ -37,6 +37,33 @@ final class LanCheck {
         void run() throws Exception;
     }
 
+    private static void checkLgUpdateDuringDownload(java.io.File cache) throws Exception {
+        for (String after : List.of("1.2.0", "1.3.0", "", "disconnected")) {
+            java.nio.file.Path downloaded = Files.createTempFile(cache.toPath(), "lg-download-", ".ipk");
+            AtomicReference<String> installed = new AtomicReference<>("1.0.0");
+            List<String> reads = new ArrayList<>();
+            try {
+                LgSetup.Download result = LgSetup.stagePublicPackage(() -> {
+                    String current = installed.get();
+                    reads.add(current);
+                    if (current.equals("disconnected")) throw new java.io.EOFException("LG session ended");
+                    return current;
+                }, "v1.2.0", false, cache, () -> {
+                    installed.set(after);
+                    return downloaded.toFile();
+                });
+                check(!after.equals("disconnected") && result.selected() == null && result.status().equals("aboutNoUpdate")
+                        && result.installed().equals(after));
+            } catch (java.io.EOFException ended) {
+                check(after.equals("disconnected"));
+            } finally {
+                boolean discarded = !Files.exists(downloaded);
+                Files.deleteIfExists(downloaded);
+                check(discarded && reads.equals(List.of("1.0.0", after)));
+            }
+        }
+    }
+
     static void check(boolean value) {
         if (!value) throw new AssertionError();
     }
@@ -1553,9 +1580,10 @@ final class LanCheck {
             checkGuideBack(test, activity, "lg-setup");
             checkLgGuideBackInOtherLanguage(test, activity, saved);
             openVerifiedSetup(test, activity, "lg-setup");
+            checkLgUpdateDuringDownload(activity.getCacheDir());
             for (String tag : List.of("v1.2.0", "v1.2.0-staging.1")) {
                 for (String installed : List.of("1.2", "1.2.1", "")) {
-                    LgSetup.Download noUpdate = LgSetup.stagePublicPackage(installed, tag, true, activity.getCacheDir(), () -> {
+                    LgSetup.Download noUpdate = LgSetup.stagePublicPackage(() -> installed, tag, true, activity.getCacheDir(), () -> {
                         throw new AssertionError("An ineligible LG package must not start a transfer");
                     });
                     check(noUpdate.selected() == null && noUpdate.status().equals("aboutNoUpdate"));

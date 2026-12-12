@@ -14,7 +14,6 @@ final class PairedDebuggingRecords {
     private static final String PREVIOUS = "repair-pairing-";
     record PreviousInstallation(String pairingPin, String host, Integer port) {
         static final PreviousInstallation NEW_BINDING = new PreviousInstallation(null, null, null);
-        String legacyHost() { return pairingPin == null ? host : null; }
     }
 
     private PairedDebuggingRecords() {}
@@ -34,15 +33,12 @@ final class PairedDebuggingRecords {
         return records.getInt("port-" + host, 0);
     }
 
-    static boolean validSerial(String value) {
-        return value != null && value.matches("[A-Za-z0-9_-]{4,80}") && !value.equalsIgnoreCase("unknown");
+    static boolean remembered(SharedPreferences records, String pin, String host, String previousHost) {
+        return has(records, pin) || records.contains("port-" + host) || host.equals(previousHost) && records.contains("serial-" + host);
     }
 
-    static synchronized void confirm(SharedPreferences records, String pin, String host, int port, String actual)
-            throws IOException {
-        if (previousInstallation(records, pin, host, actual) != null)
-            throw new IOException("The installation needs a protected pairing comparison");
-        writeBinding(records, pin, host, port, actual, null);
+    static boolean validSerial(String value) {
+        return value != null && value.matches("[A-Za-z0-9_-]{4,80}") && !value.equalsIgnoreCase("unknown");
     }
 
     static synchronized void afterPairing(SharedPreferences records, String previous, String pin) throws IOException {
@@ -53,14 +49,13 @@ final class PairedDebuggingRecords {
 
     static synchronized PreviousInstallation previousInstallation(SharedPreferences records, String pin, String host,
             String actual) throws IOException {
-        if (pin == null || !pin.matches("[0-9a-f]{64}") || host == null || host.isEmpty() || !validSerial(actual))
+        if (pin == null || !pin.matches("[0-9a-f]{64}") || host == null || host.isEmpty())
             throw new IOException("Invalid paired TV installation identity");
         Map<String, ?> stored = records.getAll();
         AndroidPackageUpdate.Records installations = new AndroidPackageUpdate.Records(entries(stored, SERIAL),
                 entries(stored, HOST), entries(stored, "serial-"), stored.containsKey("port-" + host),
                 records.getString(PREVIOUS + pin, null));
         AndroidPackageUpdate.Source source = AndroidPackageUpdate.INSTANCE.installationSource(installations, pin, host, actual);
-        if (source == AndroidPackageUpdate.Source.Current.INSTANCE) return null;
         if (source instanceof AndroidPackageUpdate.Source.Pairing pairing)
             return pinnedSource(stored, pairing.getPin());
         if (source == AndroidPackageUpdate.Source.NewBinding.INSTANCE)
@@ -106,7 +101,7 @@ final class PairedDebuggingRecords {
 
     static synchronized void confirmCurrent(SharedPreferences records, String pin, String host, int port, String actual,
             PreviousInstallation expected) throws IOException {
-        if (!(expected.equals(PreviousInstallation.NEW_BINDING) || pin.equals(expected.pairingPin()) || host.equals(expected.legacyHost()))
+        if (expected.pairingPin() != null && !pin.equals(expected.pairingPin())
                 || !expected.equals(previousInstallation(records, pin, host, actual)))
             throw new IOException("The installation needs pairing repair");
         writeBinding(records, pin, host, port, actual, null);
@@ -116,6 +111,7 @@ final class PairedDebuggingRecords {
             String selectedPredecessor) throws IOException {
         if (port <= 0 || port > 65535) throw new IOException("Invalid paired TV port");
         Map<String, ?> stored = records.getAll();
+        if (actual.isEmpty()) actual = records.getString(SERIAL + pin, "");
         if (actual.equals(stored.get(SERIAL + pin)) && host.equals(stored.get(HOST + pin))
                 && Integer.valueOf(port).equals(stored.get(PORT + pin))) return;
         SharedPreferences.Editor editor = records.edit().remove(PREVIOUS + pin);

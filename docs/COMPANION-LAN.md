@@ -86,11 +86,16 @@ installed app whether its public certificate matches the pairing QR. The TV
 answers yes or no. The phone replaces a previous pairing's installation record
 only if the user selected it for repair, it is no longer among the saved TVs,
 and the new grant is still valid. Scanning another saved TV keeps both records.
+The setup provider continues to report API 2 from its info endpoint so existing
+iPhones can personalize the TV. The APK declares support for the protected
+identity check separately.
 
 Miqat 0.7.20 for Android saved the TV's address, debugging port and serial.
 Two TVs can share a serial or use the same address at different times. The phone
 keeps those historical records and can save a separate update connection for
-each verified pairing. Back from update setup returns to the selected TV,
+each verified pairing. Each paired Android update connection checks the
+installed app's identity, including when the address is unchanged or the TV
+supplies no debugging serial. Back from update setup returns to the selected TV,
 package source and release channel.
 
 A protocol-1 Android TV cannot answer the protected identity check. After a phone
@@ -106,6 +111,15 @@ phone. If Miqat is still starting or the connection drops, retry from the same
 screen. The phone keeps the selected APK. It looks up the TV's current wireless
 debugging port and verifies the selected version, pairing and installation
 before linking the record. The remote remains available during this process.
+
+On iPhone, a saved debugging address can help reconnect. A paired Android TV
+update saves its own connection after the installed app confirms the selected
+TV’s certificate. The iPhone checks that identity again before sending the APK.
+Older address records and other TVs’ pairings are preserved. If a protocol-1
+TV lacks the identity check, update Miqat through the TV’s app store or through
+Settings → About when the updater is available. Reopen Miqat on the TV and
+reconnect from the iPhone. The iPhone cannot verify the selected TV’s installed
+version or the required APK capability for a USB handoff in this case.
 
 ## QR schema 4
 

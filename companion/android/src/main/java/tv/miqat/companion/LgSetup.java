@@ -24,7 +24,7 @@ import java.util.function.Consumer;
 /** Uses the companion's native surfaces/controls; all privileged work is explicit. */
 final class LgSetup {
     private static final String TAG = "MiqatLgSetup";
-    record Download(LgPackage selected, boolean staging, String status) {}
+    record Download(LgPackage selected, boolean staging, String status, String installed) {}
     interface PackageTransfer { File download() throws IOException; }
     private final MainActivity a;
     private final LgCredentials credentials;
@@ -410,29 +410,45 @@ final class LgSetup {
         a.render();
     }
 
-    static Download stagePublicPackage(String installedForUpdate, String tag, boolean staging, File cache,
-            PackageTransfer transfer) throws IOException {
+    static Download stagePublicPackage(Callable<String> pairedVersion, String tag, boolean staging, File cache,
+            PackageTransfer transfer) throws Exception {
         String expected = null;
-        if (installedForUpdate != null) {
+        String installed = null;
+        if (pairedVersion != null) {
             expected = PublicReleaseVersion.INSTANCE.fromTag(tag);
             if (expected == null) throw new IOException("Invalid Miqat release version");
-            if (!WebOsRelease.INSTANCE.canInstallPackage(installedForUpdate, expected, true))
-                return new Download(null, false, "aboutNoUpdate");
+            installed = pairedVersion.call();
+            if (!WebOsRelease.INSTANCE.canInstallPackage(installed, expected, true))
+                return new Download(null, false, "aboutNoUpdate", installed);
         }
         File file = transfer.download();
-        LgPackage pkg = LgPackage.read(file);
-        if (expected != null && !expected.equals(pkg.version)) throw new IOException("IPK release version mismatch");
-        File cached = new File(cache, "lg-selected.ipk");
-        Files.move(file.toPath(), cached.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        return new Download(LgPackage.read(cached), staging, "lg_release_ready");
+        try {
+            if (pairedVersion != null) {
+                installed = pairedVersion.call();
+                if (!WebOsRelease.INSTANCE.canInstallPackage(installed, expected, true))
+                    return new Download(null, false, "aboutNoUpdate", installed);
+            }
+            LgPackage pkg = LgPackage.read(file);
+            if (expected != null && !expected.equals(pkg.version)) throw new IOException("IPK release version mismatch");
+            File cached = new File(cache, "lg-selected.ipk");
+            Files.move(file.toPath(), cached.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            return new Download(LgPackage.read(cached), staging, "lg_release_ready", installed);
+        } finally {
+            Files.deleteIfExists(file.toPath());
+        }
     }
 
     private void download() {
-        if (a.networkBusy) return;
+        LgInstall session = client;
+        LanTv target = a.real();
+        if (a.networkBusy || !connected || session == null || updateOnly && target == null) return;
         downloading = true;
         selected = null;
         preview = false;
-        String installedForUpdate = updateOnly ? version : null;
+        Callable<String> pairedVersion = updateOnly ? () -> {
+            if (session != client || Thread.currentThread().isInterrupted()) throw new InterruptedIOException("LG setup closed");
+            return session.installedVersion();
+        } : null;
         setStage("tv_public_lookup", -1);
         int generation = a.networkGeneration + 1;
         String selectedChannel = channel;
@@ -440,7 +456,7 @@ final class LgSetup {
                 () -> {
                     try {
                         PublicRelease.Asset asset = PublicRelease.latest(true, selectedChannel);
-                        return stagePublicPackage(installedForUpdate, asset.tag, asset.staging, a.getCacheDir(), () -> {
+                        return stagePublicPackage(pairedVersion, asset.tag, asset.staging, a.getCacheDir(), () -> {
                             postStage(generation, "tv_public_downloading", 0);
                             return asset.download(a.getCacheDir(), new PublicRelease.Progress() {
                                 private int last;
@@ -455,19 +471,17 @@ final class LgSetup {
                         });
                     } catch (PublicRelease.Unavailable unavailable) {
                         Log.w(TAG, "LG release unavailable", unavailable);
-                        return new Download(null, false, "tv_public_unavailable");
+                        return new Download(null, false, "tv_public_unavailable", null);
                     }
                 },
                 result -> {
                     downloading = false;
-                    if (!connected || a.lgSetup != this || !a.page.equals("lg-setup")) return;
-                    if (result.selected() != null && !offersInstall(version, result.selected().version)) {
-                        message = "aboutNoUpdate";
-                    } else {
-                        selected = result.selected();
-                        preview = result.staging();
-                        message = result.status();
-                    }
+                    if (!connected || client != session || a.lgSetup != this || !a.page.equals("lg-setup")
+                            || local || !selectedChannel.equals(channel) || updateOnly && a.real() != target) return;
+                    if (result.installed() != null) version = result.installed();
+                    selected = result.selected();
+                    preview = result.staging();
+                    message = result.status();
                     a.render();
                 },
                 () -> {

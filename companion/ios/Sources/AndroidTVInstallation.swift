@@ -1,9 +1,49 @@
 import Foundation
 import MiqatKit
 
+struct AndroidTVDebuggingRecord: Codable, Equatable {
+    let port: Int
+    let wireless: Bool
+    let device: String?
+    let guid: String?
+    let pin: String?
+    let host: String?
+
+    enum Owner {
+        case address(String), pairing(String)
+
+        private var key: String {
+            switch self {
+            case .address(let host): "android-debugging." + host
+            case .pairing(let pin): "android-debugging-pairing." + pin
+            }
+        }
+
+        func read(from defaults: UserDefaults = .standard) throws -> AndroidTVDebuggingRecord? {
+            guard let data = defaults.data(forKey: key) else { return nil }
+            return try JSONDecoder().decode(AndroidTVDebuggingRecord.self, from: data)
+        }
+
+        func forReconnection(at host: String, from defaults: UserDefaults = .standard) throws -> AndroidTVDebuggingRecord? {
+            let saved = try read(from: defaults)
+            guard case .pairing = self else { return saved }
+            if let saved { return saved.host == host ? saved : nil }
+            return try Owner.address(host).read(from: defaults)
+        }
+
+        func save(_ record: AndroidTVDebuggingRecord, in defaults: UserDefaults = .standard) throws {
+            defaults.set(try JSONEncoder().encode(record), forKey: key)
+        }
+    }
+}
+
 struct AndroidTVInstallation {
     enum Failure: Error, Equatable {
-        case unreadableStatus, changedPackage, downgrade, rejected, unconfirmed
+        case unreadableStatus, changedPackage, downgrade, rejected, unconfirmed, missingPairingComparison, differentTV
+
+        func pairingMessage(peer: Int32?) -> String {
+            self == .missingPairingComparison && peer == CompanionProtocol.shared.LEGACY_VERSION ? "tv_manual_update_on_tv" : "tv_adb_failed"
+        }
     }
 
     enum Stage: Sendable {
@@ -17,6 +57,27 @@ struct AndroidTVInstallation {
 
     init(exchange: @escaping Exchange) {
         self.exchange = exchange
+    }
+
+    func confirmPairing(_ pin: String) async throws {
+        guard pin.utf8.count == 64, pin.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil else {
+            throw Failure.differentTV
+        }
+        let provider = AndroidTVSetupProvider { try await shell($0) }
+        let result = try await provider.read("matches-pairing/" + pin)
+        switch result {
+        case "Row: 0 json=true": return
+        case "Row: 0 json=false": throw Failure.differentTV
+        case "No result found.": throw Failure.missingPairingComparison
+        default: throw Failure.unreadableStatus
+        }
+    }
+
+    @MainActor func rememberPairing(_ pin: String, connection: AndroidTVDebuggingRecord,
+                                    in defaults: UserDefaults = .standard) async throws {
+        try await confirmPairing(pin)
+        try Task.checkCancellation()
+        try AndroidTVDebuggingRecord.Owner.pairing(pin).save(connection, in: defaults)
     }
 
     func installedVersion() async throws -> UInt64? {
@@ -41,13 +102,16 @@ struct AndroidTVInstallation {
                                               candidate: candidate.flatMap { Int64(exactly: $0) } ?? 0)
     }
 
-    func install(_ file: URL, version: String, updateOnly: Bool = false, report: @escaping @Sendable (Stage) async -> Void) async throws {
+    func install(_ file: URL, version: String, pairedTo pin: String? = nil, report: @escaping @Sendable (Stage) async -> Void) async throws {
         guard let code = UInt64(version), try AndroidTVPackage.version(of: file) == version else {
             throw Failure.changedPackage
         }
         let installed = try await installedVersion()
         if let installed, code < installed { throw Failure.downgrade }
-        if updateOnly && !Self.isUpdate(code, installed: installed) { throw Failure.unconfirmed }
+        if let pin {
+            guard Self.isUpdate(code, installed: installed) else { throw Failure.unconfirmed }
+            try await confirmPairing(pin)
+        }
 
         let bytes = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
         guard (1...AndroidTVPackage.maximumSize).contains(bytes) else { throw Failure.changedPackage }

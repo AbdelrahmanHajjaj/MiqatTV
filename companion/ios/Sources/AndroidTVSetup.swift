@@ -38,20 +38,11 @@ final class AndroidTVSetup: ObservableObject {
     private var client: AndroidADB?
     private var pairedGUID: String?
     private var rememberedPin: String?
+    private let updatePin: String?
+    var verifiedProtocol: Int32?
 
-    private struct DebuggingConnection: Codable {
-        let port: Int
-        let wireless: Bool
-        let device: String
-        let guid: String?
-        let pin: String?
-    }
-
-    private var connectionKey: String { "android-debugging." + host }
-
-    private var remembered: DebuggingConnection? {
-        guard let data = UserDefaults.standard.data(forKey: connectionKey) else { return nil }
-        return try? JSONDecoder().decode(DebuggingConnection.self, from: data)
+    private var recordOwner: AndroidTVDebuggingRecord.Owner {
+        updatePin.map(AndroidTVDebuggingRecord.Owner.pairing) ?? .address(host)
     }
     private var task: Task<Void, Never>?
 
@@ -59,16 +50,25 @@ final class AndroidTVSetup: ObservableObject {
     var paired: Bool { pairedHost == host }
     private var host: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    init(address: TVSetupAddress, port: Int = 5555, wireless: Bool = false, pairingPort: Int? = nil) {
+    init(address: TVSetupAddress, port: Int = 5555, wireless: Bool = false, pairingPort: Int? = nil, updatePin: String? = nil) {
         destination = address
+        self.updatePin = updatePin
         self.port = wireless ? "5555" : String(port)
         self.wireless = wireless
         wirelessPort = wireless && port > 0 ? String(port) : ""
         self.pairingPort = pairingPort.map { String($0) } ?? ""
     }
 
-    func reconnectCleanup() {
-        guard let saved = remembered, !connected, !busy else { return }
+    func reconnectRemembered() {
+        guard !connected, !busy else { return }
+        let record: AndroidTVDebuggingRecord?
+        do { record = try recordOwner.forReconnection(at: host) }
+        catch {
+            TVConnection.reportFailure(error, action: "Read saved Android TV debugging connection")
+            status = "tv_adb_failed"
+            return
+        }
+        guard let saved = record else { return }
         wireless = saved.wireless
         rememberedPin = saved.pin
         if saved.wireless {
@@ -184,15 +184,27 @@ final class AndroidTVSetup: ObservableObject {
         do {
             let installer = Self.installer(opened)
             let version = try await installer.installedVersion()
-            let device = try? await Self.recovery(opened).deviceID()
-            if let saved = remembered, device != saved.device { throw AndroidADB.Failure.authorization }
-            try Task.checkCancellation()
-            if let device,
-               let number = Int(wireless ? wirelessPort : port),
-               let encoded = try? JSONEncoder().encode(DebuggingConnection(
-                    port: number, wireless: wireless, device: device, guid: wireless ? pairedGUID : nil, pin: pin)) {
-                UserDefaults.standard.set(encoded, forKey: connectionKey)
+            guard let number = Int(wireless ? wirelessPort : port) else { throw AndroidADB.Failure.authorization }
+            func connection(_ device: String?) -> AndroidTVDebuggingRecord {
+                .init(port: number, wireless: wireless, device: device, guid: wireless ? pairedGUID : nil, pin: pin, host: host)
             }
+            if let updatePin {
+                guard version != nil else { throw AndroidTVInstallation.Failure.unconfirmed }
+                try await installer.rememberPairing(updatePin, connection: connection(nil))
+            } else {
+                let device: String?
+                do { device = try await Self.recovery(opened).deviceID() }
+                catch AndroidTVRecovery.Failure.unsupportedTV {
+                    TVConnection.reportFailure(AndroidTVRecovery.Failure.unsupportedTV, action: "Read Android TV debugging serial")
+                    device = nil
+                }
+                if let saved = try recordOwner.read(), saved.device == nil || device != saved.device {
+                    throw AndroidADB.Failure.authorization
+                }
+                try Task.checkCancellation()
+                if let device { try recordOwner.save(connection(device)) }
+            }
+            try Task.checkCancellation()
             client = opened
             installed = version
             connected = true
@@ -202,10 +214,10 @@ final class AndroidTVSetup: ObservableObject {
         }
     }
 
-    func install(_ package: TVPackageDownload.Package, updateOnly: Bool) {
+    func install(_ package: TVPackageDownload.Package) {
         guard let client, let version = package.version, !busy else { return }
         run("lg_sending") {
-            try await Self.installer(client).install(package.url, version: version, updateOnly: updateOnly) { await self.report($0) }
+            try await Self.installer(client).install(package.url, version: version, pairedTo: self.updatePin) { await self.report($0) }
             try Task.checkCancellation()
             self.installed = UInt64(version)
             self.optionStatus = [:]
@@ -326,6 +338,7 @@ final class AndroidTVSetup: ObservableObject {
     func disconnect() {
         task?.cancel()
         task = nil
+        verifiedProtocol = nil
         resetConnection()
         pairingCode = ""
         stage = nil
@@ -385,6 +398,11 @@ final class AndroidTVSetup: ObservableObject {
                 if !Task.isCancelled { status = "tv_adb_wireless_required" }
             } catch AndroidTVInstallation.Failure.downgrade {
                 if !Task.isCancelled { status = "tv_adb_downgrade" }
+            } catch let error as AndroidTVInstallation.Failure {
+                guard !Task.isCancelled else { return }
+                TVConnection.reportFailure(error, action: "Android TV installation")
+                resetConnection()
+                status = error.pairingMessage(peer: verifiedProtocol)
             } catch AndroidTVRecovery.Failure.noRecord {
                 if !Task.isCancelled { status = "tv_adb_no_recovery" }
             } catch AndroidTVRecovery.Failure.unsupportedTV {
@@ -405,6 +423,7 @@ final class AndroidTVSetup: ObservableObject {
                 status = "tv_adb_personal_unconfirmed"
             } catch {
                 guard !Task.isCancelled else { return }
+                TVConnection.reportFailure(error, action: "Android TV setup")
                 resetConnection()
                 status = "tv_adb_failed"
             }
