@@ -72,12 +72,13 @@ struct AndroidTVPersonalization {
         let current: Draft
     }
 
+    private static let supportedAPIs = 1...3
     static let locales = ["system", "en", "ar"]
     let provider: AndroidTVSetupProvider
 
     func load() async throws -> Snapshot {
         let info = try await provider.query(Info.self, path: "info")
-        guard (1...2).contains(info.api), Self.locales.contains(info.locale), (4...9).contains(info.favouriteSlots) else {
+        guard Self.supportedAPIs.contains(info.api), Self.locales.contains(info.locale), (4...9).contains(info.favouriteSlots) else {
             throw Failure.unavailable
         }
         let cities = try await provider.query([City].self, path: "cities")

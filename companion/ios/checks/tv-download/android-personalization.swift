@@ -2,7 +2,18 @@ import Foundation
 
 enum AndroidPersonalizationCheck {
     static func run() async throws {
-        let tv = TV()
+        for api in [1, 2, 3] {
+            try await verifyPersonalization(api: api)
+        }
+        do {
+            _ = try await client(TV(api: 4)).load()
+            preconditionFailure("An unknown setup API must be rejected.")
+        } catch AndroidTVPersonalization.Failure.unavailable {}
+        print("Android personalisation verified setup APIs 1 through 3, future API rejection, readback, conflicts and input validation.")
+    }
+
+    private static func verifyPersonalization(api: Int) async throws {
+        let tv = TV(api: api)
         let service = client(tv)
         let snapshot = try await service.load()
         var draft = snapshot.current
@@ -17,7 +28,7 @@ enum AndroidPersonalizationCheck {
         let edits = await tv.edits
         precondition(edits.count == 1 && edits[0].contains(" && "))
 
-        let concurrent = TV()
+        let concurrent = TV(api: api)
         let second = client(concurrent)
         let before = try await second.load()
         await concurrent.changeLocale()
@@ -28,7 +39,7 @@ enum AndroidPersonalizationCheck {
         let conflictingEdits = await concurrent.edits
         precondition(conflictingEdits.isEmpty)
 
-        let invalid = TV()
+        let invalid = TV(api: api)
         var rejected = before.current
         rejected.favourites = ["com.example.missing"]
         do {
@@ -38,12 +49,11 @@ enum AndroidPersonalizationCheck {
         let rejectedEdits = await invalid.edits
         precondition(rejectedEdits.isEmpty)
 
-        let ignored = TV(ignoresWrites: true)
+        let ignored = TV(api: api, ignoresWrites: true)
         do {
             try await client(ignored).save(draft, from: before)
             preconditionFailure("The provider must read back the edits.")
         } catch AndroidTVPersonalization.Failure.unconfirmed {}
-        print("Android personalisation fixture verified readback, conflict detection and input validation.")
     }
 
     private static func client(_ tv: TV) -> AndroidTVPersonalization {
@@ -57,15 +67,19 @@ enum AndroidPersonalizationCheck {
         var adhan = true
         var remind = false
         var favourites = ["com.example.first", "com.example.second"]
+        let api: Int
         let ignoresWrites: Bool
 
-        init(ignoresWrites: Bool = false) { self.ignoresWrites = ignoresWrites }
+        init(api: Int, ignoresWrites: Bool = false) {
+            self.api = api
+            self.ignoresWrites = ignoresWrites
+        }
 
         func changeLocale() { locale = "en" }
 
         func execute(_ command: String) throws -> String {
             if command.hasSuffix("/info") {
-                return try json(["api": 2, "favourite_slots": 9, "city": city, "locale": locale,
+                return try json(["api": api, "favourite_slots": 9, "city": city, "locale": locale,
                                  "adhan": adhan, "remind_voice": remind])
             }
             if command.hasSuffix("/cities") {
