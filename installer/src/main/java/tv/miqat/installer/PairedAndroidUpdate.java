@@ -72,6 +72,29 @@ public final class PairedAndroidUpdate implements AutoCloseable {
             this.previous = previous;
         }
 
+        android.os.Bundle save() {
+            android.os.Bundle state = new android.os.Bundle();
+            state.putString("host", host);
+            state.putString("pin", pin);
+            state.putString("serial", serial);
+            state.putString("previousHost", previous.legacyHost());
+            if (previous.legacyPort() != null) state.putInt("previousPort", previous.legacyPort());
+            return state;
+        }
+
+        static MissingLegacyComparison restore(android.os.Bundle state, String host, String pin) throws IOException {
+            if (state == null || host == null || pin == null || !host.equals(state.getString("host"))
+                    || !pin.equals(state.getString("pin")) || !pin.matches("[0-9a-f]{64}"))
+                throw new IOException("The selected TV changed during the manual update");
+            String serial = state.getString("serial"), previousHost = state.getString("previousHost");
+            Integer previousPort = state.containsKey("previousPort") ? state.getInt("previousPort") : null;
+            if (!PairedDebuggingRecords.validSerial(serial) || previousHost == null || previousHost.isEmpty()
+                    || host.equals(previousHost) || previousPort != null && (previousPort <= 0 || previousPort > 65535))
+                throw new IOException("Missing previous installation for the manual update");
+            return new MissingLegacyComparison(host, pin, serial,
+                    new PairedDebuggingRecords.PreviousInstallation(null, previousHost, previousPort));
+        }
+
         MatchedInstallation afterUpdate(SharedPreferences records, int port, String currentHost, String currentPin,
                 String currentSerial, Version expected, Version installed, SetupQuery query) throws IOException, InterruptedException {
             if (!host.equals(currentHost) || !pin.equals(currentPin) || !serial.equals(currentSerial)
@@ -104,7 +127,7 @@ public final class PairedAndroidUpdate implements AutoCloseable {
     }
 
     static void remember(Context context, String host, int port, String serial) {
-        settings(context).edit().putInt("port-" + host, port).putString("serial-" + host, serial).apply();
+        PairedDebuggingRecords.remember(settings(context), host, port, serial);
     }
 
     static int rememberedPort(Context context, String host, String pin) {
@@ -122,10 +145,10 @@ public final class PairedAndroidUpdate implements AutoCloseable {
         tv = new Tv(adb);
         adb.setTimeout(7, TimeUnit.SECONDS);
         try {
-            if (!connect(host, port)) {
+            if (!connect(adb, host, port)) {
                 int discovered = wirelessPort(context, host);
-                if (discovered != port && connect(host, discovered)) port = discovered;
-                else if (port != Finder.CLASSIC_PORT && connect(host, Finder.CLASSIC_PORT)) port = Finder.CLASSIC_PORT;
+                if (discovered != port && connect(adb, host, discovered)) port = discovered;
+                else if (port != Finder.CLASSIC_PORT && connect(adb, host, Finder.CLASSIC_PORT)) port = Finder.CLASSIC_PORT;
                 else throw new IOException("TV debugging is unavailable");
             }
             String actual = verifiedSerial(context, host, pin, adb);
@@ -137,7 +160,21 @@ public final class PairedAndroidUpdate implements AutoCloseable {
         }
     }
 
-    private boolean connect(String host, int port) throws IOException, InterruptedException {
+    static int reconnectManual(Context context, String host, int previous, Adb adb) throws IOException, InterruptedException {
+        return reconnectPort(wirelessPort(context, host), previous, port -> connect(adb, host, port));
+    }
+
+    interface PortConnection {
+        boolean open(int port) throws IOException, InterruptedException;
+    }
+
+    static int reconnectPort(int advertised, int previous, PortConnection connection) throws IOException, InterruptedException {
+        if (advertised > 0 && advertised != previous && connection.open(advertised)) return advertised;
+        if (connection.open(previous)) return previous;
+        throw new IOException("TV debugging is unavailable");
+    }
+
+    private static boolean connect(Adb adb, String host, int port) throws IOException, InterruptedException {
         if (port <= 0) return false;
         if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
         adb.disconnect();
@@ -204,7 +241,11 @@ public final class PairedAndroidUpdate implements AutoCloseable {
 
     @SuppressWarnings("deprecation")
     public static Version archiveVersion(Context context, File file) throws IOException {
-        PackageInfo archive = context.getPackageManager().getPackageArchiveInfo(file.getPath(), 0);
+        return archiveVersion(context.getPackageManager().getPackageArchiveInfo(file.getPath(), 0));
+    }
+
+    @SuppressWarnings("deprecation")
+    static Version archiveVersion(PackageInfo archive) throws IOException {
         long code = archive == null ? -1 : android.os.Build.VERSION.SDK_INT >= 28
                 ? archive.getLongVersionCode() : archive.versionCode;
         if (archive == null || !Setup.PACKAGE.equals(archive.packageName)

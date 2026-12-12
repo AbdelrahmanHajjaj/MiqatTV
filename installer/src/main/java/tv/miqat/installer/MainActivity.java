@@ -1,5 +1,7 @@
 package tv.miqat.installer;
 
+import tv.miqat.companion.core.AndroidPackageUpdate;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -60,7 +62,7 @@ public abstract class MainActivity extends Activity {
 
     protected abstract PairedAndroidUpdate.Version publicUpdateVersion(PublicRelease.Asset asset) throws Exception;
 
-    protected abstract String manualUpdateInstruction(boolean stable, String version) throws Exception;
+    protected abstract String manualUpdateInstruction(boolean stable, String version) throws IOException, org.json.JSONException;
 
     protected InstallerPalette createPalette() { return InstallerPalette.DEFAULT; }
 
@@ -77,6 +79,9 @@ public abstract class MainActivity extends Activity {
     private String manageHost;
     private String targetHost;
     private ManualTvUpdate manualUpdate;
+    private Bundle restoringManualUpdate;
+    private String restoredLocalSource;
+    private android.net.Uri manualDestination;
     private CleanupUi cleanup;
 
     private LinearLayout stages, footer;
@@ -129,6 +134,14 @@ public abstract class MainActivity extends Activity {
 
         manageHost = getIntent().getStringExtra("manage-tv-apps");
         targetHost = manageHost == null ? getIntent().getStringExtra(EXTRA_SETUP_HOST) : manageHost;
+        if (state != null && state.containsKey("manualUpdate")) {
+            restoringManualUpdate = state.getBundle("manualUpdate");
+            restoredLocalSource = state.getString("manualSource");
+            String destination = state.getString("manualDestination");
+            if (destination != null) manualDestination = android.net.Uri.parse(destination);
+            restoreManualUpdate();
+            return;
+        }
         if (manageHost != null) {
             int port = PairedAndroidUpdate.rememberedPort(this, manageHost, getIntent().getStringExtra(EXTRA_PAIRED_PIN));
             if (port > 0) typed(manageHost + ":" + port); else showFind();
@@ -136,6 +149,45 @@ public abstract class MainActivity extends Activity {
         else if(getIntent().getBooleanExtra("choose-local",false)){showGuide();chooseLocal();}
         else if(getIntent().getBooleanExtra("prepared",false))showFind();
         else showGuide();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        Bundle selection = manualUpdate == null ? restoringManualUpdate : manualUpdate.save();
+        if (selection != null) {
+            state.putBundle("manualUpdate", selection);
+            state.putString("manualSource", localApk == null ? restoredLocalSource : localApk.getName());
+            if (manualDestination != null) state.putString("manualDestination", manualDestination.toString());
+        }
+    }
+
+    private void restoreManualUpdate() {
+        Bundle selection = restoringManualUpdate;
+        int generation = gen;
+        frame(INSTALL, Hero.Mode.TV, getString(R.string.manual_update_title), getString(R.string.install_check_package));
+        work.execute(() -> {
+            try {
+                ManualTvUpdate restored = ManualTvUpdate.restore(this, selection, targetHost, getIntent().getStringExtra(EXTRA_PAIRED_PIN));
+                post(generation, () -> {
+                    manualUpdate = restored;
+                    restoringManualUpdate = null;
+                    if (manualDestination == null) renderManualUpdate(); else exportManualUpdate();
+                });
+            } catch (IOException | org.json.JSONException error) {
+                Log.w("MiqatInstaller", "Could not restore the selected TV update", error);
+                post(generation, this::unavailableManualUpdate);
+            }
+        });
+    }
+
+    private void unavailableManualUpdate() {
+        gen++;
+        restoringManualUpdate = null;
+        manualDestination = null;
+        frame(INSTALL, Hero.Mode.PROBLEM, getString(R.string.manual_update_title), getString(R.string.manual_update_save_failed));
+        stages.setVisibility(View.GONE);
+        back = this::finish;
+        foot(Ui.secondary(this, getString(R.string.cancel), v -> finish()));
     }
 
     @Override
@@ -160,6 +212,16 @@ public abstract class MainActivity extends Activity {
         gen++;
         stopFinders();
         work.shutdownNow();
+        if (isFinishing() && manualUpdate != null) {
+            ManualUpdatePackage candidate = manualUpdate.candidate;
+            new Thread(() -> {
+                try {
+                    candidate.discard();
+                } catch (IOException failure) {
+                    Log.w("MiqatInstaller", "Could not remove the finished manual update package", failure);
+                }
+            }).start();
+        }
         if (adb != null) {
             Adb a = adb;
             new Thread(() -> { try { a.disconnect(); } catch (IOException failure) { Log.w("MiqatInstaller", "Could not disconnect from the TV", failure); } }).start();
@@ -443,6 +505,11 @@ public abstract class MainActivity extends Activity {
             try {
                 authorization = targetHost == null ? null : verifyPairedTarget(host);
                 a = transport();
+                if (manualUpdate != null) {
+                    int port = PairedAndroidUpdate.reconnectManual(this, host, manualUpdate.port, a);
+                    connected(g, port, a);
+                    return;
+                }
                 a.disconnect();
             } catch (Exception e) {
                 Log.w("MiqatInstaller", "Could not prepare the TV connection", e);
@@ -457,10 +524,6 @@ public abstract class MainActivity extends Activity {
                     }
                 } catch (AdbPairingRequiredException e) {
                     Log.i("MiqatInstaller", "Pairing is required", e);
-                    if (manualUpdate != null) {
-                        fail(g, getString(R.string.cleanup_reconnect));
-                        return;
-                    }
                     post(g, () -> showPair(host, tls, authorization));
                     return;
                 } catch (Exception e) {
@@ -692,12 +755,26 @@ public abstract class MainActivity extends Activity {
         PublicRelease.Asset release = localApk == null ? PublicRelease.latest(false, channel) : null;
         PairedAndroidUpdate.Version expected = release == null ? PairedAndroidUpdate.archiveVersion(this, localApk)
                 : publicUpdateVersion(release);
-        ManualTvUpdate selected = new ManualTvUpdate(missing, before, expected,
-                manualUpdateInstruction(release != null && !release.staging, expected.name()), port, localApk, release);
-        post(generation, () -> {
-            manualUpdate = selected;
-            renderManualUpdate();
-        });
+        if (!AndroidPackageUpdate.INSTANCE.available(before.code(), expected.code())) {
+            fail(generation, getString(R.string.manual_update_unsupported));
+            return;
+        }
+        ManualUpdatePackage candidate;
+        try {
+            candidate = ManualUpdatePackage.freeze(this, localApk, release, expected);
+        } catch (ManualUpdatePackage.Unsupported unsupported) {
+            Log.i("MiqatInstaller", "Selected release lacks pairing confirmation", unsupported);
+            fail(generation, getString(R.string.manual_update_unsupported));
+            return;
+        }
+        ManualTvUpdate selected = new ManualTvUpdate(missing, before, candidate,
+                manualUpdateInstruction(candidate.stable, expected.name()), port);
+        post(generation, () -> showManualUpdate(selected));
+    }
+
+    void showManualUpdate(ManualTvUpdate selected) {
+        manualUpdate = selected;
+        renderManualUpdate();
     }
 
     private void renderManualUpdate() {
@@ -710,7 +787,7 @@ public abstract class MainActivity extends Activity {
                 manualStatus(R.string.manual_update_save_failed);
             }
         },
-                () -> go(() -> connect(targetHost, selected.port, 0)));
+                () -> go(() -> connect(targetHost, 0, 0)));
     }
 
     private void manualStatus(int text) {
@@ -757,7 +834,7 @@ public abstract class MainActivity extends Activity {
         setResult(RESULT_UPDATE_CONNECTION, new android.content.Intent()
                 .putExtra(EXTRA_SETUP_HOST, targetHost)
                 .putExtra(EXTRA_PAIRED_PIN, pin)
-                .putExtra(EXTRA_LOCAL_SOURCE, localApk == null ? null : localApk.getName())
+                .putExtra(EXTRA_LOCAL_SOURCE, localApk == null ? restoredLocalSource : localApk.getName())
                 .putExtra("release-channel", getIntent().getStringExtra("release-channel")));
         finish();
     }
@@ -1037,21 +1114,10 @@ public abstract class MainActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
         super.onActivityResult(request, result, data);
         if (request == ManualUpdateExport.REQUEST) {
-            ManualTvUpdate selected = manualUpdate;
-            if (selected != null && result == RESULT_OK && data != null && data.getData() != null) {
-                android.net.Uri destination = data.getData();
-                int generation = ++gen;
-                frame(INSTALL, Hero.Mode.TV, getString(R.string.manual_update_save), getString(R.string.install_check_package));
-                back = null;
-                work.execute(() -> {
-                    try {
-                        selected.export(this, destination);
-                        post(generation, () -> manualStatus(R.string.manual_update_saved));
-                    } catch (IOException | SecurityException error) {
-                        Log.w("MiqatInstaller", "Could not save the selected TV update", error);
-                        post(generation, () -> manualStatus(R.string.manual_update_save_failed));
-                    }
-                });
+            if (result == RESULT_OK) {
+                manualDestination = data == null ? null : data.getData();
+                if (manualDestination == null || manualUpdate == null && restoringManualUpdate == null) unavailableManualUpdate();
+                else if (manualUpdate != null) exportManualUpdate();
             }
             return;
         }
@@ -1084,6 +1150,28 @@ public abstract class MainActivity extends Activity {
                 while ((n = in.read(bytes)) != -1) out.write(bytes, 0, n);
             } catch (Exception e) { Log.w("MiqatInstaller", "Could not copy the selected APK", e); fail(gen, message(e)); }
         });
+    }
+
+    private void exportManualUpdate() {
+        ManualTvUpdate selected = manualUpdate;
+        android.net.Uri destination = manualDestination;
+        int generation = ++gen;
+        frame(INSTALL, Hero.Mode.TV, getString(R.string.manual_update_save), getString(R.string.install_check_package));
+        back = null;
+        work.execute(() -> {
+            try {
+                selected.candidate.export(this, destination);
+                post(generation, () -> finishManualExport(R.string.manual_update_saved));
+            } catch (IOException | SecurityException error) {
+                Log.w("MiqatInstaller", "Could not save the selected TV update", error);
+                post(generation, () -> finishManualExport(R.string.manual_update_save_failed));
+            }
+        });
+    }
+
+    private void finishManualExport(int message) {
+        manualDestination = null;
+        manualStatus(message);
     }
 
     /** The connection, for a last command after the work is done; null if there is none. */

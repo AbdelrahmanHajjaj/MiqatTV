@@ -81,7 +81,7 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
         return new PairedAndroidUpdate.Version(asset.version(), TvUpdates.androidVersionCode(asset));
     }
 
-    @Override protected String manualUpdateInstruction(boolean stable, String version) throws Exception {
+    @Override protected String manualUpdateInstruction(boolean stable, String version) throws java.io.IOException, org.json.JSONException {
         return PhoneData.get(this).text(stable ? "tv_manual_update_stable" : "tv_manual_update_apk",
                 PhoneAlarms.arabic(this)).replace("{version}", version);
     }

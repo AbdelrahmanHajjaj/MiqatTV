@@ -209,6 +209,7 @@
     <string name="backup_restored">Original TV setup restored</string>
     <string name="choose_local_apk">Install a local launcher APK</string>
     <string name="manual_update_title">Update this TV manually</string>
+    <string name="manual_update_unsupported">Choose a newer Miqat update that supports TV pairing confirmation.</string>
     <string name="manual_update_save">Save update APK</string>
     <string name="manual_update_check">Check installed update</string>
     <string name="manual_update_saved">Update APK saved.</string>

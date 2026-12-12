@@ -230,6 +230,86 @@ final class InstallationCheck {
                 SetupActivity.REQUEST_SETUP));
     }
 
+    static void recreatedManualExport(Instrumentation test) throws Exception {
+        MainActivity phone = LiveUiCheck.launch(test);
+        SetupActivity original = openPaired(test, phone, "192.0.2.35", "4".repeat(64));
+        File candidate = new File(phone.getCacheDir(), "manual-update-fixture.apk");
+        String name = "Miqat-fixture-" + java.util.UUID.randomUUID() + ".apk";
+        String provider = "com.android.externalstorage.documents";
+        Uri folder = android.provider.DocumentsContract.buildDocumentUri(provider, "primary:Download");
+        Uri output = android.provider.DocumentsContract.buildDocumentUri(provider, "primary:Download/" + name);
+        Instrumentation.ActivityMonitor picker = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())) {
+                    intent.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, folder);
+                    intent.putExtra(Intent.EXTRA_TITLE, name);
+                }
+                return null;
+            }
+        };
+        Instrumentation.ActivityMonitor recreated = null;
+        SetupActivity restored = null;
+        android.app.UiAutomation automation = test.getUiAutomation();
+        android.accessibilityservice.AccessibilityServiceInfo service = automation.getServiceInfo();
+        int originalFlags = service.flags;
+        service.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
+        automation.setServiceInfo(service);
+        try {
+            PublicReleaseCheck.openManualExport(test, original, candidate);
+            test.addMonitor(picker);
+            test.runOnMainSync(() -> CompanionCheck.check(original.getWindow().getDecorView()
+                    .findViewWithTag("manual.update.save").performClick(), "Could not open DocumentsUI"));
+            LiveUiCheck.until(() -> {
+                var root = automation.getRootInActiveWindow();
+                return root != null && String.valueOf(root.getPackageName()).endsWith(".documentsui")
+                        && !root.findAccessibilityNodeInfosByText(name).isEmpty();
+            }, () -> "The system document picker did not open");
+            recreated = test.addMonitor(SetupActivity.class.getName(), null, false);
+            test.runOnMainSync(original::recreate);
+            LiveUiCheck.untilUi(test, original::isDestroyed);
+            LiveUiCheck.until(() -> {
+                var root = automation.getRootInActiveWindow();
+                if (root == null || !String.valueOf(root.getPackageName()).endsWith(".documentsui")
+                        || root.findAccessibilityNodeInfosByText(name).isEmpty()) return false;
+                for (var save : root.findAccessibilityNodeInfosByViewId("android:id/button1"))
+                    if (save.isVisibleToUser() && save.isEnabled()
+                            && save.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) return true;
+                return false;
+            }, () -> "Could not save the selected document in the system picker");
+            restored = (SetupActivity) recreated.waitForActivityWithTimeout(10000);
+            CompanionCheck.check(restored != null && restored != original, "System result did not return to a recreated installer");
+            SetupActivity guide = restored;
+            LiveUiCheck.untilUi(test, () -> find(guide.getWindow().getDecorView(),
+                    guide.getString(tv.miqat.installer.R.string.manual_update_saved)) != null);
+            try (InputStream actual = phone.getContentResolver().openInputStream(output);
+                    InputStream expected = Files.newInputStream(candidate.toPath())) {
+                CompanionCheck.check(actual != null && java.util.Arrays.equals(digest(actual), digest(expected)),
+                        "Recreated installer exported different bytes from the selected TV APK");
+            }
+        } finally {
+            service.flags = originalFlags;
+            automation.setServiceInfo(service);
+            if (recreated != null) test.removeMonitor(recreated);
+            test.removeMonitor(picker);
+            if (phone.checkUriPermission(output, android.os.Process.myPid(), android.os.Process.myUid(),
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+                CompanionCheck.check(android.provider.DocumentsContract.deleteDocument(phone.getContentResolver(), output),
+                        "Could not remove the manual export fixture document");
+            if (restored != null) test.runOnMainSync(restored::finish);
+            if (!original.isDestroyed()) test.runOnMainSync(original::finish);
+            test.runOnMainSync(phone::finish);
+        }
+    }
+
+    private static byte[] digest(InputStream input) throws java.io.IOException, java.security.NoSuchAlgorithmException {
+        java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+        try (var stream = new java.security.DigestInputStream(input, digest)) {
+            byte[] buffer = new byte[8192];
+            while (stream.read(buffer) != -1) {}
+        }
+        return digest.digest();
+    }
+
     private static void checkManualUpdateGuide(Instrumentation test, MainActivity phone, SetupActivity installer)
             throws Exception {
         PairedAndroidUpdate.Version candidate = new PairedAndroidUpdate.Version("0.8.0", 800);

@@ -108,18 +108,31 @@ public final class PublicRelease {
         if(!name.matches("[a-zA-Z0-9_.-]+")||size<1024||size>MAX_BYTES||!expected.matches("[a-fA-F0-9]{64}"))throw new IOException("Invalid download bounds");
         File part=File.createTempFile("miqat-download-",".part",directory),target=new File(directory,name);
         try {
-            MessageDigest digest;try{digest=MessageDigest.getInstance("SHA-256");}catch(NoSuchAlgorithmException impossible){throw new IOException(impossible);}
+            MessageDigest digest = sha256();
             long count=0;
             try(FileOutputStream out=new FileOutputStream(part)){
                 byte[] buffer=new byte[65536];int n;
                 while((n=in.read(buffer))!=-1){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Download cancelled");count+=n;if(count>size)throw new IOException("Package exceeds release size");digest.update(buffer,0,n);out.write(buffer,0,n);progress.on(count,size);}
                 out.getFD().sync();
             }
-            StringBuilder actual=new StringBuilder();for(byte b:digest.digest())actual.append(String.format(Locale.US,"%02x",b&255));
-            if(count!=size||!actual.toString().equalsIgnoreCase(expected))throw new IOException("Incomplete download or SHA-256 mismatch");
+            if(count!=size||!hex(digest.digest()).equalsIgnoreCase(expected))throw new IOException("Incomplete download or SHA-256 mismatch");
             Files.move(part.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);return target;
         }finally{Files.deleteIfExists(part.toPath());}
     }
+    static MessageDigest sha256() throws IOException {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException unavailable) {
+            throw new IOException("Package digest unavailable", unavailable);
+        }
+    }
+
+    static String hex(byte[] bytes) {
+        StringBuilder result = new StringBuilder(bytes.length * 2);
+        for (byte value : bytes) result.append(String.format(Locale.US, "%02x", value & 255));
+        return result.toString();
+    }
+
     private static String text(String url,int limit)throws IOException {
         HttpURLConnection c=open(url,url.startsWith("https://api.github.com/"));
         try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){

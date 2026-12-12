@@ -207,6 +207,7 @@
     <string name="backup_restored">تمت استعادة إعدادات التلفزيون الأصلية</string>
     <string name="choose_local_apk">تثبيت نسخة التطبيق من الهاتف</string>
     <string name="manual_update_title">تحديث هذا التلفاز يدويًا</string>
+    <string name="manual_update_unsupported">اختر تحديثًا أحدث لميقات يدعم التحقّق من إقران التلفاز.</string>
     <string name="manual_update_save">حفظ ملف التحديث</string>
     <string name="manual_update_check">التحقّق من التحديث المثبّت</string>
     <string name="manual_update_saved">حُفظ ملف التحديث.</string>

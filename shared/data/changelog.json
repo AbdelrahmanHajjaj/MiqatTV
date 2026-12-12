@@ -1,8 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
-    {"en": "If an older paired Android TV moves and its update connection cannot be verified, you can save the selected Miqat update to USB, install it on the TV and reconnect. Its remote keeps working.",
-     "ar": "إذا تغيّر عنوان تلفاز أندرويد مقترن بإصدار قديم وتعذّر التحقّق من اتصال التحديث، يمكنك حفظ تحديث ميقات المختار على وحدة USB وتثبيته على التلفاز ثم إعادة الاتصال. يظلّ جهاز التحكّم متاحًا."},
+    {"en": "If an older paired Android TV moves, the phone can save a compatible update to USB for you to install on the TV. The phone remembers the file while you choose where to save it, and can reconnect if the TV’s debugging port changes. Its remote keeps working.",
+     "ar": "إذا تغيّر عنوان تلفاز أندرويد مقترن بإصدار قديم، يمكنك حفظ تحديث متوافق على وحدة USB وتثبيته على التلفاز. يحتفظ الهاتف بالملف أثناء اختيار مكان الحفظ، ويمكنه إعادة الاتصال إذا تغيّر منفذ التصحيح في التلفاز. يظلّ جهاز التحكّم متاحًا."},
     {"en": "On Android phones, Back from TV update setup returns to the selected TV and release channel. If the TV changes address, Miqat can reuse an older update connection after confirming the TV’s identity.",
      "ar": "على هواتف أندرويد، يعيدك زر الرجوع من إعداد تحديث التلفاز إلى التلفاز وقناة الإصدار اللذين اخترتهما. وإذا تغيّر عنوان التلفاز، يمكن لميقات استخدام اتصال التحديث السابق بعد التحقق من هوية التلفاز."},
     {"en": "After reinstalling Miqat on an Android TV, pair it again to update it from your Android phone.",

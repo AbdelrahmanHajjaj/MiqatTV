@@ -27,7 +27,7 @@ public final class CompanionCheck extends Instrumentation {
     String backgroundSuite = "";
     boolean calendarReturn, phoneControls, phoneDialog, phoneTests, phoneLibrary, phoneAudioRoute, setupLocation, widgetSmall;
     boolean mapNetwork, phoneFasting, phoneFocus;
-    boolean updateInstall, updateInstalled;
+    boolean updateInstall, updateInstalled, manualExport;
     boolean guidedCleanup;
     boolean tvTabOnly;
     String radio = "";
@@ -72,6 +72,7 @@ public final class CompanionCheck extends Instrumentation {
         releaseCheck = suite.equals("public-release");
         updateInstall = suite.equals("update-install");
         updateInstalled = suite.equals("update-installed");
+        manualExport = suite.equals("manual-update-export");
         guidedCleanup = suite.equals("guided-tv-cleanup");
         tvTabOnly = suite.equals("phone-tv-tab");
         locationApprox = suite.equals("phone-location-approx");
@@ -99,6 +100,12 @@ public final class CompanionCheck extends Instrumentation {
         Bundle result = new Bundle();
         int count = 0;
         try {
+            if (manualExport) {
+                InstallationCheck.recreatedManualExport(this);
+                result.putString("stream", "PASS: recreated installer exported the exact selected TV APK through the document picker\n");
+                finish(-1, result);
+                return;
+            }
             if (tvTabOnly) {
                 verifyPairedTvRetention();
                 verifyTvTabs();

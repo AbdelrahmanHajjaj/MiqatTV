@@ -18,6 +18,32 @@ public final class PublicReleaseCheck {
         ManualUpdateExport.write(context, destination, apk);
     }
 
+    public static void openManualExport(android.app.Instrumentation test, MainActivity installer, File fixture) throws Exception {
+        String host = installer.getIntent().getStringExtra(MainActivity.EXTRA_SETUP_HOST);
+        String pin = installer.getIntent().getStringExtra(MainActivity.EXTRA_PAIRED_PIN);
+        String serial = "MANUAL_EXPORT_FIXTURE";
+        String oldHost = "192.0.2.34";
+        android.content.SharedPreferences records = installer.getSharedPreferences("manual-export-test", Context.MODE_PRIVATE);
+        check(!records.contains("serial-" + oldHost), "Manual export fixture must start empty");
+        try {
+            check(records.edit().putString("serial-" + oldHost, serial).commit(), "Cannot prepare manual export fixture");
+            PairedAndroidUpdate.checkRepair(records, host, 5555, pin, serial, path -> null);
+            throw new AssertionError("Expected an installed legacy TV without a comparison");
+        } catch (PairedAndroidUpdate.MissingLegacyComparison previous) {
+            PairedAndroidUpdate.Version version = PairedAndroidUpdate.archiveVersion(installer, fixture);
+            rejects(() -> ManualUpdatePackage.freeze(installer, null, null, version));
+            ManualUpdatePackage candidate = ManualUpdatePackage.freeze(installer, fixture, null, version);
+            rejects(() -> new ManualTvUpdate(previous, version, candidate, "", 5555));
+            rejects(() -> new ManualTvUpdate(previous, new PairedAndroidUpdate.Version(version.name(), version.code() + 1),
+                    candidate, "", 5555));
+            ManualTvUpdate selection = new ManualTvUpdate(previous, new PairedAndroidUpdate.Version("0.7.19", 1),
+                    candidate, installer.manualUpdateInstruction(false, version.name()), 5555);
+            test.runOnMainSync(() -> installer.showManualUpdate(selection));
+        } finally {
+            check(records.edit().remove("serial-" + oldHost).commit(), "Cannot clear the manual export fixture");
+        }
+    }
+
     public static void verifyPairedConnection(android.app.Instrumentation test, MainActivity installer, int port, String pin, String serial) throws Exception {
         pairedDebuggingRecords(test.getTargetContext());
         test.runOnMainSync(() -> {
@@ -89,15 +115,15 @@ public final class PublicReleaseCheck {
                             && "LEGACY_ONLY".equals(records.getString("serial-" + oldOnlyHost, null)),
                     "Repair must replace the selected installation and only its matching legacy address");
             String fourth = "d".repeat(64);
+            PairedDebuggingRecords.remember(records, oldHost, 7000, "FIRST_TV");
             PairedAndroidUpdate.MatchedInstallation forgotten = PairedAndroidUpdate.checkRepair(
                     records, "192.0.2.18", 8000, fourth, "FIRST_TV", path -> "true");
             forgotten.save(fourth, Set.of(second, fourth));
             check(!PairedDebuggingRecords.has(records, third) && PairedDebuggingRecords.port(records, fourth, "192.0.2.18") == 8000
-                            && PairedDebuggingRecords.port(records, second, newHost) == 6000,
-                    "Re-pairing after Forget TV must retire only that TV's obsolete installation");
-            PairedDebuggingRecords.confirm(records, first, oldHost, 9000, "DIFFERENT_TV");
-            check(PairedDebuggingRecords.port(records, first, oldHost) == 9000,
-                    "Another TV can use the vacated address after the matching legacy record is retired");
+                            && PairedDebuggingRecords.port(records, second, newHost) == 6000
+                            && "FIRST_TV".equals(records.getString("serial-" + oldHost, null))
+                            && records.getInt("port-" + oldHost, 0) == 7000,
+                    "Retiring a pin must preserve the old address even when its legacy serial and port match");
             movedLegacyInstallation(records, second, newHost);
             currentLegacyInstallation(records);
         } finally {
@@ -130,16 +156,17 @@ public final class PublicReleaseCheck {
                 "Cannot prepare a previously converted legacy record");
         PairedDebuggingRecords.confirm(records, pin, current, 6100, serial);
         check(records.getAll().equals(bound), "An unchanged pairing must also retire its leftover matching legacy tuple");
-        check(records.edit().putString("serial-" + current, serial).putInt("port-" + current, 5100).commit(),
-                "Cannot prepare a saved installation before moving");
+        PairedDebuggingRecords.remember(records, current, 6300, serial);
         PairedDebuggingRecords.confirm(records, pin, moved, 6200, serial);
         bound.put("paired-host-" + pin, moved);
         bound.put("paired-port-" + pin, 6200);
-        check(records.getAll().equals(bound), "Moving the verified pairing must free its old address and preserve uncertain aliases");
+        bound.put("serial-" + current, serial);
+        bound.put("port-" + current, 6300);
+        check(records.getAll().equals(bound), "Moving the verified pairing must preserve the replacement TV and historical records");
         String nextPin = "1".repeat(64);
-        PairedDebuggingRecords.confirm(records, nextPin, current, 6300, "NEXT_LEGACY_TV");
-        check(PairedDebuggingRecords.port(records, nextPin, current) == 6300 && PairedDebuggingRecords.port(records, pin, moved) == 6200,
-                "A different TV can occupy the vacated address while the original TV keeps its pairing");
+        check(PairedDebuggingRecords.port(records, nextPin, current) == 6300 && PairedDebuggingRecords.port(records, pin, current) == 0
+                        && PairedDebuggingRecords.port(records, pin, moved) == 6200,
+                "The second TV keeps its legacy port even though it reports the same serial as the TV that moved");
     }
 
     private static void movedLegacyInstallation(android.content.SharedPreferences records, String otherPin, String otherHost)
@@ -158,6 +185,27 @@ public final class PublicReleaseCheck {
                         "A present but negative or malformed capability must not offer the manual guide");
             }
         }
+        List<Integer> tried = new ArrayList<>();
+        int changedPort = PairedAndroidUpdate.reconnectPort(6200, 6100, port -> {
+            tried.add(port);
+            return true;
+        });
+        check(changedPort == 6200 && tried.equals(List.of(6200)), "Check must use the newly advertised port");
+        tried.clear();
+        int fallback = PairedAndroidUpdate.reconnectPort(6200, 6100, port -> {
+            tried.add(port);
+            return port == 6100;
+        });
+        check(fallback == 6100 && tried.equals(List.of(6200, 6100)), "An unreachable new port must fall back to the captured port");
+        for (int advertised : new int[]{0, 6100}) {
+            tried.clear();
+            rejects(() -> PairedAndroidUpdate.reconnectPort(advertised, 6100, port -> {
+                tried.add(port);
+                return false;
+            }));
+            check(tried.equals(List.of(6100)), "An absent or unchanged advertisement must try only the captured port");
+        }
+        check(records.getAll().equals(before), "Finding a new port must not change installation records");
         PairedAndroidUpdate.MissingLegacyComparison previous;
         try {
             PairedAndroidUpdate.checkRepair(records, newHost, 6100, pin, serial, path -> null);
@@ -167,7 +215,6 @@ public final class PublicReleaseCheck {
         }
         PairedAndroidUpdate.Version old = new PairedAndroidUpdate.Version("0.7.20", 16);
         PairedAndroidUpdate.Version selected = new PairedAndroidUpdate.Version("0.8.0", 880);
-        File source = new File("selected.apk");
         JSONObject info = new JSONObject().put("version", old.name());
         check(!ManualTvUpdate.supportsManualUpdate(null, old)
                         && !ManualTvUpdate.supportsManualUpdate(info.put("api", 3), old)
@@ -175,10 +222,6 @@ public final class PublicReleaseCheck {
                         && !ManualTvUpdate.supportsManualUpdate(info.put("api", 2), selected)
                         && ManualTvUpdate.supportsManualUpdate(info, old),
                 "Only the installed legacy provider with the expected version can offer a manual update");
-        rejects(() -> new ManualTvUpdate(previous, old, old, "", 6100, source, null));
-        rejects(() -> new ManualTvUpdate(previous, selected, old, "", 6100, source, null));
-        rejects(() -> new ManualTvUpdate(previous, old, selected, "", 6100, null, null));
-        ManualTvUpdate update = new ManualTvUpdate(previous, old, selected, "", 6100, source, null);
         PairedAndroidUpdate.SetupQuery noQuery = path -> { throw new AssertionError("Ambiguous installation requested proof"); };
         rejects(() -> previous.afterUpdate(records, 6100, newHost, pin, serial, selected, old, noQuery));
         rejects(() -> previous.afterUpdate(records, 6100, newHost, pin, serial, selected,
@@ -214,18 +257,19 @@ public final class PublicReleaseCheck {
                 "The migration must not overwrite a record that changed after verification");
         check(records.edit().putInt("port-" + oldHost, 5100).commit(), "Cannot restore the older installation record");
         PairedAndroidUpdate.MatchedInstallation fresh = previous.afterUpdate(
-                records, 6100, newHost, pin, serial, update.version, selected, path -> "true");
+                records, changedPort, newHost, pin, serial, selected, selected, path -> "true");
         fresh.save(pin, pairings);
         Map<String, Object> migrated = new HashMap<>(before);
         migrated.remove("port-" + oldHost);
         migrated.remove("serial-" + oldHost);
         migrated.put("paired-serial-" + pin, serial);
         migrated.put("paired-host-" + pin, newHost);
-        migrated.put("paired-port-" + pin, 6100);
+        migrated.put("paired-port-" + pin, changedPort);
         check(records.getAll().equals(migrated), "Migration must replace exactly the old legacy host with the selected pairing");
     }
 
     public static void run(Context context)throws Exception {
+        manualUpdateSupport();
         String hash="a".repeat(64);JSONObject apk=asset("miqat.apk","sha256:"+hash);JSONObject r=release(new JSONArray().put(apk));
         check(PublicRelease.parse(new JSONArray().put(r).toString(),false,"staging").staging,"Staging release not labelled");
         rejects(()->PublicRelease.parse(new JSONArray().put(r).toString(),false));
@@ -296,5 +340,27 @@ public final class PublicReleaseCheck {
             check(Arrays.equals(bytes,Files.readAllBytes(target.toPath())),"Verified bytes did not replace file");
             check(directory.list().length==1,"Partial download leaked");
         }finally{for(File file:Objects.requireNonNull(directory.listFiles()))Files.delete(file.toPath());Files.delete(directory.toPath());}
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void manualUpdateSupport() throws Exception {
+        String capability = "tv.miqat.home.setup.matchesPairing";
+        android.content.pm.PackageInfo archive = new android.content.pm.PackageInfo();
+        archive.packageName = Setup.PACKAGE;
+        archive.versionName = "0.8.0";
+        archive.versionCode = 80;
+        PairedAndroidUpdate.Version selected = new PairedAndroidUpdate.Version("0.8.0", 80);
+        archive.applicationInfo = new android.content.pm.ApplicationInfo();
+        rejects(() -> ManualUpdatePackage.requireSupport(archive, selected));
+        archive.applicationInfo.metaData = new android.os.Bundle();
+        rejects(() -> ManualUpdatePackage.requireSupport(archive, selected));
+        archive.applicationInfo.metaData.putBoolean(capability, false);
+        rejects(() -> ManualUpdatePackage.requireSupport(archive, selected));
+        archive.applicationInfo.metaData.putBoolean(capability, true);
+        ManualUpdatePackage.requireSupport(archive, selected);
+        rejects(() -> ManualUpdatePackage.requireSupport(archive, new PairedAndroidUpdate.Version("0.7.20", 80)));
+        rejects(() -> ManualUpdatePackage.requireSupport(archive, new PairedAndroidUpdate.Version("0.8.0", 79)));
+        archive.packageName = "tv.miqat.companion";
+        rejects(() -> ManualUpdatePackage.requireSupport(archive, selected));
     }
 }

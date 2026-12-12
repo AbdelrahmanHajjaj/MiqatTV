@@ -22,6 +22,10 @@ final class PairedDebuggingRecords {
 
     private PairedDebuggingRecords() {}
 
+    static synchronized void remember(SharedPreferences records, String host, int port, String serial) {
+        records.edit().putInt("port-" + host, port).putString("serial-" + host, serial).apply();
+    }
+
     static boolean has(SharedPreferences records, String pin) {
         return records.contains(SERIAL + pin);
     }
@@ -136,18 +140,22 @@ final class PairedDebuggingRecords {
             PreviousInstallation retiring) throws IOException {
         if (port <= 0 || port > 65535) throw new IOException("Invalid paired TV port");
         verify(records, pin, host, actual, retiring);
-        String previousHost = retiring == null ? records.getString(HOST + pin, null) : retiring.storedHost(records);
         Map<String, ?> stored = records.getAll();
         boolean clearCurrent = actual.equals(stored.get("serial-" + host));
-        if (!clearCurrent && actual.equals(records.getString(SERIAL + pin, null)) && host.equals(previousHost)
-                && records.getInt(PORT + pin, 0) == port) return;
+        if (!clearCurrent && actual.equals(stored.get(SERIAL + pin)) && host.equals(stored.get(HOST + pin))
+                && Integer.valueOf(port).equals(stored.get(PORT + pin))) return;
         SharedPreferences.Editor editor = records.edit().remove(PREVIOUS + pin);
         if (retiring != null && retiring.pairingPin() != null) {
             String previousPin = retiring.pairingPin();
             editor.remove(SERIAL + previousPin).remove(HOST + previousPin).remove(PORT + previousPin);
         }
-        if (previousHost != null && !host.equals(previousHost) && actual.equals(stored.get("serial-" + previousHost)))
-            editor.remove("serial-" + previousHost).remove("port-" + previousHost);
+        if (retiring != null && retiring.legacyHost() != null) {
+            String source = retiring.legacyHost();
+            if (!actual.equals(stored.get("serial-" + source))
+                    || !java.util.Objects.equals(retiring.legacyPort(), stored.get("port-" + source)))
+                throw new IOException("Legacy installation changed during verification");
+            editor.remove("serial-" + source).remove("port-" + source);
+        }
         if (clearCurrent) editor.remove("serial-" + host).remove("port-" + host);
         if (!editor.putString(SERIAL + pin, actual).putString(HOST + pin, host).putInt(PORT + pin, port).commit())
             throw new IOException("Could not save paired TV debugging identity");

@@ -158,6 +158,10 @@ final class CompanionDeviceCheck {
             String rawQr=QrScan.decode(QrScan.reader(),frame,width,height);check(rawQr!=null,"Phone scanner reads the pairing QR");
             PairingQr.Data decoded=PairingQr.decode(rawQr);
             check(decoded.pin.equals(app.identity.pin)&&decoded.token.equals(app.token),"QR carries this TV's live identity/window");
+            Bundle metadata = activity.getPackageManager().getApplicationInfo(activity.getPackageName(),
+                    android.content.pm.PackageManager.GET_META_DATA).metaData;
+            check(metadata != null && metadata.getBoolean("tv.miqat.home.setup.matchesPairing"),
+                    "The installed TV APK advertises its pairing comparison capability");
             String otherPin=(decoded.pin.startsWith("0")?"1":"0")+decoded.pin.substring(1);
             for(String proposed:new String[]{decoded.pin,otherPin,"invalid"}) {
                 android.net.Uri comparison=new android.net.Uri.Builder().scheme("content")

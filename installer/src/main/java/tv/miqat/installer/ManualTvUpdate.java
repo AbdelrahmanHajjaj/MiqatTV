@@ -1,21 +1,17 @@
 package tv.miqat.installer;
 
-import android.content.Context;
-import android.net.Uri;
-import java.io.File;
+import android.os.Bundle;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import tv.miqat.companion.core.AndroidPackageUpdate;
 
 final class ManualTvUpdate {
     private static final int LEGACY_SETUP_API = 2;
     final PairedAndroidUpdate.MissingLegacyComparison previous;
     final PairedAndroidUpdate.Version version;
+    final ManualUpdatePackage candidate;
     final String instruction;
     final int port;
-    private final File local;
-    private final PublicRelease.Asset release;
+    private final PairedAndroidUpdate.Version installed;
 
     static boolean supportsManualUpdate(org.json.JSONObject info, PairedAndroidUpdate.Version installed) {
         return info != null && info.opt("api") instanceof Integer api && api == LEGACY_SETUP_API
@@ -23,39 +19,40 @@ final class ManualTvUpdate {
     }
 
     ManualTvUpdate(PairedAndroidUpdate.MissingLegacyComparison previous, PairedAndroidUpdate.Version installed,
-            PairedAndroidUpdate.Version version, String instruction, int port, File local, PublicRelease.Asset release)
+            ManualUpdatePackage candidate, String instruction, int port)
             throws IOException {
-        if (!AndroidPackageUpdate.INSTANCE.available(installed.code(), version.code()) || (local == null) == (release == null))
+        if (!AndroidPackageUpdate.INSTANCE.available(installed.code(), candidate.version.code()))
             throw new IOException("A newer selected Miqat Android TV package is required");
         this.previous = previous;
-        this.version = version;
+        this.installed = installed;
+        this.version = candidate.version;
+        this.candidate = candidate;
         this.instruction = instruction;
         this.port = port;
-        this.local = local;
-        this.release = release;
     }
 
-    void export(Context context, Uri destination) throws IOException {
-        if (local != null) {
-            write(context, destination, local);
-            return;
-        }
-        synchronized (ManualTvUpdate.class) {
-            Path directory = Files.createDirectories(context.getCacheDir().toPath().resolve("manual-tv-update"));
-            try (var partial = Files.newDirectoryStream(directory, "miqat-download-*.part")) {
-                for (Path abandoned : partial) Files.deleteIfExists(abandoned);
-            }
-            try {
-                File file = release.download(directory.toFile(), (done, total) -> {});
-                write(context, destination, file);
-            } finally {
-                Files.deleteIfExists(directory.resolve(release.name));
-            }
-        }
+    Bundle save() {
+        Bundle state = new Bundle();
+        state.putBundle("comparison", previous.save());
+        state.putString("installedName", installed.name());
+        state.putLong("installedCode", installed.code());
+        state.putString("name", version.name());
+        state.putLong("code", version.code());
+        state.putString("digest", candidate.digest);
+        state.putString("token", candidate.token);
+        state.putBoolean("stable", candidate.stable);
+        state.putInt("port", port);
+        return state;
     }
 
-    private void write(Context context, Uri destination, File file) throws IOException {
-        PairedAndroidUpdate.requireArchiveVersion(context, file, version);
-        ManualUpdateExport.write(context, destination, file);
+    static ManualTvUpdate restore(MainActivity activity, Bundle state, String host, String pin) throws IOException, org.json.JSONException {
+        PairedAndroidUpdate.MissingLegacyComparison previous = PairedAndroidUpdate.MissingLegacyComparison.restore(
+                state.getBundle("comparison"), host, pin);
+        PairedAndroidUpdate.Version installed = new PairedAndroidUpdate.Version(state.getString("installedName"), state.getLong("installedCode"));
+        PairedAndroidUpdate.Version version = new PairedAndroidUpdate.Version(state.getString("name"), state.getLong("code"));
+        ManualUpdatePackage candidate = ManualUpdatePackage.restore(activity, state.getString("token"),
+                state.getString("digest"), version, state.getBoolean("stable"));
+        return new ManualTvUpdate(previous, installed, candidate,
+                activity.manualUpdateInstruction(candidate.stable, version.name()), state.getInt("port"));
     }
 }
