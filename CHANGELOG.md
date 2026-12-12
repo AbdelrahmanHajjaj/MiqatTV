@@ -5,7 +5,8 @@
 
 - If an older paired Android TV moves, the phone can save a compatible update to USB for you to install on the TV. The phone remembers the file while you choose where to save it, and can reconnect if the TV’s debugging port changes. Its remote keeps working.
 - On Android phones, Back from TV update setup returns to the selected TV and release channel. If the TV changes address, Miqat can reuse an older update connection after confirming the TV’s identity.
-- After reinstalling Miqat on an Android TV, pair it again to update it from your Android phone.
+- After reinstalling Miqat on an Android TV, pair it again to update it from your Android phone. Two TVs with the same debugging serial can each keep their own update connection.
+- You can personalize an Android TV from your iPhone after updating Miqat on the TV.
 - After an Android phone restarts, newly scheduled test alerts still arrive and results from before the restart are cleared.
 - GitHub preview builds now include pending changes in the in-app changelog.
 - Android TV rejects theme files with repeated fields.

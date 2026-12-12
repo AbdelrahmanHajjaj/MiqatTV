@@ -10,6 +10,38 @@ import kotlin.test.assertTrue
 
 class InstallerAdbTest {
     @Test
+    fun duplicateSerialInstallationSources() {
+        val serial = "shared"
+        val first = "first"
+        val second = "second"
+        val firstHost = "192.0.2.1"
+        val secondHost = "192.0.2.2"
+        val moved = "192.0.2.3"
+        val legacy = AndroidPackageUpdate.Records(emptyMap(), emptyMap(), mapOf(firstHost to serial, secondHost to serial), true, null)
+        val one = legacy.copy(serialsByPin = mapOf(first to serial), hostsByPin = mapOf(first to firstHost),
+            serialsByHost = mapOf(secondHost to serial))
+        val both = one.copy(serialsByPin = mapOf(first to serial, second to serial),
+            hostsByPin = mapOf(first to firstHost, second to secondHost), serialsByHost = emptyMap(), hasCurrentPort = false)
+        data class Case(val records: AndroidPackageUpdate.Records, val pin: String, val host: String,
+            val expected: AndroidPackageUpdate.Source)
+        val cases = listOf(
+            Case(legacy, first, firstHost, AndroidPackageUpdate.Source.Current),
+            Case(one, second, secondHost, AndroidPackageUpdate.Source.Legacy(secondHost)),
+            Case(one, first, secondHost, AndroidPackageUpdate.Source.Pairing(first)),
+            Case(one.copy(hostsByPin = mapOf(first to secondHost)), second, secondHost, AndroidPackageUpdate.Source.Legacy(secondHost)),
+            Case(both, first, firstHost, AndroidPackageUpdate.Source.Pairing(first)),
+            Case(both, second, secondHost, AndroidPackageUpdate.Source.Pairing(second)),
+            Case(both, "new", moved, AndroidPackageUpdate.Source.Conflict),
+            Case(both.copy(selectedPredecessor = second), "new", moved, AndroidPackageUpdate.Source.Pairing(second)),
+            Case(both.copy(selectedPredecessor = "unknown"), "new", moved, AndroidPackageUpdate.Source.Conflict),
+            Case(one.copy(serialsByHost = mapOf(secondHost to "different")), second, secondHost, AndroidPackageUpdate.Source.Conflict),
+        )
+        for ((records, pin, host, expected) in cases) {
+            assertEquals(expected, AndroidPackageUpdate.installationSource(records, pin, host, serial))
+        }
+    }
+
+    @Test
     fun aMovedLegacyInstallationRequiresOneSourceAndTwoUnclaimedAddresses() {
         val previous = "192.0.2.2"
         val current = "192.0.2.3"

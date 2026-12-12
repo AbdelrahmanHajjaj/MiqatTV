@@ -88,7 +88,9 @@ selected or forgotten pairing. An ambiguous or unconfirmed record stays in place
 
 Earlier versions of Miqat for Android stored installation records by address. If a TV moves to a
 new address, the phone can migrate a single matching record after the paired TV
-and the installation connection both confirm its identity. Back from paired
+and the installation connection both confirm its identity. Two paired TVs can
+report the same debugging serial. The phone uses the selected pairing and the
+TV's protected identity check to distinguish their update connections. Back from paired
 update setup returns to the same TV, package source and release channel.
 
 A protocol-1 Android TV cannot answer the protected identity check. When its

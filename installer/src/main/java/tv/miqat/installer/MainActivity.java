@@ -729,8 +729,8 @@ public abstract class MainActivity extends Activity {
                     }
                 }
                 if (generation != gen) return;
-                if (repair != null) repairPairedInstallation(targetHost, repair);
-                if (manualUpdate != null) {
+                if (repair != null) {
+                    repairPairedInstallation(targetHost, repair);
                     post(generation, () -> finishPairedConnection(pin));
                     return;
                 }
@@ -848,12 +848,11 @@ public abstract class MainActivity extends Activity {
             try {
                 Adb connection = adb(manageHost);
                 String pin = verifiedPairingPin(manageHost);
-                String actual = PairedAndroidUpdate.verifiedSerial(this, manageHost, pin, connection);
                 Tv target = new Tv(connection);
                 if (Integer.parseInt(connection.shell("getprop ro.build.version.sdk").out) < 26
                         || target.miqatVersion() == null) throw new IOException("Miqat Android TV is unavailable");
+                PairedAndroidUpdate.confirmConnection(this, manageHost, port, pin, connection);
                 target.recovery = new Recovery(connection, getFilesDir(), manageHost, target);
-                PairedAndroidUpdate.rememberPaired(this, pin, manageHost, port, actual);
                 post(generation, () -> openCleanup(target, false, this::finish));
             } catch (Exception error) {
                 Log.w("MiqatInstaller", "Could not reconnect to the TV for cleanup", error);

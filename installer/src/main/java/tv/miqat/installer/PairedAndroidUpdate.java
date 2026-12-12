@@ -77,22 +77,27 @@ public final class PairedAndroidUpdate implements AutoCloseable {
             state.putString("host", host);
             state.putString("pin", pin);
             state.putString("serial", serial);
-            state.putString("previousHost", previous.legacyHost());
-            if (previous.legacyPort() != null) state.putInt("previousPort", previous.legacyPort());
+            state.putString("previousPin", previous.pairingPin());
+            state.putString("previousHost", previous.host());
+            if (previous.port() != null) state.putInt("previousPort", previous.port());
             return state;
         }
 
-        static MissingLegacyComparison restore(android.os.Bundle state, String host, String pin) throws IOException {
+        static MissingLegacyComparison restore(android.os.Bundle state, String host, String pin, SharedPreferences records) throws IOException {
             if (state == null || host == null || pin == null || !host.equals(state.getString("host"))
                     || !pin.equals(state.getString("pin")) || !pin.matches("[0-9a-f]{64}"))
                 throw new IOException("The selected TV changed during the manual update");
             String serial = state.getString("serial"), previousHost = state.getString("previousHost");
+            String previousPin = state.getString("previousPin");
             Integer previousPort = state.containsKey("previousPort") ? state.getInt("previousPort") : null;
             if (!PairedDebuggingRecords.validSerial(serial) || previousHost == null || previousHost.isEmpty()
-                    || host.equals(previousHost) || previousPort != null && (previousPort <= 0 || previousPort > 65535))
+                    || previousPin != null && (!pin.equals(previousPin) || previousPort == null)
+                    || previousPort != null && (previousPort <= 0 || previousPort > 65535))
                 throw new IOException("Missing previous installation for the manual update");
-            return new MissingLegacyComparison(host, pin, serial,
-                    new PairedDebuggingRecords.PreviousInstallation(null, previousHost, previousPort));
+            PairedDebuggingRecords.PreviousInstallation saved = new PairedDebuggingRecords.PreviousInstallation(previousPin, previousHost, previousPort);
+            if (previousPin != null && !saved.equals(PairedDebuggingRecords.previousInstallation(records, pin, host, serial)))
+                throw new IOException("The selected installation changed during the manual update");
+            return new MissingLegacyComparison(host, pin, serial, saved);
         }
 
         MatchedInstallation afterUpdate(SharedPreferences records, int port, String currentHost, String currentPin,
@@ -114,7 +119,7 @@ public final class PairedAndroidUpdate implements AutoCloseable {
         PairedDebuggingRecords.PreviousInstallation previous = PairedDebuggingRecords.previousInstallation(records, pin, host, serial);
         if (previous == null) return null;
         String comparison = query.read("matches-pairing/" + pin);
-        if (comparison == null && previous.legacyHost() != null)
+        if (comparison == null && (previous.legacyHost() != null || pin.equals(previous.pairingPin())))
             throw new MissingLegacyComparison(host, pin, serial, previous);
         if (!"true".equals(comparison))
             throw new IOException("Selected TV pairing did not match the installed app");
@@ -151,9 +156,7 @@ public final class PairedAndroidUpdate implements AutoCloseable {
                 else if (port != Finder.CLASSIC_PORT && connect(adb, host, Finder.CLASSIC_PORT)) port = Finder.CLASSIC_PORT;
                 else throw new IOException("TV debugging is unavailable");
             }
-            String actual = verifiedSerial(context, host, pin, adb);
-            if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
-            rememberPaired(context, pin, host, port, actual);
+            confirmConnection(context, host, port, pin, adb);
         } catch (Exception failure) {
             try { close(); } catch (IOException closing) { Log.w("MiqatInstaller", "Could not close the failed connection", closing); failure.addSuppressed(closing); }
             throw failure;
@@ -268,10 +271,16 @@ public final class PairedAndroidUpdate implements AutoCloseable {
             throw new IOException("The TV did not confirm the Miqat update");
     }
 
-    static String verifiedSerial(Context context, String host, String pin, Adb adb) throws IOException, InterruptedException {
-        String actual = serial(adb);
-        PairedDebuggingRecords.verify(settings(context), pin, host, actual);
-        return actual;
+    static void confirmConnection(Context context, String host, int port, String pin, Adb adb) throws IOException, InterruptedException {
+        confirmConnection(settings(context), host, port, pin, serial(adb), new Tv(adb)::query);
+    }
+
+    static void confirmConnection(SharedPreferences records, String host, int port, String pin, String serial, SetupQuery query)
+            throws IOException, InterruptedException {
+        MatchedInstallation match = checkRepair(records, host, port, pin, serial, query);
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+        if (match == null) PairedDebuggingRecords.confirm(records, pin, host, port, serial);
+        else PairedDebuggingRecords.confirmCurrent(records, pin, host, port, serial, match.previous);
     }
 
     static String serial(Adb adb) throws IOException, InterruptedException {

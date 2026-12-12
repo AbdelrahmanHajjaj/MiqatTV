@@ -47,7 +47,7 @@ final class ManualTvUpdate {
 
     static ManualTvUpdate restore(MainActivity activity, Bundle state, String host, String pin) throws IOException, org.json.JSONException {
         PairedAndroidUpdate.MissingLegacyComparison previous = PairedAndroidUpdate.MissingLegacyComparison.restore(
-                state.getBundle("comparison"), host, pin);
+                state.getBundle("comparison"), host, pin, PairedAndroidUpdate.settings(activity));
         PairedAndroidUpdate.Version installed = new PairedAndroidUpdate.Version(state.getString("installedName"), state.getLong("installedCode"));
         PairedAndroidUpdate.Version version = new PairedAndroidUpdate.Version(state.getString("name"), state.getLong("code"));
         ManualUpdatePackage candidate = ManualUpdatePackage.restore(activity, state.getString("token"),

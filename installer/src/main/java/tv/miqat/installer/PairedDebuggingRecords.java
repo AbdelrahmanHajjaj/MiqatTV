@@ -3,9 +3,7 @@ package tv.miqat.installer;
 import android.content.SharedPreferences;
 import java.io.IOException;
 import java.util.Map;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
+import java.util.HashMap;
 import java.util.Set;
 import tv.miqat.companion.core.AndroidPackageUpdate;
 
@@ -14,10 +12,8 @@ final class PairedDebuggingRecords {
     private static final String HOST = "paired-host-";
     private static final String PORT = "paired-port-";
     private static final String PREVIOUS = "repair-pairing-";
-    record PreviousInstallation(String pairingPin, String legacyHost, Integer legacyPort) {
-        String storedHost(SharedPreferences records) {
-            return pairingPin == null ? legacyHost : records.getString(HOST + pairingPin, null);
-        }
+    record PreviousInstallation(String pairingPin, String host, Integer port) {
+        String legacyHost() { return pairingPin == null ? host : null; }
     }
 
     private PairedDebuggingRecords() {}
@@ -41,42 +37,10 @@ final class PairedDebuggingRecords {
         return value != null && value.matches("[A-Za-z0-9_-]{4,80}") && !value.equalsIgnoreCase("unknown");
     }
 
-    static synchronized void verify(SharedPreferences records, String pin, String host, String actual)
-            throws IOException {
-        verify(records, pin, host, actual, null);
-    }
-
-    private static void verify(SharedPreferences records, String pin, String host, String actual, PreviousInstallation retiring)
-            throws IOException {
-        if (pin == null || !pin.matches("[0-9a-f]{64}") || host == null || host.isEmpty())
-            throw new IOException("Invalid paired TV connection");
-        if (!validSerial(actual))
-            throw new IOException("TV debugging identity unavailable");
-        String key = SERIAL + pin;
-        String retiringPin = retiring == null ? null : retiring.pairingPin();
-        String previousHost = retiring == null ? null : retiring.storedHost(records);
-        boolean known = has(records, pin);
-        Map<String, ?> stored = records.getAll();
-        boolean currentLegacy = actual.equals(stored.get("serial-" + host));
-        if (known && !actual.equals(records.getString(key, ""))) throw new IOException("Paired TV debugging identity changed");
-        for (Map.Entry<String, ?> entry : stored.entrySet()) {
-            if (retiringPin != null && (entry.getKey().equals(SERIAL + retiringPin) || entry.getKey().equals(HOST + retiringPin))) continue;
-            if (entry.getKey().startsWith(SERIAL) && !entry.getKey().equals(key) && actual.equals(entry.getValue()))
-                throw new IOException("TV debugging identity belongs to another pairing");
-            if (!known && entry.getKey().startsWith(HOST) && host.equals(entry.getValue()))
-                throw new IOException("Previously saved address belongs to another pairing");
-            if (!known && !currentLegacy && entry.getKey().startsWith("serial-")
-                    && !(previousHost != null && entry.getKey().equals("serial-" + previousHost))
-                    && actual.equals(entry.getValue()))
-                throw new IOException("Legacy debugging identity has a different saved address");
-        }
-        if (!known && (records.contains("serial-" + host) || records.contains("port-" + host))
-                && !currentLegacy)
-            throw new IOException("Previously saved TV debugging identity changed");
-    }
-
     static synchronized void confirm(SharedPreferences records, String pin, String host, int port, String actual)
             throws IOException {
+        if (previousInstallation(records, pin, host, actual) != null)
+            throw new IOException("The installation needs a protected pairing comparison");
         confirm(records, pin, host, port, actual, null);
     }
 
@@ -88,73 +52,85 @@ final class PairedDebuggingRecords {
 
     static synchronized PreviousInstallation previousInstallation(SharedPreferences records, String pin, String host,
             String actual) throws IOException {
-        if (has(records, pin)) {
-            verify(records, pin, host, actual);
-            return null;
-        }
+        if (pin == null || !pin.matches("[0-9a-f]{64}") || host == null || host.isEmpty() || !validSerial(actual))
+            throw new IOException("Invalid paired TV installation identity");
         Map<String, ?> stored = records.getAll();
-        List<String> owners = new ArrayList<>();
-        List<String> legacyHosts = new ArrayList<>();
-        Set<String> pairedHosts = new HashSet<>();
+        AndroidPackageUpdate.Records installations = new AndroidPackageUpdate.Records(entries(stored, SERIAL),
+                entries(stored, HOST), entries(stored, "serial-"), stored.containsKey("port-" + host),
+                records.getString(PREVIOUS + pin, null));
+        AndroidPackageUpdate.Source source = AndroidPackageUpdate.INSTANCE.installationSource(installations, pin, host, actual);
+        if (source == AndroidPackageUpdate.Source.Current.INSTANCE) return null;
+        if (source instanceof AndroidPackageUpdate.Source.Pairing pairing) {
+            String owner = pairing.getPin();
+            String previousHost = installations.getHostsByPin().get(owner);
+            Object port = stored.get(PORT + owner);
+            if (previousHost == null || previousHost.isEmpty() || !(port instanceof Integer number) || number <= 0 || number > 65535)
+                throw new IOException("Incomplete paired TV installation");
+            return new PreviousInstallation(owner, previousHost, number);
+        }
+        if (source instanceof AndroidPackageUpdate.Source.Legacy legacy) return legacySource(stored, legacy.getHost());
+        throw new IOException("TV installation records conflict with the selected pairing");
+    }
+
+    private static Map<String, String> entries(Map<String, ?> stored, String prefix) throws IOException {
+        Map<String, String> values = new HashMap<>();
         for (Map.Entry<String, ?> entry : stored.entrySet()) {
-            if (entry.getKey().startsWith(SERIAL) && actual.equals(entry.getValue()))
-                owners.add(entry.getKey().substring(SERIAL.length()));
-            if (entry.getKey().startsWith("serial-") && actual.equals(entry.getValue()))
-                legacyHosts.add(entry.getKey().substring("serial-".length()));
-            if (entry.getKey().startsWith(HOST) && entry.getValue() instanceof String pairedHost)
-                pairedHosts.add(pairedHost);
+            if (!entry.getKey().startsWith(prefix)) continue;
+            if (!(entry.getValue() instanceof String value)) throw new IOException("Invalid stored TV installation record");
+            values.put(entry.getKey().substring(prefix.length()), value);
         }
-        if (owners.size() > 1) throw new IOException("More than one saved TV has this debugging identity");
-        if (owners.size() == 1) return new PreviousInstallation(owners.get(0), null, null);
-        String legacyHost = AndroidPackageUpdate.INSTANCE.movedLegacyInstallation(legacyHosts, pairedHosts, host);
-        if (legacyHost == null) {
-            verify(records, pin, host, actual);
-            return null;
-        }
-        Object port = stored.get("port-" + legacyHost);
+        return values;
+    }
+
+    private static PreviousInstallation legacySource(Map<String, ?> stored, String host) throws IOException {
+        Object port = stored.get("port-" + host);
         if (port != null && (!(port instanceof Integer number) || number <= 0 || number > 65535))
             throw new IOException("Invalid legacy TV debugging port");
-        PreviousInstallation previous = new PreviousInstallation(null, legacyHost, (Integer)port);
-        verify(records, pin, host, actual, previous);
-        return previous;
+        return new PreviousInstallation(null, host, (Integer)port);
     }
 
     static synchronized void repair(SharedPreferences records, String pin, String host, int port, String actual,
             PreviousInstallation expected, Set<String> savedPairings) throws IOException {
         if (!savedPairings.contains(pin)) throw new IOException("Selected TV is no longer paired");
-        if (has(records, pin)) {
-            if (actual.equals(records.getString(SERIAL + pin, null)) && host.equals(records.getString(HOST + pin, null))
-                    && port == records.getInt(PORT + pin, 0)) return;
-            throw new IOException("Selected TV installation changed during verification");
-        }
+        if (!pin.equals(expected.pairingPin()) && actual.equals(records.getString(SERIAL + pin, null)) && host.equals(records.getString(HOST + pin, null))
+                && port == records.getInt(PORT + pin, 0)) return;
         PreviousInstallation previous = previousInstallation(records, pin, host, actual);
         if (!expected.equals(previous)) throw new IOException("TV installation record changed during verification");
         String owner = previous.pairingPin();
-        if (owner != null && AndroidPackageUpdate.INSTANCE.obsoleteInstallation(java.util.Collections.singletonList(owner),
+        if (owner != null && !owner.equals(pin) && AndroidPackageUpdate.INSTANCE.obsoleteInstallation(java.util.Collections.singletonList(owner),
                 savedPairings, records.getString(PREVIOUS + pin, null)) == null)
             throw new IOException("TV installation record does not identify one obsolete pairing");
         confirm(records, pin, host, port, actual, previous);
     }
 
+    static synchronized void confirmCurrent(SharedPreferences records, String pin, String host, int port, String actual,
+            PreviousInstallation expected) throws IOException {
+        if (!(pin.equals(expected.pairingPin()) || host.equals(expected.legacyHost()))
+                || !expected.equals(previousInstallation(records, pin, host, actual)))
+            throw new IOException("The installation needs pairing repair");
+        confirm(records, pin, host, port, actual, expected);
+    }
+
     private static void confirm(SharedPreferences records, String pin, String host, int port, String actual,
             PreviousInstallation retiring) throws IOException {
         if (port <= 0 || port > 65535) throw new IOException("Invalid paired TV port");
-        verify(records, pin, host, actual, retiring);
         Map<String, ?> stored = records.getAll();
-        boolean clearCurrent = actual.equals(stored.get("serial-" + host));
+        boolean clearCurrent = retiring == null && !has(records, pin) && actual.equals(stored.get("serial-" + host));
         if (!clearCurrent && actual.equals(stored.get(SERIAL + pin)) && host.equals(stored.get(HOST + pin))
                 && Integer.valueOf(port).equals(stored.get(PORT + pin))) return;
         SharedPreferences.Editor editor = records.edit().remove(PREVIOUS + pin);
-        if (retiring != null && retiring.pairingPin() != null) {
+        if (retiring != null && retiring.pairingPin() != null && !pin.equals(retiring.pairingPin())) {
             String previousPin = retiring.pairingPin();
             editor.remove(SERIAL + previousPin).remove(HOST + previousPin).remove(PORT + previousPin);
         }
         if (retiring != null && retiring.legacyHost() != null) {
             String source = retiring.legacyHost();
             if (!actual.equals(stored.get("serial-" + source))
-                    || !java.util.Objects.equals(retiring.legacyPort(), stored.get("port-" + source)))
+                    || !java.util.Objects.equals(retiring.port(), stored.get("port-" + source)))
                 throw new IOException("Legacy installation changed during verification");
-            editor.remove("serial-" + source).remove("port-" + source);
+            boolean occupied = stored.entrySet().stream().anyMatch(entry ->
+                    entry.getKey().startsWith(HOST) && source.equals(entry.getValue()));
+            if (!occupied) editor.remove("serial-" + source).remove("port-" + source);
         }
         if (clearCurrent) editor.remove("serial-" + host).remove("port-" + host);
         if (!editor.putString(SERIAL + pin, actual).putString(HOST + pin, host).putInt(PORT + pin, port).commit())
