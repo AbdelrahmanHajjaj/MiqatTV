@@ -117,8 +117,9 @@ prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line.
 | `phone-background-prepare`, then `phone-background-verify` | Closed-process periodic location update. | See below. |
 | `widget-small` | Every widget at minimum and larger bounds, both languages and text scales, circle ring refresh. | Exact alarms available; up to 11 minutes. |
 | `public-release` | Release selection, checksums and atomic downloads, without network. | — |
-| `update-background` | Local-midnight scheduling across clock changes, opt-in and opt-out, a manually accepted offer surviving Back and activity destruction, update progress and a single failure report on return. | Owned offline phone emulator with notifications enabled. |
+| `update-background` | Scheduling the next local midnight, calculating midnight across daylight-saving transitions, opt-in and opt-out, a manually accepted offer surviving Back and activity destruction, update progress and a single failure report on return. | Owned offline phone emulator with notifications enabled. |
 | `update-install` | APK identity and commit after the activity finishes. Below API 31 the notification opens Android's confirmation. | Newer same-signed APK at the app cache's `update-fixture.apk`, notifications enabled. |
+| `update-approval` | Android requests approval while About is open. Cancelling returns to About without a retry offer. | Owned English emulator with notifications disabled, installs from Miqat allowed, and a newer same-signed `update-fixture.apk` in the app cache. |
 | `update-installed` | On API 31+, after `update-install`, the fixture version is installed. | Wait for the update to finish; watch that no Android confirmation opens. |
 | `lan` | Pinned TLS, approval/revocation, credential recovery, QR decoding, no replay. | — |
 | `camera` | Scanner opens and releases the virtual camera. | — |

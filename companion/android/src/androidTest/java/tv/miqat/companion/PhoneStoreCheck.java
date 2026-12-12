@@ -31,6 +31,29 @@ final class PhoneStoreCheck {
         }
     }
 
+    static void updateConsent(android.content.Context context) throws Exception {
+        SharedPreferences prefs = PhoneStore.preferences(context);
+        String original = prefs.getString("settings", null);
+        try {
+            PhoneStore current = PhoneStore.read(context);
+            Map<String, String> values = new LinkedHashMap<>(current.values);
+            values.keySet().retainAll(current.data.idsAt(18));
+            values.put("about.auto-updates", "true");
+            org.json.JSONObject record = new org.json.JSONObject().put("version", 18)
+                    .put("values", new org.json.JSONObject(values));
+            CompanionCheck.check(prefs.edit().putString("settings", record.toString()).commit(), "Could not save check-only update fixture");
+            PhoneStore migrated = PhoneStore.read(context);
+            CompanionCheck.check(migrated.value("about.auto-updates").equals("false"), "Automatic checks granted unattended installation");
+            migrated.changed(Map.of("about.auto-updates", "true")).save(context);
+            CompanionCheck.check(PhoneStore.read(context).value("about.auto-updates").equals("true"), "New automatic installation consent did not persist");
+        } finally {
+            SharedPreferences.Editor restore = prefs.edit();
+            if (original == null) restore.remove("settings");
+            else restore.putString("settings", original);
+            CompanionCheck.check(restore.commit(), "Could not restore settings after update consent fixture");
+        }
+    }
+
     private static void customTheme(android.content.Context context, SharedPreferences prefs, PhoneStore saved) throws Exception {
         Map<String, String> versionThirteen = new LinkedHashMap<>(saved.values);
         versionThirteen.keySet().retainAll(saved.data.idsAt(13));

@@ -191,6 +191,7 @@ public class MainActivity extends Screen {
         lastMinute = -1;
         updateWifi();
         super.onResume();
+        tv.miqat.companion.about.UpdateConfirmation.onResume(this);
         Reminders.home = this::showReminder;
         Radio.listen(onRadio);
         styleRadio();
@@ -198,6 +199,7 @@ public class MainActivity extends Screen {
 
     @Override
     protected void onPause() {
+        tv.miqat.companion.about.UpdateConfirmation.onPause(this);
         if (quickMenu != null) { quickMenu.dismiss(); quickMenu = null; }
         Reminders.home = null;
         Radio.unlisten(onRadio);

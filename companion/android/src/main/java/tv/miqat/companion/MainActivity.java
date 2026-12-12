@@ -853,6 +853,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        tv.miqat.companion.about.UpdateConfirmation.onResume(this);
         resumed=new java.lang.ref.WeakReference<>(this);
         if (phoneUi != null) {
             phoneUi.locationUi.background.resume();
@@ -911,6 +912,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        tv.miqat.companion.about.UpdateConfirmation.onPause(this);
         if(resumed.get()==this)resumed.clear();
         if (phoneUi != null) phoneUi.locationUi.background.pause();
         super.onPause();

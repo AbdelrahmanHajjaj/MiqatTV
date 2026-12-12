@@ -27,7 +27,7 @@ public final class CompanionCheck extends Instrumentation {
     String backgroundSuite = "";
     boolean calendarReturn, phoneControls, phoneDialog, phoneTests, phoneLibrary, phoneAudioRoute, setupLocation, widgetSmall;
     boolean mapNetwork, phoneFasting, phoneFocus;
-    boolean updateInstall, updateInstalled, updateBackground;
+    boolean updateInstall, updateInstalled, updateBackground, updateApproval;
     boolean guidedCleanup;
     boolean tvTabOnly;
     String radio = "";
@@ -73,6 +73,7 @@ public final class CompanionCheck extends Instrumentation {
         updateInstall = suite.equals("update-install");
         updateInstalled = suite.equals("update-installed");
         updateBackground = suite.equals("update-background");
+        updateApproval = suite.equals("update-approval");
         guidedCleanup = suite.equals("guided-tv-cleanup");
         tvTabOnly = suite.equals("phone-tv-tab");
         locationApprox = suite.equals("phone-location-approx");
@@ -117,6 +118,12 @@ public final class CompanionCheck extends Instrumentation {
                 boolean confirmation = tv.miqat.companion.about.UpdateMetadataCheck.install(this);
                 result.putString("stream", confirmation ? "PASS: APK identity and Android update confirmation\n"
                         : "PASS: APK identity; update committed without confirmation, run update-installed\n");
+                finish(-1, result);
+                return;
+            }
+            if (updateApproval) {
+                PhoneUiCheck.updateApproval(this);
+                result.putString("stream", "PASS: foreground Android installer approval without notifications, cancellation without retry\n");
                 finish(-1, result);
                 return;
             }

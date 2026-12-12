@@ -92,17 +92,25 @@ public final class AboutUpdates {
 
     public static AlertDialog onVisit(Activity activity, AlertDialog.Builder builder, boolean rtl, Labels labels) {
         if (activity.isFinishing() || activity.isDestroyed() || !available(activity)) return null;
-        boolean pending = UpdateConfirmation.pending(activity);
-        if (!pending && !UpdateNotifications.takeFailure(activity)) return null;
+        if (UpdateConfirmation.pending(activity)) {
+            AlertDialog approval = dialog(builder, rtl, labels, labels.available());
+            approval.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+                approval.dismiss();
+                UpdateConfirmation.resume(activity);
+            });
+            UpdateConfirmation.trackOffer(activity, approval);
+            return approval;
+        }
+        if (!UpdateNotifications.takeFailure(activity)) return null;
         Result update = UpdateJob.lastOffer(activity);
         AlertDialog offer = showAvailable(activity, builder, rtl, labels, update, code(AboutMiqat.packageInfo(activity)),
                 () -> !activity.isFinishing() && !activity.isDestroyed());
         if (offer != null) {
-            if (!pending) offer.setMessage(labels.installFailed() + " · \u2066" + update.version() + "\u2069");
+            offer.setMessage(labels.installFailed() + " · \u2066" + update.version() + "\u2069");
             return offer;
         }
-        AlertDialog dialog = dialog(builder, rtl, labels, pending ? labels.available() : labels.failed());
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(pending ? labels.install() : labels.title());
+        AlertDialog dialog = dialog(builder, rtl, labels, labels.failed());
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(labels.title());
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             dialog.dismiss();
             show(activity, builder, rtl, labels);

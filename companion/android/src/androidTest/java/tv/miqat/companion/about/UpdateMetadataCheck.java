@@ -10,6 +10,7 @@ import android.app.job.JobScheduler;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -17,6 +18,8 @@ import java.io.IOException;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.net.URL;
+import java.net.URLConnection;
+import java.net.URLStreamHandler;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -24,6 +27,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.TimeZone;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.json.JSONException;
 
 public final class UpdateMetadataCheck {
@@ -164,6 +169,35 @@ public final class UpdateMetadataCheck {
             throw new AssertionError("Could not queue the daily metadata lookup");
     }
 
+    public static void acceptDuringDailyLookup(Context context, Runnable accept) throws InterruptedException {
+        CountDownLatch reading = new CountDownLatch(1), release = new CountDownLatch(1);
+        URL.setURLStreamHandlerFactory(protocol -> !"https".equals(protocol) ? null : new URLStreamHandler() {
+            @Override protected URLConnection openConnection(URL url) throws IOException {
+                if (!url.getPath().endsWith("/updates.json")) throw new IOException("Unexpected fixture request");
+                reading.countDown();
+                try {
+                    if (!release.await(30, TimeUnit.SECONDS)) throw new IOException("Timed out waiting for the offer");
+                } catch (InterruptedException stopped) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("Metadata request interrupted", stopped);
+                }
+                throw new IOException("Fixture metadata unavailable");
+            }
+        });
+        JobScheduler scheduler = context.getSystemService(JobScheduler.class);
+        JobInfo daily = scheduler.getPendingJob(UpdateJob.DAILY);
+        JobInfo lookup = new JobInfo.Builder(UpdateJob.MANUAL, daily.getService())
+                .setExtras(daily.getExtras()).setOverrideDeadline(0).build();
+        try {
+            if (scheduler.schedule(lookup) != JobScheduler.RESULT_SUCCESS || !reading.await(30, TimeUnit.SECONDS))
+                throw new AssertionError("The automatic worker did not start reading metadata");
+            accept.run();
+            manualPending(context);
+        } finally {
+            release.countDown();
+        }
+    }
+
     public static void manualPending(Context context) {
         JobInfo manual = context.getSystemService(JobScheduler.class).getPendingJob(UpdateJob.MANUAL);
         if (manual == null || manual.isPeriodic() || manual.getExtras().getLong("code") != Integer.MAX_VALUE
@@ -248,6 +282,44 @@ public final class UpdateMetadataCheck {
         PackageInfo candidate = context.getPackageManager().getPackageArchiveInfo(fixture(context).toString(), 0);
         if (candidate == null || AboutUpdates.code(AboutMiqat.packageInfo(context)) != AboutUpdates.code(candidate)) {
             throw new AssertionError("The committed update is not installed");
+        }
+    }
+
+    public static void approval(Instrumentation test, Activity activity) throws Exception {
+        if (activity.getSystemService(NotificationManager.class).areNotificationsEnabled())
+            throw new AssertionError("Disable notifications for the foreground approval case");
+        PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(activity.getPackageName());
+        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
+        int id = installer.createSession(params);
+        try {
+            Path apk = fixture(activity);
+            try (PackageInstaller.Session session = installer.openSession(id);
+                 var output = session.openWrite("base.apk", 0, java.nio.file.Files.size(apk))) {
+                java.nio.file.Files.copy(apk, output);
+                session.fsync(output);
+            }
+            UpdatePackage.confirm(activity, id, labels().notification());
+            long deadline = SystemClock.elapsedRealtime() + 30_000;
+            boolean cancelled = false;
+            while (SystemClock.elapsedRealtime() < deadline) {
+                AccessibilityNodeInfo root = test.getUiAutomation().getRootInActiveWindow();
+                if (root != null && root.getPackageName() != null && root.getPackageName().toString().contains("packageinstaller")) {
+                    for (AccessibilityNodeInfo button : root.findAccessibilityNodeInfosByText("Cancel")) {
+                        if (button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) cancelled = true;
+                    }
+                }
+                if (cancelled && installer.getSessionInfo(id) == null && activity.hasWindowFocus()) break;
+                SystemClock.sleep(100);
+            }
+            if (!cancelled || installer.getSessionInfo(id) != null)
+                throw new AssertionError("Foreground Android approval did not open and cancel without notifications");
+            test.waitForIdleSync();
+            if (UpdateConfirmation.pending(activity) || UpdateNotifications.takeFailure(activity))
+                throw new AssertionError("Cancellation left a pending approval or an update failure");
+        } finally {
+            if (installer.getSessionInfo(id) != null) installer.abandonSession(id);
         }
     }
 

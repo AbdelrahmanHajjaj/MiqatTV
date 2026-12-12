@@ -133,6 +133,7 @@ final class PhoneStore {
         if (version < data.version) {
             Map<String, String> merged = new LinkedHashMap<>(data.defaults);
             merged.putAll(values);
+            if (version < 19 && "true".equals(values.get("about.auto-updates"))) merged.put("about.auto-updates", "false");
             if (version < 14)
                 for (String prayer : PRAYERS) {
                     String key = "call." + prayer + ".before";

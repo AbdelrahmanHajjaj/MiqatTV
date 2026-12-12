@@ -30,8 +30,25 @@ import tv.miqat.ui.AndroidUiBinding.Widget;
 
 /** Real bound phone views and persistence; no network or TV is needed. */
 final class PhoneUiCheck {
+    static void updateApproval(Instrumentation test) throws Exception {
+        MainActivity activity = (MainActivity) test.startActivitySync(new Intent(test.getTargetContext(), MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+        try {
+            on(test, () -> {
+                activity.tab("phone-settings");
+                activity.phoneUi.open("about");
+            });
+            UpdateMetadataCheck.approval(test, activity);
+            on(test, () -> check(activity.section.equals("about") && activity.hasWindowFocus(),
+                    "After declining: page=" + activity.page + ", section=" + activity.section + ", focus=" + activity.hasWindowFocus()));
+        } finally {
+            on(test, activity::finish);
+        }
+    }
+
     static void backgroundUpdate(Instrumentation test) throws Exception {
         Context context = test.getTargetContext();
+        PhoneStoreCheck.updateConsent(context);
         check(context.getSystemService(android.net.ConnectivityManager.class).getActiveNetwork() == null,
                 "Disconnect the owned emulator so Android queues the update while the UI is closed");
         Intent launch = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
@@ -46,6 +63,11 @@ final class PhoneUiCheck {
                 UpdateMetadataCheck.daily(activity, true);
                 UpdateMetadataCheck.queueDailyDownload(activity);
                 UpdateMetadataCheck.automaticOffer(activity, activity.views.dialog(), activity.ar);
+                UpdateMetadataCheck.cancelManual(activity);
+            });
+            UpdateMetadataCheck.acceptDuringDailyLookup(activity,
+                    () -> on(test, () -> UpdateMetadataCheck.automaticOffer(activity, activity.views.dialog(), activity.ar)));
+            on(test, () -> {
                 activity.body.findViewWithTag("phone.about.auto-updates.edit").performClick();
                 UpdateMetadataCheck.daily(activity, false);
             });

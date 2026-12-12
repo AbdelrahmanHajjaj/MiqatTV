@@ -31,6 +31,16 @@ public final class AboutActivity extends Screen {
     private LinearLayout aboutPage;
     private FrameLayout popup;
 
+    @Override protected void onResume() {
+        super.onResume();
+        tv.miqat.companion.about.UpdateConfirmation.onResume(this);
+    }
+
+    @Override protected void onPause() {
+        tv.miqat.companion.about.UpdateConfirmation.onPause(this);
+        super.onPause();
+    }
+
     @Override protected void onCreate(android.os.Bundle state) {
         page = getIntent().getStringExtra(PAGE);
         pageOnly = page != null;

@@ -26,7 +26,7 @@ public final class UpdateJob extends JobService {
     public static final int MANUAL = 41705;
     private static final String TAG = "MiqatUpdate";
     private final Handler main = new Handler(Looper.getMainLooper());
-    private static Thread running;
+    private Thread running;
 
     public static boolean dailyEnabled(Context context) {
         return context.getSystemService(JobScheduler.class).getPendingJob(DAILY) != null;
@@ -103,11 +103,22 @@ public final class UpdateJob extends JobService {
     private static boolean startWork(Context context, PersistableBundle extras) {
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
         JobInfo queued = scheduler.getPendingJob(MANUAL);
-        if (running != null || committed(context)) return true;
-        if (queued != null && (queued.getExtras().containsKey("code") || !extras.containsKey("code"))) return true;
+        if (committed(context)) return true;
+        if (queued != null && (!extras.containsKey("code") || sameCandidate(queued.getExtras(), extras))) return true;
         JobInfo.Builder request = builder(context, MANUAL, extras);
         if (Build.VERSION.SDK_INT >= 31 && schedule(scheduler, request.setExpedited(true).build())) return true;
         return schedule(scheduler, builder(context, MANUAL, extras).setMinimumLatency(0).build());
+    }
+
+    private static boolean sameCandidate(PersistableBundle first, PersistableBundle second) {
+        return first.getLong("code") == second.getLong("code")
+                && java.util.Objects.equals(first.getString("version"), second.getString("version"))
+                && java.util.Objects.equals(first.getString("url"), second.getString("url"));
+    }
+
+    private boolean superseded(JobParameters params) {
+        JobInfo queued = getSystemService(JobScheduler.class).getPendingJob(MANUAL);
+        return queued != null && !sameCandidate(queued.getExtras(), params.getExtras());
     }
 
     private static JobInfo.Builder builder(Context context, int id, PersistableBundle extras) {
@@ -171,7 +182,7 @@ public final class UpdateJob extends JobService {
             } catch (IOException | JSONException | PackageManager.NameNotFoundException | RuntimeException failure) {
                 Log.w(TAG, "Update job failed", failure);
                 main.post(() -> {
-                    if (running == worker) UpdateNotifications.failed(this);
+                    if (running == worker && !superseded(params)) UpdateNotifications.failed(this);
                 });
             }
             main.post(() -> finish(params, worker));
@@ -204,8 +215,9 @@ public final class UpdateJob extends JobService {
         }));
         main.post(() -> {
             PackageInstaller installer = getPackageManager().getPackageInstaller();
-            if (running != worker) {
+            if (running != worker || superseded(params)) {
                 installer.abandonSession(session);
+                finish(params, worker);
                 return;
             }
             try {
@@ -230,11 +242,15 @@ public final class UpdateJob extends JobService {
         if (params.getJobId() != MANUAL || running == null) return false;
         running.interrupt();
         running = null;
-        if (!params.getExtras().containsKey("code")) {
-            UpdateNotifications.failed(this);
+        if (superseded(params)) {
+            UpdateNotifications.clear(this);
             return false;
         }
-        UpdateNotifications.clear(this);
-        return true;
+        if (params.getExtras().containsKey("code")) {
+            UpdateNotifications.clear(this);
+            return true;
+        }
+        UpdateNotifications.failed(this);
+        return false;
     }
 }

@@ -149,7 +149,10 @@ Android backup and device transfer.
 **Settings → About Miqat** shows the version, the changelog and a GitHub feedback
 link (sign-in required). **Check for updates** downloads and verifies a newer APK
 in the background after you select **Download and install**.
-Enable **Check for updates automatically** for a daily check at local midnight.
-Android can defer it until the phone is awake and online. Pressing Back keeps
-an update running. If an update fails, Miqat tells you on your next visit.
-If Android needs approval, use the update notification or return to Miqat.
+Enable **Install updates automatically** to check at local midnight and install
+newer releases. If you previously enabled automatic checks, turn this setting
+on to allow installation. Android can defer the check until the phone is awake
+and online. Pressing Back keeps an update running. If an update fails, Miqat
+tells you on your next visit. If Android needs approval while you are using
+Miqat, its install request opens. When Miqat is in the background, open the
+update notification or return to Miqat.
