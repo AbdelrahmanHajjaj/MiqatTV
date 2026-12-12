@@ -10,6 +10,19 @@ import kotlin.test.assertTrue
 
 class InstallerAdbTest {
     @Test
+    fun aMovedLegacyInstallationRequiresOneSourceAndTwoUnclaimedAddresses() {
+        val previous = "192.0.2.2"
+        val current = "192.0.2.3"
+        val other = "192.0.2.4"
+        assertEquals(previous, AndroidPackageUpdate.movedLegacyInstallation(listOf(previous), setOf(other), current))
+        assertNull(AndroidPackageUpdate.movedLegacyInstallation(emptyList(), emptySet(), current))
+        assertNull(AndroidPackageUpdate.movedLegacyInstallation(listOf(previous, other), emptySet(), current))
+        assertNull(AndroidPackageUpdate.movedLegacyInstallation(listOf(current), emptySet(), current))
+        assertNull(AndroidPackageUpdate.movedLegacyInstallation(listOf(previous), setOf(previous), current))
+        assertNull(AndroidPackageUpdate.movedLegacyInstallation(listOf(previous), setOf(current), current))
+    }
+
+    @Test
     fun aVerifiedReinstallCanReplaceOnlyOneForgottenOrExplicitlySelectedBinding() {
         val saved = setOf("old", "other", "new")
         assertEquals("old", AndroidPackageUpdate.obsoleteInstallation(listOf("old"), saved, "old"))

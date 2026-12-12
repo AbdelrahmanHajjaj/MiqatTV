@@ -987,12 +987,8 @@ public final class MainActivity extends Activity {
             onboarding.back();
             return;
         }
-        if (page.equals("tv-setup")) {
+        if (page.equals("tv-setup") || page.equals("lg-setup")) {
             tvSetup.back();
-            return;
-        }
-        if (page.equals("lg-setup") && lgSetup != null) {
-            lgSetup.back();
             return;
         }
         if (page.equals("qibla") || page.equals("widgets")) {

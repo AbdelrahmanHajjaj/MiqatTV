@@ -86,6 +86,11 @@ installed app whether its public certificate matches the pairing QR. The TV
 answers yes or no. The phone then replaces the installation record for the
 selected or forgotten pairing. An ambiguous or unconfirmed record stays in place.
 
+Earlier versions of Miqat for Android stored installation records by address. If a TV moves to a
+new address, the phone can migrate a single matching record after the paired TV
+and the installation connection both confirm its identity. Back from paired
+update setup returns to the same TV, package source and release channel.
+
 ## QR schema 4
 
 `MIQ4:` followed by 108 Base45 alphanumeric characters contains a 72-byte frame.

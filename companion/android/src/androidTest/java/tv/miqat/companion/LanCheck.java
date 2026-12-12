@@ -1227,6 +1227,7 @@ final class LanCheck {
                             if (compatibleRemote) {
                                 LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.body.findViewWithTag("tv.update.setup") != null);
                                 LiveUiCheck.click(test, activity, "updates.channel.staging");
+                                checkGuideBack(test, activity, "tv-setup");
                                 openVerifiedSetup(test, activity, "tv-setup");
                                 PhoneUiCheck.on(test, () -> PhoneUiCheck.check(
                                         activity.body.findViewWithTag("setup.channel.staging").isSelected(),
@@ -1297,6 +1298,7 @@ final class LanCheck {
                                 LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.page.equals("updates")
                                         && hasText(activity.body, activity.t("tv_local"))
                                         && activity.body.findViewWithTag("tv.update.setup") != null);
+                                checkGuideBack(test, activity, "tv-setup");
                                 LiveUiCheck.click(test, activity, "navigation.back");
                                 LiveUiCheck.click(test, activity, "tv.updates");
                                 LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.page.equals("updates")
@@ -1378,6 +1380,33 @@ final class LanCheck {
         PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("tv.update.setup").performClick());
         LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.page.equals(page)
                 && activity.body.findViewWithTag("setup.instruction.1") != null);
+    }
+
+    private static void checkGuideBack(android.app.Instrumentation test, MainActivity activity, String page) throws Exception {
+        android.os.Bundle source = new android.os.Bundle();
+        PhoneUiCheck.on(test, () -> activity.tvUpdates.save(source));
+        String channel = source.getString("update-channel");
+        String local = source.getString("update-local-source");
+        String pin = activity.real().phone.pin;
+        openVerifiedSetup(test, activity, page);
+        PhoneUiCheck.on(test, () -> PhoneUiCheck.check(local == null
+                        ? activity.body.findViewWithTag("setup.channel." + channel).isSelected()
+                        : activity.body.findViewWithTag("setup.local") != null,
+                "The verified setup guide must use the selected update source"));
+        LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
+        LiveUiCheck.untilUi(test, () -> activity.page.equals("updates") && !activity.networkBusy);
+        PhoneUiCheck.on(test, () -> {
+            android.os.Bundle returned = new android.os.Bundle();
+            activity.tvUpdates.save(returned);
+            PhoneUiCheck.check(activity.real() != null && pin.equals(activity.real().phone.pin)
+                            && activity.body.findViewWithTag("tv.update.check").isEnabled()
+                            && channel.equals(returned.getString("update-channel"))
+                            && java.util.Objects.equals(local, returned.getString("update-local-source"))
+                            && java.util.Objects.equals(source.getString("update-local-target"), returned.getString("update-local-target"))
+                            && (local == null ? activity.body.findViewWithTag("updates.channel." + channel).isSelected()
+                                    : hasText(activity.body, activity.t("tv_local"))),
+                    "Back must keep the selected TV, package source and release channel in Updates");
+        });
     }
 
     private static void checkSyncTimeline(android.app.Instrumentation test, MainActivity activity,
@@ -1485,6 +1514,8 @@ final class LanCheck {
         try {
             check(preferences.edit().putString("lg-host", "192.0.2.2").commit());
             PhoneUiCheck.on(test, activity.tvUpdates::open);
+            checkGuideBack(test, activity, "lg-setup");
+            checkLgGuideBackInOtherLanguage(test, activity, saved);
             openVerifiedSetup(test, activity, "lg-setup");
             PhoneUiCheck.on(test, () -> {
                 checkGuide(activity, "tv_lg_paired_steps");
@@ -1565,6 +1596,33 @@ final class LanCheck {
             PhoneUiCheck.on(test, () -> activity.settingsUi.readSettings());
             LiveUiCheck.untilUi(test, () -> activity.settingsUi.editable() && lgPreviewClock(activity, null, false)
                     && activity.real().customPalette == null && lgPreviewGround(activity, baseGround));
+        }
+    }
+
+    private static void checkLgGuideBackInOtherLanguage(android.app.Instrumentation test, MainActivity caller,
+            Phones.Phone paired) throws Exception {
+        android.content.SharedPreferences prefs = caller.prefs();
+        String previous = prefs.getString("language", null);
+        try {
+            check(prefs.edit().putString("language", caller.ar ? "en" : "ar").commit());
+            MainActivity other = LiveUiCheck.launch(test);
+            try {
+                PhoneUiCheck.on(test, () -> {
+                    check(other.ar != caller.ar);
+                    other.phones = caller.phones;
+                    other.pairingUi.paired(paired);
+                });
+                LiveUiCheck.untilUi(test, () -> !other.networkBusy && !other.remoteUi.remoteLoading);
+                PhoneUiCheck.on(test, other.tvUpdates::open);
+                LiveUiCheck.untilUi(test, () -> !other.networkBusy && other.body.findViewWithTag("tv.update.setup") != null);
+                LiveUiCheck.click(test, other, "updates.channel.staging");
+                checkGuideBack(test, other, "lg-setup");
+            } finally {
+                PhoneUiCheck.on(test, other::finish);
+                LiveUiCheck.untilUi(test, caller::hasWindowFocus);
+            }
+        } finally {
+            check(prefs.edit().putString("language", previous).commit());
         }
     }
 

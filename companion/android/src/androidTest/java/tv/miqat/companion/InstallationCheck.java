@@ -106,6 +106,12 @@ final class InstallationCheck {
             CompanionCheck.check(
                     phone.page.equals("tv-setup"),
                     "Cancelling setup must return to source choice without pairing");
+            LiveUiCheck.click(test, phone, "navigation.back");
+            LiveUiCheck.click(test, phone, "setup.platform.lg");
+            LiveUiCheck.click(test, phone, "navigation.back");
+            LiveUiCheck.click(test, phone, "setup.platform.android");
+            CompanionCheck.check(phone.tvSetup.targetHost == null && phone.page.equals("tv-setup"),
+                    "Back from first installation must return to the platform picker");
             // Cancelling Advanced's picker must return to source selection, never a public
             // download.
             Instrumentation.ActivityMonitor picker =

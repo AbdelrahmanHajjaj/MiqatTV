@@ -228,11 +228,6 @@ final class LgSetup {
         next.setAlpha(next.isEnabled() ? 1f : .45f);
     }
 
-    void back() {
-        close();
-        a.tvSetup.back();
-    }
-
     private EditText field(LinearLayout parent, String label, String value, boolean secret) {
         parent.addView(a.views.text(label, 13, a.muted));
         EditText field = new EditText(a);

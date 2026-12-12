@@ -88,9 +88,57 @@ public final class PublicReleaseCheck {
             PairedDebuggingRecords.confirm(records, first, oldHost, 9000, "DIFFERENT_TV");
             check(PairedDebuggingRecords.port(records, first, oldHost) == 9000,
                     "Another TV can use the vacated address after the matching legacy record is retired");
+            movedLegacyInstallation(records, second, newHost);
         } finally {
             check(records.edit().clear().commit(), "Could not remove the test records");
         }
+    }
+
+    private static void movedLegacyInstallation(android.content.SharedPreferences records, String otherPin, String otherHost)
+            throws Exception {
+        String pin = "e".repeat(64), serial = "MOVED_LEGACY_TV";
+        String oldHost = "192.0.2.21", newHost = "192.0.2.22", duplicate = "192.0.2.23";
+        check(records.edit().putString("serial-" + oldHost, serial).putInt("port-" + oldHost, 5100).commit(),
+                "Cannot prepare the older installer record");
+        Map<String, ?> before = records.getAll();
+        for (String reply : new String[]{null, "false", "true extra"})
+            rejects(() -> PairedAndroidUpdate.checkRepair(records, newHost, 6100, pin, serial, path -> reply));
+        PairedAndroidUpdate.SetupQuery noQuery = path -> { throw new AssertionError("Ambiguous installation requested proof"); };
+        check(PairedAndroidUpdate.checkRepair(records, oldHost, 5100, pin, serial, noQuery) == null,
+                "A legacy TV at its saved address must retain its existing update route");
+        rejects(() -> PairedAndroidUpdate.checkRepair(records, otherHost, 6100, pin, serial, noQuery));
+        check(records.edit().putString("serial-" + duplicate, serial).commit(), "Cannot prepare a competing legacy owner");
+        rejects(() -> PairedAndroidUpdate.checkRepair(records, newHost, 6100, pin, serial, noQuery));
+        check(records.edit().remove("serial-" + duplicate).commit(), "Cannot remove the competing test record");
+        check(records.getAll().equals(before), "Missing or ambiguous proof must preserve all installation records");
+
+        PairedAndroidUpdate.MatchedInstallation match = PairedAndroidUpdate.checkRepair(records, newHost, 6100, pin, serial, path -> {
+            check(path.equals("matches-pairing/" + pin), "The legacy migration must ask the installed app about the selected pairing");
+            return "true";
+        });
+        Set<String> pairings = Set.of(pin, otherPin);
+        rejects(() -> match.save(pin, Set.of(otherPin)));
+        rejects(() -> match.save(otherPin, pairings));
+        check(records.edit().putString("serial-" + newHost, "ANOTHER_LEGACY_TV").commit(), "Cannot prepare a reused address");
+        rejects(() -> match.save(pin, pairings));
+        check("ANOTHER_LEGACY_TV".equals(records.getString("serial-" + newHost, null)) && !PairedDebuggingRecords.has(records, pin),
+                "A conflicting legacy destination must keep its record");
+        check(records.edit().remove("serial-" + newHost).commit(), "Cannot remove the competing test destination");
+        check(records.edit().putInt("port-" + oldHost, 5200).commit(), "Cannot change the old install after comparison");
+        rejects(() -> match.save(pin, pairings));
+        check(!PairedDebuggingRecords.has(records, pin) && records.getInt("port-" + oldHost, 0) == 5200,
+                "The migration must not overwrite a record that changed after verification");
+        check(records.edit().putInt("port-" + oldHost, 5100).commit(), "Cannot restore the older installation record");
+        PairedAndroidUpdate.MatchedInstallation fresh = PairedAndroidUpdate.checkRepair(
+                records, newHost, 6100, pin, serial, path -> "true");
+        fresh.save(pin, pairings);
+        Map<String, Object> migrated = new HashMap<>(before);
+        migrated.remove("port-" + oldHost);
+        migrated.remove("serial-" + oldHost);
+        migrated.put("paired-serial-" + pin, serial);
+        migrated.put("paired-host-" + pin, newHost);
+        migrated.put("paired-port-" + pin, 6100);
+        check(records.getAll().equals(migrated), "Migration must replace exactly the old legacy host with the selected pairing");
     }
 
     public static void run(Context context)throws Exception {

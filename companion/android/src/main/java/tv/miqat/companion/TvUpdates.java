@@ -109,7 +109,7 @@ final class TvUpdates {
         LanTv target = a.real();
         if (target != null && target == setupTarget) {
             a.views.button(a.body, a.t("tv_setup"), () -> authenticate(target,
-                    () -> a.tvSetup.openPlatform(target.phone.profile, target.phone, channel)))
+                    () -> a.tvSetup.openPlatform(target.phone.profile, target.phone, channel, localSource != null)))
                     .setTag("tv.update.setup");
         } else if (status.equals("disconnected")) {
             a.views.button(a.body, a.t("scan_qr"), () -> a.pairingUi.openRepair(target.phone.pin)).setTag("tv.update.repair");

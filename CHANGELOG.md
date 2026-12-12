@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- On Android phones, Back from TV update setup returns to the selected TV and release channel. If the TV changes address, Miqat can reuse an older update connection after confirming the TV’s identity.
 - After reinstalling Miqat on an Android TV, pair it again to update it from your Android phone.
 - After an Android phone restarts, newly scheduled test alerts still arrive and results from before the restart are cleared.
 - GitHub preview builds now include pending changes in the in-app changelog.

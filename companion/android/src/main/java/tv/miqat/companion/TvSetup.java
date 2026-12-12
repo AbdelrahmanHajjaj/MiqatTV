@@ -53,8 +53,10 @@ final class TvSetup {
     }
 
     void back() {
-        if (a.lgSetup != null) a.lgSetup.close();
-        if (step == 0) a.navigate("tvs");
+        if (targetPin != null) {
+            LanTv selected = a.real();
+            a.navigate(selected != null && targetPin.equals(selected.phone.pin) ? "updates" : "tvs");
+        } else if (step == 0) a.navigate("tvs");
         else {
             step = 0;
             a.navigate("tv-setup");
@@ -74,13 +76,15 @@ final class TvSetup {
         source();
     }
 
-    void openPlatform(String id, Phones.Phone paired, String sourceChannel) {
+    void openPlatform(String id, Phones.Phone paired, String sourceChannel, boolean localSource) {
         String host = paired == null ? null : java.net.URI.create(paired.url).getHost();
         String pin = paired == null ? null : paired.pin;
         boolean targetChanged = !platform.equals(id) || !java.util.Objects.equals(targetHost, host)
                 || !java.util.Objects.equals(targetPin, pin);
-        if (targetChanged) local = false;
-        if (targetChanged || paired != null) channel = sourceChannel;
+        if (targetChanged || paired != null) {
+            local = localSource;
+            channel = sourceChannel;
+        }
         platform = id;
         targetHost = host;
         targetPin = pin;
@@ -123,7 +127,7 @@ final class TvSetup {
                             "tv",
                             a.catalog.label(item, a.ar),
                             "",
-                            () -> openPlatform(id, null, "production"));
+                            () -> openPlatform(id, null, "production", false));
             row.setTag("setup.platform." + id);
             row.setContentDescription(a.catalog.label(item, a.ar));
         }
