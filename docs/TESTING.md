@@ -103,7 +103,7 @@ prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line.
 | `phone-fasting` | Hijri observance ranges and fasting reminders. | — |
 | `phone-denied` | Delivery respects notification denial and the approximate-alarm fallback. | Notification or exact-alarm access denied. |
 | `phone-runtime` | Real alarm delivery, playback, Stop, focus loss, duplicate/early/expired rejection, cleanup. | Notification and exact-alarm access granted; muted. |
-| `phone-tests` | 30-second test alerts leave real settings and schedule unchanged. | Notification and exact-alarm access granted; muted. |
+| `phone-tests` | 30-second test alerts survive delayed boot callbacks and preserve the next Fajr alarm. | Notification and exact-alarm access granted; muted; no earlier alarm clock from another app. |
 | `phone-focus` | Scheduled Adhan under competing media focus; dismissal stops it. | Notification access granted; muted. |
 | `phone-audio-route` | Media versus alarm stream routing and volume restoration. | — |
 | `phone-presentation` (`-e case home\|dismiss\|screen\|actions\|actions-ar`, default all but actions) | Adhan card, notification dismissal and actions, foreground screen. | Notification access granted; muted. |

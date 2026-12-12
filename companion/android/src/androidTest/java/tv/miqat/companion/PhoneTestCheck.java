@@ -2,6 +2,7 @@ package tv.miqat.companion;
 
 import android.app.*;
 import android.content.*;
+import android.content.pm.PackageManager;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
@@ -13,6 +14,7 @@ import tv.miqat.core.UiContract;
 import tv.miqat.core.ReminderEvent;
 import tv.miqat.ui.AndroidUiBinding.Widget;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
 /** Actual thirty-second AlarmManager checks on an owned muted emulator; no TV or real schedule edits. */
@@ -283,8 +285,8 @@ final class PhoneTestCheck {
             CompanionCheck.check(notice(activity) == null && PhoneAlertTest.pending(activity) && !PhonePlayback.playing(),
                     "Early notification test callback produced output");
             if (deliver) {
-                PhoneAlertTest.onSystemBroadcast(activity, Intent.ACTION_LOCKED_BOOT_COMPLETED);
-                PhoneAlertTest.onSystemBroadcast(activity, Intent.ACTION_BOOT_COMPLETED);
+                checkBootReceiver(test, activity, Intent.ACTION_LOCKED_BOOT_COMPLETED, fajr);
+                checkBootReceiver(test, activity, Intent.ACTION_BOOT_COMPLETED, fajr);
                 checkPublishedNotification(test, activity, id, earliestPostTime);
             }
             synchronized (PhoneStore.LOCK) {
@@ -302,6 +304,33 @@ final class PhoneTestCheck {
                 CompanionCheck.check(Objects.equals(previousSchedule, prefs.getString("next-event", null)),
                         "Could not restore the previous real prayer schedule");
             }
+        }
+    }
+
+    private static void checkBootReceiver(Instrumentation test, Context c, String action, ReminderEvent fajr)
+            throws Exception {
+        Intent boot = new Intent(action).setPackage(c.getPackageName());
+        boolean registered = c.getPackageManager().queryBroadcastReceivers(boot, PackageManager.MATCH_DIRECT_BOOT_AWARE)
+                .stream().anyMatch(info -> PrayerAlarm.class.getName().equals(info.activityInfo.name));
+        CompanionCheck.check(registered, "PrayerAlarm is not registered for " + action);
+        SharedPreferences prefs = PhoneStore.preferences(c);
+        PhoneAlarms.cancel(c);
+        AtomicBoolean received = new AtomicBoolean();
+        // An ordered result receiver supplies the PendingResult for goAsync without sending a protected boot broadcast.
+        PrayerAlarm receiver = new PrayerAlarm() {
+            @Override public void onReceive(Context context, Intent trigger) {
+                super.onReceive(context, boot);
+                received.set(true);
+            }
+        };
+        String harness = test.getContext().getPackageName();
+        c.sendOrderedBroadcast(new Intent(harness + ".CHECK_BOOT_RECEIVER").setPackage(harness), null, receiver,
+                null, Activity.RESULT_OK, null, null);
+        PhoneRuntimeCheck.await(test, () -> received.get() && prefs.contains("next-event"), 5000,
+                "PrayerAlarm did not rebuild Fajr after " + action);
+        synchronized (PhoneStore.LOCK) {
+            checkScheduledFajr(c, prefs, fajr);
+            CompanionCheck.check(PhoneAlertTest.pending(c), "PrayerAlarm cancelled the current test after " + action);
         }
     }
 
