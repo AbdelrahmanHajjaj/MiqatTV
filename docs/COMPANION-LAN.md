@@ -91,6 +91,15 @@ new address, the phone can migrate a single matching record after the paired TV
 and the installation connection both confirm its identity. Back from paired
 update setup returns to the same TV, package source and release channel.
 
+A protocol-1 Android TV cannot answer the protected identity check. When its
+address has changed and its saved installation cannot be verified, the Android
+phone offers a manual update. For a production release the TV can check for an
+update in About if that option is available. The phone can also save the selected
+APK to local storage, including USB. Open it on the TV and confirm installation
+in Android. Reopen Miqat on the TV and select **Check installed update** on the
+phone. The phone verifies the selected version, pairing and installation before
+linking the record. The remote remains available during this process.
+
 ## QR schema 4
 
 `MIQ4:` followed by 108 Base45 alphanumeric characters contains a 72-byte frame.

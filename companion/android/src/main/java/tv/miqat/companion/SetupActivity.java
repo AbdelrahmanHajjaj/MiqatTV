@@ -5,6 +5,9 @@ import android.util.Log;
 import tv.miqat.companion.core.WirelessCodeHandoff;
 import tv.miqat.companion.lan.LanConfig;
 import tv.miqat.companion.lan.Pairing;
+import tv.miqat.core.CompanionProtocol;
+import tv.miqat.installer.PairedAndroidUpdate;
+import tv.miqat.installer.PublicRelease;
 
 /** Host the shared installer with the companion's selected language. */
 public final class SetupActivity extends tv.miqat.installer.MainActivity {
@@ -13,7 +16,7 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
     static final int RESULT_REPAIR_PAIRING = RESULT_FIRST_USER;
 
     private volatile Object foregroundSession = new Object();
-    private volatile Phones.Phone selected;
+    private volatile PairRequest.Confirmed selected;
 
     @Override protected void onStart() {
         super.onStart();
@@ -30,10 +33,11 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
         try {
             Phones store = new Phones(this);
             String pin = getIntent().getStringExtra(EXTRA_PAIRED_PIN);
-            Phones.Phone verified = LanTv.verifySetupTarget(this, store, pin, host, "android");
-            if (selected != null && !Pairing.equal(selected.credential(), verified.credential()))
+            PairRequest.Confirmed confirmed = LanTv.verifySetupTarget(this, store, pin, host, "android");
+            Phones.Phone verified = confirmed.phone();
+            if (selected != null && !Pairing.equal(selected.phone().credential(), verified.credential()))
                 throw new java.io.IOException("Selected TV grant changed");
-            selected = verified;
+            selected = confirmed;
             WirelessCodeHandoff handoff = new WirelessCodeHandoff(SystemClock.elapsedRealtime(), new LanConfig(this).pairWindowMillis);
             return () -> {
                 Phones.Phone current = LanTv.savedSetupTarget(store, pin, host, "android");
@@ -52,18 +56,40 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
         }
     }
 
-    @Override protected String verifiedPairingPin(String host) throws java.io.IOException {
-        Phones.Phone verified = selected;
+    private PairRequest.Confirmed selectedTarget(String host) throws java.io.IOException {
+        PairRequest.Confirmed confirmed = selected;
+        Phones.Phone verified = confirmed == null ? null : confirmed.phone();
         if (verified == null || !host.equals(java.net.URI.create(verified.url).getHost())
                 || !verified.pin.equals(getIntent().getStringExtra(EXTRA_PAIRED_PIN)))
             throw new java.io.IOException("No verified pairing for the selected TV");
-        return verified.pin;
+        return confirmed;
+    }
+
+    @Override protected String verifiedPairingPin(String host) throws java.io.IOException {
+        return selectedTarget(host).phone().pin;
+    }
+
+    @Override protected boolean verifiedLegacyPairing(String host) throws java.io.IOException, org.json.JSONException {
+        int peer = selectedTarget(host).version();
+        int local = new LanConfig(this).version;
+        if (CompanionProtocol.INSTANCE.remoteVersion(local, peer) == CompanionProtocol.NO_VERSION)
+            throw new java.io.IOException("Unsupported protocol for manual TV update");
+        return peer == CompanionProtocol.LEGACY_VERSION;
+    }
+
+    @Override protected PairedAndroidUpdate.Version publicUpdateVersion(PublicRelease.Asset asset) throws Exception {
+        return new PairedAndroidUpdate.Version(asset.version(), TvUpdates.androidVersionCode(asset));
+    }
+
+    @Override protected String manualUpdateInstruction(boolean stable, String version) throws Exception {
+        return PhoneData.get(this).text(stable ? "tv_manual_update_stable" : "tv_manual_update_apk",
+                PhoneAlarms.arabic(this)).replace("{version}", version);
     }
 
     @Override protected void repairPairedInstallation(String host, tv.miqat.installer.PairedAndroidUpdate.MatchedInstallation match)
             throws Exception {
         if (!verifyPairedTarget(host).consume()) throw new java.io.IOException("TV installation repair was interrupted");
-        new Phones(this).repairInstallation(selected, match);
+        new Phones(this).repairInstallation(selected.phone(), match);
     }
 
     @Override protected String pairedConnectInstruction() throws Exception {

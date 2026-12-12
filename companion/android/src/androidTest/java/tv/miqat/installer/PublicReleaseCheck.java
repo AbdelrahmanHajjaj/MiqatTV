@@ -9,6 +9,15 @@ import org.json.*;
 
 /** Deterministic native parser and interrupted-download checks; no network or TV. */
 public final class PublicReleaseCheck {
+    public static void showManualUpdate(MainActivity installer, String instruction, PairedAndroidUpdate.Version candidate,
+            Runnable checkInstalled) {
+        installer.showManualUpdate(instruction, () -> ManualUpdateExport.choose(installer, candidate), checkInstalled);
+    }
+
+    public static void writeManualUpdate(Context context, android.net.Uri destination, File apk) throws IOException {
+        ManualUpdateExport.write(context, destination, apk);
+    }
+
     public static void verifyPairedConnection(android.app.Instrumentation test, MainActivity installer, int port, String pin, String serial) throws Exception {
         pairedDebuggingRecords(test.getTargetContext());
         test.runOnMainSync(() -> {
@@ -140,9 +149,45 @@ public final class PublicReleaseCheck {
         check(records.edit().putString("serial-" + oldHost, serial).putInt("port-" + oldHost, 5100).commit(),
                 "Cannot prepare the older installer record");
         Map<String, ?> before = records.getAll();
-        for (String reply : new String[]{null, "false", "true extra"})
-            rejects(() -> PairedAndroidUpdate.checkRepair(records, newHost, 6100, pin, serial, path -> reply));
+        for (String reply : new String[]{"false", "true extra"}) {
+            try {
+                PairedAndroidUpdate.checkRepair(records, newHost, 6100, pin, serial, path -> reply);
+                throw new AssertionError("Rejected provider reply accepted");
+            } catch (IOException rejected) {
+                check(!(rejected instanceof PairedAndroidUpdate.MissingLegacyComparison),
+                        "A present but negative or malformed capability must not offer the manual guide");
+            }
+        }
+        PairedAndroidUpdate.MissingLegacyComparison previous;
+        try {
+            PairedAndroidUpdate.checkRepair(records, newHost, 6100, pin, serial, path -> null);
+            throw new AssertionError("Missing comparison was accepted");
+        } catch (PairedAndroidUpdate.MissingLegacyComparison missing) {
+            previous = missing;
+        }
+        PairedAndroidUpdate.Version old = new PairedAndroidUpdate.Version("0.7.20", 16);
+        PairedAndroidUpdate.Version selected = new PairedAndroidUpdate.Version("0.8.0", 880);
+        File source = new File("selected.apk");
+        JSONObject info = new JSONObject().put("version", old.name());
+        check(!ManualTvUpdate.supportsManualUpdate(null, old)
+                        && !ManualTvUpdate.supportsManualUpdate(info.put("api", 3), old)
+                        && !ManualTvUpdate.supportsManualUpdate(info.put("api", "2"), old)
+                        && !ManualTvUpdate.supportsManualUpdate(info.put("api", 2), selected)
+                        && ManualTvUpdate.supportsManualUpdate(info, old),
+                "Only the installed legacy provider with the expected version can offer a manual update");
+        rejects(() -> new ManualTvUpdate(previous, old, old, "", 6100, source, null));
+        rejects(() -> new ManualTvUpdate(previous, selected, old, "", 6100, source, null));
+        rejects(() -> new ManualTvUpdate(previous, old, selected, "", 6100, null, null));
+        ManualTvUpdate update = new ManualTvUpdate(previous, old, selected, "", 6100, source, null);
         PairedAndroidUpdate.SetupQuery noQuery = path -> { throw new AssertionError("Ambiguous installation requested proof"); };
+        rejects(() -> previous.afterUpdate(records, 6100, newHost, pin, serial, selected, old, noQuery));
+        rejects(() -> previous.afterUpdate(records, 6100, newHost, pin, serial, selected,
+                new PairedAndroidUpdate.Version(selected.name(), selected.code() + 1), noQuery));
+        rejects(() -> previous.afterUpdate(records, 6100, oldHost, pin, serial, selected, selected, noQuery));
+        rejects(() -> previous.afterUpdate(records, 6100, newHost, otherPin, serial, selected, selected, noQuery));
+        rejects(() -> previous.afterUpdate(records, 6100, newHost, pin, "OTHER_TV", selected, selected, noQuery));
+        for (String reply : new String[]{null, "false", "invalid"})
+            rejects(() -> previous.afterUpdate(records, 6100, newHost, pin, serial, selected, selected, path -> reply));
         check(PairedAndroidUpdate.checkRepair(records, oldHost, 5100, pin, serial, noQuery) == null,
                 "A legacy TV at its saved address must retain its existing update route");
         rejects(() -> PairedAndroidUpdate.checkRepair(records, otherHost, 6100, pin, serial, noQuery));
@@ -168,8 +213,8 @@ public final class PublicReleaseCheck {
         check(!PairedDebuggingRecords.has(records, pin) && records.getInt("port-" + oldHost, 0) == 5200,
                 "The migration must not overwrite a record that changed after verification");
         check(records.edit().putInt("port-" + oldHost, 5100).commit(), "Cannot restore the older installation record");
-        PairedAndroidUpdate.MatchedInstallation fresh = PairedAndroidUpdate.checkRepair(
-                records, newHost, 6100, pin, serial, path -> "true");
+        PairedAndroidUpdate.MatchedInstallation fresh = previous.afterUpdate(
+                records, 6100, newHost, pin, serial, update.version, selected, path -> "true");
         fresh.save(pin, pairings);
         Map<String, Object> migrated = new HashMap<>(before);
         migrated.remove("port-" + oldHost);

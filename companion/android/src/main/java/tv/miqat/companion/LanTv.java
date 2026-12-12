@@ -63,12 +63,12 @@ final class LanTv implements TvSettings {
         return new LanClient(new Endpoint(phone.url, phone.pin, config.port, debug), config, phone.certificate);
     }
 
-    static Phones.Phone verifySetupTarget(Context context, Phones store, String pin, String host, String profile) throws Exception {
+    static PairRequest.Confirmed verifySetupTarget(Context context, Phones store, String pin, String host, String profile) throws Exception {
         Phones.Phone saved = savedSetupTarget(store, pin, host, profile);
-        client(context, new LanConfig(context), saved).pairedVersion(saved.credential(), profile);
+        int version = client(context, new LanConfig(context), saved).pairedVersion(saved.credential(), profile);
         Phones.Phone current = savedSetupTarget(store, pin, host, profile);
         if (!Pairing.equal(saved.credential(), current.credential())) throw new IOException("Saved TV grant changed");
-        return current;
+        return new PairRequest.Confirmed(current, version);
     }
 
     static Phones.Phone savedSetupTarget(Phones store, String pin, String host, String profile) throws Exception {

@@ -37,6 +37,10 @@ final class TvUpdates {
         lgCredentials = new LgCredentials(a.prefs());
     }
 
+    static long androidVersionCode(PublicRelease.Asset asset) throws IOException, org.json.JSONException {
+        return asset.staging ? asset.stagingAndroidCode() : AboutUpdates.androidTvCode(asset.tag);
+    }
+
     void open() {
         localSource = null;
         localTargetPin = null;
@@ -180,7 +184,7 @@ final class TvUpdates {
             } else {
                 try {
                     PublicRelease.Asset asset = PublicRelease.latest(lg, chosenChannel);
-                    long code = lg ? 0 : asset.staging ? asset.stagingAndroidCode() : AboutUpdates.androidTvCode(asset.tag);
+                    long code = lg ? 0 : androidVersionCode(asset);
                     candidate = new Update(asset.version(), code, asset, null);
                 } catch (PublicRelease.Unavailable unavailable) {
                     Log.w(TAG, "Public release unavailable", unavailable);

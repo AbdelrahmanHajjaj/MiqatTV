@@ -58,13 +58,42 @@ public final class PairedAndroidUpdate implements AutoCloseable {
         String read(String path) throws IOException, InterruptedException;
     }
 
+    static final class MissingLegacyComparison extends IOException {
+        private static final long serialVersionUID = 1L;
+        private final String host, pin, serial;
+        private final PairedDebuggingRecords.PreviousInstallation previous;
+
+        private MissingLegacyComparison(String host, String pin, String serial,
+                PairedDebuggingRecords.PreviousInstallation previous) {
+            super("Installed Miqat lacks a pairing comparison");
+            this.host = host;
+            this.pin = pin;
+            this.serial = serial;
+            this.previous = previous;
+        }
+
+        MatchedInstallation afterUpdate(SharedPreferences records, int port, String currentHost, String currentPin,
+                String currentSerial, Version expected, Version installed, SetupQuery query) throws IOException, InterruptedException {
+            if (!host.equals(currentHost) || !pin.equals(currentPin) || !serial.equals(currentSerial)
+                    || !expected.equals(installed))
+                throw new IOException("Selected TV or installed version changed");
+            MatchedInstallation match = checkRepair(records, host, port, pin, serial, query);
+            if (match == null || !previous.equals(match.previous))
+                throw new IOException("Previous installation changed during the manual update");
+            return match;
+        }
+    }
+
     static MatchedInstallation checkRepair(SharedPreferences records, String host, int port, String pin, String serial, SetupQuery query)
             throws IOException, InterruptedException {
         if (pin == null || !pin.matches("[0-9a-f]{64}") || !PairedDebuggingRecords.validSerial(serial))
             throw new IOException("Invalid selected TV installation identity");
         PairedDebuggingRecords.PreviousInstallation previous = PairedDebuggingRecords.previousInstallation(records, pin, host, serial);
         if (previous == null) return null;
-        if (!"true".equals(query.read("matches-pairing/" + pin)))
+        String comparison = query.read("matches-pairing/" + pin);
+        if (comparison == null && previous.legacyHost() != null)
+            throw new MissingLegacyComparison(host, pin, serial, previous);
+        if (!"true".equals(comparison))
             throw new IOException("Selected TV pairing did not match the installed app");
         return new MatchedInstallation(records, host, port, pin, serial, previous);
     }
@@ -141,6 +170,10 @@ public final class PairedAndroidUpdate implements AutoCloseable {
     }
 
     public Version version() throws IOException, InterruptedException {
+        return version(tv);
+    }
+
+    static Version version(Tv tv) throws IOException, InterruptedException {
         String name = tv.miqatVersion();
         long code = tv.miqatVersionCode();
         if (name == null || code < 1) throw new IOException("Miqat is missing from the paired Android TV");
@@ -180,9 +213,13 @@ public final class PairedAndroidUpdate implements AutoCloseable {
         return new Version(archive.versionName, code);
     }
 
-    public void install(Context context, File file, Version expected, IntConsumer progress) throws Exception {
+    static void requireArchiveVersion(Context context, File file, Version expected) throws IOException {
         if (!expected.equals(archiveVersion(context, file)))
             throw new IOException("Miqat Android TV package disagrees with the selected release");
+    }
+
+    public void install(Context context, File file, Version expected, IntConsumer progress) throws Exception {
+        requireArchiveVersion(context, file, expected);
         if (expected.code() <= version().code()) throw new IOException("A newer version is required");
         if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
         String result = adb.install(file, fraction -> progress.accept(Math.round(100 * fraction)));

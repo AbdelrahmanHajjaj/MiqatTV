@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- If an older paired Android TV moves and its update connection cannot be verified, you can save the selected Miqat update to USB, install it on the TV and reconnect. Its remote keeps working.
 - On Android phones, Back from TV update setup returns to the selected TV and release channel. If the TV changes address, Miqat can reuse an older update connection after confirming the TV’s identity.
 - After reinstalling Miqat on an Android TV, pair it again to update it from your Android phone.
 - After an Android phone restarts, newly scheduled test alerts still arrive and results from before the restart are cleared.

@@ -1115,6 +1115,12 @@ final class LanCheck {
                                     && repaired.certificate.equals(stale.certificate) && repaired.credential().equals(stale.credential())
                                     && repaired.name.equals(stale.name) && repaired.profile.equals(stale.profile) && !repaired.pending,
                             "Scanning the relocated v1 TV restores its address and preserves the saved pairing");
+                    PairRequest.Confirmed installerTarget = LanTv.verifySetupTarget(context, fixture.store, phone.pin,
+                            java.net.URI.create(phone.url).getHost(), "android");
+                    PhoneUiCheck.check(installerTarget.version() == CompanionProtocol.LEGACY_VERSION
+                                    && installerTarget.phone().pin.equals(repaired.pin)
+                                    && installerTarget.phone().credential().equals(repaired.credential()),
+                            "The installer must receive the protocol authenticated by the selected Android TV grant");
                     synchronized (requests) {
                         PhoneUiCheck.check(requests.size() > beforeRepair && requests.subList(beforeRepair, requests.size()).stream()
                                         .allMatch(path -> path.equals("GET /v1/info") || path.equals("GET /v1/remote")),

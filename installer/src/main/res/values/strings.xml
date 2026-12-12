@@ -208,6 +208,12 @@
     <string name="restore_backup_help">Restore the recorded Home, disabled apps and settings? Miqat stays installed.</string>
     <string name="backup_restored">Original TV setup restored</string>
     <string name="choose_local_apk">Install a local launcher APK</string>
+    <string name="manual_update_title">Update this TV manually</string>
+    <string name="manual_update_save">Save update APK</string>
+    <string name="manual_update_check">Check installed update</string>
+    <string name="manual_update_saved">Update APK saved.</string>
+    <string name="manual_update_save_failed">Could not save the update APK. Try another location.</string>
+    <string name="manual_update_check_failed">Could not verify the update. Reopen Miqat on the TV and try again.</string>
     <string name="advanced_setup">Advanced</string>
     <string name="public_download_help">Miqat downloads and verifies the published TV build from GitHub automatically. Local APKs are in Advanced.</string>
     <string name="use_public_download">Use public download (default)</string>

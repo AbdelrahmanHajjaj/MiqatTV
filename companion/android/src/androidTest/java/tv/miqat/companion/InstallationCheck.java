@@ -3,14 +3,27 @@ package tv.miqat.companion;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.ComponentName;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.MediaStore;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
 import java.io.File;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import tv.miqat.installer.PairedAndroidUpdate;
+import tv.miqat.installer.PublicReleaseCheck;
 
 /** Native host navigation only: no TV connection, installation or package changes. */
 @SuppressWarnings("deprecation")
@@ -62,20 +75,7 @@ final class InstallationCheck {
                                                     tv.miqat.installer.R.string.not_wifi_title))
                                     != null,
                     "Prepared TV must continue into native connection setup");
-            if (((CompanionCheck) test).captures) {
-                android.os.SystemClock.sleep(1000);
-                android.graphics.Bitmap screenshot = test.getUiAutomation().takeScreenshot();
-                CompanionCheck.check(screenshot != null, "Missing setup screenshot");
-                try (java.io.FileOutputStream out =
-                        new java.io.FileOutputStream(
-                                new File(
-                                        test.getTargetContext().getExternalFilesDir(null),
-                                        language + "-setup.png"))) {
-                    screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-                } finally {
-                    screenshot.recycle();
-                }
-            }
+            PhoneUiCheck.capture(test, installer, language + "-setup", ((CompanionCheck) test).captures);
             int ground =
                     android.graphics.Color.parseColor(
                             phone.catalog
@@ -201,15 +201,17 @@ final class InstallationCheck {
                 && !links.contains("serial-" + host), "Fresh paired update fixture required");
         android.content.SharedPreferences wizard = phone.getSharedPreferences("SetupActivity", 0);
         String firstInstallHost = wizard.getString("last_tv", null);
-        Instrumentation.ActivityMonitor monitor = test.addMonitor(SetupActivity.class.getName(), null, false);
         try {
-            test.runOnMainSync(() -> phone.startActivityForResult(new Intent(phone, SetupActivity.class)
-                    .putExtra("prepared", true).putExtra(SetupActivity.EXTRA_SETUP_HOST, host)
-                    .putExtra(SetupActivity.EXTRA_PAIRED_PIN, pin).putExtra("release-channel", "staging"),
-                    SetupActivity.REQUEST_SETUP));
-            Activity paired = test.waitForMonitorWithTimeout(monitor, 5000);
-            CompanionCheck.check(paired != null, "Paired setup activity did not open");
-            tv.miqat.installer.PublicReleaseCheck.verifyPairedConnection(test, (SetupActivity) paired, port, pin, serial);
+            SetupActivity manual = openPaired(test, phone, host, pin);
+            checkManualUpdateGuide(test, phone, manual);
+            await(test, () -> manual.isDestroyed() && phone.hasWindowFocus(), "Cancelled manual update did not return");
+            CompanionCheck.check(phone.page.equals("tv-setup") && !links.contains(portKey) && !links.contains(serialKey)
+                            && !links.contains(hostKey) && !links.contains("serial-" + host)
+                            && java.util.Objects.equals(firstInstallHost, wizard.getString("last_tv", null))
+                            && adbKey.exists() == hadKey,
+                    "Cancelling a manual update changed pairing or first-install state");
+            SetupActivity paired = openPaired(test, phone, host, pin);
+            PublicReleaseCheck.verifyPairedConnection(test, paired, port, pin, serial);
             await(test, () -> paired.isDestroyed() && phone.hasWindowFocus(), "Paired connection did not return");
             CompanionCheck.check(links.getInt(portKey, -1) == port && serial.equals(links.getString(serialKey, null))
                             && host.equals(links.getString(hostKey, null)) && !links.contains("serial-" + host)
@@ -217,8 +219,97 @@ final class InstallationCheck {
                             && adbKey.exists() == hadKey && phone.page.equals("pair"),
                     "Paired setup must record only the verified connection and reject a changed selected TV");
         } finally {
-            test.removeMonitor(monitor);
             CompanionCheck.check(links.edit().remove(portKey).remove(serialKey).remove(hostKey).commit(), "Cannot clear the test connection");
+        }
+    }
+
+    private static SetupActivity openPaired(Instrumentation test, MainActivity phone, String host, String pin) {
+        return openSetup(test, phone, () -> phone.startActivityForResult(new Intent(phone, SetupActivity.class)
+                .putExtra("prepared", true).putExtra(SetupActivity.EXTRA_SETUP_HOST, host)
+                .putExtra(SetupActivity.EXTRA_PAIRED_PIN, pin).putExtra("release-channel", "staging"),
+                SetupActivity.REQUEST_SETUP));
+    }
+
+    private static void checkManualUpdateGuide(Instrumentation test, MainActivity phone, SetupActivity installer)
+            throws Exception {
+        PairedAndroidUpdate.Version candidate = new PairedAndroidUpdate.Version("0.8.0", 800);
+        String instruction = installer.manualUpdateInstruction(false, candidate.name());
+        CompanionCheck.check(instruction.equals(phone.t("tv_manual_update_apk").replace("{version}", candidate.name()))
+                        && installer.manualUpdateInstruction(true, candidate.name())
+                                .equals(phone.t("tv_manual_update_stable").replace("{version}", candidate.name())),
+                "Manual update directions must use the current language, selected source and version");
+        AtomicInteger checks = new AtomicInteger();
+        AtomicReference<Intent> created = new AtomicReference<>();
+        Instrumentation.ActivityMonitor picker = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (!Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())) return null;
+                created.set(intent);
+                return new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null);
+            }
+        };
+        test.addMonitor(picker);
+        try {
+            test.runOnMainSync(() -> {
+                PublicReleaseCheck.showManualUpdate(installer, instruction, candidate, checks::incrementAndGet);
+                View screen = installer.getWindow().getDecorView();
+                View save = screen.findViewWithTag("manual.update.save");
+                CompanionCheck.check(find(screen, instruction) != null && instruction.contains(candidate.name())
+                                && save != null && save == find(screen, installer.getString(tv.miqat.installer.R.string.manual_update_save))
+                                && created.get() == null && checks.get() == 0,
+                        "The manual guide must show the selected version and wait for an action");
+            });
+            PhoneUiCheck.capture(test, installer, (phone.ar ? "ar" : "en") + "-manual-update",
+                    ((CompanionCheck) test).captures);
+            test.runOnMainSync(() -> CompanionCheck.check(
+                    installer.getWindow().getDecorView().findViewWithTag("manual.update.save").performClick(),
+                    "Could not open the update export picker"));
+            await(test, () -> created.get() != null && installer.hasWindowFocus(), "Cancelled export did not return to the guide");
+            Intent export = created.get();
+            CompanionCheck.check(export.hasCategory(Intent.CATEGORY_OPENABLE) && export.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY, false)
+                            && "application/vnd.android.package-archive".equals(export.getType())
+                            && ("Miqat-Android-TV-" + candidate.code() + ".apk").equals(export.getStringExtra(Intent.EXTRA_TITLE)),
+                    "Save must offer a local APK document for the selected TV version");
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+                checkExportedBytes(installer);
+            test.runOnMainSync(() -> {
+                View screen = installer.getWindow().getDecorView();
+                View check = screen.findViewWithTag("manual.update.check"), cancel = screen.findViewWithTag("manual.update.cancel");
+                CompanionCheck.check(check != null && check == find(screen, installer.getString(tv.miqat.installer.R.string.manual_update_check))
+                                && checks.get() == 0 && check.performClick() && checks.get() == 1,
+                        "Cancelling Save must leave the installed-version check under user control");
+                CompanionCheck.check(cancel != null && cancel.performClick(), "Could not leave the manual update guide");
+            });
+        } finally {
+            test.removeMonitor(picker);
+        }
+    }
+
+    @android.annotation.TargetApi(Build.VERSION_CODES.Q)
+    private static void checkExportedBytes(SetupActivity installer) throws Exception {
+        byte[] expected = "Selected TV package fixture".getBytes(StandardCharsets.UTF_8);
+        Path apk = Files.createTempFile(installer.getCacheDir().toPath(), "manual-update-", ".apk");
+        try {
+            Files.write(apk, expected);
+            ContentResolver resolver = installer.getContentResolver();
+            ContentValues item = new ContentValues();
+            item.put(MediaStore.MediaColumns.DISPLAY_NAME, apk.getFileName().toString());
+            item.put(MediaStore.MediaColumns.MIME_TYPE, "application/vnd.android.package-archive");
+            item.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            Uri document = resolver.insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), item);
+            CompanionCheck.check(document != null, "Could not create the test's pending Downloads entry");
+            try {
+                PublicReleaseCheck.writeManualUpdate(installer, document, apk.toFile());
+                try (InputStream input = resolver.openInputStream(document)) {
+                    CompanionCheck.check(input != null, "Could not read the exported TV update");
+                    for (byte value : expected)
+                        CompanionCheck.check(input.read() == (value & 0xff), "Exported APK bytes differ from the selected file");
+                    CompanionCheck.check(input.read() == -1, "Exported APK contains trailing bytes");
+                }
+            } finally {
+                CompanionCheck.check(resolver.delete(document, null, null) == 1, "Could not remove the test's export");
+            }
+        } finally {
+            Files.delete(apk);
         }
     }
 
@@ -304,21 +395,24 @@ final class InstallationCheck {
     }
 
     private static Activity open(Instrumentation test, MainActivity phone) {
+        return openSetup(test, phone, () -> {
+            phone.tvSetup.open();
+            phone.body.findViewWithTag("setup.platform.android").performClick();
+            CompanionCheck.check(phone.body.findViewWithTag("setup.channel.production").isSelected(),
+                    "Production must be the default");
+            phone.getWindow().getDecorView().findViewWithTag("setup.continue").performClick();
+        });
+    }
+
+    private static SetupActivity openSetup(Instrumentation test, MainActivity phone, Runnable launch) {
         await(test, phone::hasWindowFocus, "Caller not resumed before opening setup");
         Instrumentation.ActivityMonitor monitor =
                 test.addMonitor(SetupActivity.class.getName(), null, false);
         try {
-            test.runOnMainSync(() -> {
-                phone.tvSetup.open();
-                phone.body.findViewWithTag("setup.platform.android").performClick();
-                CompanionCheck.check(
-                        phone.body.findViewWithTag("setup.channel.production").isSelected(),
-                        "Production must be the default");
-                phone.getWindow().getDecorView().findViewWithTag("setup.continue").performClick();
-            });
-            Activity installer = test.waitForMonitorWithTimeout(monitor, 5000);
+            test.runOnMainSync(launch);
+            SetupActivity installer = (SetupActivity) monitor.waitForActivityWithTimeout(5000);
             CompanionCheck.check(installer != null, "Setup did not launch inside companion");
-            test.waitForIdleSync();
+            await(test, installer::hasWindowFocus, "Setup did not receive window focus");
             return installer;
         } finally {
             test.removeMonitor(monitor);
