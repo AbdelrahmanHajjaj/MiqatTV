@@ -20,13 +20,22 @@ struct FixtureApp: App {
 
     var body: some Scene {
         WindowGroup {
-            PhoneRoot(delegate: delegate, adhan: PhoneAdhan(remote: remote, makePlayer: Self.adhanPlayer),
-                      radio: QuranRadio(remote: remote, makePlayer: Self.radioPlayer))
-                .environment(\.referenceConfiguration, {
-                    let configuration = URLSessionConfiguration.ephemeral
-                    configuration.protocolClasses = [ComparisonProtocol.self]
-                    return configuration
-                })
+            if ProcessInfo.processInfo.environment["MIQAT_UNVERIFIED_LG"] == "1" {
+                let preferences = PhonePreferences()
+                let tv = PairedTV(endpoint: TVEndpoint(url: URL(string: "https://192.0.2.1:45761")!, pin: "fixture"),
+                                  clientID: "fixture", secret: "fixture", name: "Fixture TV", profile: "lg", pending: false)
+                NavigationStack { TVPackageView(preferences: preferences, page: .paired(.updateLG(tv))) }
+                    .environmentObject(PairedTVs())
+                    .environment(\.layoutDirection, preferences.arabic ? .rightToLeft : .leftToRight)
+            } else {
+                PhoneRoot(delegate: delegate, adhan: PhoneAdhan(remote: remote, makePlayer: Self.adhanPlayer),
+                          radio: QuranRadio(remote: remote, makePlayer: Self.radioPlayer))
+                    .environment(\.referenceConfiguration, {
+                        let configuration = URLSessionConfiguration.ephemeral
+                        configuration.protocolClasses = [ComparisonProtocol.self]
+                        return configuration
+                    })
+            }
         }
     }
 

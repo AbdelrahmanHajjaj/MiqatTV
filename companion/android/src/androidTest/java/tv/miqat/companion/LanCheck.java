@@ -341,6 +341,8 @@ final class LanCheck {
                         new Endpoint(url, identity.pin, config.port, true),
                         config,
                         identity.encodedCertificate());
+        checkOfflineLgUpdates(test, new Phones.Phone(url, identity.pin, identity.encodedCertificate(),
+                pairing.token(), pairing.token(), "LG fixture", "lg", false));
         List<String> requests = Collections.synchronizedList(new ArrayList<>());
         AtomicReference<HeldPairReply> pairingRotation = new AtomicReference<>();
         AtomicReference<String> pairedBearer = new AtomicReference<>();
@@ -898,10 +900,17 @@ final class LanCheck {
                 LanTv pairedLg = activity.real();
                 check("lg".equals(pairedLg.phone.profile) && !pairedLg.phone.id.equals(pending.id)
                         && pairing.authenticate(pairedLg.phone.id, pairedLg.phone.secret));
+                pairing.revoke(pairedLg.phone.id);
+                PhoneUiCheck.on(test, activity.tvUpdates::open);
+                LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.body.findViewWithTag("tv.update.repair") != null);
+                PhoneUiCheck.on(test, () -> {
+                    checkUnavailableLgGuide(activity);
+                    activity.body.findViewWithTag("tv.update.repair").performClick();
+                    check(activity.page.equals("pair"));
+                });
                 test.runOnMainSync(() -> activity.tvListUi.forgetTv(pairedLg));
                 LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.lanTvs.isEmpty());
                 check(fixture.store.read().isEmpty());
-                pairing.revoke(pairedLg.phone.id);
                 check(!pairing.authenticate(pairedLg.phone.id, pairedLg.phone.secret) && !pairedLg.connect());
             } finally {
                 remoteRelease.countDown();
@@ -1432,6 +1441,65 @@ final class LanCheck {
             if (saved == null) activity.prefs().edit().remove(key).commit();
             else activity.prefs().edit().putStringSet(key, saved).commit();
         }
+    }
+
+    private static void checkOfflineLgUpdates(android.app.Instrumentation test, Phones.Phone phone) throws Exception {
+        Context context = test.getTargetContext();
+        android.content.SharedPreferences prefs = context.getSharedPreferences("companion", 0);
+        String original = prefs.getString("language", null);
+        try (PhoneFixture fixture = new PhoneFixture(context)) {
+            fixture.store.put(phone);
+            for (String language : List.of("en", "ar")) {
+                check(prefs.edit().putString("language", language).commit());
+                MainActivity activity = LiveUiCheck.launch(test);
+                try {
+                    LanTv selected = new LanTv(activity, fixture.store, phone, activity.catalog);
+                    PhoneUiCheck.on(test, () -> {
+                        check(activity.ar == language.equals("ar"));
+                        activity.phones = fixture.store;
+                        activity.lanTvs.clear();
+                        activity.lanTvs.add(selected);
+                        activity.selected = 2;
+                        activity.tvUpdates.open();
+                        check(activity.networkBusy);
+                        checkUnavailableLgGuide(activity);
+                    });
+                    LiveUiCheck.untilUi(test, () -> !activity.networkBusy && hasText(activity.body, activity.t("disconnected")));
+                    PhoneUiCheck.on(test, () -> {
+                        checkUnavailableLgGuide(activity);
+                        check(activity.real() == selected && activity.body.findViewWithTag("tv.update.repair") == null
+                                && activity.body.findViewWithTag("tv.update.check").isEnabled());
+                        activity.tvSetup.openPlatform("lg", phone, "production", false);
+                        android.widget.EditText phrase = activity.body.findViewWithTag("lg.passphrase");
+                        phrase.setText("fixture-only");
+                        activity.getWindow().getDecorView().findViewWithTag("lg.connect").performClick();
+                        check(activity.networkBusy);
+                    });
+                    LiveUiCheck.untilUi(test, () -> !activity.networkBusy);
+                    PhoneUiCheck.on(test, () -> {
+                        checkGuide(activity, "tv_lg_paired_steps");
+                        android.widget.EditText phrase = activity.body.findViewWithTag("lg.passphrase");
+                        PhoneUiCheck.check(activity.page.equals("lg-setup") && phrase != null
+                                        && "fixture-only".contentEquals(phrase.getText())
+                                        && activity.getWindow().getDecorView().findViewWithTag("lg.connect").isEnabled()
+                                        && activity.body.findViewWithTag("lg.install") == null,
+                                "An unavailable paired LG should keep the entered passphrase and offer another Connect");
+                    });
+                } finally {
+                    PhoneUiCheck.on(test, activity::finish);
+                }
+            }
+        } finally {
+            check(prefs.edit().putString("language", original).commit());
+        }
+    }
+
+    private static void checkUnavailableLgGuide(MainActivity activity) {
+        checkGuide(activity, "tv_lg_paired_steps");
+        PhoneUiCheck.check(activity.page.equals("updates") && activity.body.findViewWithTag("tv.update.setup") == null
+                        && activity.body.findViewWithTag("tv.update.install") == null
+                        && activity.getWindow().getDecorView().findViewWithTag("lg.connect") == null,
+                "Unverified LG Updates must show the reopen instructions without SSH or installation actions");
     }
 
     private static void checkGuide(MainActivity activity, String key) {

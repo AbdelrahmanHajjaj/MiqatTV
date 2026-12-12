@@ -117,8 +117,13 @@ final class TvSetup {
             return host;
         }, verified -> {
             if (a.page.equals(page) && selectedHost.equals(targetHost) && java.util.Objects.equals(pin, targetPin)) next.run();
-        }, () -> {
-            if (a.page.equals(page)) a.navigate("pair");
+        }, failure -> {
+            if (!a.page.equals(page) || !selectedHost.equals(targetHost) || !java.util.Objects.equals(pin, targetPin)) return;
+            if (LanTv.isPairingRejected(failure)) a.navigate("pair");
+            else {
+                a.render();
+                a.notice("disconnected");
+            }
         });
     }
 

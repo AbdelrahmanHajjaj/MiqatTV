@@ -1,10 +1,16 @@
 package tv.miqat.installer;
 
 import android.content.Context;
+import android.content.res.AssetFileDescriptor;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.ParcelFileDescriptor;
 import java.io.*;
 import java.nio.file.*;
 import java.security.*;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.json.*;
 
 /** Deterministic native parser and interrupted-download checks; no network or TV. */
@@ -49,6 +55,7 @@ public final class PublicReleaseCheck {
         byte[] bytes=new byte[2048];new Random(7).nextBytes(bytes);StringBuilder digest=new StringBuilder();for(byte b:MessageDigest.getInstance("SHA-256").digest(bytes))digest.append(String.format(Locale.US,"%02x",b&255));
         File target=new File(directory,"miqat.apk");byte[] previous={1,2,3};Files.write(target.toPath(),previous);
         try {
+            failedDocumentExport(target.toPath(), directory.toPath());
             rejects(()->PackageImport.copy(new ByteArrayInputStream(bytes),target,4096,file->{throw new IOException("Invalid package");}));
             check(Arrays.equals(previous,Files.readAllBytes(target.toPath())),"Invalid local package replaced the previous selection");
             rejects(()->PackageImport.copy(new ByteArrayInputStream(bytes),target,1024,file->{}));
@@ -85,5 +92,25 @@ public final class PublicReleaseCheck {
             check(Arrays.equals(bytes,Files.readAllBytes(target.toPath())),"Verified bytes did not replace file");
             check(directory.list().length==1,"Partial download leaked");
         }finally{for(File file:Objects.requireNonNull(directory.listFiles()))Files.delete(file.toPath());Files.delete(directory.toPath());}
+    }
+
+    private static void failedDocumentExport(Path source, Path directory) throws Exception {
+        Path destination = directory.resolve("provider-document.apk");
+        byte[] previous = {4, 5, 6};
+        Files.write(destination, previous);
+        try {
+            CompletableFuture<IOException> provider = new CompletableFuture<>();
+            ParcelFileDescriptor readOnly = ParcelFileDescriptor.open(destination.toFile(), ParcelFileDescriptor.MODE_READ_ONLY,
+                    new Handler(Looper.getMainLooper()), provider::complete);
+            try (AssetFileDescriptor document = new AssetFileDescriptor(readOnly, 0, AssetFileDescriptor.UNKNOWN_LENGTH)) {
+                rejects(() -> ManualUpdatePackage.writeDocument(source, document));
+            }
+            IOException failure = provider.get(5, TimeUnit.SECONDS);
+            check(failure != null && failure.getMessage().contains("Incomplete Miqat APK"),
+                    "The provider received a successful close after a failed APK export");
+            check(Arrays.equals(previous, Files.readAllBytes(destination)), "Failed export removed or changed a provider document");
+        } finally {
+            Files.delete(destination);
+        }
     }
 }

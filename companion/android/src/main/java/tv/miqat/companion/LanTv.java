@@ -100,6 +100,14 @@ final class LanTv implements TvSettings {
         }
     }
 
+    static boolean isPairingRejected(Exception error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof LanClient.PairingRejected || cause instanceof java.security.cert.CertificateException
+                    || cause instanceof javax.net.ssl.SSLPeerUnverifiedException) return true;
+        }
+        return false;
+    }
+
     static boolean isProtocolMismatch(Exception error) {
         return error instanceof LanClient.ProtocolMismatch || error instanceof ProtocolMismatch;
     }

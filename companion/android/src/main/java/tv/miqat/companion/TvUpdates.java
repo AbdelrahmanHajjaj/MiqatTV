@@ -30,6 +30,7 @@ final class TvUpdates {
     private String status = "";
     private Check result;
     private LanTv setupTarget;
+    private LanTv repairTarget;
     private int identityCheckGeneration;
     private TextView progress;
 
@@ -72,6 +73,7 @@ final class TvUpdates {
 
     private void clearCheck() {
         setupTarget = null;
+        repairTarget = null;
         result = null;
         status = "";
     }
@@ -95,6 +97,7 @@ final class TvUpdates {
         if (target == null) return;
         boolean androidTv = "android".equals(target.phone.profile);
         if (androidTv) androidFiles.instructions(channel);
+        else if (result == null) a.views.numberedSteps(a.body, a.t("tv_lg_paired_steps"), "setup.instruction");
         a.views.segmentedChoices(a.body, "updates.channel", Arrays.asList(
                 new Choices.Option("production", a.t("tv_channel_production")),
                 new Choices.Option("staging", a.t("tv_channel_staging"))), channel, value -> {
@@ -119,7 +122,7 @@ final class TvUpdates {
             a.views.button(a.body, a.t("tv_setup"), () -> authenticate(target,
                     () -> a.tvSetup.openPlatform(target.phone.profile, target.phone, channel, false)))
                     .setTag("tv.update.setup");
-        } else if (status.equals("disconnected")) {
+        } else if (target == repairTarget) {
             a.views.button(a.body, a.t("scan_qr"), () -> a.navigate("pair")).setTag("tv.update.repair");
         }
         Check checked = result;
@@ -149,9 +152,10 @@ final class TvUpdates {
             return host;
         }, verified -> {
             if (a.real() == target && a.page.equals("updates")) next.run();
-        }, () -> {
+        }, failure -> {
             if (a.real() != target || !a.page.equals("updates")) return;
             setupTarget = null;
+            repairTarget = LanTv.isPairingRejected(failure) ? target : null;
             result = null;
             status = "disconnected";
             a.render();

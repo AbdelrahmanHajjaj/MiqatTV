@@ -1054,13 +1054,34 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
+    func testUnverifiedLGUpdatePreparation() {
+        for arabic in [false, true] {
+            let app = launch(language: arabic ? "ar" : "en", region: arabic ? "EG" : "US",
+                             fixture: true, unverifiedLG: true)
+            reveal(app.buttons[arabic ? "تحديث من التلفاز" : "Refresh from TV"], in: app)
+            let guide = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@",
+                arabic ? "ثم افتح ميقات مجددًا على التلفاز" : "reopen Miqat on the TV")).firstMatch
+            reveal(guide, in: app)
+            let passphrase = app.secureTextFields[arabic ? "عبارة مرور وضع المطوّر" : "Developer Mode passphrase"]
+            reveal(passphrase, in: app)
+            XCTAssertTrue(passphrase.isEnabled)
+            let connect = app.buttons[arabic ? "الاتصال بالتلفاز" : "Connect to TV"]
+            XCTAssertTrue(connect.waitForExistence(timeout: 10))
+            XCTAssertFalse(connect.isEnabled)
+            XCTAssertFalse(app.buttons[arabic ? "تثبيت ميقات أو تحديثه" : "Install / update Miqat"].exists)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     private func launch(language: String = "en", region: String = "US", fixture: Bool = false,
-                        comparisonCity: String? = nil, scheduledVoice: String? = nil) -> XCUIApplication {
+                        comparisonCity: String? = nil, scheduledVoice: String? = nil, unverifiedLG: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = fixture ? XCUIApplication(bundleIdentifier: "tv.miqat.ios.fixture") : XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "\(language)_\(region)"]
         if let scheduledVoice { app.launchEnvironment["MIQAT_SCHEDULED_VOICE"] = scheduledVoice }
         if let comparisonCity { app.launchEnvironment["MIQAT_REFERENCE_CITY"] = comparisonCity }
+        if unverifiedLG { app.launchEnvironment["MIQAT_UNVERIFIED_LG"] = "1" }
         app.launch()
         return app
     }

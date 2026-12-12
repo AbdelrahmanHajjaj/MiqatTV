@@ -2,8 +2,11 @@ package tv.miqat.installer;
 
 import android.app.Activity;
 import android.content.ContentResolver;
+import android.content.res.AssetFileDescriptor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
+import android.util.Log;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -113,9 +116,29 @@ public final class ManualUpdatePackage {
             throw new IOException("Choose a document for the TV update");
         synchronized (ManualUpdatePackage.class) {
             if (!digest.equals(digest(file))) throw new IOException("The selected APK changed");
-            try (OutputStream output = activity.getContentResolver().openOutputStream(destination, "wt")) {
-                if (output == null) throw new IOException("Cannot open the selected update destination");
-                Files.copy(file, output);
+            try (AssetFileDescriptor document = activity.getContentResolver().openAssetFileDescriptor(destination, "wt")) {
+                if (document == null) throw new IOException("Cannot open the selected update destination");
+                writeDocument(file, document);
+            }
+        }
+    }
+
+    static void writeDocument(Path source, AssetFileDescriptor document) throws IOException {
+        try (OutputStream output = document.createOutputStream()) {
+            try {
+                Files.copy(source, output);
+                output.flush();
+            } catch (IOException failure) {
+                ParcelFileDescriptor descriptor = document.getParcelFileDescriptor();
+                if (descriptor.canDetectErrors()) {
+                    try {
+                        descriptor.closeWithError("Incomplete Miqat APK");
+                    } catch (IOException notificationFailure) {
+                        failure.addSuppressed(notificationFailure);
+                        Log.w("MiqatUpdateFiles", "Could not report an incomplete APK to the document provider", notificationFailure);
+                    }
+                }
+                throw failure;
             }
         }
     }

@@ -94,7 +94,10 @@ struct TVPackageView: View {
                 if channel == .production { Text(preferences.text("tv_manual_update_on_tv")) }
                 Text(preferences.text("tv_manual_update_usb"))
             } else if setup == .lg {
-                lgConnection.disabled(!installerAvailable)
+                Section {
+                    lgPreparation
+                    lgConnection.disabled(!installerAvailable)
+                }
             } else if setup == .android {
                 if installerAvailable { androidConnection }
             } else {
@@ -497,25 +500,31 @@ struct TVPackageView: View {
         }
     }
 
+    @ViewBuilder private var lgPreparation: some View {
+        let steps = Text(preferences.text(setupGuide.steps))
+        if installerPage.updatesLG && !lg.connected {
+            steps
+        } else {
+            DisclosureGroup(preferences.text("lg_setup_steps")) { steps }
+        }
+        if !lg.connected {
+            TextField(preferences.text("lg_address"), text: $lg.address)
+                .keyboardType(.numbersAndPunctuation)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .environment(\.layoutDirection, .leftToRight)
+                .onChange(of: lg.address) { _, _ in lg.refreshIdentity() }
+                .disabled(pairedAction != nil || lg.busy)
+            SecureField(preferences.text(lg.savedPassphrase ? "lg_saved_passphrase" : "lg_passphrase"), text: $lg.passphrase)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .disabled(lg.busy)
+            Toggle(preferences.text("lg_remember"), isOn: $lg.remember).disabled(lg.busy)
+        }
+    }
+
     private var lgConnection: some View {
-        Section {
-            DisclosureGroup(preferences.text("lg_setup_steps")) {
-                Text(preferences.text(setupGuide.steps))
-            }
-            if !lg.connected {
-                TextField(preferences.text("lg_address"), text: $lg.address)
-                    .keyboardType(.numbersAndPunctuation)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .environment(\.layoutDirection, .leftToRight)
-                    .onChange(of: lg.address) { _, _ in lg.refreshIdentity() }
-                    .disabled(pairedAction != nil || lg.busy)
-                SecureField(preferences.text(lg.savedPassphrase ? "lg_saved_passphrase" : "lg_passphrase"), text: $lg.passphrase)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .disabled(lg.busy)
-                Toggle(preferences.text("lg_remember"), isOn: $lg.remember).disabled(lg.busy)
-            }
+        Group {
             if let stage = lg.stage {
                 if let fraction = lg.fraction { ProgressView(preferences.text(stage), value: fraction) }
                 else { ProgressView(preferences.text(stage)) }

@@ -12,7 +12,7 @@
 - Android TV rejects theme files with repeated fields.
 - Phones confirm a saved Custom TV theme after reconnecting when the save reply is lost.
 - After updating your phone, you can still control a previously paired TV. If newer settings require an update, open Check for updates for that TV. Scan its QR code again if it has forgotten the pairing.
-- On a paired LG TV, the setup guide shows when to reopen Miqat after entering the Developer Mode passphrase. On iPhone, you can correct an incomplete pairing code or invalid port before submitting it.
+- While a paired LG TV shows Developer Mode, the phone shows when to reopen Miqat so setup can continue. On iPhone, you can correct an incomplete pairing code or invalid port before submitting it.
 - On Android 12 and later, updates from About on Miqat Phone and Android TV install without Android’s confirmation screen.
 - On Android TV, Arabic Changelog and Credits paragraphs read from right to left.
 - Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
