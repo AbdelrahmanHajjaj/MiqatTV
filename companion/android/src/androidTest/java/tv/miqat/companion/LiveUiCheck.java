@@ -74,6 +74,29 @@ final class LiveUiCheck {
         }
     }
 
+    static void confirmDialog(Instrumentation test, String message, String label) throws Exception {
+        var automation = test.getUiAutomation();
+        var service = automation.getServiceInfo();
+        service.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
+        automation.setServiceInfo(service);
+        until(() -> {
+            var root = automation.getRootInActiveWindow();
+            if (root == null) return false;
+            var text = PhonePresentationCheck.find(root, message, false);
+            var button = PhonePresentationCheck.find(root, "android:id/button1", true);
+            try {
+                return test.getTargetContext().getPackageName().equals(String.valueOf(root.getPackageName()))
+                        && text != null && message.equals(String.valueOf(text.getText())) && button != null && button.isEnabled()
+                        && label.equalsIgnoreCase(String.valueOf(button.getText()))
+                        && button.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK);
+            } finally {
+                if (button != null) button.recycle();
+                if (text != null) text.recycle();
+                root.recycle();
+            }
+        }, () -> "Expected dialog was not confirmed. Active dialog: " + focusDialog(test));
+    }
+
     private static String focusDialog(Instrumentation test) {
         android.view.accessibility.AccessibilityNodeInfo root = test.getUiAutomation().getRootInActiveWindow();
         if (root == null) return "none";

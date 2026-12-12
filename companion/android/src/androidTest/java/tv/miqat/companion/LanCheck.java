@@ -961,6 +961,8 @@ final class LanCheck {
         });
         LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.real().needsRefresh);
         PhoneUiCheck.check(writes[0] == before + 1, "The fixture did not receive the palette and Custom selection");
+        LiveUiCheck.confirmDialog(test, activity.t("uncertain"), activity.t("done"));
+        LiveUiCheck.untilUi(test, activity::hasWindowFocus);
         PhoneUiCheck.on(test, ui::readSettings);
         LiveUiCheck.untilUi(test, ui::editable);
         PhoneUiCheck.on(test, () -> PhoneUiCheck.check(ui.isPending("appearance.custom-theme")
@@ -1393,9 +1395,15 @@ final class LanCheck {
                         ? activity.body.findViewWithTag("setup.channel." + channel).isSelected()
                         : activity.body.findViewWithTag("setup.local") != null,
                 "The verified setup guide must use the selected update source"));
-        LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
-        LiveUiCheck.untilUi(test, () -> activity.page.equals("updates") && !activity.networkBusy);
+        java.util.function.Supplier<String> diagnostic = () -> guideBackState(test, activity);
+        PhoneRuntimeCheck.await(test, () -> activity.isForegroundPhoneActivity() && activity.hasWindowFocus(),
+                5000, diagnostic);
+        int networkGeneration = activity.networkGeneration;
+        if (activity.ar) LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
+        else LiveUiCheck.click(test, activity, "navigation.back");
+        PhoneRuntimeCheck.await(test, () -> activity.page.equals("updates") && !activity.networkBusy, 5000, diagnostic);
         PhoneUiCheck.on(test, () -> {
+            PhoneUiCheck.check(activity.networkGeneration == networkGeneration, "Back started another network request");
             android.os.Bundle returned = new android.os.Bundle();
             activity.tvUpdates.save(returned);
             PhoneUiCheck.check(activity.real() != null && pin.equals(activity.real().phone.pin)
@@ -1407,6 +1415,17 @@ final class LanCheck {
                                     : hasText(activity.body, activity.t("tv_local"))),
                     "Back must keep the selected TV, package source and release channel in Updates");
         });
+    }
+
+    private static String guideBackState(android.app.Instrumentation test, MainActivity activity) {
+        String[] state = new String[1];
+        test.runOnMainSync(() -> {
+            android.view.View focus = activity.getCurrentFocus();
+            state[0] = "Setup Back: page=" + activity.page + ", foreground=" + activity.isForegroundPhoneActivity()
+                    + ", windowFocus=" + activity.hasWindowFocus() + ", focusedTag=" + (focus == null ? null : focus.getTag())
+                    + ", networkBusy=" + activity.networkBusy;
+        });
+        return state[0] + ", activePackage=" + PhoneRuntimeCheck.activePackage(test);
     }
 
     private static void checkSyncTimeline(android.app.Instrumentation test, MainActivity activity,

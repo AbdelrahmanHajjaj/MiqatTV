@@ -3,7 +3,6 @@ package tv.miqat.companion;
 import android.app.Instrumentation;
 import android.content.SharedPreferences;
 import android.net.Uri;
-import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.EditText;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -90,11 +89,11 @@ final class LgInstallCheck {
             LanCheck.rejects(() -> tv.install(pkg, true, (stage, percent) -> repeatedStages.add(stage)));
             CompanionCheck.check(repeatedStages.isEmpty(), "A paired update must reject an equal IPK before sending it");
             tv.launch();
-            verifyRemembered(test, host, fixture);
+            verifyRemembered(test, host, fixture, LgInstall.fingerprint(expected));
         }finally{if(fixture.exists()&&!fixture.delete())throw new IOException("Cannot clean fixture");}
     }
 
-    private static void verifyRemembered(Instrumentation test, String host, File fixture) throws Exception {
+    private static void verifyRemembered(Instrumentation test, String host, File fixture, String fingerprint) throws Exception {
         MainActivity phone = LiveUiCheck.launch(test);
         SharedPreferences prefs = phone.prefs();
         String oldHost = prefs.getString("lg-host", null);
@@ -114,8 +113,8 @@ final class LgInstallCheck {
                 CompanionCheck.check(stage != null && stage.getText().toString().equals(phone.t("lg_connecting")),
                         "Connecting stage must be visible on the setup screen");
             });
-            boolean[] accepted = {false};
-            LiveUiCheck.until(() -> accepted[0] || (accepted[0] = acceptTrust(test, phone.t("lg_trust"))));
+            LiveUiCheck.confirmDialog(test, phone.t("lg_trust_info") + "\n\n" + host + "\n" + fingerprint,
+                    phone.t("lg_trust"));
             LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.body.findViewWithTag("lg.install") != null);
             CompanionCheck.check(credentials.has(host), "First-time trust did not save the opted-in passphrase");
 
@@ -150,20 +149,5 @@ final class LgInstallCheck {
         });
     }
 
-    private static boolean acceptTrust(Instrumentation test, String label) {
-        AccessibilityNodeInfo root = test.getUiAutomation().getRootInActiveWindow();
-        if (root == null) return false;
-        List<AccessibilityNodeInfo> buttons = root.findAccessibilityNodeInfosByViewId("android:id/button1");
-        try {
-            for (AccessibilityNodeInfo button : buttons)
-                if (label.equalsIgnoreCase(String.valueOf(button.getText()))
-                        && button.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-                    return true;
-            return false;
-        } finally {
-            for (AccessibilityNodeInfo button : buttons) button.recycle();
-            root.recycle();
-        }
-    }
     private static byte[] password(){return "miqat-fixture-only".getBytes(StandardCharsets.UTF_8);}
 }
