@@ -69,7 +69,8 @@ final class PhoneTestCheck {
             PhoneAlertTest.schedule(c,false);
             JSONObject boot=new JSONObject(prefs.getString("test-event",""));boot.put("boot",Integer.MIN_VALUE);
             prefs.edit().putString("test-event",boot.toString()).commit();
-            CompanionCheck.check(PhoneAlertTest.claim(c,boot.getString("id"),boot.getLong("due"))==null,"Test survived a changed boot epoch");
+            CompanionCheck.check(PhoneAlertTest.claim(c,boot.getString("id"),boot.getLong("due"))==null
+                    && PhoneAlertTest.result(c).isEmpty(),"Stale callback produced a result in the new boot");
             PhoneAlertTest.cancel(c);PhoneAlertTest.schedule(c,true);
             JSONObject claimed=new JSONObject(prefs.getString("test-event",""));
             CompanionCheck.check(PhoneAlertTest.claim(c,claimed.getString("id"),claimed.getLong("due"))!=null,
@@ -80,7 +81,8 @@ final class PhoneTestCheck {
             CompanionCheck.check(!PhoneAlertTest.pending(c)&&!prefs.contains("active-test"),"Cancelled claimed test left a ghost counter");
             PhoneAlertTest.schedule(c,false);
             JSONObject stale=new JSONObject(prefs.getString("test-event",""));
-            CompanionCheck.check(PhoneAlertTest.claim(c,stale.getString("id"),stale.getLong("due")+PhoneAlertTest.EXPIRY_MS)==null,
+            CompanionCheck.check(PhoneAlertTest.claim(c,stale.getString("id"),stale.getLong("due")+PhoneAlertTest.EXPIRY_MS)==null
+                            && "phone_test_failed".equals(PhoneAlertTest.result(c)),
                     "Expired test remained deliverable");
             CompanionCheck.check(savedSettings.equals(prefs.getString("settings",""))
                     && realPrayerStatePreserved(prefs),"Explicit tests modified real prayer state");
@@ -102,7 +104,7 @@ final class PhoneTestCheck {
             PhoneRuntimeCheck.await(test,()->!PhonePlayback.playing(),16000,"Fixture test audio exceeded its explicit twelve-second cap");
             CompanionCheck.check(SystemClock.elapsedRealtime()-started>=10000&&!prefs.contains("active-test")
                     && !prefs.contains("test-event")
-                    && "phone_test_finished".equals(prefs.getString("test-result", "")),
+                    && "phone_test_finished".equals(PhoneAlertTest.result(c)),
                     "Test did not finish and release its one-shot token");
             CompanionCheck.check("fixture-live-audio-error".equals(prefs.getString("audio-error", "")),
                     "Finishing a successful scheduled test cleared the live Adhan error");
@@ -197,6 +199,7 @@ final class PhoneTestCheck {
                     activity.phoneUi.open("audio");
                     CompanionCheck.check(activity.ar == language.equals("ar"), "Test preview language not applied");
                 });
+                checkBootResultUi(test, activity);
                 checkNotificationTest(test, activity, language.equals("en"), schedule, fajr);
                 PhoneUiCheck.on(test, () -> activity.body.findViewWithTag("tests.open").performClick());
                 PhoneUiCheck.on(test, () -> {
@@ -239,6 +242,47 @@ final class PhoneTestCheck {
                 PhoneUiCheck.on(test, activity::finish);
             }
         }
+    }
+
+    private static void checkBootResultUi(Instrumentation test, MainActivity activity) throws Exception {
+        SharedPreferences prefs = PhoneStore.preferences(activity);
+        PhoneAlertTest.previewResult(activity, "phone_test_sent");
+        int current = prefs.getInt("test-result-boot", -1);
+        CompanionCheck.check(current >= 0, "The test result has no boot count");
+        for (String action : new String[] {Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_BOOT_COMPLETED}) {
+            PhoneAlertTest.onSystemBroadcast(activity, action);
+            checkRenderedResult(test, activity, "phone_test_sent");
+        }
+
+        CompanionCheck.check(PhoneAlertTest.schedule(activity, false).equals("phone_test_pending"),
+                "Could not prepare a test record for the previous boot");
+        JSONObject record = new JSONObject(prefs.getString("test-event", ""));
+        int prior = current == 0 ? 1 : current - 1;
+        prefs.edit().putString("test-event", new JSONObject(record.toString()).put("boot", prior).toString())
+                .putString("test-result", "phone_test_sent").putInt("test-result-boot", prior).apply();
+        checkRenderedResult(test, activity, "");
+        CompanionCheck.check(!prefs.contains("test-event") && !prefs.contains("test-result")
+                        && !prefs.contains("test-result-boot"), "The previous boot's test survived the first render");
+
+        prefs.edit().putString("test-result", "phone_test_sent").apply();
+        checkRenderedResult(test, activity, "");
+        prefs.edit().putString("test-result", "phone_test_sent").putString("test-result-boot", "invalid").apply();
+        PhoneAlertTest.onSystemBroadcast(activity, Intent.ACTION_BOOT_COMPLETED);
+        CompanionCheck.check(!prefs.contains("test-result") && !prefs.contains("test-result-boot"),
+                "Boot cleanup retained an invalid result epoch");
+
+        prefs.edit().putString("test-event", record.put("mode", "invalid").toString()).apply();
+        checkRenderedResult(test, activity, "phone_test_failed");
+        PhoneAlertTest.cancel(activity);
+        checkRenderedResult(test, activity, "");
+    }
+
+    private static void checkRenderedResult(Instrumentation test, MainActivity activity, String expected) {
+        PhoneUiCheck.on(test, () -> {
+            activity.render();
+            CompanionCheck.check(expected.isEmpty() ? activity.body.findViewWithTag("phone.test.result") == null
+                            : resultShown(activity, expected), "Unexpected test result after rendering");
+        });
     }
 
     private static void checkScheduledFajr(Context c, SharedPreferences prefs, ReminderEvent fajr) throws Exception {
@@ -288,6 +332,14 @@ final class PhoneTestCheck {
                 checkBootReceiver(test, activity, Intent.ACTION_LOCKED_BOOT_COMPLETED, fajr);
                 checkBootReceiver(test, activity, Intent.ACTION_BOOT_COMPLETED, fajr);
                 checkPublishedNotification(test, activity, id, earliestPostTime);
+                CompanionCheck.check("phone_test_sent".equals(PhoneAlertTest.result(activity)),
+                        "Notification delivery did not record a result for this boot");
+            } else {
+                PhoneUiCheck.on(test, () -> {
+                    View cancel = activity.body.findViewWithTag("phone.test.cancel");
+                    CompanionCheck.check(cancel != null && cancel.performClick() && !PhoneAlertTest.pending(activity)
+                                    && notice(activity) == null, "The Arabic cancel row did not cancel the notification test");
+                });
             }
             synchronized (PhoneStore.LOCK) {
                 checkScheduledFajr(activity, prefs, fajr);
@@ -551,7 +603,7 @@ final class PhoneTestCheck {
             Intent invalidTest = PhonePlayback.intent(activity, 0, "fixture-unknown-voice", false, id)
                     .putExtra("test-token", id);
             PhoneUiCheck.on(test, () -> activity.startService(invalidTest));
-            PhoneRuntimeCheck.await(test, () -> "phone_test_failed".equals(prefs.getString("test-result", ""))
+            PhoneRuntimeCheck.await(test, () -> "phone_test_failed".equals(PhoneAlertTest.result(activity))
                     && !PhonePlayback.playing(), 5000, "Scheduled playback failure did not finish its test");
             CompanionCheck.check("fixture-live-audio-error".equals(prefs.getString("audio-error", ""))
                     && !prefs.contains("active-test"), "Scheduled test failure changed the live error or retained its token");
