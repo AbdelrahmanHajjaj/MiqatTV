@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "After an Android phone restarts, newly scheduled test alerts still arrive and results from before the restart are cleared.",
+     "ar": "بعد إعادة تشغيل هاتف أندرويد، تصل التنبيهات التجريبية التي تجدولها بعد التشغيل، وتُمسح نتائج الاختبارات السابقة."},
     {"en": "GitHub preview builds now include pending changes in the in-app changelog.",
      "ar": "يعرض سجل التغييرات داخل التطبيق الآن التغييرات المرتقبة في الإصدارات التجريبية المنشورة على GitHub."},
     {"en": "Android TV rejects theme files with repeated fields.",

@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- After an Android phone restarts, newly scheduled test alerts still arrive and results from before the restart are cleared.
 - GitHub preview builds now include pending changes in the in-app changelog.
 - Android TV rejects theme files with repeated fields.
 - Phones confirm a saved Custom TV theme after reconnecting when the save reply is lost.

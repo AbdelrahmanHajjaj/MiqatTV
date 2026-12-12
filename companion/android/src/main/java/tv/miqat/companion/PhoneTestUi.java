@@ -47,7 +47,7 @@ final class PhoneTestUi {
             cancel.setTag("phone.test.cancel");cancel.setTag(R.id.companion_action,PhoneControls.id("tests.cancel", Widget.BUTTON));
             if (!PhoneAlarms.exact(a)) parent.addView(a.views.text(a.t("phone_alerts_approximate"), 12, a.muted));
         } else {
-            String result = PhoneStore.preferences(a).getString("test-result", "");
+            String result = PhoneAlertTest.result(a);
             if (!result.isEmpty()) {
                 TextView status = a.views.text(a.t(result), 13, a.muted);
                 status.setTag("phone.test.result");
