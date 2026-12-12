@@ -1200,6 +1200,8 @@ final class LanCheck {
                                                 .putExtra(SetupActivity.EXTRA_PAIRED_PIN, intent.getStringExtra(SetupActivity.EXTRA_PAIRED_PIN))
                                                 .putExtra("release-channel", intent.getStringExtra("release-channel"))
                                         : null;
+                                if (data != null && intent.getBooleanExtra("choose-local", false))
+                                    data.putExtra(SetupActivity.EXTRA_LOCAL_SOURCE, "00000000-0000-0000-0000-000000000001.apk");
                                 return new android.app.Instrumentation.ActivityResult(result, data);
                             }
                         };
@@ -1265,8 +1267,9 @@ final class LanCheck {
                                     android.content.Intent canceled = installer.getAndSet(null);
                                     PhoneUiCheck.check(host.equals(canceled.getStringExtra(SetupActivity.EXTRA_SETUP_HOST))
                                                     && phone.pin.equals(canceled.getStringExtra(SetupActivity.EXTRA_PAIRED_PIN))
+                                                    && "staging".equals(canceled.getStringExtra("release-channel"))
                                                     && local == canceled.getBooleanExtra("choose-local", false),
-                                            "The canceled installer receives the selected TV and package source");
+                                            "The canceled installer receives the selected TV, channel and package source");
                                     PhoneUiCheck.on(test, () -> PhoneUiCheck.check(
                                             activity.getWindow().getDecorView().findViewWithTag(action).isEnabled(),
                                             "Cancel returns to the same enabled package action"));
@@ -1288,6 +1291,20 @@ final class LanCheck {
                                                     Arrays.asList("GET /v1/info", "GET /v1/info")),
                                             "Returning from a verified connection rechecks the TV without pairing or sending changes");
                                 }
+                                openVerifiedSetup(test, activity, "tv-setup");
+                                LiveUiCheck.click(test, activity, "setup.advanced");
+                                LiveUiCheck.click(test, activity, "setup.local");
+                                LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.page.equals("updates")
+                                        && hasText(activity.body, activity.t("tv_local"))
+                                        && activity.body.findViewWithTag("tv.update.setup") != null);
+                                LiveUiCheck.click(test, activity, "navigation.back");
+                                LiveUiCheck.click(test, activity, "tv.updates");
+                                LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.page.equals("updates")
+                                        && activity.body.findViewWithTag("tv.update.setup") != null);
+                                PhoneUiCheck.on(test, () -> PhoneUiCheck.check(
+                                        activity.body.findViewWithTag("updates.channel.staging").isSelected()
+                                                && activity.body.findViewWithTag("tv.update.install") == null,
+                                        "The next public update check keeps the channel from the local APK handoff"));
                             } else {
                                 LiveUiCheck.untilUi(test, () -> !activity.networkBusy && activity.body.findViewWithTag("tv.update.repair") != null);
                                 PhoneUiCheck.on(test, () -> {

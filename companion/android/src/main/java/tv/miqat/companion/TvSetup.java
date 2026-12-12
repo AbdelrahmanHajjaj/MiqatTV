@@ -201,15 +201,18 @@ final class TvSetup {
                 });
     }
 
+    private void startAndroidSetup(boolean chooseLocal) {
+        Intent setup = new Intent(a, SetupActivity.class)
+                .putExtra(SetupActivity.EXTRA_SETUP_HOST, targetHost)
+                .putExtra(SetupActivity.EXTRA_PAIRED_PIN, targetPin)
+                .putExtra("release-channel", channel)
+                .putExtra("choose-local", chooseLocal)
+                .putExtra("prepared", true);
+        a.startActivityForResult(setup, SetupActivity.REQUEST_SETUP);
+    }
+
     private void proceed() {
-        if (platform.equals("android"))
-            a.startActivityForResult(
-                    new Intent(a, SetupActivity.class)
-                            .putExtra(SetupActivity.EXTRA_SETUP_HOST, targetHost)
-                            .putExtra(SetupActivity.EXTRA_PAIRED_PIN, targetPin)
-                            .putExtra("release-channel", channel)
-                            .putExtra("prepared", true),
-                    SetupActivity.REQUEST_SETUP);
+        if (platform.equals("android")) startAndroidSetup(false);
         else {
             a.lgSetup = new LgSetup(a, channel, local);
             a.navigate("lg-setup");
@@ -217,14 +220,7 @@ final class TvSetup {
     }
 
     private void chooseFile() {
-        if (platform.equals("android"))
-            a.startActivityForResult(
-                    new Intent(a, SetupActivity.class)
-                            .putExtra(SetupActivity.EXTRA_SETUP_HOST, targetHost)
-                            .putExtra(SetupActivity.EXTRA_PAIRED_PIN, targetPin)
-                            .putExtra("choose-local", true)
-                            .putExtra("prepared", true),
-                    SetupActivity.REQUEST_SETUP);
+        if (platform.equals("android")) startAndroidSetup(true);
         else {
             if (a.lgSetup == null) a.lgSetup = new LgSetup(a, channel, local);
             a.lgSetup.source(channel, local);
