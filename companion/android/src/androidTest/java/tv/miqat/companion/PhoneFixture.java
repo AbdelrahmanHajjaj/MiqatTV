@@ -12,9 +12,12 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import tv.miqat.companion.lan.*;
 
 /** Separate encrypted test store; never removes the phone app's real records/key. */
@@ -101,6 +104,11 @@ final class PhoneFixture implements AutoCloseable {
         SharedPreferences metadata = isolated.getSharedPreferences(Phones.PROTOCOL_PREFERENCES, Context.MODE_PRIVATE);
         LanCheck.check(metadata.getAll().size() == 1);
         String issued = metadata.getAll().keySet().iterator().next();
+        String staged = pending.protocolKey(version + 1);
+        LanCheck.check(metadata.edit().putInt(staged, version + 1).commit());
+        reopened.read();
+        LanCheck.check(metadata.contains(issued) && metadata.contains(staged));
+        LanCheck.check(metadata.edit().remove(staged).commit());
         LanCheck.check(metadata.edit().putInt(issued, version + 1).commit());
         LanCheck.check(reopened.read().get(1).pendingProtocol == tv.miqat.core.CompanionProtocol.NO_VERSION);
         LanCheck.check(metadata.edit().clear().commit());
@@ -116,6 +124,68 @@ final class PhoneFixture implements AutoCloseable {
         reopened.remove(differentGrant);
         LanCheck.check(reopened.read().size() == 1 && reopened.read().get(0).credential().equals(confirmed.credential())
                 && metadata.getAll().isEmpty());
+        verifyCommittedCleanup(pairing, confirmed, version, metadata);
+    }
+
+    private void verifyCommittedCleanup(Pairing pairing, Phones.Phone confirmed, int version, SharedPreferences metadata)
+            throws Exception {
+        Phones.Phone other = new Phones.Phone(confirmed.url, Pairing.hash("other pending TV"), confirmed.certificate,
+                pairing.token(), pairing.token(), "Other fixture", "", true, version);
+        Phones.Phone pending = new Phones.Phone(confirmed.url, Pairing.hash("retry pending TV"), confirmed.certificate,
+                pairing.token(), pairing.token(), "Pending fixture", "", true, version);
+        Phones.Phone replacement = new Phones.Phone(pending.url, pending.pin, pending.certificate,
+                pairing.token(), pairing.token(), pending.name, "", true, version);
+        AtomicInteger failures = new AtomicInteger();
+        Phones failing = new Phones(new ContextWrapper(isolated) {
+            @Override public SharedPreferences getSharedPreferences(String name, int mode) {
+                SharedPreferences prefs = super.getSharedPreferences(name, mode);
+                if (!name.equals(Phones.PROTOCOL_PREFERENCES)) return prefs;
+                return (SharedPreferences) Proxy.newProxyInstance(SharedPreferences.class.getClassLoader(),
+                        new Class<?>[]{SharedPreferences.class}, (proxy, method, args) -> {
+                            if (!method.getName().equals("edit")) return method.invoke(prefs, args);
+                            SharedPreferences.Editor editing = prefs.edit();
+                            boolean[] removing = {false};
+                            return Proxy.newProxyInstance(SharedPreferences.Editor.class.getClassLoader(),
+                                    new Class<?>[]{SharedPreferences.Editor.class}, (editor, operation, values) -> {
+                                        if (operation.getName().equals("remove")) removing[0] = true;
+                                        if (removing[0] && operation.getName().equals("commit")) {
+                                            failures.incrementAndGet();
+                                            return false;
+                                        }
+                                        Object result = operation.invoke(editing, values);
+                                        return result == editing ? editor : result;
+                                    });
+                        });
+            }
+        });
+        store.put(other);
+        store.put(pending);
+        Phones.Phone accepted = failing.update(pending, current -> new Phones.Phone(current.url, current.pin,
+                current.certificate, current.id, current.secret, current.name, "android", false));
+        LanCheck.check(!accepted.pending && failures.get() == 1);
+        verifyReopenedCleanup(metadata, pending, accepted, other);
+        store.remove(accepted);
+        store.put(pending);
+        failing.put(replacement);
+        LanCheck.check(failures.get() == 2);
+        verifyReopenedCleanup(metadata, pending, replacement, other);
+        failing.remove(replacement);
+        LanCheck.check(failures.get() == 3);
+        verifyReopenedCleanup(metadata, replacement, null, other);
+        store.remove(other);
+    }
+
+    private void verifyReopenedCleanup(SharedPreferences metadata, Phones.Phone obsolete, Phones.Phone expected,
+            Phones.Phone other) throws Exception {
+        String oldKey = obsolete.protocolKey(obsolete.pendingProtocol);
+        LanCheck.check(metadata.contains(oldKey));
+        List<Phones.Phone> saved = new Phones(isolated).read();
+        LanCheck.check(!metadata.contains(oldKey) && metadata.contains(other.protocolKey(other.pendingProtocol)));
+        LanCheck.check(saved.stream().anyMatch(phone -> phone.credential().equals(other.credential())
+                && phone.pendingProtocol == other.pendingProtocol));
+        Phones.Phone changed = saved.stream().filter(phone -> phone.pin.equals(obsolete.pin)).findFirst().orElse(null);
+        LanCheck.check(expected == null ? changed == null : changed != null && changed.credential().equals(expected.credential())
+                && changed.pending == expected.pending && changed.pendingProtocol == expected.pendingProtocol);
     }
 
     private Cipher vaultCipher(int mode, byte[] iv) throws Exception {

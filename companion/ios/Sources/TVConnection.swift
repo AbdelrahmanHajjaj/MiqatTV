@@ -148,15 +148,14 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
     private var session: URLSession?
     @MainActor private var recordingProgress: [ObjectIdentifier: (Int) -> Void] = [:]
 
-    @MainActor init(_ endpoint: TVEndpoint) throws {
+    @MainActor init(_ endpoint: TVEndpoint, configuration: URLSessionConfiguration = .ephemeral) throws {
         guard endpoint.valid else { throw TVConnectionError.invalid }
         self.endpoint = endpoint
         super.init()
-        session = makeSession(timeout: Double(TVProtocol.current.timeoutMillis) / 1000)
+        session = makeSession(timeout: Double(TVProtocol.current.timeoutMillis) / 1000, configuration: configuration)
     }
 
-    private func makeSession(timeout: TimeInterval) -> URLSession {
-        let config = URLSessionConfiguration.ephemeral
+    private func makeSession(timeout: TimeInterval, configuration config: URLSessionConfiguration = .ephemeral) -> URLSession {
         config.tlsMinimumSupportedProtocolVersion = .TLSv12
         config.timeoutIntervalForRequest = timeout
         config.timeoutIntervalForResource = timeout

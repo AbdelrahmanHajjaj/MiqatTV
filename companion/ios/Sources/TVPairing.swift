@@ -10,11 +10,12 @@ final class PairedTVs: ObservableObject {
     @Published private(set) var inaccessible = false
     @Published var settingsEdits: [String: TVSettingEdit] = [:]
 
-    func load() {
+    func load(from read: () throws -> [PairedTV] = TVKeychain.load) {
         do {
-            records = try TVKeychain.load()
+            records = try read()
             inaccessible = false
         } catch {
+            TVConnection.reportFailure(error, action: "Read paired TVs")
             inaccessible = true
         }
     }

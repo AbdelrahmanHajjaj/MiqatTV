@@ -157,10 +157,14 @@ final class LGSetup: ObservableObject {
     }
 
     func disconnect() {
+        passphrase = ""
+        closeConnection()
+    }
+
+    func closeConnection() {
         task?.cancel()
         task = nil
         approval = nil
-        passphrase = ""
         resetConnection()
         stage = nil
         fraction = nil

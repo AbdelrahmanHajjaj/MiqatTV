@@ -140,6 +140,38 @@ struct InstallerVerification {
     }
 }
 
+enum InstallerVerificationFailure {
+    case unavailable, repair(String), status(String)
+
+    var message: String {
+        switch self {
+        case .unavailable: "disconnected"
+        case .repair(let key), .status(let key): key
+        }
+    }
+
+    static func temporarilyUnavailable(_ error: Error) -> Bool {
+        if error as? TVConnectionError == .unconfirmed { return true }
+        guard let network = error as? URLError else { return false }
+        switch network.code {
+        case .notConnectedToInternet, .cannotConnectToHost, .networkConnectionLost,
+             .timedOut, .cannotFindHost, .dnsLookupFailed: return true
+        default: return false
+        }
+    }
+
+    static func pairingRejected(_ error: Error) -> Bool {
+        if error as? TVConnectionError == .denied { return true }
+        guard let network = error as? URLError else { return false }
+        switch network.code {
+        case .cancelled, .userCancelledAuthentication, .serverCertificateHasBadDate, .serverCertificateUntrusted,
+             .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid, .clientCertificateRejected,
+             .clientCertificateRequired: return true
+        default: return false
+        }
+    }
+}
+
 struct VerifiedInstallerTarget {
     let tv: PairedTV
     let wirelessCode: WirelessCodeHandoff

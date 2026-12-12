@@ -20,12 +20,13 @@ struct FixtureApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if ProcessInfo.processInfo.environment["MIQAT_UNVERIFIED_LG"] == "1" {
+            if ProcessInfo.processInfo.environment["MIQAT_LG_REJECTION"] != nil {
                 let preferences = PhonePreferences()
-                let tv = PairedTV(endpoint: TVEndpoint(url: URL(string: "https://192.0.2.1:45761")!, pin: "fixture"),
-                                  clientID: "fixture", secret: "fixture", name: "Fixture TV", profile: "lg", pending: false)
-                NavigationStack { TVPackageView(preferences: preferences, page: .paired(.updateLG(tv))) }
-                    .environmentObject(PairedTVs())
+                NavigationStack {
+                    TVPackageView(preferences: preferences, page: .paired(.updateLG(LGIdentityProtocol.tv)),
+                                  identityConfiguration: LGIdentityProtocol.configuration)
+                }
+                    .environmentObject(LGIdentityProtocol.pairings)
                     .environment(\.layoutDirection, preferences.arabic ? .rightToLeft : .leftToRight)
             } else {
                 PhoneRoot(delegate: delegate, adhan: PhoneAdhan(remote: remote, makePlayer: Self.adhanPlayer),

@@ -18,6 +18,7 @@ struct TVPackageView: View {
 
     private static let platforms: [Platform] = PhoneData.load("tv-platforms")
     let preferences: PhonePreferences
+    private let identityConfiguration: () -> URLSessionConfiguration
     private let installerPage: TVInstallerPage
     private var setup: TVPackagePlatform? { installerPage.installer }
     private var pairedAction: PairedInstallerAction? { installerPage.pairedAction }
@@ -48,12 +49,13 @@ struct TVPackageView: View {
     @State private var showOtherApps = false
     @State private var showOtherStatus = false
     @State private var verification = InstallerVerification()
-    @State private var verificationFailure: String?
+    @State private var verificationFailure: InstallerVerificationFailure?
     @State private var cleanupPackage: String?
 
     init(preferences: PhonePreferences, page: TVInstallerPage = .packages, host: String = "", port: Int = 5555,
-         wireless: Bool = false, pairingPort: Int? = nil) {
+         wireless: Bool = false, pairingPort: Int? = nil, identityConfiguration: @escaping () -> URLSessionConfiguration = { .ephemeral }) {
         self.preferences = preferences
+        self.identityConfiguration = identityConfiguration
         installerPage = page
         let address = page.pairedAction.map { TVSetupAddress.paired($0.tv.endpoint.url.host ?? "") } ?? .editable(host)
         _lg = StateObject(wrappedValue: LGSetup(address: address))
@@ -111,9 +113,11 @@ struct TVPackageView: View {
                 .disabled(task != nil)
             }
             if let verificationFailure {
-                Text(preferences.text(verificationFailure)).foregroundStyle(.secondary)
+                Text(preferences.text(verificationFailure.message)).foregroundStyle(.secondary)
                 Button(preferences.text("refresh")) { verification.refresh() }
-                NavigationLink(preferences.text("scan_qr")) { TVPairing(preferences: preferences) }
+                if case .repair = verificationFailure {
+                    NavigationLink(preferences.text("scan_qr")) { TVPairing(preferences: preferences) }
+                }
             } else if pairedAction != nil && !installerAvailable {
                 ProgressView(preferences.text("pair_verify"))
             }
@@ -564,7 +568,7 @@ struct TVPackageView: View {
         let retry = verification.retry
         do {
             let verified = try await action.authorize(saved: savedTV) { tv in
-                let link = try TVConnection(tv.endpoint)
+                let link = try TVConnection(tv.endpoint, configuration: identityConfiguration())
                 defer { link.close() }
                 return try await link.verifiedVersion(for: tv)
             }
@@ -578,8 +582,19 @@ struct TVPackageView: View {
             if !Task.isCancelled, retry == verification.retry {
                 TVConnection.reportFailure(error, action: "Paired TV installer identity")
                 verification.clear()
-                verificationFailure = TVConnectionError.message(for: error, fallback: "scan_other")
-                stopSetup()
+                if installerPage.updatesLG, scenePhase == .active, action.matches(savedTV),
+                   InstallerVerificationFailure.temporarilyUnavailable(error) {
+                    verificationFailure = .unavailable
+                    lg.closeConnection()
+                    task?.cancel()
+                } else {
+                    if installerPage.updatesLG && action.matches(savedTV) && !InstallerVerificationFailure.pairingRejected(error) {
+                        verificationFailure = .status(TVConnectionError.message(for: error, fallback: "disconnected"))
+                    } else {
+                        verificationFailure = .repair(TVConnectionError.message(for: error, fallback: "scan_other"))
+                    }
+                    stopSetup()
+                }
             }
             return false
         }
@@ -594,12 +609,12 @@ struct TVPackageView: View {
                                                   nowMillis: uptimeMillis) { input in
             android.pair(input) { message in
                 verification.clear()
-                verificationFailure = message
+                verificationFailure = .repair(message)
             }
         }
         guard submitted == true else {
             verification.clear()
-            verificationFailure = "scan_other"
+            verificationFailure = .repair("scan_other")
             return
         }
     }

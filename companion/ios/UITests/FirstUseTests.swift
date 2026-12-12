@@ -1055,33 +1055,65 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     func testUnverifiedLGUpdatePreparation() {
-        for arabic in [false, true] {
+        for (arabic, rejection) in [(false, "credential"), (true, "certificate")] {
             let app = launch(language: arabic ? "ar" : "en", region: arabic ? "EG" : "US",
-                             fixture: true, unverifiedLG: true)
-            reveal(app.buttons[arabic ? "تحديث من التلفاز" : "Refresh from TV"], in: app)
+                             fixture: true, lgRejection: rejection)
+            let refresh = app.buttons[arabic ? "تحديث من التلفاز" : "Refresh from TV"]
+            let connect = app.buttons[arabic ? "الاتصال بالتلفاز" : "Connect to TV"]
+            let scan = app.buttons[arabic ? "مسح رمز التلفاز" : "Scan TV QR code"]
+            let install = app.buttons[arabic ? "تثبيت ميقات أو تحديثه" : "Install / update Miqat"]
+            func retry() {
+                reveal(refresh, in: app)
+                tap(refresh)
+                let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: connect)
+                XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+            }
+            reveal(refresh, in: app)
+            XCTAssertFalse(scan.exists)
+            XCTAssertFalse(connect.isEnabled)
+            XCTAssertFalse(install.exists)
             let guide = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@",
                 arabic ? "ثم افتح ميقات مجددًا على التلفاز" : "reopen Miqat on the TV")).firstMatch
             reveal(guide, in: app)
             let passphrase = app.secureTextFields[arabic ? "عبارة مرور وضع المطوّر" : "Developer Mode passphrase"]
             reveal(passphrase, in: app)
-            XCTAssertTrue(passphrase.isEnabled)
-            let connect = app.buttons[arabic ? "الاتصال بالتلفاز" : "Connect to TV"]
-            XCTAssertTrue(connect.waitForExistence(timeout: 10))
+            let empty = passphrase.value as? String
+            tap(passphrase)
+            passphrase.typeText("fixture42\n")
+            let entered = passphrase.value as? String
+            XCTAssertNotNil(entered)
+            XCTAssertNotEqual(entered, empty)
+            retry()
+            reveal(connect, in: app)
+            XCTAssertTrue(connect.isEnabled)
+            tap(connect)
+            reveal(refresh, in: app)
+            XCTAssertTrue(app.staticTexts[arabic ? "غير متصل" : "Disconnected"].exists)
             XCTAssertFalse(connect.isEnabled)
-            XCTAssertFalse(app.buttons[arabic ? "تثبيت ميقات أو تحديثه" : "Install / update Miqat"].exists)
+            XCTAssertFalse(scan.exists)
+            XCTAssertFalse(install.exists)
+            XCTAssertEqual(passphrase.value as? String, entered)
+            retry()
+            XCTAssertEqual(passphrase.value as? String, entered)
+            reveal(connect, in: app)
+            tap(connect)
+            reveal(scan, in: app)
+            XCTAssertFalse(connect.isEnabled)
+            XCTAssertFalse(install.exists)
+            XCTAssertEqual(passphrase.value as? String, empty)
             app.terminate()
         }
     }
 
     @MainActor
     private func launch(language: String = "en", region: String = "US", fixture: Bool = false,
-                        comparisonCity: String? = nil, scheduledVoice: String? = nil, unverifiedLG: Bool = false) -> XCUIApplication {
+                        comparisonCity: String? = nil, scheduledVoice: String? = nil, lgRejection: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
         let app = fixture ? XCUIApplication(bundleIdentifier: "tv.miqat.ios.fixture") : XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "\(language)_\(region)"]
         if let scheduledVoice { app.launchEnvironment["MIQAT_SCHEDULED_VOICE"] = scheduledVoice }
         if let comparisonCity { app.launchEnvironment["MIQAT_REFERENCE_CITY"] = comparisonCity }
-        if unverifiedLG { app.launchEnvironment["MIQAT_UNVERIFIED_LG"] = "1" }
+        if let lgRejection { app.launchEnvironment["MIQAT_LG_REJECTION"] = lgRejection }
         app.launch()
         return app
     }

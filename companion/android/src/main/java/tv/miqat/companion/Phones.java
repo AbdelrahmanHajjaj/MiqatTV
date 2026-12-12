@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.AtomicFile;
+import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import tv.miqat.companion.lan.Json;
@@ -95,6 +96,7 @@ final class Phones {
         JSONArray entries=plain.getJSONArray("phones");if(entries.length()>64)throw new IllegalStateException("Paired TV store too large");
         List<Phone> phones=new ArrayList<>();Set<String> pins=new HashSet<>();
         Map<String, ?> savedProtocols = protocols.getAll();
+        Set<String> obsolete = new HashSet<>(savedProtocols.keySet());
         Set<Integer> versions = new HashSet<>();
         for (Object value : savedProtocols.values())
             if (value instanceof Integer version && version > CompanionProtocol.NO_VERSION) versions.add(version);
@@ -112,15 +114,17 @@ final class Phones {
                 migrate = true;
             } else if (phone.pending) {
                 for (int version : versions) {
-                    if (Integer.valueOf(version).equals(savedProtocols.get(phone.protocolKey(version)))) {
-                        phone = phone.withPendingProtocol(version);
-                        break;
+                    String key = phone.protocolKey(version);
+                    if (Integer.valueOf(version).equals(savedProtocols.get(key))) {
+                        obsolete.remove(key);
+                        if (phone.pendingProtocol == CompanionProtocol.NO_VERSION) phone = phone.withPendingProtocol(version);
                     }
                 }
             }
             phones.add(phone);
         }
         if (migrate) write(phones);
+        else removeObsoleteProtocols(obsolete);
         return phones;
     }
     void put(Phone phone)throws Exception {synchronized(LOCK){
@@ -176,10 +180,17 @@ final class Phones {
         }
         file.finishWrite(out);
         if (!Arrays.equals(data, file.readFully())) throw new IOException("Paired TV save could not be confirmed");
-        if (!obsolete.isEmpty()) {
+        removeObsoleteProtocols(obsolete);
+    }
+
+    private void removeObsoleteProtocols(Set<String> obsolete) {
+        if (obsolete.isEmpty()) return;
+        try {
             SharedPreferences.Editor removals = protocols.edit();
             for (String key : obsolete) removals.remove(key);
-            if (!removals.commit()) throw new IOException("Cannot remove obsolete pending pairing protocol");
+            if (!removals.commit()) Log.w("MiqatPairing", "Obsolete pairing metadata could not be removed");
+        } catch (IllegalStateException | SecurityException failure) {
+            Log.w("MiqatPairing", "Could not remove obsolete pairing metadata", failure);
         }
     }
 }

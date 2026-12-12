@@ -364,6 +364,18 @@ for path in ["info", "remote", "command", "settings", "adhan-default"] {
         precondition(failure == .unconfirmed && !TVConnectionError.invalidatesAccess(failure))
     }
 }
+for code in [URLError.Code.networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost, .timedOut] {
+    precondition(InstallerVerificationFailure.temporarilyUnavailable(URLError(code)))
+    precondition(!InstallerVerificationFailure.pairingRejected(URLError(code)))
+}
+for code in [URLError.Code.serverCertificateUntrusted, .userCancelledAuthentication, .cancelled] {
+    precondition(!InstallerVerificationFailure.temporarilyUnavailable(URLError(code)))
+    precondition(InstallerVerificationFailure.pairingRejected(URLError(code)))
+}
+precondition(InstallerVerificationFailure.temporarilyUnavailable(TVConnectionError.httpFailure(status: 503, path: "info")!))
+precondition(!InstallerVerificationFailure.temporarilyUnavailable(TVConnectionError.httpFailure(status: 403, path: "info")!))
+precondition(InstallerVerificationFailure.pairingRejected(TVConnectionError.denied))
+precondition(!InstallerVerificationFailure.pairingRejected(TVConnectionError.unconfirmedProtocol))
 for failure in [TVConnectionError.denied, .unconfirmedProtocol, .protocolMismatch(peer: 1)] {
     precondition(TVConnectionError.invalidatesAccess(failure))
 }
