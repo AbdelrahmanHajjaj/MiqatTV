@@ -1537,6 +1537,9 @@ final class PhoneUiCheck {
         String preset = "appearance.preset";
         JSONObject presetRetired = new JSONObject(target.source.toString());
         presetRetired.getJSONObject("contract").put("version", laterVersion);
+        String laterPrayerField = "call.fajr.fixture-later-setting";
+        presetRetired.getJSONObject("contract").getJSONArray("perPrayer").put(new JSONObject(Map.of(
+                "suffix", "fixture-later-setting", "kind", "toggle", "label", "settings", "default", "true", "since", laterVersion)));
         List<String> remainingPresets = target.options(target.controls.get(preset));
         check(remainingPresets.remove("ember"), "The previous catalog must offer the Ember preset");
         appearanceFixtureControl(presetRetired, preset).put("choices", new JSONArray(remainingPresets)).put("default", "mihrab");
@@ -1609,6 +1612,8 @@ final class PhoneUiCheck {
                     "Apply must save the upgraded Ember preset and keep its Dunes artwork through Theme");
 
             String previousSettings = prefs.getString("settings", null);
+            check(!new JSONObject(previousSettings).getJSONObject("values").has(laterPrayerField),
+                    "The saved record must omit the later per-prayer setting");
             record RecipeVariant(PhoneData before, PhoneData after) {}
             for (RecipeVariant variant : List.of(new RecipeVariant(target, retainedEmber),
                     new RecipeVariant(legacyEmberPreset, legacyRetainedEmber))) {
@@ -1654,6 +1659,8 @@ final class PhoneUiCheck {
                     apply.performClick();
                 });
                 PhoneStore retained = PhoneStore.read(a);
+                check(retained.value(laterPrayerField).equals("true"),
+                        "The reopened upgraded record must supply the new per-prayer default");
                 check(retained.value(preset).equals("mihrab") && retained.value("appearance.theme").equals("ember")
                                 && retained.value(background).equals("theme") && retained.background().equals("dunes")
                                 && new JSONObject(prefs.getString("settings", "")).getInt("version") == variant.after().version,
