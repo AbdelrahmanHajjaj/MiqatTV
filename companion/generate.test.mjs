@@ -37,7 +37,7 @@ const migrationProfile = {
     {id, state: 'unimplemented', reason: 'Outside the migration fixture.'}),
   controls: [
     {id: 'quiet.mode', section: 'audio', kind: 'choice', label: 'phone_quiet_mode',
-      choices: archived.controls['quiet.mode'], default: 'silent', since: 2},
+      choices: ['off', 'vibration', 'silent'], default: 'silent', since: 2},
     {id: 'quiet.start', section: 'audio', kind: 'number', editor: 'time', label: 'phone_quiet_start',
       minimum: 0, maximum: 1439, step: 1, default: '1320', since: 2},
   ],
@@ -49,7 +49,7 @@ const migrationProfile = {
     {suffix: 'weekdays', kind: 'number', label: 'phone_weekdays',
       minimum: 0, maximum: 127, step: 1, default: '127', since: 2},
     {suffix: 'day-0-sound', kind: 'choice', label: 'phone_day_sound',
-      choices: archived.perPrayer['day-0-sound'], default: 'inherit', since: 4},
+      choices: ['inherit', 'adhan', 'notification', 'silent'], default: 'inherit', since: 4},
   ],
 };
 const migrationHistory = [captureAndroidPhoneSavedChoices(migrationProfile)];
@@ -271,6 +271,7 @@ test('Android quiet hours Off cannot migrate to a mode that enables alerts', () 
   ]) assert.throws(() => generateAndroidFixture(candidate, rules, archived), error);
 });
 test('Android history preserves choices first saved in a newer schema', () => {
+  assert.deepEqual(migrationHistory[0].perPrayer['day-0-sound'], ['adhan', 'inherit', 'notification', 'silent']);
   const profile = nextMigrationProfile();
   profile.perPrayer.find(item => item.suffix === 'day-0-sound').choices.push('vibration');
   assert.throws(() => generatePhone('android', profile, [], migrationHistory), /saved-choice history is stale/);
