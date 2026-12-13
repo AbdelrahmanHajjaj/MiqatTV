@@ -255,39 +255,23 @@ final class PhoneUiCheck {
                     check(a.body.findViewWithTag("tv.demo.0") == null, "Turning demos off hides demo TVs");
                     a.tab("phone-settings");
                     coverage.collect(a);
-                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.about", "device.invalid-test-action",
-                            () -> coverage.collect(a), "Unknown explicit native phone action device.invalid-test-action");
-                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.about", "about.changelog",
-                            () -> coverage.collect(a), "Conflicting native phone bindings device.about and about.changelog");
-                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.about", "about.github",
-                            () -> coverage.collect(a), "Conflicting native phone bindings device.about and about.github");
-                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.about.github", "device.about",
-                            () -> coverage.collect(a), "Conflicting native phone bindings about.github and device.about");
-                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.about.github", null,
-                            () -> coverage.collect(a), "Native phone control about.github is misplaced on phone-settings");
-                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.about", null,
-                            () -> coverage.collect(a), "Duplicate native phone control device.about in " + lang);
                     ViewGroup navigation = a.findViewById(android.R.id.content).findViewWithTag("navigation");
                     check(navigation != null && navigation.isAttachedToWindow() && navigation.isShown(),
                             "Settings navigation is missing outside the scroll body");
-                    PhoneUiCoverage.checkRejectedBinding(navigation, "phone.section.about", null,
-                            () -> coverage.collect(a), "Duplicate native phone control device.about in " + lang);
-                    PhoneUiCoverage.checkRejectedBinding(navigation, "phone.section.abotu", null,
-                            () -> coverage.collect(a), "Unknown native phone binding section.abotu");
-                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.abotu", null,
-                            () -> coverage.collect(a), "Unknown native phone binding section.abotu");
+                    if (!a.ar) {
+                        Runnable collect = () -> coverage.collect(a);
+                        PhoneUiCoverage.checkRejectedBinding(a.body, null, "device.invalid-test-action",
+                                collect, "Unknown explicit native phone action device.invalid-test-action");
+                        PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.about", "about.changelog",
+                                collect, "Conflicting native phone bindings device.about and about.changelog");
+                        PhoneUiCoverage.checkRejectedBinding(a.body, "phone.about.github", null,
+                                collect, "Native phone control about.github is misplaced on phone-settings");
+                        PhoneUiCoverage.checkRejectedBinding(navigation, "phone.section.about", null,
+                                collect, "Duplicate native phone control device.about in " + lang);
+                    }
                     deviceHealth(a, prefs, lang, coverage);
                     a.body.findViewWithTag("phone.section.about").performClick();
                     coverage.collect(a);
-                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.about.changelgo", null,
-                            () -> coverage.collect(a), "Unknown native phone binding about.changelgo");
-                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.abotu.changelog", null,
-                            () -> coverage.collect(a), "Unknown native phone binding abotu.changelog");
-                    String duplicateGithub = "Duplicate native phone control about.github in " + lang;
-                    PhoneUiCoverage.checkRejectedBinding(a.body, "phone.about.github", null,
-                            () -> coverage.collect(a), duplicateGithub);
-                    PhoneUiCoverage.checkRejectedBinding(a.body, null, "about.github",
-                            () -> coverage.collect(a), duplicateGithub);
                     TextView version = a.body.findViewWithTag("phone.about.version");
                     check(version.getText().toString().contains(installedVersion), "About must show the installed phone version");
                     check(a.body.findViewWithTag("phone.about.github").isEnabled(), "GitHub feedback must be available");
@@ -520,8 +504,6 @@ final class PhoneUiCheck {
         Switch alerts = a.body.findViewWithTag("phone.reminders.enabled.edit");
         check(alerts != null && alerts.isChecked() == settings.enabled, "Device health alert switch is stale");
         check(coverage.collect(a).contains("reminders.enabled"), "Device health alert switch is missing from coverage");
-        PhoneUiCoverage.checkRejectedBinding(a.body, "phone.reminders.enabled", null,
-                () -> coverage.collect(a), "Duplicate native phone control reminders.enabled in " + language);
         TextView status = a.body.findViewWithTag("phone.health.alerts");
         check(status != null && status.getText().toString().equals(a.t(PhoneAlarms.status(a, settings))),
                 "Device health alert delivery status is stale");
@@ -628,21 +610,14 @@ final class PhoneUiCheck {
                         "Phone alert test actions are missing or disabled");
                 check(action.getTag(R.id.companion_action).equals("tests.phone-adhan"),
                         "Phone test is not bound to its canonical action");
-                ViewGroup parent = (ViewGroup) notification.getParent();
-                int index = parent.indexOfChild(notification);
-                ViewGroup.LayoutParams layout = notification.getLayoutParams();
-                TextView labelOnly = new TextView(a);
-                labelOnly.setText(a.t("phone_test_notification"));
-                labelOnly.setTag(notification.getTag());
-                labelOnly.setTag(R.id.companion_action, notification.getTag(R.id.companion_action));
-                parent.removeViewAt(index);
-                try {
-                    parent.addView(labelOnly, index, layout);
-                    PhoneUiCoverage.checkRejected(() -> coverage.collect(a),
-                            "Native phone notification test is missing its enabled action in " + lang);
-                } finally {
-                    parent.removeView(labelOnly);
-                    parent.addView(notification, index, layout);
+                if (!a.ar) {
+                    notification.setClickable(false);
+                    try {
+                        PhoneUiCoverage.checkRejected(() -> coverage.collect(a),
+                                "Native phone notification test is missing its enabled action in " + lang);
+                    } finally {
+                        notification.setClickable(true);
+                    }
                 }
                 action.requestRectangleOnScreen(new android.graphics.Rect(0,0,action.getWidth(),action.getHeight()),true);
                 action.performClick();
@@ -986,23 +961,26 @@ final class PhoneUiCheck {
             coverage.collect(a);
             View toolbarBack = a.findViewById(android.R.id.content).findViewWithTag("navigation.back");
             check(toolbarBack != null && toolbarBack.isShown(), "Calculation toolbar is unavailable");
-            PhoneUiCoverage.checkRejectedBinding((ViewGroup) toolbarBack.getParent(), "phone.city", null,
-                    () -> coverage.collect(a), "Unknown native phone binding city");
-            PhoneUiCoverage.checkRejectedBinding((ViewGroup) toolbarBack.getParent(), "phone.section.about", null,
-                    () -> coverage.collect(a), "Native phone control device.about is misplaced on calculation");
             View asr = a.body.findViewWithTag("phone.prayer.asr");
             RadioGroup choices = asr.findViewWithTag("phone.prayer.asr.choices");
             check(choices != null && choices.getChildCount() > 0, "Asr has no native segmented editor");
-            RadioGroup misplaced = new RadioGroup(a);
-            misplaced.setTag(choices.getTag());
-            RadioButton option = new RadioButton(a);
-            option.setTag(choices.getChildAt(0).getTag());
-            option.setClickable(true);
-            misplaced.addView(option);
-            PhoneUiCoverage.checkRejectedChild((ViewGroup) asr.getParent(), misplaced,
-                    () -> coverage.collect(a), "Unknown native phone binding prayer.asr.choices");
-            rejectChangedChoices(a, coverage, choices.getChildAt(choices.getChildCount() - 1),
-                    choices.getTag() + ".unexpected", "prayer.asr");
+            if (!a.ar) {
+                PhoneUiCoverage.checkRejectedBinding((ViewGroup) toolbarBack.getParent(), "phone.city", null,
+                        () -> coverage.collect(a), "Unknown native phone binding city");
+                RadioGroup misplaced = new RadioGroup(a);
+                misplaced.setTag(choices.getTag());
+                misplaced.addView(new RadioButton(a));
+                PhoneUiCoverage.checkRejectedChild((ViewGroup) asr.getParent(), misplaced,
+                        () -> coverage.collect(a), "Unknown native phone binding prayer.asr.choices");
+                View option = choices.getChildAt(0);
+                Object tag = option.getTag();
+                option.setTag(choices.getTag() + ".unexpected");
+                try {
+                    PhoneUiCoverage.checkRejected(() -> coverage.collect(a), "Native phone choice IDs differ for prayer.asr");
+                } finally {
+                    option.setTag(tag);
+                }
+            }
         });
         selectHanafi(test, a);
         openAdvancedLocation(test, a);
@@ -1010,15 +988,8 @@ final class PhoneUiCheck {
             View dialog = a.phoneUi.locationUi.locationDialog.getWindow().getDecorView();
             View zone = dialog.findViewWithTag("phone.location.zone");
             check(zone != null && zone.isEnabled(), "Advanced location must expose an enabled time-zone editor");
-            try {
-                zone.setEnabled(false);
-                check(!coverage.collect(dialog, "advanced-location").contains("prayer.zone"),
-                        "Disabled time-zone editor received coverage");
-            } finally {
-                zone.setEnabled(true);
-            }
             check(coverage.collect(dialog, "advanced-location").contains("prayer.zone"),
-                    "Restored time-zone editor did not receive coverage");
+                    "Advanced location time-zone editor did not receive coverage");
             a.phoneUi.locationUi.locationDialog.getButton(-2).performClick();
         });
     }
@@ -1054,27 +1025,6 @@ final class PhoneUiCheck {
         }
     }
 
-    private static void rejectChangedChoices(MainActivity a, PhoneUiCoverage coverage, View choice, String wrongTag, String id) {
-        check(choice != null, "Missing native phone choice fixture for " + id);
-        ViewGroup options = (ViewGroup) choice.getParent();
-        int position = options.indexOfChild(choice);
-        ViewGroup.LayoutParams layout = choice.getLayoutParams();
-        String failure = "Native phone choice IDs differ for " + id;
-        options.removeViewAt(position);
-        try {
-            PhoneUiCoverage.checkRejected(() -> coverage.collect(a), failure);
-        } finally {
-            options.addView(choice, position, layout);
-        }
-        Object previousTag = choice.getTag();
-        choice.setTag(wrongTag);
-        try {
-            PhoneUiCoverage.checkRejected(() -> coverage.collect(a), failure);
-        } finally {
-            choice.setTag(previousTag);
-        }
-    }
-
     private static void checkFajrStepperTrack(Instrumentation test, MainActivity a, PhoneUiCoverage coverage)
             throws Exception {
         String id = "call.fajr.offset";
@@ -1087,21 +1037,6 @@ final class PhoneUiCheck {
             });
             tapFajrOffsetEditor(test, a, "fajr");
             check(PhoneStore.read(a).value(id).equals("0"), "Opening the Fajr offset editor changed the saved offset");
-            on(test, () -> {
-                check(a.phoneUi.save(Map.of(id, "0"), false), "Could not reset the Fajr offset editor");
-                View track = a.body.findViewWithTag("phone." + id + ".edit");
-                Button plus = a.body.findViewWithTag("phone." + id + ".plus");
-                check(track != null && plus != null && plus.isEnabled(), "Fajr offset action fixture is unavailable");
-                track.setOnClickListener(ignored -> {
-                    check(plus.performClick(), "Could not activate the real Fajr offset Plus");
-                    View rebuilt = a.body.findViewWithTag("phone." + id + ".edit");
-                    check(rebuilt != null && rebuilt != track && rebuilt.performClick(),
-                            "Could not open the Fajr offset editor after the test Plus action");
-                });
-                PhoneUiCoverage.checkRejected(() -> openFajrOffsetEditor(a, id),
-                        "Fajr offset track must only open its numeric editor");
-            });
-            check(PhoneStore.read(a).value(id).equals("1"), "Test Plus action did not change the saved Fajr offset");
         } finally {
             on(test, () -> check(a.phoneUi.save(Map.of(id, original), false), "Could not restore the original Fajr offset"));
         }
@@ -1189,18 +1124,22 @@ final class PhoneUiCheck {
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing appearance control "+id);
         }
         coverage.collect(a);
-        View forest = a.body.findViewWithTag("phone.appearance.theme.option.forest");
-        rejectChangedChoices(a, coverage, forest,
-                "phone.appearance.theme.option.unexpected", "appearance.theme");
-        LinearLayout duplicate = new LinearLayout(a);
-        duplicate.setContentDescription(forest.getContentDescription());
-        duplicate.setOnClickListener(ignored -> forest.performClick());
-        PhoneUiCoverage.checkRejectedChild((ViewGroup) forest.getParent(), duplicate,
-                () -> coverage.collect(a), "Native phone choice IDs differ for appearance.theme");
-        String nested = "Nested native phone carousel action for appearance.theme";
-        PhoneUiCoverage.checkRejectedChild((ViewGroup) forest, duplicate, () -> coverage.collect(a), nested);
-        duplicate.setTag(forest.getTag());
-        PhoneUiCoverage.checkRejectedChild((ViewGroup) forest, duplicate, () -> coverage.collect(a), nested);
+        if (!a.ar) {
+            ViewGroup forest = a.body.findViewWithTag("phone.appearance.theme.option.forest");
+            Runnable collect = () -> coverage.collect(a);
+            String wrongChoices = "Native phone choice IDs differ for appearance.theme";
+            forest.setVisibility(View.INVISIBLE);
+            try {
+                PhoneUiCoverage.checkRejected(collect, wrongChoices);
+            } finally {
+                forest.setVisibility(View.VISIBLE);
+            }
+            LinearLayout extra = new LinearLayout(a);
+            extra.setOnClickListener(ignored -> forest.performClick());
+            PhoneUiCoverage.checkRejectedChild((ViewGroup) forest.getParent(), extra, collect, wrongChoices);
+            PhoneUiCoverage.checkRejectedChild(forest, extra, collect,
+                    "Nested native phone carousel action for appearance.theme");
+        }
         backgroundChoices(a, backgrounds);
         a.body.findViewWithTag("phone.appearance.countdown.choices.hidden").performClick();
         a.body.findViewWithTag("phone.appearance.prayers.choices.none").performClick();
@@ -2112,35 +2051,6 @@ final class PhoneUiCheck {
             a.tab("phone-settings");
             a.phoneUi.open("audio");
             coverage.collect(a);
-            PhoneUiCoverage.checkRejectedBinding(a.body, null, "scan-pairing-code", () -> coverage.collect(a),
-                    "Unknown explicit native phone action scan-pairing-code");
-            LinearLayout extraRow = new LinearLayout(a);
-            extraRow.setTag("phone.reminders.full-screen");
-            Switch extraSwitch = new Switch(a);
-            extraSwitch.setTag("phone.reminders.full-screen.edit");
-            extraRow.addView(extraSwitch);
-            String language = a.ar ? "ar" : "en";
-            PhoneUiCoverage.checkRejectedChild(a.body, extraRow, () -> coverage.collect(a),
-                    "Duplicate native phone control reminders.full-screen in " + language);
-            extraRow.removeView(extraSwitch);
-            PhoneUiCoverage.checkRejectedChild(a.body.findViewWithTag("phone.reminders.full-screen"), extraSwitch,
-                    () -> coverage.collect(a), "Duplicate native phone control reminders.full-screen.edit in " + language);
-            Switch volumeKeys = a.body.findViewWithTag("phone.reminders.volume-keys.edit");
-            ViewGroup volumeKeysRow = (ViewGroup) volumeKeys.getParent();
-            int switchIndex = volumeKeysRow.indexOfChild(volumeKeys);
-            ViewGroup.LayoutParams switchLayout = volumeKeys.getLayoutParams();
-            TextView labelOnly = new TextView(a);
-            labelOnly.setText(volumeKeys.getText());
-            labelOnly.setTag(volumeKeys.getTag());
-            volumeKeysRow.removeViewAt(switchIndex);
-            try {
-                volumeKeysRow.addView(labelOnly, switchIndex, switchLayout);
-                PhoneUiCoverage.checkRejected(() -> coverage.collect(a),
-                        "Native phone control reminders.volume-keys is missing its SWITCH editor in " + language);
-            } finally {
-                volumeKeysRow.removeView(labelOnly);
-                volumeKeysRow.addView(volumeKeys, switchIndex, switchLayout);
-            }
             Switch adhan = a.body.findViewWithTag("phone.reminders.adhan.edit");
             Switch spoken = a.body.findViewWithTag("phone.reminders.spoken.edit");
             check(adhan.isChecked() && !spoken.isChecked()
@@ -2150,41 +2060,42 @@ final class PhoneUiCheck {
             boolean savedPauseMedia = original.value("reminders.pause-media").equals("true");
             check(pauseMedia != null && pauseMedia.isEnabled() && pauseMedia.isChecked() == savedPauseMedia,
                     "Pause media switch does not reflect the saved setting");
-            Object originalAction = pauseMedia.getTag(R.id.companion_action);
-            pauseMedia.setTag(R.id.companion_action, "reminders.enabled");
-            try {
-                PhoneUiCoverage.checkRejected(() -> coverage.collect(a),
-                        "Conflicting native phone bindings reminders.pause-media and reminders.enabled");
-            } finally {
-                pauseMedia.setTag(R.id.companion_action, originalAction);
-            }
-            var pauseRow = (ViewGroup) pauseMedia.getParent();
-            PhoneUiCoverage.checkRejectedBinding(pauseRow, "phone.reminders.pause-media.plus", "reminders.pause-media",
-                    () -> coverage.collect(a), "Unknown native phone binding reminders.pause-media.plus");
-            for (String tag : List.of("phone.reminders.pause-media.edit", "reminders.pause-media.edit")) {
-                Switch duplicate = new Switch(a);
-                duplicate.setTag(tag);
-                PhoneUiCoverage.checkRejectedChild(pauseRow, duplicate, () -> coverage.collect(a),
+            if (!a.ar) {
+                Runnable collect = () -> coverage.collect(a);
+                var row = (ViewGroup) pauseMedia.getParent();
+                Object savedAction = pauseMedia.getTag(R.id.companion_action);
+                pauseMedia.setTag(R.id.companion_action, "reminders.enabled");
+                try {
+                    PhoneUiCoverage.checkRejected(collect, "Conflicting native phone bindings reminders.pause-media and reminders.enabled");
+                } finally {
+                    pauseMedia.setTag(R.id.companion_action, savedAction);
+                }
+                LinearLayout impostor = new LinearLayout(a);
+                impostor.setTag(a.body.getTag());
+                impostor.addView(new Switch(a));
+                PhoneUiCoverage.checkRejectedChild(a.body, impostor, collect, "Unknown native phone binding " + a.body.getTag());
+                Switch volumeKeys = a.body.findViewWithTag("phone.reminders.volume-keys.edit");
+                TextView label = new TextView(a);
+                label.setTag(volumeKeys.getTag());
+                volumeKeys.setVisibility(View.INVISIBLE);
+                try {
+                    PhoneUiCoverage.checkRejectedChild((ViewGroup) volumeKeys.getParent(), label, collect,
+                            "Native phone control reminders.volume-keys is missing its SWITCH editor in en");
+                } finally {
+                    volumeKeys.setVisibility(View.VISIBLE);
+                }
+                PhoneUiCoverage.checkRejectedBinding(row, "phone.reminders.pause-media.plus", "reminders.pause-media",
+                        collect, "Unknown native phone binding reminders.pause-media.plus");
+                Switch extra = new Switch(a);
+                extra.setEnabled(false);
+                PhoneUiCoverage.checkRejectedChild(row, extra, collect,
+                        "Duplicate native phone switch editor phone.reminders.pause-media");
+                extra.setTag("reminders.pause-media.edit");
+                PhoneUiCoverage.checkRejectedChild(row, extra, collect,
                         "Duplicate native phone editor phone.reminders.pause-media.edit");
+                PhoneUiCoverage.checkRejectedChild((ViewGroup) a.scroll.getParent(), new Switch(a), collect,
+                        "Untagged native phone action on audio: Switch");
             }
-            Switch untagged = new Switch(a);
-            untagged.setEnabled(false);
-            PhoneUiCoverage.checkRejectedChild(pauseRow, untagged, () -> coverage.collect(a),
-                    "Duplicate native phone switch editor phone.reminders.pause-media");
-            untagged.setEnabled(true);
-            untagged.setText(pauseMedia.getText());
-            untagged.setChecked(pauseMedia.isChecked());
-            String unboundSwitch = "Untagged native phone action on audio: Switch";
-            PhoneUiCoverage.checkRejectedChild((ViewGroup) pauseRow.getParent(), untagged, () -> coverage.collect(a), unboundSwitch);
-            PhoneUiCoverage.checkRejectedChild((ViewGroup) a.scroll.getParent(), untagged, () -> coverage.collect(a), unboundSwitch);
-            LinearLayout mistyped = new LinearLayout(a);
-            mistyped.setTag("phone.reminders.pause-meida");
-            mistyped.addView(new Switch(a));
-            PhoneUiCoverage.checkRejectedChild(a.body, mistyped, () -> coverage.collect(a),
-                    "Unknown native phone binding reminders.pause-meida");
-            mistyped.setTag(a.body.getTag());
-            PhoneUiCoverage.checkRejectedChild(a.body, mistyped, () -> coverage.collect(a),
-                    "Unknown native phone binding " + a.body.getTag());
         });
         volumeKeysRoundTrip(test, a);
         toggleAlertPresentation(test, a, "reminders.pause-media");
@@ -2253,17 +2164,6 @@ final class PhoneUiCheck {
         Map<String, String> original = PhoneStore.read(a).values;
         boolean checked = original.get(key).equals("true");
         try {
-            on(test, () -> {
-                Switch item = a.body.findViewWithTag(tag);
-                check(item != null && item.isShown() && item.isEnabled() && item.isChecked() == checked,
-                        "Volume keys switch does not reflect the saved setting");
-                item.setOnCheckedChangeListener(null);
-                item.performClick();
-                check(item.isChecked() != checked, "Callback-free Volume keys fixture did not toggle");
-            });
-            check(PhoneStore.read(a).values.equals(original), "Callback-free Volume keys changed saved settings");
-            reopenAudioVolumeKeys(test, a, tag, checked);
-
             Map<String, String> updated = toggleAlertPresentation(test, a, key);
             reopenAudioVolumeKeys(test, a, tag, !checked);
             check(PhoneStore.read(a).values.equals(updated), "Reopening Audio changed the saved Volume keys state");

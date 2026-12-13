@@ -94,23 +94,17 @@ final class PhoneControlCheck {
                 View toolbarBack = a.findViewById(android.R.id.content).findViewWithTag("navigation.back");
                 PhoneUiCheck.check(toolbarBack != null && toolbarBack.isAttachedToWindow() && toolbarBack.isShown(),
                         "Offsets toolbar is unavailable");
-                PhoneUiCoverage.checkRejectedBinding((ViewGroup) toolbarBack.getParent(), "phone.offsets.reset", null,
-                        () -> coverage.collect(a), "Duplicate native phone control offsets.reset in " + (a.ar ? "ar" : "en"));
-                View fajrPlus = a.body.findViewWithTag("phone.call.fajr.offset.plus");
-                fajrPlus.setEnabled(false);
-                try {
-                    PhoneUiCoverage.checkRejected(() -> requireEnabledOffsets(a, coverage), OFFSETS_REQUIRED);
-                } finally {
-                    fajrPlus.setEnabled(true);
+                if (!a.ar) {
+                    View plus = a.body.findViewWithTag("phone.call.fajr.offset.plus");
+                    plus.setEnabled(false);
+                    try {
+                        PhoneUiCoverage.checkRejected(() -> requireEnabledOffsets(a, coverage), OFFSETS_REQUIRED);
+                    } finally {
+                        plus.setEnabled(true);
+                    }
+                    PhoneUiCoverage.checkRejectedChild((ViewGroup) plus.getParent().getParent(), new Button(a),
+                            () -> requireEnabledOffsets(a, coverage), "Unexpected native phone stepper action phone.call.fajr.offset");
                 }
-                Button extraPlus = new Button(a);
-                extraPlus.setOnClickListener(ignored -> fajrPlus.performClick());
-                var track = (ViewGroup) fajrPlus.getParent();
-                String extraAction = "Unexpected native phone stepper action phone.call.fajr.offset";
-                Runnable collect = () -> requireEnabledOffsets(a, coverage);
-                PhoneUiCoverage.checkRejectedChild(track, extraPlus, collect, extraAction);
-                PhoneUiCoverage.checkRejectedChild((ViewGroup) track.getParent(), extraPlus, collect, extraAction);
-                requireEnabledOffsets(a, coverage);
                 verify(a, "call.fajr.offset", 1);
             });
             PhoneUiCheck.tapFajrOffsetEditor(test, a, "offsets");

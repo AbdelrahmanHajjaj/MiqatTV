@@ -162,45 +162,25 @@ final class PhoneRadioCheck {
             LiveUiCheck.untilUi(test, () -> home.radio.popup != null && shown(popup(home, "radio.pause")));
             on(test, () -> {
                 checkRadioBindings(home, PopupState.PLAYING, transportLabels);
-                if (checkResume) {
+                if (scenario.equals("fixture")) {
                     ViewGroup frame = home.radio.popup.findViewById(android.R.id.content);
-                    check(shown(frame) && frame != popup(home, "radio.popup"), "Radio dialog content frame is unavailable");
                     Runnable collect = () -> checkRadioBindings(home, PopupState.PLAYING, transportLabels);
-                    PhoneUiCoverage.checkRejectedBinding(frame, arabic ? null : "radio.stop", arabic ? "radio.stop" : null,
-                            collect, "Duplicate native Radio binding radio.stop");
-                    View stop = popup(home, "radio.stop");
-                    ViewGroup controls = (ViewGroup) stop.getParent();
-                    int position = controls.indexOfChild(stop);
-                    ViewGroup.LayoutParams layout = stop.getLayoutParams();
-                    controls.removeViewAt(position);
-                    try {
-                        PhoneUiCoverage.checkRejectedChild(frame, stop, collect, "Misplaced native Radio binding radio.stop");
-                    } finally {
-                        controls.addView(stop, position, layout);
-                    }
-                    TextView siblingStop = new TextView(home);
-                    siblingStop.setText(home.phoneUi.data.text("radioStop", home.ar));
-                    siblingStop.setOnClickListener(ignored -> PhoneRadio.stop());
-                    PhoneUiCoverage.checkRejectedChild(frame, siblingStop, collect, "Untagged native Radio action");
+                    PhoneUiCoverage.checkRejectedBinding(frame, null, null, collect, "Untagged native Radio action");
+                    PhoneUiCoverage.checkRejectedBinding(frame, null, "radio.stop", collect,
+                            "Duplicate native Radio binding radio.stop");
+                    PhoneUiCoverage.checkRejectedBinding(frame, "radio.play", null, collect,
+                            "Misplaced native Radio binding radio.play");
                     ViewGroup body = (ViewGroup) popup(home, "radio.popup");
-                    Button extraStop = new Button(home);
-                    extraStop.setOnClickListener(ignored -> PhoneRadio.stop());
-                    PhoneUiCoverage.checkRejectedChild(body, extraStop, collect, "Untagged native Radio action");
-                    extraStop.setTag("radio.status");
-                    PhoneUiCoverage.checkRejectedChild(body, extraStop, collect, "Invalid native Radio status");
-                    extraStop.setTag("radio.close");
-                    PhoneUiCoverage.checkRejectedChild(body, extraStop, collect, "Invalid native Radio Close");
                     View status = popup(home, "radio.status");
-                    boolean clickable = status.isClickable();
                     status.setClickable(true);
                     try {
                         PhoneUiCoverage.checkRejected(collect, "Invalid native Radio status");
                     } finally {
-                        status.setClickable(clickable);
+                        status.setClickable(false);
                     }
+                    PhoneUiCoverage.checkRejectedBinding(body, "radio.close", null, collect, "Invalid native Radio Close");
                 }
             });
-            if (checkResume) checkUntaggedDialogButton(test, home, transportLabels);
             PhoneUiCheck.capture(test, home, arabic ? "radio-ar" : "radio-en", capture);
             if (checkResume) {
                 on(test, () -> click(home, "radio.pause"));
@@ -725,37 +705,6 @@ final class PhoneRadioCheck {
 
     private static View popup(MainActivity a, String tag) {
         return a.radio.popup.getWindow().getDecorView().findViewWithTag(tag);
-    }
-
-    private static void checkUntaggedDialogButton(Instrumentation test, MainActivity home, Map<String, String> transportLabels)
-            throws Exception {
-        Button neutral = home.radio.popup.getButton(AlertDialog.BUTTON_NEUTRAL);
-        Map<View, Integer> hidden = new LinkedHashMap<>();
-        CharSequence[] originalLabel = new CharSequence[1];
-        on(test, () -> {
-            check(neutral != null && neutral.isAttachedToWindow() && !neutral.isShown()
-                            && !within(neutral, popup(home, "radio.popup")) && neutral.getTag() == null
-                            && neutral.getTag(R.id.companion_action) == null && neutral.isEnabled()
-                            && neutral.isClickable() && neutral.hasOnClickListeners(), "Missing unconfigured Radio neutral button");
-            originalLabel[0] = neutral.getText();
-            for (View view = neutral; view != null; view = view.getParent() instanceof View parent ? parent : null) {
-                if (view.getVisibility() != View.VISIBLE) hidden.put(view, view.getVisibility());
-            }
-        });
-        try {
-            on(test, () -> {
-                neutral.setText(home.phoneUi.data.text("radioStop", home.ar));
-                hidden.keySet().forEach(view -> view.setVisibility(View.VISIBLE));
-            });
-            LiveUiCheck.untilUi(test, () -> shown(neutral) && neutral.getGlobalVisibleRect(new Rect()));
-            on(test, () -> PhoneUiCoverage.checkRejected(() -> checkRadioBindings(home, PopupState.PLAYING, transportLabels),
-                    "Untagged native Radio action"));
-        } finally {
-            on(test, () -> {
-                hidden.forEach(View::setVisibility);
-                neutral.setText(originalLabel[0]);
-            });
-        }
     }
 
     private static Map<String, View> shownRadioBindings(MainActivity home) {

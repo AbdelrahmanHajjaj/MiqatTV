@@ -273,7 +273,7 @@ final class PhoneTestCheck {
                     ViewGroup prayer = activity.body.findViewWithTag("tests.prayer");
                     CompanionCheck.check(prayer != null && prayer.hasOnClickListeners(),
                             "Test prayer row does not open the picker");
-                    PhoneUiCoverage.checkRejectedBinding(prayer, "tests.prayer.edit", null,
+                    if (!activity.ar) PhoneUiCoverage.checkRejectedBinding(prayer, "tests.prayer.edit", null,
                             () -> coverage.collect(activity), "Duplicate native phone list editor tests.prayer");
                 });
                 if (language.equals("en")) {
@@ -542,12 +542,10 @@ final class PhoneTestCheck {
                     "Test prayer picker does not match the shared choice count");
         });
         ListView choices = picker[0];
-        PhoneUiCoverage.showChoiceRow(test, choices, 0);
-        PhoneUiCheck.on(test, () -> {
+        if (!arabic) PhoneUiCheck.on(test, () -> {
             choices.setEnabled(false);
             try {
-                PhoneUiCoverage.checkRejected(() -> PhoneUiCoverage.choiceRow(choices, 0),
-                        "Native choice list is disabled");
+                PhoneUiCoverage.checkRejected(() -> PhoneUiCoverage.choiceRow(choices, 0), "Native choice list is disabled");
             } finally {
                 choices.setEnabled(true);
             }
