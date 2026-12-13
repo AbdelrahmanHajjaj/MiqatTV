@@ -9,6 +9,7 @@ import android.os.ParcelFileDescriptor;
 import android.util.Log;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -103,7 +104,10 @@ public final class ManualUpdatePackage {
         try (InputStream input = Files.newInputStream(path)) {
             byte[] buffer = new byte[BUFFER_SIZE];
             int count;
-            while ((count = input.read(buffer)) != -1) hash.update(buffer, 0, count);
+            while ((count = input.read(buffer)) != -1) {
+                checkCancelled();
+                hash.update(buffer, 0, count);
+            }
         }
         return PublicRelease.hex(hash.digest());
     }
@@ -112,7 +116,9 @@ public final class ManualUpdatePackage {
         if (destination == null || !ContentResolver.SCHEME_CONTENT.equals(destination.getScheme()))
             throw new IOException("Choose a document for the TV update");
         synchronized (ManualUpdatePackage.class) {
+            checkCancelled();
             if (!digest.equals(digest(file))) throw new IOException("The selected APK changed");
+            checkCancelled();
             try (AssetFileDescriptor document = activity.getContentResolver().openAssetFileDescriptor(destination, "wt")) {
                 if (document == null) throw new IOException("Cannot open the selected update destination");
                 writeDocument(file, document);
@@ -122,8 +128,14 @@ public final class ManualUpdatePackage {
 
     static void writeDocument(Path source, AssetFileDescriptor document) throws IOException {
         try (OutputStream output = document.createOutputStream()) {
-            try {
-                Files.copy(source, output);
+            try (InputStream input = Files.newInputStream(source)) {
+                byte[] buffer = new byte[BUFFER_SIZE];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    checkCancelled();
+                    output.write(buffer, 0, count);
+                }
+                checkCancelled();
                 output.flush();
             } catch (IOException failure) {
                 ParcelFileDescriptor descriptor = document.getParcelFileDescriptor();
@@ -138,6 +150,10 @@ public final class ManualUpdatePackage {
                 throw failure;
             }
         }
+    }
+
+    private static void checkCancelled() throws InterruptedIOException {
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Update APK operation cancelled");
     }
 
     public void discard() throws IOException {

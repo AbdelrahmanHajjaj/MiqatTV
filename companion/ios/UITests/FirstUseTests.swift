@@ -1057,7 +1057,7 @@ final class FirstUseTests: XCTestCase {
     func testUnverifiedLGUpdatePreparation() {
         for (arabic, rejection) in [(false, "credential"), (true, "certificate")] {
             let app = launch(language: arabic ? "ar" : "en", region: arabic ? "EG" : "US",
-                             fixture: true, lgRejection: rejection)
+                             fixture: true, verificationRejection: rejection)
             let refresh = app.buttons[arabic ? "تحديث من التلفاز" : "Refresh from TV"]
             let connect = app.buttons[arabic ? "الاتصال بالتلفاز" : "Connect to TV"]
             let scan = app.buttons[arabic ? "مسح رمز التلفاز" : "Scan TV QR code"]
@@ -1106,14 +1106,40 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
+    func testUnverifiedManageTVApps() {
+        for (arabic, rejection) in [(false, "credential"), (true, "certificate")] {
+            let app = launch(language: arabic ? "ar" : "en", region: arabic ? "EG" : "US",
+                             fixture: true, verificationRejection: rejection, manageApps: true)
+            let refresh = app.buttons[arabic ? "تحديث من التلفاز" : "Refresh from TV"]
+            let connect = app.buttons[arabic ? "الاتصال بالتلفاز" : "Connect to TV"]
+            let scan = app.buttons[arabic ? "مسح رمز التلفاز" : "Scan TV QR code"]
+            for _ in 0..<2 {
+                reveal(refresh, in: app)
+                XCTAssertTrue(app.staticTexts[arabic ? "غير متصل" : "Disconnected"].exists)
+                XCTAssertFalse(scan.exists)
+                XCTAssertFalse(connect.exists)
+                tap(refresh)
+                reveal(connect, in: app)
+                XCTAssertTrue(connect.isEnabled)
+                tap(connect)
+            }
+            reveal(scan, in: app)
+            XCTAssertFalse(connect.exists)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     private func launch(language: String = "en", region: String = "US", fixture: Bool = false,
-                        comparisonCity: String? = nil, scheduledVoice: String? = nil, lgRejection: String? = nil) -> XCUIApplication {
+                        comparisonCity: String? = nil, scheduledVoice: String? = nil, verificationRejection: String? = nil,
+                        manageApps: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = fixture ? XCUIApplication(bundleIdentifier: "tv.miqat.ios.fixture") : XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "\(language)_\(region)"]
         if let scheduledVoice { app.launchEnvironment["MIQAT_SCHEDULED_VOICE"] = scheduledVoice }
         if let comparisonCity { app.launchEnvironment["MIQAT_REFERENCE_CITY"] = comparisonCity }
-        if let lgRejection { app.launchEnvironment["MIQAT_LG_REJECTION"] = lgRejection }
+        if let verificationRejection { app.launchEnvironment["MIQAT_VERIFICATION_REJECTION"] = verificationRejection }
+        if manageApps { app.launchEnvironment["MIQAT_MANAGE_APPS"] = "1" }
         app.launch()
         return app
     }

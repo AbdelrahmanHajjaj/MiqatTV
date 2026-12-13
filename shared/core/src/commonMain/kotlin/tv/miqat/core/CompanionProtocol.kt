@@ -26,6 +26,11 @@ object CompanionProtocol {
 
     fun refreshAfterCommand(status: String): Boolean = status == "accepted" || status == "unavailable"
 
+    fun isStopCommand(command: String): Boolean = command == "radio.stop" || command == "tests.cancel"
+
+    fun canUseAdvertisedStop(command: String, local: Int, authenticated: Int, advertised: Int): Boolean =
+        isStopCommand(command) && local in (LEGACY_VERSION + 1)..MAX_VERSION && authenticated == local && advertised == local
+
     fun acceptsCommandValue(command: String, value: String): Boolean =
         value.length <= MAX_COMMAND_VALUE_LENGTH && (command == "device.inputs" || value.isEmpty())
 

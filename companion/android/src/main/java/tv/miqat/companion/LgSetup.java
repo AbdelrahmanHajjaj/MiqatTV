@@ -379,8 +379,7 @@ final class LgSetup {
                         retryPassphrase.clear();
                         passphrase = "";
                     }
-                    if (client != null) client.close();
-                    client = null;
+                    disconnect();
                     message = "lg_failed";
                     a.render();
                 });
@@ -502,10 +501,7 @@ final class LgSetup {
         if (!currentDownload(session, target, selectedChannel)) return;
         downloading = false;
         if (error instanceof LgInstall.VersionReadFailed) {
-            client = null;
-            connected = false;
-            version = "";
-            session.close();
+            disconnect();
             message = "lg_reconnect";
         } else {
             message = "tv_public_failed";
@@ -559,11 +555,16 @@ final class LgSetup {
     }
 
     private <T> void run(Callable<T> work, Consumer<T> done) {
+        LgInstall session = client;
         a.network(
                 work,
-                done,
+                value -> {
+                    if (a.lgSetup == this && session == client && a.page.equals("lg-setup")) done.accept(value);
+                },
                 () -> {
-                    close();
+                    if (a.lgSetup != this || session != client || !a.page.equals("lg-setup")) return;
+                    if (updateOnly && session != null && connected) disconnect();
+                    else close();
                     message = "lg_failed";
                     a.render();
                 });
@@ -573,7 +574,12 @@ final class LgSetup {
         retryPassphrase.clear();
         passphrase = "";
         if (connected) message = a.networkBusy ? "lg_failed" : "lg_reconnect";
+        disconnect();
+    }
+
+    private void disconnect() {
         connected = false;
+        version = "";
         LgInstall transport = client;
         client = null;
         if (transport != null) transport.close();

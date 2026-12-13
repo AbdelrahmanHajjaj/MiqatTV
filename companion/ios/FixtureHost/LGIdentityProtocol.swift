@@ -1,10 +1,11 @@
 import Foundation
 
 final class LGIdentityProtocol: URLProtocol {
+    static let manageApps = ProcessInfo.processInfo.environment["MIQAT_MANAGE_APPS"] == "1"
     static let tv = PairedTV(endpoint: TVEndpoint(url: URL(string: "https://192.168.1.254:45761")!,
                                                   pin: String(repeating: "a", count: 64)),
                              clientID: String(repeating: "c", count: 43), secret: String(repeating: "s", count: 43),
-                             name: "Fixture TV", profile: "lg", pending: false)
+                             name: "Fixture TV", profile: manageApps ? "android" : "lg", pending: false)
     @MainActor static let pairings: PairedTVs = {
         let store = PairedTVs()
         store.load { [tv] }
@@ -34,16 +35,19 @@ final class LGIdentityProtocol: URLProtocol {
         }
         let status: Int
         switch attempt {
+        case 1 where Self.manageApps:
+            client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+            return
         case 1: status = 503
         case 2...4: status = 200
         default:
-            if ProcessInfo.processInfo.environment["MIQAT_LG_REJECTION"] == "certificate" {
+            if ProcessInfo.processInfo.environment["MIQAT_VERIFICATION_REJECTION"] == "certificate" {
                 client?.urlProtocol(self, didFailWithError: URLError(.serverCertificateUntrusted))
                 return
             }
             status = 403
         }
-        let body = Data(#"{"protocol":1,"profile":"lg","name":"Fixture TV"}"#.utf8)
+        let body = Data(#"{"protocol":1,"profile":"\#(Self.tv.profile)","name":"Fixture TV"}"#.utf8)
         let headers = ["Content-Type": "application/json", "Content-Length": String(body.count)]
         guard let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers) else {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))

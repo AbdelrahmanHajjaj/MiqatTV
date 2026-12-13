@@ -20,10 +20,12 @@ struct FixtureApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if ProcessInfo.processInfo.environment["MIQAT_LG_REJECTION"] != nil {
+            if ProcessInfo.processInfo.environment["MIQAT_VERIFICATION_REJECTION"] != nil {
                 let preferences = PhonePreferences()
+                let action: PairedInstallerAction = LGIdentityProtocol.manageApps
+                    ? .manageApps(LGIdentityProtocol.tv) : .updateLG(LGIdentityProtocol.tv)
                 NavigationStack {
-                    TVPackageView(preferences: preferences, page: .paired(.updateLG(LGIdentityProtocol.tv)),
+                    TVPackageView(preferences: preferences, page: .paired(action),
                                   identityConfiguration: LGIdentityProtocol.configuration)
                 }
                     .environmentObject(LGIdentityProtocol.pairings)

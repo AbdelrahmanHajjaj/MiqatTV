@@ -212,16 +212,28 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
     @MainActor func verifiedVersion(for tv: PairedTV, scannedVersion: Int? = nil) async throws -> Int32 {
         guard !tv.pending else { throw TVConnectionError.invalid }
         let identity = try await self.identity(for: tv)
+        if identity.profile != tv.profile, identity.verifiedVersion(savedProfile: identity.profile) != nil {
+            throw TVConnectionError.denied
+        }
         guard let version = identity.verifiedVersion(savedProfile: tv.profile, scannedVersion: scannedVersion)
         else { throw TVConnectionError.unconfirmedProtocol }
         return version
     }
 
-    @MainActor func remote(for tv: PairedTV) async throws -> TVRemoteInventory {
+    @MainActor private func remoteVersion(for tv: PairedTV) async throws -> Int32 {
         let peer = try await verifiedVersion(for: tv)
         let rules = CompanionProtocol.shared
         let version = rules.remoteVersion(local: Int32(TVProtocol.current.version), authenticatedPeer: peer)
         guard version != rules.NO_VERSION else { throw TVConnectionError.protocolMismatch(peer: peer) }
+        return version
+    }
+
+    @MainActor func remote(for tv: PairedTV) async throws -> TVRemoteInventory {
+        let version = try await remoteVersion(for: tv)
+        return try await remote(for: tv, version: version)
+    }
+
+    @MainActor private func remote(for tv: PairedTV, version: Int32) async throws -> TVRemoteInventory {
         let state: TVRemoteState
         do {
             state = try await exchange("remote", as: TVRemoteState.self, credential: tv.credential,
@@ -231,12 +243,23 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
             return TVRemoteInventory(version: version, state: .unavailable)
         }
         guard let supported = state.supported(allowed: TVProtocol.current.commands) else { throw TVConnectionError.invalid }
-        return TVRemoteInventory(version: version, state: supported)
+        return TVRemoteInventory(version: version, state: supported, pairing: tv)
     }
 
-    @MainActor func command(_ id: String, value: String, on tv: PairedTV) async throws
+    @MainActor func command(_ id: String, value: String, on tv: PairedTV, previous: TVRemoteInventory?) async throws
         -> (inventory: TVRemoteInventory, status: TVRemoteState.Result.Status, needsReadback: Bool) {
-        let inventory = try await remote(for: tv)
+        let version = try await remoteVersion(for: tv)
+        let inventory: TVRemoteInventory
+        do {
+            inventory = try await remote(for: tv, version: version)
+        } catch {
+            try Task.checkCancellation()
+            guard let previous, previous.canUseAdvertisement(id, value: value, on: tv,
+                    local: Int32(TVProtocol.current.version), verified: version, allowed: TVProtocol.current.commands,
+                    after: error) else { throw error }
+            Self.reportFailure(error, action: "Using previously advertised stop after TV inventory refresh failed")
+            inventory = previous
+        }
         return try await inventory.perform(id, value: value, allowed: TVProtocol.current.commands) {
             do {
                 return try await self.exchange("command", as: TVRemoteState.Result.self, body: ["id": id, "value": value],

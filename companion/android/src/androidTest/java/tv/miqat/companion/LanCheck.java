@@ -349,6 +349,7 @@ final class LanCheck {
         AtomicReference<Pairing.Grant> competingCompletion = new AtomicReference<>();
         AtomicReference<String> legacyAction = new AtomicReference<>();
         AtomicReference<String> legacyInput = new AtomicReference<>();
+        AtomicInteger inventoryStatus = new AtomicInteger(200);
         Map<String, TlsServer.Response> legacyReplies = Collections.synchronizedMap(new java.util.HashMap<>());
         try (TlsServer server =
                         new TlsServer(
@@ -363,6 +364,8 @@ final class LanCheck {
                                         if (bearer == null || !bearer.equals(request.headers.get("authorization")))
                                             return new TlsServer.Response(403, "{\"error\":\"denied\"}");
                                         if (request.method.equals("GET") && request.path.equals("/v1/remote")) {
+                                            if (inventoryStatus.get() != 200)
+                                                return new TlsServer.Response(inventoryStatus.get(), "{}");
                                             JSONArray offered = new JSONArray().put("device.home").put("future.action");
                                             String action = legacyAction.get(), input = legacyInput.get();
                                             if (action != null) offered.put(action);
@@ -395,6 +398,8 @@ final class LanCheck {
                                         if (competing != null) pairing.finish(competing.id, competing.secret, SystemClock.elapsedRealtime());
                                     }
                                     TlsServer.Response response = routes.handle(request);
+                                    if (response.status == 200 && request.path.equals("/v1/remote") && inventoryStatus.get() != 200)
+                                        return new TlsServer.Response(inventoryStatus.get(), "{}");
                                     HeldPairReply held = pairingRotation.get();
                                     if (held != null) held.observe(request, response);
                                     if (peerVersion == CompanionProtocol.LEGACY_VERSION && response.status == 200) {
@@ -772,6 +777,11 @@ final class LanCheck {
                     legacyAction.set(stop);
                     upgradedPhone.readRemote();
                     check("uncertain".equals(upgradedPhone.command("device.home", "").getString("status")));
+                    inventoryStatus.set(503);
+                    requests.clear();
+                    rejects(() -> upgradedPhone.command(stop, ""));
+                    check(requests.equals(Arrays.asList("GET /v1/info", "GET /v1/remote")));
+                    inventoryStatus.set(200);
                     requests.clear();
                     check("accepted".equals(upgradedPhone.command(stop, "").getString("status")));
                     check(requests.equals(Arrays.asList("GET /v1/info", "GET /v1/remote", "POST /v1/command")));
@@ -798,6 +808,33 @@ final class LanCheck {
             rejects(() -> adapter.command("device.home", ""));
             adapter.readRemote();
             check(commands[0] == executed && !adapter.remoteUncertain);
+            for (String stop : new String[]{"radio.stop", "tests.cancel"}) {
+                dropCommand[0] = true;
+                check("uncertain".equals(adapter.command("device.home", "").getString("status")));
+                inventoryStatus.set(503);
+                requests.clear();
+                rejects(adapter::readRemote);
+                int beforeStop = commands[0];
+                check("accepted".equals(adapter.command(stop, "").getString("status")));
+                check(commands[0] == beforeStop + 1 && requests.equals(Arrays.asList(
+                        "GET /v1/info", "GET /v1/remote", "GET /v1/info", "GET /v1/remote", "POST /v2/command")));
+                rejects(() -> adapter.command("radio.play", ""));
+                inventoryStatus.set(404);
+                check("unavailable".equals(adapter.command(stop, "").getString("status")));
+                inventoryStatus.set(503);
+                rejects(() -> adapter.command(stop, ""));
+                check(commands[0] == beforeStop + 1);
+                inventoryStatus.set(200);
+                adapter.readRemote();
+            }
+            inventoryStatus.set(403);
+            rejects(() -> adapter.command("radio.stop", ""));
+            inventoryStatus.set(503);
+            requests.clear();
+            rejects(() -> adapter.command("radio.stop", ""));
+            check(requests.equals(Arrays.asList("GET /v1/info", "GET /v1/remote")));
+            inventoryStatus.set(200);
+            adapter.readRemote();
             adapter.read();
             uncertain[0] = true;
             tv.miqat.companion.core.SaveResult outcome =

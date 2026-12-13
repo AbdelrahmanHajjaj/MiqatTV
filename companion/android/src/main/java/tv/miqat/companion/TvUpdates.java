@@ -89,7 +89,11 @@ final class TvUpdates {
             if (a.real() != target || a.isFinishing()) return;
             a.startActivityForResult(new android.content.Intent(a, SetupActivity.class).putExtra("manage-tv-apps", verified)
                     .putExtra(SetupActivity.EXTRA_PAIRED_PIN, target.phone.pin), SetupActivity.REQUEST_SETUP);
-        }, () -> a.notice("disconnected"));
+        }, error -> {
+            if (a.real() != target || a.isFinishing()) return;
+            if (LanTv.isPairingRejected(error)) a.navigate("pair");
+            else a.notice(LanTv.protocolUpdateMessage(error, "disconnected"));
+        });
     }
 
     void render() {

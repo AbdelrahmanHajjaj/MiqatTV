@@ -169,6 +169,7 @@ final class InstallationCheck {
                 CompanionCheck.check(phone.pairingUi.pairState.isEmpty() && scan != null && scan.isEnabled(),
                         "Setup must not automatically approve a phone");
             });
+            unavailableManageVerification(test, phone);
             test.runOnMainSync(phone::finish);
             test.waitForIdleSync();
         } finally {
@@ -176,6 +177,43 @@ final class InstallationCheck {
             if (original == null) restore.remove("settings");
             else restore.putString("settings", original);
             CompanionCheck.check(restore.commit(), "Cannot restore installer palette fixture");
+        }
+    }
+
+    private static void unavailableManageVerification(Instrumentation test, MainActivity phone) throws Exception {
+        String host = "127.0.0.2";
+        TlsIdentity identity = new TlsIdentity();
+        Phones.Phone paired = new Phones.Phone("https://" + host + ":45761", identity.pin, identity.encodedCertificate(),
+                "i".repeat(43), "s".repeat(43), "Offline Manage fixture", "android", false);
+        android.content.SharedPreferences ports = phone.getSharedPreferences("android-tv-installation", Activity.MODE_PRIVATE);
+        String portKey = "port-" + host;
+        CompanionCheck.check(!ports.contains(portKey), "Manage fixture needs an unused debugging endpoint");
+        File adbKey = new File(phone.getFilesDir(), "adb.key");
+        boolean hadKey = adbKey.exists();
+        phone.phones.put(paired);
+        SetupActivity installer = null;
+        try {
+            CompanionCheck.check(ports.edit().putInt(portKey, 5555).commit(), "Cannot stage remembered Manage port");
+            PhoneUiCheck.on(test, () -> phone.navigate("tv-setup"));
+            installer = openSetup(test, phone, () -> phone.startActivityForResult(new Intent(phone, SetupActivity.class)
+                    .putExtra("manage-tv-apps", host).putExtra(SetupActivity.EXTRA_PAIRED_PIN, paired.pin), SetupActivity.REQUEST_SETUP));
+            SetupActivity current = installer;
+            String retry = current.getString(tv.miqat.installer.R.string.try_again);
+            LiveUiCheck.untilUi(test, () -> current.hasWindowFocus() && !current.isFinishing()
+                    && find(current.getWindow().getDecorView(), phone.t("disconnected")) != null
+                    && find(current.getWindow().getDecorView(), retry) != null);
+            CompanionCheck.check(adbKey.exists() == hadKey
+                    && phone.phones.read().stream().anyMatch(record -> record.credential().equals(paired.credential())),
+                    "A connection failure must keep the selected TV in Manage without starting debugging");
+            phone.phones.remove(paired);
+            PhoneUiCheck.on(test, () -> find(current.getWindow().getDecorView(), retry).performClick());
+            LiveUiCheck.untilUi(test, () -> current.isDestroyed() && phone.hasWindowFocus() && phone.page.equals("pair")
+                    && phone.getWindow().getDecorView().findViewWithTag("pair.scan") != null);
+            CompanionCheck.check(adbKey.exists() == hadKey, "A removed grant must return to QR without starting debugging");
+        } finally {
+            if (installer != null && !installer.isDestroyed()) test.runOnMainSync(installer::finish);
+            phone.phones.remove(paired);
+            CompanionCheck.check(ports.edit().remove(portKey).commit(), "Cannot remove fixture Manage port");
         }
     }
 
@@ -282,6 +320,11 @@ final class InstallationCheck {
     }
 
     private static void interruptedExport(Instrumentation test, MainActivity phone, Uri output, File candidate) throws Exception {
+        byte[] original = "Existing document".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        try (var document = phone.getContentResolver().openOutputStream(output, "wt")) {
+            CompanionCheck.check(document != null, "Could not prepare the existing export destination");
+            document.write(original);
+        }
         Intent destination = new Intent().setData(output);
         Instrumentation.ActivityMonitor choose = new Instrumentation.ActivityMonitor() {
             @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
@@ -306,6 +349,11 @@ final class InstallationCheck {
             }
             CompanionCheck.check(phone.io.awaitTermination(25, java.util.concurrent.TimeUnit.SECONDS),
                     "Interrupted export worker did not finish");
+            try (InputStream document = replacement.getContentResolver().openInputStream(output)) {
+                CompanionCheck.check(document != null && java.util.Arrays.equals(digest(document),
+                                java.security.MessageDigest.getInstance("SHA-256").digest(original)),
+                        "A cancelled Save touched the existing document before the user retried");
+            }
             LiveUiCheck.click(test, replacement, "tv.update.save");
             MainActivity current = replacement;
             LiveUiCheck.untilUi(test, () -> find(current.body, current.t("tv_manual_update_saved")) != null);
@@ -323,6 +371,15 @@ final class InstallationCheck {
     private static void startSave(Instrumentation test, MainActivity phone) throws Exception {
         LiveUiCheck.click(test, phone, "tv.update.save");
         LiveUiCheck.untilUi(test, () -> phone.networkBusy && "tv_manual_update_save".equals(phone.networkMessage));
+        LiveUiCheck.until(() -> {
+            for (var entry : Thread.getAllStackTraces().entrySet()) {
+                Thread worker = entry.getKey();
+                if (worker.isInterrupted() || worker.getState() != Thread.State.BLOCKED) continue;
+                for (StackTraceElement frame : entry.getValue())
+                    if (tv.miqat.installer.ManualUpdatePackage.class.getName().equals(frame.getClassName())) return true;
+            }
+            return false;
+        }, () -> "The current Save worker did not reach the held APK export lock");
     }
 
     private static void checkSaveAvailable(Instrumentation test, MainActivity phone) throws Exception {

@@ -45,8 +45,12 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
         } catch (java.io.IOException | java.security.GeneralSecurityException | java.net.URISyntaxException
                 | org.json.JSONException | IllegalStateException | IllegalArgumentException failure) {
             Log.w(TAG, "Saved TV identity could not be verified for setup", failure);
-            returnToPairing();
-            throw failure;
+            if (LanTv.isPairingRejected(failure)) {
+                returnToPairing();
+                throw failure;
+            }
+            String key = LanTv.protocolUpdateMessage(failure, "disconnected");
+            throw new VerificationUnavailable(PhoneData.get(this).text(key, PhoneAlarms.arabic(this)), failure);
         }
     }
 

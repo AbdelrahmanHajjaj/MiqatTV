@@ -51,6 +51,12 @@ public final class LanClient {
     }
     private enum Reply { CURRENT, PAIRED_IDENTITY, LEGACY_REMOTE }
 
+    public static final class InventoryUnavailable extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        private InventoryUnavailable(String message, Throwable cause) { super(message, cause); }
+    }
+
     public final class Remote {
         private final String credential;
         private final int version;
@@ -61,6 +67,14 @@ public final class LanClient {
         }
 
         public boolean current() { return version == config.version; }
+
+        public boolean canUseAdvertisement(Remote previous, String command) {
+            return previous != null && previous.owner() == LanClient.this
+                    && Pairing.equal(credential, previous.credential)
+                    && CompanionProtocol.INSTANCE.canUseAdvertisedStop(command, config.version, version, previous.version);
+        }
+
+        private LanClient owner() { return LanClient.this; }
 
         public Result read() throws Exception {
             return request("GET", "/v1/remote", null, null, credential, null, responseMode());
@@ -167,6 +181,8 @@ public final class LanClient {
     private Result request(String method,String path,JSONObject body,File file,String credential,java.util.function.IntConsumer progress,Reply reply)throws Exception {
         certificate.checkValidity();
         HttpsURLConnection connection=(HttpsURLConnection)new URL(endpoint.url+path).openConnection(Proxy.NO_PROXY);
+        boolean inventory = method.equals("GET") && path.equals("/v1/remote");
+        boolean recoverableRead = inventory;
         try {
             connection.setSSLSocketFactory(factory);
             connection.setHostnameVerifier((host,session)->{
@@ -209,6 +225,10 @@ public final class LanClient {
                 try(java.io.OutputStream out=connection.getOutputStream()){out.write(bytes);}
             }
             int status=connection.getResponseCode();
+            if (inventory && status >= 500 && status < 600)
+                throw new InventoryUnavailable("TV inventory returned HTTP " + status, null);
+            recoverableRead = inventory && status == 200
+                    && Integer.toString(wireVersion).equals(connection.getHeaderField(CompanionProtocol.HEADER));
             if(status>=300 && status<400)throw new IOException("TV redirect refused");
             if(!"application/json".equalsIgnoreCase(connection.getContentType()))throw new IOException("Invalid TV response type");
             long length=connection.getContentLengthLong();
@@ -224,6 +244,10 @@ public final class LanClient {
                 if(!requiresLegacyIdentity(connection,method,path,credential,status,length==bytes.size(),result,reply))
                     return new Result(status,result);
             }
+        } catch (java.net.SocketTimeoutException | java.net.SocketException | java.io.EOFException
+                | java.net.UnknownHostException unavailable) {
+            if (!recoverableRead) throw unavailable;
+            throw new InventoryUnavailable("TV inventory connection failed", unavailable);
         } finally{connection.disconnect();}
         if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("TV discovery cancelled");
         call("GET","/v1/info",null,credential);

@@ -2,8 +2,17 @@ import Foundation
 import MiqatKit
 
 enum TVConnectionError: Error, Equatable {
-    case invalid, unconfirmed, credentialStorage, remoteUnavailable, uncertainCommand, denied, unconfirmedProtocol
+    case invalid, unconfirmed, credentialStorage, remoteUnavailable, inventoryTemporarilyUnavailable, uncertainCommand, denied, unconfirmedProtocol
     case protocolMismatch(peer: Int32)
+
+    static func isTemporaryNetwork(_ error: Error) -> Bool {
+        guard let network = error as? URLError else { return false }
+        switch network.code {
+        case .notConnectedToInternet, .cannotConnectToHost, .networkConnectionLost,
+             .timedOut, .cannotFindHost, .dnsLookupFailed: return true
+        default: return false
+        }
+    }
 
     var mismatchedPeer: Int32? {
         if case let .protocolMismatch(peer) = self { return peer }
@@ -15,6 +24,7 @@ enum TVConnectionError: Error, Equatable {
         case 200, Int(CompanionProtocol.shared.MISMATCH_STATUS): return nil
         case 403: return .denied
         case 404 where path == "remote": return .remoteUnavailable
+        case 500..<600 where path == "remote": return .inventoryTemporarilyUnavailable
         default: return .unconfirmed
         }
     }
@@ -88,11 +98,13 @@ struct PairedTV: Codable, Equatable, Identifiable {
         return record
     }
 
+    func samePairing(as other: Self) -> Bool {
+        endpoint == other.endpoint && profile == other.profile && clientID == other.clientID
+            && secret == other.secret && pending == other.pending && grantVersion == other.grantVersion
+    }
+
     func confirmed(replacing saved: Self, latest: Self?) -> Self? {
-        guard id == saved.id, let latest, latest.endpoint == saved.endpoint,
-              latest.clientID == saved.clientID, latest.secret == saved.secret,
-              latest.profile == saved.profile, latest.pending == saved.pending,
-              latest.grantVersion == saved.grantVersion else { return nil }
+        guard id == saved.id, let latest, latest.samePairing(as: saved) else { return nil }
         var confirmed = self
         if !latest.pending { confirmed.name = latest.name }
         return confirmed
@@ -140,8 +152,18 @@ struct InstallerVerification {
     }
 }
 
-enum InstallerVerificationFailure {
+enum InstallerVerificationFailure: Equatable {
     case unavailable, repair(String), status(String)
+
+    init(_ error: Error, samePairing: Bool, statusMessage: String = "disconnected") {
+        if !samePairing || Self.pairingRejected(error) {
+            self = .repair("scan_other")
+        } else if Self.temporarilyUnavailable(error) {
+            self = .unavailable
+        } else {
+            self = .status(statusMessage)
+        }
+    }
 
     var message: String {
         switch self {
@@ -151,13 +173,7 @@ enum InstallerVerificationFailure {
     }
 
     static func temporarilyUnavailable(_ error: Error) -> Bool {
-        if error as? TVConnectionError == .unconfirmed { return true }
-        guard let network = error as? URLError else { return false }
-        switch network.code {
-        case .notConnectedToInternet, .cannotConnectToHost, .networkConnectionLost,
-             .timedOut, .cannotFindHost, .dnsLookupFailed: return true
-        default: return false
-        }
+        error as? TVConnectionError == .unconfirmed || TVConnectionError.isTemporaryNetwork(error)
     }
 
     static func pairingRejected(_ error: Error) -> Bool {
@@ -262,6 +278,17 @@ struct TVIdentity: Decodable {
 struct TVRemoteInventory {
     let version: Int32
     let state: TVRemoteState
+    var pairing: PairedTV? = nil
+
+    func canUseAdvertisement(_ command: String, value: String, on tv: PairedTV, local: Int32, verified: Int32,
+                             allowed: [String], after error: Error) -> Bool {
+        guard pairing?.samePairing(as: tv) == true, !tv.pending,
+              CompanionProtocol.shared.canUseAdvertisedStop(command: command, local: local, authenticated: verified,
+                                                           advertised: version),
+              state.offers(command, value: value, allowed: allowed) else { return false }
+        if error as? TVConnectionError == .inventoryTemporarilyUnavailable { return true }
+        return TVConnectionError.isTemporaryNetwork(error)
+    }
 
     @MainActor func perform(_ command: String, value: String, allowed: [String],
                             send: () async throws -> TVRemoteState.Result) async rethrows
@@ -272,7 +299,7 @@ struct TVRemoteInventory {
     }
 
     func permits(_ command: String, value: String = "", fresh: Bool, allowed: [String]) -> Bool {
-        (fresh || command == "radio.stop" || command == "tests.cancel")
+        (fresh || CompanionProtocol.shared.isStopCommand(command: command))
             && state.offers(command, value: value, allowed: allowed)
     }
 }

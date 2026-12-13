@@ -220,7 +220,10 @@ final class LanTv implements TvSettings {
     }
 
     synchronized JSONObject readRemote() throws Exception {
-        remoteConnection = null;
+        return readRemote("");
+    }
+
+    private JSONObject readRemote(String advertisedStop) throws Exception {
         try {
             LanClient.Remote verified = pairedRemote();
             if (!verified.current()) {
@@ -228,7 +231,19 @@ final class LanTv implements TvSettings {
                 customAdhanSync = false;
                 customSlots = Collections.emptyList();
             }
-            LanClient.Result result = verified.read();
+            LanClient.Result result;
+            LanClient.Remote previous = remoteConnection;
+            remoteConnection = null;
+            try {
+                result = verified.read();
+            } catch (LanClient.InventoryUnavailable unavailable) {
+                online = false;
+                needsRefresh = true;
+                remoteConnection = previous;
+                if (!verified.canUseAdvertisement(previous, advertisedStop)) throw unavailable;
+                Log.w(TAG, "Using previously advertised stop after TV inventory refresh failed", unavailable);
+                return remote;
+            }
             if (result.status == 404) {
                 remote =
                         new JSONObject()
@@ -271,6 +286,10 @@ final class LanTv implements TvSettings {
         } catch (LanClient.ProtocolMismatch mismatch) {
             throw incompatible(mismatch);
         } catch (Exception error) {
+            if (isPairingRejected(error)) {
+                remoteConnection = null;
+                remote = new JSONObject();
+            }
             online = false;
             needsRefresh = true;
             throw error;
@@ -292,11 +311,11 @@ final class LanTv implements TvSettings {
     }
 
     synchronized JSONObject command(String id, String value) throws Exception {
-        boolean stopping = id.equals("radio.stop") || id.equals("tests.cancel");
+        boolean stopping = CompanionProtocol.INSTANCE.isStopCommand(id);
         if (protocolMismatch() || !stopping && (!online || remoteUncertain || remoteConnection == null))
             throw new IllegalStateException("Refresh remote first");
         boolean previouslyOffered = offersCommand(id, value);
-        readRemote();
+        readRemote(previouslyOffered && value.isEmpty() ? id : "");
         if (!CompanionProtocol.INSTANCE.acceptsCommandValue(id, value)) throw new IllegalArgumentException("Invalid command value");
         if (remoteConnection == null || !offersCommand(id, value)) {
             if (previouslyOffered) return Json.object("status", "unavailable");

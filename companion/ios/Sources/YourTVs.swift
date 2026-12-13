@@ -901,7 +901,7 @@ struct TVDetails: View {
             return
         }
         connect(failure: "remote_uncertain") { link, _ in
-            let result = try await link.command(id, value: value, on: tv)
+            let result = try await link.command(id, value: value, on: tv, previous: remote)
             try Task.checkCancellation()
             self.remote = result.inventory
             switch result.status {

@@ -365,15 +365,21 @@ for path in ["info", "remote", "command", "settings", "adhan-default"] {
     }
 }
 for code in [URLError.Code.networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost, .timedOut] {
+    precondition(InstallerVerificationFailure(URLError(code), samePairing: true) == .unavailable)
+    precondition(InstallerVerificationFailure(URLError(code), samePairing: false) == .repair("scan_other"))
     precondition(InstallerVerificationFailure.temporarilyUnavailable(URLError(code)))
     precondition(!InstallerVerificationFailure.pairingRejected(URLError(code)))
 }
 for code in [URLError.Code.serverCertificateUntrusted, .userCancelledAuthentication, .cancelled] {
     precondition(!InstallerVerificationFailure.temporarilyUnavailable(URLError(code)))
+    precondition(InstallerVerificationFailure(URLError(code), samePairing: true) == .repair("scan_other"))
     precondition(InstallerVerificationFailure.pairingRejected(URLError(code)))
 }
 precondition(InstallerVerificationFailure.temporarilyUnavailable(TVConnectionError.httpFailure(status: 503, path: "info")!))
 precondition(!InstallerVerificationFailure.temporarilyUnavailable(TVConnectionError.httpFailure(status: 403, path: "info")!))
+precondition(InstallerVerificationFailure(TVConnectionError.protocolMismatch(peer: 3), samePairing: true,
+                                         statusMessage: "pairPhoneProtocolUpdate") == .status("pairPhoneProtocolUpdate"))
+precondition(InstallerVerificationFailure(TVConnectionError.denied, samePairing: true) == .repair("scan_other"))
 precondition(InstallerVerificationFailure.pairingRejected(TVConnectionError.denied))
 precondition(!InstallerVerificationFailure.pairingRejected(TVConnectionError.unconfirmedProtocol))
 do {
@@ -389,6 +395,35 @@ for failure in [TVConnectionError.denied, .unconfirmedProtocol, .protocolMismatc
 let inventory = [TVRemoteState.Input(value: "HDMI_1", label: "HDMI 1")]
 let remote = TVRemoteState(commands: allowed, inputs: inventory, media: .init(kind: "radio", state: "loading"))
 let withdrawn = TVRemoteState(commands: ["device.home"], inputs: [], media: nil)
+let advertised = TVRemoteInventory(version: 2, state: remote, pairing: savedTV)
+let unavailableInventory = TVConnectionError.httpFailure(status: 503, path: "remote")!
+for stop in ["radio.stop", "tests.cancel"] {
+    for error: Error in [unavailableInventory as Error, URLError(.networkConnectionLost)] {
+        for tv in [savedTV, renamedTV] {
+            precondition(advertised.canUseAdvertisement(stop, value: "", on: tv, local: 2, verified: 2,
+                                                       allowed: allowed, after: error))
+        }
+    }
+    for tv in [replacementTV, repairedTV, pendingTV] {
+        precondition(!advertised.canUseAdvertisement(stop, value: "", on: tv, local: 2, verified: 2,
+                                                    allowed: allowed, after: unavailableInventory))
+    }
+    for error: Error in [TVConnectionError.denied as Error, TVConnectionError.unconfirmedProtocol,
+                         TVConnectionError.remoteUnavailable, URLError(.serverCertificateUntrusted)] {
+        precondition(!advertised.canUseAdvertisement(stop, value: "", on: savedTV, local: 2, verified: 2,
+                                                    allowed: allowed, after: error))
+    }
+    for stale in [TVRemoteInventory(version: 2, state: withdrawn, pairing: savedTV),
+                  TVRemoteInventory(version: 1, state: remote, pairing: savedTV),
+                  TVRemoteInventory(version: 2, state: remote)] {
+        precondition(!stale.canUseAdvertisement(stop, value: "", on: savedTV, local: 2, verified: 2,
+                                               allowed: allowed, after: unavailableInventory))
+    }
+    precondition(!advertised.canUseAdvertisement(stop, value: "", on: savedTV, local: 2, verified: 1,
+                                                allowed: allowed, after: unavailableInventory))
+}
+precondition(!advertised.canUseAdvertisement("radio.play", value: "", on: savedTV, local: 2, verified: 2,
+                                            allowed: allowed, after: unavailableInventory))
 for version in [Int32(1), Int32(2)] {
     let tv = TVRemoteInventory(version: version, state: remote)
     precondition(tv.permits("device.inputs", value: "HDMI_1", fresh: true, allowed: allowed))

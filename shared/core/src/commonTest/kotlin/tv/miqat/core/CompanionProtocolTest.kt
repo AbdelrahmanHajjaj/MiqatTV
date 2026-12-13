@@ -48,6 +48,14 @@ class CompanionProtocolTest {
 
     @Test
     fun remoteCompatibilityUsesTheAuthenticatedProtocol() {
+        for (stop in listOf("radio.stop", "tests.cancel")) {
+            assertTrue(CompanionProtocol.canUseAdvertisedStop(stop, 2, 2, 2))
+            assertFalse(CompanionProtocol.canUseAdvertisedStop(stop, 2, 2, 1))
+            assertFalse(CompanionProtocol.canUseAdvertisedStop(stop, 2, 1, 2))
+            assertFalse(CompanionProtocol.canUseAdvertisedStop(stop, 2, 3, 2))
+            assertFalse(CompanionProtocol.canUseAdvertisedStop(stop, 1, 1, 1))
+        }
+        assertFalse(CompanionProtocol.canUseAdvertisedStop("radio.play", 2, 2, 2))
         assertEquals(2, CompanionProtocol.remoteVersion(2, 2))
         assertEquals(1, CompanionProtocol.remoteVersion(2, 1))
         assertEquals(0, CompanionProtocol.remoteVersion(2, 0))

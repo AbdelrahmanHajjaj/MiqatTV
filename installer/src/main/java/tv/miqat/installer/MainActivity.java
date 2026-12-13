@@ -58,6 +58,11 @@ public abstract class MainActivity extends Activity {
         boolean consume() throws Exception;
     }
 
+    protected static final class VerificationUnavailable extends IOException {
+        private static final long serialVersionUID = 1L;
+        public VerificationUnavailable(String message, Exception cause) { super(message, cause); }
+    }
+
     protected abstract WirelessCodeAuthorization verifyPairedTarget(String host) throws Exception;
     protected abstract String pairedConnectInstruction() throws Exception;
     private CleanupUi cleanup;
@@ -405,7 +410,7 @@ public abstract class MainActivity extends Activity {
                 fail(g, getString(R.string.scan_none, host));
             } catch (Exception e) {
                 Log.w("MiqatInstaller", "Could not scan for the TV", e);
-                fail(g, getString(R.string.error_connect, message(e)));
+                connectionFailure(g, e, getString(R.string.error_connect, message(e)), () -> scan(host));
             }
         });
     }
@@ -427,7 +432,7 @@ public abstract class MainActivity extends Activity {
                 a.disconnect();
             } catch (Exception e) {
                 Log.w("MiqatInstaller", "Could not prepare the TV connection", e);
-                fail(g, getString(R.string.error_connect, message(e)));
+                connectionFailure(g, e, getString(R.string.error_connect, message(e)), () -> connect(host, tls, classic));
                 return;
             }
             if (tls > 0) {
@@ -642,7 +647,7 @@ public abstract class MainActivity extends Activity {
                 post(generation, () -> openCleanup(target, false, this::finish));
             } catch (Exception error) {
                 Log.w("MiqatInstaller", "Could not reconnect to the TV for cleanup", error);
-                fail(generation, getString(R.string.cleanup_reconnect));
+                connectionFailure(generation, error, getString(R.string.cleanup_reconnect), () -> manage(port));
             }
         });
     }
@@ -933,7 +938,16 @@ public abstract class MainActivity extends Activity {
 
     // Problems
 
+    private void connectionFailure(int generation, Exception error, String fallback, Runnable retry) {
+        if (error instanceof VerificationUnavailable) fail(generation, message(error), retry);
+        else fail(generation, fallback);
+    }
+
     private void fail(int g, String message) {
+        fail(g, message, this::showFind);
+    }
+
+    private void fail(int g, String message, Runnable retry) {
         post(g, () -> {
             stopFinders();
             frame(stage, Hero.Mode.PROBLEM, getString(R.string.problem_title), message);
@@ -941,7 +955,7 @@ public abstract class MainActivity extends Activity {
             card.addView(Ui.label(this, getString(R.string.check_title)));
             card.addView(Ui.small(this, getString(R.string.check_body)), Ui.wide(this, 8));
             add(card, 20);
-            foot(Ui.primary(this, getString(R.string.try_again), v -> go(this::showFind)));
+            foot(Ui.primary(this, getString(R.string.try_again), v -> go(retry)));
             foot(Ui.secondary(this, getString(R.string.back), v -> back.run()));
             if (manageHost == null) recoveryActions();
             back = manageHost == null ? this::leavePreparation : this::finish;

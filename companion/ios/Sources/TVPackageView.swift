@@ -587,17 +587,14 @@ struct TVPackageView: View {
             if !Task.isCancelled, retry == verification.retry {
                 TVConnection.reportFailure(error, action: "Paired TV installer identity")
                 verification.clear()
-                if installerPage.updatesLG, scenePhase == .active, action.matches(savedTV),
-                   InstallerVerificationFailure.temporarilyUnavailable(error) {
-                    verificationFailure = .unavailable
+                let failure: InstallerVerificationFailure = tvs.inaccessible ? .status("vault_failed")
+                    : InstallerVerificationFailure(error, samePairing: action.matches(savedTV),
+                                                   statusMessage: TVConnectionError.message(for: error, fallback: "disconnected"))
+                verificationFailure = failure
+                if failure == .unavailable, installerPage.updatesLG, scenePhase == .active {
                     lg.closeConnection()
                     task?.cancel()
                 } else {
-                    if installerPage.updatesLG && action.matches(savedTV) && !InstallerVerificationFailure.pairingRejected(error) {
-                        verificationFailure = .status(TVConnectionError.message(for: error, fallback: "disconnected"))
-                    } else {
-                        verificationFailure = .repair(TVConnectionError.message(for: error, fallback: "scan_other"))
-                    }
                     stopSetup()
                 }
             }
@@ -614,12 +611,12 @@ struct TVPackageView: View {
                                                   nowMillis: uptimeMillis) { input in
             android.pair(input) { message in
                 verification.clear()
-                verificationFailure = .repair(message)
+                verificationFailure = .status(message)
             }
         }
         guard submitted == true else {
             verification.clear()
-            verificationFailure = .repair("scan_other")
+            verificationFailure = InstallerVerificationFailure(TVConnectionError.unconfirmed, samePairing: pairedAction.matches(savedTV))
             return
         }
     }

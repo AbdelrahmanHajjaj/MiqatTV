@@ -188,7 +188,7 @@ final class LgInstallCheck {
                 guide.source("production", false);
             });
             LgInstall previous = activeSession(guide);
-            failNextVersionRead("disconnect");
+            armFixture("version/disconnect");
             try {
                 previous.installedVersion();
                 throw new AssertionError("Expected a disconnected paired LG version read");
@@ -200,16 +200,35 @@ final class LgInstallCheck {
                     phone.render();
                 });
             }
-            LiveUiCheck.click(test, phone, "lg.connect");
-            awaitLgConnected(test, phone);
+            armFixture("version/older");
+            reconnectWithBlankPhrase(test, phone, credentials, host);
             LgInstall retry = activeSession(guide);
             CompanionCheck.check(retry != previous && !retry.installedVersion().isEmpty(), "Blank retry did not open a new paired LG session");
+            armFixture("version/older");
+            armFixture("install/disconnect");
+            LiveUiCheck.click(test, phone, "lg.install");
+            LiveUiCheck.confirmDialog(test, phone.t("lg_install_confirm") + "\nMiqat " + LgPackage.read(fixture).version,
+                    phone.t("lg_install"));
+            reconnectWithBlankPhrase(test, phone, credentials, host);
+            PhoneUiCheck.on(test, () -> CompanionCheck.check(phone.body.findViewWithTag("lg.install") == null,
+                    "Reconnect must read the installed version after an unconfirmed Install"));
+            armFixture("launch/disconnect");
+            LiveUiCheck.click(test, phone, "lg.launch");
+            reconnectWithBlankPhrase(test, phone, credentials, host);
             LiveUiCheck.returnFromSettings(test, phone);
             PhoneUiCheck.on(test, () -> assertUnsavedFields(phone, credentials, host));
             LiveUiCheck.click(test, phone, "lg.connect");
             LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.getWindow().getDecorView().findViewWithTag("lg.connect") != null);
             PhoneUiCheck.on(test, () -> assertUnsavedFields(phone, credentials, host));
         }
+    }
+
+    private static void reconnectWithBlankPhrase(Instrumentation test, MainActivity phone, LgCredentials credentials,
+            String host) throws Exception {
+        LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.getWindow().getDecorView().findViewWithTag("lg.connect") != null);
+        PhoneUiCheck.on(test, () -> assertUnsavedFields(phone, credentials, host));
+        LiveUiCheck.click(test, phone, "lg.connect");
+        awaitLgConnected(test, phone);
     }
 
     private static void assertUnsavedFields(MainActivity phone, LgCredentials credentials, String host) {
@@ -247,7 +266,7 @@ final class LgInstallCheck {
                         "Release download failure must offer Download again"));
                 CompanionCheck.check(!session.installedVersion().isEmpty(), "Release download failure lost the LG session");
             }
-            failNextVersionRead("refuse");
+            armFixture("version/refuse");
             try {
                 session.installedVersion();
                 throw new AssertionError("Expected a live LG service refusal");
@@ -260,7 +279,7 @@ final class LgInstallCheck {
             List<File> downloads = new ArrayList<>();
             try {
                 LgSetup.stagePublicPackage(() -> {
-                    if (++reads[0] == failedRead) failNextVersionRead("disconnect");
+                    if (++reads[0] == failedRead) armFixture("version/disconnect");
                     return session.installedVersion();
                 }, tag, false, phone.getCacheDir(), directory -> {
                     File output = java.nio.file.Files.createFile(directory.toPath().resolve("fixture.ipk")).toFile();
@@ -298,8 +317,8 @@ final class LgInstallCheck {
         }
     }
 
-    private static void failNextVersionRead(String fault) throws IOException {
-        HttpURLConnection request = (HttpURLConnection) new URL("http://10.0.2.2:9991/version/" + fault).openConnection();
+    private static void armFixture(String operation) throws IOException {
+        HttpURLConnection request = (HttpURLConnection) new URL("http://10.0.2.2:9991/" + operation).openConnection();
         request.setRequestMethod("POST");
         request.setConnectTimeout(10000);
         request.setReadTimeout(10000);
