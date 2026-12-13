@@ -13,6 +13,7 @@ import java.net.ProxySelector;
 import java.net.SocketAddress;
 import java.net.URI;
 import java.net.URL;
+import java.nio.file.Files;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Paired only with check-lg-install.cjs on the host, never a physical TV. */
 @SuppressWarnings("deprecation")
@@ -72,6 +74,7 @@ final class LgInstallCheck {
             tv.connect(host,expected,remembered);
             CompanionCheck.check(tv.installedVersion().equals("0.2.0"),"Initial installed version");
             LgPackage pkg=LgPackage.read(fixture);
+            checkReleaseTransfer(fixture, pkg.version);
             List<LgInstall.Stage> failedStages = Collections.synchronizedList(new ArrayList<>());
             LanCheck.rejects(()->tv.install(pkg, true, (stage, percent) -> failedStages.add(stage)));
             CompanionCheck.check(!failedStages.contains(LgInstall.Stage.CHECK_VERSION),
@@ -102,6 +105,71 @@ final class LgInstallCheck {
             tv.launch();
             verifyRemembered(test, host, fixture, LgInstall.fingerprint(expected));
         }finally{if(fixture.exists()&&!fixture.delete())throw new IOException("Cannot clean fixture");}
+    }
+
+    private static void checkReleaseTransfer(File fixture, String version) throws Exception {
+        File cache = fixture.getParentFile();
+        String tag = "v" + version;
+        String newer = (Integer.parseInt(version.split("[.]")[0]) + 1) + ".0.0";
+        for (boolean direct : List.of(false, true)) {
+            for (String after : List.of(version, newer, "", "disconnected")) {
+                AtomicReference<String> installed = new AtomicReference<>("0.2.0");
+                AtomicReference<java.nio.file.Path> downloaded = new AtomicReference<>();
+                List<String> reads = new ArrayList<>();
+                java.util.concurrent.Callable<String> liveVersion = () -> {
+                    String current = installed.get();
+                    reads.add(current);
+                    if (current.equals("disconnected")) {
+                        EOFException closed = new EOFException("LG session ended");
+                        if (direct) throw new LgInstall.VersionReadFailed(closed);
+                        throw closed;
+                    }
+                    return current;
+                };
+                LgPublicDownload.Transfer transfer = directory -> {
+                    installed.set(after);
+                    downloaded.set(Files.copy(fixture.toPath(), directory.toPath().resolve("fixture.ipk")));
+                    return downloaded.get().toFile();
+                };
+                try {
+                    if (direct) {
+                        TvUpdates.Installation result = TvUpdates.installConfirmedLg(cache, tag, liveVersion, transfer,
+                                pkg -> { throw new AssertionError("A stale confirmed LG release must not install"); });
+                        LanCheck.check(!result.updated() && result.version().equals(after));
+                    } else {
+                        LgSetup.Download result = LgSetup.stagePublicPackage(liveVersion, tag, false, cache, transfer);
+                        LanCheck.check(result.selected() == null && result.status().equals("aboutNoUpdate") && result.installed().equals(after));
+                    }
+                    LanCheck.check(!after.equals("disconnected"));
+                } catch (IOException ended) {
+                    LanCheck.check(after.equals("disconnected") && (direct ? ended instanceof LgInstall.VersionReadFailed : ended instanceof EOFException));
+                } finally {
+                    java.nio.file.Path file = downloaded.get();
+                    LanCheck.check(file != null && !Files.exists(file) && !Files.exists(file.getParent()));
+                    LanCheck.check(reads.equals(List.of("0.2.0", after)));
+                }
+            }
+        }
+        for (boolean incomplete : List.of(true, false)) {
+            AtomicReference<java.nio.file.Path> returned = new AtomicReference<>();
+            int[] reads = {0};
+            try {
+                LgSetup.stagePublicPackage(() -> {
+                    if (++reads[0] > 1) throw new AssertionError("Unverified package triggered a second TV read");
+                    return "0.2.0";
+                }, incomplete ? tag : "v" + newer, false, cache, directory -> {
+                    java.nio.file.Path path = directory.toPath().resolve("fixture.ipk");
+                    returned.set(incomplete ? Files.write(path, new byte[64]) : Files.copy(fixture.toPath(), path));
+                    return path.toFile();
+                });
+                throw new AssertionError("An incomplete or wrong-version package was accepted");
+            } catch (IOException invalid) {
+                java.nio.file.Path path = returned.get();
+                String[] retained = LgGuidePackage.directory(cache).toFile().list();
+                LanCheck.check(reads[0] == 1 && path != null && !Files.exists(path) && !Files.exists(path.getParent())
+                        && retained != null && retained.length == 0);
+            }
+        }
     }
 
     private static void verifyRemembered(Instrumentation test, String host, File fixture, String fingerprint) throws Exception {
@@ -199,20 +267,12 @@ final class LgInstallCheck {
                 guide.save(localPackage);
                 guide.source("production", false);
             });
-            File publicPackage = stagePairedRelease(test, phone, target, fixture);
+            File superseded = stagePairedRelease(test, phone, target, fixture, "disconnect");
+            reconnectWithBlankPhrase(test, phone, credentials, host);
+            PhoneUiCheck.on(test, () -> CompanionCheck.check(!superseded.exists() && phone.body.findViewWithTag("lg.install") == null,
+                    "An equal version on reconnect must discard a release whose final version check was interrupted"));
             LgInstall previous = activeSession(guide);
-            armFixture("version/disconnect");
-            try {
-                previous.installedVersion();
-                throw new AssertionError("Expected a disconnected paired LG version read");
-            } catch (LgInstall.VersionReadFailed failure) {
-                PhoneUiCheck.on(test, () -> {
-                    guide.downloadFailed(previous, target, "production", failure);
-                    assertUnsavedFields(phone, credentials, host);
-                    CompanionCheck.check(publicPackage.isFile() && phone.body.findViewWithTag("lg.install") == null,
-                            "A dropped connection must keep the public package and require a new version check");
-                });
-            }
+            File publicPackage = stagePairedRelease(test, phone, target, fixture, "disconnect");
             armFixture("version/older");
             reconnectWithBlankPhrase(test, phone, credentials, host);
             LgInstall retry = activeSession(guide);
@@ -228,20 +288,20 @@ final class LgInstallCheck {
             reconnectWithBlankPhrase(test, phone, credentials, host);
             PhoneUiCheck.on(test, () -> CompanionCheck.check(!publicPackage.exists() && phone.body.findViewWithTag("lg.install") == null,
                     "A reconnected TV at the installed version must discard the unconfirmed update"));
-            File launchPackage = stagePairedRelease(test, phone, target, fixture);
+            File launchPackage = stagePairedRelease(test, phone, target, fixture, "older");
             armFixture("launch/disconnect");
             LiveUiCheck.click(test, phone, "lg.launch");
             armFixture("version/newer");
             reconnectWithBlankPhrase(test, phone, credentials, host);
             PhoneUiCheck.on(test, () -> CompanionCheck.check(!launchPackage.exists() && phone.body.findViewWithTag("lg.install") == null,
                     "A reconnected TV with a newer version must discard the older download"));
-            File expiring = stagePairedRelease(test, phone, target, fixture);
+            File expiring = stagePairedRelease(test, phone, target, fixture, "older");
             PhoneUiCheck.on(test, () -> {
                 guide.expirePublicPackage(android.os.SystemClock.elapsedRealtime() + tv.miqat.core.WebOsRelease.INSTANCE.getPackageRetryWindowMillis());
                 CompanionCheck.check(!expiring.exists() && phone.body.findViewWithTag("lg.install") == null
                         && phone.body.findViewWithTag("lg.download") != null, "An expired public package must require a fresh download");
             });
-            File backgroundPackage = stagePairedRelease(test, phone, target, fixture);
+            File backgroundPackage = stagePairedRelease(test, phone, target, fixture, "older");
             LiveUiCheck.returnFromSettings(test, phone);
             PhoneUiCheck.on(test, () -> {
                 assertUnsavedFields(phone, credentials, host);
@@ -269,17 +329,28 @@ final class LgInstallCheck {
         }
     }
 
-    private static File stagePairedRelease(Instrumentation test, MainActivity phone, LanTv target, File fixture) throws Exception {
+    private static File stagePairedRelease(Instrumentation test, MainActivity phone, LanTv target, File fixture,
+            String finalRead) throws Exception {
         LgSetup guide = phone.lgSetup;
         LgInstall session = activeSession(guide);
-        LgSetup.Download release = LgSetup.stagePublicPackage(() -> {
-            armFixture("version/older");
-            return session.installedVersion();
-        }, "v" + LgPackage.read(fixture).version, false, phone.getCacheDir(),
-                directory -> java.nio.file.Files.copy(fixture.toPath(), directory.toPath().resolve("fixture.ipk")).toFile());
+        armFixture("version/older");
+        LgSetup.Download release = LgSetup.stagePublicPackage(session::installedVersion, "v" + LgPackage.read(fixture).version,
+                false, phone.getCacheDir(), directory -> {
+                    File copy = Files.copy(fixture.toPath(), directory.toPath().resolve("fixture.ipk")).toFile();
+                    armFixture("version/" + finalRead);
+                    return copy;
+                });
+        boolean dropped = finalRead.equals("disconnect");
+        LanCheck.check(release.selected() != null && release.selected().file.isFile() && release.reconnect() == dropped);
         PhoneUiCheck.on(test, () -> {
             guide.downloadCompleted(session, target, "production", release);
-            CompanionCheck.check(phone.body.findViewWithTag("lg.install") != null, "Verified public package was not offered");
+            if (dropped) {
+                CompanionCheck.check(release.installed() == null && phone.body.findViewWithTag("lg.install") == null
+                        && phone.getWindow().getDecorView().findViewWithTag("lg.connect").isEnabled(),
+                        "Losing SSH during the final TV version check must require explicit reconnection");
+            } else {
+                CompanionCheck.check(phone.body.findViewWithTag("lg.install") != null, "Verified public package was not offered");
+            }
         });
         return release.selected().file;
     }
@@ -331,69 +402,58 @@ final class LgInstallCheck {
 
     private static void verifyDownloadReconnect(Instrumentation test, MainActivity phone, File fixture) throws Exception {
         LgSetup guide = phone.lgSetup;
-        for (int failedRead : List.of(1, 2)) {
-            LgInstall session = activeSession(guide);
-            PhoneUiCheck.on(test, () -> guide.source("production", false));
-            String tag = "v" + (Integer.parseInt(session.installedVersion().split("[.]")[0]) + 1) + ".0.0";
-            try {
-                LgSetup.stagePublicPackage(session::installedVersion, tag, false, phone.getCacheDir(), directory -> {
-                    throw new EOFException("Fixture release transfer interrupted");
-                });
-                throw new AssertionError("Expected a release download failure");
-            } catch (EOFException failure) {
-                PhoneUiCheck.on(test, () -> guide.downloadFailed(session, null, "production", failure));
-                PhoneUiCheck.on(test, () -> CompanionCheck.check(phone.body.findViewWithTag("lg.download") != null,
-                        "Release download failure must offer Download again"));
-                CompanionCheck.check(!session.installedVersion().isEmpty(), "Release download failure lost the LG session");
-            }
-            armFixture("version/refuse");
-            try {
-                session.installedVersion();
-                throw new AssertionError("Expected a live LG service refusal");
-            } catch (IOException refusal) {
-                CompanionCheck.check(!(refusal instanceof LgInstall.VersionReadFailed), "LG service refusal marked SSH disconnected");
-                PhoneUiCheck.on(test, () -> guide.downloadFailed(session, null, "production", refusal));
-                CompanionCheck.check(!session.installedVersion().isEmpty(), "LG service refusal closed a working connection");
-            }
-            int[] reads = {0};
-            List<File> downloads = new ArrayList<>();
-            try {
-                LgSetup.stagePublicPackage(() -> {
-                    if (++reads[0] == failedRead) armFixture("version/disconnect");
-                    return session.installedVersion();
-                }, tag, false, phone.getCacheDir(), directory -> {
-                    File output = java.nio.file.Files.createFile(directory.toPath().resolve("fixture.ipk")).toFile();
-                    downloads.add(output);
-                    return output;
-                });
-                throw new AssertionError("Expected a failed live LG version read");
-            } catch (LgInstall.VersionReadFailed failure) {
-                CompanionCheck.check(reads[0] == failedRead && downloads.size() == failedRead - 1
-                        && downloads.stream().noneMatch(file -> file.exists() || file.getParentFile().exists()),
-                        "A failed version read must stop the transfer and remove temporary data");
-                PhoneUiCheck.on(test, () -> {
-                    guide.downloadFailed(session, null, "production", failure);
-                    EditText host = phone.body.findViewWithTag("lg.host");
-                    CompanionCheck.check(host != null && "10.0.2.2".contentEquals(host.getText())
-                            && phone.getWindow().getDecorView().findViewWithTag("lg.connect").isEnabled()
-                            && phone.body.findViewWithTag("lg.download") == null
-                            && phone.body.findViewWithTag("lg.install") == null,
-                            "A lost LG session must return to Connect on the same TV");
-                    guide.select(Uri.fromFile(fixture));
-                });
-                LiveUiCheck.untilUi(test, () -> !phone.networkBusy);
-                LiveUiCheck.click(test, phone, "lg.connect");
-                LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.body.findViewWithTag("lg.install") != null);
-                PhoneUiCheck.on(test, () -> {
-                    guide.source("production", false);
-                    guide.downloadFailed(session, null, "production", failure);
-                    CompanionCheck.check(phone.getWindow().getDecorView().findViewWithTag("lg.connect") == null,
-                            "A late failure from an old session must leave the new LG connection open");
-                });
-                LgInstall current = activeSession(guide);
-                CompanionCheck.check(current != session && !current.installedVersion().isEmpty(),
-                        "Reconnect must authorize a fresh working session for the same TV");
-            }
+        LgInstall session = activeSession(guide);
+        PhoneUiCheck.on(test, () -> guide.source("production", false));
+        String tag = "v" + (Integer.parseInt(session.installedVersion().split("[.]")[0]) + 1) + ".0.0";
+        try {
+            LgSetup.stagePublicPackage(session::installedVersion, tag, false, phone.getCacheDir(), directory -> {
+                throw new EOFException("Fixture release transfer interrupted");
+            });
+            throw new AssertionError("Expected a release download failure");
+        } catch (EOFException failure) {
+            PhoneUiCheck.on(test, () -> guide.downloadFailed(session, null, "production", failure));
+            PhoneUiCheck.on(test, () -> CompanionCheck.check(phone.body.findViewWithTag("lg.download") != null,
+                    "Release download failure must offer Download again"));
+            CompanionCheck.check(!session.installedVersion().isEmpty(), "Release download failure lost the LG session");
+        }
+        armFixture("version/refuse");
+        try {
+            session.installedVersion();
+            throw new AssertionError("Expected a live LG service refusal");
+        } catch (IOException refusal) {
+            CompanionCheck.check(!(refusal instanceof LgInstall.VersionReadFailed), "LG service refusal marked SSH disconnected");
+            PhoneUiCheck.on(test, () -> guide.downloadFailed(session, null, "production", refusal));
+            CompanionCheck.check(!session.installedVersion().isEmpty(), "LG service refusal closed a working connection");
+        }
+        armFixture("version/disconnect");
+        try {
+            LgSetup.stagePublicPackage(session::installedVersion, tag, false, phone.getCacheDir(), directory -> {
+                throw new AssertionError("A failed initial TV version read must not start the transfer");
+            });
+            throw new AssertionError("Expected a failed initial LG version read");
+        } catch (LgInstall.VersionReadFailed failure) {
+            PhoneUiCheck.on(test, () -> {
+                guide.downloadFailed(session, null, "production", failure);
+                EditText host = phone.body.findViewWithTag("lg.host");
+                CompanionCheck.check(host != null && "10.0.2.2".contentEquals(host.getText())
+                        && phone.getWindow().getDecorView().findViewWithTag("lg.connect").isEnabled()
+                        && phone.body.findViewWithTag("lg.download") == null
+                        && phone.body.findViewWithTag("lg.install") == null,
+                        "A lost LG session must return to Connect on the same TV");
+                guide.select(Uri.fromFile(fixture));
+            });
+            LiveUiCheck.untilUi(test, () -> !phone.networkBusy);
+            LiveUiCheck.click(test, phone, "lg.connect");
+            LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.body.findViewWithTag("lg.install") != null);
+            PhoneUiCheck.on(test, () -> {
+                guide.source("production", false);
+                guide.downloadFailed(session, null, "production", failure);
+                CompanionCheck.check(phone.getWindow().getDecorView().findViewWithTag("lg.connect") == null,
+                        "A late failure from an old session must leave the new LG connection open");
+            });
+            LgInstall current = activeSession(guide);
+            CompanionCheck.check(current != session && !current.installedVersion().isEmpty(),
+                    "Reconnect must authorize a fresh working session for the same TV");
         }
     }
 

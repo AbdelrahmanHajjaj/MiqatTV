@@ -27,7 +27,7 @@ import java.util.function.Consumer;
 /** Uses the companion's native surfaces/controls; all privileged work is explicit. */
 final class LgSetup {
     private static final String TAG = "MiqatLgSetup";
-    record Download(LgGuidePackage staged, boolean staging, String status, String installed) {
+    record Download(LgGuidePackage staged, boolean staging, String status, String installed, boolean reconnect) {
         LgPackage selected() { return staged == null ? null : staged.pkg(); }
         void discard() { if (staged != null) staged.discard(); }
     }
@@ -469,10 +469,13 @@ final class LgSetup {
     static Download stagePublicPackage(Callable<String> pairedVersion, String tag, boolean staging, File cache,
             LgPublicDownload.Transfer transfer) throws Exception {
         Path directory = Files.createDirectories(LgGuidePackage.directory(cache));
+        LgPublicDownload.Use<LgGuidePackage> retain = pkg -> LgGuidePackage.retain(pkg, directory);
         LgPublicDownload.Checked<LgGuidePackage> checked = LgPublicDownload.withPublicPackage(
-                directory.toFile(), tag, pairedVersion, transfer, pkg -> LgGuidePackage.retain(pkg, directory));
+                directory.toFile(), tag, pairedVersion, transfer, retain, retain);
         boolean available = checked.value() != null;
-        return new Download(checked.value(), available && staging, available ? "lg_release_ready" : "aboutNoUpdate", checked.installed());
+        boolean reconnect = checked.disconnected();
+        String status = reconnect ? "lg_reconnect" : available ? "lg_release_ready" : "aboutNoUpdate";
+        return new Download(checked.value(), available && staging, status, checked.installed(), reconnect);
     }
 
     private void download() {
@@ -510,7 +513,7 @@ final class LgSetup {
                         });
                     } catch (PublicRelease.Unavailable unavailable) {
                         Log.w(TAG, "LG release unavailable", unavailable);
-                        return new Download(null, false, "tv_public_unavailable", null);
+                        return new Download(null, false, "tv_public_unavailable", null, false);
                     }
                 },
                 result -> downloadCompleted(session, target, selectedChannel, result),
@@ -530,6 +533,7 @@ final class LgSetup {
         selected = result.selected();
         preview = result.staging();
         message = result.status();
+        if (result.reconnect()) disconnect();
         if (publicPackage != null) {
             packageHostKey = a.prefs().getString("lg-key-" + address, "");
             if (updateOnly) {

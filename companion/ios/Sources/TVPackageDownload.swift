@@ -42,7 +42,7 @@ enum TVPackageDownload {
             return .ready
         }
 
-        func confirmLGUpdate(readInstalled: LGVersionReader) async throws {
+        @MainActor func confirmLGUpdate(keepOnDisconnect: () -> Bool, readInstalled: LGVersionReader) async throws {
             do {
                 let installed = try await readInstalled()
                 try Task.checkCancellation()
@@ -50,6 +50,9 @@ enum TVPackageDownload {
                                                                          updateOnly: true) else {
                     throw TVReleaseError.noUpdate
                 }
+            } catch LGInstallation.Failure.disconnected where !Task.isCancelled && verifiedUpdate != nil && keepOnDisconnect()
+                && lgUpdateState(connected: false, installed: nil, uptime: ProcessInfo.processInfo.systemUptime) == .disconnected {
+                TVPackageDownload.report(LGInstallation.Failure.disconnected, action: "Checking the staged LG update")
             } catch {
                 discard()
                 throw error
@@ -174,10 +177,14 @@ enum TVPackageDownload {
         } catch CocoaError.fileNoSuchFile {
             return
         } catch {
-            let stack = Thread.callStackSymbols.joined(separator: "\n")
-            Logger(subsystem: "tv.miqat.ios", category: "TV packages")
-                .error("Removing staged package failed: \(error.localizedDescription, privacy: .private)\n\(stack, privacy: .private)")
+            report(error, action: "Removing staged package")
         }
+    }
+
+    private static func report(_ error: Error, action: String) {
+        let stack = Thread.callStackSymbols.joined(separator: "\n")
+        Logger(subsystem: "tv.miqat.ios", category: "TV packages")
+            .error("\(action, privacy: .public) failed: \(error.localizedDescription, privacy: .private)\n\(stack, privacy: .private)")
     }
 
     private static func workspace(name: String) throws -> URL {

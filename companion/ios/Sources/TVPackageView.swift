@@ -691,10 +691,12 @@ struct TVPackageView: View {
         guard task == nil, setup == nil || (connected && !setupBusy) else { return }
         let selection = (platform, channel)
         let connection = lg.updateConnection
-        let targetID = savedTV?.id
+        let target = savedTV
+        let currentGuide: @MainActor @Sendable () -> Bool = {
+            installerAvailable && savedTV == target && platform == selection.0 && channel == selection.1
+        }
         let currentSelection: @MainActor @Sendable () -> Bool = {
-            installerAvailable && savedTV?.id == targetID && platform == selection.0
-                && channel == selection.1 && lg.updateConnection === connection
+            currentGuide() && lg.updateConnection === connection
         }
         let readInstalled: TVPackageDownload.LGVersionReader?
         if installerPage.updatesLG {
@@ -724,8 +726,9 @@ struct TVPackageView: View {
                 }
                 if Task.isCancelled { ready.discard(); return }
                 if let readInstalled {
-                    try await ready.confirmLGUpdate(readInstalled: readInstalled)
-                    guard !Task.isCancelled, currentSelection() else { ready.discard(); return }
+                    let disconnectedGuide = { currentGuide() && lg.updateConnection == nil }
+                    try await ready.confirmLGUpdate(keepOnDisconnect: disconnectedGuide, readInstalled: readInstalled)
+                    guard !Task.isCancelled, currentSelection() || disconnectedGuide() else { ready.discard(); return }
                 }
                 package = ready
             } catch TVReleaseError.noUpdate {

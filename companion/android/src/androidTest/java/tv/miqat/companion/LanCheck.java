@@ -37,47 +37,12 @@ final class LanCheck {
         void run() throws Exception;
     }
 
-    private static void checkLgUpdateDuringDownload(java.io.File cache) throws Exception {
+    private static void checkIneligibleLgUpdate(java.io.File cache) throws Exception {
         for (String installed : List.of("1.2.0", "1.3.0", "")) {
             TvUpdates.Installation result = TvUpdates.installConfirmedLg(cache, "v1.2.0", () -> installed,
                     directory -> { throw new AssertionError("An ineligible confirmed LG release must not download"); },
                     pkg -> { throw new AssertionError("An ineligible confirmed LG release must not install"); });
             check(!result.updated() && result.version().equals(installed));
-        }
-        for (boolean direct : List.of(false, true)) {
-            for (String after : List.of("1.2.0", "1.3.0", "", "disconnected")) {
-                AtomicReference<String> installed = new AtomicReference<>("1.0.0");
-                AtomicReference<java.nio.file.Path> downloaded = new AtomicReference<>();
-                List<String> reads = new ArrayList<>();
-                java.util.concurrent.Callable<String> liveVersion = () -> {
-                    String current = installed.get();
-                    reads.add(current);
-                    if (current.equals("disconnected")) throw new java.io.EOFException("LG session ended");
-                    return current;
-                };
-                LgPublicDownload.Transfer transfer = directory -> {
-                    installed.set(after);
-                    downloaded.set(Files.createFile(directory.toPath().resolve("fixture.ipk")));
-                    return downloaded.get().toFile();
-                };
-                try {
-                    if (direct) {
-                        TvUpdates.Installation result = TvUpdates.installConfirmedLg(cache, "v1.2.0", liveVersion, transfer,
-                                pkg -> { throw new AssertionError("A stale confirmed LG release must not install"); });
-                        check(!result.updated() && result.version().equals(after));
-                    } else {
-                        LgSetup.Download result = LgSetup.stagePublicPackage(liveVersion, "v1.2.0", false, cache, transfer);
-                        check(result.selected() == null && result.status().equals("aboutNoUpdate") && result.installed().equals(after));
-                    }
-                    check(!after.equals("disconnected"));
-                } catch (java.io.EOFException ended) {
-                    check(after.equals("disconnected"));
-                } finally {
-                    java.nio.file.Path file = downloaded.get();
-                    check(file != null && !Files.exists(file) && !Files.exists(file.getParent()));
-                    check(reads.equals(List.of("1.0.0", after)));
-                }
-            }
         }
     }
 
@@ -1594,7 +1559,7 @@ final class LanCheck {
             checkLgGuideBackInOtherLanguage(test, activity, saved);
             checkRestoredLgGuide(test, saved, pairing, version);
             openVerifiedSetup(test, activity, "lg-setup");
-            checkLgUpdateDuringDownload(activity.getCacheDir());
+            checkIneligibleLgUpdate(activity.getCacheDir());
             for (String tag : List.of("v1.2.0", "v1.2.0-staging.1")) {
                 for (String installed : List.of("1.2", "1.2.1", "")) {
                     LgSetup.Download noUpdate = LgSetup.stagePublicPackage(() -> installed, tag, true, activity.getCacheDir(), directory -> {

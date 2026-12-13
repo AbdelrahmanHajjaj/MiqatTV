@@ -228,7 +228,7 @@ final class TvUpdates {
 
     static Installation installConfirmedLg(File cache, String tag, Callable<String> installed,
             LgPublicDownload.Transfer download, LgPublicDownload.Use<String> install) throws Exception {
-        LgPublicDownload.Checked<String> checked = LgPublicDownload.withPublicPackage(cache, tag, installed, download, install);
+        LgPublicDownload.Checked<String> checked = LgPublicDownload.withPublicPackage(cache, tag, installed, download, install, null);
         return checked.value() == null ? new Installation(checked.installed(), false) : new Installation(checked.value(), true);
     }
 

@@ -103,11 +103,11 @@ const listen=(server,port)=>new Promise((resolve,reject)=>{server.once('error',r
   const result=await exec(adb,['-s',serial,'shell','am','instrument','-r','-w','-e','suite','lg-install','tv.miqat.companion.test/tv.miqat.companion.CompanionCheck'],{timeout:240000,maxBuffer:1024*1024});
   process.stdout.write(result.stdout);assert.match(result.stdout,/INSTRUMENTATION_CODE: -1/);assert.match(result.stdout,/PASS: LG SSH identity/);
   assert.equal(nextVersionFault,null);assert.equal(disconnectAction,null);
-  assert.equal(authenticated,10,'the paired guide reconnects after three transport drops and requires the passphrase after backgrounding');
+  assert.equal(authenticated,10,'the paired guide reconnects after four transport drops and requires the passphrase after backgrounding');
   assert.equal(installs,3,'the unconfirmed Install is never replayed');
   assert.equal(launches,2,'the unconfirmed Launch is never replayed');
   assert.equal(files.size,2,'only unconfirmed installations leave fixture package files');
-  assert.equal(keyDownloads,11,'explicit Remember-off attempts request the temporary Developer Mode key');
+  assert.equal(keyDownloads,12,'explicit Remember-off attempts request the temporary Developer Mode key');
   assert.equal(issuedQr,2);assert.equal(grants.length,2);assert.ok(identityReads>=7,'pairing completion, Install and guide connections recheck the paired TV');
   console.log('PASS: local SSH fixture observed only explicit Miqat operations; no arbitrary commands or automatic retry');
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{

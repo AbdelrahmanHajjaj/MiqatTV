@@ -18,7 +18,7 @@ enum LGInstallationCheck {
         precondition(updated == ["list", "prepare", "upload", "digest", "install", "list", "clean"])
 
         try await checkUpdateBeforeDownload(digest: digest)
-        try await checkUpdateDuringDownload(package, digest: digest)
+        try await checkUpdateDuringDownload(bytes, digest: digest)
         try await checkRetainedUpdate(package, bytes: bytes, digest: digest)
         try await checkUnrememberedPassphrase(digest: digest)
 
@@ -157,18 +157,18 @@ enum LGInstallationCheck {
         }
     }
 
-    @MainActor private static func checkUpdateDuringDownload(_ file: URL, digest: String) async throws {
+    @MainActor private static func checkUpdateDuringDownload(_ bytes: Data, digest: String) async throws {
+        let now = ProcessInfo.processInfo.systemUptime
         for current in ["0.2.9", "0.2.28", "0.3.0", nil] as [String?] {
             let tv = TV(digest: digest, before: "0.2.8", after: "0.2.28")
             let guide = Guide(tv)
             let previous = try await guide.read(tv)
             precondition(previous == "0.2.8")
-            let staged = try await TVPackageDownload.importLocal(file, platform: .lg)
-            let ready = TVPackageDownload.Package(url: staged.url, tag: "v0.2.28", version: staged.version)
+            let ready = try await stageUpdate(bytes, uptime: now)
             defer { if FileManager.default.fileExists(atPath: ready.url.path) { ready.discard() } }
             await tv.changeInstalled(to: current)
             do {
-                try await ready.confirmLGUpdate { try await guide.read(tv) }
+                try await ready.confirmLGUpdate(keepOnDisconnect: { guide.connection == nil }) { try await guide.read(tv) }
                 precondition(current == "0.2.9" && FileManager.default.fileExists(atPath: ready.url.path))
             } catch TVReleaseError.noUpdate {
                 precondition(current != "0.2.9" && !FileManager.default.fileExists(atPath: ready.url.path))
@@ -177,34 +177,44 @@ enum LGInstallationCheck {
             precondition(commands == ["list", "list"])
             precondition(guide.connection === tv)
         }
-        for switchTV in [false, true] {
+        let failures: [(failure: LGInstallation.Failure, guideOpen: Bool, switchTV: Bool)] = [
+            (.disconnected, true, false), (.disconnected, false, false), (.disconnected, true, true), (.refused, true, false)
+        ]
+        for attempt in failures {
             let tv = TV(digest: digest, before: "0.2.8", after: "0.2.28")
             let replacement = TV(digest: digest, before: "0.2.9", after: "0.2.28")
             let guide = Guide(tv)
             await tv.failVersionRead {
-                if switchTV { await MainActor.run { guide.connection = replacement } }
-                throw LGInstallation.Failure.disconnected
+                if attempt.switchTV { await MainActor.run { guide.connection = replacement } }
+                throw attempt.failure
             }
-            let package = try await TVPackageDownload.importLocal(file, platform: .lg)
+            let package = try await stageUpdate(bytes, uptime: now)
+            defer { package.discard() }
+            let retained = attempt.failure == .disconnected && attempt.guideOpen && !attempt.switchTV
             do {
-                try await package.confirmLGUpdate { try await guide.read(tv) }
-                preconditionFailure("An interrupted final check retained the download.")
-            } catch LGInstallation.Failure.disconnected {
-                precondition(guide.connection === (switchTV ? replacement : nil))
-                precondition(!FileManager.default.fileExists(atPath: package.url.path))
+                try await package.confirmLGUpdate(keepOnDisconnect: { attempt.guideOpen && guide.connection == nil }) {
+                    try await guide.read(tv)
+                }
+                precondition(retained && guide.connection == nil)
+                precondition(package.lgUpdateState(connected: false, installed: nil, uptime: now) == .disconnected)
+                try await checkReconnect(package, digest: digest, uptime: now)
+            } catch let failure as LGInstallation.Failure {
+                precondition(!retained && failure == attempt.failure)
+                let previous = attempt.failure == .disconnected ? nil : tv
+                precondition(guide.connection === (attempt.switchTV ? replacement : previous))
             }
+            precondition(FileManager.default.fileExists(atPath: package.url.path) == retained)
         }
-        let staged = try await TVPackageDownload.importLocal(file, platform: .lg)
-        let disconnected = TVPackageDownload.Package(url: staged.url, tag: "v0.2.28", version: staged.version)
+        let disconnected = try await stageUpdate(bytes, uptime: now)
         do {
-            try await disconnected.confirmLGUpdate { throw CancellationError() }
+            try await disconnected.confirmLGUpdate(keepOnDisconnect: { true }) { throw CancellationError() }
             preconditionFailure("A closed LG connection must discard the download.")
         } catch is CancellationError {
             precondition(!FileManager.default.fileExists(atPath: disconnected.url.path))
         }
     }
 
-    @MainActor private static func checkRetainedUpdate(_ source: URL, bytes: Data, digest: String) async throws {
+    private static func stageUpdate(_ bytes: Data, uptime: TimeInterval) async throws -> TVPackageDownload.Package {
         let sha = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
         let tag = "v0.2.28"
         let release = TVRelease(name: "tv.miqat.webos_0.2.28_all.ipk", tag: tag, size: bytes.count,
@@ -214,29 +224,20 @@ enum LGInstallationCheck {
             continuation.finish()
         }
         let staged = try await TVPackageDownload.stage(stream, release: release, digest: sha) { _ in }
+        return TVPackageDownload.Package(url: staged.url, tag: tag, version: try LgPackage.version(of: staged.url),
+                                         verifiedUpdate: .init(uptime: uptime, sha256: sha))
+    }
+
+    @MainActor private static func checkRetainedUpdate(_ source: URL, bytes: Data, digest: String) async throws {
         let start = 100.0
         let end = start + Double(WebOsRelease.shared.packageRetryWindowMillis) / 1_000
-        let package = TVPackageDownload.Package(url: staged.url, tag: tag, version: try LgPackage.version(of: staged.url),
-                                                verifiedUpdate: .init(uptime: start, sha256: sha))
+        let package = try await stageUpdate(bytes, uptime: start)
         defer { package.discard() }
         let interrupted = TV(digest: digest, before: "0.2.9", after: "0.2.28", uploadFailure: .disconnected)
         try await rejects(package.url, on: interrupted, with: .disconnected,
                           after: ["list", "prepare", "upload", "clean"], updateOnly: true)
         precondition(package.lgUpdateState(connected: false, installed: nil, uptime: start + 1) == .disconnected)
-        for current in ["0.2.9", "0.2.28", "0.2.30", nil] as [String?] {
-            let tv = TV(digest: digest, before: current, after: "0.2.28")
-            let version = try await Guide(tv).read(tv)
-            let state = package.lgUpdateState(connected: true, installed: version, uptime: end - 1)
-            let commands = await tv.commands
-            precondition(commands == ["list"])
-            if current == "0.2.9" {
-                precondition(state == .ready)
-                try await LGInstallation(transport: tv).install(package.url, version: "0.2.28", updateOnly: true,
-                                                               verifiedSHA256: sha) { _ in }
-            } else {
-                precondition(state == .noUpdate)
-            }
-        }
+        try await checkReconnect(package, digest: digest, uptime: end - 1)
         precondition(package.lgUpdateState(connected: true, installed: "0.2.9", uptime: end) == .expired)
         let tampered = TV(digest: digest, before: "0.2.9", after: "0.2.28")
         do {
@@ -248,8 +249,25 @@ enum LGInstallationCheck {
             precondition(commands == ["list"])
         }
         package.discard()
-        precondition(!FileManager.default.fileExists(atPath: staged.url.path))
+        precondition(!FileManager.default.fileExists(atPath: package.url.path))
         precondition(FileManager.default.fileExists(atPath: source.path))
+    }
+
+    @MainActor private static func checkReconnect(_ package: TVPackageDownload.Package, digest: String, uptime: TimeInterval) async throws {
+        for current in ["0.2.9", "0.2.28", "0.2.30", nil] as [String?] {
+            let tv = TV(digest: digest, before: current, after: "0.2.28")
+            let version = try await Guide(tv).read(tv)
+            let state = package.lgUpdateState(connected: true, installed: version, uptime: uptime)
+            let commands = await tv.commands
+            precondition(commands == ["list"])
+            if current == "0.2.9" {
+                precondition(state == .ready)
+                try await LGInstallation(transport: tv).install(package.url, version: "0.2.28", updateOnly: true,
+                                                               verifiedSHA256: package.verifiedUpdate?.sha256) { _ in }
+            } else {
+                precondition(state == .noUpdate)
+            }
+        }
     }
 
     private static func rejects(_ url: URL, on tv: TV, with expected: LGInstallation.Failure,
