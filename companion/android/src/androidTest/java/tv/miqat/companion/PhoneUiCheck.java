@@ -262,6 +262,8 @@ final class PhoneUiCheck {
                         Runnable collect = () -> coverage.collect(a);
                         PhoneUiCoverage.checkRejectedBinding(a.body, null, "device.invalid-test-action",
                                 collect, "Unknown explicit native phone action device.invalid-test-action");
+                        PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.about", "device.invalid-test-action",
+                                collect, "Unknown explicit native phone action device.invalid-test-action");
                         PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.about", "about.changelog",
                                 collect, "Conflicting native phone bindings device.about and about.changelog");
                         PhoneUiCoverage.checkRejectedBinding(a.body, "phone.about.github", null,
@@ -974,14 +976,8 @@ final class PhoneUiCheck {
                 misplaced.addView(new RadioButton(a));
                 PhoneUiCoverage.checkRejectedChild((ViewGroup) asr.getParent(), misplaced,
                         () -> coverage.collect(a), "Unknown native phone binding prayer.asr.choices");
-                View option = choices.getChildAt(0);
-                Object tag = option.getTag();
-                option.setTag(choices.getTag() + ".unexpected");
-                try {
-                    PhoneUiCoverage.checkRejected(() -> coverage.collect(a), "Native phone choice IDs differ for prayer.asr");
-                } finally {
-                    option.setTag(tag);
-                }
+                rejectChangedChoices(a, coverage, choices.getChildAt(choices.getChildCount() - 1),
+                        choices.getTag() + ".unexpected", "prayer.asr");
             }
         });
         selectHanafi(test, a);
@@ -1033,6 +1029,27 @@ final class PhoneUiCheck {
             });
         } finally {
             on(test, () -> check(a.phoneUi.save(Map.of(id, original), false), "Could not restore the original Asr school"));
+        }
+    }
+
+    private static void rejectChangedChoices(MainActivity a, PhoneUiCoverage coverage, View choice, String wrongTag, String id) {
+        check(choice != null, "Missing native phone choice fixture for " + id);
+        ViewGroup options = (ViewGroup) choice.getParent();
+        int position = options.indexOfChild(choice);
+        ViewGroup.LayoutParams layout = choice.getLayoutParams();
+        String failure = "Native phone choice IDs differ for " + id;
+        options.removeViewAt(position);
+        try {
+            PhoneUiCoverage.checkRejected(() -> coverage.collect(a), failure);
+        } finally {
+            options.addView(choice, position, layout);
+        }
+        Object previousTag = choice.getTag();
+        choice.setTag(wrongTag);
+        try {
+            PhoneUiCoverage.checkRejected(() -> coverage.collect(a), failure);
+        } finally {
+            choice.setTag(previousTag);
         }
     }
 
@@ -1139,12 +1156,7 @@ final class PhoneUiCheck {
             ViewGroup forest = a.body.findViewWithTag("phone.appearance.theme.option.forest");
             Runnable collect = () -> coverage.collect(a);
             String wrongChoices = "Native phone choice IDs differ for appearance.theme";
-            forest.setVisibility(View.INVISIBLE);
-            try {
-                PhoneUiCoverage.checkRejected(collect, wrongChoices);
-            } finally {
-                forest.setVisibility(View.VISIBLE);
-            }
+            rejectChangedChoices(a, coverage, forest, "phone.appearance.theme.option.unexpected", "appearance.theme");
             LinearLayout extra = new LinearLayout(a);
             extra.setOnClickListener(ignored -> forest.performClick());
             PhoneUiCoverage.checkRejectedChild((ViewGroup) forest.getParent(), extra, collect, wrongChoices);
@@ -2074,6 +2086,16 @@ final class PhoneUiCheck {
             if (!a.ar) {
                 Runnable collect = () -> coverage.collect(a);
                 var row = (ViewGroup) pauseMedia.getParent();
+                LinearLayout extraRow = new LinearLayout(a);
+                extraRow.setTag("phone.reminders.full-screen");
+                Switch extraSwitch = new Switch(a);
+                extraSwitch.setTag("phone.reminders.full-screen.edit");
+                extraRow.addView(extraSwitch);
+                PhoneUiCoverage.checkRejectedChild(a.body, extraRow, collect,
+                        "Duplicate native phone control reminders.full-screen in en");
+                extraRow.removeView(extraSwitch);
+                PhoneUiCoverage.checkRejectedChild(a.body.findViewWithTag("phone.reminders.full-screen"), extraSwitch, collect,
+                        "Duplicate native phone control reminders.full-screen.edit in en");
                 Object savedAction = pauseMedia.getTag(R.id.companion_action);
                 pauseMedia.setTag(R.id.companion_action, "reminders.enabled");
                 try {
