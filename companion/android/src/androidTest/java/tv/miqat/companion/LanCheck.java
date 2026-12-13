@@ -162,11 +162,9 @@ final class LanCheck {
                         config.maxPhones);
         java.util.concurrent.CountDownLatch
                 remoteStarted = new java.util.concurrent.CountDownLatch(1),
-                remoteRelease = new java.util.concurrent.CountDownLatch(1),
-                syncStarted = new java.util.concurrent.CountDownLatch(1),
-                syncRelease = new java.util.concurrent.CountDownLatch(1);
+                remoteRelease = new java.util.concurrent.CountDownLatch(1);
         boolean[] delayRemote = {false};
-        java.util.concurrent.atomic.AtomicBoolean rejectSync = new java.util.concurrent.atomic.AtomicBoolean();
+        AtomicReference<Runnable> onBusySync = new AtomicReference<>();
         int[] reads = {0}, writes = {0}, commands = {0};
         String[] setting = {"100"};
         AtomicReference<String> activeTheme = new AtomicReference<>();
@@ -274,10 +272,9 @@ final class LanCheck {
                                     lgTheme.set("custom");
                                     return snapshot().put("status", "saved").put("conflicts", new org.json.JSONArray());
                                 }
-                                if (rejectSync.get()) {
-                                    syncStarted.countDown();
-                                    if (!syncRelease.await(5, java.util.concurrent.TimeUnit.SECONDS))
-                                        throw new java.io.IOException("Sync fixture timed out");
+                                Runnable busySync = onBusySync.get();
+                                if (busySync != null) {
+                                    busySync.run();
                                     return snapshot().put("status", "busy").put("conflicts", new org.json.JSONArray());
                                 }
                                 if (changes.has("appearance.custom-theme")) {
@@ -897,7 +894,7 @@ final class LanCheck {
                         && activity.body.findViewWithTag(activity.real().key + ".forget") != null
                         && activity.body.findViewWithTag("tv.update.setup") == null
                         && activity.body.findViewWithTag("tv.update.install") == null));
-                checkSyncTimeline(test, activity, setting, uncertain, rejectSync, syncStarted, syncRelease, capture);
+                checkSyncTimeline(test, activity, setting, uncertain, onBusySync, capture);
                 checkThemeRecovery(test, activity, activeTheme, storedTheme, writes);
                 checkLgCustomTheme(test, activity, pairing, config.version, lgTheme, lgClock, lgPalette,
                         Catalog.specs(lgControls).get(0).getOptions());
@@ -1390,9 +1387,7 @@ final class LanCheck {
     }
 
     private static void checkSyncTimeline(android.app.Instrumentation test, MainActivity activity,
-            String[] setting, boolean[] uncertain, java.util.concurrent.atomic.AtomicBoolean rejectSync,
-            java.util.concurrent.CountDownLatch started, java.util.concurrent.CountDownLatch release,
-            boolean capture) throws Exception {
+            String[] setting, boolean[] uncertain, AtomicReference<Runnable> onBusySync, boolean capture) throws Exception {
         PhoneStore original = PhoneStore.read(activity);
         String key = "sync-categories-" + activity.real().key;
         java.util.Set<String> saved = activity.prefs().getStringSet(key, null);
@@ -1410,25 +1405,42 @@ final class LanCheck {
                         && option.getPaddingEnd() >= activity.views.dp(16));
             });
             PhoneUiCheck.capture(test, activity, "sync-selection", capture);
-            rejectSync.set(true);
-            LiveUiCheck.click(test, activity, "tv.sync.now");
-            check(started.await(4, java.util.concurrent.TimeUnit.SECONDS));
-            LiveUiCheck.untilUi(test, () -> hasText(activity.body, activity.t("tv_sync_writing")));
-            PhoneUiCheck.on(test, () -> {
+            java.util.concurrent.FutureTask<android.graphics.Bitmap> active = new java.util.concurrent.FutureTask<>(() -> {
+                android.view.View window = activity.getWindow().getDecorView();
+                if (window.isLayoutRequested()) {
+                    window.measure(android.view.View.MeasureSpec.makeMeasureSpec(window.getWidth(), android.view.View.MeasureSpec.EXACTLY),
+                            android.view.View.MeasureSpec.makeMeasureSpec(window.getHeight(), android.view.View.MeasureSpec.EXACTLY));
+                    window.layout(window.getLeft(), window.getTop(), window.getRight(), window.getBottom());
+                }
+                check(hasText(activity.body, activity.t("tv_sync_writing")));
                 android.widget.TextView percent = activity.body.findViewWithTag("tv.sync.percent");
                 check(!percent.getText().toString().equals(activity.phoneUi.digits("100%")));
                 android.view.View title = activity.body.findViewWithTag("tv.sync.progress-title");
                 PhoneUiCheck.check(title.getWidth() >= activity.views.dp(80),
                         "Overall progress left no room for its heading");
                 check(hasText(activity.body, activity.t("tv_sync_unavailable")));
+                if (!capture) return null;
+                android.graphics.Bitmap frame = android.graphics.Bitmap.createBitmap(
+                        window.getWidth(), window.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+                window.draw(new android.graphics.Canvas(frame));
+                return frame;
             });
-            PhoneUiCheck.capture(test, activity, "sync-active", capture);
-            release.countDown();
+            onBusySync.set(() -> activity.runOnUiThread(active));
+            LiveUiCheck.click(test, activity, "tv.sync.now");
             LiveUiCheck.untilUi(test, () -> !activity.networkBusy);
+            PhoneUiCheck.check(active.isDone(), "The fixture did not observe the active sync write");
+            android.graphics.Bitmap frame = active.get();
+            if (frame != null) {
+                try {
+                    PhoneUiCheck.saveCapture(activity, "sync-active", frame);
+                } finally {
+                    frame.recycle();
+                }
+            }
             PhoneUiCheck.on(test, () -> check(hasText(activity.body, activity.t("tv_sync_tv_busy"))));
             PhoneUiCheck.capture(test, activity, "sync-failure", capture);
             check(setting[0].equals("100"));
-            rejectSync.set(false);
+            onBusySync.set(null);
             LiveUiCheck.click(test, activity, "tv.sync.now");
             LiveUiCheck.untilUi(test, () -> !activity.networkBusy);
             PhoneUiCheck.on(test, () -> {
@@ -1439,8 +1451,7 @@ final class LanCheck {
             check(setting[0].equals("110"));
             PhoneUiCheck.capture(test, activity, "sync-result", capture);
         } finally {
-            release.countDown();
-            rejectSync.set(false);
+            onBusySync.set(null);
             original.save(activity);
             if (saved == null) activity.prefs().edit().remove(key).commit();
             else activity.prefs().edit().putStringSet(key, saved).commit();
