@@ -2,12 +2,16 @@ package tv.miqat.companion.lan;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.concurrent.TimeUnit;
 
 public final class HttpCheck {
     static Http.Request read(String request)throws Exception{return Http.read(new ByteArrayInputStream(request.getBytes(StandardCharsets.UTF_8)),64);}
     static void denied(String request)throws Exception{try{read(request);}catch(IOException expected){return;}throw new AssertionError("Accepted invalid HTTP");}
     public static void main(String[] args)throws Exception {
+        checkResponseLimits();
         String get="GET /v1/settings HTTP/1.1\r\nHost: localhost\r\n\r\n";
         Http.Request discovery=read(get);
         if(!discovery.path.equals("/v1/settings")||discovery.routeVersion!=1||!discovery.action.equals("settings"))throw new AssertionError();
@@ -36,6 +40,28 @@ public final class HttpCheck {
         byte[] invalid=(post+"1\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
         byte[] bytes=java.util.Arrays.copyOf(invalid,invalid.length+1);bytes[invalid.length]=(byte)0xff;
         try{Http.read(new ByteArrayInputStream(bytes),64);throw new AssertionError();}catch(IOException expected){}
-        System.out.println("PASS: bounded versioned HTTP framing, deferred audio, duplicate headers, browser rejection and strict UTF-8");
+        System.out.println("PASS: bounded versioned HTTP framing, deferred audio, duplicate headers, browser rejection, strict UTF-8 and response deadlines");
+    }
+
+    private static void checkResponseLimits() throws IOException {
+        byte[] body = "{}".getBytes(StandardCharsets.UTF_8);
+        long future = System.nanoTime() + TimeUnit.DAYS.toNanos(1);
+        if (!Arrays.equals(body, Http.readResponse(new ByteArrayInputStream(body), body.length, future)))
+            throw new AssertionError("Rejected an in-time response at the size limit");
+        long expired = System.nanoTime();
+        try {
+            Http.readResponse(new ByteArrayInputStream(body), body.length, expired);
+            throw new AssertionError("Accepted an expired response");
+        } catch (SocketTimeoutException expected) {
+            if (expected.getMessage().isEmpty()) throw new AssertionError("Missing timeout context");
+        }
+        for (long deadline : new long[]{future, expired}) {
+            try {
+                Http.readResponse(new ByteArrayInputStream(body), body.length - 1, deadline);
+                throw new AssertionError("Accepted an oversized response");
+            } catch (IOException rejected) {
+                if (rejected instanceof SocketTimeoutException) throw new AssertionError("Retried an oversized response", rejected);
+            }
+        }
     }
 }

@@ -9,10 +9,19 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 
 /** Foreground Developer Mode transport. No root, arbitrary commands or saved SSH private keys. */
 final class LgInstall implements AutoCloseable {
     private static final String TAG = "MiqatLgInstall";
+    private static final long COMMAND_TIMEOUT_NANOS = TimeUnit.MINUTES.toNanos(3);
+    private final LongSupplier nanoTime;
+
+    LgInstall() { this(System::nanoTime); }
+
+    LgInstall(LongSupplier nanoTime) { this.nanoTime = nanoTime; }
+
     enum Stage {
         SEND("lg_sending"), CHECK_TRANSFER("lg_checking_transfer"),
         INSTALL("lg_installing"), CHECK_VERSION("lg_verifying_install");
@@ -119,7 +128,8 @@ final class LgInstall implements AutoCloseable {
             result = luna("com.webos.applicationManager/dev/listApps", new JSONObject().put("subscribe", false), false);
         } catch (IOException | JSchException | JSONException error) {
             Session current = session;
-            if (error instanceof OperationUnconfirmed || closed || current == null || !current.isConnected()) throw new VersionReadFailed(error);
+            if (error instanceof OperationUnconfirmed || error instanceof SocketTimeoutException
+                    || closed || current == null || !current.isConnected()) throw new VersionReadFailed(error);
             throw error;
         }
         JSONArray apps=result.optJSONArray("apps");if(apps==null)throw new IOException("LG did not return its app list");
@@ -201,7 +211,7 @@ final class LgInstall implements AutoCloseable {
             channel.setCommand(command);channel.setInputStream(input);
             InputStream in=channel.getInputStream();InputStream errors=channel.getErrStream();
             channel.connect(15000);ByteArrayOutputStream out=new ByteArrayOutputStream(),err=new ByteArrayOutputStream();
-            long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(180);
+            long started = nanoTime.getAsLong();
             byte[] b=new byte[4096];
             while(true) {
                 for(InputStream stream:new InputStream[]{in,errors})while(stream.available()>0){int n=stream.read(b);if(n<0)break;ByteArrayOutputStream dest=stream==in?out:err;if(dest.size()+n>1048576)throw new IOException("LG response too large");dest.write(b,0,n);}
@@ -224,9 +234,10 @@ final class LgInstall implements AutoCloseable {
                     }
                     return raw;
                 }
-                if (System.nanoTime() > deadline) {
+                if (nanoTime.getAsLong() - started >= COMMAND_TIMEOUT_NANOS) {
                     if (installation) throw new OperationUnconfirmed("LG installation confirmation timed out");
-                    throw new IOException("LG command timed out");
+                    if (out.size() == 0 && err.size() == 0) throw new SocketTimeoutException("LG command received no reply");
+                    throw new IOException("LG command timed out before the reply completed");
                 }
                 Thread.sleep(20);
             }

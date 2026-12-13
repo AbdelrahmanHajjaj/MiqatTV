@@ -3,6 +3,7 @@ package tv.miqat.companion.lan;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.SocketTimeoutException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
@@ -60,6 +61,18 @@ public final class Http {
             .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(body)).toString();
         return new Request(parts[0],parts[1],text,headers,null,0);
     }
+    static byte[] readResponse(InputStream input, int maximumBytes, long deadlineNanos) throws IOException {
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        while (true) {
+            int count = input.read(buffer);
+            if (count > maximumBytes - body.size()) throw new IOException("TV response too large");
+            if (System.nanoTime() - deadlineNanos >= 0) throw new SocketTimeoutException("TV response read timed out");
+            if (count < 0) return body.toByteArray();
+            body.write(buffer, 0, count);
+        }
+    }
+
     private static String line(InputStream input,int[] budget)throws IOException {
         ByteArrayOutputStream out=new ByteArrayOutputStream();int b;
         while((b=input.read())!=-1) {

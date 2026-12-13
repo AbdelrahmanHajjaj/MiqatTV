@@ -24,7 +24,7 @@ for(let offset=8;offset+60<=content.length;){
 }
 assert(packageVersion,'Choose an actual Miqat IPK');
 let installs=0,launches=0,authenticated=0,keyDownloads=0,version='0.2.0';
-let nextVersionFault=null,disconnectAction=null,launchesAtRevocation=null;
+let nextVersionFault=null,disconnectAction=null,launchesAtRevocation=null,silentReads=0;
 const now=()=>Number(process.hrtime.bigint()/1000000n);
 let pairedListener,fixtureQr,issuedQr=0,grants=[],identityReads=0;
 const pairing=new Pairing({read:()=>grants,write(value){grants=value;}},config);
@@ -51,7 +51,7 @@ const api=http.createServer((req,res)=>{
   else if(req.method==='POST'&&['/installed/older','/installed/current'].includes(req.url)){
     version=req.url==='/installed/older'?'0.2.0':packageVersion;res.writeHead(204);res.end();
   }
-  else if(req.method==='POST'&&['/version/refuse','/version/disconnect','/version/older','/version/newer'].includes(req.url)){
+  else if(req.method==='POST'&&['/version/refuse','/version/disconnect','/version/older','/version/newer','/version/silent','/version/malformed','/version/oversized'].includes(req.url)){
     assert.equal(nextVersionFault,null);nextVersionFault=req.url.split('/').pop();res.writeHead(204);res.end();
   }
   else if(req.method==='POST'&&['/install/disconnect','/install/refuse','/launch/disconnect'].includes(req.url)){
@@ -82,6 +82,9 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
     if(command.includes('luna://com.webos.applicationManager/dev/listApps')){
       const fault=nextVersionFault;nextVersionFault=null;
       if(fault==='disconnect')return client.end();
+      if(fault==='silent'){silentReads++;return;}
+      if(fault==='malformed')return done('[]');
+      if(fault==='oversized')return stream.write(Buffer.alloc(1024*1024+1,32),()=>{stream.exit(0);stream.end();});
       if(fault==='refuse')return json({returnValue:false});
       const installed=fault==='newer'?(Number(packageVersion.split('.')[0])+1)+'.0.0':version;
       return json({returnValue:true,apps:[{id:'tv.miqat.webos',version:fault==='older'?'0.2.0':installed}]});
@@ -116,6 +119,7 @@ const listen=(server,port)=>new Promise((resolve,reject)=>{server.once('error',r
   const result=await exec(adb,['-s',serial,'shell','am','instrument','-r','-w','-e','suite','lg-install','tv.miqat.companion.test/tv.miqat.companion.CompanionCheck'],{timeout:360000,maxBuffer:1024*1024});
   process.stdout.write(result.stdout);assert.match(result.stdout,/INSTRUMENTATION_CODE: -1/);assert.match(result.stdout,/PASS: LG SSH identity/);
   assert.equal(nextVersionFault,null);assert.equal(disconnectAction,null);
+  assert.equal(silentReads,2,'both update paths reached the final unanswered version read over SSH');
   assert.equal(authenticated,25,'the remembered Updates path authenticates each check and install and reconnects only when requested');
   assert.equal(installs,6,'the unconfirmed Install is never replayed');
   assert.equal(launches,2,'the unconfirmed Launch is never replayed');

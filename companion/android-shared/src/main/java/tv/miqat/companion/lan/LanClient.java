@@ -3,7 +3,6 @@ package tv.miqat.companion.lan;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import android.util.Log;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
@@ -236,13 +235,10 @@ public final class LanClient {
             if(length>config.maxResponseBytes)throw new IOException("TV response too large");
             try(InputStream input=status>=400?connection.getErrorStream():connection.getInputStream()) {
                 if(input==null)throw new IOException("Missing TV response");
-                ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] buffer=new byte[8192];int count;
                 long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(config.timeoutMillis);
-                while((count=input.read(buffer))!=-1) {
-                    if(System.nanoTime()>=deadline || bytes.size()+count>config.maxResponseBytes)throw new IOException("TV response limit exceeded");bytes.write(buffer,0,count);
-                }
-                JSONObject result=Json.read(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes.toByteArray())).toString());
-                if(!requiresLegacyIdentity(connection,method,path,credential,status,length==bytes.size(),result,reply))
+                byte[] bytes = Http.readResponse(input, config.maxResponseBytes, deadline);
+                JSONObject result=Json.read(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString());
+                if(!requiresLegacyIdentity(connection,method,path,credential,status,length==bytes.length,result,reply))
                     return new Result(status,result);
             }
         } catch (java.net.SocketTimeoutException | java.net.SocketException | java.io.EOFException

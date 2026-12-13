@@ -70,11 +70,13 @@ final class LgInstallCheck {
             byte[] b=new byte[65536];int n;long count=0;
             while((n=in.read(b))!=-1){count+=n;if(count>LgPackage.MAX_BYTES)throw new IOException("Fixture too big");out.write(b,0,n);}
         }finally{download.disconnect();}
-        try(LgInstall tv=new LgInstall()) {
+        CommandClock clock = new CommandClock();
+        try(LgInstall tv=new LgInstall(clock)) {
             tv.connect(host,expected,remembered);
             CompanionCheck.check(tv.installedVersion().equals("0.2.0"),"Initial installed version");
             LgPackage pkg=LgPackage.read(fixture);
             checkReleaseTransfer(fixture, pkg.version);
+            checkUnansweredVersion(tv, clock, fixture, pkg.version);
             List<LgInstall.Stage> failedStages = Collections.synchronizedList(new ArrayList<>());
             LanCheck.rejects(()->tv.install(pkg, true, (stage, percent) -> failedStages.add(stage)));
             CompanionCheck.check(!failedStages.contains(LgInstall.Stage.CHECK_VERSION),
@@ -105,6 +107,55 @@ final class LgInstallCheck {
             tv.launch();
             verifyRemembered(test, host, fixture, LgInstall.fingerprint(expected));
         }finally{if(fixture.exists()&&!fixture.delete())throw new IOException("Cannot clean fixture");}
+    }
+
+    private static final class CommandClock implements java.util.function.LongSupplier {
+        private long offset;
+        private boolean expireNext;
+
+        @Override public long getAsLong() {
+            long now = System.nanoTime() + offset;
+            if (expireNext) {
+                expireNext = false;
+                offset += java.util.concurrent.TimeUnit.HOURS.toNanos(1);
+            }
+            return now;
+        }
+    }
+
+    private static void checkUnansweredVersion(LgInstall tv, CommandClock clock, File fixture, String version) throws Exception {
+        File cache = fixture.getParentFile();
+        String tag = "v" + version;
+        for (boolean direct : List.of(false, true)) {
+            LgPublicDownload.Transfer transfer = directory -> {
+                File verified = Files.copy(fixture.toPath(), directory.toPath().resolve("fixture.ipk")).toFile();
+                armFixture("version/silent");
+                clock.expireNext = true;
+                return verified;
+            };
+            LgSetup.Download retry = direct
+                    ? TvUpdates.installConfirmedLg(cache, tag, false, tv::installedVersion, transfer, pkg -> {
+                        throw new AssertionError("An unanswered version read must never run Install");
+                    }).retry()
+                    : LgSetup.stagePublicPackage(tv::installedVersion, tag, false, cache, transfer);
+            CompanionCheck.check(retry != null, "An unanswered final LG read must retain the verified download");
+            try {
+                CompanionCheck.check(retry.reconnect() && retry.installed() == null && retry.staged().matches(),
+                        "The final read must require reconnecting with the same verified IPK");
+                CompanionCheck.check(tv.installedVersion().equals("0.2.0"), "An unanswered command must leave SSH working");
+            } finally {
+                retry.discard();
+            }
+        }
+        for (String fault : List.of("malformed", "oversized")) {
+            armFixture("version/" + fault);
+            try {
+                tv.installedVersion();
+                throw new AssertionError("LG accepted a " + fault + " reply");
+            } catch (IOException invalid) {
+                CompanionCheck.check(!(invalid instanceof LgInstall.VersionReadFailed), "A " + fault + " reply is a hard failure");
+            }
+        }
     }
 
     private static void checkReleaseTransfer(File fixture, String version) throws Exception {
