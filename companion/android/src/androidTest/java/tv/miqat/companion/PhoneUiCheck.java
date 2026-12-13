@@ -266,7 +266,7 @@ final class PhoneUiCheck {
                                 collect, "Conflicting native phone bindings device.about and about.changelog");
                         PhoneUiCoverage.checkRejectedBinding(a.body, "phone.about.github", null,
                                 collect, "Native phone control about.github is misplaced on phone-settings");
-                        PhoneUiCoverage.checkRejectedBinding(navigation, "phone.section.about", null,
+                        PhoneUiCoverage.checkRejectedBinding(navigation, null, "device.about",
                                 collect, "Duplicate native phone control device.about in " + lang);
                     }
                     deviceHealth(a, prefs, lang, coverage);
@@ -967,6 +967,8 @@ final class PhoneUiCheck {
             if (!a.ar) {
                 PhoneUiCoverage.checkRejectedBinding((ViewGroup) toolbarBack.getParent(), "phone.city", null,
                         () -> coverage.collect(a), "Unknown native phone binding city");
+                PhoneUiCoverage.checkRejectedBinding((ViewGroup) toolbarBack.getParent(), "phone.section.about", null,
+                        () -> coverage.collect(a), "Native phone control device.about is misplaced on calculation");
                 RadioGroup misplaced = new RadioGroup(a);
                 misplaced.setTag(choices.getTag());
                 misplaced.addView(new RadioButton(a));
@@ -988,6 +990,15 @@ final class PhoneUiCheck {
             View dialog = a.phoneUi.locationUi.locationDialog.getWindow().getDecorView();
             View zone = dialog.findViewWithTag("phone.location.zone");
             check(zone != null && zone.isEnabled(), "Advanced location must expose an enabled time-zone editor");
+            if (!a.ar) {
+                try {
+                    zone.setEnabled(false);
+                    check(!coverage.collect(dialog, "advanced-location").contains("prayer.zone"),
+                            "Disabled time-zone editor received coverage");
+                } finally {
+                    zone.setEnabled(true);
+                }
+            }
             check(coverage.collect(dialog, "advanced-location").contains("prayer.zone"),
                     "Advanced location time-zone editor did not receive coverage");
             a.phoneUi.locationUi.locationDialog.getButton(-2).performClick();
