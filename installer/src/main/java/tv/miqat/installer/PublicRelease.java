@@ -12,6 +12,7 @@ import java.util.Locale;
 /** Anonymous downloads from this project's published GitHub releases only. */
 public final class PublicRelease {
     private PublicRelease() {}
+    private static final int BUFFER_SIZE = 64 * 1024;
     private static final String REPO="AbdelrahmanHajjaj/MiqatTV";
     private static final String PREFIX="/"+REPO+"/releases/download/";
     private static final long MAX_BYTES=100L*1024*1024;
@@ -106,7 +107,7 @@ public final class PublicRelease {
             MessageDigest digest = sha256();
             long count=0;
             try(FileOutputStream out=new FileOutputStream(part)){
-                byte[] buffer=new byte[65536];int n;
+                byte[] buffer=new byte[BUFFER_SIZE];int n;
                 while((n=in.read(buffer))!=-1){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Download cancelled");count+=n;if(count>size)throw new IOException("Package exceeds release size");digest.update(buffer,0,n);out.write(buffer,0,n);progress.on(count,size);}
                 out.getFD().sync();
             }
@@ -114,6 +115,19 @@ public final class PublicRelease {
             Files.move(part.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);return target;
         }finally{Files.deleteIfExists(part.toPath());}
     }
+    public static String fileDigest(Path path) throws IOException {
+        MessageDigest hash = sha256();
+        try (InputStream input = Files.newInputStream(path)) {
+            byte[] buffer = new byte[BUFFER_SIZE];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Package verification cancelled");
+                hash.update(buffer, 0, count);
+            }
+        }
+        return hex(hash.digest());
+    }
+
     static MessageDigest sha256() throws IOException {
         try {
             return MessageDigest.getInstance("SHA-256");

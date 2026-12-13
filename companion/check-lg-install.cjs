@@ -42,7 +42,7 @@ const api=http.createServer((req,res)=>{
   if(req.url==='/webos_rsa'){keyDownloads++;res.writeHead(200);res.end(privateKey);}
   else if(req.url==='/fixture.ipk'){res.writeHead(200);res.end(content);}
   else if(req.url==='/fixture.qr'&&fixtureQr&&issuedQr<2){issuedQr++;res.writeHead(200);res.end(fixtureQr());}
-  else if(req.method==='POST'&&['/version/refuse','/version/disconnect','/version/older'].includes(req.url)){
+  else if(req.method==='POST'&&['/version/refuse','/version/disconnect','/version/older','/version/newer'].includes(req.url)){
     assert.equal(nextVersionFault,null);nextVersionFault=req.url.split('/').pop();res.writeHead(204);res.end();
   }
   else if(req.method==='POST'&&['/install/disconnect','/launch/disconnect'].includes(req.url)){
@@ -73,7 +73,8 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
       const fault=nextVersionFault;nextVersionFault=null;
       if(fault==='disconnect')return client.end();
       if(fault==='refuse')return json({returnValue:false});
-      return json({returnValue:true,apps:[{id:'tv.miqat.webos',version:fault==='older'?'0.2.0':version}]});
+      const installed=fault==='newer'?(Number(packageVersion.split('.')[0])+1)+'.0.0':version;
+      return json({returnValue:true,apps:[{id:'tv.miqat.webos',version:fault==='older'?'0.2.0':installed}]});
     }
     if(command.includes('luna://com.webos.appInstallService/dev/install')){
       const payload=JSON.parse(command.slice(command.indexOf(" '{")+2,-1));assert.equal(payload.id,'tv.miqat.webos');assert.deepEqual(files.get(payload.ipkUrl),content);
@@ -95,6 +96,10 @@ const listen=(server,port)=>new Promise((resolve,reject)=>{server.once('error',r
   assert.equal((await exec(adb,['-s',serial,'shell','getprop','ro.kernel.qemu'])).stdout.trim(),'1');
   assert.equal((await exec(adb,['-s',serial,'emu','avd','name'])).stdout.split(/\r?\n/)[0].trim(),avd);
   await startPairing();await listen(api,9991);await listen(ssh,9922);
+  const ownedCache=['-s',serial,'shell','run-as','tv.miqat.companion'];
+  await exec(adb,[...ownedCache,'mkdir','-p','cache/lg-guide-packages']);
+  await exec(adb,[...ownedCache,'touch','cache/lg-guide-packages/fixture-interrupted.ipk']);
+  await exec(adb,[...ownedCache,'test','-f','cache/lg-guide-packages/fixture-interrupted.ipk']);
   const result=await exec(adb,['-s',serial,'shell','am','instrument','-r','-w','-e','suite','lg-install','tv.miqat.companion.test/tv.miqat.companion.CompanionCheck'],{timeout:240000,maxBuffer:1024*1024});
   process.stdout.write(result.stdout);assert.match(result.stdout,/INSTRUMENTATION_CODE: -1/);assert.match(result.stdout,/PASS: LG SSH identity/);
   assert.equal(nextVersionFault,null);assert.equal(disconnectAction,null);

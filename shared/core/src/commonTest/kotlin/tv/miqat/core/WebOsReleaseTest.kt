@@ -31,6 +31,14 @@ class WebOsReleaseTest {
         }
     }
 
+    @Test fun verifiedPackageRetryExpiresAtTenMinutes() {
+        assertTrue(WebOsRelease.canRetryPackage(0.0))
+        assertTrue(WebOsRelease.canRetryPackage(599_999.0))
+        assertFalse(WebOsRelease.canRetryPackage(600_000.0))
+        assertFalse(WebOsRelease.canRetryPackage(-1.0))
+        assertFalse(WebOsRelease.canRetryPackage(Double.NaN))
+    }
+
     @Test fun stableMetadataRequiresTheMatchingLgAsset() {
         assertEquals("0.7.9", WebOsRelease.stableVersion("v0.7.9", "tv.miqat.webos_0.7.9_all.ipk"))
         assertNull(WebOsRelease.stableVersion("v0.7.9", "tv.miqat.webos_0.7.8_all.ipk"))

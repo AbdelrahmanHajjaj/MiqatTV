@@ -8,6 +8,10 @@ import android.widget.Switch;
 import android.widget.TextView;
 import java.io.*;
 import java.net.HttpURLConnection;
+import java.net.Proxy;
+import java.net.ProxySelector;
+import java.net.SocketAddress;
+import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -15,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Paired only with check-lg-install.cjs on the host, never a physical TV. */
 @SuppressWarnings("deprecation")
@@ -101,6 +106,8 @@ final class LgInstallCheck {
 
     private static void verifyRemembered(Instrumentation test, String host, File fixture, String fingerprint) throws Exception {
         MainActivity phone = LiveUiCheck.launch(test);
+        CompanionCheck.check(!LgGuidePackage.directory(phone.getCacheDir()).resolve("fixture-interrupted.ipk").toFile().exists(),
+                "Starting a new phone process must remove the previous guide's interrupted package");
         SharedPreferences prefs = phone.prefs();
         String oldHost = prefs.getString("lg-host", null);
         LgCredentials credentials = new LgCredentials(prefs);
@@ -192,6 +199,7 @@ final class LgInstallCheck {
                 guide.save(localPackage);
                 guide.source("production", false);
             });
+            File publicPackage = stagePairedRelease(test, phone, target, fixture);
             LgInstall previous = activeSession(guide);
             armFixture("version/disconnect");
             try {
@@ -201,27 +209,46 @@ final class LgInstallCheck {
                 PhoneUiCheck.on(test, () -> {
                     guide.downloadFailed(previous, target, "production", failure);
                     assertUnsavedFields(phone, credentials, host);
-                    guide.restore(localPackage);
-                    phone.render();
+                    CompanionCheck.check(publicPackage.isFile() && phone.body.findViewWithTag("lg.install") == null,
+                            "A dropped connection must keep the public package and require a new version check");
                 });
             }
             armFixture("version/older");
             reconnectWithBlankPhrase(test, phone, credentials, host);
             LgInstall retry = activeSession(guide);
             CompanionCheck.check(retry != previous && !retry.installedVersion().isEmpty(), "Blank retry did not open a new paired LG session");
+            PhoneUiCheck.on(test, () -> CompanionCheck.check(publicPackage.isFile()
+                    && phone.body.findViewWithTag("lg.install") != null,
+                    "An older TV must offer the retained public package for manual installation"));
             armFixture("version/older");
             armFixture("install/disconnect");
             LiveUiCheck.click(test, phone, "lg.install");
             LiveUiCheck.confirmDialog(test, phone.t("lg_install_confirm") + "\nMiqat " + LgPackage.read(fixture).version,
                     phone.t("lg_install"));
             reconnectWithBlankPhrase(test, phone, credentials, host);
-            PhoneUiCheck.on(test, () -> CompanionCheck.check(phone.body.findViewWithTag("lg.install") == null,
-                    "Reconnect must read the installed version after an unconfirmed Install"));
+            PhoneUiCheck.on(test, () -> CompanionCheck.check(!publicPackage.exists() && phone.body.findViewWithTag("lg.install") == null,
+                    "A reconnected TV at the installed version must discard the unconfirmed update"));
+            File launchPackage = stagePairedRelease(test, phone, target, fixture);
             armFixture("launch/disconnect");
             LiveUiCheck.click(test, phone, "lg.launch");
+            armFixture("version/newer");
             reconnectWithBlankPhrase(test, phone, credentials, host);
+            PhoneUiCheck.on(test, () -> CompanionCheck.check(!launchPackage.exists() && phone.body.findViewWithTag("lg.install") == null,
+                    "A reconnected TV with a newer version must discard the older download"));
+            File expiring = stagePairedRelease(test, phone, target, fixture);
+            PhoneUiCheck.on(test, () -> {
+                guide.expirePublicPackage(android.os.SystemClock.elapsedRealtime() + tv.miqat.core.WebOsRelease.INSTANCE.getPackageRetryWindowMillis());
+                CompanionCheck.check(!expiring.exists() && phone.body.findViewWithTag("lg.install") == null
+                        && phone.body.findViewWithTag("lg.download") != null, "An expired public package must require a fresh download");
+            });
+            File backgroundPackage = stagePairedRelease(test, phone, target, fixture);
             LiveUiCheck.returnFromSettings(test, phone);
-            PhoneUiCheck.on(test, () -> assertUnsavedFields(phone, credentials, host));
+            PhoneUiCheck.on(test, () -> {
+                assertUnsavedFields(phone, credentials, host);
+                CompanionCheck.check(!backgroundPackage.exists() && fixture.exists(), "Leaving the app must delete only its staged public package");
+                guide.restore(localPackage);
+                phone.render();
+            });
             LiveUiCheck.click(test, phone, "lg.connect");
             LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.getWindow().getDecorView().findViewWithTag("lg.connect") != null);
             PhoneUiCheck.on(test, () -> assertUnsavedFields(phone, credentials, host));
@@ -242,12 +269,46 @@ final class LgInstallCheck {
         }
     }
 
+    private static File stagePairedRelease(Instrumentation test, MainActivity phone, LanTv target, File fixture) throws Exception {
+        LgSetup guide = phone.lgSetup;
+        LgInstall session = activeSession(guide);
+        LgSetup.Download release = LgSetup.stagePublicPackage(() -> {
+            armFixture("version/older");
+            return session.installedVersion();
+        }, "v" + LgPackage.read(fixture).version, false, phone.getCacheDir(),
+                directory -> java.nio.file.Files.copy(fixture.toPath(), directory.toPath().resolve("fixture.ipk")).toFile());
+        PhoneUiCheck.on(test, () -> {
+            guide.downloadCompleted(session, target, "production", release);
+            CompanionCheck.check(phone.body.findViewWithTag("lg.install") != null, "Verified public package was not offered");
+        });
+        return release.selected().file;
+    }
+
     private static void reconnectWithBlankPhrase(Instrumentation test, MainActivity phone, LgCredentials credentials,
             String host) throws Exception {
         LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.getWindow().getDecorView().findViewWithTag("lg.connect") != null);
         PhoneUiCheck.on(test, () -> assertUnsavedFields(phone, credentials, host));
-        LiveUiCheck.click(test, phone, "lg.connect");
-        awaitLgConnected(test, phone);
+        ProxySelector original = ProxySelector.getDefault();
+        AtomicBoolean publicLookup = new AtomicBoolean();
+        ProxySelector.setDefault(new ProxySelector() {
+            @Override public List<Proxy> select(URI uri) {
+                if ("api.github.com".equals(uri.getHost())) {
+                    publicLookup.set(true);
+                    throw new UncheckedIOException(new IOException("Release server offline in this fixture"));
+                }
+                return original == null ? List.of(Proxy.NO_PROXY) : original.select(uri);
+            }
+            @Override public void connectFailed(URI uri, SocketAddress address, IOException failure) {
+                if (original != null) original.connectFailed(uri, address, failure);
+            }
+        });
+        try {
+            LiveUiCheck.click(test, phone, "lg.connect");
+            awaitLgConnected(test, phone);
+            CompanionCheck.check(!publicLookup.get(), "Rechecking a retained package must not contact the release server");
+        } finally {
+            ProxySelector.setDefault(original);
+        }
     }
 
     private static void assertUnsavedFields(MainActivity phone, LgCredentials credentials, String host) {

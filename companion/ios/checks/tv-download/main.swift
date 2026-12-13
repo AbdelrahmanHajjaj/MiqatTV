@@ -93,7 +93,14 @@ struct DownloadCheck {
         precondition(!TVRelease.isTrustedDownload(URL(string: "https://github.com.example.test/package")!))
         precondition(!TVRelease.isTrustedDownload(URL(string: "http://github.com/package")!))
 
+        let abandoned = try await TVPackageDownload.stage(stream(bytes), release: release, digest: digest) { _ in }
+        let unrelated = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true).appending(path: "valid.ipk")
+        TVPackageDownload.Package(url: unrelated, tag: "").discard()
+        TVPackageDownload.discardAbandonedPackages()
+        precondition(!FileManager.default.fileExists(atPath: abandoned.url.path))
+        precondition(FileManager.default.fileExists(atPath: unrelated.path))
         let verified = try await TVPackageDownload.stage(stream(bytes), release: release, digest: digest) { _ in }
+        TVPackageDownload.discardAbandonedPackages()
         defer { verified.discard() }
         let onDisk = try Data(contentsOf: verified.url)
         precondition(onDisk == bytes && verified.url.lastPathComponent == "miqat.apk" && verified.version == nil)
@@ -123,7 +130,7 @@ struct DownloadCheck {
             defer { ready.discard() }
             let expected = try Data(contentsOf: original)
             let imported = try Data(contentsOf: ready.url)
-            precondition(ready.isLocal && ready.tag == version && ready.version == version && ready.url != original && imported == expected)
+            precondition(ready.verifiedUpdate == nil && ready.tag == version && ready.version == version && ready.url != original && imported == expected)
         }
         for url in try FileManager.default.contentsOfDirectory(at: fixture, includingPropertiesForKeys: nil)
             where valid[url.lastPathComponent] == nil {

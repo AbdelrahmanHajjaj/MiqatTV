@@ -14,6 +14,8 @@ final class LgPackage {
     final File file;
     private LgPackage(File file, String version) { this.file=file;this.version=version; }
 
+    LgPackage at(File stagedFile) { return new LgPackage(stagedFile, version); }
+
     static LgPackage read(File file) throws IOException {
         if (file.length()<128 || file.length()>MAX_BYTES) throw new IOException("Invalid IPK size");
         String control=null;boolean data=false;Set<String> members=new HashSet<>();

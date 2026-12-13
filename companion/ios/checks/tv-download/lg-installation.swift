@@ -19,6 +19,7 @@ enum LGInstallationCheck {
 
         try await checkUpdateBeforeDownload(digest: digest)
         try await checkUpdateDuringDownload(package, digest: digest)
+        try await checkRetainedUpdate(package, bytes: bytes, digest: digest)
         try await checkUnrememberedPassphrase(digest: digest)
 
         let fresh = TV(digest: digest, after: "0.2.28")
@@ -201,6 +202,54 @@ enum LGInstallationCheck {
         } catch is CancellationError {
             precondition(!FileManager.default.fileExists(atPath: disconnected.url.path))
         }
+    }
+
+    @MainActor private static func checkRetainedUpdate(_ source: URL, bytes: Data, digest: String) async throws {
+        let sha = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        let tag = "v0.2.28"
+        let release = TVRelease(name: "tv.miqat.webos_0.2.28_all.ipk", tag: tag, size: bytes.count,
+                                url: TVRelease.list, digest: sha, checksums: nil)
+        let stream = AsyncStream<UInt8> { continuation in
+            for byte in bytes { continuation.yield(byte) }
+            continuation.finish()
+        }
+        let staged = try await TVPackageDownload.stage(stream, release: release, digest: sha) { _ in }
+        let start = 100.0
+        let end = start + Double(WebOsRelease.shared.packageRetryWindowMillis) / 1_000
+        let package = TVPackageDownload.Package(url: staged.url, tag: tag, version: try LgPackage.version(of: staged.url),
+                                                verifiedUpdate: .init(uptime: start, sha256: sha))
+        defer { package.discard() }
+        let interrupted = TV(digest: digest, before: "0.2.9", after: "0.2.28", uploadFailure: .disconnected)
+        try await rejects(package.url, on: interrupted, with: .disconnected,
+                          after: ["list", "prepare", "upload", "clean"], updateOnly: true)
+        precondition(package.lgUpdateState(connected: false, installed: nil, uptime: start + 1) == .disconnected)
+        for current in ["0.2.9", "0.2.28", "0.2.30", nil] as [String?] {
+            let tv = TV(digest: digest, before: current, after: "0.2.28")
+            let version = try await Guide(tv).read(tv)
+            let state = package.lgUpdateState(connected: true, installed: version, uptime: end - 1)
+            let commands = await tv.commands
+            precondition(commands == ["list"])
+            if current == "0.2.9" {
+                precondition(state == .ready)
+                try await LGInstallation(transport: tv).install(package.url, version: "0.2.28", updateOnly: true,
+                                                               verifiedSHA256: sha) { _ in }
+            } else {
+                precondition(state == .noUpdate)
+            }
+        }
+        precondition(package.lgUpdateState(connected: true, installed: "0.2.9", uptime: end) == .expired)
+        let tampered = TV(digest: digest, before: "0.2.9", after: "0.2.28")
+        do {
+            try await LGInstallation(transport: tampered).install(package.url, version: "0.2.28", updateOnly: true,
+                                                                 verifiedSHA256: String(repeating: "0", count: 64)) { _ in }
+            preconditionFailure("A different release digest allowed an upload.")
+        } catch LGInstallation.Failure.changedPackage {
+            let commands = await tampered.commands
+            precondition(commands == ["list"])
+        }
+        package.discard()
+        precondition(!FileManager.default.fileExists(atPath: staged.url.path))
+        precondition(FileManager.default.fileExists(atPath: source.path))
     }
 
     private static func rejects(_ url: URL, on tv: TV, with expected: LGInstallation.Failure,

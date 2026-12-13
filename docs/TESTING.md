@@ -138,7 +138,7 @@ prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line.
 | `lan` | Pinned TLS, approval/revocation, credential recovery, QR decoding, no replay. | — |
 | `camera` | Scanner opens and releases the virtual camera. | — |
 | `guided-tv-cleanup` | Android TV cleanup and app recovery from the phone. | Disposable TV AVD with fixtures. |
-| `lg-install` | LG SSH install against a local fixture. | Run through `node companion/check-lg-install.cjs emulator-SERIAL AVD WEBOS_CLI_DIR Miqat.ipk [adb]`. |
+| `lg-install` | Install over SSH to a local LG fixture. Drop the connection, retry with the retained package while release downloads are unavailable, and check file cleanup on expiry, backgrounding and restart. | Run through `node companion/check-lg-install.cjs emulator-SERIAL AVD WEBOS_CLI_DIR Miqat.ipk [adb]`. |
 | `live` | Phone paired with the real TV app on a second emulator. | Run through `pwsh companion/check-live.ps1`. |
 | `live-lg` | Phone paired with the native LG service fixture. | Run through `node companion/check-lg.cjs`. |
 

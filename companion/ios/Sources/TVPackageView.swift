@@ -148,6 +148,7 @@ struct TVPackageView: View {
                                                 titleVisibility: .visible) {
                                 Button(preferences.text("lg_install")) {
                                     performInstallerAction {
+                                        guard self.package?.url == package.url, canInstall(package) else { return }
                                         if setup == .lg { lg.install(package, updateOnly: installerPage.updatesLG) }
                                         else { android.install(package) }
                                     }
@@ -183,6 +184,22 @@ struct TVPackageView: View {
         }
         .onChange(of: platform) { _, _ in clearPackage() }
         .onChange(of: channel) { _, _ in clearPackage() }
+        .task(id: package?.url) {
+            guard let package, let verified = package.verifiedUpdate else { return }
+            while !Task.isCancelled {
+                let elapsed = (ProcessInfo.processInfo.systemUptime - verified.uptime) * 1_000
+                guard WebOsRelease.shared.canRetryPackage(elapsedMillis: elapsed) else { break }
+                let remaining = Double(WebOsRelease.shared.packageRetryWindowMillis) - elapsed
+                do { try await Task.sleep(for: .milliseconds(remaining)) }
+                catch is CancellationError { return }
+                catch {
+                    TVConnection.reportFailure(error, action: "Waiting for staged LG update expiry")
+                    break
+                }
+            }
+            guard !Task.isCancelled, self.package?.url == package.url else { return }
+            checkRetainedPackage()
+        }
         .onAppear { if setup == .lg { lg.refreshIdentity() } }
         .onDisappear {
             verification.clear()
@@ -200,18 +217,17 @@ struct TVPackageView: View {
             confirmingCleanup = false
             cleanupRestore = []
             stopSetup()
+            if package?.verifiedUpdate != nil { clearPackage() }
         }
         .onChange(of: connected) { _, connected in
             guard installerAvailable else { return }
             if connected && managedTV != nil { android.reviewCleanup() }
+            else if connected, package?.verifiedUpdate != nil { checkRetainedPackage() }
             else if (setup == .lg || (setup == .android && installerPage == .setup(.android))),
                     connected, package == nil, !importing, task == nil { start() }
         }
-        .onChange(of: lg.installed) { _, installed in
-            guard setup == .lg, installerPage.updatesLG, let package, !package.isLocal, !canInstall(package) else { return }
-            clearPackage()
-            if installed != nil { status = "aboutNoUpdate" }
-        }
+        .onChange(of: lg.installed) { _, _ in checkRetainedPackage() }
+        .onChange(of: lg.busy) { _, busy in if !busy { checkRetainedPackage() } }
         .onChange(of: android.recoveryBackup) { _, backup in
             exportingRecovery = backup != nil
         }
@@ -556,7 +572,10 @@ struct TVPackageView: View {
                     Button(preferences.text("lg_forget_key"), role: .destructive) { confirmingForget = true }
                         .confirmationDialog(preferences.text("lg_forget_key_info"), isPresented: $confirmingForget,
                                             titleVisibility: .visible) {
-                            Button(preferences.text("lg_forget_key"), role: .destructive) { lg.forgetIdentity() }
+                            Button(preferences.text("lg_forget_key"), role: .destructive) {
+                                if package?.verifiedUpdate != nil { clearPackage() }
+                                lg.forgetIdentity()
+                            }
                             Button(preferences.text("cancel"), role: .cancel) {}
                         }
                 }
@@ -631,9 +650,20 @@ struct TVPackageView: View {
     }
 
     private func canInstall(_ package: TVPackageDownload.Package) -> Bool {
-        guard let version = package.version else { return false }
-        guard installerPage.updatesLG else { return true }
-        return WebOsRelease.shared.canInstallPackage(installed: lg.installed ?? "", candidate: version, updateOnly: true)
+        guard installerPage.updatesLG else { return package.version != nil }
+        return package.lgUpdateState(connected: lg.connected, installed: lg.installed, uptime: ProcessInfo.processInfo.systemUptime) == .ready
+    }
+
+    private func checkRetainedPackage() {
+        guard let package, package.verifiedUpdate != nil, !lg.busy else { return }
+        switch package.lgUpdateState(connected: lg.connected, installed: lg.installed, uptime: ProcessInfo.processInfo.systemUptime) {
+        case .expired:
+            clearPackage()
+        case .noUpdate:
+            clearPackage()
+            status = "aboutNoUpdate"
+        case .disconnected, .ready: break
+        }
     }
 
     private func clearPackage() {

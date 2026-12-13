@@ -67,7 +67,8 @@ struct LGInstallation {
         return version
     }
 
-    func install(_ file: URL, version: String, updateOnly: Bool = false, report: @Sendable (Stage) async -> Void) async throws {
+    func install(_ file: URL, version: String, updateOnly: Bool = false, verifiedSHA256: String? = nil,
+                 report: @Sendable (Stage) async -> Void) async throws {
         guard try LgPackage.version(of: file) == version else { throw Failure.changedPackage }
         let current = try await installedVersion() ?? ""
         let versions = WebOsRelease.shared
@@ -78,7 +79,7 @@ struct LGInstallation {
             throw Failure.unconfirmed
         }
 
-        let digest = try Self.transferDigest(file)
+        let digest = try Self.transferDigest(file, verifiedSHA256: verifiedSHA256)
         let remote = "\(Self.folder)/miqat-\(UUID().uuidString.lowercased()).ipk"
         let cleanup = Command("rm -f \(remote)")
         _ = try await execute(Command("mkdir -p \(Self.folder)"))
@@ -128,16 +129,22 @@ struct LGInstallation {
         return Command("/usr/bin/luna-send-pub \(mode) luna://\(endpoint) '\(json)'", streamsInstallStatus: streaming)
     }
 
-    private static func transferDigest(_ file: URL) throws -> String {
+    private static func transferDigest(_ file: URL, verifiedSHA256: String?) throws -> String {
         let input = try FileHandle(forReadingFrom: file)
         defer { try? input.close() }
         var size = 0
         var hash = Insecure.MD5()
+        var releaseHash = SHA256()
         while let bytes = try input.read(upToCount: 65536), !bytes.isEmpty {
             try Task.checkCancellation()
             size += bytes.count
             guard size <= LgPackage.maximumSize else { throw Failure.changedPackage }
             hash.update(data: bytes)
+            if verifiedSHA256 != nil { releaseHash.update(data: bytes) }
+        }
+        if let verifiedSHA256 {
+            let actual = releaseHash.finalize().map { String(format: "%02x", $0) }.joined()
+            guard actual == verifiedSHA256 else { throw Failure.changedPackage }
         }
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }

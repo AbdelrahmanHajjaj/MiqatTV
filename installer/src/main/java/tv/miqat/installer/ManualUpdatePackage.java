@@ -14,7 +14,6 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.security.MessageDigest;
 import java.util.UUID;
 
 public final class ManualUpdatePackage {
@@ -43,7 +42,7 @@ public final class ManualUpdatePackage {
         try {
             PackageImport.copy(activity.getContentResolver().openInputStream(source), selected.toFile(),
                     PackageImport.MAX_APK_BYTES, candidate -> version[0] = PairedAndroidUpdate.archiveVersion(activity, candidate));
-            ManualUpdatePackage result = new ManualUpdatePackage(selected, digest(selected), version[0]);
+            ManualUpdatePackage result = new ManualUpdatePackage(selected, PublicRelease.fileDigest(selected), version[0]);
             ready = true;
             return result;
         } finally {
@@ -73,7 +72,7 @@ public final class ManualUpdatePackage {
 
     private static ManualUpdatePackage checked(Activity activity, Path path) throws IOException {
         PairedAndroidUpdate.Version actual = PairedAndroidUpdate.archiveVersion(activity, path.toFile());
-        return new ManualUpdatePackage(path, digest(path), actual);
+        return new ManualUpdatePackage(path, PublicRelease.fileDigest(path), actual);
     }
 
     public PairedAndroidUpdate.Version version() {
@@ -99,25 +98,12 @@ public final class ManualUpdatePackage {
         return selected;
     }
 
-    private static String digest(Path path) throws IOException {
-        MessageDigest hash = PublicRelease.sha256();
-        try (InputStream input = Files.newInputStream(path)) {
-            byte[] buffer = new byte[BUFFER_SIZE];
-            int count;
-            while ((count = input.read(buffer)) != -1) {
-                checkCancelled();
-                hash.update(buffer, 0, count);
-            }
-        }
-        return PublicRelease.hex(hash.digest());
-    }
-
     public void export(Activity activity, Uri destination) throws IOException {
         if (destination == null || !ContentResolver.SCHEME_CONTENT.equals(destination.getScheme()))
             throw new IOException("Choose a document for the TV update");
         synchronized (ManualUpdatePackage.class) {
             checkCancelled();
-            if (!digest.equals(digest(file))) throw new IOException("The selected APK changed");
+            if (!digest.equals(PublicRelease.fileDigest(file))) throw new IOException("The selected APK changed");
             checkCancelled();
             try (AssetFileDescriptor document = activity.getContentResolver().openAssetFileDescriptor(destination, "wt")) {
                 if (document == null) throw new IOException("Cannot open the selected update destination");

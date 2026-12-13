@@ -80,7 +80,10 @@ staging build. A local APK can be used offline.
 The paired remote keeps its saved connection. Re-pair in the usual way if the TV
 has forgotten the grant. First-time installation and Manage TV Apps use their
 own Android authorization. A paired LG TV uses its authorized Developer Mode
-connection. If the TV refuses the phone’s Miqat credential, the iPhone stops
+connection. After a disconnect, the phone can reuse the verified LG update for
+up to ten minutes in the same guide. On reconnect it reads the installed
+version again before offering Install. Closing the guide or app clears the
+download. If the TV refuses the phone’s Miqat credential, the iPhone stops
 recording uploads and clears cached remote controls.
 
 ## QR schema 4

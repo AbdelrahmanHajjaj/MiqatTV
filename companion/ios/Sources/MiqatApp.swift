@@ -180,6 +180,7 @@ final class PhoneApplicationDelegate: NSObject, UIApplicationDelegate, UNUserNot
     private var travelPreferences: AnyCancellable?
     let travel = TravelLocation()
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        TVPackageDownload.discardAbandonedPackages()
         UNUserNotificationCenter.current().delegate = self
         PrayerBackgroundRefresh.register()
         travel.authorizationChanged = { [weak self] in self?.travel.update(PhoneStore.shared.preferences) }

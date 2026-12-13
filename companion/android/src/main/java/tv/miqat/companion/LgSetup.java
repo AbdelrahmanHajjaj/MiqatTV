@@ -1,6 +1,9 @@
 package tv.miqat.companion;
 
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.content.res.ColorStateList;
 import android.text.InputType;
 import android.util.Log;
@@ -24,7 +27,10 @@ import java.util.function.Consumer;
 /** Uses the companion's native surfaces/controls; all privileged work is explicit. */
 final class LgSetup {
     private static final String TAG = "MiqatLgSetup";
-    record Download(LgPackage selected, boolean staging, String status, String installed) {}
+    record Download(LgGuidePackage staged, boolean staging, String status, String installed) {
+        LgPackage selected() { return staged == null ? null : staged.pkg(); }
+        void discard() { if (staged != null) staged.discard(); }
+    }
     private static final class Connection {
         final String untrustedKey, installed, phrase;
         final boolean saved;
@@ -46,6 +52,12 @@ final class LgSetup {
     private String address = "";
     private String version = "", message = "lg_intro";
     private LgPackage selected;
+    private LgGuidePackage publicPackage;
+    private long stagedAt;
+    private boolean installingPublic;
+    private String packageHostKey;
+    private final Handler expiry = new Handler(Looper.getMainLooper());
+    private final Runnable expire = () -> expirePublicPackage(SystemClock.elapsedRealtime());
     private boolean preview, local, downloading;
     private String channel;
     private String passphrase = "";
@@ -77,13 +89,17 @@ final class LgSetup {
     }
 
     void source(String channel, boolean local) {
-        if (this.local != local || !this.channel.equals(channel)) selected = null;
+        if (this.local != local || !this.channel.equals(channel)) {
+            discardPublicPackage();
+            selected = null;
+            preview = false;
+        }
         this.channel = channel;
         this.local = local;
     }
 
     void save(android.os.Bundle state) {
-        state.putString("lg-selected-version", selected == null ? "" : selected.version);
+        state.putString("lg-selected-version", !local || selected == null ? "" : selected.version);
         state.putBoolean("lg-preview", preview);
         state.putBoolean("lg-local", local);
         state.putString("lg-address", address);
@@ -94,7 +110,7 @@ final class LgSetup {
         if (a.tvSetup.targetHost == null) address = state.getString("lg-address", address);
         remember = credentials.has(address.trim());
         String version = state.getString("lg-selected-version", "");
-        if (!version.isEmpty())
+        if (local && !version.isEmpty())
             try {
                 LgPackage pkg = LgPackage.read(new File(a.getCacheDir(), "lg-selected.ipk"));
                 if (pkg.version.equals(version)) {
@@ -135,6 +151,7 @@ final class LgSetup {
                 boolean changed = !value.trim().equals(address.trim());
                 address = value;
                 if (changed) {
+                    discardPublicPackage();
                     boolean saved = credentials.has(value.trim());
                     keep.setChecked(saved);
                     phrase.setHint(saved ? a.t("lg_saved_passphrase") : "");
@@ -154,7 +171,7 @@ final class LgSetup {
         if (selected != null)
             connect.addView(a.views.text("Miqat " + selected.version + " · IPK", 16, a.ink));
         if (preview) connect.addView(a.views.text(a.t("tv_public_staging"), 13, a.muted));
-        if (message.startsWith("tv_public_"))
+        if (message.startsWith("tv_public_") || !local && selected == null && message.equals("lg_connected"))
             a.views
                     .button(connect, a.t("tv_public_download"), this::download)
                     .setTag("lg.download");
@@ -166,24 +183,7 @@ final class LgSetup {
                             16,
                             a.ink));
             if (selected != null && offersInstall(version, selected.version))
-                a.views
-                        .button(
-                                connect,
-                                a.t("lg_install"),
-                                () ->
-                                        a.views
-                                                .dialog()
-                                                .setTitle(a.t("lg_install"))
-                                                .setMessage(
-                                                        a.t("lg_install_confirm")
-                                                                + "\nMiqat "
-                                                                + selected.version)
-                                                .setNegativeButton(a.t("cancel"), null)
-                                                .setPositiveButton(
-                                                        a.t("lg_install"),
-                                                        (dialog, which) -> a.tvSetup.withVerifiedTarget(address, this::install))
-                                                .show())
-                        .setTag("lg.install");
+                a.views.button(connect, a.t("lg_install"), () -> confirmInstall(selected, client)).setTag("lg.install");
             if (!version.isEmpty())
                 a.views
                         .button(
@@ -213,6 +213,19 @@ final class LgSetup {
                         });
         }
         forgetButton(parent, address);
+    }
+
+    private void confirmInstall(LgPackage pkg, LgInstall transport) {
+        if (pkg == null || transport == null) return;
+        a.views.dialog()
+                .setTitle(a.t("lg_install"))
+                .setMessage(a.t("lg_install_confirm") + "\nMiqat " + pkg.version)
+                .setNegativeButton(a.t("cancel"), null)
+                .setPositiveButton(a.t("lg_install"), (dialog, which) -> {
+                    if (selected == pkg && client == transport)
+                        a.tvSetup.withVerifiedTarget(address, () -> install(pkg, transport));
+                })
+                .show();
     }
 
     private void forgetButton(LinearLayout parent, String host) {
@@ -288,6 +301,7 @@ final class LgSetup {
         address = host;
         a.prefs().edit().putString("lg-host", host).apply();
         String pinned = a.prefs().getString("lg-key-" + host, "");
+        if (publicPackage != null && !pinned.equals(packageHostKey)) discardPublicPackage();
         String phrase = retryPassphrase.forConnection(pairing, pinned, passphrase, null);
         boolean keep = remember;
         if (client != null) client.close();
@@ -375,8 +389,18 @@ final class LgSetup {
                         passphrase = "";
                         message = "lg_connected";
                     }
+                    if (connected && publicPackage != null) {
+                        if (!publicPackage.pkg().file.isFile() || !withinRetryWindow(SystemClock.elapsedRealtime())) {
+                            discardPublicPackage();
+                        } else if (!offersInstall(version, publicPackage.pkg().version)) {
+                            discardPublicPackage();
+                            message = "aboutNoUpdate";
+                            a.render();
+                            return;
+                        }
+                    }
                     a.render();
-                    if (connected && !local && (selected == null || updateOnly)) download();
+                    if (connected && !local && selected == null) download();
                 },
                 failure -> {
                     if (client != transport) return;
@@ -444,11 +468,9 @@ final class LgSetup {
 
     static Download stagePublicPackage(Callable<String> pairedVersion, String tag, boolean staging, File cache,
             LgPublicDownload.Transfer transfer) throws Exception {
-        LgPublicDownload.Checked<LgPackage> checked = LgPublicDownload.withPublicPackage(cache, tag, pairedVersion, transfer, pkg -> {
-            File cached = new File(cache, "lg-selected.ipk");
-            Files.move(pkg.file.toPath(), cached.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            return LgPackage.read(cached);
-        });
+        Path directory = Files.createDirectories(LgGuidePackage.directory(cache));
+        LgPublicDownload.Checked<LgGuidePackage> checked = LgPublicDownload.withPublicPackage(
+                directory.toFile(), tag, pairedVersion, transfer, pkg -> LgGuidePackage.retain(pkg, directory));
         boolean available = checked.value() != null;
         return new Download(checked.value(), available && staging, available ? "lg_release_ready" : "aboutNoUpdate", checked.installed());
     }
@@ -458,6 +480,7 @@ final class LgSetup {
         LanTv target = a.real();
         if (a.networkBusy || !connected || session == null || updateOnly && target == null) return;
         downloading = true;
+        discardPublicPackage();
         selected = null;
         preview = false;
         Callable<String> pairedVersion = updateOnly ? () -> {
@@ -490,16 +513,53 @@ final class LgSetup {
                         return new Download(null, false, "tv_public_unavailable", null);
                     }
                 },
-                result -> {
-                    if (!currentDownload(session, target, selectedChannel)) return;
-                    downloading = false;
-                    if (result.installed() != null) version = result.installed();
-                    selected = result.selected();
-                    preview = result.staging();
-                    message = result.status();
-                    a.render();
-                },
-                error -> downloadFailed(session, target, selectedChannel, error));
+                result -> downloadCompleted(session, target, selectedChannel, result),
+                error -> downloadFailed(session, target, selectedChannel, error),
+                Download::discard);
+    }
+
+    void downloadCompleted(LgInstall session, LanTv target, String selectedChannel, Download result) {
+        if (!currentDownload(session, target, selectedChannel)) {
+            result.discard();
+            return;
+        }
+        downloading = false;
+        if (result.installed() != null) version = result.installed();
+        discardPublicPackage();
+        publicPackage = result.staged();
+        selected = result.selected();
+        preview = result.staging();
+        message = result.status();
+        if (publicPackage != null) {
+            packageHostKey = a.prefs().getString("lg-key-" + address, "");
+            if (updateOnly) {
+                stagedAt = SystemClock.elapsedRealtime();
+                expiry.postDelayed(expire, WebOsRelease.INSTANCE.getPackageRetryWindowMillis());
+            }
+        }
+        a.render();
+    }
+
+    private boolean withinRetryWindow(long now) {
+        return !updateOnly || WebOsRelease.INSTANCE.canRetryPackage((double) (now - stagedAt));
+    }
+
+    void expirePublicPackage(long now) {
+        if (publicPackage == null || installingPublic || withinRetryWindow(now)) return;
+        discardPublicPackage();
+        message = connected ? "lg_connected" : "lg_reconnect";
+        if (a.lgSetup == this && a.page.equals("lg-setup")) a.render();
+    }
+
+    private void discardPublicPackage() {
+        if (publicPackage == null) return;
+        expiry.removeCallbacks(expire);
+        publicPackage.discard();
+        publicPackage = null;
+        packageHostKey = null;
+        selected = null;
+        preview = false;
+        installingPublic = false;
     }
 
     private boolean currentDownload(LgInstall session, LanTv target, String selectedChannel) {
@@ -545,9 +605,9 @@ final class LgSetup {
                 });
     }
 
-    private void install() {
-        LgPackage pkg = selected;
-        if (!connected || pkg == null) return;
+    private void install(LgPackage pkg, LgInstall transport) {
+        expirePublicPackage(SystemClock.elapsedRealtime());
+        if (!connected || pkg != selected || transport != client) return;
         if (!WebOsRelease.INSTANCE.canInstallPackage(version, pkg.version, updateOnly)) {
             message = updateOnly ? "lg_failed" : "lg_downgrade";
             a.render();
@@ -555,15 +615,23 @@ final class LgSetup {
         }
         setStage("tv_public_verifying", -1);
         int generation = a.networkGeneration + 1;
-        LgInstall transport = client;
+        LgGuidePackage staged = publicPackage;
+        installingPublic = staged != null;
         run(
                 () -> {
+                    if (staged != null && (!pkg.file.isFile() || !staged.matches())) return false;
                     transport.install(pkg, updateOnly, (stage, percent) -> postStage(generation, stage.label, percent));
-                    return pkg.version;
+                    return true;
                 },
                 installed -> {
-                    version = installed;
-                    message = "lg_installed";
+                    installingPublic = false;
+                    if (installed) {
+                        version = pkg.version;
+                        message = "lg_installed";
+                    } else {
+                        message = "tv_public_failed";
+                    }
+                    if (updateOnly || !installed) discardPublicPackage();
                     a.render();
                 });
     }
@@ -584,18 +652,24 @@ final class LgSetup {
                 },
                 failure -> {
                     if (a.lgSetup != this || session != client || !a.page.equals("lg-setup")) return;
+                    installingPublic = false;
                     if (LanTv.isPairingRejected(failure)) {
                         a.navigate("pair");
                         return;
                     }
-                    if (updateOnly && session != null && connected) disconnect();
-                    else close();
+                    if (!updateOnly || session == null || !connected) {
+                        retryPassphrase.clear();
+                        passphrase = "";
+                    }
+                    disconnect();
                     message = "lg_failed";
+                    expirePublicPackage(SystemClock.elapsedRealtime());
                     a.render();
                 });
     }
 
     void close() {
+        discardPublicPackage();
         retryPassphrase.clear();
         passphrase = "";
         if (connected) message = a.networkBusy ? "lg_failed" : "lg_reconnect";

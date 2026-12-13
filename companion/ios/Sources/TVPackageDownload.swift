@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import MiqatKit
+import OSLog
 
 enum TVPackageDownload {
     typealias LGVersionReader = @MainActor @Sendable () async throws -> String?
@@ -9,17 +10,36 @@ enum TVPackageDownload {
         case lookup, receiving(Double), verifying
     }
 
+    enum LGUpdateState { case expired, disconnected, noUpdate, ready }
+
+    struct VerifiedUpdate: Sendable {
+        let uptime: TimeInterval
+        let sha256: String
+    }
+
     struct Package: Sendable {
         let url: URL
         let tag: String
         let version: String?
-        let isLocal: Bool
 
-        init(url: URL, tag: String, version: String? = nil, isLocal: Bool = false) {
+        let verifiedUpdate: VerifiedUpdate?
+
+        init(url: URL, tag: String, version: String? = nil, verifiedUpdate: VerifiedUpdate? = nil) {
             self.url = url
             self.tag = tag
             self.version = version
-            self.isLocal = isLocal
+
+            self.verifiedUpdate = verifiedUpdate
+        }
+
+        func lgUpdateState(connected: Bool, installed: String?, uptime: TimeInterval) -> LGUpdateState {
+            if let verifiedUpdate,
+               !WebOsRelease.shared.canRetryPackage(elapsedMillis: (uptime - verifiedUpdate.uptime) * 1_000) { return .expired }
+            guard FileManager.default.fileExists(atPath: url.path) else { return .expired }
+            guard connected else { return .disconnected }
+            guard let version, WebOsRelease.shared.canInstallPackage(installed: installed ?? "", candidate: version,
+                                                                     updateOnly: true) else { return .noUpdate }
+            return .ready
         }
 
         func confirmLGUpdate(readInstalled: LGVersionReader) async throws {
@@ -36,7 +56,12 @@ enum TVPackageDownload {
             }
         }
 
-        func discard() { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        func discard() {
+            let folder = url.deletingLastPathComponent()
+            guard folder.deletingLastPathComponent().standardizedFileURL == TVPackageDownload.workspaceRoot.standardizedFileURL,
+                  UUID(uuidString: folder.lastPathComponent) != nil else { return }
+            TVPackageDownload.removeWorkspace(folder)
+        }
     }
 
     static func download(platform: TVPackagePlatform, channel: TVPackageChannel, readInstalled: LGVersionReader?,
@@ -86,7 +111,8 @@ enum TVPackageDownload {
             } else {
                 version = try AndroidTVPackage.version(of: ready.url)
             }
-            return Package(url: ready.url, tag: ready.tag, version: version)
+            let verified = expectedLG.map { _ in VerifiedUpdate(uptime: ProcessInfo.processInfo.systemUptime, sha256: digest) }
+            return Package(url: ready.url, tag: ready.tag, version: version, verifiedUpdate: verified)
         } catch {
             ready.discard()
             throw error
@@ -128,16 +154,35 @@ enum TVPackageDownload {
                 version = try AndroidTVPackage.version(of: output)
             }
             try Task.checkCancellation()
-            return Package(url: output, tag: version, version: version, isLocal: true)
+            return Package(url: output, tag: version, version: version)
         } catch {
             staged.discard()
             throw error
         }
     }
 
+    private static let workspaceRoot = FileManager.default.temporaryDirectory.appending(path: "miqat-tv-packages", directoryHint: .isDirectory)
+    private static let launchCleanup: Void = removeWorkspace(workspaceRoot)
+
+    static func discardAbandonedPackages() {
+        _ = launchCleanup
+    }
+
+    private static func removeWorkspace(_ folder: URL) {
+        do {
+            try FileManager.default.removeItem(at: folder)
+        } catch CocoaError.fileNoSuchFile {
+            return
+        } catch {
+            let stack = Thread.callStackSymbols.joined(separator: "\n")
+            Logger(subsystem: "tv.miqat.ios", category: "TV packages")
+                .error("Removing staged package failed: \(error.localizedDescription, privacy: .private)\n\(stack, privacy: .private)")
+        }
+    }
+
     private static func workspace(name: String) throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "miqat-" + UUID().uuidString, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let folder = workspaceRoot.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder.appending(path: name, directoryHint: .notDirectory)
     }
 

@@ -6,6 +6,11 @@ import kotlin.js.JsExport
 
 @JsExport
 object WebOsRelease {
+    val packageRetryWindowMillis: Int = 10 * 60 * 1000
+
+    fun canRetryPackage(elapsedMillis: Double): Boolean =
+        elapsedMillis >= 0.0 && elapsedMillis < packageRetryWindowMillis
+
     private fun parts(version: String, minParts: Int, maxParts: Int, maxDigits: Int): IntArray? {
         val parts = IntArray(maxParts)
         var index = 0
