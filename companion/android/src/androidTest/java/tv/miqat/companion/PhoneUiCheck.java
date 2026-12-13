@@ -264,8 +264,8 @@ final class PhoneUiCheck {
                                 collect, "Unknown explicit native phone action scan-pairing-code");
                         PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.about", "device.invalid-test-action",
                                 collect, "Unknown explicit native phone action device.invalid-test-action");
-                        PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.about", "about.changelog",
-                                collect, "Conflicting native phone bindings device.about and about.changelog");
+                        PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.about", "about.github",
+                                collect, "Conflicting native phone bindings device.about and about.github");
                         PhoneUiCoverage.checkRejectedBinding(a.body, "phone.about.github", null,
                                 collect, "Native phone control about.github is misplaced on phone-settings");
                         PhoneUiCoverage.checkRejectedBinding(navigation, null, "device.about",
@@ -274,6 +274,8 @@ final class PhoneUiCheck {
                     deviceHealth(a, prefs, lang, coverage);
                     a.body.findViewWithTag("phone.section.about").performClick();
                     coverage.collect(a);
+                    if (!a.ar) PhoneUiCoverage.checkRejectedBinding(a.body, null, "about.github",
+                            () -> coverage.collect(a), "Duplicate native phone control about.github in " + lang);
                     TextView version = a.body.findViewWithTag("phone.about.version");
                     check(version.getText().toString().contains(installedVersion), "About must show the installed phone version");
                     check(a.body.findViewWithTag("phone.about.github").isEnabled(), "GitHub feedback must be available");
