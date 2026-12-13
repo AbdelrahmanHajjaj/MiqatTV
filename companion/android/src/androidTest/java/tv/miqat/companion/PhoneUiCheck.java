@@ -260,8 +260,8 @@ final class PhoneUiCheck {
                             "Settings navigation is missing outside the scroll body");
                     if (!a.ar) {
                         Runnable collect = () -> coverage.collect(a);
-                        PhoneUiCoverage.checkRejectedBinding(a.body, null, "device.invalid-test-action",
-                                collect, "Unknown explicit native phone action device.invalid-test-action");
+                        PhoneUiCoverage.checkRejectedBinding(a.body, null, "scan-pairing-code",
+                                collect, "Unknown explicit native phone action scan-pairing-code");
                         PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.about", "device.invalid-test-action",
                                 collect, "Unknown explicit native phone action device.invalid-test-action");
                         PhoneUiCoverage.checkRejectedBinding(a.body, "phone.section.about", "about.changelog",
@@ -2126,8 +2126,10 @@ final class PhoneUiCheck {
                 extra.setTag("reminders.pause-media.edit");
                 PhoneUiCoverage.checkRejectedChild(row, extra, collect,
                         "Duplicate native phone editor phone.reminders.pause-media.edit");
-                PhoneUiCoverage.checkRejectedChild((ViewGroup) a.scroll.getParent(), new Switch(a), collect,
-                        "Untagged native phone action on audio: Switch");
+                Switch untagged = new Switch(a);
+                String expected = "Untagged native phone action on audio: Switch";
+                PhoneUiCoverage.checkRejectedChild(a.body, untagged, collect, expected);
+                PhoneUiCoverage.checkRejectedChild((ViewGroup) a.scroll.getParent(), untagged, collect, expected);
             }
         });
         volumeKeysRoundTrip(test, a);
