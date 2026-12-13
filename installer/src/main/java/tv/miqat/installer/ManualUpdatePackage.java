@@ -5,12 +5,14 @@ import android.content.ContentResolver;
 import android.content.res.AssetFileDescriptor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -98,30 +100,53 @@ public final class ManualUpdatePackage {
         return selected;
     }
 
-    public void export(Activity activity, Uri destination) throws IOException {
+    public void export(Activity activity, Uri destination, CancellationSignal cancellation) throws IOException {
         if (destination == null || !ContentResolver.SCHEME_CONTENT.equals(destination.getScheme()))
             throw new IOException("Choose a document for the TV update");
         synchronized (ManualUpdatePackage.class) {
-            checkCancelled();
+            checkCancelled(cancellation);
             if (!digest.equals(PublicRelease.fileDigest(file))) throw new IOException("The selected APK changed");
-            checkCancelled();
-            try (AssetFileDescriptor document = activity.getContentResolver().openAssetFileDescriptor(destination, "wt")) {
-                if (document == null) throw new IOException("Cannot open the selected update destination");
-                writeDocument(file, document);
-            }
+            ContentResolver resolver = activity.getContentResolver();
+            writeDocument(file, cancellation, (mode, signal) -> {
+                if ("rw".equals(mode)) {
+                    ParcelFileDescriptor fd = resolver.openFileDescriptor(destination, mode, signal);
+                    return fd == null ? null : new AssetFileDescriptor(fd, 0, AssetFileDescriptor.UNKNOWN_LENGTH);
+                }
+                return resolver.openAssetFileDescriptor(destination, mode, signal);
+            });
         }
     }
 
-    static void writeDocument(Path source, AssetFileDescriptor document) throws IOException {
-        try (OutputStream output = document.createOutputStream()) {
+    interface Destination {
+        AssetFileDescriptor open(String mode, CancellationSignal cancellation) throws FileNotFoundException;
+    }
+
+    static void writeDocument(Path source, CancellationSignal cancellation, Destination destination) throws IOException {
+        checkCancelled(cancellation);
+        AssetFileDescriptor opened;
+        boolean readWrite = true;
+        try {
+            opened = destination.open("rw", cancellation);
+        } catch (FileNotFoundException | UnsupportedOperationException | SecurityException unavailable) {
+            Log.i("MiqatUpdateFiles", "The APK destination did not open for read/write access", unavailable);
+            checkCancelled(cancellation);
+            readWrite = false;
+            opened = destination.open("wt", cancellation);
+        }
+        if (opened == null) throw new IOException("Cannot open the selected update destination");
+        try (AssetFileDescriptor document = opened; FileOutputStream output = document.createOutputStream()) {
             try (InputStream input = Files.newInputStream(source)) {
+                checkCancelled(cancellation);
+                boolean seekable = readWrite && document.getParcelFileDescriptor().getStatSize() >= 0;
+                if (seekable) output.getChannel().position(0);
                 byte[] buffer = new byte[BUFFER_SIZE];
                 int count;
                 while ((count = input.read(buffer)) != -1) {
-                    checkCancelled();
+                    checkCancelled(cancellation);
                     output.write(buffer, 0, count);
                 }
-                checkCancelled();
+                checkCancelled(cancellation);
+                if (seekable) output.getChannel().truncate(output.getChannel().position());
                 output.flush();
             } catch (IOException failure) {
                 ParcelFileDescriptor descriptor = document.getParcelFileDescriptor();
@@ -138,8 +163,9 @@ public final class ManualUpdatePackage {
         }
     }
 
-    private static void checkCancelled() throws InterruptedIOException {
-        if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Update APK operation cancelled");
+    private static void checkCancelled(CancellationSignal cancellation) throws InterruptedIOException {
+        if (cancellation.isCanceled() || Thread.currentThread().isInterrupted())
+            throw new InterruptedIOException("Update APK operation cancelled");
     }
 
     public void discard() throws IOException {

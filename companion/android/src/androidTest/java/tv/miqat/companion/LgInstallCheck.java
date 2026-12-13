@@ -76,7 +76,7 @@ final class LgInstallCheck {
             CompanionCheck.check(tv.installedVersion().equals("0.2.0"),"Initial installed version");
             LgPackage pkg=LgPackage.read(fixture);
             checkReleaseTransfer(fixture, pkg.version);
-            checkUnansweredVersion(tv, clock, fixture, pkg.version);
+            checkVersionReplies(tv, clock, fixture, pkg.version);
             List<LgInstall.Stage> failedStages = Collections.synchronizedList(new ArrayList<>());
             LanCheck.rejects(()->tv.install(pkg, true, (stage, percent) -> failedStages.add(stage)));
             CompanionCheck.check(!failedStages.contains(LgInstall.Stage.CHECK_VERSION),
@@ -111,40 +111,52 @@ final class LgInstallCheck {
 
     private static final class CommandClock implements java.util.function.LongSupplier {
         private long offset;
-        private boolean expireNext;
+        private LgInstall expireAfterProbe;
 
         @Override public long getAsLong() {
             long now = System.nanoTime() + offset;
-            if (expireNext) {
-                expireNext = false;
+            if (expireAfterProbe != null) {
+                LgInstall session = expireAfterProbe;
+                expireAfterProbe = null;
+                // SSH delivers both channels in order. The probe completes after any partial reply arrives.
+                try {
+                    CompanionCheck.check(session.installedVersion().equals("0.2.0"), "LG SSH probe version");
+                } catch (IOException | com.jcraft.jsch.JSchException | org.json.JSONException failure) {
+                    throw new AssertionError("Could not verify the SSH reply reached the phone", failure);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError("LG SSH probe interrupted", interrupted);
+                }
                 offset += java.util.concurrent.TimeUnit.HOURS.toNanos(1);
             }
             return now;
         }
     }
 
-    private static void checkUnansweredVersion(LgInstall tv, CommandClock clock, File fixture, String version) throws Exception {
+    private static void checkVersionReplies(LgInstall tv, CommandClock clock, File fixture, String version) throws Exception {
         File cache = fixture.getParentFile();
         String tag = "v" + version;
-        for (boolean direct : List.of(false, true)) {
-            LgPublicDownload.Transfer transfer = directory -> {
-                File verified = Files.copy(fixture.toPath(), directory.toPath().resolve("fixture.ipk")).toFile();
-                armFixture("version/silent");
-                clock.expireNext = true;
-                return verified;
-            };
-            LgSetup.Download retry = direct
-                    ? TvUpdates.installConfirmedLg(cache, tag, false, tv::installedVersion, transfer, pkg -> {
-                        throw new AssertionError("An unanswered version read must never run Install");
-                    }).retry()
-                    : LgSetup.stagePublicPackage(tv::installedVersion, tag, false, cache, transfer);
-            CompanionCheck.check(retry != null, "An unanswered final LG read must retain the verified download");
-            try {
-                CompanionCheck.check(retry.reconnect() && retry.installed() == null && retry.staged().matches(),
-                        "The final read must require reconnecting with the same verified IPK");
-                CompanionCheck.check(tv.installedVersion().equals("0.2.0"), "An unanswered command must leave SSH working");
-            } finally {
-                retry.discard();
+        for (String fault : List.of("silent", "partial")) {
+            for (boolean direct : List.of(false, true)) {
+                LgPublicDownload.Transfer transfer = directory -> {
+                    File verified = Files.copy(fixture.toPath(), directory.toPath().resolve("fixture.ipk")).toFile();
+                    armFixture("version/" + fault);
+                    clock.expireAfterProbe = tv;
+                    return verified;
+                };
+                LgSetup.Download retry = direct
+                        ? TvUpdates.installConfirmedLg(cache, tag, false, tv::installedVersion, transfer, pkg -> {
+                            throw new AssertionError("An incomplete version read must never run Install");
+                        }).retry()
+                        : LgSetup.stagePublicPackage(tv::installedVersion, tag, false, cache, transfer);
+                CompanionCheck.check(retry != null, "A " + fault + " final LG read must retain the verified download");
+                try {
+                    CompanionCheck.check(retry.reconnect() && retry.installed() == null && retry.staged().matches(),
+                            "The final read must require reconnecting with the same verified IPK");
+                    CompanionCheck.check(tv.installedVersion().equals("0.2.0"), "An incomplete command must leave SSH working");
+                } finally {
+                    retry.discard();
+                }
             }
         }
         for (String fault : List.of("malformed", "oversized")) {

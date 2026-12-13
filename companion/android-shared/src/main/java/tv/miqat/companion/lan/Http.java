@@ -3,6 +3,7 @@ package tv.miqat.companion.lan;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.net.SocketTimeoutException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CodingErrorAction;
@@ -61,6 +62,22 @@ public final class Http {
             .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(body)).toString();
         return new Request(parts[0],parts[1],text,headers,null,0);
     }
+    static boolean isTemporaryReadFailure(HttpURLConnection connection, int status, int maximumBytes, long deadlineNanos)
+            throws IOException {
+        if (status < 500 || status >= 600) return false;
+        long declaredLength = connection.getContentLengthLong();
+        if (declaredLength > maximumBytes) throw new IOException("TV response too large");
+        try (InputStream input = connection.getErrorStream()) {
+            if (input == null) {
+                if (declaredLength != 0) throw new IOException("Missing TV error response");
+            } else {
+                byte[] body = readResponse(input, maximumBytes, deadlineNanos);
+                if (declaredLength >= 0 && declaredLength != body.length) throw new IOException("Incomplete TV error response");
+            }
+        }
+        return true;
+    }
+
     static byte[] readResponse(InputStream input, int maximumBytes, long deadlineNanos) throws IOException {
         ByteArrayOutputStream body = new ByteArrayOutputStream();
         byte[] buffer = new byte[8192];

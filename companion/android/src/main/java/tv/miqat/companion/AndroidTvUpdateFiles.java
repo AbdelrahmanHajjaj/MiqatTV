@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.util.Log;
 import android.widget.TextView;
 import java.io.IOException;
@@ -19,6 +20,7 @@ final class AndroidTvUpdateFiles {
     private final MainActivity a;
     private Bundle selection;
     private ManualUpdatePackage selectedFile;
+    private CancellationSignal exportCancellation;
     private String targetPin;
     private int picker;
     private String status = "";
@@ -38,6 +40,7 @@ final class AndroidTvUpdateFiles {
     }
 
     void clear() {
+        cancelExport();
         discard(selectedFile, selection);
         selection = null;
         selectedFile = null;
@@ -145,21 +148,32 @@ final class AndroidTvUpdateFiles {
         }
         Bundle selected = selection;
         ManualUpdatePackage cached = selectedFile;
+        CancellationSignal cancellation = new CancellationSignal();
+        exportCancellation = cancellation;
         status = "";
         a.networkMessage = "tv_manual_update_save";
         a.network(() -> {
             ManualUpdatePackage file = cached == null ? ManualUpdatePackage.restore(a, selected) : cached;
-            file.export(a, output);
+            file.export(a, output, cancellation);
             return "tv_manual_update_saved";
         }, this::exportFinished, () -> exportFinished("tv_manual_update_save_failed"));
     }
 
     private void exportFinished(String message) {
+        exportCancellation = null;
         status = message;
         a.render();
     }
 
     void interrupted() {
+        cancelExport();
         if ("tv_public_downloading".equals(a.networkMessage)) status = "tv_public_cancelled";
+    }
+
+    private void cancelExport() {
+        if (exportCancellation != null) {
+            exportCancellation.cancel();
+            exportCancellation = null;
+        }
     }
 }

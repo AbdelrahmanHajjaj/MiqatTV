@@ -19,14 +19,36 @@ enum TVConnectionError: Error, Equatable {
         return nil
     }
 
-    static func httpFailure(status: Int, path: String) -> Self? {
+    static func httpFailure<Bytes: AsyncSequence>(status: Int, path: String, bytes: Bytes,
+                                                  expectedLength: Int64, limit: Int) async throws -> Self?
+        where Bytes.Element == UInt8 {
         switch status {
         case 200, Int(CompanionProtocol.shared.MISMATCH_STATUS): return nil
         case 403: return .denied
         case 404 where path == "remote": return .remoteUnavailable
-        case 500..<600 where path == "remote": return .inventoryTemporarilyUnavailable
+        case 500..<600 where path == "remote": break
         default: return .unconfirmed
         }
+        do {
+            let body = try await readBody(bytes, expectedLength: expectedLength, limit: limit)
+            guard expectedLength < 0 || expectedLength == Int64(body.count) else { throw Self.invalid }
+        } catch let error as URLError where isTemporaryNetwork(error) {
+            try Task.checkCancellation()
+            throw URLError(.cannotParseResponse, userInfo: [NSUnderlyingErrorKey: error])
+        }
+        return .inventoryTemporarilyUnavailable
+    }
+
+    static func readBody<Bytes: AsyncSequence>(_ bytes: Bytes, expectedLength: Int64, limit: Int) async throws -> Data
+        where Bytes.Element == UInt8 {
+        guard expectedLength <= Int64(limit) else { throw Self.invalid }
+        var body = Data()
+        for try await byte in bytes {
+            guard body.count < limit else { throw Self.invalid }
+            body.append(byte)
+        }
+        try Task.checkCancellation()
+        return body
     }
 
     static func invalidatesAccess(_ error: Error) -> Bool {

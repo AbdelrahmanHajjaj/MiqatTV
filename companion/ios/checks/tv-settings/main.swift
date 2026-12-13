@@ -355,13 +355,24 @@ try await checkReconnect(pendingTV, scanned: nil, replies: [nil, nil], completio
                          expectedCompletion: 1, expectedFailure: .denied)
 try await checkReconnect(pendingTV, scanned: nil, replies: [nil, nil], expectedCompletion: 1, expectedFailure: .unconfirmed)
 try await checkReconnect(savedTV, scanned: 2, replies: [nil], expectedCompletion: 0, expectedFailure: .denied)
+func httpFailure(_ status: Int, path: String, length: Int64 = 2, count: Int = 2,
+                 interruption: URLError? = nil) async throws -> TVConnectionError? {
+    let bytes = AsyncThrowingStream<UInt8, Error> { stream in
+        for _ in 0..<count { stream.yield(0) }
+        stream.finish(throwing: interruption)
+    }
+    return try await TVConnectionError.httpFailure(status: status, path: path, bytes: bytes, expectedLength: length, limit: 2)
+}
+
 for path in ["info", "remote", "command", "settings", "adhan-default"] {
-    precondition(TVConnectionError.httpFailure(status: 200, path: path) == nil)
-    precondition(TVConnectionError.httpFailure(status: Int(CompanionProtocol.shared.MISMATCH_STATUS), path: path) == nil)
-    precondition(TVConnectionError.httpFailure(status: 403, path: path) == .denied)
-    precondition(TVConnectionError.httpFailure(status: 404, path: path) == (path == "remote" ? .remoteUnavailable : .unconfirmed))
+    let success = try await httpFailure(200, path: path)
+    let mismatch = try await httpFailure(Int(CompanionProtocol.shared.MISMATCH_STATUS), path: path)
+    let denied = try await httpFailure(403, path: path)
+    let missing = try await httpFailure(404, path: path)
+    precondition(success == nil && mismatch == nil && denied == .denied)
+    precondition(missing == (path == "remote" ? .remoteUnavailable : .unconfirmed))
     for status in [400, 500, 503] {
-        guard let failure = TVConnectionError.httpFailure(status: status, path: path) else {
+        guard let failure = try await httpFailure(status, path: path) else {
             preconditionFailure("Ordinary HTTP failure accepted as a protocol reply")
         }
         let expected: TVConnectionError = path == "remote" && (500..<600).contains(status) ? .inventoryTemporarilyUnavailable : .unconfirmed
@@ -379,8 +390,10 @@ for code in [URLError.Code.serverCertificateUntrusted, .userCancelledAuthenticat
     precondition(InstallerVerificationFailure(URLError(code), samePairing: true) == .repair("scan_other"))
     precondition(InstallerVerificationFailure.pairingRejected(URLError(code)))
 }
-precondition(InstallerVerificationFailure.temporarilyUnavailable(TVConnectionError.httpFailure(status: 503, path: "info")!))
-precondition(!InstallerVerificationFailure.temporarilyUnavailable(TVConnectionError.httpFailure(status: 403, path: "info")!))
+let unavailableIdentity = try await httpFailure(503, path: "info")!
+let deniedIdentity = try await httpFailure(403, path: "info")!
+precondition(InstallerVerificationFailure.temporarilyUnavailable(unavailableIdentity))
+precondition(!InstallerVerificationFailure.temporarilyUnavailable(deniedIdentity))
 precondition(InstallerVerificationFailure(TVConnectionError.protocolMismatch(peer: 3), samePairing: true,
                                          statusMessage: "pairPhoneProtocolUpdate") == .status("pairPhoneProtocolUpdate"))
 precondition(InstallerVerificationFailure(TVConnectionError.denied, samePairing: true) == .repair("scan_other"))
@@ -400,7 +413,21 @@ let inventory = [TVRemoteState.Input(value: "HDMI_1", label: "HDMI 1")]
 let remote = TVRemoteState(commands: allowed, inputs: inventory, media: .init(kind: "radio", state: "loading"))
 let withdrawn = TVRemoteState(commands: ["device.home"], inputs: [], media: nil)
 let advertised = TVRemoteInventory(version: 2, state: remote, pairing: savedTV)
-let unavailableInventory = TVConnectionError.httpFailure(status: 503, path: "remote")!
+let unavailableInventory = try await httpFailure(503, path: "remote", length: -1)!
+let invalidInventoryReplies: [(Int64, Int, URLError?)] = [
+    (3, 0, nil), (-1, 3, nil), (2, 1, nil), (-1, 1, URLError(.timedOut))
+]
+for (length, count, interruption) in invalidInventoryReplies {
+    do {
+        _ = try await httpFailure(503, path: "remote", length: length, count: count, interruption: interruption)
+        preconditionFailure("An oversized or incomplete inventory error was accepted")
+    } catch {
+        for stop in ["radio.stop", "tests.cancel"] {
+            precondition(!advertised.canUseAdvertisement(stop, value: "", on: savedTV, local: 2, verified: 2,
+                                                        allowed: allowed, after: error))
+        }
+    }
+}
 for stop in ["radio.stop", "tests.cancel"] {
     for error: Error in [unavailableInventory as Error, URLError(.networkConnectionLost)] {
         for tv in [savedTV, renamedTV] {

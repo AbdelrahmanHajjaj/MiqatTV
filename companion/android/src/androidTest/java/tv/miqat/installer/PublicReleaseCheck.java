@@ -2,6 +2,7 @@ package tv.miqat.installer;
 
 import android.content.Context;
 import android.content.res.AssetFileDescriptor;
+import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
@@ -58,7 +59,7 @@ public final class PublicReleaseCheck {
         byte[] bytes=new byte[2048];new Random(7).nextBytes(bytes);StringBuilder digest=new StringBuilder();for(byte b:MessageDigest.getInstance("SHA-256").digest(bytes))digest.append(String.format(Locale.US,"%02x",b&255));
         File target=new File(directory,"miqat.apk");byte[] previous={1,2,3};Files.write(target.toPath(),previous);
         try {
-            failedDocumentExport(target.toPath(), directory.toPath());
+            documentExport(target.toPath(), directory.toPath());
             rejects(()->PackageImport.copy(new ByteArrayInputStream(bytes),target,4096,file->{throw new IOException("Invalid package");}));
             check(Arrays.equals(previous,Files.readAllBytes(target.toPath())),"Invalid local package replaced the previous selection");
             rejects(()->PackageImport.copy(new ByteArrayInputStream(bytes),target,1024,file->{}));
@@ -97,23 +98,73 @@ public final class PublicReleaseCheck {
         }finally{for(File file:Objects.requireNonNull(directory.listFiles()))Files.delete(file.toPath());Files.delete(directory.toPath());}
     }
 
-    private static void failedDocumentExport(Path source, Path directory) throws Exception {
+    private static void documentExport(Path source, Path directory) throws Exception {
         Path destination = directory.resolve("provider-document.apk");
-        byte[] previous = {4, 5, 6};
+        byte[] previous = {4, 5, 6, 7};
         Files.write(destination, previous);
         try {
+            CancellationSignal duringOpen = new CancellationSignal();
+            List<String> opens = new ArrayList<>();
+            rejects(() -> ManualUpdatePackage.writeDocument(source, duringOpen, (mode, signal) -> {
+                opens.add(mode);
+                signal.cancel();
+                return openDocument(destination, mode);
+            }));
+            check(opens.equals(Collections.singletonList("rw")) && Arrays.equals(previous, Files.readAllBytes(destination)),
+                    "Leaving while the provider opened an existing file changed it or retried the open");
+            opens.clear();
+            CancellationSignal refused = new CancellationSignal();
+            rejects(() -> ManualUpdatePackage.writeDocument(source, refused, (mode, signal) -> {
+                opens.add(mode);
+                signal.cancel();
+                throw new FileNotFoundException("Provider does not support read/write access");
+            }));
+            check(opens.equals(Collections.singletonList("rw")), "A cancelled open retried with a truncating mode");
             CompletableFuture<IOException> provider = new CompletableFuture<>();
             ParcelFileDescriptor readOnly = ParcelFileDescriptor.open(destination.toFile(), ParcelFileDescriptor.MODE_READ_ONLY,
                     new Handler(Looper.getMainLooper()), provider::complete);
-            try (AssetFileDescriptor document = new AssetFileDescriptor(readOnly, 0, AssetFileDescriptor.UNKNOWN_LENGTH)) {
-                rejects(() -> ManualUpdatePackage.writeDocument(source, document));
-            }
+            rejects(() -> ManualUpdatePackage.writeDocument(source, new CancellationSignal(), (mode, signal) ->
+                    new AssetFileDescriptor(readOnly, 0, AssetFileDescriptor.UNKNOWN_LENGTH)));
             IOException failure = provider.get(5, TimeUnit.SECONDS);
             check(failure != null && failure.getMessage().contains("Incomplete Miqat APK"),
                     "The provider received a successful close after a failed APK export");
             check(Arrays.equals(previous, Files.readAllBytes(destination)), "Failed export removed or changed a provider document");
+            ManualUpdatePackage.writeDocument(source, new CancellationSignal(), (mode, signal) -> openDocument(destination, mode));
+            byte[] expected = Files.readAllBytes(source);
+            check(expected.length < previous.length && Arrays.equals(expected, Files.readAllBytes(destination)),
+                    "A shorter saved APK retained bytes from the previous document");
+            Files.write(destination, previous);
+            CancellationSignal writeOnlyOpen = new CancellationSignal();
+            rejects(() -> ManualUpdatePackage.writeDocument(source, writeOnlyOpen, (mode, signal) -> {
+                if ("rw".equals(mode)) throw new UnsupportedOperationException("Write-only provider");
+                signal.cancel();
+                return openDocument(destination, mode);
+            }));
+            check(Files.size(destination) == 0, "APK bytes were written after cancelling a write-only provider open");
+            Files.write(destination, previous);
+            opens.clear();
+            ManualUpdatePackage.writeDocument(source, new CancellationSignal(), (mode, signal) -> {
+                opens.add(mode);
+                if ("rw".equals(mode)) throw new UnsupportedOperationException("Write-only provider");
+                return openDocument(destination, mode);
+            });
+            check(opens.equals(Arrays.asList("rw", "wt")) && Arrays.equals(expected, Files.readAllBytes(destination)),
+                    "Could not save the complete APK to a write-only provider");
+            ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createReliablePipe();
+            try (DataInputStream reader = new DataInputStream(new ParcelFileDescriptor.AutoCloseInputStream(pipe[0]));
+                    AssetFileDescriptor stream = new AssetFileDescriptor(pipe[1], 0, AssetFileDescriptor.UNKNOWN_LENGTH)) {
+                ManualUpdatePackage.writeDocument(source, new CancellationSignal(), (mode, signal) -> stream);
+                byte[] actual = new byte[expected.length];
+                reader.readFully(actual);
+                check(reader.read() == -1 && Arrays.equals(expected, actual), "Could not stream the APK to a provider pipe");
+            }
         } finally {
             Files.delete(destination);
         }
+    }
+
+    private static AssetFileDescriptor openDocument(Path path, String mode) throws FileNotFoundException {
+        ParcelFileDescriptor descriptor = ParcelFileDescriptor.open(path.toFile(), ParcelFileDescriptor.parseMode(mode));
+        return new AssetFileDescriptor(descriptor, 0, AssetFileDescriptor.UNKNOWN_LENGTH);
     }
 }

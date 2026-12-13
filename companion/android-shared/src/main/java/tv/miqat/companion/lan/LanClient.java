@@ -225,17 +225,17 @@ public final class LanClient {
                 try(java.io.OutputStream out=connection.getOutputStream()){out.write(bytes);}
             }
             int status=connection.getResponseCode();
-            if (recoverableRead && status >= 500 && status < 600)
-                throw new ReadUnavailable("TV read returned HTTP " + status, null);
             recoverableRead = status == 200 && (identity || inventory
                     && Integer.toString(wireVersion).equals(connection.getHeaderField(CompanionProtocol.HEADER)));
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(config.timeoutMillis);
+            if ((identity || inventory) && Http.isTemporaryReadFailure(connection, status, config.maxResponseBytes, deadline))
+                throw new ReadUnavailable("TV read returned HTTP " + status, null);
             if(status>=300 && status<400)throw new IOException("TV redirect refused");
             if(!"application/json".equalsIgnoreCase(connection.getContentType()))throw new IOException("Invalid TV response type");
             long length=connection.getContentLengthLong();
             if(length>config.maxResponseBytes)throw new IOException("TV response too large");
             try(InputStream input=status>=400?connection.getErrorStream():connection.getInputStream()) {
                 if(input==null)throw new IOException("Missing TV response");
-                long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(config.timeoutMillis);
                 byte[] bytes = Http.readResponse(input, config.maxResponseBytes, deadline);
                 JSONObject result=Json.read(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString());
                 if(!requiresLegacyIdentity(connection,method,path,credential,status,length==bytes.length,result,reply))

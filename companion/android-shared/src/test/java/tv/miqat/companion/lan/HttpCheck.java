@@ -43,12 +43,47 @@ public final class HttpCheck {
         System.out.println("PASS: bounded versioned HTTP framing, deferred audio, duplicate headers, browser rejection, strict UTF-8 and response deadlines");
     }
 
+    private static boolean temporaryFailure(int status, byte[] body, long declared, int limit, long deadline) throws IOException {
+        java.net.HttpURLConnection response = new java.net.HttpURLConnection(null) {
+            @Override public long getContentLengthLong() { return declared; }
+            @Override public java.io.InputStream getErrorStream() {
+                return body == null ? null : new ByteArrayInputStream(body);
+            }
+            @Override public void connect() { throw new UnsupportedOperationException(); }
+            @Override public boolean usingProxy() { return false; }
+            @Override public void disconnect() { }
+        };
+        return Http.isTemporaryReadFailure(response, status, limit, deadline);
+    }
+
+    private static void rejectErrorResponse(byte[] body, long declared, int limit, long deadline) {
+        try {
+            temporaryFailure(503, body, declared, limit, deadline);
+            throw new AssertionError("Accepted an oversized or incomplete TV error response");
+        } catch (IOException rejected) {
+            if (rejected.getMessage().isEmpty()) throw new AssertionError("Missing rejection context", rejected);
+        }
+    }
+
     private static void checkResponseLimits() throws IOException {
         byte[] body = "{}".getBytes(StandardCharsets.UTF_8);
         long future = System.nanoTime() + TimeUnit.DAYS.toNanos(1);
         if (!Arrays.equals(body, Http.readResponse(new ByteArrayInputStream(body), body.length, future)))
             throw new AssertionError("Rejected an in-time response at the size limit");
+        for (int status : new int[]{200, 401, 403, 404, 409})
+            if (temporaryFailure(status, null, -1, body.length, future))
+                throw new AssertionError("Allowed cached actions after HTTP " + status);
+        for (long length : new long[]{-1, body.length})
+            if (!temporaryFailure(503, body, length, body.length, future))
+                throw new AssertionError("Rejected a bounded HTTP 503 response");
+        if (!temporaryFailure(500, null, 0, body.length, future))
+            throw new AssertionError("Rejected a zero-length HTTP 500 response");
+        rejectErrorResponse(body, body.length + 1, body.length, future);
+        rejectErrorResponse(body, -1, body.length - 1, future);
+        rejectErrorResponse(body, body.length + 1, body.length + 1, future);
+        rejectErrorResponse(null, -1, body.length, future);
         long expired = System.nanoTime();
+        rejectErrorResponse(body, -1, body.length, expired);
         try {
             Http.readResponse(new ByteArrayInputStream(body), body.length, expired);
             throw new AssertionError("Accepted an expired response");

@@ -335,7 +335,12 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
         try Task.checkCancellation()
         let (bytes, response) = try await connection.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw TVConnectionError.unconfirmed }
-        if let failure = TVConnectionError.httpFailure(status: http.statusCode, path: path) { throw failure }
+        let responseLimit = TVProtocol.current.maxResponseBytes
+        let expectedLength = http.expectedContentLength
+        if let failure = try await TVConnectionError.httpFailure(status: http.statusCode, path: path, bytes: bytes,
+                                                                expectedLength: expectedLength, limit: responseLimit) {
+            throw failure
+        }
         let declared = http.value(forHTTPHeaderField: versions.HEADER)
         let match = versions.response(local: wireVersion, declared: declared, legacyIdentity: versions.NO_VERSION)
         let protocolRefusal = http.statusCode == Int(versions.MISMATCH_STATUS)
@@ -347,8 +352,6 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
         guard protocolRefusal ? match.mismatch : (match.accepted || legacyRead || otherIdentity || (legacyAction && declared == nil)) else {
             throw TVConnectionError.unconfirmedProtocol
         }
-        let responseLimit = TVProtocol.current.maxResponseBytes
-        let expectedLength = http.expectedContentLength
         let commandReply = path == "command" && http.statusCode == 200
         let requiresCompleteLength = protocolRefusal || legacyRead || otherIdentity || legacyAction || recording != nil
         guard http.mimeType == "application/json",
@@ -357,12 +360,7 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
             throw requiresCompleteLength ? TVConnectionError.unconfirmedProtocol : TVConnectionError.unconfirmed
         }
         do {
-            var result = Data()
-            for try await byte in bytes {
-                guard result.count < responseLimit else { throw TVConnectionError.invalid }
-                result.append(byte)
-            }
-            try Task.checkCancellation()
+            let result = try await TVConnectionError.readBody(bytes, expectedLength: expectedLength, limit: responseLimit)
             if requiresCompleteLength {
                 try TVConnectionError.requireCompleteReply(result.count, expected: expectedLength, command: commandReply)
             }

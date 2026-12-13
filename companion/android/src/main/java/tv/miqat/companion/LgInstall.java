@@ -236,8 +236,7 @@ final class LgInstall implements AutoCloseable {
                 }
                 if (nanoTime.getAsLong() - started >= COMMAND_TIMEOUT_NANOS) {
                     if (installation) throw new OperationUnconfirmed("LG installation confirmation timed out");
-                    if (out.size() == 0 && err.size() == 0) throw new SocketTimeoutException("LG command received no reply");
-                    throw new IOException("LG command timed out before the reply completed");
+                    throw new SocketTimeoutException("LG command timed out before the reply completed");
                 }
                 Thread.sleep(20);
             }
