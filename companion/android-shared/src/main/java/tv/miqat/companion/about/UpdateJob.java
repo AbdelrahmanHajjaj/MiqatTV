@@ -137,18 +137,8 @@ public final class UpdateJob extends JobService {
         extras.putString("version", update.version());
         extras.putString("url", update.url());
         if (startWork(context, extras)) return true;
-        failedOffer(context, update);
+        UpdateConfirmation.failedOffer(context, update);
         return false;
-    }
-
-    static void failedOffer(Context context, AboutUpdates.Result update) {
-        rememberOffer(context, update);
-        UpdateNotifications.failed(context);
-    }
-
-    private static void rememberOffer(Context context, AboutUpdates.Result update) {
-        offerStore(context).edit().putLong("code", update.code()).putString("version", update.version())
-                .putString("url", update.url()).apply();
     }
 
     private static boolean startWork(Context context, PersistableBundle extras) {
@@ -246,14 +236,13 @@ public final class UpdateJob extends JobService {
                 extras.getString("install"), extras.getString("downloading"), extras.getString("verifying"));
         Thread thread = new Thread(() -> {
             Thread worker = Thread.currentThread();
+            AboutUpdates.Result update = candidate(extras);
             try {
-                AboutUpdates.Result update = candidate(extras);
                 if (update == null) {
                     if (!requested(params)) {
                         main.post(() -> finish(params, worker));
                         return;
                     }
-                    offerStore(this).edit().remove("code").remove("version").remove("url").apply();
                     update = AboutUpdates.latest(getPackageName());
                 }
                 if (requested(params)) {
@@ -262,15 +251,21 @@ public final class UpdateJob extends JobService {
                             if (running == worker && requested(params)) AboutUpdates.dismissProgress();
                         });
                     } else if (!committed(this)) {
-                        rememberOffer(this, update);
                         stage(params, worker, update, labels);
                         return;
                     }
                 }
             } catch (IOException | JSONException | PackageManager.NameNotFoundException | RuntimeException failure) {
                 Log.w(TAG, "Update job failed", failure);
+                AboutUpdates.Result failed = update;
                 main.post(() -> {
-                    if (running == worker && requested(params)) UpdateNotifications.failed(this);
+                    if (running == worker && requested(params)) {
+                        if (failed == null) UpdateNotifications.failed(this);
+                        else {
+                            UpdateNotifications.clear(this);
+                            UpdateConfirmation.failedOffer(this, failed);
+                        }
+                    }
                 });
             }
             main.post(() -> finish(params, worker));
@@ -322,7 +317,7 @@ public final class UpdateJob extends JobService {
                 UpdatePackage.confirm(this, session, update, labels);
             } catch (IOException | RuntimeException failure) {
                 Log.w(TAG, "Could not commit Miqat update", failure);
-                UpdateConfirmation.commitFailed(this, session);
+                UpdateConfirmation.commitFailed(this, session, update);
                 installer.abandonSession(session);
             }
             finish(params, worker);

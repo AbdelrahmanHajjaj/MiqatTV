@@ -18,6 +18,7 @@ import java.util.*;
 final class PhoneStore {
     static final String[] PRAYERS = {"fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"};
     static final Object LOCK = new Object();
+    private static final String INSTALL_CONSENT = "installUpdatesAutomatically";
     static final String DETECTED_CITY_PREFIX = "detected:";
     final Map<String, String> values;
     final PhoneData data;
@@ -133,7 +134,6 @@ final class PhoneStore {
         if (version < data.version) {
             Map<String, String> merged = new LinkedHashMap<>(data.defaults);
             merged.putAll(values);
-            if (version < 19 && "true".equals(values.get("about.auto-updates"))) merged.put("about.auto-updates", "false");
             if (version < 14)
                 for (String prayer : PRAYERS) {
                     String key = "call." + prayer + ".before";
@@ -142,6 +142,9 @@ final class PhoneStore {
                 }
             values = merged;
         }
+        // Check-only releases ignore this record field and discard it when they save settings.
+        if ("true".equals(values.get("about.auto-updates")) && !Boolean.TRUE.equals(record.opt(INSTALL_CONSENT)))
+            values.put("about.auto-updates", "false");
         String custom = values.get(PhoneTheme.STORAGE);
         if (custom != null && !custom.isEmpty()) {
             try {
@@ -169,6 +172,7 @@ final class PhoneStore {
 
     void save(Context context) throws Exception {
         JSONObject record = new JSONObject().put("version", data.version).put("values", new JSONObject(values));
+        if ("true".equals(values.get("about.auto-updates"))) record.put(INSTALL_CONSENT, true);
         if (value("prayer.location").equals("custom")) record.put("methodCity", methodCity);
         String stored = record.toString();
         synchronized (LOCK) {

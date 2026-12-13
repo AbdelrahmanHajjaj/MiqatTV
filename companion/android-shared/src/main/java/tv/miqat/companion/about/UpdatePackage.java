@@ -54,7 +54,6 @@ final class UpdatePackage {
 
     static int stage(Context context, AboutUpdates.Result update, IntConsumer progress)
             throws IOException, PackageManager.NameNotFoundException {
-        UpdateNotifications.takeFailure(context);
         recoverInterruptedStaging(context, null);
         Path apk = Files.createTempFile(context.getCacheDir().toPath(), TEMP_PREFIX, ".apk");
         try {

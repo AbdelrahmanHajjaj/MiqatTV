@@ -10,6 +10,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInstaller;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import java.lang.ref.WeakReference;
 import java.net.URISyntaxException;
@@ -19,6 +22,11 @@ public final class UpdateConfirmation extends BroadcastReceiver {
     static final String TITLE = "tv.miqat.update.title";
     static final String INSTALL = "tv.miqat.update.install";
     private static final String APPROVAL = "tv.miqat.update.approval";
+    private static final String FAILED_VERSION = "failed-version-";
+    private static final String FAILED_URL = "failed-url-";
+    static final long CALLBACK_GRACE = 2 * 60_000L;
+    private static final Handler main = new Handler(Looper.getMainLooper());
+    private static Runnable deadline;
     private static WeakReference<Activity> foreground = new WeakReference<>(null);
     private static WeakReference<AlertDialog> approvalOffer = new WeakReference<>(null);
     private static int offeredSession = -1;
@@ -60,10 +68,54 @@ public final class UpdateConfirmation extends BroadcastReceiver {
         return context.getSharedPreferences(APPROVAL, Context.MODE_PRIVATE);
     }
 
-    static void recordCommit(Context context, int id, AboutUpdates.Result update) throws java.io.IOException {
-        if (!store(context).edit().clear().putInt("session", id).putLong("code", update.code())
+    static synchronized void recordCommit(Context context, int id, AboutUpdates.Result update) throws java.io.IOException {
+        SharedPreferences state = store(context);
+        SharedPreferences.Editor edit = state.edit();
+        if (state.getBoolean("failed", false)) saveFailure(edit, candidate(context));
+        if (!clearSession(edit).putInt("session", id).putLong("observed", SystemClock.elapsedRealtime())
+                .putLong("code", update.code())
                 .putString("version", update.version()).putString("url", update.url()).commit())
             throw new java.io.IOException("Could not save the self-update before committing session " + id);
+        watch(context, id, CALLBACK_GRACE);
+    }
+
+    private static SharedPreferences.Editor clearSession(SharedPreferences.Editor edit) {
+        return edit.remove("session").remove("intent").remove("code").remove("version").remove("url")
+                .remove("waiting").remove("presented").remove("failed").remove("observed").remove("progress");
+    }
+
+    private static void watch(Context context, int id, long delay) {
+        if (deadline != null) main.removeCallbacks(deadline);
+        Context app = context.getApplicationContext();
+        deadline = () -> {
+            synchronized (UpdateConfirmation.class) {
+                if (store(app).getInt("session", -1) != id) return;
+                if (awaitingTerminal == id) awaitingTerminal = -1;
+                pendingSession(app);
+                if (store(app).getInt("session", -1) == id) return;
+                AboutUpdates.recoverProgress(app);
+            }
+        };
+        main.postDelayed(deadline, delay);
+    }
+
+    private static boolean awaitingCallback(Context context, PackageInstaller.SessionInfo session) {
+        int id = session.getSessionId();
+        if (!UpdatePackage.hasCallback(context, id)) return false;
+        SharedPreferences state = store(context);
+        if (state.contains("intent")) return true;
+        long now = SystemClock.elapsedRealtime();
+        long observed = state.getLong("observed", -1);
+        float progress = session.getProgress();
+        if (!state.contains("observed") || now < observed || session.isActive() && progress > state.getFloat("progress", 0)) {
+            if (!state.edit().putFloat("progress", progress).putLong("observed", now).commit())
+                Log.w("MiqatUpdate", "Could not save installer progress for session " + id);
+            observed = now;
+        }
+        long remaining = CALLBACK_GRACE - (now - observed);
+        if (remaining <= 0) return false;
+        watch(context, id, remaining);
+        return true;
     }
 
     private static synchronized int pendingSession(Context context) {
@@ -84,6 +136,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
             if (!pending.getBoolean("waiting", false)) {
                 if (!pending.edit().putBoolean("waiting", true).commit()) Log.w("MiqatUpdate", "Could not record pending installer result");
                 awaitingTerminal = id;
+                watch(context, id, CALLBACK_GRACE);
                 return -1;
             }
         }
@@ -101,7 +154,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
         if (!session.isSealed() || !ours(context, session)) return false;
         int id = session.getSessionId();
         if (id == store(context).getInt("session", -1)) {
-            if (UpdatePackage.hasCallback(context, id)) return true;
+            if (awaitingCallback(context, session)) return true;
             interrupted(context, id);
         }
         abandon(installer, id);
@@ -125,32 +178,79 @@ public final class UpdateConfirmation extends BroadcastReceiver {
     private static void interrupted(Context context, int id) {
         AboutUpdates.Result update = candidate(context);
         finish(context, id, update != null && update.code() > AboutUpdates.code(AboutMiqat.packageInfo(context)));
+        Context app = context.getApplicationContext();
+        main.post(() -> AboutUpdates.recoverProgress(app));
     }
 
     private static boolean finish(Context context, int id, boolean failed) {
         SharedPreferences state = store(context);
         if (id == -1 || state.getInt("session", -1) != id) return false;
-        SharedPreferences.Editor change = state.edit();
-        if (failed) change.remove("session").remove("intent").putBoolean("failed", true);
-        else change.clear();
+        SharedPreferences.Editor change = clearSession(state.edit());
+        if (failed) saveFailure(change, candidate(context));
         if (!change.commit()) Log.w("MiqatUpdate", "Could not save the result for installer session " + id);
+        if (deadline != null) {
+            main.removeCallbacks(deadline);
+            deadline = null;
+        }
         UpdateNotifications.clear(context);
         return true;
     }
 
-    static synchronized AboutUpdates.Result takeFailure(Context context) {
+    private static void saveFailure(SharedPreferences.Editor edit, AboutUpdates.Result update) {
+        if (update != null) edit.putString(FAILED_VERSION + update.code(), update.version())
+                .putString(FAILED_URL + update.code(), update.url());
+    }
+
+    static synchronized void failedOffer(Context context, AboutUpdates.Result update) {
+        SharedPreferences.Editor change = store(context).edit();
+        saveFailure(change, update);
+        if (!change.commit()) Log.w("MiqatUpdate", "Could not save the failed update " + update.version());
+        presentFailure(context, update);
+    }
+
+    private static void presentFailure(Context context, AboutUpdates.Result update) {
+        if (update != null && AboutUpdates.showFailure(update)) acknowledge(context, update);
+    }
+
+    static synchronized void acknowledge(Context context, AboutUpdates.Result update) {
+        if (!store(context).edit().remove(FAILED_VERSION + update.code()).remove(FAILED_URL + update.code()).commit())
+            Log.w("MiqatUpdate", "Could not clear the reported update " + update.version());
+    }
+
+    static boolean hasFailure(Context context, AboutUpdates.Result update) {
+        return store(context).contains(FAILED_VERSION + update.code());
+    }
+
+    static synchronized AboutUpdates.Result nextFailure(Context context) {
         SharedPreferences state = store(context);
-        if (!state.getBoolean("failed", false)) return null;
-        AboutUpdates.Result update = candidate(context);
-        if (!state.edit().clear().commit()) Log.w("MiqatUpdate", "Could not clear the installer retry");
-        return update != null && update.code() > AboutUpdates.code(AboutMiqat.packageInfo(context)) ? update : null;
+        if (state.getBoolean("failed", false)) {
+            SharedPreferences.Editor change = clearSession(state.edit());
+            saveFailure(change, candidate(context));
+            if (!change.commit()) Log.w("MiqatUpdate", "Could not preserve the previous installer error");
+        }
+        return unresolvedFailure(state, AboutUpdates.code(AboutMiqat.packageInfo(context)));
+    }
+
+    private static AboutUpdates.Result unresolvedFailure(SharedPreferences state, long installed) {
+        SharedPreferences.Editor change = state.edit();
+        AboutUpdates.Result next = null;
+        for (String key : state.getAll().keySet()) {
+            if (!key.startsWith(FAILED_VERSION)) continue;
+            long code = Long.parseLong(key.substring(FAILED_VERSION.length()));
+            if (code <= installed) change.remove(key).remove(FAILED_URL + code);
+            else if (next == null || code > next.code())
+                next = new AboutUpdates.Result(code, state.getString(key, ""), state.getString(FAILED_URL + code, ""));
+        }
+        if (!change.commit()) Log.w("MiqatUpdate", "Could not clear obsolete installer errors");
+        return next;
     }
 
     static synchronized AboutUpdates.Result installing(Context context) {
         int id = store(context).getInt("session", -1);
         if (id == -1) return null;
-        PackageInstaller.SessionInfo session = context.getPackageManager().getPackageInstaller().getSessionInfo(id);
-        return session != null && session.isSealed() && ours(context, session) && UpdatePackage.hasCallback(context, id)
+        PackageInstaller installer = context.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionInfo session = installer.getSessionInfo(id);
+        return session != null && reusable(context, installer, session)
                 ? candidate(context) : null;
     }
 
@@ -192,9 +292,11 @@ public final class UpdateConfirmation extends BroadcastReceiver {
         }
     }
 
-    static synchronized void commitFailed(Context context, int id) {
+    static synchronized void commitFailed(Context context, int id, AboutUpdates.Result update) {
         if (finish(context, id, true)) {
-            if (AboutUpdates.showFailure()) takeFailure(context);
+            presentFailure(context, update);
+        } else if (update != null) {
+            failedOffer(context, update);
         } else {
             UpdateNotifications.failed(context);
         }
@@ -209,6 +311,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
         int id = result.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1);
         SharedPreferences pending = store(context);
         if (id == -1 || pending.getInt("session", -1) != id) return;
+        AboutUpdates.Result update = candidate(context);
         int status = result.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
         String title = result.getStringExtra(TITLE);
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
@@ -218,7 +321,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
                 confirm.setFlags(confirm.getFlags() & ~Intent.FLAG_ACTIVITY_NEW_TASK);
                 if (!pending.edit().putString("intent", confirm.toUri(Intent.URI_INTENT_SCHEME)).commit()) {
                     Log.w("MiqatUpdate", "Could not save the installer approval for session " + id);
-                    commitFailed(context, id);
+                    commitFailed(context, id, update);
                     abandon(context.getPackageManager().getPackageInstaller(), id);
                     return;
                 }
@@ -229,13 +332,13 @@ public final class UpdateConfirmation extends BroadcastReceiver {
                 UpdateNotifications.approval(context, title, result.getStringExtra(INSTALL), open);
                 Activity host = foreground.get();
                 if (host != null && !host.isFinishing() && !host.isDestroyed() && !resume(host, id)) {
-                    if (AboutUpdates.showFailure()) takeFailure(context);
+                    presentFailure(context, update);
                     return;
                 }
                 AboutUpdates.dismissProgress();
                 return;
             }
-            commitFailed(context, id);
+            commitFailed(context, id, update);
             abandon(context.getPackageManager().getPackageInstaller(), id);
             return;
         }
@@ -246,11 +349,14 @@ public final class UpdateConfirmation extends BroadcastReceiver {
             offeredSession = -1;
         }
         if (status == PackageInstaller.STATUS_SUCCESS || status == PackageInstaller.STATUS_FAILURE_ABORTED && pending.getBoolean("presented", false)) {
+            if (status == PackageInstaller.STATUS_SUCCESS) {
+                if (update != null) unresolvedFailure(pending, update.code());
+            }
             finish(context, id, false);
             AboutUpdates.dismissProgress();
         } else {
             Log.w("MiqatUpdate", "Installer returned status " + status + " for update session " + id);
-            commitFailed(context, id);
+            commitFailed(context, id, update);
         }
     }
 }

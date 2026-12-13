@@ -44,8 +44,21 @@ final class PhoneStoreCheck {
             CompanionCheck.check(prefs.edit().putString("settings", record.toString()).commit(), "Could not save check-only update fixture");
             PhoneStore migrated = PhoneStore.read(context);
             CompanionCheck.check(migrated.value("about.auto-updates").equals("false"), "Automatic checks granted unattended installation");
+            migrated.changed(Map.of("reminders.volume", "0")).save(context);
+            org.json.JSONObject saved = new org.json.JSONObject(prefs.getString("settings", ""));
+            CompanionCheck.check(saved.getInt("version") == 18 && !saved.has("installUpdatesAutomatically"),
+                    "Saving another setting manufactured installation consent or broke rollback");
             migrated.changed(Map.of("about.auto-updates", "true")).save(context);
-            CompanionCheck.check(PhoneStore.read(context).value("about.auto-updates").equals("true"), "New automatic installation consent did not persist");
+            PhoneStore optedIn = PhoneStore.read(context);
+            CompanionCheck.check(optedIn.value("about.auto-updates").equals("true"), "New automatic installation consent did not persist");
+            saved = new org.json.JSONObject(prefs.getString("settings", ""));
+            CompanionCheck.check(saved.getBoolean("installUpdatesAutomatically"), "Settings lacked explicit installation consent");
+            saved.remove("installUpdatesAutomatically");
+            CompanionCheck.check(PhoneStore.parse(optedIn.data, saved.toString()).value("about.auto-updates").equals("false"),
+                    "A check-only opt-in written by the rollback build granted installation");
+            optedIn.changed(Map.of("about.auto-updates", "false")).save(context);
+            CompanionCheck.check(!new org.json.JSONObject(prefs.getString("settings", "")).has("installUpdatesAutomatically"),
+                    "Opt-out retained installation consent");
         } finally {
             SharedPreferences.Editor restore = prefs.edit();
             if (original == null) restore.remove("settings");

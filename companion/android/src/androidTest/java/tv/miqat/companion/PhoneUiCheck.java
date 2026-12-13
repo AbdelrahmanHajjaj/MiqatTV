@@ -158,7 +158,7 @@ final class PhoneUiCheck {
                 activity.phoneUi.open("about");
                 if (original) activity.phoneUi.save("about.auto-updates", "false");
             });
-            tv.miqat.companion.about.UpdateOptOutCheck.run(test, action -> on(test, action),
+            tv.miqat.companion.about.UpdateOptOutCheck.run(test, activity, action -> on(test, action),
                     () -> activity.body.findViewWithTag("phone.about.auto-updates.edit").performClick(), () -> {
                         try {
                             PhoneStore.read(context).changed(java.util.Map.of("about.auto-updates", "false")).save(context);

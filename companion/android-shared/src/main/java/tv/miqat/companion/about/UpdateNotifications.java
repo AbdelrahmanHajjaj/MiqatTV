@@ -33,12 +33,12 @@ final class UpdateNotifications {
 
     static synchronized void failed(Context context) {
         clear(context);
-        if (AboutUpdates.showFailure()) {
-            takeFailure(context);
-            return;
-        }
         if (!context.getSharedPreferences(CHANNEL, Context.MODE_PRIVATE).edit().putBoolean("failed", true).commit())
             Log.w("MiqatUpdate", "Could not save the failed update for the next visit");
+    }
+
+    static boolean hasFailure(Context context) {
+        return context.getSharedPreferences(CHANNEL, Context.MODE_PRIVATE).getBoolean("failed", false);
     }
 
     static synchronized boolean takeFailure(Context context) {

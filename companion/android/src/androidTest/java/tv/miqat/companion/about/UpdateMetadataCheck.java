@@ -130,7 +130,7 @@ public final class UpdateMetadataCheck {
         AboutUpdates.Labels labels = labels();
         AboutUpdates.Result candidate = new AboutUpdates.Result(Integer.MAX_VALUE, "999.0.0",
                 "https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/v999.0.0/miqat-phone.apk");
-        UpdateJob.failedOffer(activity, candidate);
+        UpdateConfirmation.failedOffer(activity, candidate);
         AlertDialog dialog = AboutUpdates.onVisit(activity, builder, rtl, labels);
         if (dialog == null || !dialog.isShowing() || !dialog.getButton(AlertDialog.BUTTON_POSITIVE).isShown())
             throw new AssertionError("An available foreground update must show its installation action");
@@ -152,11 +152,8 @@ public final class UpdateMetadataCheck {
         AlertDialog failure = AboutUpdates.onVisit(activity, builder, rtl, labels);
         if (failure == null) throw new AssertionError("The next visit did not show the failed update");
         try {
-            AboutUpdates.Result known = UpdateJob.lastOffer(activity);
-            String expected = known != null && known.code() > AboutUpdates.code(AboutMiqat.packageInfo(activity))
-                    ? labels.installFailed() : labels.failed();
             android.widget.TextView message = failure.findViewById(android.R.id.message);
-            if (message == null || !message.getText().toString().startsWith(expected))
+            if (message == null || !message.getText().toString().equals(labels.failed()))
                 throw new AssertionError("The return visit did not show the failed update");
         } finally {
             failure.dismiss();
@@ -168,6 +165,24 @@ public final class UpdateMetadataCheck {
     private static AboutUpdates.Labels labels() {
         return new AboutUpdates.Labels("Updates", "Checking", "Current", "Available",
                 "Failed", "Install", "Downloading", "Verifying", "Install failed", "Close");
+    }
+
+    static AboutUpdates.Result previousRelease(Context context) {
+        long code = UpdateApprovalCheck.fixtureOffer(context, fixture(context)).code() - 1;
+        return new AboutUpdates.Result(code, "0.7.29",
+                "https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/v0.7.29/miqat-phone.apk");
+    }
+
+    static void seeFailure(Activity activity, AboutUpdates.Result expected) {
+        var dialog = AboutUpdates.onVisit(activity, new AlertDialog.Builder(activity), false, labels());
+        if (dialog == null) throw new AssertionError("A new transfer erased the previous failure");
+        try {
+            android.widget.TextView message = dialog.findViewById(android.R.id.message);
+            if (!message.getText().toString().contains(expected.version()) || UpdateConfirmation.hasFailure(activity, expected))
+                throw new AssertionError("Previous failed release was not presented and acknowledged");
+        } finally {
+            dialog.dismiss();
+        }
     }
 
     public static void queueDailyDownload(Context context) {
@@ -274,6 +289,7 @@ public final class UpdateMetadataCheck {
         int session = UpdatePackage.stage(context, fixture, new AboutUpdates.Result(AboutUpdates.code(candidate), candidate.versionName, ""));
         test.runOnMainSync(activity::finish);
         test.waitForIdleSync();
+        UpdateConfirmation.failedOffer(context, previousRelease(context));
         UpdatePackage.confirm(context, session, UpdateApprovalCheck.fixtureOffer(context, fixture),
                 new UpdateNotifications.Labels("Updates", "Install", "Downloading", "Verifying"));
         if (Build.VERSION.SDK_INT >= 31) return false;
@@ -317,6 +333,38 @@ public final class UpdateMetadataCheck {
         var packages = context.getPackageManager();
         int boot = android.provider.Settings.Global.getInt(context.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT);
         var candidate = UpdateApprovalCheck.fixtureOffer(context, fixture(context));
+        if (suite.equals("update-recovery-history-prepare")) {
+            UpdateConfirmation.failedOffer(context, previousRelease(context));
+            recovery(test, "update-recovery-approved-prepare");
+            return;
+        }
+        if (suite.equals("update-recovery-history")) {
+            var prior = previousRelease(context);
+            int id = state.getInt("session", -1);
+            if (id == -1 || !UpdateConfirmation.hasApproval(context, id) || !UpdateConfirmation.hasFailure(context, prior))
+                throw new AssertionError("Prepare the older failure and newer committed approval");
+            Activity activity = test.startActivitySync(new Intent().setClassName(context, "tv.miqat.companion.MainActivity")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+            try {
+                long limit = SystemClock.elapsedRealtime() + 15_000;
+                while (SystemClock.elapsedRealtime() < limit) {
+                    var root = test.getUiAutomation().getRootInActiveWindow();
+                    if (root != null && !root.findAccessibilityNodeInfosByText(prior.version()).isEmpty()
+                            && !root.findAccessibilityNodeInfosByText("Couldn’t download or install").isEmpty()) break;
+                    SystemClock.sleep(50);
+                }
+                if (SystemClock.elapsedRealtime() >= limit || UpdateConfirmation.hasFailure(context, prior)
+                        || !UpdateConfirmation.hasApproval(context, id)) throw new AssertionError("A new commit hid the earlier failed release");
+            } finally {
+                test.runOnMainSync(activity::finish);
+                installer.abandonSession(id);
+                long stopped = SystemClock.elapsedRealtime() + 5_000;
+                while (UpdateConfirmation.hasApproval(context, id) && SystemClock.elapsedRealtime() < stopped) SystemClock.sleep(25);
+                UpdateConfirmation.acknowledge(context, candidate);
+                state.edit().clear().commit();
+            }
+            return;
+        }
         if (suite.equals("update-recovery-terminal")) {
             terminal(test, context, installer, candidate);
             return;
@@ -327,7 +375,7 @@ public final class UpdateMetadataCheck {
                 throw new AssertionError("Prepare an approval, tap its system notification, then cancel Android's installer");
             if (installer.getSessionInfo(session) != null || UpdateConfirmation.hasApproval(context, session)
                     || candidate.code() <= AboutUpdates.code(AboutMiqat.packageInfo(context))
-                    || UpdateConfirmation.takeFailure(context) != null || UpdateNotifications.takeFailure(context))
+                    || UpdateConfirmation.nextFailure(context) != null || UpdateNotifications.takeFailure(context))
                 throw new AssertionError("Cancelling from the system notification did not end the update cleanly");
             state.edit().clear().commit();
             return;
@@ -380,7 +428,8 @@ public final class UpdateMetadataCheck {
         boolean unsealed = state.getBoolean("unsealed", false);
         boolean unavailable = suite.equals("update-recovery-unavailable");
         boolean aborted = suite.equals("update-recovery-aborted");
-        if (rebooted) packages.setComponentEnabledSetting(receiver, state.getInt("receiver", PackageManager.COMPONENT_ENABLED_STATE_DEFAULT),
+        boolean lost = suite.equals("update-recovery-lost") || suite.equals("update-recovery-waiting");
+        if (rebooted || lost) packages.setComponentEnabledSetting(receiver, state.getInt("receiver", PackageManager.COMPONENT_ENABLED_STATE_DEFAULT),
                 PackageManager.DONT_KILL_APP);
         var orphan = installer.getSessionInfo(id);
         if (orphan == null || orphan.isSealed() == unsealed || UpdateConfirmation.hasApproval(context, id) != saved)
@@ -402,15 +451,26 @@ public final class UpdateMetadataCheck {
             if (!saved || rebooted) throw new AssertionError("Expected an unpresented, live approval");
             installer.abandonSession(id);
             long deadline = SystemClock.elapsedRealtime() + 5_000;
-            while (!context.getSharedPreferences("tv.miqat.update.approval", 0).getBoolean("failed", false)
+            while (!UpdateConfirmation.hasFailure(context, candidate)
                     && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(50);
         }
-        if (rebooted || unsealed || unavailable || aborted) {
+        if (lost) {
+            if (saved || rebooted || unsealed || !UpdatePackage.hasCallback(context, id))
+                throw new AssertionError("Prepare a missing first callback on this boot");
+            if (suite.equals("update-recovery-waiting")) retryInOpenAbout(test, context);
+            else {
+                ageCommit(context, 0);
+                retryOnVisit(test, context, candidate.version(), false, id);
+            }
+            test.runOnMainSync(() -> new UpdateConfirmation().onReceive(context, new Intent()
+                    .putExtra(PackageInstaller.EXTRA_SESSION_ID, id)
+                    .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_ABORTED)));
+        } else if (rebooted || unsealed || unavailable || aborted) {
             retryOnVisit(test, context, candidate.version(), unavailable, id);
         } else if (!UpdateJob.install(context, candidate, labels().notification())) {
             throw new AssertionError("Manual install was rejected");
         }
-        if (!rebooted && !unsealed && !unavailable && !aborted) {
+        if (!rebooted && !unsealed && !unavailable && !aborted && !lost) {
             if (!UpdatePackage.hasCallback(context, id) || installer.getSessionInfo(id) == null || UpdateJob.manualOffer(context) != null
                     || UpdateConfirmation.pending(context) != saved)
                 throw new AssertionError("The live installer callback was lost across process restart");
@@ -421,11 +481,44 @@ public final class UpdateMetadataCheck {
             long deadline = SystemClock.elapsedRealtime() + 5_000;
             while (installer.getSessionInfo(id) != null && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(25);
             if (installer.getSessionInfo(id) != null || rebooted && UpdatePackage.hasCallback(context, id)
-                    || UpdateConfirmation.hasApproval(context, id) || UpdateConfirmation.takeFailure(context) != null || UpdateNotifications.takeFailure(context))
+                    || UpdateConfirmation.hasApproval(context, id) || UpdateConfirmation.nextFailure(context) != null || UpdateNotifications.takeFailure(context))
                 throw new AssertionError("The interrupted session survived recovery or acquired a new callback");
         } finally {
             cancelManual(context);
             state.edit().clear().commit();
+        }
+    }
+
+    private static void ageCommit(Context context, long remaining) {
+        long observed = SystemClock.elapsedRealtime() - UpdateConfirmation.CALLBACK_GRACE + remaining;
+        if (!context.getSharedPreferences("tv.miqat.update.approval", 0).edit()
+                .putLong("observed", observed).putFloat("progress", 1f).commit())
+            throw new AssertionError("Could not age the unacknowledged installer commit");
+    }
+
+    private static void retryInOpenAbout(Instrumentation test, Context context) {
+        Activity activity = test.startActivitySync(new Intent().setClassName(context, "tv.miqat.companion.MainActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+        AlertDialog[] dialog = new AlertDialog[1];
+        try {
+            test.runOnMainSync(() -> {
+                ageCommit(context, 4000);
+                dialog[0] = AboutUpdates.show(activity, new AlertDialog.Builder(activity), false, labels());
+                if (dialog[0] == null || dialog[0].getButton(AlertDialog.BUTTON_POSITIVE).getVisibility() != android.view.View.GONE)
+                    throw new AssertionError("A new commit did not show pending progress");
+            });
+            long deadline = SystemClock.elapsedRealtime() + 12_000;
+            while (SystemClock.elapsedRealtime() < deadline) {
+                var window = test.getUiAutomation().getRootInActiveWindow();
+                if (window != null && !window.findAccessibilityNodeInfosByText(labels().installFailed()).isEmpty()) {
+                    test.runOnMainSync(() -> dialog[0].getButton(AlertDialog.BUTTON_POSITIVE).performClick());
+                    return;
+                }
+                SystemClock.sleep(50);
+            }
+            throw new AssertionError("Missing callback left the open About dialog stuck");
+        } finally {
+            test.runOnMainSync(activity::finish);
         }
     }
 
@@ -443,13 +536,13 @@ public final class UpdateMetadataCheck {
             var current = new AboutUpdates.Result(AboutUpdates.code(installed), installed.versionName, candidate.url());
             UpdateConfirmation.recordCommit(context, id, current);
             if (!UpdatePackage.hasCallback(context, id) || UpdateConfirmation.pending(context)
-                    || UpdateConfirmation.installing(context) != null || UpdateConfirmation.takeFailure(context) != null
+                    || UpdateConfirmation.installing(context) != null || UpdateConfirmation.nextFailure(context) != null
                     || context.getSharedPreferences("tv.miqat.update.approval", 0).contains("session"))
                 throw new AssertionError("An already installed release left pending progress or a retry");
             UpdateConfirmation.recordCommit(context, id, current);
             new UpdateConfirmation().onReceive(context, new Intent().putExtra(PackageInstaller.EXTRA_SESSION_ID, id)
                     .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_INVALID));
-            if (UpdateConfirmation.takeFailure(context) != null) throw new AssertionError("Offered an already installed release");
+            if (UpdateConfirmation.nextFailure(context) != null) throw new AssertionError("Offered an already installed release");
             UpdateConfirmation.recordCommit(context, id, candidate);
             Activity visit = test.startActivitySync(new Intent().setClassName(context, "tv.miqat.companion.MainActivity")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));

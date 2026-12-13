@@ -42,7 +42,7 @@ public final class UpdateOptOutCheck extends URLStreamHandler {
                 .toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    public static void run(Instrumentation test, Consumer<Runnable> onMain, Runnable toggle,
+    public static void run(Instrumentation test, android.app.Activity activity, Consumer<Runnable> onMain, Runnable toggle,
                            Runnable saveOff, Runnable reconcileOff) throws Exception {
         Context context = test.getTargetContext();
         UpdateOptOutCheck release = new UpdateOptOutCheck(context);
@@ -56,6 +56,9 @@ public final class UpdateOptOutCheck extends URLStreamHandler {
             boolean savedOnly = scenario == 2;
             Gate gate = new Gate(staging);
             release.gate = gate;
+            var prior = UpdateMetadataCheck.previousRelease(context);
+            if (staging) UpdateConfirmation.failedOffer(context, prior);
+            if (savedOnly) UpdateNotifications.failed(context);
             try {
                 onMain.accept(toggle);
                 UpdateMetadataCheck.startDailyLookup(context);
@@ -66,6 +69,9 @@ public final class UpdateOptOutCheck extends URLStreamHandler {
                         var sessions = installer.getMySessions();
                         if (sessions.size() != 1 || sessions.get(0).isSealed())
                             throw new AssertionError("Expected one verified, uncommitted installer session");
+                        UpdateMetadataCheck.seeFailure(activity, prior);
+                        if (savedOnly && !UpdateNotifications.takeFailure(context))
+                            throw new AssertionError("A new transfer erased the unreported metadata error");
                     }
                     if (savedOnly) {
                         saveOff.run();

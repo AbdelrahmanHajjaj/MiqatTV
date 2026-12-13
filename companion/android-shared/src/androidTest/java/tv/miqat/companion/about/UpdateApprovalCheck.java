@@ -54,7 +54,7 @@ public final class UpdateApprovalCheck {
             if (!cancelled || installer.getSessionInfo(id) != null)
                 throw new AssertionError("Foreground Android approval did not open and cancel without notifications");
             test.waitForIdleSync();
-            if (UpdateConfirmation.pending(activity) || UpdateConfirmation.takeFailure(activity) != null || UpdateNotifications.takeFailure(activity))
+            if (UpdateConfirmation.pending(activity) || UpdateConfirmation.nextFailure(activity) != null || UpdateNotifications.takeFailure(activity))
                 throw new AssertionError("Cancellation left a pending approval or an update failure");
         } finally {
             if (installer.getSessionInfo(id) != null) installer.abandonSession(id);
@@ -72,10 +72,11 @@ public final class UpdateApprovalCheck {
     public static void reject(Context context, AboutUpdates.Labels labels) throws Exception {
         PackageInstaller installer = context.getPackageManager().getPackageInstaller();
         int id = installer.createSession(new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL));
-        UpdatePackage.confirm(context, id, new AboutUpdates.Result(Integer.MAX_VALUE, "999.0.0",
-                "https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/v999.0.0/miqat.apk"), labels.notification());
+        var update = new AboutUpdates.Result(Integer.MAX_VALUE, "999.0.0",
+                "https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/v999.0.0/miqat.apk");
+        UpdatePackage.confirm(context, id, update, labels.notification());
         long deadline = SystemClock.elapsedRealtime() + 15_000;
-        while (!context.getSharedPreferences("tv.miqat.update.approval", 0).getBoolean("failed", false)
+        while (!UpdateConfirmation.hasFailure(context, update)
                 && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(50);
         if (installer.getSessionInfo(id) != null) throw new AssertionError("Android retained the invalid installer session");
     }

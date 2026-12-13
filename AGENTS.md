@@ -33,8 +33,9 @@ from one set of shared rules, data and design sources.
 - Preserve Arabic and English, RTL and LTR, joined Arabic and exact religious text. Mirror
   horizontal remote input once, at the shell boundary.
 - Runtime networking is limited to selected radio, manual prayer-time comparison, explicit update
-  checks, phone Qibla maps and the household-LAN companion protocol. No ads, analytics, accounts
-  or feeds.
+  checks and downloads, phone Qibla maps and the household-LAN companion protocol. On Miqat Phone
+  and Android TV, enabling automatic updates in About also permits scheduled release checks and APK
+  downloads. No ads, analytics, accounts or feeds.
 - Use `tv.miqat.*` identifiers. No legacy aliases.
 - Keep keys, signing material, `local.properties`, device state and unreviewed or original audio
   out of Git; private material lives in ignored `state/`. Never replace release keys to fix a

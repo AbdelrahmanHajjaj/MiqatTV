@@ -30,6 +30,7 @@ public final class AboutUpdates {
     private static final int TIMEOUT_MS = 5000;
     private static WeakReference<AlertDialog> progressDialog = new WeakReference<>(null);
     private static Labels progressLabels;
+    private static Result progressUpdate;
 
     public record Labels(String title, String checking, String current, String available,
                          String failed, String install, String downloading, String verifying,
@@ -82,12 +83,12 @@ public final class AboutUpdates {
         if (!available(activity)) return null;
         if (UpdateConfirmation.resume(activity)) return null;
         AlertDialog dialog = dialog(builder, rtl, labels, labels.checking());
-        if (retry(activity, dialog, UpdateConfirmation.takeFailure(activity), labels)) return dialog;
+        if (retry(activity, dialog, UpdateConfirmation.nextFailure(activity), labels)) return dialog;
         Result queued = UpdateJob.manualOffer(activity);
         if (queued == null) queued = UpdateConfirmation.installing(activity);
         if (queued != null) {
             offer(activity, dialog, queued, labels);
-            watch(activity, dialog, labels);
+            watch(activity, dialog, queued, labels);
             return dialog;
         }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.GONE);
@@ -103,35 +104,36 @@ public final class AboutUpdates {
     public static AlertDialog onVisit(Activity activity, AlertDialog.Builder builder, boolean rtl, Labels labels) {
         if (activity.isFinishing() || activity.isDestroyed() || !available(activity)) return null;
         int session = UpdateConfirmation.unpresentedSession(activity);
+        Result update = UpdateConfirmation.nextFailure(activity);
+        if (update != null || UpdateNotifications.hasFailure(activity)) {
+            AlertDialog dialog = dialog(builder, rtl, labels, labels.failed());
+            if (retry(activity, dialog, update, labels)) return dialog;
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(labels.title());
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+                dialog.dismiss();
+                show(activity, builder, rtl, labels);
+            });
+            if (dialog.isShowing()) UpdateNotifications.takeFailure(activity);
+            return dialog;
+        }
         if (session != -1) {
             AlertDialog approval = dialog(builder, rtl, labels, labels.available());
             approval.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-                if (!UpdateConfirmation.resume(activity) && retry(activity, approval, UpdateConfirmation.takeFailure(activity), labels))
+                if (!UpdateConfirmation.resume(activity) && retry(activity, approval, UpdateConfirmation.nextFailure(activity), labels))
                     return;
                 approval.dismiss();
             });
             UpdateConfirmation.trackOffer(session, approval);
             return approval;
         }
-        Result update = UpdateConfirmation.takeFailure(activity);
-        if (update == null) {
-            if (!UpdateNotifications.takeFailure(activity)) return null;
-            update = UpdateJob.lastOffer(activity);
-        }
-        AlertDialog dialog = dialog(builder, rtl, labels, labels.failed());
-        if (retry(activity, dialog, update, labels)) return dialog;
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(labels.title());
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-            dialog.dismiss();
-            show(activity, builder, rtl, labels);
-        });
-        return dialog;
+        return null;
     }
 
     private static boolean retry(Activity activity, AlertDialog dialog, Result update, Labels labels) {
         if (update == null || update.code() <= code(AboutMiqat.packageInfo(activity))) return false;
         offer(activity, dialog, update, labels);
         dialog.setMessage(labels.installFailed() + " · \u2066" + update.version() + "\u2069");
+        if (dialog.isShowing()) UpdateConfirmation.acknowledge(activity, update);
         return true;
     }
 
@@ -150,15 +152,16 @@ public final class AboutUpdates {
                 dialog.dismiss();
                 return;
             }
-            watch(activity, dialog, labels);
+            watch(activity, dialog, update, labels);
             UpdateJob.install(activity, update, labels.notification());
         });
     }
 
-    private static void watch(Activity activity, AlertDialog dialog, Labels labels) {
+    private static void watch(Activity activity, AlertDialog dialog, Result update, Labels labels) {
         dialog.setOwnerActivity(activity);
         progressDialog = new WeakReference<>(dialog);
         progressLabels = labels;
+        progressUpdate = update;
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.GONE);
         progress(UpdatePackage.INDETERMINATE);
     }
@@ -170,13 +173,20 @@ public final class AboutUpdates {
         dialog.setMessage(percent < 0 ? message : message + " " + percent + "%");
     }
 
-    static boolean showFailure() {
+    static boolean showFailure(Result update) {
         AlertDialog dialog = progressDialog.get();
-        if (dialog == null || !dialog.isShowing()) return false;
+        if (dialog == null || !dialog.isShowing() || !update.equals(progressUpdate)) return false;
         dialog.setMessage(progressLabels.installFailed());
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.VISIBLE);
         progressDialog.clear();
         return true;
+    }
+
+    static void recoverProgress(Context context) {
+        if (progressUpdate == null) return;
+        if (UpdateConfirmation.hasFailure(context, progressUpdate) && showFailure(progressUpdate))
+            UpdateConfirmation.acknowledge(context, progressUpdate);
+        else if (progressUpdate.code() <= code(AboutMiqat.packageInfo(context))) dismissProgress();
     }
 
     static void dismissProgress() {
