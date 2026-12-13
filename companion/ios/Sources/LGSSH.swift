@@ -39,6 +39,11 @@ final class LGSSH: LGInstallation.Transport, @unchecked Sendable {
                 libssh2_userauth_publickey_frommemory(session, "prisoner", 8, nil, 0,
                                                     bytes.bindMemory(to: CChar.self).baseAddress, bytes.count, passphrase)
             }
+            switch status {
+            case LIBSSH2_ERROR_SOCKET_SEND, LIBSSH2_ERROR_SOCKET_RECV, LIBSSH2_ERROR_SOCKET_DISCONNECT,
+                 LIBSSH2_ERROR_TIMEOUT, LIBSSH2_ERROR_SOCKET_TIMEOUT: throw Failure.connection
+            default: break
+            }
             guard status == 0, libssh2_userauth_authenticated(session) == 1 else { throw Failure.authentication }
         }
     }

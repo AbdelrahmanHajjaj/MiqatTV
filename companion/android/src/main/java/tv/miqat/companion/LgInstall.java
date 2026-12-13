@@ -31,6 +31,15 @@ final class LgInstall implements AutoCloseable {
         private static final long serialVersionUID=1L;
         Trust(String key){super("Confirm the TV SSH identity");this.key=key;}
     }
+    static boolean rejectedCredentials(Exception failure) {
+        if (failure instanceof JSchHostKeyException) return true;
+        if (!(failure instanceof JSchException)) return false;
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SocketException || cause instanceof SocketTimeoutException || cause instanceof EOFException)
+                return false;
+        }
+        return true;
+    }
     static String host(String value)throws IOException {
         if(value==null||!value.matches("(?:0|[1-9][0-9]{0,2})(?:\\.(?:0|[1-9][0-9]{0,2})){3}"))throw new IOException("Use the TV's private IPv4 address");
         for(String part:value.split("\\."))if(Integer.parseInt(part)>255)throw new IOException("Invalid address");

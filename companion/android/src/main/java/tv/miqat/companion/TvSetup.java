@@ -5,6 +5,8 @@ import android.os.Bundle;
 import android.widget.*;
 
 import org.json.*;
+import tv.miqat.companion.lan.LanClient;
+import tv.miqat.companion.lan.Pairing;
 
 /** One entry journey for installation and pairing; transports keep their own guards. */
 final class TvSetup {
@@ -12,6 +14,7 @@ final class TvSetup {
     private String platform = "";
     String targetHost;
     private String targetPin;
+    private String targetGrant;
     String channel = "production";
     private int step;
     private boolean local;
@@ -47,6 +50,7 @@ final class TvSetup {
         platform = "";
         targetHost = null;
         targetPin = null;
+        targetGrant = null;
         channel = "production";
         local = false;
         a.navigate("tv-setup");
@@ -95,30 +99,47 @@ final class TvSetup {
         platform = id;
         targetHost = host;
         targetPin = pin;
+        targetGrant = paired == null ? null : grant(paired);
         step = 1;
         if (id.equals("lg")) {
+            if (a.lgSetup != null) a.lgSetup.close();
             a.lgSetup = new LgSetup(a, channel, local);
             a.navigate("lg-setup");
         } else a.navigate("tv-setup");
     }
 
     void withVerifiedTarget(String host, Runnable next) {
+        withVerifiedTarget(host, verified -> next.run());
+    }
+
+    private static String grant(Phones.Phone paired) {
+        return Pairing.hash(paired.url + "/" + paired.pin + "/" + paired.credential());
+    }
+
+    void withVerifiedTarget(String host, java.util.function.Consumer<String> next) {
         if (targetHost == null) {
-            next.run();
+            next.accept(null);
             return;
         }
         String page = a.page;
         String pin = targetPin;
         String profile = platform;
         String selectedHost = targetHost;
+        String selectedGrant = targetGrant;
         a.network(() -> {
-            if (!selectedHost.equals(host)) throw new java.io.IOException("TV setup address changed");
-            LanTv.verifySetupTarget(a, a.phones, pin, host, profile);
-            return host;
+            if (!selectedHost.equals(host)) throw new LanClient.PairingRejected("TV setup address changed");
+            String verified = grant(LanTv.verifySetupTarget(a, a.phones, pin, host, profile).phone());
+            if (selectedGrant != null && !selectedGrant.equals(verified)) throw new LanClient.PairingRejected("TV setup pairing changed");
+            return verified;
         }, verified -> {
-            if (a.page.equals(page) && selectedHost.equals(targetHost) && java.util.Objects.equals(pin, targetPin)) next.run();
+            if (a.page.equals(page) && selectedHost.equals(targetHost) && java.util.Objects.equals(pin, targetPin)
+                    && java.util.Objects.equals(selectedGrant, targetGrant)) {
+                targetGrant = verified;
+                next.accept(verified);
+            }
         }, failure -> {
-            if (!a.page.equals(page) || !selectedHost.equals(targetHost) || !java.util.Objects.equals(pin, targetPin)) return;
+            if (!a.page.equals(page) || !selectedHost.equals(targetHost) || !java.util.Objects.equals(pin, targetPin)
+                    || !java.util.Objects.equals(selectedGrant, targetGrant)) return;
             if (LanTv.isPairingRejected(failure)) a.navigate("pair");
             else {
                 a.render();

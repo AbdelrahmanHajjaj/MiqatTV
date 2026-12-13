@@ -295,9 +295,7 @@ final class InstallationCheck {
         try {
             synchronized (tv.miqat.installer.ManualUpdatePackage.class) {
                 startSave(test, phone);
-                PhoneUiCheck.on(test, () -> phone.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)));
-                LiveUiCheck.untilUi(test, () -> !phone.phoneForeground);
-                LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
+                LiveUiCheck.returnFromSettings(test, phone);
                 checkSaveAvailable(test, phone);
                 startSave(test, phone);
                 recreated = test.addMonitor(MainActivity.class.getName(), null, false);

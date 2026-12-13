@@ -31,6 +31,12 @@ final class LiveUiCheck {
     static void untilUi(Instrumentation test,Callable<Boolean> condition)throws Exception {
         until(()->{boolean[] value={false};Throwable[] failure={null};test.runOnMainSync(()->{try{value[0]=condition.call();}catch(Throwable error){failure[0]=error;}});if(failure[0]!=null)throw new AssertionError(failure[0]);return value[0];});
     }
+    static void returnFromSettings(Instrumentation test, MainActivity phone) throws Exception {
+        PhoneUiCheck.on(test, () -> phone.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)));
+        untilUi(test, () -> !phone.phoneForeground);
+        key(test, android.view.KeyEvent.KEYCODE_BACK);
+        untilUi(test, () -> phone.phoneForeground && phone.hasWindowFocus());
+    }
     static void key(Instrumentation test, int code) {
         long down = SystemClock.uptimeMillis();
         android.app.UiAutomation input = test.getUiAutomation();

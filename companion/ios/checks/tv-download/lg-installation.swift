@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import MiqatKit
 
 enum LGInstallationCheck {
     static func run(_ package: URL) async throws {
@@ -18,6 +19,7 @@ enum LGInstallationCheck {
 
         try await checkUpdateBeforeDownload(digest: digest)
         try await checkUpdateDuringDownload(package, digest: digest)
+        try await checkUnrememberedPassphrase(digest: digest)
 
         let fresh = TV(digest: digest, after: "0.2.28")
         try await LGInstallation(transport: fresh).install(package, version: "0.2.28") { _ in }
@@ -71,6 +73,40 @@ enum LGInstallationCheck {
             try await LGInstallation(transport: tv).refreshInstalledVersion(
                 isCurrent: { self.connection === tv }, disconnect: { self.connection = nil })
         }
+    }
+
+    @MainActor private static func checkUnrememberedPassphrase(digest: String) async throws {
+        let tv = TV(digest: digest, before: "0.2.28", after: "0.2.28")
+        let guide = Guide(tv)
+        let retry = LgGuidePassphrase()
+        let phrase = "fixture-only"
+        func connect(_ session: TV, entered: String, pairing: String?, key: String) async throws {
+            let offered = retry.forConnection(pairing: pairing, hostKey: key, entered: entered, saved: nil)
+            guard offered == phrase else { throw LGInstallation.Failure.refused }
+            _ = try await LGInstallation(transport: session).confirmConnection(retry, pairing: pairing, hostKey: key,
+                                                                               phrase: offered, remember: false)
+            guide.connection = session
+        }
+        try await connect(tv, entered: phrase, pairing: "paired-lg", key: "approved")
+        await tv.failVersionRead { throw LGInstallation.Failure.disconnected }
+        do {
+            _ = try await guide.read(tv)
+            preconditionFailure("The simulated closed connection returned a version.")
+        } catch LGInstallation.Failure.disconnected { precondition(guide.connection == nil) }
+        let next = TV(digest: digest, before: "0.2.28", after: "0.2.28")
+        try await connect(next, entered: "", pairing: "paired-lg", key: "approved")
+        for (pairing, key) in [("other-grant", "approved"), ("paired-lg", "other-key")] {
+            try await connect(next, entered: phrase, pairing: "paired-lg", key: "approved")
+            do {
+                try await connect(next, entered: "", pairing: pairing, key: key)
+                preconditionFailure("A different TV or key reused the previous passphrase.")
+            } catch LGInstallation.Failure.refused {
+                precondition(retry.forConnection(pairing: "paired-lg", hostKey: "approved", entered: "", saved: nil).isEmpty)
+            }
+        }
+        try await connect(next, entered: phrase, pairing: "paired-lg", key: "approved")
+        retry.clear()
+        precondition(retry.forConnection(pairing: "paired-lg", hostKey: "approved", entered: "", saved: nil).isEmpty)
     }
 
     @MainActor private static func checkUpdateBeforeDownload(digest: String) async throws {

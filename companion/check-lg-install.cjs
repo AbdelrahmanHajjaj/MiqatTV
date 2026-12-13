@@ -3,6 +3,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {createRequire}=require('node:module'),{generateKeyPairSync,createHash,timingSafeEqual}=require('node:crypto');
 const {gunzipSync}=require('node:zlib');
 const {execFile}=require('node:child_process'),{promisify}=require('node:util');
+const lan=require('../platforms/webos/build/service/companion-server');
+const {Pairing}=require('../platforms/webos/build/service/companion-pairing');
+const identities=require('../platforms/webos/build/service/companion-identity');
+const config=require('./protocol/lan.json'),qr=require('./qr');
 const exec=promisify(execFile);
 const [serial,avd,cliRoot,ipk,adb='adb']=process.argv.slice(2);
 if(!/^emulator-\d+$/.test(serial||'')||!avd||!cliRoot||!ipk)throw Error('Usage: node companion/check-lg-install.cjs emulator-SERIAL AVD webos-cli-directory Miqat.ipk [adb]');
@@ -21,9 +25,23 @@ for(let offset=8;offset+60<=content.length;){
 assert(packageVersion,'Choose an actual Miqat IPK');
 let installs=0,launches=0,authenticated=0,keyDownloads=0,version='0.2.0';
 let nextVersionFault=null;
+const now=()=>Number(process.hrtime.bigint()/1000000n);
+let pairedListener,fixtureQr,grants=[],identityReads=0;
+const pairing=new Pairing({read:()=>grants,write(value){grants=value;}},config);
+async function startPairing(){
+  const identity=await new Promise((resolve,reject)=>identities.load({read:()=>null,write(){}},(error,value)=>error?reject(error):resolve(value)));
+  const settings={info(done){identityReads++;done(null,{protocol:config.version,profile:'lg',name:'LG install fixture',version:packageVersion,systemLanguage:''});}};
+  pairedListener=await new Promise((resolve,reject)=>lan.listen(identity,pairing,settings,()=>{
+    const state=pairing.state(now());
+    if(state.pending&&state.pending.name==='LG install fixture'&&!state.approved)pairing.approve(state.pending.nonce,now());
+  },'127.0.0.1',config,(error,listener)=>error?reject(error):resolve(listener),true));
+  fixtureQr=()=>qr.encode({type:'miqat-tv-pair',version:config.qrVersion,protocolVersion:config.version,
+    url:'https://10.0.2.2:'+config.port,pin:identity.pin,token:pairing.open(now())});
+}
 const api=http.createServer((req,res)=>{
   if(req.url==='/webos_rsa'){keyDownloads++;res.writeHead(200);res.end(privateKey);}
   else if(req.url==='/fixture.ipk'){res.writeHead(200);res.end(content);}
+  else if(req.url==='/fixture.qr'&&fixtureQr){res.writeHead(200);res.end(fixtureQr());fixtureQr=null;}
   else if(req.method==='POST'&&['/version/refuse','/version/disconnect'].includes(req.url)){
     assert.equal(nextVersionFault,null);nextVersionFault=req.url.split('/').pop();res.writeHead(204);res.end();
   }
@@ -68,14 +86,16 @@ const listen=(server,port)=>new Promise((resolve,reject)=>{server.once('error',r
 (async()=>{
   assert.equal((await exec(adb,['-s',serial,'shell','getprop','ro.kernel.qemu'])).stdout.trim(),'1');
   assert.equal((await exec(adb,['-s',serial,'emu','avd','name'])).stdout.split(/\r?\n/)[0].trim(),avd);
-  await listen(api,9991);await listen(ssh,9922);
+  await startPairing();await listen(api,9991);await listen(ssh,9922);
   const result=await exec(adb,['-s',serial,'shell','am','instrument','-r','-w','-e','suite','lg-install','tv.miqat.companion.test/tv.miqat.companion.CompanionCheck'],{timeout:240000,maxBuffer:1024*1024});
   process.stdout.write(result.stdout);assert.match(result.stdout,/INSTRUMENTATION_CODE: -1/);assert.match(result.stdout,/PASS: LG SSH identity/);
   assert.equal(nextVersionFault,null);
-  assert.equal(authenticated,5,'two lost version-read sessions reconnect through the guide');assert.equal(installs,2);assert.equal(launches,1);assert.equal(files.size,1);
-  assert.equal(keyDownloads,5,'the remembered setup reopens without requesting the Developer Mode key again');
+  assert.equal(authenticated,7,'the paired guide reconnects once with Remember off and requires the passphrase after backgrounding');assert.equal(installs,2);assert.equal(launches,1);assert.equal(files.size,1);
+  assert.equal(keyDownloads,8,'three Remember-off connection attempts request the temporary Developer Mode key');
+  assert.equal(grants.length,1);assert.ok(identityReads>=4,'pairing completion and guide connections recheck the paired TV');
   console.log('PASS: local SSH fixture observed only explicit Miqat operations; no arbitrary commands or automatic retry');
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{
   for(const client of clients)client.end();
+  if(pairedListener)pairedListener.close();
   ssh.close();api.close();api.closeAllConnections();privateKey.fill?.(0);
 });

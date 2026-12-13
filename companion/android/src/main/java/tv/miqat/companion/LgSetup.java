@@ -8,6 +8,7 @@ import android.view.View;
 import android.widget.*;
 
 import tv.miqat.core.WebOsRelease;
+import tv.miqat.companion.core.LgGuidePassphrase;
 import tv.miqat.installer.PackageImport;
 import tv.miqat.installer.PublicRelease;
 
@@ -24,9 +25,21 @@ import java.util.function.Consumer;
 final class LgSetup {
     private static final String TAG = "MiqatLgSetup";
     record Download(LgPackage selected, boolean staging, String status, String installed) {}
+    private static final class Connection {
+        final String untrustedKey, installed, phrase;
+        final boolean saved;
+
+        Connection(String untrustedKey, String installed, boolean saved, String phrase) {
+            this.untrustedKey = untrustedKey;
+            this.installed = installed;
+            this.saved = saved;
+            this.phrase = phrase;
+        }
+    }
     private final MainActivity a;
     private final LgCredentials credentials;
     private final boolean updateOnly;
+    private final LgGuidePassphrase retryPassphrase = new LgGuidePassphrase();
     private volatile LgInstall client;
     private boolean connected;
     private String address = "";
@@ -108,7 +121,10 @@ final class LgSetup {
             host.setEnabled(a.tvSetup.targetHost == null);
             EditText phrase = field(parent, a.t("lg_passphrase"), passphrase, true);
             phrase.setTag("lg.passphrase");
-            phrase.addTextChangedListener(MainActivity.watcher(value -> passphrase = value));
+            phrase.addTextChangedListener(MainActivity.watcher(value -> {
+                retryPassphrase.clear();
+                passphrase = value;
+            }));
             Switch keep = a.views.toggle(parent, a.t("lg_remember"), remember, value -> remember = value);
             keep.setTag("lg.remember");
             if (credentials.has(address.trim())) phrase.setHint(a.t("lg_saved_passphrase"));
@@ -256,7 +272,7 @@ final class LgSetup {
         if (!a.networkBusy) a.tvSetup.withVerifiedTarget(address.trim(), this::connectVerified);
     }
 
-    private void connectVerified() {
+    private void connectVerified(String pairing) {
         final String host;
         try {
             host = LgInstall.host(address.trim());
@@ -269,7 +285,7 @@ final class LgSetup {
         address = host;
         a.prefs().edit().putString("lg-host", host).apply();
         String pinned = a.prefs().getString("lg-key-" + host, "");
-        String phrase = passphrase;
+        String phrase = retryPassphrase.forConnection(pairing, pinned, passphrase, null);
         boolean keep = remember;
         if (client != null) client.close();
         LgInstall transport = new LgInstall();
@@ -279,14 +295,16 @@ final class LgSetup {
         setStage("lg_connecting", -1);
         a.network(
                 () -> {
-                    byte[] pass = pinned.isEmpty() ? new byte[0] : phrase.getBytes(StandardCharsets.UTF_8);
+                    boolean useSaved = phrase.isEmpty() && !pinned.isEmpty() && credentials.has(host);
+                    byte[] pass = new byte[0];
+                    if (!pinned.isEmpty()) pass = useSaved ? credentials.read(host, pinned) : phrase.getBytes(StandardCharsets.UTF_8);
                     byte[] attempt = pass.clone();
                     byte[] privateKey = new byte[0];
                     try {
                         if (client != transport) throw new IOException("Setup closed");
                         try {
-                            if (phrase.isEmpty() && credentials.has(host) && !pinned.isEmpty())
-                                credentials.connectSaved(transport, host, pinned);
+                            if (useSaved)
+                                credentials.connectSaved(transport, host, pinned, attempt, keep);
                             else {
                                 if (!pinned.isEmpty()) privateKey = LgInstall.downloadKey(host);
                                 transport.connect(host, pinned, attempt, privateKey);
@@ -294,7 +312,7 @@ final class LgSetup {
                         } catch (LgInstall.Trust trust) {
                             Log.w(TAG, "LG host key not trusted", trust);
                             transport.close();
-                            return new String[] {trust.key, ""};
+                            return new Connection(trust.key, "", false, "");
                         }
                         String installed = transport.installedVersion();
                         if (client != transport || Thread.currentThread().isInterrupted())
@@ -307,7 +325,8 @@ final class LgSetup {
                             Log.w(TAG, "Saving LG TV failed", unavailable);
                             saved = false;
                         }
-                        return new String[] {"", installed, Boolean.toString(saved)};
+                        String used = pairing != null && !keep ? new String(pass, StandardCharsets.UTF_8) : "";
+                        return new Connection("", installed, saved, used);
                     } finally {
                         Arrays.fill(attempt, (byte) 0);
                         Arrays.fill(pass, (byte) 0);
@@ -315,10 +334,11 @@ final class LgSetup {
                     }
                 },
                 result -> {
-                    if (!result[0].isEmpty()) {
+                    if (client != transport) return;
+                    if (!result.untrustedKey.isEmpty()) {
                         String fingerprint;
                         try {
-                            fingerprint = LgInstall.fingerprint(result[0]);
+                            fingerprint = LgInstall.fingerprint(result.untrustedKey);
                         } catch (Exception invalid) {
                             Log.e(TAG, "LG install failed", invalid);
                             message = "lg_failed";
@@ -337,22 +357,28 @@ final class LgSetup {
                                             if (client != transport) return;
                                             a.prefs()
                                                     .edit()
-                                                    .putString("lg-key-" + host, result[0])
+                                                    .putString("lg-key-" + host, result.untrustedKey)
                                                     .apply();
                                             connect();
                                         })
                                 .show();
                     } else {
                         connected = true;
-                        version = result[1];
-                        credentialSaveFailed = !Boolean.parseBoolean(result[2]);
+                        version = result.installed;
+                        credentialSaveFailed = !result.saved;
+                        retryPassphrase.connected(pairing, pinned, result.phrase, keep);
                         passphrase = "";
                         message = "lg_connected";
                     }
                     a.render();
                     if (connected && !local && (selected == null || updateOnly)) download();
                 },
-                () -> {
+                failure -> {
+                    if (client != transport) return;
+                    if (updateOnly && LgInstall.rejectedCredentials(failure)) {
+                        retryPassphrase.clear();
+                        passphrase = "";
+                    }
                     if (client != null) client.close();
                     client = null;
                     message = "lg_failed";
@@ -544,6 +570,7 @@ final class LgSetup {
     }
 
     void close() {
+        retryPassphrase.clear();
         passphrase = "";
         if (connected) message = a.networkBusy ? "lg_failed" : "lg_reconnect";
         connected = false;

@@ -33,6 +33,14 @@ struct LGInstallation {
 
     let transport: any Transport
 
+    @MainActor func confirmConnection(_ retry: LgGuidePassphrase, pairing: String?, hostKey: String?,
+                                      phrase: String, remember: Bool) async throws -> String? {
+        let version = try await installedVersion()
+        try Task.checkCancellation()
+        retry.connected(pairing: pairing, hostKey: hostKey, phrase: phrase, remember: remember)
+        return version
+    }
+
     @MainActor func refreshInstalledVersion(isCurrent: () -> Bool, disconnect: () -> Void) async throws -> String? {
         try Task.checkCancellation()
         guard isCurrent() else { throw CancellationError() }

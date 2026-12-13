@@ -226,7 +226,9 @@ struct TVPackageView: View {
         .alert(item: $lg.approval) { candidate in
             Alert(title: Text(preferences.text("lg_trust")),
                   message: Text(preferences.text("lg_trust_info") + "\n\n" + candidate.address + "\n" + candidate.fingerprint),
-                  primaryButton: .default(Text(preferences.text("lg_trust"))) { performInstallerAction { lg.approve(candidate) } },
+                  primaryButton: .default(Text(preferences.text("lg_trust"))) {
+                      performInstallerAction { lg.approve(candidate, for: verification.target?.tv) }
+                  },
                   secondaryButton: .cancel(Text(preferences.text("cancel"))))
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
@@ -519,7 +521,8 @@ struct TVPackageView: View {
                 .environment(\.layoutDirection, .leftToRight)
                 .onChange(of: lg.address) { _, _ in lg.refreshIdentity() }
                 .disabled(pairedAction != nil || lg.busy)
-            SecureField(preferences.text(lg.savedPassphrase ? "lg_saved_passphrase" : "lg_passphrase"), text: $lg.passphrase)
+            SecureField(preferences.text(lg.savedPassphrase ? "lg_saved_passphrase" : "lg_passphrase"),
+                        text: Binding(get: { lg.passphrase }, set: lg.editPassphrase))
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .disabled(lg.busy)
@@ -546,7 +549,9 @@ struct TVPackageView: View {
                     lg.disconnect()
                 }
             } else {
-                Button(preferences.text("lg_connect")) { performInstallerAction { lg.connect() } }.disabled(task != nil || importing)
+                Button(preferences.text("lg_connect")) {
+                    performInstallerAction { lg.connect(for: verification.target?.tv) }
+                }.disabled(task != nil || importing)
                 if lg.hasIdentity {
                     Button(preferences.text("lg_forget_key"), role: .destructive) { confirmingForget = true }
                         .confirmationDialog(preferences.text("lg_forget_key_info"), isPresented: $confirmingForget,

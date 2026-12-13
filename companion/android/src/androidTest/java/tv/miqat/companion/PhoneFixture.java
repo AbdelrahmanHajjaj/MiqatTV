@@ -21,6 +21,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import tv.miqat.companion.lan.*;
 
@@ -140,7 +141,9 @@ final class PhoneFixture implements AutoCloseable {
         Phones.Phone replacement = new Phones.Phone(pending.url, pending.pin, pending.certificate,
                 pairing.token(), pairing.token(), pending.name, "", true, version);
         AtomicInteger failuresRemaining = new AtomicInteger(2);
+        AtomicBoolean unavailable = new AtomicBoolean();
         Set<String> unflushedRemovals = new HashSet<>();
+        Map<String, Integer> unflushedAdditions = new HashMap<>();
         Context failedWrites = new ContextWrapper(isolated) {
             private SharedPreferences memory;
             @Override public SharedPreferences getSharedPreferences(String name, int mode) {
@@ -152,27 +155,34 @@ final class PhoneFixture implements AutoCloseable {
                             if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
                             if (method.getName().equals("equals")) return proxy == args[0];
                             if (method.getName().equals("getAll")) {
-                                Map<String, ?> visible = new HashMap<>(prefs.getAll());
+                                Map<String, Object> visible = new HashMap<>(prefs.getAll());
+                                visible.putAll(unflushedAdditions);
                                 visible.keySet().removeAll(unflushedRemovals);
                                 return visible;
                             }
                             if (!method.getName().equals("edit")) return method.invoke(prefs, args);
                             SharedPreferences.Editor editing = prefs.edit();
-                            Set<String> removing = new HashSet<>(), adding = new HashSet<>();
+                            Set<String> removing = new HashSet<>();
+                            Map<String, Integer> adding = new HashMap<>();
                             return Proxy.newProxyInstance(SharedPreferences.Editor.class.getClassLoader(),
                                     new Class<?>[]{SharedPreferences.Editor.class}, (editor, operation, values) -> {
                                         if (operation.getName().equals("remove")) removing.add((String) values[0]);
-                                        if (operation.getName().equals("putInt")) adding.add((String) values[0]);
+                                        if (operation.getName().equals("putInt")) adding.put((String) values[0], (Integer) values[1]);
                                         if (operation.getName().equals("commit")) {
                                             unflushedRemovals.addAll(removing);
-                                            unflushedRemovals.removeAll(adding);
+                                            unflushedAdditions.keySet().removeAll(removing);
+                                            unflushedAdditions.putAll(adding);
+                                            unflushedRemovals.removeAll(adding.keySet());
+                                            if (unavailable.get()) return false;
                                             if (!unflushedRemovals.isEmpty() && failuresRemaining.get() > 0) {
                                                 failuresRemaining.decrementAndGet();
                                                 return false;
                                             }
+                                            unflushedAdditions.forEach(editing::putInt);
                                             for (String key : unflushedRemovals) editing.remove(key);
                                             if (!editing.commit()) throw new AssertionError("Fixture metadata write failed");
                                             unflushedRemovals.clear();
+                                            unflushedAdditions.clear();
                                             return true;
                                         }
                                         Object result = operation.invoke(editing, values);
@@ -192,6 +202,10 @@ final class PhoneFixture implements AutoCloseable {
         String acceptedKey = pending.protocolKey(version);
         LanCheck.check(metadata.contains(acceptedKey) && !memory.getAll().containsKey(acceptedKey));
         Phones sameProcess = new Phones(failedWrites);
+        unavailable.set(true);
+        verifyUnavailableProtocolWrites(sameProcess, memory, confirmed, replacement, other, pairing, version);
+        LanCheck.check(metadata.contains(acceptedKey) && !memory.getAll().containsKey(acceptedKey));
+        unavailable.set(false);
         sameProcess.read();
         LanCheck.check(failuresRemaining.get() == 0 && metadata.contains(acceptedKey));
         verifyReopenedCleanup(metadata, memory, sameProcess, pending, accepted, other);
@@ -207,6 +221,41 @@ final class PhoneFixture implements AutoCloseable {
         LanCheck.check(failuresRemaining.get() == 0);
         verifyReopenedCleanup(metadata, memory, sameProcess, replacement, null, other);
         store.remove(other);
+    }
+
+    private void verifyUnavailableProtocolWrites(Phones failing, SharedPreferences memory, Phones.Phone confirmed,
+            Phones.Phone replacement, Phones.Phone other, Pairing pairing, int version) throws Exception {
+        Phones.Phone disposable = new Phones.Phone(confirmed.url, Pairing.hash("confirmed during outage"), confirmed.certificate,
+                pairing.token(), pairing.token(), "Disposable TV", "android", false);
+        failing.put(disposable);
+        Phones.Phone renamed = failing.update(disposable, current -> new Phones.Phone(current.url, current.pin,
+                current.certificate, current.id, current.secret, "Renamed during outage", current.profile, false));
+        LanCheck.check(failing.read().stream().anyMatch(record -> record.credential().equals(renamed.credential())
+                && record.name.equals("Renamed during outage")));
+        failing.remove(renamed);
+        LanCheck.check(failing.read().stream().noneMatch(record -> record.pin.equals(renamed.pin)));
+        Phones.Phone legacy = new Phones.Phone(confirmed.url, Pairing.hash("unversioned during outage"), confirmed.certificate,
+                pairing.token(), pairing.token(), "Unversioned TV", "", true);
+        failing.put(legacy);
+        Phones.Phone newlyVersioned = legacy.withPendingProtocol(version);
+        byte[] before = Files.readAllBytes(file.toPath());
+        for (Phones.Phone attempt : List.of(replacement, newlyVersioned, newlyVersioned)) {
+            try {
+                failing.put(attempt);
+                throw new AssertionError("An unflushed protocol must not authorize a pending grant");
+            } catch (java.io.IOException failure) {
+                if (!"Cannot save pending pairing protocol".equals(failure.getMessage())) throw failure;
+            }
+            LanCheck.check(Arrays.equals(before, Files.readAllBytes(file.toPath()))
+                    && Integer.valueOf(version).equals(memory.getAll().get(attempt.protocolKey(version))));
+            List<Phones.Phone> records = failing.read();
+            LanCheck.check(records.stream().noneMatch(record -> record.credential().equals(replacement.credential()))
+                    && records.stream().anyMatch(record -> record.credential().equals(legacy.credential())
+                            && record.pendingProtocol == tv.miqat.core.CompanionProtocol.NO_VERSION)
+                    && records.stream().anyMatch(record -> record.credential().equals(other.credential())
+                            && record.pendingProtocol == version));
+        }
+        failing.remove(legacy);
     }
 
     private void verifyReopenedCleanup(SharedPreferences metadata, SharedPreferences memory, Phones reopened,

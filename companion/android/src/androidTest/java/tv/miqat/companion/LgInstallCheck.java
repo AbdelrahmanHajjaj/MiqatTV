@@ -136,6 +136,8 @@ final class LgInstallCheck {
             LiveUiCheck.click(test, phone, "lg.connect");
             LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.body.findViewWithTag("lg.install") != null);
             verifyDownloadReconnect(test, phone, fixture);
+            credentials.clearPassphrase(host);
+            verifyPairedReconnect(test, phone, host, credentials, fixture);
         } finally {
             test.runOnMainSync(phone::finish);
             test.waitForIdleSync();
@@ -145,12 +147,93 @@ final class LgInstallCheck {
         }
     }
 
+    private static void verifyPairedReconnect(Instrumentation test, MainActivity phone, String host,
+            LgCredentials credentials, File fixture) throws Exception {
+        HttpURLConnection request = (HttpURLConnection) new URL("http://10.0.2.2:9991/fixture.qr").openConnection();
+        request.setConnectTimeout(10000);
+        request.setReadTimeout(10000);
+        request.setInstanceFollowRedirects(false);
+        String qr;
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(request.getInputStream(), StandardCharsets.US_ASCII))) {
+            qr = reader.readLine();
+        } finally {
+            request.disconnect();
+        }
+        try (PhoneFixture vault = new PhoneFixture(phone)) {
+            PairRequest pair = new PairRequest(qr, phone, vault.store);
+            pair.request("LG install fixture");
+            Phones.Phone saved = pair.poll();
+            CompanionCheck.check(saved != null && !saved.pending && "lg".equals(saved.profile), "LG fixture grant was not confirmed");
+            LanTv target = new LanTv(phone, vault.store, saved, phone.catalog);
+            PhoneUiCheck.on(test, () -> {
+                phone.lgSetup.close();
+                phone.phones = vault.store;
+                phone.lanTvs.clear();
+                phone.lanTvs.add(target);
+                phone.selected = 2;
+                phone.tvSetup.openPlatform("lg", saved, "production", true);
+                phone.lgSetup.select(Uri.fromFile(fixture));
+            });
+            LgSetup guide = phone.lgSetup;
+            LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.getWindow().getDecorView().findViewWithTag("lg.connect").isEnabled());
+            PhoneUiCheck.on(test, () -> {
+                assertUnsavedFields(phone, credentials, host);
+                ((EditText) phone.body.findViewWithTag("lg.passphrase")).setText("miqat-fixture-only");
+            });
+            LiveUiCheck.click(test, phone, "lg.connect");
+            awaitLgConnected(test, phone);
+            android.os.Bundle localPackage = new android.os.Bundle();
+            PhoneUiCheck.on(test, () -> {
+                guide.save(localPackage);
+                guide.source("production", false);
+            });
+            LgInstall previous = activeSession(guide);
+            failNextVersionRead("disconnect");
+            try {
+                previous.installedVersion();
+                throw new AssertionError("Expected a disconnected paired LG version read");
+            } catch (LgInstall.VersionReadFailed failure) {
+                PhoneUiCheck.on(test, () -> {
+                    guide.downloadFailed(previous, target, "production", failure);
+                    assertUnsavedFields(phone, credentials, host);
+                    guide.restore(localPackage);
+                    phone.render();
+                });
+            }
+            LiveUiCheck.click(test, phone, "lg.connect");
+            awaitLgConnected(test, phone);
+            LgInstall retry = activeSession(guide);
+            CompanionCheck.check(retry != previous && !retry.installedVersion().isEmpty(), "Blank retry did not open a new paired LG session");
+            LiveUiCheck.returnFromSettings(test, phone);
+            PhoneUiCheck.on(test, () -> assertUnsavedFields(phone, credentials, host));
+            LiveUiCheck.click(test, phone, "lg.connect");
+            LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.getWindow().getDecorView().findViewWithTag("lg.connect") != null);
+            PhoneUiCheck.on(test, () -> assertUnsavedFields(phone, credentials, host));
+        }
+    }
+
+    private static void assertUnsavedFields(MainActivity phone, LgCredentials credentials, String host) {
+        EditText phrase = phone.body.findViewWithTag("lg.passphrase");
+        Switch remember = phone.body.findViewWithTag("lg.remember");
+        CompanionCheck.check(phrase != null && phrase.length() == 0 && remember != null && !remember.isChecked()
+                && !credentials.has(host) && !phone.prefs().contains("lg-private-" + host),
+                "Remember off must keep the passphrase field blank and both installation credentials out of storage");
+    }
+
+    private static void awaitLgConnected(Instrumentation test, MainActivity phone) throws Exception {
+        LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.body.findViewWithTag("lg.launch") != null);
+    }
+
+    private static LgInstall activeSession(LgSetup guide) throws ReflectiveOperationException {
+        java.lang.reflect.Field active = LgSetup.class.getDeclaredField("client");
+        active.setAccessible(true);
+        return (LgInstall) active.get(guide);
+    }
+
     private static void verifyDownloadReconnect(Instrumentation test, MainActivity phone, File fixture) throws Exception {
         LgSetup guide = phone.lgSetup;
-        java.lang.reflect.Field activeSession = LgSetup.class.getDeclaredField("client");
-        activeSession.setAccessible(true);
         for (int failedRead : List.of(1, 2)) {
-            LgInstall session = (LgInstall) activeSession.get(guide);
+            LgInstall session = activeSession(guide);
             PhoneUiCheck.on(test, () -> guide.source("production", false));
             String tag = "v" + (Integer.parseInt(session.installedVersion().split("[.]")[0]) + 1) + ".0.0";
             try {
@@ -208,7 +291,7 @@ final class LgInstallCheck {
                     CompanionCheck.check(phone.getWindow().getDecorView().findViewWithTag("lg.connect") == null,
                             "A late failure from an old session must leave the new LG connection open");
                 });
-                LgInstall current = (LgInstall) activeSession.get(guide);
+                LgInstall current = activeSession(guide);
                 CompanionCheck.check(current != session && !current.installedVersion().isEmpty(),
                         "Reconnect must authorize a fresh working session for the same TV");
             }

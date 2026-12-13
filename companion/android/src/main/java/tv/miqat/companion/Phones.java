@@ -60,7 +60,7 @@ final class Phones {
     // Activities overlap during recreation; AtomicFile supplies no lock.
     private static final Object LOCK=new Object();
     // SharedPreferences can update its process-wide map even when commit reports a disk failure.
-    private static final Set<SharedPreferences> UNFLUSHED_PROTOCOLS = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Map<SharedPreferences, Set<String>> UNFLUSHED_PROTOCOLS = new WeakHashMap<>();
     private static final byte[] AAD="Miqat paired TVs v1".getBytes(StandardCharsets.UTF_8);
     private final AtomicFile file;
     private final SharedPreferences protocols;
@@ -98,6 +98,7 @@ final class Phones {
         JSONArray entries=plain.getJSONArray("phones");if(entries.length()>64)throw new IllegalStateException("Paired TV store too large");
         List<Phone> phones=new ArrayList<>();Set<String> pins=new HashSet<>();
         Map<String, ?> savedProtocols = protocols.getAll();
+        Set<String> uncertain = UNFLUSHED_PROTOCOLS.getOrDefault(protocols, Collections.emptySet());
         Set<String> obsolete = new HashSet<>(savedProtocols.keySet());
         Set<Integer> versions = new HashSet<>();
         for (Object value : savedProtocols.values())
@@ -117,7 +118,7 @@ final class Phones {
             } else if (phone.pending) {
                 for (int version : versions) {
                     String key = phone.protocolKey(version);
-                    if (Integer.valueOf(version).equals(savedProtocols.get(key))) {
+                    if (!uncertain.contains(key) && Integer.valueOf(version).equals(savedProtocols.get(key))) {
                         obsolete.remove(key);
                         if (phone.pendingProtocol == CompanionProtocol.NO_VERSION) phone = phone.withPendingProtocol(version);
                     }
@@ -162,16 +163,26 @@ final class Phones {
         byte[] encrypted=cipher.doFinal(plain),iv=cipher.getIV();
         if(iv.length!=12 || encrypted.length+13>262144)throw new IllegalStateException("Invalid encrypted TV store size");
         byte[] data = ByteBuffer.allocate(13 + encrypted.length).put((byte) 1).put(iv).put(encrypted).array();
-        Set<String> obsolete = new HashSet<>(protocols.getAll().keySet());
-        SharedPreferences.Editor additions = protocols.edit();
+        Map<String, ?> saved = protocols.getAll();
+        Set<String> obsolete = new HashSet<>(saved.keySet());
+        Set<String> uncertain = UNFLUSHED_PROTOCOLS.getOrDefault(protocols, Collections.emptySet());
+        Map<String, Integer> additions = new HashMap<>();
         for (Phone phone : phones) {
             if (phone.pendingProtocol == CompanionProtocol.NO_VERSION) continue;
             String key = phone.protocolKey(phone.pendingProtocol);
             obsolete.remove(key);
-            additions.putInt(key, phone.pendingProtocol);
+            if (uncertain.contains(key) || !Integer.valueOf(phone.pendingProtocol).equals(saved.get(key)))
+                additions.put(key, phone.pendingProtocol);
         }
         // SharedPreferences and AtomicFile do not share a transaction.
-        if (!additions.commit()) throw new IOException("Cannot save pending pairing protocol");
+        if (!additions.isEmpty()) {
+            SharedPreferences.Editor editor = protocols.edit();
+            for (String key : uncertain) if (obsolete.contains(key)) editor.remove(key);
+            additions.forEach(editor::putInt);
+            UNFLUSHED_PROTOCOLS.computeIfAbsent(protocols, ignored -> new HashSet<>()).addAll(additions.keySet());
+            if (!editor.commit()) throw new IOException("Cannot save pending pairing protocol");
+            UNFLUSHED_PROTOCOLS.remove(protocols);
+        }
         FileOutputStream out = file.startWrite();
         try {
             out.write(data);
@@ -186,8 +197,8 @@ final class Phones {
     }
 
     private void removeObsoleteProtocols(Set<String> obsolete) {
-        if (obsolete.isEmpty() && !UNFLUSHED_PROTOCOLS.contains(protocols)) return;
-        UNFLUSHED_PROTOCOLS.add(protocols);
+        if (obsolete.isEmpty() && !UNFLUSHED_PROTOCOLS.containsKey(protocols)) return;
+        UNFLUSHED_PROTOCOLS.computeIfAbsent(protocols, ignored -> new HashSet<>());
         try {
             SharedPreferences.Editor removals = protocols.edit();
             for (String key : obsolete) removals.remove(key);
