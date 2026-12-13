@@ -29,15 +29,9 @@ public final class PublicRelease {
             return version;
         }
 
-        public long stagingAndroidCode() throws IOException {
-            String[] parts = version().split("\\.");
-            if (!staging) throw new IOException("Expected a staging release");
-            int major = Integer.parseInt(parts[0]), minor = Integer.parseInt(parts[1]), patch = Integer.parseInt(parts[2]);
-            long code = ((major * 100L + minor) * 1000 + patch) * 1000
-                    + Integer.parseInt(tag.substring(tag.lastIndexOf('.') + 1));
-            if (minor >= 100 || patch >= 1000 || code <= 40 || code > 2_100_000_000L)
-                throw new IOException("Invalid staging Android version code");
-            return code;
+        void verifyAndroidPackage(PairedAndroidUpdate.Version actual) throws IOException {
+            if (!packageName(name, false) || !PublicReleaseVersion.INSTANCE.matchesAndroidPackage(tag, staging, actual.name(), actual.code()))
+                throw new IOException("Android TV package disagrees with the selected release");
         }
         public File download(File directory,Progress progress)throws IOException {
             String expected=digest;

@@ -655,15 +655,17 @@ struct TVPackageView: View {
         let connection = lg.updateConnection
         let targetID = savedTV?.id
         let currentSelection: @MainActor @Sendable () -> Bool = {
-            !Task.isCancelled && installerAvailable && savedTV?.id == targetID && platform == selection.0
+            installerAvailable && savedTV?.id == targetID && platform == selection.0
                 && channel == selection.1 && lg.updateConnection === connection
         }
         let readInstalled: TVPackageDownload.LGVersionReader?
         if installerPage.updatesLG {
             guard let connection else { return }
             readInstalled = {
+                try Task.checkCancellation()
                 guard currentSelection() else { throw CancellationError() }
                 let version = try await lg.refreshInstalled(on: connection)
+                try Task.checkCancellation()
                 guard currentSelection() else { throw CancellationError() }
                 return version
             }
@@ -685,15 +687,16 @@ struct TVPackageView: View {
                 if Task.isCancelled { ready.discard(); return }
                 if let readInstalled {
                     try await ready.confirmLGUpdate(readInstalled: readInstalled)
-                    guard currentSelection() else { ready.discard(); return }
+                    guard !Task.isCancelled, currentSelection() else { ready.discard(); return }
                 }
                 package = ready
             } catch TVReleaseError.noUpdate {
-                if currentSelection() { status = "aboutNoUpdate" }
+                if !Task.isCancelled, currentSelection() { status = "aboutNoUpdate" }
             } catch TVReleaseError.unavailable {
-                status = "tv_public_unavailable"
+                if currentSelection() { status = "tv_public_unavailable" }
             } catch {
-                status = Task.isCancelled ? "tv_public_cancelled" : "tv_public_failed"
+                if !Task.isCancelled { TVConnection.reportFailure(error, action: "Download TV update") }
+                if currentSelection() { status = Task.isCancelled ? "tv_public_cancelled" : "tv_public_failed" }
             }
         }
     }

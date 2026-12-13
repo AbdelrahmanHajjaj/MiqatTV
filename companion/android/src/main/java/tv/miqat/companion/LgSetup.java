@@ -456,20 +456,35 @@ final class LgSetup {
                     }
                 },
                 result -> {
+                    if (!currentDownload(session, target, selectedChannel)) return;
                     downloading = false;
-                    if (!connected || client != session || a.lgSetup != this || !a.page.equals("lg-setup")
-                            || local || !selectedChannel.equals(channel) || updateOnly && a.real() != target) return;
                     if (result.installed() != null) version = result.installed();
                     selected = result.selected();
                     preview = result.staging();
                     message = result.status();
                     a.render();
                 },
-                () -> {
-                    downloading = false;
-                    message = "tv_public_failed";
-                    a.render();
-                });
+                error -> downloadFailed(session, target, selectedChannel, error));
+    }
+
+    private boolean currentDownload(LgInstall session, LanTv target, String selectedChannel) {
+        return connected && client == session && a.lgSetup == this && a.page.equals("lg-setup")
+                && !local && selectedChannel.equals(channel) && (!updateOnly || a.real() == target);
+    }
+
+    void downloadFailed(LgInstall session, LanTv target, String selectedChannel, Exception error) {
+        if (!currentDownload(session, target, selectedChannel)) return;
+        downloading = false;
+        if (error instanceof LgInstall.VersionReadFailed) {
+            client = null;
+            connected = false;
+            version = "";
+            session.close();
+            message = "lg_reconnect";
+        } else {
+            message = "tv_public_failed";
+        }
+        a.render();
     }
 
     void select(Uri uri) {

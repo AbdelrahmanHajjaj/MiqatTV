@@ -7,7 +7,7 @@ struct LGInstallation {
     private static let folder = "/media/developer/temp"
 
     enum Failure: Error, Equatable {
-        case changedPackage, downgrade, transferMismatch, invalidResponse, refused, unconfirmed
+        case changedPackage, downgrade, transferMismatch, invalidResponse, refused, unconfirmed, disconnected
     }
 
     enum Stage: Sendable {
@@ -32,6 +32,21 @@ struct LGInstallation {
     }
 
     let transport: any Transport
+
+    @MainActor func refreshInstalledVersion(isCurrent: () -> Bool, disconnect: () -> Void) async throws -> String? {
+        try Task.checkCancellation()
+        guard isCurrent() else { throw CancellationError() }
+        let version: String?
+        do {
+            version = try await installedVersion()
+        } catch let error where (error as? Failure) == .disconnected || error is CancellationError {
+            if isCurrent() { disconnect() }
+            throw error
+        }
+        try Task.checkCancellation()
+        guard isCurrent() else { throw CancellationError() }
+        return version
+    }
 
     func installedVersion() async throws -> String? {
         let data = try await execute(Self.luna("com.webos.applicationManager/dev/listApps", json: #"{"subscribe":false}"#))

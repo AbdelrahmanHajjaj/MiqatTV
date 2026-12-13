@@ -20,9 +20,13 @@ for(let offset=8;offset+60<=content.length;){
 }
 assert(packageVersion,'Choose an actual Miqat IPK');
 let installs=0,launches=0,authenticated=0,keyDownloads=0,version='0.2.0';
+let nextVersionFault=null;
 const api=http.createServer((req,res)=>{
   if(req.url==='/webos_rsa'){keyDownloads++;res.writeHead(200);res.end(privateKey);}
   else if(req.url==='/fixture.ipk'){res.writeHead(200);res.end(content);}
+  else if(req.method==='POST'&&['/version/refuse','/version/disconnect'].includes(req.url)){
+    assert.equal(nextVersionFault,null);nextVersionFault=req.url.split('/').pop();res.writeHead(204);res.end();
+  }
   else {res.writeHead(404);res.end();}
 });
 const ssh=new Server({hostKeys:[hostKey]},client=>{
@@ -43,7 +47,12 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
     if(match){assert.deepEqual(files.get(match[1]),content);return done(createHash('md5').update(content).digest('hex')+'  '+match[1]+'\n');}
     match=command.match(/^rm -f (\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)$/);
     if(match){assert(files.delete(match[1]));return done();}
-    if(command.includes('luna://com.webos.applicationManager/dev/listApps'))return json({returnValue:true,apps:[{id:'tv.miqat.webos',version}]});
+    if(command.includes('luna://com.webos.applicationManager/dev/listApps')){
+      const fault=nextVersionFault;nextVersionFault=null;
+      if(fault==='disconnect')return client.end();
+      if(fault==='refuse')return json({returnValue:false});
+      return json({returnValue:true,apps:[{id:'tv.miqat.webos',version}]});
+    }
     if(command.includes('luna://com.webos.appInstallService/dev/install')){
       const payload=JSON.parse(command.slice(command.indexOf(" '{")+2,-1));assert.equal(payload.id,'tv.miqat.webos');assert.deepEqual(files.get(payload.ipkUrl),content);
       installs++;if(installs===1)return json({returnValue:true,details:{state:'FAILED',reason:'fixture refusal'}});
@@ -62,7 +71,8 @@ const listen=(server,port)=>new Promise((resolve,reject)=>{server.once('error',r
   await listen(api,9991);await listen(ssh,9922);
   const result=await exec(adb,['-s',serial,'shell','am','instrument','-r','-w','-e','suite','lg-install','tv.miqat.companion.test/tv.miqat.companion.CompanionCheck'],{timeout:240000,maxBuffer:1024*1024});
   process.stdout.write(result.stdout);assert.match(result.stdout,/INSTRUMENTATION_CODE: -1/);assert.match(result.stdout,/PASS: LG SSH identity/);
-  assert.equal(authenticated,3);assert.equal(installs,2);assert.equal(launches,1);assert.equal(files.size,1);
+  assert.equal(nextVersionFault,null);
+  assert.equal(authenticated,5,'two lost version-read sessions reconnect through the guide');assert.equal(installs,2);assert.equal(launches,1);assert.equal(files.size,1);
   assert.equal(keyDownloads,5,'the remembered setup reopens without requesting the Developer Mode key again');
   console.log('PASS: local SSH fixture observed only explicit Miqat operations; no arbitrary commands or automatic retry');
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{

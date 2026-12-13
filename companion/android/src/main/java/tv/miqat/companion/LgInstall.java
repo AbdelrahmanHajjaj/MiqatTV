@@ -93,8 +93,20 @@ final class LgInstall implements AutoCloseable {
             if(!text.startsWith("-----BEGIN ")||!text.contains("PRIVATE KEY-----"))throw new IOException("Invalid LG key server response");return key;
         } finally {c.disconnect();}
     }
-    String installedVersion()throws Exception {
-        JSONObject result=luna("com.webos.applicationManager/dev/listApps",new JSONObject().put("subscribe",false),false);
+    static final class VersionReadFailed extends IOException {
+        private static final long serialVersionUID = 1L;
+        VersionReadFailed(Exception cause) { super("Could not read the installed version from LG Developer Mode", cause); }
+    }
+
+    String installedVersion() throws IOException, JSchException, JSONException, InterruptedException {
+        JSONObject result;
+        try {
+            result = luna("com.webos.applicationManager/dev/listApps", new JSONObject().put("subscribe", false), false);
+        } catch (IOException | JSchException | JSONException error) {
+            Session current = session;
+            if (closed || current == null || !current.isConnected()) throw new VersionReadFailed(error);
+            throw error;
+        }
         JSONArray apps=result.optJSONArray("apps");if(apps==null)throw new IOException("LG did not return its app list");
         for (int i = 0; i < apps.length(); i++) {
             JSONObject app = apps.getJSONObject(i);
@@ -149,12 +161,12 @@ final class LgInstall implements AutoCloseable {
             finished=true;
         } finally {if(finished)try{command("rm -f "+remote,null,false);}catch(Exception ignored){Log.w(TAG,"Temporary package cleanup failed",ignored); }}
     }
-    private JSONObject luna(String endpoint,JSONObject params,boolean installation)throws Exception {
+    private JSONObject luna(String endpoint,JSONObject params,boolean installation)throws IOException,JSchException,JSONException,InterruptedException {
         String raw=command("/usr/bin/luna-send-pub "+(installation?"-i ":"-n 1 ")+"luna://"+endpoint+" '"+params.toString().replace("'","'\\''")+"'",null,installation);
         List<JSONObject> frames=frames(raw);if(frames.isEmpty())throw new IOException("LG returned no complete response");
         JSONObject result=frames.get(frames.size()-1);if(!result.optBoolean("returnValue",false))throw new IOException("LG refused the operation");return result;
     }
-    private String command(String command,InputStream input,boolean installation)throws Exception {
+    private String command(String command,InputStream input,boolean installation)throws IOException,JSchException,JSONException,InterruptedException {
         Session s=session;if(closed||s==null||!s.isConnected())throw new IOException("Reconnect to LG Developer Mode");
         ChannelExec channel=(ChannelExec)s.openChannel("exec");
         try {
@@ -178,7 +190,7 @@ final class LgInstall implements AutoCloseable {
             }
         } finally {channel.disconnect();}
     }
-    static List<JSONObject> frames(String value)throws Exception {
+    static List<JSONObject> frames(String value)throws IOException,JSONException {
         List<JSONObject> out=new ArrayList<>();int start=-1,depth=0;boolean quoted=false,escape=false;
         for(int i=0;i<value.length();i++) {
             char c=value.charAt(i);

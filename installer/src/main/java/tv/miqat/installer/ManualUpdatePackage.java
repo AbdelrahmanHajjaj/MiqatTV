@@ -50,15 +50,15 @@ public final class ManualUpdatePackage {
         }
     }
 
-    public static ManualUpdatePackage fromRelease(Activity activity, PublicRelease.Asset release,
-            PairedAndroidUpdate.Version expected) throws IOException {
-        if (release == null || expected == null) throw new IOException("Choose a Miqat TV release");
+    public static ManualUpdatePackage fromRelease(Activity activity, PublicRelease.Asset release) throws IOException {
+        if (release == null) throw new IOException("Choose a Miqat TV release");
         Path directory = Files.createDirectories(directory(activity));
         Path transfer = Files.createTempDirectory(directory, "download-");
         try {
             Path archive = release.download(transfer.toFile(), (done, total) -> {}).toPath();
             try {
-                ManualUpdatePackage candidate = checked(activity, archive, expected);
+                ManualUpdatePackage candidate = checked(activity, archive);
+                release.verifyAndroidPackage(candidate.version);
                 Path selected = directory.resolve(UUID.randomUUID() + ".apk");
                 Files.move(archive, selected, StandardCopyOption.ATOMIC_MOVE);
                 return new ManualUpdatePackage(selected, candidate.digest, candidate.version);
@@ -70,11 +70,8 @@ public final class ManualUpdatePackage {
         }
     }
 
-    private static ManualUpdatePackage checked(Activity activity, Path path, PairedAndroidUpdate.Version expected)
-            throws IOException {
+    private static ManualUpdatePackage checked(Activity activity, Path path) throws IOException {
         PairedAndroidUpdate.Version actual = PairedAndroidUpdate.archiveVersion(activity, path.toFile());
-        if (expected != null && !expected.equals(actual))
-            throw new IOException("Miqat package disagrees with the selected release");
         return new ManualUpdatePackage(path, digest(path), actual);
     }
 
@@ -95,9 +92,9 @@ public final class ManualUpdatePackage {
         String name = saved == null ? null : saved.getString("apk");
         if (name == null || !name.matches("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}[.]apk"))
             throw new IOException("Invalid saved APK selection");
-        ManualUpdatePackage selected = checked(activity, directory(activity).resolve(name),
-                new PairedAndroidUpdate.Version(saved.getString("name"), saved.getLong("code")));
-        if (!selected.digest.equals(saved.getString("digest"))) throw new IOException("The selected APK changed");
+        ManualUpdatePackage selected = checked(activity, directory(activity).resolve(name));
+        if (!selected.version.equals(new PairedAndroidUpdate.Version(saved.getString("name"), saved.getLong("code")))
+                || !selected.digest.equals(saved.getString("digest"))) throw new IOException("The selected APK changed");
         return selected;
     }
 

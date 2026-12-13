@@ -9,9 +9,7 @@ import android.util.Log;
 import android.widget.TextView;
 import java.io.IOException;
 import java.util.concurrent.Callable;
-import tv.miqat.companion.about.AboutUpdates;
 import tv.miqat.installer.ManualUpdatePackage;
-import tv.miqat.installer.PairedAndroidUpdate;
 import tv.miqat.installer.PublicRelease;
 
 final class AndroidTvUpdateFiles {
@@ -89,12 +87,8 @@ final class AndroidTvUpdateFiles {
     private void download(String channel) {
         if (a.networkBusy || a.real() == null) return;
         targetPin = a.real().phone.pin;
-        load("tv_public_downloading", "tv_public_failed", () -> {
-            PublicRelease.Asset asset = PublicRelease.latest(false, channel);
-            long code = asset.staging ? asset.stagingAndroidCode() : AboutUpdates.androidTvCode(asset.tag);
-            PairedAndroidUpdate.Version expected = new PairedAndroidUpdate.Version(asset.version(), code);
-            return ManualUpdatePackage.fromRelease(a, asset, expected);
-        });
+        load("tv_public_downloading", "tv_public_failed", () ->
+                ManualUpdatePackage.fromRelease(a, PublicRelease.latest(false, channel)));
     }
 
     private void choose(int request) {

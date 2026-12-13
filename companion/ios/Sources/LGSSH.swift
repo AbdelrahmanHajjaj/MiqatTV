@@ -157,21 +157,21 @@ final class LGSSH: LGInstallation.Transport, @unchecked Sendable {
     private func execute(_ command: LGInstallation.Command, progress: (Double) -> Void) throws -> Data {
         guard let session, libssh2_userauth_authenticated(session) == 1,
               let channel = libssh2_channel_open_ex(session, "session", 7, 2 * 1024 * 1024, 32768, nil, 0) else {
-            throw Failure.connection
+            throw LGInstallation.Failure.disconnected
         }
         defer { _ = libssh2_channel_free(channel) }
         guard libssh2_channel_handle_extended_data2(channel, LIBSSH2_CHANNEL_EXTENDED_DATA_IGNORE) == 0,
               libssh2_channel_process_startup(channel, "exec", 4, command.text, UInt32(command.text.utf8.count)) == 0 else {
-            throw Failure.command
+            throw LGInstallation.Failure.disconnected
         }
         let deadline = DispatchTime.now() + .seconds(180)
         if let input = command.input { try send(input, channel: channel, deadline: deadline, report: progress) }
-        guard libssh2_channel_send_eof(channel) == 0 else { throw Failure.command }
+        guard libssh2_channel_send_eof(channel) == 0 else { throw LGInstallation.Failure.disconnected }
         var response = Data()
         var buffer = [CChar](repeating: 0, count: 8192)
         while true {
             try checkOpen()
-            guard DispatchTime.now() < deadline else { throw Failure.timeout }
+            guard DispatchTime.now() < deadline else { throw LGInstallation.Failure.disconnected }
             let count = buffer.withUnsafeMutableBufferPointer {
                 libssh2_channel_read_ex(channel, 0, $0.baseAddress, $0.count)
             }
@@ -180,14 +180,13 @@ final class LGSSH: LGInstallation.Transport, @unchecked Sendable {
                 buffer.withUnsafeBytes { response.append(contentsOf: $0.prefix(count)) }
                 if command.streamsInstallStatus, try LGInstallation.installCompleted(response) { return response }
             } else {
-                guard count == 0 else { throw Failure.command }
+                guard count == 0 else { throw LGInstallation.Failure.disconnected }
                 if libssh2_channel_eof(channel) != 0 { break }
                 Thread.sleep(forTimeInterval: 0.02)
             }
         }
-        guard libssh2_channel_close(channel) == 0, libssh2_channel_get_exit_status(channel) == 0 else {
-            throw Failure.command
-        }
+        guard libssh2_channel_close(channel) == 0 else { throw LGInstallation.Failure.disconnected }
+        guard libssh2_channel_get_exit_status(channel) == 0 else { throw Failure.command }
         return response
     }
 

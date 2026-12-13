@@ -39,13 +39,6 @@ public final class AboutUpdates {
 
     private AboutUpdates() {}
 
-    public static long androidTvCode(String tag) throws IOException, JSONException {
-        Result result = read(stableMetadata(), "tv.miqat.home");
-        if (!result.url().equals(DOWNLOAD + tag + "/miqat.apk"))
-            throw new IOException("Stable package and version metadata disagree");
-        return result.code();
-    }
-
     @SuppressWarnings("deprecation")
     public static boolean available(Context context) {
         PackageManager manager = context.getPackageManager();

@@ -3,8 +3,8 @@
 
 ## Unreleased
 
-- Update a paired Android TV through its app store or Miqat’s About screen. If the TV can’t update itself, save a local APK or download the selected production or staging APK on your phone, then install it on the TV from USB. On Android, reopening the phone app during a save keeps the selected APK available without starting a second copy.
-- For a paired LG TV, the phone checks the installed version before downloading a public update. After the download, it checks the TV again before offering the package.
+- Update a paired Android TV through its app store or Miqat’s About screen. If the TV can’t update itself, save a local APK or download the selected production or staging APK on your phone, then install it on the TV from USB. On Android, you can download the production APK as soon as it is published. Returning to the app during a save keeps the selected APK without starting a second copy.
+- For a paired LG TV, the phone checks the installed version before downloading a public update. It checks again before offering the package. If the TV disconnects during either check, you can reconnect from the same screen.
 - From a paired phone, choose City default for the calculation method or Automatic for digits on Android TV. On LG, choose the TV’s saved Custom palette, select additional backgrounds, or follow the TV’s system language and clock format.
 - On Android phones, Back from LG update setup returns to the selected TV and keeps the release channel last chosen in the guide.
 - After an Android phone restarts, newly scheduled test alerts still arrive and results from before the restart are cleared.

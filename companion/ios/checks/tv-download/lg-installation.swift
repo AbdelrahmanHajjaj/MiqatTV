@@ -62,18 +62,29 @@ enum LGInstallationCheck {
         print("LG installation fixture verified command order, downgrade protection, transfer integrity and post-install version.")
     }
 
-    private static func checkUpdateBeforeDownload(digest: String) async throws {
+    @MainActor private final class Guide {
+        var connection: TV?
+
+        init(_ tv: TV) { connection = tv }
+
+        func read(_ tv: TV) async throws -> String? {
+            try await LGInstallation(transport: tv).refreshInstalledVersion(
+                isCurrent: { self.connection === tv }, disconnect: { self.connection = nil })
+        }
+    }
+
+    @MainActor private static func checkUpdateBeforeDownload(digest: String) async throws {
         let offline = TVRelease(name: "tv.miqat.webos_0.2.28_all.ipk", tag: "v0.2.28", size: 1024,
                                 url: TVRelease.list, digest: nil, checksums: nil)
         for (previous, live, eligible) in [("0.2.1", "0.2.28", false), ("0.2.28", "0.2.1", true)] {
             let tv = TV(digest: digest, before: previous, after: "0.2.28")
-            let installation = LGInstallation(transport: tv)
-            let atConnection = try await installation.installedVersion()
+            let guide = Guide(tv)
+            let atConnection = try await guide.read(tv)
             precondition(atConnection == previous)
             await tv.changeInstalled(to: live)
             do {
                 _ = try await TVPackageDownload.download(offline, platform: .lg, readInstalled: {
-                    try await installation.installedVersion()
+                    try await guide.read(tv)
                 }) { _ in preconditionFailure("An offline fixture must not transfer any bytes.") }
                 preconditionFailure("There is no downloadable package.")
             } catch TVReleaseError.noUpdate {
@@ -83,27 +94,68 @@ enum LGInstallationCheck {
             }
             let commands = await tv.commands
             precondition(commands == ["list", "list"])
+            precondition(guide.connection === tv)
+        }
+        let lost = TV(digest: digest, before: "0.2.1", after: "0.2.28")
+        let guide = Guide(lost)
+        await lost.failVersionRead { throw LGInstallation.Failure.disconnected }
+        do {
+            _ = try await TVPackageDownload.download(offline, platform: .lg, readInstalled: { try await guide.read(lost) }) {
+                _ in preconditionFailure("A failed live check must stop the download.")
+            }
+            preconditionFailure("The closed session returned a package.")
+        } catch LGInstallation.Failure.disconnected {
+            precondition(guide.connection == nil)
+        }
+        let reconnected = TV(digest: digest, before: "0.2.1", after: "0.2.28")
+        guide.connection = reconnected
+        let version = try await guide.read(reconnected)
+        precondition(version == "0.2.1")
+        await reconnected.failVersionRead { throw LGInstallation.Failure.refused }
+        do {
+            _ = try await guide.read(reconnected)
+            preconditionFailure("A refused listApps request returned a version.")
+        } catch LGInstallation.Failure.refused {
+            precondition(guide.connection === reconnected)
         }
     }
 
-    private static func checkUpdateDuringDownload(_ file: URL, digest: String) async throws {
+    @MainActor private static func checkUpdateDuringDownload(_ file: URL, digest: String) async throws {
         for current in ["0.2.9", "0.2.28", "0.3.0", nil] as [String?] {
             let tv = TV(digest: digest, before: "0.2.8", after: "0.2.28")
-            let installation = LGInstallation(transport: tv)
-            let previous = try await installation.installedVersion()
+            let guide = Guide(tv)
+            let previous = try await guide.read(tv)
             precondition(previous == "0.2.8")
             let staged = try await TVPackageDownload.importLocal(file, platform: .lg)
             let ready = TVPackageDownload.Package(url: staged.url, tag: "v0.2.28", version: staged.version)
             defer { if FileManager.default.fileExists(atPath: ready.url.path) { ready.discard() } }
             await tv.changeInstalled(to: current)
             do {
-                try await ready.confirmLGUpdate { try await installation.installedVersion() }
+                try await ready.confirmLGUpdate { try await guide.read(tv) }
                 precondition(current == "0.2.9" && FileManager.default.fileExists(atPath: ready.url.path))
             } catch TVReleaseError.noUpdate {
                 precondition(current != "0.2.9" && !FileManager.default.fileExists(atPath: ready.url.path))
             }
             let commands = await tv.commands
             precondition(commands == ["list", "list"])
+            precondition(guide.connection === tv)
+        }
+        for switchTV in [false, true] {
+            let tv = TV(digest: digest, before: "0.2.8", after: "0.2.28")
+            let replacement = TV(digest: digest, before: "0.2.9", after: "0.2.28")
+            let guide = Guide(tv)
+            await tv.failVersionRead {
+                if switchTV { await MainActor.run { guide.connection = replacement } }
+                throw LGInstallation.Failure.disconnected
+            }
+            let package = try await TVPackageDownload.importLocal(file, platform: .lg)
+            do {
+                try await package.confirmLGUpdate { try await guide.read(tv) }
+                preconditionFailure("An interrupted final check retained the download.")
+            } catch LGInstallation.Failure.disconnected {
+                precondition(guide.connection === (switchTV ? replacement : nil))
+                precondition(!FileManager.default.fileExists(atPath: package.url.path))
+            }
         }
         let staged = try await TVPackageDownload.importLocal(file, platform: .lg)
         let disconnected = TVPackageDownload.Package(url: staged.url, tag: "v0.2.28", version: staged.version)
@@ -135,6 +187,7 @@ enum LGInstallationCheck {
         let uploadFailure: LGInstallation.Failure?
         var commands: [String] = []
         var uploadedPath: String?
+        private var beforeVersionReply: (@Sendable () async throws -> Void)?
 
         init(digest: String, before: String? = nil, after: String,
              terminal: String = #"{"returnValue":true,"details":{"state":"INSTALLED"}}"#,
@@ -147,12 +200,14 @@ enum LGInstallationCheck {
         }
 
         func changeInstalled(to version: String?) { before = version }
+        func failVersionRead(_ action: @escaping @Sendable () async throws -> Void) { beforeVersionReply = action }
 
         func run(_ command: LGInstallation.Command, progress: @Sendable (Double) async -> Void) async throws -> Data {
             let text = command.text
             if text.contains("/dev/listApps ") {
                 let version = commands.contains("install") ? after : before
                 commands.append("list")
+                try await beforeVersionReply?()
                 let app = version.map { #"{"id":"tv.miqat.webos","version":"\#($0)"}"# } ?? ""
                 return Data(#"{"returnValue":true,"apps":[\#(app)]}"#.utf8)
             }

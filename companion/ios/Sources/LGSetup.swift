@@ -41,8 +41,8 @@ final class LGSetup: ObservableObject {
     var updateConnection: LGSSH? { connected ? client : nil }
 
     func refreshInstalled(on connection: LGSSH) async throws -> String? {
-        guard updateConnection === connection else { throw CancellationError() }
-        let current = try await LGInstallation(transport: connection).installedVersion()
+        let current = try await LGInstallation(transport: connection).refreshInstalledVersion(
+            isCurrent: { self.updateConnection === connection }, disconnect: { self.closeConnection() })
         try Task.checkCancellation()
         guard updateConnection === connection else { throw CancellationError() }
         installed = current

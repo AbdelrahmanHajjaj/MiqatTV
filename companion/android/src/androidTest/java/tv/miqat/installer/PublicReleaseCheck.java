@@ -34,9 +34,12 @@ public final class PublicReleaseCheck {
         check(!PublicRelease.parse(mixed,false).staging,"Production must be the default");
         check(PublicRelease.parse(mixed,false,"staging").tag.equals("v1.0.0-staging.1"),"Staging must ignore old previews");
         PublicRelease.Asset staged = PublicRelease.parse(mixed, false, "staging");
-        check(staged.version().equals("1.0.0") && staged.stagingAndroidCode() == 100000001,
-                "Staging update must compare the same code that the signed build uses");
-        rejects(() -> PublicRelease.parse(mixed, false).stagingAndroidCode());
+        staged.verifyAndroidPackage(new PairedAndroidUpdate.Version("1.0.0", 100000001));
+        rejects(() -> staged.verifyAndroidPackage(new PairedAndroidUpdate.Version("1.0.0", 100000002)));
+        PublicRelease.Asset published = PublicRelease.parse(mixed, false);
+        published.verifyAndroidPackage(new PairedAndroidUpdate.Version("0.9.0", 9000007));
+        rejects(() -> published.verifyAndroidPackage(new PairedAndroidUpdate.Version("0.8.0", 9000007)));
+        rejects(() -> PairedAndroidUpdate.archiveVersion(context, new File(context.getApplicationInfo().sourceDir)));
         rejects(()->PublicRelease.parse(mixed,false,"other"));
         rejects(()->PublicRelease.parse("[]",false));rejects(()->PublicRelease.parse("broken",false));
         r.put("draft",true);rejects(()->PublicRelease.parse(new JSONArray().put(r).toString(),false,"staging"));r.put("draft",false);
