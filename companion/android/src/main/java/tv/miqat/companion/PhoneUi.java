@@ -19,6 +19,7 @@ import tv.miqat.companion.about.AboutMiqat;
 import tv.miqat.companion.about.AboutUpdates;
 import tv.miqat.companion.about.AboutText;
 import tv.miqat.companion.about.ReleaseNotes;
+import tv.miqat.companion.about.UpdateJob;
 import tv.miqat.companion.core.CompanionContract;
 import tv.miqat.companion.core.SettingSpec;
 import tv.miqat.ui.AndroidUiBinding.Widget;
@@ -29,7 +30,6 @@ import java.util.*;
 final class PhoneUi {
     private static final String TAG = "MiqatPhoneUi";
     private android.app.AlertDialog updateDialog;
-    private int foregroundUpdateCheck;
     final MainActivity a;
     PhoneData data;
     PhoneStore settings;
@@ -346,22 +346,15 @@ final class PhoneUi {
         updateDialog = ReleaseNotes.showAfterUpdate(a.views.dialog(), a.ar, a.t(data.actionLabel(PhoneControls.id("about.changelog", Widget.BUTTON))), a.t("back"));
     }
 
-    private boolean automaticUpdatesEnabled() {
-        try {
-            return PhoneStore.read(a).value("about.auto-updates").equals("true");
-        } catch (Exception unavailable) {
-            Log.w(TAG, "Setting state unavailable", unavailable);
-            return false;
-        }
+    void checkForUpdates() {
+        if (data == null) return;
+        AboutUpdates.Labels labels = updateLabels();
+        if (!UpdateJob.reconcileDaily(a, labels)) Log.w(TAG, "Could not schedule daily updates");
     }
 
-    void checkForUpdates() {
-        if (!automaticUpdatesEnabled()) return;
-        int check = ++foregroundUpdateCheck;
-        AboutUpdates.checkInBackground(a, a.views.dialog(), a.ar, updateLabels(),
-                () -> check == foregroundUpdateCheck && a.isForegroundPhoneActivity() && automaticUpdatesEnabled()
-                        && (updateDialog == null || !updateDialog.isShowing()),
-                dialog -> updateDialog = dialog);
+    boolean showUpdateResultOnFocus() {
+        return (updateDialog == null || !updateDialog.isShowing()) && tv.miqat.companion.about.UpdateVisits.takeFocus(a)
+                && AboutUpdates.onVisit(a, a.views.dialog(), a.ar, updateLabels()) != null;
     }
 
     private void openAboutLink(String url) {
@@ -1121,6 +1114,9 @@ final class PhoneUi {
             changes.put("prayer.travel-refresh", "false");
         }
         if (!save(changes, id.equals("display.size"))) return;
+        if (id.equals("about.auto-updates") && value.equals("true") && Build.VERSION.SDK_INT >= 33
+                && a.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) requestNotifications();
         if (id.equals("reminders.enabled")
                 && !PhoneStore.preferences(a)
                         .edit()
@@ -1155,6 +1151,9 @@ final class PhoneUi {
                 settings = next;
             }
             if (redraw) pending = "";
+            if (changes.containsKey("about.auto-updates") && !UpdateJob.reconcileDaily(a, updateLabels())) {
+                a.notice("aboutUpdateFailed");
+            }
             PhoneAlarms.rebuild(a);
             PhoneBackgroundLocation.sync(a);
             if (redraw) {
@@ -1283,6 +1282,7 @@ final class PhoneUi {
                                                         .commit())
                                                     throw new IllegalStateException();
                                                 PhoneAudio.cleanup(a);
+                                                UpdateJob.reconcileDaily(a, updateLabels());
                                                 resetNavigation();
                                                 a.section = "";
                                                 a.page = "onboarding";

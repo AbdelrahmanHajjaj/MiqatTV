@@ -115,6 +115,10 @@ for (const [, gaps, choices] of profiles) {
   }
   assert.throws(() => validateUiGaps([...gaps, gaps[0]], controls), /Invalid UI gap/);
 }
+const previewUpdateGaps = json('site/src/screens/about-update-gaps.json');
+validateUiGaps(previewUpdateGaps, controls);
+assert.equal(previewUpdateGaps.find(gap => gap.id === 'about.auto-updates')?.state, 'os-unsupported');
+
 const choiceGap = {id: 'display.digits', state: 'unimplemented', values: ['auto'], reason: 'Missing automatic mode.'};
 validateUiChoiceGaps([choiceGap], controls, []);
 for (const change of [g => { g.values = []; }, g => { g.values = ['unknown']; }, g => { g.values.push(g.values[0]); }]) {

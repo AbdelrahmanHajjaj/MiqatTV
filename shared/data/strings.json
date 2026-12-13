@@ -7,6 +7,7 @@
   "aboutEmail": {"ar": "الملاحظات عبر البريد الإلكتروني", "en": "Feedback by email"},
   "aboutBrowserUnavailable": {"ar": "لا يوجد متصفح لفتح GitHub", "en": "No browser available to open GitHub"},
   "aboutCheckUpdates": {"ar": "التحقق من التحديثات", "en": "Check for updates"},
+  "aboutAutoUpdates": {"ar": "تثبيت التحديثات تلقائيًا", "en": "Install updates automatically"},
   "startupShowInput": {"ar": "عرض مدخل عند التشغيل", "en": "Show input at startup"},
   "startupInput": {"ar": "مدخل بدء التشغيل", "en": "Startup input"},
   "paletteColour": {"ar": "اللون", "en": "Colour"},

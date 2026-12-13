@@ -4,6 +4,7 @@
   "defaultFajrVoice": "chebae_fajr",
   "choiceGaps": [],
   "iosGaps": [
+    {"id":"about.auto-updates","state":"os-unsupported","reason":"Apple manages automatic app updates on iPhone."},
     {"id":"about.check-updates","state":"os-unsupported","reason":"The iPhone app is updated through its Apple distribution channel."},
     {"id":"reminders.pause-media","state":"os-unsupported","reason":"iOS audio sessions can interrupt other audio, while playback commands belong to the app playing the media."},
     {"id":"device.companion","state":"product-hidden","reason":"Miqat on iPhone pairs with TVs as a client and leaves management of trusted phones on the TV."},
@@ -76,6 +77,7 @@
   "shared": [
     {"id":"device.about","section":"about"},
     {"id":"about.check-updates","section":"about"},
+    {"id":"about.auto-updates","section":"about","default":"false","since":10},
     {"id":"about.changelog","section":"about"},
     {"id":"about.credits","section":"about"},
     {"id":"reminders.per-prayer","section":"audio"},
@@ -190,7 +192,6 @@
     {"id":"radio.pause","section":"radio","label":"phone_pause"}
   ],
   "controls": [
-    {"id":"about.auto-updates","section":"about","kind":"toggle","label":"aboutAutoUpdates","default":"false","since":10},
     {"id":"fasting.eve","section":"fasting","kind":"toggle","label":"phone_fasting_eve","default":"false","since":9},
     {"id":"fasting.eve-time","section":"fasting","kind":"number","editor":"time","label":"phone_fasting_eve_time","minimum":0,"maximum":1439,"step":1,"default":"1200","since":9},
     {"id":"fasting.suhoor","section":"fasting","kind":"toggle","label":"phone_suhoor","default":"false","since":8},

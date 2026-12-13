@@ -35,6 +35,7 @@ android {
     }
     lint { warningsAsErrors = true }
 
+    sourceSets.androidTest.java.srcDir file('../../companion/android-shared/src/androidTest/java')
     sourceSets.main {
         java.srcDir file('../../companion/android-shared/src/main/java')
         assets.srcDir file('../../companion/android-shared/src/main/assets')

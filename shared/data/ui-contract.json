@@ -649,6 +649,14 @@
     "shared": true
   },
   {
+    "id": "about.auto-updates",
+    "section": "device",
+    "kind": "toggle",
+    "label": "aboutAutoUpdates",
+    "save": "immediate",
+    "shared": true
+  },
+  {
     "id": "about.changelog",
     "section": "device",
     "kind": "action",

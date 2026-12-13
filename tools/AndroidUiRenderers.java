@@ -194,6 +194,10 @@ class AndroidUiRenderers {
         if (method("AboutActivity.addAction").uses("row.addView", "tile")) for (var call : method("AboutActivity.build").calls("addAction"))
             if (call.getArguments().get(1) instanceof MethodInvocationTree action && action.getMethodSelect().toString().equals("action"))
                 rendered.add(string(call.getArguments().get(2)));
+        var automatic = method("AboutActivity.addAutoUpdates");
+        if (method("AboutActivity.build").uses("addAutoUpdates", "footer") && automatic.uses("footer.addView", "automatic")
+                && automatic.has("automatic.setTag") && automatic.has("automatic.setOnClickListener")
+                && automatic.uses("TvControls.INSTANCE.binding", "AUTO_UPDATES")) rendered.add("about.auto-updates");
         if (method("PairingActivity.action").uses("parent.addView", "tile"))
             for (var call : method("PairingActivity.build").calls("action")) rendered.add(string(call.getArguments().get(1)));
         var bells = method("PrayerDayActivity.prayerRow");
@@ -318,7 +322,7 @@ class AndroidUiRenderers {
             for (var call : method("MainActivity.languageChoices").calls("PhoneControls.id")) rendered.add(string(call.getArguments().get(0)));
         if (settings.has("audio") && method("PhoneUi.audio").calls("settingsRow").stream().anyMatch(c -> string(c.getArguments().get(2)).equals("offsets")))
             nativePhone("PhoneUi.settingsRow");
-        for (String page : List.of("audio", "permissions")) if (settings.has(page))
+        for (String page : List.of("audio", "permissions", "about")) if (settings.has(page))
             for (var call : method("PhoneUi." + page).calls("control"))
                 if (call.getArguments().get(0) instanceof MethodInvocationTree get && get.getMethodSelect().toString().equals("data.controls.get"))
                     storageRow(string(get.getArguments().get(0)));

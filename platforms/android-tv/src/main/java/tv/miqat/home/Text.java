@@ -46,6 +46,7 @@ final class Text {
     String aboutEmail() { return ar ? "الملاحظات عبر البريد الإلكتروني" : "Feedback by email"; }
     String aboutBrowserUnavailable() { return ar ? "لا يوجد متصفح لفتح GitHub" : "No browser available to open GitHub"; }
     String aboutCheckUpdates() { return ar ? "التحقق من التحديثات" : "Check for updates"; }
+    String aboutAutoUpdates() { return ar ? "تثبيت التحديثات تلقائيًا" : "Install updates automatically"; }
     String aboutCheckingUpdates() { return ar ? "جارٍ التحقق من التحديثات…" : "Checking for updates…"; }
     String aboutNoUpdate() { return ar ? "لا يوجد إصدار مستقر أحدث." : "No newer stable version is available."; }
     String aboutNewUpdate() { return ar ? "يتوفر تحديث" : "Update available"; }

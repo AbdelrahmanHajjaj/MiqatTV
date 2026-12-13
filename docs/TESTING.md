@@ -117,14 +117,39 @@ prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line.
 | `phone-background-prepare`, then `phone-background-verify` | Closed-process periodic location update. | See below. |
 | `widget-small` | Every widget at minimum and larger bounds, both languages and text scales, circle ring refresh. | Exact alarms available; up to 11 minutes. |
 | `public-release` | Release selection, checksums and atomic downloads, without network. | — |
-| `update-install` | Update identity check; Android's install confirmation below API 31. | Newer same-signed APK at the app cache's `update-fixture.apk`. |
+| `update-background` | Scheduling the next local midnight, calculating midnight across daylight-saving transitions, opt-in and opt-out, a manually accepted offer surviving Back and activity destruction, update progress and a single failure report on return. | Owned offline phone emulator with notifications enabled. |
+| `update-opt-out` | Saving an opt-out prevents lookup or commit even with a stale job. A time-zone change can defer a queued transfer to local midnight. An OS interruption keeps the transfer eligible for retry. | Owned phone emulator with notifications enabled, no pending installer sessions and a newer same-signed `update-fixture.apk` in the app cache. |
+| `update-install` | APK identity and commit after the activity finishes. Below API 31 the notification opens Android's confirmation. | Newer same-signed APK at the app cache's `update-fixture.apk`, notifications enabled. |
+| `update-approval` | Android approval while About is open, after returning to Credits, and after a translucent activity pauses Miqat without stopping it. A later visit can recover a dismissed approval. Back dismisses the deferred offer, and cancelling the installer returns to About. | Owned English emulator with notifications disabled, installs from Miqat allowed, and a newer same-signed `update-fixture.apk` in the app cache. |
+| `update-recovery-prepare` or `update-recovery-approved-prepare`, then `update-recovery` | For each preparation, run the recovery check after process death, reboot the emulator and run it again. A live callback survives process death. After reboot, reopening Miqat offers the original update for retry, including when Android never delivered the first callback. | Owned offline emulator with installs from Miqat allowed, an empty installer queue and a newer same-signed `update-fixture.apk` in the app cache. |
+| `update-recovery-unsealed-prepare`, then `update-recovery` | Restart the app process between the checks. Opening Miqat offers the original update if the installer was interrupted before commit. | Same setup as `update-recovery-prepare`. |
+| `update-recovery-approved-prepare`, then `update-recovery-unavailable` | On the same boot, return to a saved approval that Android cannot open. Miqat offers the original release for retry after it abandons the unusable session. | Same setup as `update-recovery-approved-prepare`. |
+| `update-recovery-prepare`, then `update-recovery-lost` or `update-recovery-waiting` | Prepare separately for each check on the same boot. Verify the original release becomes available for retry when Android loses its first response, both on return and while About stays open. | Same setup as `update-recovery-prepare`. |
+| `update-recovery-history-prepare`, then `update-recovery-history` | In a fresh process, open Miqat while another release awaits Android approval. The earlier unseen failure still identifies its exact release. The `update-opt-out` suite covers a second release still staging. | Same fixture and installer setup as `update-recovery-approved-prepare`. |
+| `update-recovery-overlap` | Start another real install while an earlier result is pending. A late failure, cancellation, success or missing result settles only its own release. | Same fixture and installer setup as `update-recovery-approved-prepare`. |
+| `update-recovery-returned` | Keep the Android approval open, return to Miqat and verify that an unresponsive installer becomes retryable in About. | Same fixture and installer setup as `update-recovery-approved-prepare`. |
+| `update-recovery-expired` | Repeat the saved-approval preparation and reboot, then run this check to remove the session before reopening Miqat. The original newer release is available for retry. | Same setup as `update-recovery-approved-prepare`. |
+| `update-recovery-aborted` | After `update-recovery-approved-prepare`, abort the pending install before presenting approval. Opening Miqat offers the original release again. | Same setup as `update-recovery-approved-prepare`. |
+| `update-recovery-approved-prepare`, then `update-recovery-notification` | Between checks, tap the posted notification in the system shade and cancel Android’s approval. Verify the request ends. | Same fixture, notifications enabled and no pending sessions before preparation. |
+| `update-recovery-terminal` | Check the installed version and return to Miqat while a final installer status is delayed or lost. | Same fixture on an owned offline phone emulator. |
 | `update-installed` | On API 31+, after `update-install`, the fixture version is installed. | Wait for the update to finish; watch that no Android confirmation opens. |
+| `update-foreground` | Manual progress, offline failure and retry in the open popup. Back leaves the job queued and reopening Check for updates follows it. | Owned offline emulator with notifications disabled. |
 | `lan` | Pinned TLS, approval/revocation, credential recovery, QR decoding, no replay. | — |
 | `camera` | Scanner opens and releases the virtual camera. | — |
 | `guided-tv-cleanup` | Android TV cleanup and app recovery from the phone. | Disposable TV AVD with fixtures. |
 | `lg-install` | LG SSH install against a local fixture. | Run through `node companion/check-lg-install.cjs emulator-SERIAL AVD WEBOS_CLI_DIR Miqat.ipk [adb]`. |
 | `live` | Phone paired with the real TV app on a second emulator. | Run through `pwsh companion/check-live.ps1`. |
 | `live-lg` | Phone paired with the native LG service fixture. | Run through `node companion/check-lg.cjs`. |
+
+For the phone rollback check, grant exact alarms and notifications on an owned emulator.
+Use the same signing key for the base and candidate APKs. Run `CompanionCheck` with
+`-e suite update-rollback` and `-e phase` set to `legacy`, `prepare`, `rollback` and
+`reupgrade` in order. Install the base, candidate, base and candidate app respectively,
+preserving app data with `adb install -r -d`. After each replacement, run
+`adb shell am wait-for-broadcast-idle` before instrumentation so the package-replaced
+receiver can finish. The legacy phase seeds the next prayer alarm. Each later phase
+checks the saved About preference and the alarm registered with Android before
+opening Miqat or rebuilding alarms.
 
 Background location sequence: grant fine, coarse and background location, run
 `phone-background-prepare`, then `adb shell am kill tv.miqat.companion`, confirm
@@ -144,7 +169,7 @@ QR decoding is also checked with `node companion/check-qr.cjs <zxing-core.jar>`.
 
 Runner: `tv.miqat.home.test/tv.miqat.home.AppearanceCycleDeviceCheck` with
 `-e check prayer|ui|size|size-windows|dock-timeout|online|online-network|opacity|call|companion|companion-host`;
-no argument runs the appearance-cycle check. `size` accepts `-e refresh both|focused`.
+`-e check update-visit` verifies approval and failure recovery after a translucent activity pauses TV Home or About, including navigation after dismissing an offer. Use an English emulator with notifications disabled and installs from Miqat allowed. With no argument the runner checks the appearance cycle. `size` accepts `-e refresh both|focused`.
 `size-windows` needs an isolated API 29+ emulator and changes system settings.
 See [Android TV](ANDROID-TV.md#native-runtime-check).
 

@@ -22,12 +22,15 @@ import java.util.*;
 
 /** Run only on an explicitly selected owned phone emulator; no TV/device integration. */
 public final class CompanionCheck extends Instrumentation {
+    private String rollbackPhase;
     String expectedOrientation = "";
     String presentation = "";
     String backgroundSuite = "";
     boolean calendarReturn, phoneControls, phoneDialog, phoneTests, phoneLibrary, phoneAudioRoute, setupLocation, widgetSmall;
     boolean mapNetwork, phoneFasting, phoneFocus;
-    boolean updateInstall, updateInstalled;
+    boolean updateForeground;
+    String updateRecovery = "";
+    boolean updateInstall, updateInstalled, updateBackground, updateApproval, updateOptOut;
     boolean guidedCleanup;
     boolean tvTabOnly;
     String radio = "";
@@ -55,6 +58,7 @@ public final class CompanionCheck extends Instrumentation {
         mapNetwork = arguments != null && "true".equals(arguments.getString("map-network", "false"));
         captures = arguments != null && "true".equals(arguments.getString("capture", "false"));
         String suite = arguments == null ? "" : arguments.getString("suite", "");
+        if (suite.equals("update-rollback")) rollbackPhase = arguments.getString("phase", "");
         if (suite.equals("phone-radio")) radio = arguments.getString("case", "fixture");
         backgroundSuite = suite.startsWith("phone-background-") ? suite : "";
         phoneControls = suite.equals("phone-controls");
@@ -72,6 +76,19 @@ public final class CompanionCheck extends Instrumentation {
         releaseCheck = suite.equals("public-release");
         updateInstall = suite.equals("update-install");
         updateInstalled = suite.equals("update-installed");
+        updateBackground = suite.equals("update-background");
+        updateForeground = suite.equals("update-foreground");
+        if (suite.equals("update-recovery-prepare") || suite.equals("update-recovery-approved-prepare")
+                || suite.equals("update-recovery-unsealed-prepare") || suite.equals("update-recovery")
+                || suite.equals("update-recovery-unavailable") || suite.equals("update-recovery-expired")
+                || suite.equals("update-recovery-terminal") || suite.equals("update-recovery-notification")
+                || suite.equals("update-recovery-aborted") || suite.equals("update-recovery-lost")
+                || suite.equals("update-recovery-waiting") || suite.equals("update-recovery-history")
+                || suite.equals("update-recovery-history-prepare") || suite.equals("update-recovery-overlap")
+                || suite.equals("update-recovery-returned"))
+            updateRecovery = suite;
+        updateApproval = suite.equals("update-approval");
+        updateOptOut = suite.equals("update-opt-out");
         guidedCleanup = suite.equals("guided-tv-cleanup");
         tvTabOnly = suite.equals("phone-tv-tab");
         locationApprox = suite.equals("phone-location-approx");
@@ -99,6 +116,12 @@ public final class CompanionCheck extends Instrumentation {
         Bundle result = new Bundle();
         int count = 0;
         try {
+            if (rollbackPhase != null) {
+                PhoneUpdateRollbackCheck.run(this, rollbackPhase);
+                result.putString("stream", "PASS: rollback " + rollbackPhase + ", prayer alarm registered\n");
+                finish(-1, result);
+                return;
+            }
             if (tvTabOnly) {
                 verifyPairedTvRetention();
                 verifyTvTabs();
@@ -119,8 +142,39 @@ public final class CompanionCheck extends Instrumentation {
                 finish(-1, result);
                 return;
             }
+            if (updateApproval) {
+                PhoneUiCheck.updateApproval(this);
+                result.putString("stream", "PASS: foreground Android installer approval without notifications, cancellation without retry\n");
+                finish(-1, result);
+                return;
+            }
+            if (updateOptOut) {
+                PhoneUiCheck.updateOptOut(this);
+                result.putString("stream", "PASS: disabling automatic updates stops lookup and abandons a staged APK before commit");
+                finish(-1, result);
+                return;
+            }
+            if (updateBackground) {
+                PhoneUiCheck.backgroundUpdate(this);
+                result.putString("stream", "PASS: daily update schedule, manual install after Back and activity finish, progress notification\n");
+                finish(-1, result);
+                return;
+            }
+            if (updateForeground) {
+                PhoneUiCheck.foregroundUpdate(this);
+                result.putString("stream", "PASS: foreground progress, offline failure and retry, Back and About reattachment\n");
+                finish(-1, result);
+                return;
+            }
+            if (!updateRecovery.isEmpty()) {
+                tv.miqat.companion.about.UpdateMetadataCheck.recovery(this, updateRecovery);
+                result.putString("stream", "PASS: " + updateRecovery + "\n");
+                finish(-1, result);
+                return;
+            }
             if (updateInstalled) {
                 tv.miqat.companion.about.UpdateMetadataCheck.installed(getTargetContext());
+                PhoneUiCheck.afterUpdate(this);
                 result.putString("stream", "PASS: the committed update version is installed\n");
                 finish(-1, result);
                 return;

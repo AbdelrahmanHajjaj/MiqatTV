@@ -69,6 +69,7 @@ internal object UiCatalog {
         UiControl("device.repair", "device", "toggle", "repairService", "immediate", "", "toggle", "", emptyArray()),
         UiControl("device.about", "device", "action", "aboutMiqat", "action", "", "button", "", emptyArray()),
         UiControl("about.check-updates", "device", "action", "aboutCheckUpdates", "action", "", "button", "", emptyArray()),
+        UiControl("about.auto-updates", "device", "toggle", "aboutAutoUpdates", "immediate", "", "toggle", "", emptyArray()),
         UiControl("about.changelog", "device", "action", "aboutChangelog", "action", "", "button", "", emptyArray()),
         UiControl("about.credits", "device", "action", "aboutCredits", "action", "", "button", "", emptyArray()),
         UiControl("device.startup", "device", "toggle", "startupLauncher", "immediate", "", "toggle", "", emptyArray()),

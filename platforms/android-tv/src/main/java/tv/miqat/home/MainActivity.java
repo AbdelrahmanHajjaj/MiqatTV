@@ -52,7 +52,7 @@ import java.util.Set;
 import tv.miqat.ui.AndroidUiBinding.Widget;
 
 /** Miqat Home: independently arranged countdown, prayer information and app rows. */
-public class MainActivity extends Screen {
+public class MainActivity extends Screen implements tv.miqat.companion.about.UpdateVisits.Host {
 
     private final View[] nodes = new View[NODES];
     private final TextView[] cellIcon = new TextView[6], cellTag = new TextView[6], cellName = new TextView[6], cellTime = new TextView[6];
@@ -90,6 +90,8 @@ public class MainActivity extends Screen {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (!tv.miqat.companion.about.UpdateJob.reconcileDaily(this, AboutActivity.updateLabels(t)))
+            android.util.Log.w("MiqatUpdate", "Could not schedule daily updates");
         if (readReplacement(getIntent())) build();
         runTest(getIntent());
     }
@@ -160,10 +162,16 @@ public class MainActivity extends Screen {
 
     private boolean checkedReleaseNotes;
 
+    @Override public boolean showUpdateResult() {
+        return t != null && tv.miqat.companion.about.UpdateVisits.takeFocus(this)
+                && tv.miqat.companion.about.AboutUpdates.onVisit(this, new android.app.AlertDialog.Builder(this),
+                        rtl, AboutActivity.updateLabels(t)) != null;
+    }
+
     @Override
     public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
-        if (!focused || checkedReleaseNotes || t == null) return;
+        if (!focused || t == null || showUpdateResult() || checkedReleaseNotes) return;
         checkedReleaseNotes = true;
         if (tv.miqat.companion.about.ReleaseNotes.claimAfterUpdate(this))
             startActivity(new Intent(this, AboutActivity.class).putExtra(AboutActivity.PAGE, AboutActivity.CHANGELOG));

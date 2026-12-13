@@ -14,7 +14,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Foreground activities own LAN availability; no service, wake lock or scheduler is added. */
-public final class CompanionApplication extends Application implements Application.ActivityLifecycleCallbacks {
+public final class CompanionApplication extends Application implements Application.ActivityLifecycleCallbacks, tv.miqat.companion.about.UpdateJob.Preferences {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Object serverLock=new Object();
     volatile boolean foreground,failed;
@@ -31,8 +31,13 @@ public final class CompanionApplication extends Application implements Applicati
     private Activity resumed;
     private int started;
 
+    @Override public boolean automaticUpdatesEnabled() {
+        return Prefs.of(this).getBoolean(AboutActivity.AUTO_UPDATES, false);
+    }
+
     @Override public void onCreate() {
         super.onCreate();registerActivityLifecycleCallbacks(this);
+        registerActivityLifecycleCallbacks(new tv.miqat.companion.about.UpdateVisits());
         worker.execute(()->{try{initialize();refresh();}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});
     }
     private void initialize()throws Exception {

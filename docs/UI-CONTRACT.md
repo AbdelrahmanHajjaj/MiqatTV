@@ -19,6 +19,8 @@ Every shell must bind each control or declare why it cannot:
 
 - Android TV and LG declare gaps in their `ui-gaps.json` and `ui-choice-gaps.json`;
   these generate the [gap report](UI-GAPS.md).
+- The TV browser preview declares its automatic installation limit in the
+  [About update gaps](../site/src/screens/about-update-gaps.json).
 - The [phone profile](../shared/data/phone-ui-contract.json) gives exactly one
   binding or disabled declaration per shared ID, with its section, default,
   storage ID and choice aliases, plus phone-only controls such as widgets.

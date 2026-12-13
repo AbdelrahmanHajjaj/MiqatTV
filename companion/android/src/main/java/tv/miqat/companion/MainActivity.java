@@ -24,7 +24,7 @@ import java.util.concurrent.*;
 import java.util.function.Consumer;
 
 /** Native phone settings and explicit foreground Remote, with optional isolated demo TVs. */
-public final class MainActivity extends Activity {
+public final class MainActivity extends Activity implements tv.miqat.companion.about.UpdateVisits.Host {
     private static final String TAG = "MiqatMainActivity";
     final CompanionViews views = new CompanionViews(this);
     Catalog catalog;
@@ -898,8 +898,8 @@ public final class MainActivity extends Activity {
         if (page.equals("updates") || lgSetup != null && page.equals("lg-setup")) render();
     }
 
-    boolean isForegroundPhoneActivity() {
-        return resumed.get() == this;
+    @Override public boolean showUpdateResult() {
+        return phoneUi != null && phoneUi.showUpdateResultOnFocus();
     }
 
     private boolean checkedReleaseNotes;
@@ -907,7 +907,8 @@ public final class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
-        if (!focused || checkedReleaseNotes || phoneUi == null || page.equals("onboarding")
+        if (!focused || phoneUi == null || showUpdateResult()) return;
+        if (checkedReleaseNotes || page.equals("onboarding")
                 || android.appwidget.AppWidgetManager.ACTION_APPWIDGET_CONFIGURE.equals(getIntent().getAction())) return;
         checkedReleaseNotes = true;
         phoneUi.showReleaseNotesAfterUpdate();
