@@ -16,37 +16,43 @@ const androidSavedChoices = JSON.parse(readFileSync(
 const phoneProfile = JSON.parse(readFileSync(new URL('../shared/data/phone-ui-contract.json', import.meta.url), 'utf8'));
 const sharedUiControls = JSON.parse(readFileSync(new URL('../shared/data/ui-contract.json', import.meta.url), 'utf8'));
 
-const bindingIds = ['prayer.zone', 'prayer.method', 'prayer.asr', 'reminders.enabled', 'reminders.voice',
-  'reminders.close', 'appearance.presets', 'appearance.theme', 'appearance.background', 'appearance.cycle'];
-const controlIds = ['quiet.mode', 'quiet.start'];
-const suffixes = ['mode', 'voice', 'before', 'weekdays', 'day-0-sound'];
 const archived = androidSavedChoices.find(row => row.version === 18);
-const controlDefaults = {...archived.defaults.controls, 'quiet.start': '1320', 'reminders.enabled': 'false'};
-function historicalSettings(settings, key, ids, choices, defaults) {
-  return settings.filter(setting => ids.includes(setting[key])).map(setting => {
-    const id = setting[key];
-    const historical = {...setting, default: defaults[id]};
-    if (choices[id]) historical.choices = choices[id];
-    return historical;
-  });
-}
+const migrationBindings = [
+  {id: 'prayer.zone', section: 'calculation', default: 'system', choiceSource: 'timezones'},
+  {id: 'prayer.method', section: 'calculation', default: 'EGYPTIAN'},
+  {id: 'prayer.asr', section: 'calculation', default: 'shafi'},
+  {id: 'reminders.enabled', section: 'audio', default: 'false'},
+  {id: 'reminders.voice', section: 'audio', default: 'almalki', choiceSource: 'voices'},
+  {id: 'reminders.close', section: 'audio', default: '0', since: 16},
+  {id: 'appearance.presets', section: 'appearance', default: 'mihrab', storageId: 'appearance.preset', since: 12},
+  {id: 'appearance.theme', section: 'appearance', default: 'mihrab'},
+  {id: 'appearance.background', section: 'appearance', default: 'miqat_signature', choiceAliases: {solid: 'plain'}},
+  {id: 'appearance.cycle', section: 'appearance', default: '0', since: 15},
+];
 const migrationProfile = {
   version: 18, defaultCity: 'cairo', defaultFajrVoice: archived.defaults.fajrVoice,
   choiceGaps: [], actions: [],
-  shared: phoneProfile.shared.map(binding => bindingIds.includes(binding.id)
-    ? {...binding, default: controlDefaults[binding.storageId ?? binding.id]}
-    : {id: binding.id, state: 'unimplemented', reason: 'Outside the migration fixture.'}),
-  controls: historicalSettings(phoneProfile.controls, 'id', controlIds, archived.controls, controlDefaults),
-  perPrayer: historicalSettings(phoneProfile.perPrayer, 'suffix', suffixes, archived.perPrayer, {...archived.defaults.perPrayer, before: '0'}),
+  shared: sharedUiControls.filter(control => control.shared).map(({id}) =>
+    migrationBindings.find(binding => binding.id === id) ??
+    {id, state: 'unimplemented', reason: 'Outside the migration fixture.'}),
+  controls: [
+    {id: 'quiet.mode', section: 'audio', kind: 'choice', label: 'phone_quiet_mode',
+      choices: archived.controls['quiet.mode'], default: 'silent', since: 2},
+    {id: 'quiet.start', section: 'audio', kind: 'number', editor: 'time', label: 'phone_quiet_start',
+      minimum: 0, maximum: 1439, step: 1, default: '1320', since: 2},
+  ],
+  perPrayer: [
+    {suffix: 'mode', kind: 'choice', label: 'phone_mode',
+      choices: archived.perPrayer.mode, default: 'adhan'},
+    {suffix: 'voice', kind: 'choice', label: 'phone_prayer_voice', choices: 'prayerVoices', default: 'inherit'},
+    {suffix: 'before', kind: 'number', label: 'phone_before', minimum: 0, maximum: 60, step: 1, default: '0'},
+    {suffix: 'weekdays', kind: 'number', label: 'phone_weekdays',
+      minimum: 0, maximum: 127, step: 1, default: '127', since: 2},
+    {suffix: 'day-0-sound', kind: 'choice', label: 'phone_day_sound',
+      choices: archived.perPrayer['day-0-sound'], default: 'inherit', since: 4},
+  ],
 };
-const beforeMigration = captureAndroidPhoneSavedChoices(migrationProfile);
-const recordedRecipes = Object.assign({}, ...androidSavedChoices.map(row => row.presetRecipes));
-const migrationHistory = [{
-  ...beforeMigration,
-  perPrayer: Object.fromEntries(Object.entries(archived.perPrayer).filter(([suffix]) => suffixes.includes(suffix))),
-  presetRecipes: Object.fromEntries(beforeMigration.controls['appearance.theme'].filter(id => id !== 'custom')
-    .map(id => [id, recordedRecipes[id]])),
-}];
+const migrationHistory = [captureAndroidPhoneSavedChoices(migrationProfile)];
 const nextMigrationProfile = () => ({...structuredClone(migrationProfile), version: 19});
 const choiceGap = (id, ...values) => ({id, values, state: 'unimplemented', reason: 'Fixture choice retirement.'});
 function prayerRules(version, suffix, from, to) {
@@ -121,6 +127,7 @@ test('Android validates imported choices, city settings and playable defaults be
   assert.deepEqual(generatePhone('android', profile, rules, history).choiceMigrations, rules);
 });
 test('only Android packages well-formed versioned choice migrations', () => {
+  assert.deepEqual(migrationHistory[0].perPrayer.mode, archived.perPrayer.mode);
   const profile = nextMigrationProfile();
   profile.controls.find(item => item.id === 'quiet.mode').choices = ['off', 'silent'];
   const migration = {version: profile.version, id: 'quiet.mode', from: 'vibration', to: 'silent'};
@@ -253,14 +260,13 @@ test('Android retires a choice only with a migration newer than the saved schema
 });
 test('Android quiet hours Off cannot migrate to a mode that enables alerts', () => {
   const profile = nextMigrationProfile();
-  const id = 'quiet.mode';
-  profile.controls.find(item => item.id === id).choices = ['vibration', 'silent'];
-  const rule = {version: 19, id, from: 'off', to: 'silent'};
+  const rule = {version: 19, id: 'quiet.mode', from: 'off', to: 'silent'};
+  profile.controls.find(item => item.id === rule.id).choices = ['vibration', 'silent'];
   for (const [candidate, rules, archived, error] of [
     [profile, [], [], /Saved Android choice requires a migration: quiet\.mode \(off\) from schema 18/],
     [profile, [rule], [], /Android quiet hours Off must continue to suppress alerts/],
     [profile, [{...rule, to: 'vibration'}], [], /Android quiet hours Off must continue to suppress alerts/],
-    [{...profile, version: 20}, [{...rule, to: 'retired-middle'}, {version: 20, id, from: 'retired-middle', to: 'silent'}],
+    [{...profile, version: 20}, [{...rule, to: 'retired-middle'}, {...rule, version: 20, from: 'retired-middle'}],
       [captureAndroidPhoneSavedChoices(profile)], /Android quiet hours Off must continue to suppress alerts/],
   ]) assert.throws(() => generateAndroidFixture(candidate, rules, archived), error);
 });
@@ -565,13 +571,10 @@ test('Android choice migrations end at choices that can load independently', () 
 test('retiring Ember preserves the packaged artwork on both phones', () => {
   const preset = {version: 19, id: 'appearance.preset', from: 'ember', to: 'mihrab'};
   const theme = {...preset, id: 'appearance.theme'};
-  const profile = nextMigrationProfile();
+  const profile = {...nextMigrationProfile(), choiceGaps: [choiceGap('appearance.presets', 'ember')]};
   const themeGap = choiceGap(theme.id, 'ember');
-  profile.choiceGaps.push(themeGap);
-  assert.throws(() => recordAndroidPhoneSavedChoices(profile, [theme], migrationHistory),
+  assert.throws(() => recordAndroidPhoneSavedChoices({...profile, choiceGaps: [themeGap]}, [theme], migrationHistory),
     /Android preset requires a matching theme choice: ember/);
-
-  profile.choiceGaps = [choiceGap('appearance.presets', 'ember')];
   const afterPreset = recordAndroidPhoneSavedChoices(profile, [preset], migrationHistory);
   const withoutTheme = {...profile, choiceGaps: [...profile.choiceGaps, themeGap]};
   const both = [theme, preset];
@@ -617,22 +620,18 @@ test('the portable recipe catalog retains Ember after shared chooser retirement'
 });
 test('standalone background aliases require packaged artwork and canonical saved IDs', () => {
   const id = 'appearance.background';
-  for (const [from, invalid, to, error] of [
-    ['dunes', 'android_dunes', 'golden_coast', /Android standalone background has no packaged artwork or recipe: android_dunes/],
-    ['halo', 'solid', 'plain', /Android standalone background must use a canonical ID: solid/],
+  for (const [from, invalid, to, replacementAliases, error] of [
+    ['dunes', 'android_dunes', 'golden_coast', {dunes: 'golden_coast'}, /Android standalone background has no packaged artwork or recipe: android_dunes/],
+    ['halo', 'solid', 'plain', {}, /Android standalone background must use a canonical ID: solid/],
   ]) {
     const profile = nextMigrationProfile();
-    const aliases = profile.shared.find(control => control.id === id).choiceAliases;
-    aliases[from] = invalid;
+    const binding = profile.shared.find(control => control.id === id);
+    const aliases = binding.choiceAliases;
+    binding.choiceAliases = {...aliases, [from]: invalid};
     const rule = {version: 19, id, from, to};
     assert.throws(() => recordAndroidPhoneSavedChoices(profile, [rule], migrationHistory), error);
-    if (from === 'dunes') {
-      aliases[from] = to;
-      profile.choiceGaps.push(choiceGap(id, to));
-    } else {
-      delete aliases[from];
-      profile.choiceGaps.push(choiceGap(id, from));
-    }
+    binding.choiceAliases = {...aliases, ...replacementAliases};
+    profile.choiceGaps.push(choiceGap(id, replacementAliases[from] ?? from));
     const history = recordAndroidPhoneSavedChoices(profile, [rule], migrationHistory);
     const phone = generatePhone('android', profile, [rule], history);
     assert.deepEqual(phone.choiceMigrations, [rule]);
