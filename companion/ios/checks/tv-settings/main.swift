@@ -364,7 +364,8 @@ for path in ["info", "remote", "command", "settings", "adhan-default"] {
         guard let failure = TVConnectionError.httpFailure(status: status, path: path) else {
             preconditionFailure("Ordinary HTTP failure accepted as a protocol reply")
         }
-        precondition(failure == .unconfirmed && !TVConnectionError.invalidatesAccess(failure))
+        let expected: TVConnectionError = path == "remote" && (500..<600).contains(status) ? .inventoryTemporarilyUnavailable : .unconfirmed
+        precondition(failure == expected && !TVConnectionError.invalidatesAccess(failure))
     }
 }
 for code in [URLError.Code.networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost, .timedOut] {
