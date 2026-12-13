@@ -33,7 +33,9 @@ function load(store, callback) {
     var identity;
     try {
       var pki = library(), cert = pki.createCertificate(), attrs = [{name: 'commonName', value: 'Miqat'}];
-      cert.publicKey = pki.publicKeyFromPem(publicKey); cert.serialNumber = '00' + crypto.randomBytes(16).toString('hex');
+      cert.publicKey = pki.publicKeyFromPem(publicKey);
+      // X.509 requires a positive, minimally encoded serial number.
+      cert.serialNumber = '01' + crypto.randomBytes(16).toString('hex');
       cert.validity.notBefore = new Date('2020-01-01T00:00:00Z'); cert.validity.notAfter = new Date('2050-01-01T00:00:00Z');
       cert.setSubject(attrs); cert.setIssuer(attrs);
       cert.setExtensions([{name: 'basicConstraints', cA: false}, {name: 'keyUsage', digitalSignature: true, keyEncipherment: true}, {name: 'extKeyUsage', serverAuth: true}]);
