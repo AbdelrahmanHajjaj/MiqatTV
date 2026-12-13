@@ -1532,6 +1532,10 @@ final class PhoneUiCheck {
         values.keySet().retainAll(previous.idsAt(savedVersion));
         values.putAll(Map.of("appearance.preset", "ember", "appearance.theme", "ember", background, "dunes"));
         String stored = new JSONObject().put("version", savedVersion).put("values", new JSONObject(values)).toString();
+        JSONObject standalone = new JSONObject(stored);
+        standalone.getJSONObject("values").put("appearance.theme", "mihrab");
+        check(PhoneStore.parse(target, standalone.toString()).value(background).equals("plain"),
+                "A standalone background with a different theme must use the declared migration");
 
         int laterVersion = targetVersion + 1;
         String preset = "appearance.preset";
@@ -1547,6 +1551,11 @@ final class PhoneUiCheck {
                 .put("id", preset).put("from", "ember").put("to", "mihrab");
         presetRetired.getJSONArray("choiceMigrations").put(presetRule);
         PhoneData retainedEmber = new PhoneData(historical, presetRetired);
+        JSONObject simultaneous = new JSONObject(presetRetired.toString());
+        simultaneous.getJSONArray("choiceMigrations").getJSONObject(0).put("version", laterVersion);
+        simultaneous.getJSONArray("presetBackgroundMigrations").getJSONObject(0).put("version", laterVersion);
+        PhoneData simultaneousEmber = new PhoneData(historical, simultaneous);
+
         JSONObject legacyBefore = new JSONObject(target.source.toString());
         JSONObject legacyArt = legacyBefore.getJSONObject("backgroundArt");
         check(legacyArt.getJSONObject("recipes").remove("ember") != null, "Ember must have a packaged theme recipe");
@@ -1614,11 +1623,12 @@ final class PhoneUiCheck {
             String previousSettings = prefs.getString("settings", null);
             check(!new JSONObject(previousSettings).getJSONObject("values").has(laterPrayerField),
                     "The saved record must omit the later per-prayer setting");
-            record RecipeVariant(PhoneData before, PhoneData after) {}
-            for (RecipeVariant variant : List.of(new RecipeVariant(target, retainedEmber),
-                    new RecipeVariant(legacyEmberPreset, legacyRetainedEmber))) {
+            record RecipeVariant(PhoneData before, PhoneData after, String settings) {}
+            for (RecipeVariant variant : List.of(new RecipeVariant(target, retainedEmber, previousSettings),
+                    new RecipeVariant(legacyEmberPreset, legacyRetainedEmber, previousSettings),
+                    new RecipeVariant(previous, simultaneousEmber, stored))) {
                 synchronized (PhoneStore.LOCK) {
-                    check(prefs.edit().putString("settings", previousSettings).commit(), "Could not seed the saved Ember theme");
+                    check(prefs.edit().putString("settings", variant.settings()).commit(), "Could not seed the saved Ember theme");
                     cache.set(null, variant.before());
                 }
                 check(PhoneStore.read(a).background().equals("dunes"), "The original Ember preset must resolve Dunes");
@@ -1654,7 +1664,7 @@ final class PhoneUiCheck {
                     View apply = a.body.findViewWithTag("phone.appearance.apply");
                     check(preview != null && Arrays.equals(artworkRaster((View) preview.getParent()), beforeRetirement.get())
                                     && a.body.findViewWithTag("phone.appearance.theme.option.ember").isSelected()
-                                    && apply != null && apply.isEnabled() && previousSettings.equals(prefs.getString("settings", null)),
+                                    && apply != null && apply.isEnabled() && variant.settings().equals(prefs.getString("settings", null)),
                             "Reselecting the retained Ember theme must preview Dunes before Apply");
                     apply.performClick();
                 });
@@ -1674,6 +1684,24 @@ final class PhoneUiCheck {
             on(test, () -> {
                 if (!a.phoneUi.back()) a.render();
             });
+        }
+
+        Catalog withoutEmber = new Catalog(a);
+        withoutEmber.data.getJSONObject("themes").remove("ember");
+        for (PhoneData before : List.of(retainedEmber, simultaneousEmber)) {
+            JSONObject removed = new JSONObject(before.source.toString());
+            List<String> themes = before.options(before.controls.get("appearance.theme"));
+            check(themes.remove("ember"), "The retained theme fixture must offer Ember");
+            appearanceFixtureControl(removed, "appearance.theme").put("choices", new JSONArray(themes));
+            JSONObject art = removed.getJSONObject("backgroundArt");
+            art.getJSONObject("recipes").remove("ember");
+            art.getJSONObject("recipeAliases").remove("ember");
+            removed.getJSONArray("choiceMigrations").put(new JSONObject(presetRule.toString()).put("id", "appearance.theme"));
+            PhoneStore replaced = PhoneStore.parse(new PhoneData(withoutEmber, removed), stored);
+            String expectedBackground = before == retainedEmber ? "theme" : "plain";
+            check(replaced.value(preset).equals("mihrab") && replaced.value("appearance.theme").equals("mihrab")
+                            && replaced.value(background).equals(expectedBackground),
+                    "Removing Ember must use the historical recipe at the version that retires Dunes");
         }
     }
 
