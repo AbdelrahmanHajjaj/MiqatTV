@@ -1,0 +1,7 @@
+[
+  {
+    "id": "about.auto-updates",
+    "state": "os-unsupported",
+    "reason": "The browser preview cannot install Android application packages."
+  }
+]

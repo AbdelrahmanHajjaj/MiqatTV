@@ -8,6 +8,7 @@
 - For a paired LG TV, the phone checks the installed version before downloading a public update. It checks again before offering the package. If the TV disconnects during either check, you can reconnect from the same screen.
 - From a paired phone, choose City default for the calculation method or Automatic for digits on Android TV. On LG, choose the TV’s saved Custom palette, select additional backgrounds, or follow the TV’s system language and clock format.
 - On Android phones, Back from LG update setup returns to the selected TV and keeps the release channel last chosen in the guide.
+- Turn on “Install updates automatically” in About to install updates in the background at local midnight on Miqat Phone and Android TV. Pressing Back keeps an update running. If it fails, Miqat lets you know the next time you open it.
 - After an Android phone restarts, newly scheduled test alerts still arrive and results from before the restart are cleared.
 - GitHub preview builds now include pending changes in the in-app changelog.
 - Android TV rejects theme files with repeated fields.

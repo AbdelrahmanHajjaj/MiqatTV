@@ -19,6 +19,7 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
+| `about.auto-updates` | os-unsupported | The webOS app relies on the store or a paired installer to install updates. |
 | `reminders.pause-media` | os-unsupported | Retail webOS provides no supported playback command for another app or an HDMI source. |
 | `radio.screen-off` | os-unsupported | No supported production panel-off integration on the tested old LG. |
 | `display.hide-system-apps` | os-unsupported | Uses an allowlisted shortcut snapshot; live installed/system-app classification is unavailable on the tested firmware. |
@@ -81,6 +82,7 @@ must account for every other ID; this report alone does not prove implementation
 
 | Control | State | Reason |
 | --- | --- | --- |
+| `about.auto-updates` | os-unsupported | Apple manages automatic app updates on iPhone. |
 | `about.check-updates` | os-unsupported | The iPhone app is updated through its Apple distribution channel. |
 | `reminders.pause-media` | os-unsupported | iOS audio sessions can interrupt other audio, while playback commands belong to the app playing the media. |
 | `device.companion` | product-hidden | Miqat on iPhone pairs with TVs as a client and leaves management of trusted phones on the TV. |

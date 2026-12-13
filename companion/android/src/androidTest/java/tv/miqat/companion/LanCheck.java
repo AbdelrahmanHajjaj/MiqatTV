@@ -1382,7 +1382,7 @@ final class LanCheck {
         }
         String expectedChannel = changeChannel ? "staging" : channel;
         java.util.function.Supplier<String> diagnostic = () -> guideBackState(test, activity);
-        PhoneRuntimeCheck.await(test, () -> activity.isForegroundPhoneActivity() && activity.hasWindowFocus(),
+        PhoneRuntimeCheck.await(test, () -> activity.hasWindowFocus() && activity.body.isShown() && page.equals(activity.page),
                 5000, diagnostic);
         int networkGeneration = activity.networkGeneration;
         if (activity.ar) LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
@@ -1415,7 +1415,7 @@ final class LanCheck {
         String[] state = new String[1];
         test.runOnMainSync(() -> {
             android.view.View focus = activity.getCurrentFocus();
-            state[0] = "Setup Back: page=" + activity.page + ", foreground=" + activity.isForegroundPhoneActivity()
+            state[0] = "Setup Back: page=" + activity.page
                     + ", windowFocus=" + activity.hasWindowFocus() + ", focusedTag=" + (focus == null ? null : focus.getTag())
                     + ", networkBusy=" + activity.networkBusy;
         });

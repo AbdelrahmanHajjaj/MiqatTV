@@ -2,7 +2,10 @@ package tv.miqat.home;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.RectF;
@@ -20,6 +23,7 @@ import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.widget.ImageView;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import com.batoulapps.adhan.Madhab;
 import java.io.ByteArrayOutputStream;
@@ -37,6 +41,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.IntConsumer;
 import org.json.JSONArray;
+import tv.miqat.companion.about.UpdateJob;
 import tv.miqat.core.UiContract;
 import tv.miqat.core.UiControl;
 
@@ -50,6 +55,7 @@ final class UiContractDeviceCheck {
         SettingsActivity[] active = new SettingsActivity[1];
         StringBuilder trace = new StringBuilder();
         try {
+            checkDailyStartup(test);
             Prefs.City city = Prefs.city(test.getTargetContext());
             PrayerMethod customMethod = city.method == PrayerMethod.EGYPTIAN ? PrayerMethod.UMM_AL_QURA : PrayerMethod.EGYPTIAN;
             prefs.edit().putString("city", city.id).putString("method", customMethod.name())
@@ -180,6 +186,7 @@ final class UiContractDeviceCheck {
                 }
                 checkAbout(test, active[0]);
                 bound.add("about.check-updates");
+                bound.add("about.auto-updates");
                 bound.add("about.changelog");
                 bound.add("about.credits");
                 key(test, active[0], KeyEvent.KEYCODE_BACK);
@@ -1237,12 +1244,85 @@ final class UiContractDeviceCheck {
                 onMain(test, () -> aboutFits(opened, scale));
                 aboutPages(test, opened, scale);
             });
+            checkDailyUpdate(test, opened);
         } finally {
             if (about != null) onMain(test, about::finish);
             test.removeMonitor(monitor);
         }
         aboutAfterUpdate(test, settings);
         waitFocus(settings);
+    }
+
+    static void checkDailyStartup(Instrumentation test) {
+        Context context = test.getTargetContext();
+        JobScheduler jobs = context.getSystemService(JobScheduler.class);
+        JobInfo original = jobs.getPendingJob(UpdateJob.DAILY);
+        SharedPreferences prefs = Prefs.of(context);
+        boolean present = prefs.contains(AboutActivity.AUTO_UPDATES);
+        boolean enabled = prefs.getBoolean(AboutActivity.AUTO_UPDATES, false);
+        Activity home = null;
+        try {
+            check(prefs.edit().putBoolean(AboutActivity.AUTO_UPDATES, false).commit(), "Save TV update opt-out");
+            JobInfo stale = new JobInfo.Builder(UpdateJob.DAILY, new android.content.ComponentName(context, UpdateJob.class))
+                    .setPersisted(true).setMinimumLatency(86_400_000).build();
+            check(jobs.schedule(stale) == JobScheduler.RESULT_SUCCESS, "Queue a stale TV daily job");
+            home = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            check(jobs.getPendingJob(UpdateJob.DAILY) == null, "Starting Home removes a stale job with automatic updates off");
+        } finally {
+            if (home != null) onMain(test, home::finish);
+            SharedPreferences.Editor restore = prefs.edit();
+            if (present) restore.putBoolean(AboutActivity.AUTO_UPDATES, enabled);
+            else restore.remove(AboutActivity.AUTO_UPDATES);
+            check(restore.commit(), "Restore saved TV update preference");
+            if (original == null) jobs.cancel(UpdateJob.DAILY);
+            else check(jobs.schedule(original) == JobScheduler.RESULT_SUCCESS, "Restore original TV daily job");
+        }
+    }
+
+    private static void checkDailyUpdate(Instrumentation test, AboutActivity about) {
+        JobScheduler scheduler = about.getSystemService(JobScheduler.class);
+        JobInfo previous = scheduler.getPendingJob(UpdateJob.DAILY);
+        SharedPreferences prefs = Prefs.of(about);
+        boolean hadSetting = prefs.contains(AboutActivity.AUTO_UPDATES);
+        boolean wasEnabled = prefs.getBoolean(AboutActivity.AUTO_UPDATES, false);
+        AboutActivity reopened = null;
+        try {
+            onMain(test, () -> {
+                Switch toggle = about.root.findViewWithTag("about.auto-updates");
+                check(toggle != null && toggle.isFocusable() && toggle.isChecked() == wasEnabled,
+                        "About shows the current daily update setting");
+                if (toggle.isChecked()) toggle.performClick();
+                java.time.ZonedDateTime now = java.time.ZonedDateTime.now();
+                long untilMidnight = java.time.Duration.between(now, now.toLocalDate().plusDays(1)
+                        .atStartOfDay(now.getZone())).toMillis();
+                toggle.performClick();
+                JobInfo scheduled = scheduler.getPendingJob(UpdateJob.DAILY);
+                check(scheduled != null && !scheduled.isPeriodic() && scheduled.isPersisted()
+                                && Math.abs(scheduled.getMinLatencyMillis() - untilMidnight) < 5000,
+                        "Automatic updates schedule one check at the next local midnight");
+            });
+            key(test, about, KeyEvent.KEYCODE_BACK);
+            check(about.isFinishing() && scheduler.getPendingJob(UpdateJob.DAILY) != null,
+                    "Daily updates stay scheduled after Back");
+            reopened = (AboutActivity) test.startActivitySync(new Intent(test.getTargetContext(), AboutActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            AboutActivity visible = reopened;
+            onMain(test, () -> {
+                Switch toggle = visible.root.findViewWithTag("about.auto-updates");
+                check(toggle.isChecked(), "Reopening About keeps daily updates enabled");
+                toggle.performClick();
+                check(!toggle.isChecked() && scheduler.getPendingJob(UpdateJob.DAILY) == null,
+                        "Turning off daily updates cancels the scheduled check");
+            });
+        } finally {
+            if (reopened != null) onMain(test, reopened::finish);
+            if (previous == null) scheduler.cancel(UpdateJob.DAILY);
+            else check(scheduler.schedule(previous) == JobScheduler.RESULT_SUCCESS, "Restore daily update schedule");
+            SharedPreferences.Editor restore = prefs.edit();
+            if (hadSetting) restore.putBoolean(AboutActivity.AUTO_UPDATES, wasEnabled);
+            else restore.remove(AboutActivity.AUTO_UPDATES);
+            check(restore.commit(), "Restore daily update setting");
+        }
     }
 
     private static void atInterfaceScales(SharedPreferences prefs, IntConsumer verify) {

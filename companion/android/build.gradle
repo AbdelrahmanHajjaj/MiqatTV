@@ -45,6 +45,7 @@ android {
     // The in-app language choice must remain available offline.
     bundle { language { enableSplit = false } }
     packaging.resources.excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF']
+    sourceSets.androidTest.java.srcDir file('../android-shared/src/androidTest/java')
     sourceSets.main {
         java.srcDir layout.buildDirectory.dir('generated/shared-ui')
         java.srcDir generatedAdhan

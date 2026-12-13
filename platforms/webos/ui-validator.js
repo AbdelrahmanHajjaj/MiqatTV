@@ -3,6 +3,11 @@
 
 var hidden = [
   {
+    "id": "about.auto-updates",
+    "state": "os-unsupported",
+    "reason": "The webOS app relies on the store or a paired installer to install updates."
+  },
+  {
     "id": "reminders.pause-media",
     "state": "os-unsupported",
     "reason": "Retail webOS provides no supported playback command for another app or an HDMI source."

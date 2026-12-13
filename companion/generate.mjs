@@ -452,8 +452,9 @@ export function generate(platforms = ['android','lg']) {
     const gaps = read(gapPath + 'ui-gaps.json'), choiceGaps = read(gapPath + 'ui-choice-gaps.json');
     const unsupported = new Set(gaps.map(x=>x.id));
     const localAppearance = id => ['appearance.advanced', 'appearance.apply', 'appearance.presets'].includes(id);
+    const tvOnlySettings = ['reminders.pause-media', 'about.auto-updates'];
     const entries = all.map(c=>{
-      const onDevice = c.id === 'reminders.pause-media' || platform === 'lg' && c.section === 'favourites' && c.kind === 'action';
+      const onDevice = tvOnlySettings.includes(c.id) || platform === 'lg' && c.section === 'favourites' && c.kind === 'action';
       const localPlayback = platform === 'lg' && c.id === 'radio.playback';
       const missing = choiceGaps.find(x=>x.id===c.id)?.values || [];
       let options = c.options.filter(x=>!missing.includes(x.value));

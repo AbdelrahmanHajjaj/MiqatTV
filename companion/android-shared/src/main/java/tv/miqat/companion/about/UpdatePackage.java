@@ -1,6 +1,5 @@
 package tv.miqat.companion.about;
 
-import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
@@ -17,6 +16,7 @@ import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.net.URL;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.function.IntConsumer;
 import javax.net.ssl.HttpsURLConnection;
@@ -26,16 +26,40 @@ final class UpdatePackage {
     static final int VERIFYING = -2;
     private static final int MAX_SIZE = 100 * 1024 * 1024;
     private static final int TIMEOUT_MS = 15_000;
+    private static final String TEMP_PREFIX = "miqat-update-";
+    private static boolean stagingStarted;
 
     private UpdatePackage() {}
 
+    private static synchronized void recoverInterruptedStaging(Context context, Path input) {
+        if (stagingStarted) return;
+        PackageInstaller installer = context.getPackageManager().getPackageInstaller();
+        for (PackageInstaller.SessionInfo session : installer.getMySessions()) {
+            if (!session.isSealed() && context.getPackageName().equals(session.getAppPackageName())) {
+                try {
+                    installer.abandonSession(session.getSessionId());
+                } catch (SecurityException unavailable) {
+                    Log.w("MiqatUpdate", "Could not abandon interrupted staging session " + session.getSessionId(), unavailable);
+                }
+            }
+        }
+        try (var downloads = Files.newDirectoryStream(context.getCacheDir().toPath(), TEMP_PREFIX + "*.apk")) {
+            for (Path file : downloads)
+                if (!file.equals(input) && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) Files.deleteIfExists(file);
+        } catch (IOException | java.nio.file.DirectoryIteratorException failure) {
+            Log.w("MiqatUpdate", "Could not reclaim interrupted update downloads", failure);
+        }
+        stagingStarted = true;
+    }
+
     static int stage(Context context, AboutUpdates.Result update, IntConsumer progress)
             throws IOException, PackageManager.NameNotFoundException {
-        Path apk = Files.createTempFile(context.getCacheDir().toPath(), "miqat-update-", ".apk");
+        recoverInterruptedStaging(context, null);
+        Path apk = Files.createTempFile(context.getCacheDir().toPath(), TEMP_PREFIX, ".apk");
         try {
             download(new URL(update.url()), apk, progress);
             progress.accept(VERIFYING);
-            return stage(context, apk, update);
+            return writeSession(context, apk, update);
         } finally {
             try {
                 Files.deleteIfExists(apk);
@@ -46,6 +70,11 @@ final class UpdatePackage {
     }
 
     static int stage(Context context, Path apk, AboutUpdates.Result update) throws IOException, PackageManager.NameNotFoundException {
+        recoverInterruptedStaging(context, apk.toAbsolutePath().normalize());
+        return writeSession(context, apk, update);
+    }
+
+    private static int writeSession(Context context, Path apk, AboutUpdates.Result update) throws IOException, PackageManager.NameNotFoundException {
         verify(context, apk, update);
         if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
         PackageInstaller installer = context.getPackageManager().getPackageInstaller();
@@ -66,17 +95,34 @@ final class UpdatePackage {
         }
     }
 
-    static void confirm(Activity activity, int id, String failureText) throws IOException {
-        PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
-        Intent result = new Intent(activity, UpdateConfirmation.class).putExtra(UpdateConfirmation.FAILURE_TEXT, failureText);
-        int flags = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
-        PendingIntent status = PendingIntent.getActivity(activity, id, result, flags);
+    static void confirm(Context context, int id, AboutUpdates.Result update, UpdateNotifications.Labels labels) throws IOException {
+        PackageInstaller installer = context.getPackageManager().getPackageInstaller();
+        PendingIntent status = statusReceiver(context, id, labels);
         try (PackageInstaller.Session session = installer.openSession(id)) {
-            session.commit(status.getIntentSender());
+            synchronized (UpdateConfirmation.class) {
+                UpdateConfirmation.recordCommit(context, id, update);
+                session.commit(status.getIntentSender());
+            }
         } catch (IOException | RuntimeException failure) {
             status.cancel();
             throw failure;
         }
+    }
+
+    static PendingIntent statusReceiver(Context context, int id, UpdateNotifications.Labels labels) {
+        Intent result = new Intent(context, UpdateConfirmation.class)
+                .putExtra(UpdateConfirmation.TITLE, labels.title())
+                .putExtra(UpdateConfirmation.INSTALL, labels.install());
+        return callback(context, id, result, 0);
+    }
+
+    static boolean hasCallback(Context context, int id) {
+        return callback(context, id, new Intent(context, UpdateConfirmation.class), PendingIntent.FLAG_NO_CREATE) != null;
+    }
+
+    private static PendingIntent callback(Context context, int id, Intent result, int flags) {
+        if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
+        return PendingIntent.getBroadcast(context, id, result, flags);
     }
 
     @SuppressWarnings("deprecation")
