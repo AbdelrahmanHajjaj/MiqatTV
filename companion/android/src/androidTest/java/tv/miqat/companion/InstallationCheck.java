@@ -204,9 +204,16 @@ final class InstallationCheck {
                 SetupActivity current = openManage(test, phone, paired);
                 try {
                     String retry = current.getString(tv.miqat.installer.R.string.try_again);
-                    LiveUiCheck.untilUi(test, () -> current.hasWindowFocus() && !current.isFinishing()
-                            && find(current.getWindow().getDecorView(), phone.t("disconnected")) != null
-                            && find(current.getWindow().getDecorView(), retry) != null);
+                    for (int attempt = 0; attempt < 2; attempt++) {
+                        LiveUiCheck.untilUi(test, () -> {
+                            View root = current.getWindow().getDecorView();
+                            View instruction = find(root, phone.t("tv_adb_paired_continue"));
+                            View button = find(root, retry);
+                            return current.hasWindowFocus() && !current.isFinishing() && find(root, phone.t("disconnected")) != null
+                                    && instruction != null && instruction.isShown() && button != null && button.isEnabled();
+                        });
+                        if (attempt == 0) PhoneUiCheck.on(test, () -> find(current.getWindow().getDecorView(), retry).performClick());
+                    }
                     CompanionCheck.check(adbKey.exists() == hadKey
                             && phone.phones.read().stream().anyMatch(record -> record.credential().equals(paired.credential())),
                             "A connection failure must keep the selected TV in Manage without starting debugging");
@@ -215,7 +222,8 @@ final class InstallationCheck {
                     PhoneUiCheck.on(test, () -> find(current.getWindow().getDecorView(), retry).performClick());
                     LiveUiCheck.untilUi(test, () -> current.isDestroyed() && phone.hasWindowFocus() && phone.page.equals("pair")
                             && phone.getWindow().getDecorView().findViewWithTag("pair.scan") != null);
-                    CompanionCheck.check(adbKey.exists() == hadKey, "A changed grant must return to QR without starting debugging");
+                    CompanionCheck.check(find(phone.getWindow().getDecorView(), phone.t("tv_adb_paired_continue")) == null
+                            && adbKey.exists() == hadKey, "A changed grant must show QR repair without debugging instructions");
                 } finally {
                     if (!current.isDestroyed()) test.runOnMainSync(current::finish);
                 }

@@ -235,7 +235,7 @@ final class LanTv implements TvSettings {
             remoteConnection = null;
             try {
                 result = verified.read();
-            } catch (LanClient.InventoryUnavailable unavailable) {
+            } catch (LanClient.ReadUnavailable unavailable) {
                 online = false;
                 needsRefresh = true;
                 remoteConnection = previous;

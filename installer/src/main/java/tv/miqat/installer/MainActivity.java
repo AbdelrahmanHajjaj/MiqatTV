@@ -60,7 +60,12 @@ public abstract class MainActivity extends Activity {
 
     protected static final class VerificationUnavailable extends IOException {
         private static final long serialVersionUID = 1L;
-        public VerificationUnavailable(String message, Exception cause) { super(message, cause); }
+        private final String instruction;
+
+        public VerificationUnavailable(String message, String instruction, Exception cause) {
+            super(message, cause);
+            this.instruction = instruction;
+        }
     }
 
     protected abstract WirelessCodeAuthorization verifyPairedTarget(String host) throws Exception;
@@ -955,21 +960,21 @@ public abstract class MainActivity extends Activity {
     // Problems
 
     private void connectionFailure(int generation, Exception error, String fallback, Runnable retry) {
-        if (error instanceof VerificationUnavailable) fail(generation, message(error), retry);
+        if (error instanceof VerificationUnavailable unavailable) fail(generation, message(error), unavailable.instruction, retry);
         else fail(generation, fallback);
     }
 
     private void fail(int g, String message) {
-        fail(g, message, this::showFind);
+        fail(g, message, null, this::showFind);
     }
 
-    private void fail(int g, String message, Runnable retry) {
+    private void fail(int g, String message, String instruction, Runnable retry) {
         post(g, () -> {
             stopFinders();
             frame(stage, Hero.Mode.PROBLEM, getString(R.string.problem_title), message);
             LinearLayout card = Ui.card(this);
             card.addView(Ui.label(this, getString(R.string.check_title)));
-            card.addView(Ui.small(this, getString(R.string.check_body)), Ui.wide(this, 8));
+            card.addView(Ui.small(this, instruction == null ? getString(R.string.check_body) : instruction), Ui.wide(this, 8));
             add(card, 20);
             foot(Ui.primary(this, getString(R.string.try_again), v -> go(retry)));
             foot(Ui.secondary(this, getString(R.string.back), v -> back.run()));

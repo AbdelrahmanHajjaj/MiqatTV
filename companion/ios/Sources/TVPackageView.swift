@@ -114,6 +114,9 @@ struct TVPackageView: View {
             }
             if let verificationFailure {
                 Text(preferences.text(verificationFailure.message)).foregroundStyle(.secondary)
+                if managedTV != nil && verificationFailure == .unavailable {
+                    Text(preferences.text("tv_adb_paired_continue"))
+                }
                 Button(preferences.text("refresh")) { verification.refresh() }
                 if case .repair = verificationFailure {
                     NavigationLink(preferences.text("scan_qr")) { TVPairing(preferences: preferences) }

@@ -1113,9 +1113,11 @@ final class FirstUseTests: XCTestCase {
             let refresh = app.buttons[arabic ? "تحديث من التلفاز" : "Refresh from TV"]
             let connect = app.buttons[arabic ? "الاتصال بالتلفاز" : "Connect to TV"]
             let scan = app.buttons[arabic ? "مسح رمز التلفاز" : "Scan TV QR code"]
+            let reopen = app.staticTexts[arabic ? "بعد تفعيل التصحيح، افتح ميقات مجددًا على التلفاز قبل متابعة الإعداد على هاتفك." : "After enabling debugging, reopen Miqat on the TV before continuing setup on your phone."]
             for _ in 0..<2 {
                 reveal(refresh, in: app)
                 XCTAssertTrue(app.staticTexts[arabic ? "غير متصل" : "Disconnected"].exists)
+                XCTAssertTrue(reopen.isHittable)
                 XCTAssertFalse(scan.exists)
                 XCTAssertFalse(connect.exists)
                 tap(refresh)
@@ -1124,6 +1126,7 @@ final class FirstUseTests: XCTestCase {
                 tap(connect)
             }
             reveal(scan, in: app)
+            XCTAssertFalse(reopen.exists)
             XCTAssertFalse(connect.exists)
             app.terminate()
         }

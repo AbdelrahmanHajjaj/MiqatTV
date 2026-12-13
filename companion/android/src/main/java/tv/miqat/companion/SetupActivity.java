@@ -51,7 +51,10 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
                 throw failure;
             }
             String key = LanTv.protocolUpdateMessage(failure, "disconnected");
-            throw new VerificationUnavailable(PhoneData.get(this).text(key, PhoneAlarms.arabic(this)), failure);
+            PhoneData data = PhoneData.get(this);
+            boolean arabic = PhoneAlarms.arabic(this);
+            String instruction = failure instanceof LanClient.ReadUnavailable ? data.text("tv_adb_paired_continue", arabic) : null;
+            throw new VerificationUnavailable(data.text(key, arabic), instruction, failure);
         }
     }
 
