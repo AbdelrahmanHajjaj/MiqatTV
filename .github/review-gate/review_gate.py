@@ -27,6 +27,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from urllib.parse import quote
@@ -37,6 +38,7 @@ ROLES = ("approved", "approved_with_comments", "changes_requested")
 DEFAULT_LABELS = dict(zip(ROLES, ("Approved", "Approved with Comments", "Changes Requested")))
 VERDICT_ROLES = {"APPROVED": "approved", "APPROVED WITH COMMENTS": "approved_with_comments",
                  "NEEDS FIXES": "changes_requested"}
+REVIEW_EVENTS = {"APPROVED": "APPROVE", "APPROVED WITH COMMENTS": "APPROVE", "NEEDS FIXES": "REQUEST_CHANGES"}
 LABELS_VARIABLE = "REVIEW_GATE_LABELS"
 CONTEXT = "review-gate"
 DECISIONS = ("APPROVED", "CHANGES_REQUESTED")
@@ -45,6 +47,9 @@ HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@", re.MULTILINE)
 COMPARE_FILE_LIMIT = 300
 PULL_FILE_LIMIT = 3000
 OWNER_LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")
+SHA = re.compile(r"[0-9a-f]{40}")
+PUSH_LOOKUPS = 3
+PUSH_WAIT = 10
 
 
 class ApiError(Exception):
@@ -60,13 +65,15 @@ class Api:
         self.repository, self.token, self.url = repository, token, url.rstrip("/")
 
     def request(self, method, path, body=None):
+        return self.call(method, f"repos/{self.repository}/{path}", body)
+
+    def call(self, method, path, body=None):
         headers = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {self.token}",
                    "User-Agent": "review-gate", "X-GitHub-Api-Version": "2022-11-28"}
         data = None if body is None else json.dumps(body).encode("utf-8")
         if data is not None:
             headers["Content-Type"] = "application/json"
-        request = urllib.request.Request(f"{self.url}/repos/{self.repository}/{path}", data=data, headers=headers,
-                                         method=method)
+        request = urllib.request.Request(f"{self.url}/{path}", data=data, headers=headers, method=method)
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
                 content = response.read()
@@ -135,10 +142,6 @@ def same_login(first, second):
     return bool(first) and bool(second) and first.lower() == second.lower()
 
 
-def merged_by_bot(pull):
-    return (pull.get("merged_by") or {}).get("type") == "Bot"
-
-
 def label_names(pull):
     return [label["name"] for label in pull.get("labels", [])]
 
@@ -198,6 +201,21 @@ class Gate:
         return [name for name in label_names(pull)
                 if name not in self.verdict_labels or same_login(setters.get(name, (None, None))[0], self.reviewer)]
 
+    def post(self, pull, verdict, body, comments):
+        """As the reviewer: post the native review of the pull request's head when there is a body, then make the
+        verdict's label the only review label the reviewer holds, after the review, since the gate drops a label set
+        before it. Returns the review's address, or an empty string."""
+        label = self.labels[VERDICT_ROLES[verdict]]
+        posted = self.api.request("POST", f"pulls/{pull['number']}/reviews", {
+            "commit_id": pull["head"]["sha"], "event": REVIEW_EVENTS[verdict], "body": body,
+            "comments": comments}) if body else None
+        own = self.reviewer_labels(pull)
+        for name in self.held_labels(pull):
+            if (name == label) != (name in own):
+                self.api.remove_label(pull["number"], name)
+        self.api.request("POST", f"issues/{pull['number']}/labels", {"labels": [label]})
+        return (posted or {}).get("html_url", "")
+
     def note(self, text):
         self.log.append(text)
 
@@ -209,6 +227,9 @@ class Gate:
             if not pulls:
                 return self.log
             number = pulls[0]["number"]
+        elif name == "push":
+            self.check_push(event)
+            return self.log
         elif name == "pull_request_target":
             number = event["pull_request"]["number"]
             if event["action"] == "closed":
@@ -388,11 +409,22 @@ class Gate:
         return found
 
     def owner_logins(self, pull):
+        """The owners whose approval counts: REVIEW_GATE_OWNERS, and for a user's repository the user too, since an
+        agent acting as the user opens pull requests the user can't approve. A collaborator who can't read the
+        variable of a user's repository gets the user alone."""
         owner = pull["base"]["repo"]["owner"]
-        if owner.get("type") == "User":
-            return [owner["login"]]
-        value = self.owners() if callable(self.owners) else self.owners
-        return [login for login in owner_logins(value) if not same_login(login, self.reviewer)]
+        user = owner.get("type") == "User"
+        try:
+            value = self.owners() if callable(self.owners) else self.owners
+        except ApiError as error:
+            if not (user and error.status == 403):
+                raise
+            self.note(f"REVIEW_GATE_OWNERS could not be read ({error}); counting the repository's owner only")
+            value = ""
+        listed = [login for login in owner_logins(value) if not same_login(login, self.reviewer)]
+        if not user:
+            return listed
+        return [owner["login"], *(login for login in listed if not same_login(login, owner["login"]))]
 
     def owner_problem(self, pull):
         """Why the pull request still needs an owner's approval, or None when it changes no owner-approval path or an
@@ -422,10 +454,32 @@ class Gate:
             self.api.status(sha, "success", f"Approved by {self.reviewer} for {sha[:12]}.")
         self.note(f"status {'failure' if problem else 'success'} on {sha}")
 
-    def check_merge(self, pull):
-        if not merged_by_bot(pull):
-            self.note(f"merge of {pull['head']['sha']} was by a user")
+    def check_push(self, event):
+        """A push to the default branch that no merged pull request made opens an issue naming who pushed. GitHub can't
+        tell whether an agent or a person pushed, so every direct push does, an owner's deliberate one included. A
+        merge never force pushes, so a forced push does too, even back to an earlier merge commit."""
+        default = event["repository"]["default_branch"]
+        head = event.get("after", "")
+        if event.get("ref") != f"refs/heads/{default}" or event.get("deleted") or not SHA.fullmatch(head):
             return
+        for attempt in range(0 if event.get("forced") else PUSH_LOOKUPS):
+            if any(pull.get("merged_at") and pull.get("merge_commit_sha") == head
+                   for pull in self.api.request("GET", f"commits/{head}/pulls")):
+                self.note(f"push of {head} came from a merged pull request")
+                return
+            if attempt + 1 < PUSH_LOOKUPS:
+                time.sleep(PUSH_WAIT)
+        pusher = (event.get("pusher") or {}).get("name") or (event.get("sender") or {}).get("login") or "unknown"
+        forced = ", forced," if event.get("forced") else ""
+        self.api.issue(f"Direct push to {default}",
+                       f"{pusher} pushed{forced} {event.get('before', '')[:12]}..{head[:12]} to {default} without a merged "
+                       "pull request, so no review gated it.\n\nChanges reach the default branch through a pull request "
+                       "with the reviewer's approval of its head.")
+        self.note(f"opened an issue: direct push of {head}")
+
+    def check_merge(self, pull):
+        """Every merge, since agents acting through a member's sign-in merge as that member: one without a valid
+        approval opens an issue naming who merged it."""
         problem = self.problem(pull, self.reviewer_labels(pull))
         if not problem:
             self.note(f"merge of {pull['head']['sha']} was approved")
