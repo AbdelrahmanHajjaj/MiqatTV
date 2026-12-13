@@ -111,9 +111,11 @@ struct LGInstallation {
         if !Task.isCancelled { _ = try? await execute(cleanup) }
     }
 
-    func launch() async throws {
+    func launch(ifAuthorized authorize: @MainActor () async -> Bool) async throws -> Bool {
+        guard await authorize() else { return false }
         let data = try await execute(Self.luna("com.webos.applicationManager/launch", json: #"{"id":"\#(LgPackage.packageID)"}"#))
         _ = try Self.reply(data)
+        return true
     }
 
     private func execute(_ command: Command) async throws -> Data {

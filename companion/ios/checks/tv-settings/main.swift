@@ -202,7 +202,10 @@ for profile in ["android", "lg"] {
             throw TVConnectionError.denied
         }
         preconditionFailure("A denied identity authorized a saved TV update")
-    } catch TVConnectionError.denied { precondition(identityReads == 1) }
+    } catch TVConnectionError.denied {
+        let failure = InstallerVerificationFailure(TVConnectionError.denied, samePairing: update.matches(target))
+        precondition(identityReads == 1 && failure == .repair("scan_other"))
+    }
     var reassigned = target
     reassigned.endpoint = TVEndpoint(url: target.endpoint.url, pin: "another TV at the saved address")
     for stale in [nil, target.repairingAddress(newAddress), reassigned, replacementTV, pendingTV] {

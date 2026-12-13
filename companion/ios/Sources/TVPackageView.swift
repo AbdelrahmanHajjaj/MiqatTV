@@ -149,8 +149,11 @@ struct TVPackageView: View {
                                 Button(preferences.text("lg_install")) {
                                     performInstallerAction {
                                         guard self.package?.url == package.url, canInstall(package) else { return }
-                                        if setup == .lg { lg.install(package, updateOnly: installerPage.updatesLG) }
-                                        else { android.install(package) }
+                                        if setup == .lg {
+                                            lg.install(package, updateOnly: installerPage.updatesLG) {
+                                                if self.package?.url == package.url { self.package = nil }
+                                            }
+                                        } else { android.install(package) }
                                     }
                                 }
                                 Button(preferences.text("cancel"), role: .cancel) {}
@@ -559,7 +562,8 @@ struct TVPackageView: View {
                 LabeledContent(preferences.text("lg_address"), value: lg.address)
                 if let version = lg.installed {
                     LabeledContent(preferences.text("lg_current_version"), value: version)
-                    Button(preferences.text("lg_launch")) { lg.launch() }.disabled(task != nil)
+                    Button(preferences.text("lg_launch")) { lg.launch(ifAuthorized: authorizeInstallerAction) }
+                        .disabled(task != nil)
                 } else {
                     Text(preferences.text("lg_not_installed")).foregroundStyle(.secondary)
                 }
@@ -642,11 +646,17 @@ struct TVPackageView: View {
 
     private func performInstallerAction(_ perform: @escaping @MainActor () -> Void) {
         guard installerAvailable, task == nil else { return }
-        guard let pairedAction else { perform(); return }
+        guard pairedAction != nil else { perform(); return }
         task = Task {
             defer { task = nil }
-            if await verify(pairedAction) { perform() }
+            if await authorizeInstallerAction() { perform() }
         }
+    }
+
+    private func authorizeInstallerAction() async -> Bool {
+        guard installerAvailable else { return false }
+        guard let pairedAction else { return true }
+        return await verify(pairedAction)
     }
 
     private func canInstall(_ package: TVPackageDownload.Package) -> Bool {

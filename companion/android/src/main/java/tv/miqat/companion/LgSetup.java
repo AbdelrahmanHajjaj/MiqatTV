@@ -184,24 +184,7 @@ final class LgSetup {
             if (selected != null && offersInstall(version, selected.version))
                 a.views.button(connect, a.t("lg_install"), () -> confirmInstall(selected, client)).setTag("lg.install");
             if (!version.isEmpty())
-                a.views
-                        .button(
-                                connect,
-                                a.t("lg_launch"),
-                                () -> {
-                                    setStage("lg_launch", -1);
-                                    LgInstall transport = client;
-                                    run(
-                                                () -> {
-                                                    transport.launch();
-                                                    return true;
-                                                },
-                                                ignored -> {
-                                                    message = "lg_launched";
-                                                    a.render();
-                                                });
-                                })
-                        .setTag("lg.launch");
+                a.views.button(connect, a.t("lg_launch"), () -> launch(client)).setTag("lg.launch");
             if (!version.isEmpty())
                 a.views.button(
                         connect,
@@ -212,6 +195,20 @@ final class LgSetup {
                         });
         }
         forgetButton(parent, address);
+    }
+
+    private void launch(LgInstall transport) {
+        a.tvSetup.withVerifiedTarget(address, () -> {
+            if (!connected || transport != client || a.lgSetup != this) return;
+            setStage("lg_launch", -1);
+            run(() -> {
+                transport.launch();
+                return true;
+            }, ignored -> {
+                message = "lg_launched";
+                a.render();
+            });
+        });
     }
 
     private void confirmInstall(LgPackage pkg, LgInstall transport) {

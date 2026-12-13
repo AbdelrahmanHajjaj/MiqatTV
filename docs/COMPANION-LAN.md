@@ -85,6 +85,8 @@ up to ten minutes in the same guide. On reconnect it reads the installed
 version again before offering Install. On Android, if an update using a saved
 passphrase loses its connection, select **Set up my TV** to reconnect with the
 same package. Leaving the update flow or closing the app clears the download.
+Both phones recheck the pairing before launching Miqat on the LG TV. If the
+TV has revoked the pairing, scan its QR code again.
 If the TV refuses the phone’s Miqat credential, the iPhone stops
 recording uploads and clears cached remote controls.
 

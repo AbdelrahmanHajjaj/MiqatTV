@@ -8,7 +8,7 @@ enum LGInstallationCheck {
         let digest = Insecure.MD5.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
         let valid = TV(digest: digest, before: "0.2.28.0", after: "0.2.28")
         try await LGInstallation(transport: valid).install(package, version: "0.2.28") { _ in }
-        try await LGInstallation(transport: valid).launch()
+        try await checkLaunch(valid)
         let journey = await valid.commands
         precondition(journey == ["list", "prepare", "upload", "digest", "install", "list", "clean", "launch"])
 
@@ -63,6 +63,22 @@ enum LGInstallationCheck {
         let partial = try LGInstallation.installCompleted(Data(#"{"returnValue":true,"details":{"state":"INSTALLED"}"#.utf8))
         precondition(!partial)
         print("LG installation fixture verified command order, downgrade protection, transfer integrity and post-install version.")
+    }
+
+    @MainActor private static func checkLaunch(_ tv: TV) async throws {
+        var grantValid = true
+        var reads = 0
+        func authorize() -> Bool {
+            reads += 1
+            return grantValid
+        }
+        let installation = LGInstallation(transport: tv)
+        let allowed = try await installation.launch(ifAuthorized: authorize)
+        let commands = await tv.commands
+        grantValid = false
+        let rejected = try await installation.launch(ifAuthorized: authorize)
+        let after = await tv.commands
+        precondition(allowed && !rejected && reads == 2 && commands == after)
     }
 
     @MainActor private final class Guide {
@@ -240,16 +256,19 @@ enum LGInstallationCheck {
         try await checkReconnect(package, digest: digest, uptime: end - 1)
         precondition(package.lgUpdateState(connected: true, installed: "0.2.9", uptime: end) == .expired)
         let tampered = TV(digest: digest, before: "0.2.9", after: "0.2.28")
+        var altered = bytes
+        altered[altered.index(before: altered.endIndex)] ^= 1
+        try altered.write(to: package.url)
+        var selected: TVPackageDownload.Package? = package
         do {
-            try await LGInstallation(transport: tampered).install(package.url, version: "0.2.28", updateOnly: true,
-                                                                 verifiedSHA256: String(repeating: "0", count: 64)) { _ in }
+            try await package.install(on: LGInstallation(transport: tampered), updateOnly: true, invalidated: { selected = nil }) { _ in }
             preconditionFailure("A different release digest allowed an upload.")
         } catch LGInstallation.Failure.changedPackage {
             let commands = await tampered.commands
-            precondition(commands == ["list"])
+            precondition(commands == ["list"] && selected == nil)
         }
-        package.discard()
         precondition(!FileManager.default.fileExists(atPath: package.url.path))
+        precondition(package.lgUpdateState(connected: true, installed: "0.2.9", uptime: end - 1) == .expired)
         precondition(FileManager.default.fileExists(atPath: source.path))
     }
 
@@ -262,8 +281,8 @@ enum LGInstallationCheck {
             precondition(commands == ["list"])
             if current == "0.2.9" {
                 precondition(state == .ready)
-                try await LGInstallation(transport: tv).install(package.url, version: "0.2.28", updateOnly: true,
-                                                               verifiedSHA256: package.verifiedUpdate?.sha256) { _ in }
+                try await package.install(on: LGInstallation(transport: tv), updateOnly: true,
+                                          invalidated: { preconditionFailure("A valid package was discarded.") }) { _ in }
             } else {
                 precondition(state == .noUpdate)
             }

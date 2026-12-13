@@ -59,6 +59,19 @@ enum TVPackageDownload {
             }
         }
 
+        func install(on tv: LGInstallation, updateOnly: Bool, invalidated: @MainActor () -> Void,
+                     report: @Sendable (LGInstallation.Stage) async -> Void) async throws {
+            do {
+                guard let version else { throw LGInstallation.Failure.changedPackage }
+                try await tv.install(url, version: version, updateOnly: updateOnly, verifiedSHA256: verifiedUpdate?.sha256, report: report)
+            } catch let error where error as? LGInstallation.Failure == .changedPackage || error is LgPackage.Invalid {
+                TVPackageDownload.report(error, action: "Checking the selected LG package")
+                discard()
+                await invalidated()
+                throw error
+            }
+        }
+
         func discard() {
             let folder = url.deletingLastPathComponent()
             guard folder.deletingLastPathComponent().standardizedFileURL == TVPackageDownload.workspaceRoot.standardizedFileURL,

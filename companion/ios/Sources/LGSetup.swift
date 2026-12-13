@@ -140,11 +140,10 @@ final class LGSetup: ObservableObject {
         }
     }
 
-    func install(_ package: TVPackageDownload.Package, updateOnly: Bool) {
+    func install(_ package: TVPackageDownload.Package, updateOnly: Bool, invalidated: @escaping @MainActor () -> Void) {
         guard let client, let version = package.version, !busy else { return }
         run("lg_sending") {
-            try await LGInstallation(transport: client).install(package.url, version: version, updateOnly: updateOnly,
-                                                               verifiedSHA256: package.verifiedUpdate?.sha256) { update in
+            try await package.install(on: LGInstallation(transport: client), updateOnly: updateOnly, invalidated: invalidated) { update in
                 await self.report(update)
             }
             try Task.checkCancellation()
@@ -153,10 +152,10 @@ final class LGSetup: ObservableObject {
         }
     }
 
-    func launch() {
+    func launch(ifAuthorized authorize: @escaping @MainActor () async -> Bool) {
         guard let client, installed != nil, !busy else { return }
         run("lg_launching") {
-            try await LGInstallation(transport: client).launch()
+            guard try await LGInstallation(transport: client).launch(ifAuthorized: authorize) else { return }
             try Task.checkCancellation()
             self.status = "lg_launched"
         }

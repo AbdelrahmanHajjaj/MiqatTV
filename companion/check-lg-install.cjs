@@ -24,7 +24,7 @@ for(let offset=8;offset+60<=content.length;){
 }
 assert(packageVersion,'Choose an actual Miqat IPK');
 let installs=0,launches=0,authenticated=0,keyDownloads=0,version='0.2.0';
-let nextVersionFault=null,disconnectAction=null;
+let nextVersionFault=null,disconnectAction=null,launchesAtRevocation=null;
 const now=()=>Number(process.hrtime.bigint()/1000000n);
 let pairedListener,fixtureQr,issuedQr=0,grants=[],identityReads=0;
 const pairing=new Pairing({read:()=>grants,write(value){grants=value;}},config);
@@ -42,6 +42,12 @@ const api=http.createServer((req,res)=>{
   if(req.url==='/webos_rsa'){keyDownloads++;res.writeHead(200);res.end(privateKey);}
   else if(req.url==='/fixture.ipk'){res.writeHead(200);res.end(content);}
   else if(req.url==='/fixture.qr'&&fixtureQr&&issuedQr<2){issuedQr++;res.writeHead(200);res.end(fixtureQr());}
+  else if(req.method==='POST'&&req.url==='/pairing/revoke-last'){
+    const paired=pairing.list();
+    assert.equal(paired.length,2);assert.equal(launchesAtRevocation,null);
+    pairing.revoke(paired[1].id);launchesAtRevocation=launches;
+    res.writeHead(204);res.end();
+  }
   else if(req.method==='POST'&&['/installed/older','/installed/current'].includes(req.url)){
     version=req.url==='/installed/older'?'0.2.0':packageVersion;res.writeHead(204);res.end();
   }
@@ -60,8 +66,9 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
        !timingSafeEqual(ctx.key.data,allowed.getPublicSSH())||(ctx.signature&&allowed.verify(ctx.blob,ctx.signature,ctx.hashAlgo)!==true))return ctx.reject(['publickey']);
     ctx.accept();
   });
-  client.on('ready',()=>{authenticated++;client.on('session',accept=>accept().on('exec',(accept,reject,info)=>{
-    assert(issuedQr<2,'Confirming an install with a replaced grant sent an SSH command');
+  client.on('ready',()=>{authenticated++;const pairedGeneration=issuedQr;client.on('session',accept=>accept().on('exec',(accept,reject,info)=>{
+    assert(issuedQr<2||pairedGeneration===issuedQr,'Confirming an install with a replaced grant sent an SSH command');
+    assert.equal(launchesAtRevocation,null,'The phone sent an SSH command after the TV revoked the grant');
     const stream=accept(),command=info.command;
     const done=value=>{if(value)stream.write(value);stream.exit(0);stream.end();};
     const json=value=>done(JSON.stringify(value)+'\n');
@@ -109,12 +116,13 @@ const listen=(server,port)=>new Promise((resolve,reject)=>{server.once('error',r
   const result=await exec(adb,['-s',serial,'shell','am','instrument','-r','-w','-e','suite','lg-install','tv.miqat.companion.test/tv.miqat.companion.CompanionCheck'],{timeout:360000,maxBuffer:1024*1024});
   process.stdout.write(result.stdout);assert.match(result.stdout,/INSTRUMENTATION_CODE: -1/);assert.match(result.stdout,/PASS: LG SSH identity/);
   assert.equal(nextVersionFault,null);assert.equal(disconnectAction,null);
-  assert.equal(authenticated,24,'the remembered Updates path authenticates each check and install and reconnects only when requested');
+  assert.equal(authenticated,25,'the remembered Updates path authenticates each check and install and reconnects only when requested');
   assert.equal(installs,6,'the unconfirmed Install is never replayed');
   assert.equal(launches,2,'the unconfirmed Launch is never replayed');
   assert.equal(files.size,4,'only refused or unconfirmed installations leave fixture package files');
-  assert.equal(keyDownloads,12,'explicit Remember-off attempts request the temporary Developer Mode key');
-  assert.equal(issuedQr,2);assert.equal(grants.length,2);assert.ok(identityReads>=7,'pairing completion, Install and guide connections recheck the paired TV');
+  assert.equal(keyDownloads,13,'explicit Remember-off attempts request the temporary Developer Mode key');
+  assert.equal(launchesAtRevocation,launches,'Launch must never reach SSH after revocation');
+  assert.equal(issuedQr,2);assert.equal(grants.length,1);assert.ok(identityReads>=7,'pairing completion, Install and guide connections recheck the paired TV');
   console.log('PASS: local SSH fixture observed only explicit Miqat operations; no arbitrary commands or automatic retry');
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{
   for(const client of clients)client.end();

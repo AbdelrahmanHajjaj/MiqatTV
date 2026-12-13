@@ -331,11 +331,31 @@ final class LgInstallCheck {
                     "The same fixture TV must issue a distinct confirmed grant");
             LiveUiCheck.confirmDialog(test, phone.t("lg_install_confirm") + "\nMiqat " + LgPackage.read(fixture).version,
                     phone.t("lg_install"));
-            LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.page.equals("pair")
-                    && phone.getWindow().getDecorView().findViewWithTag("pair.scan") != null);
+            awaitPairingRepair(test, phone);
             CompanionCheck.check(vault.store.read().get(0).credential().equals(replacement.credential()),
                     "An old Install confirmation must preserve the replacement pairing");
+
+            LanTv replacementTarget = new LanTv(phone, vault.store, replacement, phone.catalog);
+            PhoneUiCheck.on(test, () -> {
+                phone.lanTvs.set(phone.lanTvs.indexOf(target), replacementTarget);
+                phone.tvSetup.openPlatform("lg", replacement, "production", true);
+                phone.lgSetup.restore(localPackage);
+                phone.render();
+                ((EditText) phone.body.findViewWithTag("lg.passphrase")).setText("miqat-fixture-only");
+            });
+            LiveUiCheck.click(test, phone, "lg.connect");
+            awaitLgConnected(test, phone);
+            armFixture("pairing/revoke-last");
+            LiveUiCheck.click(test, phone, "lg.launch");
+            awaitPairingRepair(test, phone);
+            CompanionCheck.check(vault.store.read().get(0).credential().equals(replacement.credential()),
+                    "Launch must detect a TV-side revocation even with the original grant still saved on the phone");
         }
+    }
+
+    private static void awaitPairingRepair(Instrumentation test, MainActivity phone) throws Exception {
+        LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.page.equals("pair")
+                && phone.getWindow().getDecorView().findViewWithTag("pair.scan") != null);
     }
 
     private enum DirectCase { FINAL_READ, INSTALL_REPLY, CLOSE, SUCCESS, READ_REFUSAL, REFUSAL }
