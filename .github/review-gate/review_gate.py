@@ -134,8 +134,25 @@ class Api:
     def status(self, sha, state, description):
         self.request("POST", f"statuses/{sha}", {"state": state, "context": CONTEXT, "description": description[:140]})
 
-    def issue(self, title, body):
-        self.request("POST", "issues", {"title": title, "body": body})
+    def alert(self, title, body, sha):
+        """Open an issue, or set a failing status on this commit when the repository has issues turned off: the job's
+        token can't comment on a commit without contents write."""
+        try:
+            self.request("POST", "issues", {"title": title, "body": body})
+        except ApiError as error:
+            if error.status != 410:
+                raise
+            self.status(sha, "failure", f"{title}. {body}")
+
+    def admin(self, login):
+        """Whether this account is an admin of the repository."""
+        try:
+            found = self.request("GET", f"collaborators/{quote(login, safe='')}/permission")
+        except ApiError as error:
+            if error.status == 404:
+                return False
+            raise
+        return found.get("permission") == "admin"
 
 
 def same_login(first, second):
@@ -455,9 +472,10 @@ class Gate:
         self.note(f"status {'failure' if problem else 'success'} on {sha}")
 
     def check_push(self, event):
-        """A push to the default branch that no merged pull request made opens an issue naming who pushed. GitHub can't
-        tell whether an agent or a person pushed, so every direct push does, an owner's deliberate one included. A
-        merge never force pushes, so a forced push does too, even back to an earlier merge commit."""
+        """A push to the default branch that no merged pull request made opens an issue naming who pushed, unless a
+        repository admin pushed: the kit's hooks stop every agent push to a default branch, so an admin's direct push is
+        that person's own, or the kit's direct gate update run for them. A merge never force pushes, so a forced push
+        by anyone else is flagged too, even back to an earlier merge commit."""
         default = event["repository"]["default_branch"]
         head = event.get("after", "")
         if event.get("ref") != f"refs/heads/{default}" or event.get("deleted") or not SHA.fullmatch(head):
@@ -469,13 +487,16 @@ class Gate:
                 return
             if attempt + 1 < PUSH_LOOKUPS:
                 time.sleep(PUSH_WAIT)
-        pusher = (event.get("pusher") or {}).get("name") or (event.get("sender") or {}).get("login") or "unknown"
+        pusher = (event.get("sender") or {}).get("login") or (event.get("pusher") or {}).get("name") or "unknown"
+        if pusher != "unknown" and self.api.admin(pusher):
+            self.note(f"direct push of {head} by the admin {pusher}")
+            return
         forced = ", forced," if event.get("forced") else ""
-        self.api.issue(f"Direct push to {default}",
+        self.api.alert(f"Direct push to {default}",
                        f"{pusher} pushed{forced} {event.get('before', '')[:12]}..{head[:12]} to {default} without a merged "
                        "pull request, so no review gated it.\n\nChanges reach the default branch through a pull request "
-                       "with the reviewer's approval of its head.")
-        self.note(f"opened an issue: direct push of {head}")
+                       "with the reviewer's approval of its head.", head)
+        self.note(f"raised an alert: direct push of {head}")
 
     def check_merge(self, pull):
         """Every merge, since agents acting through a member's sign-in merge as that member: one without a valid
@@ -485,12 +506,12 @@ class Gate:
             self.note(f"merge of {pull['head']['sha']} was approved")
             return
         merged_by = (pull.get("merged_by") or {}).get("login", "unknown")
-        self.api.issue(f"Pull request #{pull['number']} merged without a valid approval",
+        self.api.alert(f"Pull request #{pull['number']} merged without a valid approval",
                        f"#{pull['number']} was merged by {merged_by} at head {pull['head']['sha']}: {problem}.\n\n"
                        f"A merge needs the {' or '.join(self.approval_labels)} label and the reviewer's approval of the merged "
                        "head: a native approving pull request review from the reviewer. A change to an owner-approval path also "
-                       "needs an owner's native approving review.")
-        self.note(f"opened an issue: {problem}")
+                       "needs an owner's native approving review.", pull["merge_commit_sha"])
+        self.note(f"raised an alert: {problem}")
 
 
 def main():
