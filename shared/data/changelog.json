@@ -100,7 +100,9 @@
     {"en": "On LG TVs, choose Custom in Appearance to edit palette colours with the remote. Apply theme saves the colours and background while keeping text readable.",
      "ar": "على تلفاز LG، اختر «مخصص» في إعدادات المظهر لتعديل الألوان بجهاز التحكم. يحفظ «تطبيق السمة» الألوان والخلفية مع إبقاء النص واضحًا."},
     {"en": "Android phone and iPhone add a Clock screen with the local time, Hijri date and next prayer.",
-     "ar": "تضيف هواتف أندرويد والآيفون شاشة ساعة تعرض الوقت المحلي والتاريخ الهجري والصلاة التالية."}
+     "ar": "تضيف هواتف أندرويد والآيفون شاشة ساعة تعرض الوقت المحلي والتاريخ الهجري والصلاة التالية."},
+    {"en": "Fixed an intermittent failure when pairing a phone with an LG TV for the first time.",
+     "ar": "أصلحنا خللًا كان يمنع أحيانًا إقران الهاتف بتلفاز LG لأول مرة."}
   ],
   "releases": [
     {"version": "0.7.21", "changes": []},
