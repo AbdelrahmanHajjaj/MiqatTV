@@ -166,7 +166,9 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                         if (lanTvs.get(i).phone.pin.equals(pin)) selected = i + 2;
                     if (selected < 0) {
                         selected = 0;
-                        page = "tvs";
+                        boolean missingSetupGrant = !vaultFailed && (page.equals("updates")
+                                || page.equals("lg-setup") && tvSetup.targetHost != null);
+                        page = missingSetupGrant ? "pair" : "tvs";
                         phoneUi.resetNavigation();
                         state = null;
                     }

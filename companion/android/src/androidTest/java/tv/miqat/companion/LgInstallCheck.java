@@ -147,8 +147,7 @@ final class LgInstallCheck {
         }
     }
 
-    private static void verifyPairedReconnect(Instrumentation test, MainActivity phone, String host,
-            LgCredentials credentials, File fixture) throws Exception {
+    private static Phones.Phone pairFixture(MainActivity phone, Phones store) throws Exception {
         HttpURLConnection request = (HttpURLConnection) new URL("http://10.0.2.2:9991/fixture.qr").openConnection();
         request.setConnectTimeout(10000);
         request.setReadTimeout(10000);
@@ -159,11 +158,17 @@ final class LgInstallCheck {
         } finally {
             request.disconnect();
         }
+        PairRequest pair = new PairRequest(qr, phone, store);
+        pair.request("LG install fixture");
+        Phones.Phone saved = pair.poll();
+        CompanionCheck.check(saved != null && !saved.pending && "lg".equals(saved.profile), "LG fixture grant was not confirmed");
+        return saved;
+    }
+
+    private static void verifyPairedReconnect(Instrumentation test, MainActivity phone, String host,
+            LgCredentials credentials, File fixture) throws Exception {
         try (PhoneFixture vault = new PhoneFixture(phone)) {
-            PairRequest pair = new PairRequest(qr, phone, vault.store);
-            pair.request("LG install fixture");
-            Phones.Phone saved = pair.poll();
-            CompanionCheck.check(saved != null && !saved.pending && "lg".equals(saved.profile), "LG fixture grant was not confirmed");
+            Phones.Phone saved = pairFixture(phone, vault.store);
             LanTv target = new LanTv(phone, vault.store, saved, phone.catalog);
             PhoneUiCheck.on(test, () -> {
                 phone.lgSetup.close();
@@ -220,6 +225,20 @@ final class LgInstallCheck {
             LiveUiCheck.click(test, phone, "lg.connect");
             LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.getWindow().getDecorView().findViewWithTag("lg.connect") != null);
             PhoneUiCheck.on(test, () -> assertUnsavedFields(phone, credentials, host));
+            armFixture("version/older");
+            PhoneUiCheck.on(test, () -> ((EditText) phone.body.findViewWithTag("lg.passphrase")).setText("miqat-fixture-only"));
+            LiveUiCheck.click(test, phone, "lg.connect");
+            awaitLgConnected(test, phone);
+            LiveUiCheck.click(test, phone, "lg.install");
+            Phones.Phone replacement = pairFixture(phone, vault.store);
+            CompanionCheck.check(replacement.pin.equals(saved.pin) && !replacement.credential().equals(saved.credential()),
+                    "The same fixture TV must issue a distinct confirmed grant");
+            LiveUiCheck.confirmDialog(test, phone.t("lg_install_confirm") + "\nMiqat " + LgPackage.read(fixture).version,
+                    phone.t("lg_install"));
+            LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.page.equals("pair")
+                    && phone.getWindow().getDecorView().findViewWithTag("pair.scan") != null);
+            CompanionCheck.check(vault.store.read().get(0).credential().equals(replacement.credential()),
+                    "An old Install confirmation must preserve the replacement pairing");
         }
     }
 

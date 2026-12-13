@@ -27,6 +27,7 @@ final class TvUpdates {
     private final AndroidTvUpdateFiles androidFiles;
     private final AtomicReference<LgInstall> lgTransport = new AtomicReference<>();
     private String channel = "production";
+    private String targetGrant;
     private String status = "";
     private Check result;
     private LanTv setupTarget;
@@ -41,14 +42,17 @@ final class TvUpdates {
     }
 
     void open() {
+        LanTv target = a.real();
+        targetGrant = target == null ? null : target.phone.grantKey();
         clearCheck();
         androidFiles.clear();
         a.navigate("updates");
-        if (a.real() != null && a.real().phone.profile.equals("lg")) check();
+        if (target != null && target.phone.profile.equals("lg")) check();
     }
 
-    void backFromGuide(String selectedChannel) {
-        if (!channel.equals(selectedChannel)) {
+    void backFromGuide(String selectedChannel, String grant) {
+        if (!channel.equals(selectedChannel) || !java.util.Objects.equals(targetGrant, grant)) {
+            targetGrant = grant;
             channel = selectedChannel;
             clearCheck();
         }
@@ -58,10 +62,12 @@ final class TvUpdates {
     void save(android.os.Bundle state) {
         androidFiles.save(state);
         state.putString("update-channel", channel);
+        state.putString("update-target-grant", targetGrant);
     }
 
     void restore(android.os.Bundle state) {
         androidFiles.restore(state);
+        targetGrant = state.getString("update-target-grant");
         channel = "staging".equals(state.getString("update-channel")) ? "staging" : "production";
     }
 
@@ -81,19 +87,11 @@ final class TvUpdates {
     void openApps() {
         LanTv target = a.real();
         if (target == null || !target.phone.profile.equals("android") || a.networkBusy) return;
-        String host = URI.create(target.phone.url).getHost();
-        a.network(() -> {
-            verify(target, host);
-            return host;
-        }, verified -> {
-            if (a.real() != target || a.isFinishing()) return;
-            a.startActivityForResult(new android.content.Intent(a, SetupActivity.class).putExtra("manage-tv-apps", verified)
-                    .putExtra(SetupActivity.EXTRA_PAIRED_PIN, target.phone.pin), SetupActivity.REQUEST_SETUP);
-        }, error -> {
-            if (a.real() != target || a.isFinishing()) return;
-            if (LanTv.isPairingRejected(error)) a.navigate("pair");
-            else a.notice(LanTv.protocolUpdateMessage(error, "disconnected"));
-        });
+        Phones.Phone selected = target.phone;
+        a.startActivityForResult(new android.content.Intent(a, SetupActivity.class)
+                .putExtra("manage-tv-apps", URI.create(selected.url).getHost())
+                .putExtra(SetupActivity.EXTRA_PAIRED_PIN, selected.pin)
+                .putExtra(SetupActivity.EXTRA_PAIRED_GRANT, selected.grantKey()), SetupActivity.REQUEST_SETUP);
     }
 
     void render() {
@@ -151,11 +149,17 @@ final class TvUpdates {
 
     private void authenticate(LanTv target, Runnable next) {
         String host = URI.create(target.phone.url).getHost();
+        String grant = targetGrant;
         a.network(() -> {
-            verify(target, host);
+            verify(target, host, grant);
             return host;
         }, verified -> {
-            if (a.real() == target && a.page.equals("updates")) next.run();
+            if (a.real() != target || !a.page.equals("updates")) return;
+            if (!target.phone.grantKey().equals(grant)) {
+                a.navigate("pair");
+                return;
+            }
+            next.run();
         }, failure -> {
             if (a.real() != target || !a.page.equals("updates")) return;
             setupTarget = null;
@@ -176,6 +180,7 @@ final class TvUpdates {
             return;
         }
         String chosenChannel = channel;
+        String grant = targetGrant;
         a.networkMessage = "aboutCheckingUpdates";
         a.network(() -> {
             Update release;
@@ -187,6 +192,7 @@ final class TvUpdates {
                 release = null;
             }
             Update candidate = release;
+            LanTv.savedSetupTarget(a.phones, target.phone.pin, host, "lg", grant);
             return withLg(host, lgPin, transport -> {
                 String installed = transport.installedVersion();
                 if (installed.isEmpty()) throw new IOException("Miqat is missing from the paired LG TV");
@@ -198,11 +204,14 @@ final class TvUpdates {
             result = checked;
             status = checked.available() == null ? "aboutNoUpdate" : "aboutNewUpdate";
             a.render();
-        }, () -> {
-            if (a.real() == target && a.page.equals("updates") && chosenChannel.equals(channel)) {
-                setupTarget = target;
-                failed();
+        }, error -> {
+            if (a.real() != target || !a.page.equals("updates") || !chosenChannel.equals(channel)) return;
+            if (LanTv.isPairingRejected(error)) {
+                a.navigate("pair");
+                return;
             }
+            setupTarget = target;
+            failed();
         });
     }
 
@@ -228,6 +237,7 @@ final class TvUpdates {
         if (!"lg".equals(target.phone.profile)) return;
         String host = URI.create(target.phone.url).getHost();
         String lgPin = savedLgPin(host);
+        String grant = targetGrant;
         Update update = checked.available();
         a.networkMessage = "aboutCheckingUpdates";
         int generation = a.networkGeneration + 1;
@@ -239,14 +249,14 @@ final class TvUpdates {
                 last[0] = percent;
                 progress(generation, "tv_public_downloading", percent);
             };
-            verify(target, host);
+            verify(target, host, grant);
             return withLg(host, lgPin, transport -> installConfirmedLg(a.getCacheDir(), update.release().tag, () -> {
                 requireSelection(target, checked, chosenChannel, generation);
                 String installed = transport.installedVersion();
                 requireSelection(target, checked, chosenChannel, generation);
                 return installed;
             }, directory -> update.release().download(directory, receiving), pkg -> {
-                verify(target, host);
+                verify(target, host, grant);
                 requireSelection(target, checked, chosenChannel, generation);
                 transport.install(pkg, true, (stage, percent) -> progress(generation, stage.label, percent));
                 return pkg.version;
@@ -288,9 +298,9 @@ final class TvUpdates {
         }
     }
 
-    private void verify(LanTv target, String host) throws Exception {
+    private void verify(LanTv target, String host, String grant) throws Exception {
         requireActive();
-        LanTv.verifySetupTarget(a, a.phones, target.phone.pin, host, target.phone.profile);
+        LanTv.verifySetupTarget(a, a.phones, target.phone.pin, host, target.phone.profile, grant);
         requireActive();
     }
 

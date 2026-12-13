@@ -118,7 +118,7 @@ public abstract class MainActivity extends Activity {
         manageHost = getIntent().getStringExtra("manage-tv-apps");
         if (manageHost != null) {
             int port = PairedAndroidUpdate.rememberedPort(this, manageHost);
-            if (port > 0) typed(manageHost + ":" + port); else showFind();
+            if (port > 0) typed(manageHost + ":" + port); else findPairedAppsTarget();
         }
         else if(getIntent().getBooleanExtra("choose-local",false)){showGuide();chooseLocal();}
         else if(getIntent().getBooleanExtra("prepared",false))showFind();
@@ -212,6 +212,22 @@ public abstract class MainActivity extends Activity {
     }
 
     // Connect: finding the TV
+
+    private void findPairedAppsTarget() {
+        frame(CONNECT, Hero.Mode.SEARCH, getString(R.string.connecting_title), getString(R.string.connecting, manageHost));
+        back = this::finish;
+        foot(Ui.secondary(this, getString(R.string.back), v -> finish()));
+        int generation = gen;
+        work.execute(() -> {
+            try {
+                verifyPairedTarget(manageHost);
+                post(generation, this::showFind);
+            } catch (Exception failure) {
+                Log.w("MiqatInstaller", "Could not verify the selected TV before discovery", failure);
+                connectionFailure(generation, failure, getString(R.string.cleanup_reconnect), this::findPairedAppsTarget);
+            }
+        });
+    }
 
     private void showFind() {
         if(getIntent().getBooleanExtra("choose-local",false)&&localApk==null){chooseLocal();return;}

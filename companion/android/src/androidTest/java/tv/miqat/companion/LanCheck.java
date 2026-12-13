@@ -1203,7 +1203,7 @@ final class LanCheck {
                                     && repaired.name.equals(stale.name) && repaired.profile.equals(stale.profile) && !repaired.pending,
                             "Scanning the relocated v1 TV restores its address and preserves the saved pairing");
                     PairRequest.Confirmed installerTarget = LanTv.verifySetupTarget(context, fixture.store, phone.pin,
-                            java.net.URI.create(phone.url).getHost(), "android");
+                            java.net.URI.create(phone.url).getHost(), "android", repaired.grantKey());
                     PhoneUiCheck.check(installerTarget.version() == CompanionProtocol.LEGACY_VERSION
                                     && installerTarget.phone().pin.equals(repaired.pin)
                                     && installerTarget.phone().credential().equals(repaired.credential()),
@@ -1592,6 +1592,7 @@ final class LanCheck {
             LiveUiCheck.click(test, activity, "updates.channel.production");
             checkGuideBack(test, activity, "lg-setup", true);
             checkLgGuideBackInOtherLanguage(test, activity, saved);
+            checkRestoredLgGuide(test, saved, pairing, version);
             openVerifiedSetup(test, activity, "lg-setup");
             checkLgUpdateDuringDownload(activity.getCacheDir());
             for (String tag : List.of("v1.2.0", "v1.2.0-staging.1")) {
@@ -1682,6 +1683,79 @@ final class LanCheck {
             PhoneUiCheck.on(test, () -> activity.settingsUi.readSettings());
             LiveUiCheck.untilUi(test, () -> activity.settingsUi.editable() && lgPreviewClock(activity, null, false)
                     && activity.real().customPalette == null && lgPreviewGround(activity, baseGround));
+        }
+    }
+
+    private static void checkRestoredLgGuide(android.app.Instrumentation test, Phones.Phone original, Pairing pairing,
+            int version) throws Exception {
+        Phones vault = new Phones(test.getTargetContext());
+        PhoneUiCheck.check(vault.read().isEmpty(), "LG recreation requires an unused emulator phone vault");
+        vault.put(original);
+        MainActivity current = null;
+        Phones.Phone replacement = null;
+        AtomicInteger pickerCount = new AtomicInteger();
+        var picker = new android.app.Instrumentation.ActivityMonitor() {
+            @Override public android.app.Instrumentation.ActivityResult onStartActivity(android.content.Intent intent) {
+                if (!android.content.Intent.ACTION_OPEN_DOCUMENT.equals(intent.getAction())) return null;
+                pickerCount.incrementAndGet();
+                return new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED, null);
+            }
+        };
+        test.addMonitor(picker);
+        try {
+            current = LiveUiCheck.launch(test);
+            MainActivity initial = current;
+            PhoneUiCheck.on(test, () -> {
+                initial.selected = 2;
+                check(initial.real() != null && initial.real().phone.credential().equals(original.credential()));
+                initial.tvSetup.openPlatform("lg", original, "production", true);
+            });
+            for (boolean replace : new boolean[]{false, true}) {
+                if (replace) {
+                    String qr = PairingQr.encode(original.url, original.pin, pairing.open(SystemClock.elapsedRealtime()), version);
+                    PairRequest request = new PairRequest(qr, current, vault);
+                    request.request("Replacement guide fixture");
+                    pairing.approve(request.nonce, SystemClock.elapsedRealtime());
+                    replacement = request.poll();
+                    check(replacement != null && replacement.url.equals(original.url) && replacement.pin.equals(original.pin)
+                            && replacement.profile.equals("lg") && !replacement.credential().equals(original.credential())
+                            && pairing.authenticate(replacement.id, replacement.secret));
+                }
+                MainActivity before = current;
+                var monitor = test.addMonitor(MainActivity.class.getName(), null, false);
+                try {
+                    test.runOnMainSync(before::recreate);
+                    MainActivity restored = (MainActivity) test.waitForMonitorWithTimeout(monitor, 5000);
+                    PhoneUiCheck.check(restored != null && restored != before, "LG update guide did not recreate");
+                    current = restored;
+                    LiveUiCheck.untilUi(test, restored::hasWindowFocus);
+                    PhoneUiCheck.on(test, () -> {
+                        if (restored.page.equals("lg-setup")) {
+                            android.view.View choose = restored.getWindow().getDecorView().findViewWithTag("setup.local");
+                            PhoneUiCheck.check(choose != null && choose.isEnabled() && choose.performClick(),
+                                    "Restored LG guide must allow verification before package selection");
+                        }
+                    });
+                    if (replace) {
+                        LiveUiCheck.untilUi(test, () -> !restored.networkBusy && restored.page.equals("pair")
+                                && restored.getWindow().getDecorView().findViewWithTag("pair.scan") != null);
+                        PhoneUiCheck.check(pickerCount.get() == 1, "The recreated guide used a replacement TV grant");
+                        check(vault.read().get(0).credential().equals(replacement.credential()));
+                    } else {
+                        LiveUiCheck.untilUi(test, () -> !restored.networkBusy && restored.page.equals("lg-setup")
+                                && pickerCount.get() == 1);
+                    }
+                } finally {
+                    test.removeMonitor(monitor);
+                }
+            }
+        } finally {
+            test.removeMonitor(picker);
+            if (current != null) test.runOnMainSync(current::finish);
+            for (Phones.Phone phone : vault.read()) if (phone.pin.equals(original.pin)) {
+                if (!phone.id.equals(original.id)) pairing.revoke(phone.id);
+                vault.remove(phone);
+            }
         }
     }
 

@@ -5,16 +5,15 @@ import android.util.Log;
 import tv.miqat.companion.lan.LanClient;
 import tv.miqat.companion.core.WirelessCodeHandoff;
 import tv.miqat.companion.lan.LanConfig;
-import tv.miqat.companion.lan.Pairing;
 
 /** Host the shared installer with the companion's selected language. */
 public final class SetupActivity extends tv.miqat.installer.MainActivity {
     private static final String TAG = "MiqatSetupActivity";
+    static final String EXTRA_PAIRED_GRANT = "paired-tv-grant-key";
     static final int REQUEST_SETUP = 72;
     static final int RESULT_REPAIR_PAIRING = RESULT_FIRST_USER;
 
     private volatile Object foregroundSession = new Object();
-    private volatile PairRequest.Confirmed selected;
 
     @Override protected void onStart() {
         super.onStart();
@@ -31,17 +30,12 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
         try {
             Phones store = new Phones(this);
             String pin = getIntent().getStringExtra(EXTRA_PAIRED_PIN);
-            PairRequest.Confirmed confirmed = LanTv.verifySetupTarget(this, store, pin, host, "android");
-            Phones.Phone verified = confirmed.phone();
-            if (selected != null && !Pairing.equal(selected.phone().credential(), verified.credential()))
-                throw new LanClient.PairingRejected("Selected TV grant changed");
-            selected = confirmed;
+            String grant = getIntent().getStringExtra(EXTRA_PAIRED_GRANT);
+            LanTv.verifySetupTarget(this, store, pin, host, "android", grant);
             WirelessCodeHandoff handoff = new WirelessCodeHandoff(SystemClock.elapsedRealtime(), new LanConfig(this).pairWindowMillis);
             return () -> {
                 try {
-                    Phones.Phone current = LanTv.savedSetupTarget(store, pin, host, "android");
-                    if (!Pairing.equal(verified.credential(), current.credential()))
-                        throw new LanClient.PairingRejected("Selected TV grant changed");
+                    LanTv.savedSetupTarget(store, pin, host, "android", grant);
                 } catch (LanClient.PairingRejected rejected) {
                     Log.w(TAG, "Saved TV pairing changed before code submission", rejected);
                     returnToPairing();

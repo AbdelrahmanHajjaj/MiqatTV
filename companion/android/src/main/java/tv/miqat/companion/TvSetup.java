@@ -13,8 +13,8 @@ final class TvSetup {
     private final MainActivity a;
     private String platform = "";
     String targetHost;
-    private String targetPin;
-    private String targetGrant;
+    String targetPin;
+    String targetGrant;
     String channel = "production";
     private int step;
     private boolean local;
@@ -27,6 +27,7 @@ final class TvSetup {
         platform = state.getString("setup-platform", "");
         targetHost = state.getString("setup-target-host");
         targetPin = state.getString("setup-target-pin");
+        targetGrant = state.getString("setup-target-grant");
         channel = "staging".equals(state.getString("setup-channel")) ? "staging" : "production";
         step = Math.max(0, Math.min(1, state.getInt("setup-step")));
         if (!(platform.equals("android") || platform.equals("lg"))) {
@@ -40,6 +41,7 @@ final class TvSetup {
         state.putString("setup-platform", platform);
         state.putString("setup-target-host", targetHost);
         state.putString("setup-target-pin", targetPin);
+        state.putString("setup-target-grant", targetGrant);
         state.putString("setup-channel", channel);
         state.putInt("setup-step", step);
         state.putBoolean("setup-local", local);
@@ -59,8 +61,9 @@ final class TvSetup {
     void back() {
         if (targetPin != null) {
             LanTv selected = a.real();
-            if (selected != null && targetPin.equals(selected.phone.pin)) a.tvUpdates.backFromGuide(channel);
-            else a.navigate("tvs");
+            if (selected == null || !targetPin.equals(selected.phone.pin)) a.navigate("tvs");
+            else if (!Pairing.equal(targetGrant, selected.phone.grantKey())) a.navigate("pair");
+            else a.tvUpdates.backFromGuide(channel, targetGrant);
         } else if (step == 0) a.navigate("tvs");
         else {
             step = 0;
@@ -99,7 +102,7 @@ final class TvSetup {
         platform = id;
         targetHost = host;
         targetPin = pin;
-        targetGrant = paired == null ? null : grant(paired);
+        targetGrant = paired == null ? null : paired.grantKey();
         step = 1;
         if (id.equals("lg")) {
             if (a.lgSetup != null) a.lgSetup.close();
@@ -110,10 +113,6 @@ final class TvSetup {
 
     void withVerifiedTarget(String host, Runnable next) {
         withVerifiedTarget(host, verified -> next.run());
-    }
-
-    private static String grant(Phones.Phone paired) {
-        return Pairing.hash(paired.url + "/" + paired.pin + "/" + paired.credential());
     }
 
     void withVerifiedTarget(String host, java.util.function.Consumer<String> next) {
@@ -128,13 +127,11 @@ final class TvSetup {
         String selectedGrant = targetGrant;
         a.network(() -> {
             if (!selectedHost.equals(host)) throw new LanClient.PairingRejected("TV setup address changed");
-            String verified = grant(LanTv.verifySetupTarget(a, a.phones, pin, host, profile).phone());
-            if (selectedGrant != null && !selectedGrant.equals(verified)) throw new LanClient.PairingRejected("TV setup pairing changed");
-            return verified;
+            LanTv.verifySetupTarget(a, a.phones, pin, host, profile, selectedGrant);
+            return selectedGrant;
         }, verified -> {
             if (a.page.equals(page) && selectedHost.equals(targetHost) && java.util.Objects.equals(pin, targetPin)
                     && java.util.Objects.equals(selectedGrant, targetGrant)) {
-                targetGrant = verified;
                 next.accept(verified);
             }
         }, failure -> {

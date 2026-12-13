@@ -39,6 +39,7 @@ final class LgSetup {
     private final MainActivity a;
     private final LgCredentials credentials;
     private final boolean updateOnly;
+    private final String pairedPin, pairedGrant;
     private final LgGuidePassphrase retryPassphrase = new LgGuidePassphrase();
     private volatile LgInstall client;
     private boolean connected;
@@ -66,6 +67,8 @@ final class LgSetup {
         a = activity;
         credentials = new LgCredentials(a.prefs());
         updateOnly = a.tvSetup.targetHost != null;
+        pairedPin = a.tvSetup.targetPin;
+        pairedGrant = a.tvSetup.targetGrant;
         address = updateOnly ? a.tvSetup.targetHost : a.prefs().getString("lg-host", "");
         remember = credentials.has(address);
         this.channel = channel;
@@ -302,6 +305,7 @@ final class LgSetup {
                     byte[] privateKey = new byte[0];
                     try {
                         if (client != transport) throw new IOException("Setup closed");
+                        if (updateOnly) requireSavedGrant();
                         try {
                             if (useSaved)
                                 credentials.connectSaved(transport, host, pinned, attempt, keep);
@@ -317,6 +321,7 @@ final class LgSetup {
                         String installed = transport.installedVersion();
                         if (client != transport || Thread.currentThread().isInterrupted())
                             throw new IOException("Setup closed");
+                        if (updateOnly) requireSavedGrant();
                         boolean saved = true;
                         try {
                             if (keep && !phrase.isEmpty()) credentials.save(host, pinned, pass, privateKey);
@@ -375,6 +380,10 @@ final class LgSetup {
                 },
                 failure -> {
                     if (client != transport) return;
+                    if (LanTv.isPairingRejected(failure)) {
+                        a.navigate("pair");
+                        return;
+                    }
                     if (updateOnly && LgInstall.rejectedCredentials(failure)) {
                         retryPassphrase.clear();
                         passphrase = "";
@@ -453,6 +462,7 @@ final class LgSetup {
         preview = false;
         Callable<String> pairedVersion = updateOnly ? () -> {
             if (session != client || Thread.currentThread().isInterrupted()) throw new InterruptedIOException("LG setup closed");
+            requireSavedGrant();
             return session.installedVersion();
         } : null;
         setStage("tv_public_lookup", -1);
@@ -500,6 +510,10 @@ final class LgSetup {
     void downloadFailed(LgInstall session, LanTv target, String selectedChannel, Exception error) {
         if (!currentDownload(session, target, selectedChannel)) return;
         downloading = false;
+        if (LanTv.isPairingRejected(error)) {
+            a.navigate("pair");
+            return;
+        }
         if (error instanceof LgInstall.VersionReadFailed) {
             disconnect();
             message = "lg_reconnect";
@@ -554,15 +568,26 @@ final class LgSetup {
                 });
     }
 
+    private void requireSavedGrant() throws Exception {
+        LanTv.savedSetupTarget(a.phones, pairedPin, address, "lg", pairedGrant);
+    }
+
     private <T> void run(Callable<T> work, Consumer<T> done) {
         LgInstall session = client;
         a.network(
-                work,
+                () -> {
+                    if (updateOnly && session != null) requireSavedGrant();
+                    return work.call();
+                },
                 value -> {
                     if (a.lgSetup == this && session == client && a.page.equals("lg-setup")) done.accept(value);
                 },
-                () -> {
+                failure -> {
                     if (a.lgSetup != this || session != client || !a.page.equals("lg-setup")) return;
+                    if (LanTv.isPairingRejected(failure)) {
+                        a.navigate("pair");
+                        return;
+                    }
                     if (updateOnly && session != null && connected) disconnect();
                     else close();
                     message = "lg_failed";

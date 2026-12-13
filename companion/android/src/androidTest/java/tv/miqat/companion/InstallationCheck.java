@@ -190,31 +190,51 @@ final class InstallationCheck {
         CompanionCheck.check(!ports.contains(portKey), "Manage fixture needs an unused debugging endpoint");
         File adbKey = new File(phone.getFilesDir(), "adb.key");
         boolean hadKey = adbKey.exists();
-        phone.phones.put(paired);
-        SetupActivity installer = null;
+        LanTv target = new LanTv(phone, phone.phones, paired, phone.catalog);
+        PhoneUiCheck.on(test, () -> phone.lanTvs.add(target));
+        Phones.Phone replacement = new Phones.Phone(paired.url, paired.pin, paired.certificate, paired.id,
+                "x".repeat(43), paired.name, paired.profile, false);
         try {
-            CompanionCheck.check(ports.edit().putInt(portKey, 5555).commit(), "Cannot stage remembered Manage port");
-            PhoneUiCheck.on(test, () -> phone.navigate("tv-setup"));
-            installer = openSetup(test, phone, () -> phone.startActivityForResult(new Intent(phone, SetupActivity.class)
-                    .putExtra("manage-tv-apps", host).putExtra(SetupActivity.EXTRA_PAIRED_PIN, paired.pin), SetupActivity.REQUEST_SETUP));
-            SetupActivity current = installer;
-            String retry = current.getString(tv.miqat.installer.R.string.try_again);
-            LiveUiCheck.untilUi(test, () -> current.hasWindowFocus() && !current.isFinishing()
-                    && find(current.getWindow().getDecorView(), phone.t("disconnected")) != null
-                    && find(current.getWindow().getDecorView(), retry) != null);
-            CompanionCheck.check(adbKey.exists() == hadKey
-                    && phone.phones.read().stream().anyMatch(record -> record.credential().equals(paired.credential())),
-                    "A connection failure must keep the selected TV in Manage without starting debugging");
-            phone.phones.remove(paired);
-            PhoneUiCheck.on(test, () -> find(current.getWindow().getDecorView(), retry).performClick());
-            LiveUiCheck.untilUi(test, () -> current.isDestroyed() && phone.hasWindowFocus() && phone.page.equals("pair")
-                    && phone.getWindow().getDecorView().findViewWithTag("pair.scan") != null);
-            CompanionCheck.check(adbKey.exists() == hadKey, "A removed grant must return to QR without starting debugging");
+            for (boolean rememberedPort : new boolean[]{true, false}) {
+                phone.phones.put(paired);
+                if (rememberedPort)
+                    CompanionCheck.check(ports.edit().putInt(portKey, 5555).commit(), "Cannot stage remembered Manage port");
+                else
+                    CompanionCheck.check(ports.edit().remove(portKey).commit(), "Cannot clear fixture Manage port");
+                SetupActivity current = openManage(test, phone, paired);
+                try {
+                    String retry = current.getString(tv.miqat.installer.R.string.try_again);
+                    LiveUiCheck.untilUi(test, () -> current.hasWindowFocus() && !current.isFinishing()
+                            && find(current.getWindow().getDecorView(), phone.t("disconnected")) != null
+                            && find(current.getWindow().getDecorView(), retry) != null);
+                    CompanionCheck.check(adbKey.exists() == hadKey
+                            && phone.phones.read().stream().anyMatch(record -> record.credential().equals(paired.credential())),
+                            "A connection failure must keep the selected TV in Manage without starting debugging");
+                    if (rememberedPort) phone.phones.remove(paired);
+                    else phone.phones.put(replacement);
+                    PhoneUiCheck.on(test, () -> find(current.getWindow().getDecorView(), retry).performClick());
+                    LiveUiCheck.untilUi(test, () -> current.isDestroyed() && phone.hasWindowFocus() && phone.page.equals("pair")
+                            && phone.getWindow().getDecorView().findViewWithTag("pair.scan") != null);
+                    CompanionCheck.check(adbKey.exists() == hadKey, "A changed grant must return to QR without starting debugging");
+                } finally {
+                    if (!current.isDestroyed()) test.runOnMainSync(current::finish);
+                }
+            }
         } finally {
-            if (installer != null && !installer.isDestroyed()) test.runOnMainSync(installer::finish);
-            phone.phones.remove(paired);
+            for (Phones.Phone record : phone.phones.read()) if (record.pin.equals(paired.pin)) phone.phones.remove(record);
             CompanionCheck.check(ports.edit().remove(portKey).commit(), "Cannot remove fixture Manage port");
         }
+    }
+
+    private static SetupActivity openManage(Instrumentation test, MainActivity phone, Phones.Phone paired) {
+        return openSetup(test, phone, () -> {
+            phone.selected = 2;
+            CompanionCheck.check(phone.real() != null && paired.pin.equals(phone.real().phone.pin),
+                    "Manage must open for the selected fixture TV");
+            phone.navigate("overview");
+            View row = phone.body.findViewWithTag("tv.cleanup");
+            CompanionCheck.check(row != null && row.isEnabled() && row.performClick(), "Manage TV Apps row did not open");
+        });
     }
 
     static void changedWirelessGrant(Instrumentation test, Phones.Phone paired) throws Exception {
@@ -233,13 +253,11 @@ final class InstallationCheck {
                 int port = endpoint.socket().getLocalPort();
                 phone = LiveUiCheck.launch(test);
                 MainActivity caller = phone;
-                installer = openSetup(test, caller, () -> {
-                    caller.selected = 2;
-                    CompanionCheck.check(caller.real() != null && paired.pin.equals(caller.real().phone.pin),
-                            "Manage must open for the selected fixture TV");
-                    caller.tvUpdates.openApps();
-                });
+                installer = openManage(test, caller, paired);
                 SetupActivity current = installer;
+                LiveUiCheck.untilUi(test, () -> find(current.getWindow().getDecorView(),
+                        current.getString(tv.miqat.installer.R.string.cleanup_manage)) != null
+                        || find(current.getWindow().getDecorView(), current.getString(tv.miqat.installer.R.string.not_wifi_title)) != null);
                 Object authorization = current.verifyPairedTarget(host);
                 PhoneUiCheck.on(test, () -> showWirelessCode(current, host, authorization));
                 if (replace) vault.put(replacement);

@@ -63,18 +63,17 @@ final class LanTv implements TvSettings {
         return new LanClient(new Endpoint(phone.url, phone.pin, config.port, debug), config, phone.certificate);
     }
 
-    static PairRequest.Confirmed verifySetupTarget(Context context, Phones store, String pin, String host, String profile) throws Exception {
-        Phones.Phone saved = savedSetupTarget(store, pin, host, profile);
+    static PairRequest.Confirmed verifySetupTarget(Context context, Phones store, String pin, String host, String profile, String grant) throws Exception {
+        Phones.Phone saved = savedSetupTarget(store, pin, host, profile, grant);
         int version = client(context, new LanConfig(context), saved).pairedVersion(saved.credential(), profile);
-        Phones.Phone current = savedSetupTarget(store, pin, host, profile);
-        if (!Pairing.equal(saved.credential(), current.credential())) throw new LanClient.PairingRejected("Saved TV grant changed");
+        Phones.Phone current = savedSetupTarget(store, pin, host, profile, grant);
         return new PairRequest.Confirmed(current, version);
     }
 
-    static Phones.Phone savedSetupTarget(Phones store, String pin, String host, String profile) throws Exception {
+    static Phones.Phone savedSetupTarget(Phones store, String pin, String host, String profile, String grant) throws Exception {
         for (Phones.Phone saved : store.read()) {
             if (saved.pin.equals(pin) && !saved.pending && saved.profile.equals(profile)
-                    && host.equals(java.net.URI.create(saved.url).getHost())) return saved;
+                    && host.equals(java.net.URI.create(saved.url).getHost()) && Pairing.equal(saved.grantKey(), grant)) return saved;
         }
         throw new LanClient.PairingRejected("Saved TV pairing or address changed");
     }
