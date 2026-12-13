@@ -3,6 +3,7 @@ package tv.miqat.companion.about;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.app.NotificationManager;
+import android.content.Context;
 import android.content.pm.PackageInstaller;
 import android.os.Build;
 import android.os.SystemClock;
@@ -28,7 +29,7 @@ public final class UpdateApprovalCheck {
                 java.nio.file.Files.copy(apk, output);
                 session.fsync(output);
             }
-            UpdatePackage.confirm(activity, id, labels.notification());
+            UpdatePackage.confirm(activity, id, fixtureOffer(activity, apk), labels.notification());
             if (returnToApp != null) {
                 long pendingDeadline = SystemClock.elapsedRealtime() + 30_000;
                 while (!UpdateConfirmation.pending(activity) && SystemClock.elapsedRealtime() < pendingDeadline)
@@ -53,10 +54,29 @@ public final class UpdateApprovalCheck {
             if (!cancelled || installer.getSessionInfo(id) != null)
                 throw new AssertionError("Foreground Android approval did not open and cancel without notifications");
             test.waitForIdleSync();
-            if (UpdateConfirmation.pending(activity) || UpdateNotifications.takeFailure(activity))
+            if (UpdateConfirmation.pending(activity) || UpdateConfirmation.takeFailure(activity) != null || UpdateNotifications.takeFailure(activity))
                 throw new AssertionError("Cancellation left a pending approval or an update failure");
         } finally {
             if (installer.getSessionInfo(id) != null) installer.abandonSession(id);
         }
+    }
+
+    static AboutUpdates.Result fixtureOffer(Context context, Path apk) {
+        var info = context.getPackageManager().getPackageArchiveInfo(apk.toString(), 0);
+        if (info == null) throw new AssertionError("Invalid installer fixture " + apk);
+        String asset = context.getPackageName().equals("tv.miqat.home") ? "miqat.apk" : "miqat-phone.apk";
+        return new AboutUpdates.Result(AboutUpdates.code(info), info.versionName,
+                "https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/v" + info.versionName + "/" + asset);
+    }
+
+    public static void reject(Context context, AboutUpdates.Labels labels) throws Exception {
+        PackageInstaller installer = context.getPackageManager().getPackageInstaller();
+        int id = installer.createSession(new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL));
+        UpdatePackage.confirm(context, id, new AboutUpdates.Result(Integer.MAX_VALUE, "999.0.0",
+                "https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/v999.0.0/miqat.apk"), labels.notification());
+        long deadline = SystemClock.elapsedRealtime() + 15_000;
+        while (!context.getSharedPreferences("tv.miqat.update.approval", 0).getBoolean("failed", false)
+                && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(50);
+        if (installer.getSessionInfo(id) != null) throw new AssertionError("Android retained the invalid installer session");
     }
 }

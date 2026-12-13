@@ -77,7 +77,10 @@ public final class CompanionCheck extends Instrumentation {
         updateBackground = suite.equals("update-background");
         updateForeground = suite.equals("update-foreground");
         if (suite.equals("update-recovery-prepare") || suite.equals("update-recovery-approved-prepare")
-                || suite.equals("update-recovery") || suite.equals("update-recovery-expired"))
+                || suite.equals("update-recovery-unsealed-prepare") || suite.equals("update-recovery")
+                || suite.equals("update-recovery-unavailable") || suite.equals("update-recovery-expired")
+                || suite.equals("update-recovery-terminal") || suite.equals("update-recovery-notification")
+                || suite.equals("update-recovery-aborted"))
             updateRecovery = suite;
         updateApproval = suite.equals("update-approval");
         updateOptOut = suite.equals("update-opt-out");
@@ -160,6 +163,7 @@ public final class CompanionCheck extends Instrumentation {
             }
             if (updateInstalled) {
                 tv.miqat.companion.about.UpdateMetadataCheck.installed(getTargetContext());
+                PhoneUiCheck.afterUpdate(this);
                 result.putString("stream", "PASS: the committed update version is installed\n");
                 finish(-1, result);
                 return;

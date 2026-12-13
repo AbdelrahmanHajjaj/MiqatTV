@@ -11,7 +11,6 @@ import android.os.Build;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
-import java.util.function.BooleanSupplier;
 import java.util.function.ObjLongConsumer;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -83,7 +82,9 @@ public final class AboutUpdates {
         if (!available(activity)) return null;
         if (UpdateConfirmation.resume(activity)) return null;
         AlertDialog dialog = dialog(builder, rtl, labels, labels.checking());
+        if (retry(activity, dialog, UpdateConfirmation.takeFailure(activity), labels)) return dialog;
         Result queued = UpdateJob.manualOffer(activity);
+        if (queued == null) queued = UpdateConfirmation.installing(activity);
         if (queued != null) {
             offer(activity, dialog, queued, labels);
             watch(activity, dialog, labels);
@@ -105,21 +106,20 @@ public final class AboutUpdates {
         if (session != -1) {
             AlertDialog approval = dialog(builder, rtl, labels, labels.available());
             approval.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+                if (!UpdateConfirmation.resume(activity) && retry(activity, approval, UpdateConfirmation.takeFailure(activity), labels))
+                    return;
                 approval.dismiss();
-                UpdateConfirmation.resume(activity);
             });
             UpdateConfirmation.trackOffer(session, approval);
             return approval;
         }
-        if (!UpdateNotifications.takeFailure(activity)) return null;
-        Result update = UpdateJob.lastOffer(activity);
-        AlertDialog offer = showAvailable(activity, builder, rtl, labels, update, code(AboutMiqat.packageInfo(activity)),
-                () -> !activity.isFinishing() && !activity.isDestroyed());
-        if (offer != null) {
-            offer.setMessage(labels.installFailed() + " · \u2066" + update.version() + "\u2069");
-            return offer;
+        Result update = UpdateConfirmation.takeFailure(activity);
+        if (update == null) {
+            if (!UpdateNotifications.takeFailure(activity)) return null;
+            update = UpdateJob.lastOffer(activity);
         }
         AlertDialog dialog = dialog(builder, rtl, labels, labels.failed());
+        if (retry(activity, dialog, update, labels)) return dialog;
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(labels.title());
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             dialog.dismiss();
@@ -128,12 +128,11 @@ public final class AboutUpdates {
         return dialog;
     }
 
-    static AlertDialog showAvailable(Activity activity, AlertDialog.Builder builder, boolean rtl, Labels labels,
-                                     Result found, long installed, BooleanSupplier foreground) {
-        if (found == null || found.code() <= installed || !foreground.getAsBoolean()) return null;
-        AlertDialog available = dialog(builder, rtl, labels, labels.available());
-        offer(activity, available, found, labels);
-        return available;
+    private static boolean retry(Activity activity, AlertDialog dialog, Result update, Labels labels) {
+        if (update == null || update.code() <= code(AboutMiqat.packageInfo(activity))) return false;
+        offer(activity, dialog, update, labels);
+        dialog.setMessage(labels.installFailed() + " · \u2066" + update.version() + "\u2069");
+        return true;
     }
 
     private static AlertDialog dialog(AlertDialog.Builder builder, boolean rtl, Labels labels, String message) {
@@ -147,7 +146,7 @@ public final class AboutUpdates {
         dialog.setMessage(labels.available() + " · \u2066" + update.version() + "\u2069");
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.VISIBLE);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-            if (UpdateConfirmation.resume(activity)) {
+            if (update.equals(UpdateConfirmation.installing(activity)) && UpdateConfirmation.resume(activity)) {
                 dialog.dismiss();
                 return;
             }

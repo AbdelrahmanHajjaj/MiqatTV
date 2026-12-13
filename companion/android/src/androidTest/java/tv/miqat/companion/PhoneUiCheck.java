@@ -85,6 +85,31 @@ final class PhoneUiCheck {
         return root != null && !root.findAccessibilityNodeInfosByText(text).isEmpty();
     }
 
+    static void afterUpdate(Instrumentation test) throws Exception {
+        MainActivity activity = (MainActivity) test.startActivitySync(new Intent(test.getTargetContext(), MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+        try {
+            LiveUiCheck.until(() -> {
+                if (activeText(test, activity.t("aboutChangelog"))) {
+                    LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
+                }
+                boolean[] focused = new boolean[1];
+                on(test, () -> focused[0] = activity.hasWindowFocus());
+                return focused[0];
+            });
+            on(test, () -> {
+                activity.tab("phone-settings");
+                activity.phoneUi.open("about");
+                UpdateMetadataCheck.assertNoFailure(activity, activity.views.dialog(), activity.ar);
+            });
+            LiveUiCheck.click(test, activity, "phone.about.check-updates");
+            LiveUiCheck.until(() -> activeText(test, activity.t("aboutCheckingUpdates")) || activeText(test, activity.t("aboutNoUpdate"))
+                    || activeText(test, activity.t("aboutUpdateFailed")) || activeText(test, activity.t("aboutNewUpdate")));
+        } finally {
+            on(test, activity::finish);
+        }
+    }
+
     static void foregroundUpdate(Instrumentation test) throws Exception {
         Context context = test.getTargetContext();
         check(context.getSystemService(android.net.ConnectivityManager.class).getActiveNetwork() == null

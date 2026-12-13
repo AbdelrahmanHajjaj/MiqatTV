@@ -3,13 +3,11 @@ package tv.miqat.home;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
-import android.content.pm.PackageInstaller;
 import android.os.Bundle;
 import android.os.SystemClock;
 import java.nio.file.Paths;
 import java.util.function.BooleanSupplier;
 import tv.miqat.companion.about.UpdateApprovalCheck;
-import tv.miqat.companion.about.UpdateConfirmation;
 
 final class UpdateVisitDeviceCheck {
     static void run(Instrumentation test) {
@@ -35,8 +33,7 @@ final class UpdateVisitDeviceCheck {
             });
             waitFor(about[0]::hasWindowFocus, "About after cancelling the Android installer");
             cover(test, about[0]);
-            test.runOnMainSync(() -> new UpdateConfirmation().onReceive(about[0], new Intent()
-                    .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_INVALID)));
+            UpdateApprovalCheck.reject(about[0], AboutActivity.updateLabels(about[0].t));
             back(test);
             waitFor(() -> activeText(test, home.t.aboutUpdateFailed()) || activeText(test, home.t.aboutInstallUpdateFailed()),
                     "failed update on resumed About");

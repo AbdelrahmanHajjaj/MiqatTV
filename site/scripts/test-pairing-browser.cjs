@@ -162,6 +162,9 @@ const server=http.createServer((request,response)=>{
       await about.click();
       const aboutPage = page.locator('[data-about]');
       assert.equal(await aboutPage.isVisible(), true);
+      for (const gap of require('../src/screens/about-update-gaps.json')) {
+        assert.equal(await aboutPage.locator(`[data-ui="${gap.id}"]`).count(), 0, gap.reason);
+      }
       assert.equal(await aboutPage.locator('.about-version').textContent(), require('../../platforms/webos/app/appinfo.json').version);
       assert.equal(await aboutPage.locator('button:disabled').count(), 1);
       assert.equal(await aboutPage.locator('.about-demo-qr svg').isVisible(), true);

@@ -37,10 +37,6 @@ final class UpdateNotifications {
             takeFailure(context);
             return;
         }
-        saveFailure(context);
-    }
-
-    static synchronized void saveFailure(Context context) {
         if (!context.getSharedPreferences(CHANNEL, Context.MODE_PRIVATE).edit().putBoolean("failed", true).commit())
             Log.w("MiqatUpdate", "Could not save the failed update for the next visit");
     }

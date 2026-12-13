@@ -100,6 +100,8 @@
         <activity android:name=".ClockActivity" android:exported="false" android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode|locale|layoutDirection" />
         <receiver android:name="tv.miqat.companion.about.UpdateConfirmation" android:exported="false" />
+        <activity android:name="tv.miqat.companion.about.UpdateConfirmation$OpenApproval" android:exported="false"
+            android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
         <receiver android:name="tv.miqat.companion.about.UpdateJob$ClockChanged" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.TIME_SET" />

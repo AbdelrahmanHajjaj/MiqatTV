@@ -137,9 +137,13 @@ public final class UpdateJob extends JobService {
         extras.putString("version", update.version());
         extras.putString("url", update.url());
         if (startWork(context, extras)) return true;
+        failedOffer(context, update);
+        return false;
+    }
+
+    static void failedOffer(Context context, AboutUpdates.Result update) {
         rememberOffer(context, update);
         UpdateNotifications.failed(context);
-        return false;
     }
 
     private static void rememberOffer(Context context, AboutUpdates.Result update) {
@@ -150,7 +154,10 @@ public final class UpdateJob extends JobService {
     private static boolean startWork(Context context, PersistableBundle extras) {
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
         JobInfo queued = scheduler.getPendingJob(MANUAL);
-        if (committed(context)) return true;
+        if (committed(context)) {
+            AboutUpdates.Result requested = candidate(extras);
+            return requested == null || requested.equals(UpdateConfirmation.installing(context));
+        }
         if (queued != null && (!extras.containsKey("code") || sameCandidate(queued.getExtras(), extras))) return true;
         JobInfo.Builder request = builder(context, MANUAL, extras);
         if (Build.VERSION.SDK_INT >= 31 && schedule(scheduler, request.setExpedited(true).build())) return true;
@@ -312,11 +319,11 @@ public final class UpdateJob extends JobService {
                 return;
             }
             try {
-                UpdatePackage.confirm(this, session, labels);
+                UpdatePackage.confirm(this, session, update, labels);
             } catch (IOException | RuntimeException failure) {
                 Log.w(TAG, "Could not commit Miqat update", failure);
+                UpdateConfirmation.commitFailed(this, session);
                 installer.abandonSession(session);
-                UpdateNotifications.failed(this);
             }
             finish(params, worker);
         });

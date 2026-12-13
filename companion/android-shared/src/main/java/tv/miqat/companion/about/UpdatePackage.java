@@ -96,18 +96,25 @@ final class UpdatePackage {
         }
     }
 
-    static void confirm(Context context, int id, UpdateNotifications.Labels labels) throws IOException {
+    static void confirm(Context context, int id, AboutUpdates.Result update, UpdateNotifications.Labels labels) throws IOException {
         PackageInstaller installer = context.getPackageManager().getPackageInstaller();
-        Intent result = new Intent(context, UpdateConfirmation.class)
-                .putExtra(UpdateConfirmation.TITLE, labels.title())
-                .putExtra(UpdateConfirmation.INSTALL, labels.install());
-        PendingIntent status = callback(context, id, result, 0);
+        PendingIntent status = statusReceiver(context, id, labels);
         try (PackageInstaller.Session session = installer.openSession(id)) {
-            session.commit(status.getIntentSender());
+            synchronized (UpdateConfirmation.class) {
+                UpdateConfirmation.recordCommit(context, id, update);
+                session.commit(status.getIntentSender());
+            }
         } catch (IOException | RuntimeException failure) {
             status.cancel();
             throw failure;
         }
+    }
+
+    static PendingIntent statusReceiver(Context context, int id, UpdateNotifications.Labels labels) {
+        Intent result = new Intent(context, UpdateConfirmation.class)
+                .putExtra(UpdateConfirmation.TITLE, labels.title())
+                .putExtra(UpdateConfirmation.INSTALL, labels.install());
+        return callback(context, id, result, 0);
     }
 
     static boolean hasCallback(Context context, int id) {
