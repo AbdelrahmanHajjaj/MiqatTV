@@ -978,7 +978,7 @@ public abstract class MainActivity extends Activity {
     /** Runs on the main thread if the user is still on the screen that started the work. */
     void post(int g, Runnable r) {
         runOnUiThread(() -> {
-            if (g == gen) r.run();
+            if (g == gen && !isFinishing()) r.run();
         });
     }
 

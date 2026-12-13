@@ -3,7 +3,7 @@
 
 ## Unreleased
 
-- If a paired TV temporarily loses its connection, you can retry Manage TV apps without pairing again. If the TV previously offered Stop radio or Cancel test Adhan, you can still use that action when the controls fail to refresh.
+- If a paired TV temporarily loses its connection, you can retry Manage TV apps without pairing again. If the TV pairing changes while you enter the Android wireless debugging code, Miqat returns you to QR pairing. If the TV previously offered Stop radio or Cancel test Adhan, you can still use that action when the controls fail to refresh.
 - Update a paired Android TV through its app store or Miqat’s About screen. If the TV can’t update itself, save a local APK or download the selected production or staging APK on your phone, then install it on the TV from USB. On Android, you can download the production APK as soon as it is published. If you leave before copying starts, the destination file keeps its contents. You can return to the selected APK and save it again.
 - For a paired LG TV, the phone checks the installed version before downloading a public update. It checks again before offering the package. If the TV disconnects during either check, you can reconnect from the same screen.
 - From a paired phone, choose City default for the calculation method or Automatic for digits on Android TV. On LG, choose the TV’s saved Custom palette, select additional backgrounds, or follow the TV’s system language and clock format.

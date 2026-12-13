@@ -492,6 +492,8 @@ final class LanCheck {
                             .body
                             .getString("profile")
                             .equals("android"));
+            InstallationCheck.changedWirelessGrant(test, new Phones.Phone(url, identity.pin, identity.encodedCertificate(),
+                    id, secret, "Wireless Manage fixture", "android", false));
             check(reads[0] == 0 && writes[0] == 0);
             check(
                     client.call("GET", "/v1/remote", null, credential)

@@ -217,6 +217,53 @@ final class InstallationCheck {
         }
     }
 
+    static void changedWirelessGrant(Instrumentation test, Phones.Phone paired) throws Exception {
+        Phones vault = new Phones(test.getTargetContext());
+        CompanionCheck.check(vault.read().isEmpty(), "Wireless handoff requires an unused phone vault");
+        String host = java.net.URI.create(paired.url).getHost();
+        Phones.Phone replacement = new Phones.Phone(paired.url, paired.pin, paired.certificate, paired.id,
+                "x".repeat(43), paired.name, paired.profile, false);
+        for (boolean replace : new boolean[]{false, true}) {
+            vault.put(paired);
+            MainActivity phone = null;
+            SetupActivity installer = null;
+            try (var endpoint = java.nio.channels.ServerSocketChannel.open()) {
+                endpoint.configureBlocking(false);
+                endpoint.bind(new java.net.InetSocketAddress(host, 0));
+                int port = endpoint.socket().getLocalPort();
+                phone = LiveUiCheck.launch(test);
+                MainActivity caller = phone;
+                installer = openSetup(test, caller, () -> {
+                    caller.selected = 2;
+                    CompanionCheck.check(caller.real() != null && paired.pin.equals(caller.real().phone.pin),
+                            "Manage must open for the selected fixture TV");
+                    caller.tvUpdates.openApps();
+                });
+                SetupActivity current = installer;
+                Object authorization = current.verifyPairedTarget(host);
+                PhoneUiCheck.on(test, () -> showWirelessCode(current, host, authorization));
+                if (replace) vault.put(replacement);
+                else vault.remove(paired);
+                PhoneUiCheck.on(test, () -> {
+                    View submit = enterWirelessCode(current, Integer.toString(port));
+                    CompanionCheck.check(submit.isEnabled() && submit.performClick(), "Wireless code did not submit");
+                });
+                LiveUiCheck.untilUi(test, () -> current.isDestroyed() && caller.hasWindowFocus()
+                        && caller.page.equals("pair") && caller.getWindow().getDecorView().findViewWithTag("pair.scan") != null);
+                try (var attempted = endpoint.accept()) {
+                    CompanionCheck.check(attempted == null, "Changed grant opened an OS pairing connection");
+                }
+                var records = vault.read();
+                CompanionCheck.check(replace ? records.size() == 1 && records.get(0).credential().equals(replacement.credential())
+                        : records.isEmpty(), "QR repair must preserve the current pairing state");
+            } finally {
+                if (installer != null && !installer.isDestroyed()) test.runOnMainSync(installer::finish);
+                if (phone != null) test.runOnMainSync(phone::finish);
+                for (Phones.Phone record : vault.read()) if (record.pin.equals(paired.pin)) vault.remove(record);
+            }
+        }
+    }
+
     static void recreatedManualExport(Instrumentation test) throws Exception {
         android.content.Context context = test.getTargetContext();
         TlsIdentity identity = new TlsIdentity();
@@ -432,34 +479,41 @@ final class InstallationCheck {
         });
     }
 
+    private static void showWirelessCode(Activity installer, String host, Object authorization) {
+        try {
+            java.lang.reflect.Method pair = tv.miqat.installer.MainActivity.class.getDeclaredMethod(
+                    "showPair", String.class, int.class,
+                    Class.forName("tv.miqat.installer.MainActivity$WirelessCodeAuthorization"));
+            pair.setAccessible(true);
+            pair.invoke(installer, host, 0, authorization);
+        } catch (ReflectiveOperationException error) {
+            throw new AssertionError(error);
+        }
+    }
+
+    private static View enterWirelessCode(Activity installer, String portNumber) {
+        View root = installer.getWindow().getDecorView();
+        String hint = installer.getString(tv.miqat.installer.R.string.pair_port_hint);
+        android.widget.EditText port = null, code = null;
+        for (android.widget.EditText field : fields(root, new java.util.ArrayList<>())) {
+            if (field.getHint() != null && hint.contentEquals(field.getHint())) port = field;
+            else code = field;
+        }
+        CompanionCheck.check(port != null && code != null, "Pairing fields are missing");
+        code.setText("123456");
+        port.setText(portNumber);
+        View submit = find(root, installer.getString(tv.miqat.installer.R.string.pair_button));
+        CompanionCheck.check(submit != null, "Pair button is missing");
+        return submit;
+    }
+
     private static void rejectsOutOfRangePairingPort(Instrumentation test, Activity installer) {
-        test.runOnMainSync(() -> {
-            try {
-                java.lang.reflect.Method pair =
-                        tv.miqat.installer.MainActivity.class.getDeclaredMethod(
-                                "showPair", String.class, int.class,
-                                Class.forName("tv.miqat.installer.MainActivity$WirelessCodeAuthorization"));
-                pair.setAccessible(true);
-                pair.invoke(installer, "192.0.2.1", 0, null);
-            } catch (ReflectiveOperationException error) {
-                throw new AssertionError(error);
-            }
-            View root = installer.getWindow().getDecorView();
-            String hint = installer.getString(tv.miqat.installer.R.string.pair_port_hint);
-            android.widget.EditText port = null, code = null;
-            for (android.widget.EditText field : fields(root, new java.util.ArrayList<>())) {
-                if (field.getHint() != null && hint.contentEquals(field.getHint())) port = field;
-                else code = field;
-            }
-            CompanionCheck.check(port != null && code != null, "Pairing fields are missing");
-            port.setText("99999999999");
-            code.setText("123456");
-            View button = find(root, installer.getString(tv.miqat.installer.R.string.pair_button));
-            CompanionCheck.check(button != null && !button.isEnabled(),
-                    "An out-of-range pairing port must keep Pair disabled");
-            button.performClick();
+        PhoneUiCheck.on(test, () -> {
+            showWirelessCode(installer, "192.0.2.1", null);
+            View submit = enterWirelessCode(installer, "99999999999");
+            CompanionCheck.check(!submit.isEnabled(), "An out-of-range pairing port must keep Pair disabled");
+            submit.performClick();
         });
-        test.waitForIdleSync();
         CompanionCheck.check(!installer.isFinishing(), "An out-of-range pairing port closed setup");
     }
 

@@ -38,8 +38,15 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
             selected = confirmed;
             WirelessCodeHandoff handoff = new WirelessCodeHandoff(SystemClock.elapsedRealtime(), new LanConfig(this).pairWindowMillis);
             return () -> {
-                Phones.Phone current = LanTv.savedSetupTarget(store, pin, host, "android");
-                if (!Pairing.equal(verified.credential(), current.credential())) throw new LanClient.PairingRejected("Selected TV grant changed");
+                try {
+                    Phones.Phone current = LanTv.savedSetupTarget(store, pin, host, "android");
+                    if (!Pairing.equal(verified.credential(), current.credential()))
+                        throw new LanClient.PairingRejected("Selected TV grant changed");
+                } catch (LanClient.PairingRejected rejected) {
+                    Log.w(TAG, "Saved TV pairing changed before code submission", rejected);
+                    returnToPairing();
+                    return false;
+                }
                 return handoff.consume(SystemClock.elapsedRealtime(), session != null && session == foregroundSession);
             };
         } catch (java.io.IOException | java.security.GeneralSecurityException | java.net.URISyntaxException
