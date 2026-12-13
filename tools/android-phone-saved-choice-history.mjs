@@ -226,7 +226,7 @@ function snapshot(read, required = false) {
   return {history, migrations, version};
 }
 
-function preserveSnapshot(before, after) {
+export function preserveSnapshot(before, after) {
   preserveHistory(before.history, after.history, before.migrations ?? []);
   preserveMigrations(before, after);
 }
