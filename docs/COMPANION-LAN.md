@@ -82,8 +82,10 @@ has forgotten the grant. First-time installation and Manage TV Apps use their
 own Android authorization. A paired LG TV uses its authorized Developer Mode
 connection. After a disconnect, the phone can reuse the verified LG update for
 up to ten minutes in the same guide. On reconnect it reads the installed
-version again before offering Install. Closing the guide or app clears the
-download. If the TV refuses the phone’s Miqat credential, the iPhone stops
+version again before offering Install. On Android, if an update using a saved
+passphrase loses its connection, select **Set up my TV** to reconnect with the
+same package. Leaving the update flow or closing the app clears the download.
+If the TV refuses the phone’s Miqat credential, the iPhone stops
 recording uploads and clears cached remote controls.
 
 ## QR schema 4

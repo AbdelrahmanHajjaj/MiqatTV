@@ -10,20 +10,26 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.UUID;
+import tv.miqat.core.WebOsRelease;
 import tv.miqat.installer.PublicRelease;
 
-record LgGuidePackage(LgPackage pkg, String digest) {
+record LgGuidePackage(LgPackage pkg, String digest, long verifiedAt) {
     private static final String TAG = "MiqatLgSetup";
 
     static Path directory(File cache) {
         return cache.toPath().resolve("lg-guide-packages");
     }
 
-    static LgGuidePackage retain(LgPackage verified, Path directory) throws IOException {
+    static LgGuidePackage retain(LgPackage verified, Path directory, long verifiedAt) throws IOException {
         String digest = PublicRelease.fileDigest(verified.file.toPath());
         Path path = directory.resolve(UUID.randomUUID() + ".ipk");
         Files.move(verified.file.toPath(), path, StandardCopyOption.ATOMIC_MOVE);
-        return new LgGuidePackage(verified.at(path.toFile()), digest);
+        return new LgGuidePackage(verified.at(path.toFile()), digest, verifiedAt);
+    }
+
+    long remainingMillis(long now) {
+        long elapsed = now - verifiedAt;
+        return WebOsRelease.INSTANCE.canRetryPackage((double) elapsed) ? WebOsRelease.INSTANCE.getPackageRetryWindowMillis() - elapsed : 0;
     }
 
     boolean matches() throws IOException {

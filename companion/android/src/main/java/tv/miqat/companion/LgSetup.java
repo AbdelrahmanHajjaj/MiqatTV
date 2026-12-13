@@ -17,7 +17,6 @@ import tv.miqat.installer.PublicRelease;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
 import java.text.NumberFormat;
 import java.util.Arrays;
 import java.util.Locale;
@@ -53,9 +52,9 @@ final class LgSetup {
     private String version = "", message = "lg_intro";
     private LgPackage selected;
     private LgGuidePackage publicPackage;
-    private long stagedAt;
     private boolean installingPublic;
     private String packageHostKey;
+    private String sessionHostKey;
     private final Handler expiry = new Handler(Looper.getMainLooper());
     private final Runnable expire = () -> expirePublicPackage(SystemClock.elapsedRealtime());
     private boolean preview, local, downloading;
@@ -383,6 +382,7 @@ final class LgSetup {
                                 .show();
                     } else {
                         connected = true;
+                        sessionHostKey = pinned;
                         version = result.installed;
                         credentialSaveFailed = !result.saved;
                         retryPassphrase.connected(pairing, pinned, result.phrase, keep);
@@ -468,10 +468,7 @@ final class LgSetup {
 
     static Download stagePublicPackage(Callable<String> pairedVersion, String tag, boolean staging, File cache,
             LgPublicDownload.Transfer transfer) throws Exception {
-        Path directory = Files.createDirectories(LgGuidePackage.directory(cache));
-        LgPublicDownload.Use<LgGuidePackage> retain = pkg -> LgGuidePackage.retain(pkg, directory);
-        LgPublicDownload.Checked<LgGuidePackage> checked = LgPublicDownload.withPublicPackage(
-                directory.toFile(), tag, pairedVersion, transfer, retain, retain);
+        LgPublicDownload.Checked checked = LgPublicDownload.stage(cache, tag, pairedVersion, transfer);
         boolean available = checked.value() != null;
         boolean reconnect = checked.disconnected();
         String status = reconnect ? "lg_reconnect" : available ? "lg_release_ready" : "aboutNoUpdate";
@@ -528,24 +525,35 @@ final class LgSetup {
         }
         downloading = false;
         if (result.installed() != null) version = result.installed();
+        acceptPublicPackage(result, sessionHostKey, result.reconnect());
+    }
+
+    void retryDownload(Download result, String hostKey) {
+        acceptPublicPackage(result, hostKey, true);
+    }
+
+    private void acceptPublicPackage(Download result, String hostKey, boolean reconnect) {
         discardPublicPackage();
         publicPackage = result.staged();
         selected = result.selected();
         preview = result.staging();
-        message = result.status();
-        if (result.reconnect()) disconnect();
+        message = reconnect ? "lg_reconnect" : result.status();
+        if (reconnect) disconnect();
         if (publicPackage != null) {
-            packageHostKey = a.prefs().getString("lg-key-" + address, "");
+            packageHostKey = hostKey;
             if (updateOnly) {
-                stagedAt = SystemClock.elapsedRealtime();
-                expiry.postDelayed(expire, WebOsRelease.INSTANCE.getPackageRetryWindowMillis());
+                long remaining = publicPackage.remainingMillis(SystemClock.elapsedRealtime());
+                if (remaining == 0) {
+                    discardPublicPackage();
+                    message = connected ? "lg_connected" : "lg_reconnect";
+                } else expiry.postDelayed(expire, remaining);
             }
         }
         a.render();
     }
 
     private boolean withinRetryWindow(long now) {
-        return !updateOnly || WebOsRelease.INSTANCE.canRetryPackage((double) (now - stagedAt));
+        return !updateOnly || publicPackage.remainingMillis(now) > 0;
     }
 
     void expirePublicPackage(long now) {
@@ -682,6 +690,7 @@ final class LgSetup {
 
     private void disconnect() {
         connected = false;
+        sessionHostKey = null;
         version = "";
         LgInstall transport = client;
         client = null;

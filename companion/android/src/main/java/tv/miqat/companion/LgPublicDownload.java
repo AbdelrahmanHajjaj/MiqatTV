@@ -1,5 +1,6 @@
 package tv.miqat.companion;
 
+import android.os.SystemClock;
 import android.util.Log;
 import java.io.File;
 import java.io.IOException;
@@ -13,36 +14,37 @@ final class LgPublicDownload {
     private LgPublicDownload() {}
 
     interface Transfer { File download(File directory) throws IOException; }
-    interface Use<T> { T apply(LgPackage pkg) throws Exception; }
-    record Checked<T>(String installed, T value, boolean disconnected) {}
+    record Checked(String installed, LgGuidePackage value, boolean disconnected) {}
 
-    static <T> Checked<T> withPublicPackage(File cache, String tag, Callable<String> pairedVersion,
-            Transfer transfer, Use<T> use, Use<T> retainOnDisconnect) throws Exception {
+    static Checked stage(File cache, String tag, Callable<String> pairedVersion, Transfer transfer) throws Exception {
         String expected = null;
         String installed = null;
         if (pairedVersion != null) {
             expected = PublicReleaseVersion.INSTANCE.fromTag(tag);
             if (expected == null) throw new IOException("Invalid Miqat release version");
             installed = pairedVersion.call();
-            if (!WebOsRelease.INSTANCE.canInstallPackage(installed, expected, true)) return new Checked<>(installed, null, false);
+            if (!WebOsRelease.INSTANCE.canInstallPackage(installed, expected, true)) return new Checked(installed, null, false);
         }
-        Path directory = Files.createTempDirectory(cache.toPath(), "lg-public-");
+        Path storage = Files.createDirectories(LgGuidePackage.directory(cache));
+        Path directory = Files.createTempDirectory(storage, "lg-public-");
         try {
             File file = transfer.download(directory.toFile());
             try {
                 LgPackage pkg = LgPackage.read(file);
                 if (expected != null && !expected.equals(pkg.version)) throw new IOException("IPK release version mismatch");
+                long verifiedAt = SystemClock.elapsedRealtime();
+                boolean disconnected = false;
                 if (pairedVersion != null) {
                     try {
                         installed = pairedVersion.call();
-                    } catch (LgInstall.VersionReadFailed disconnected) {
-                        if (retainOnDisconnect == null) throw disconnected;
-                        Log.w("MiqatLgSetup", "TV disconnected while confirming the downloaded LG update", disconnected);
-                        return new Checked<>(null, retainOnDisconnect.apply(pkg), true);
+                    } catch (LgInstall.VersionReadFailed lost) {
+                        Log.w("MiqatLgSetup", "TV disconnected while confirming the downloaded LG update", lost);
+                        disconnected = true;
+                        installed = null;
                     }
-                    if (!WebOsRelease.INSTANCE.canInstallPackage(installed, expected, true)) return new Checked<>(installed, null, false);
+                    if (!disconnected && !WebOsRelease.INSTANCE.canInstallPackage(installed, expected, true)) return new Checked(installed, null, false);
                 }
-                return new Checked<>(installed, use.apply(pkg), false);
+                return new Checked(installed, LgGuidePackage.retain(pkg, storage, verifiedAt), disconnected);
             } finally {
                 Files.deleteIfExists(file.toPath());
             }

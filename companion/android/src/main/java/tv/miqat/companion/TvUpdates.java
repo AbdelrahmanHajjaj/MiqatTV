@@ -1,5 +1,8 @@
 package tv.miqat.companion;
 
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.widget.TextView;
 import java.io.File;
@@ -17,14 +20,24 @@ import tv.miqat.installer.PublicRelease;
 /** Foreground update flow for the currently paired TV. No setup steps run during an update. */
 final class TvUpdates {
     private static final String TAG = "MiqatTvUpdates";
-    private record Update(String version, PublicRelease.Asset release) {}
+    interface Transfer { File download(File directory, PublicRelease.Progress progress) throws IOException; }
+    interface Releases { Update latest(String channel) throws IOException; }
+    record Update(String version, String tag, Transfer transfer) {}
     private record Check(String installed, Update available) {}
-    record Installation(String version, boolean updated) {}
+    record Installation(String version, boolean updated, LgSetup.Download retry) {
+        void discard() { if (retry != null) retry.discard(); }
+    }
+    private record Retry(LanTv target, String host, String hostKey, String grant, String channel, LgSetup.Download download) {}
+    interface ConfirmedInstall { String install(LgPackage pkg) throws Exception; }
     private interface LgWork<T> { T run(LgInstall transport) throws Exception; }
 
     private final MainActivity a;
     private final LgCredentials lgCredentials;
     private final AndroidTvUpdateFiles androidFiles;
+    private final Releases releases;
+    private final Handler expiry = new Handler(Looper.getMainLooper());
+    private final Runnable expire = () -> expireRetry(SystemClock.elapsedRealtime());
+    private Retry retry;
     private final AtomicReference<LgInstall> lgTransport = new AtomicReference<>();
     private String channel = "production";
     private String targetGrant;
@@ -36,7 +49,15 @@ final class TvUpdates {
     private TextView progress;
 
     TvUpdates(MainActivity activity) {
+        this(activity, channel -> {
+            PublicRelease.Asset asset = PublicRelease.latest(true, channel);
+            return new Update(asset.version(), asset.tag, asset::download);
+        });
+    }
+
+    TvUpdates(MainActivity activity, Releases releases) {
         a = activity;
+        this.releases = releases;
         androidFiles = new AndroidTvUpdateFiles(activity);
         lgCredentials = new LgCredentials(a.prefs());
     }
@@ -75,9 +96,42 @@ final class TvUpdates {
         androidFiles.result(request, result, data);
     }
 
-    void leave() { androidFiles.clear(); }
+    void leave() {
+        discardRetry();
+        androidFiles.clear();
+    }
+
+    private void discardRetry() {
+        if (retry == null) return;
+        expiry.removeCallbacks(expire);
+        retry.download().discard();
+        retry = null;
+    }
+
+    void expireRetry(long now) {
+        if (retry != null && retry.download().staged().remainingMillis(now) == 0) discardRetry();
+    }
+
+    private boolean retryMatches(LanTv target) {
+        return target != null && retry.target() == target && "lg".equals(target.phone.profile) && channel.equals(retry.channel())
+                && retry.grant().equals(targetGrant) && retry.grant().equals(target.phone.grantKey())
+                && retry.host().equals(URI.create(target.phone.url).getHost())
+                && retry.hostKey().equals(savedLgPin(retry.host()));
+    }
+
+    private void openSetup(LanTv target) {
+        if (a.real() != target || !a.page.equals("updates")) return;
+        expireRetry(SystemClock.elapsedRealtime());
+        if (retry != null && !retryMatches(target)) discardRetry();
+        Retry handoff = retry;
+        expiry.removeCallbacks(expire);
+        retry = null;
+        a.tvSetup.openPlatform(target.phone.profile, target.phone, channel, false);
+        if (handoff != null) a.lgSetup.retryDownload(handoff.download(), handoff.hostKey());
+    }
 
     private void clearCheck() {
+        discardRetry();
         setupTarget = null;
         repairTarget = null;
         result = null;
@@ -96,6 +150,7 @@ final class TvUpdates {
 
     void render() {
         LanTv target = a.real();
+        if (retry != null && !retryMatches(target)) discardRetry();
         if (target == null) return;
         boolean androidTv = "android".equals(target.phone.profile);
         if (androidTv) androidFiles.instructions(channel);
@@ -122,7 +177,7 @@ final class TvUpdates {
         a.views.button(a.body, a.t("aboutCheckUpdates"), this::check).setTag("tv.update.check");
         if (target == setupTarget) {
             a.views.button(a.body, a.t("tv_setup"), () -> authenticate(target,
-                    () -> a.tvSetup.openPlatform(target.phone.profile, target.phone, channel, false)))
+                    () -> openSetup(target)))
                     .setTag("tv.update.setup");
         } else if (target == repairTarget) {
             a.views.button(a.body, a.t("scan_qr"), () -> a.navigate("pair")).setTag("tv.update.repair");
@@ -162,8 +217,10 @@ final class TvUpdates {
             next.run();
         }, failure -> {
             if (a.real() != target || !a.page.equals("updates")) return;
-            setupTarget = null;
-            repairTarget = LanTv.isPairingRejected(failure) ? target : null;
+            boolean rejected = LanTv.isPairingRejected(failure);
+            if (retry != null && (rejected || !retryMatches(target))) discardRetry();
+            setupTarget = retry == null ? null : target;
+            repairTarget = rejected ? target : null;
             result = null;
             status = "disconnected";
             a.render();
@@ -185,8 +242,7 @@ final class TvUpdates {
         a.network(() -> {
             Update release;
             try {
-                PublicRelease.Asset asset = PublicRelease.latest(true, chosenChannel);
-                release = new Update(asset.version(), asset);
+                release = releases.latest(chosenChannel);
             } catch (PublicRelease.Unavailable unavailable) {
                 Log.w(TAG, "Public release unavailable", unavailable);
                 release = null;
@@ -226,10 +282,24 @@ final class TvUpdates {
                 .show();
     }
 
-    static Installation installConfirmedLg(File cache, String tag, Callable<String> installed,
-            LgPublicDownload.Transfer download, LgPublicDownload.Use<String> install) throws Exception {
-        LgPublicDownload.Checked<String> checked = LgPublicDownload.withPublicPackage(cache, tag, installed, download, install, null);
-        return checked.value() == null ? new Installation(checked.installed(), false) : new Installation(checked.value(), true);
+    static Installation installConfirmedLg(File cache, String tag, boolean staging, Callable<String> installed,
+            LgPublicDownload.Transfer download, ConfirmedInstall install) throws Exception {
+        LgSetup.Download staged = LgSetup.stagePublicPackage(installed, tag, staging, cache, download);
+        if (staged.selected() == null) return new Installation(staged.installed(), false, null);
+        boolean retain = staged.reconnect();
+        try {
+            if (!retain) {
+                try {
+                    return new Installation(install.install(staged.selected()), true, null);
+                } catch (LgInstall.OperationUnconfirmed | LgInstall.VersionReadFailed interrupted) {
+                    Log.w(TAG, "LG installation was not confirmed; reconnect before retrying", interrupted);
+                    retain = true;
+                }
+            }
+            return new Installation(null, false, staged);
+        } finally {
+            if (!retain) staged.discard();
+        }
     }
 
     private void install(LanTv target, Check checked, String chosenChannel) {
@@ -250,29 +320,48 @@ final class TvUpdates {
                 progress(generation, "tv_public_downloading", percent);
             };
             verify(target, host, grant);
-            return withLg(host, lgPin, transport -> installConfirmedLg(a.getCacheDir(), update.release().tag, () -> {
+            return withLg(host, lgPin, transport -> installConfirmedLg(a.getCacheDir(), update.tag(), "staging".equals(chosenChannel), () -> {
                 requireSelection(target, checked, chosenChannel, generation);
                 String installed = transport.installedVersion();
                 requireSelection(target, checked, chosenChannel, generation);
                 return installed;
-            }, directory -> update.release().download(directory, receiving), pkg -> {
+            }, directory -> update.transfer().download(directory, receiving), pkg -> {
                 verify(target, host, grant);
                 requireSelection(target, checked, chosenChannel, generation);
                 transport.install(pkg, true, (stage, percent) -> progress(generation, stage.label, percent));
                 return pkg.version;
             }));
         }, completed -> {
-            if (a.real() != target || !a.page.equals("updates") || !chosenChannel.equals(channel) || result != checked) return;
+            if (a.real() != target || !a.page.equals("updates") || !chosenChannel.equals(channel) || result != checked
+                    || !grant.equals(target.phone.grantKey()) || !host.equals(URI.create(target.phone.url).getHost())
+                    || !lgPin.equals(savedLgPin(host))) {
+                completed.discard();
+                return;
+            }
+            if (completed.retry() != null) {
+                discardRetry();
+                retry = new Retry(target, host, lgPin, grant, chosenChannel, completed.retry());
+                long remaining = retry.download().staged().remainingMillis(SystemClock.elapsedRealtime());
+                if (remaining == 0) discardRetry();
+                else expiry.postDelayed(expire, remaining);
+                setupTarget = target;
+                failed();
+                return;
+            }
             result = new Check(completed.version(), null);
             status = completed.updated() ? "tv_update_installed" : "aboutNoUpdate";
             a.render();
-        }, () -> {
+        }, error -> {
             if (a.real() != target || !a.page.equals("updates") || !chosenChannel.equals(channel) || result != checked) return;
+            if (LanTv.isPairingRejected(error)) {
+                a.navigate("pair");
+                return;
+            }
             authenticate(target, () -> {
                 setupTarget = target;
                 failed();
             });
-        });
+        }, Installation::discard);
     }
 
     private void requireSelection(LanTv target, Check checked, String chosenChannel, int generation) throws Exception {
@@ -326,6 +415,7 @@ final class TvUpdates {
     }
 
     void stop() {
+        discardRetry();
         if (!a.page.equals("updates") || !a.networkBusy) return;
         if (a.real() != null && "android".equals(a.real().phone.profile)) {
             androidFiles.interrupted();

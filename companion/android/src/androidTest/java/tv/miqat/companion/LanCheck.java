@@ -39,7 +39,7 @@ final class LanCheck {
 
     private static void checkIneligibleLgUpdate(java.io.File cache) throws Exception {
         for (String installed : List.of("1.2.0", "1.3.0", "")) {
-            TvUpdates.Installation result = TvUpdates.installConfirmedLg(cache, "v1.2.0", () -> installed,
+            TvUpdates.Installation result = TvUpdates.installConfirmedLg(cache, "v1.2.0", false, () -> installed,
                     directory -> { throw new AssertionError("An ineligible confirmed LG release must not download"); },
                     pkg -> { throw new AssertionError("An ineligible confirmed LG release must not install"); });
             check(!result.updated() && result.version().equals(installed));
@@ -1517,7 +1517,7 @@ final class LanCheck {
                 "Unexpected additional instructions for " + key);
     }
 
-    private static boolean hasText(android.view.View view, String note) {
+    static boolean hasText(android.view.View view, String note) {
         if (view instanceof android.widget.TextView text && note.contentEquals(text.getText())) return true;
         if (view instanceof android.view.ViewGroup group)
             for (int i = 0; i < group.getChildCount(); i++)

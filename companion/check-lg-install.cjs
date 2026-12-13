@@ -42,11 +42,14 @@ const api=http.createServer((req,res)=>{
   if(req.url==='/webos_rsa'){keyDownloads++;res.writeHead(200);res.end(privateKey);}
   else if(req.url==='/fixture.ipk'){res.writeHead(200);res.end(content);}
   else if(req.url==='/fixture.qr'&&fixtureQr&&issuedQr<2){issuedQr++;res.writeHead(200);res.end(fixtureQr());}
+  else if(req.method==='POST'&&['/installed/older','/installed/current'].includes(req.url)){
+    version=req.url==='/installed/older'?'0.2.0':packageVersion;res.writeHead(204);res.end();
+  }
   else if(req.method==='POST'&&['/version/refuse','/version/disconnect','/version/older','/version/newer'].includes(req.url)){
     assert.equal(nextVersionFault,null);nextVersionFault=req.url.split('/').pop();res.writeHead(204);res.end();
   }
-  else if(req.method==='POST'&&['/install/disconnect','/launch/disconnect'].includes(req.url)){
-    assert.equal(disconnectAction,null);disconnectAction=req.url.split('/')[1];res.writeHead(204);res.end();
+  else if(req.method==='POST'&&['/install/disconnect','/install/refuse','/launch/disconnect'].includes(req.url)){
+    assert.equal(disconnectAction,null);disconnectAction=req.url.slice(1);res.writeHead(204);res.end();
   }
   else {res.writeHead(404);res.end();}
 });
@@ -78,14 +81,17 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
     }
     if(command.includes('luna://com.webos.appInstallService/dev/install')){
       const payload=JSON.parse(command.slice(command.indexOf(" '{")+2,-1));assert.equal(payload.id,'tv.miqat.webos');assert.deepEqual(files.get(payload.ipkUrl),content);
-      installs++;if(installs===1)return json({returnValue:true,details:{state:'FAILED',reason:'fixture refusal'}});
+      installs++;
+      if(installs===1||disconnectAction==='install/refuse'){
+        disconnectAction=null;return json({returnValue:true,details:{state:'FAILED',reason:'fixture refusal'}});
+      }
       version=packageVersion;
-      if(disconnectAction==='install'){disconnectAction=null;return client.end();}
+      if(disconnectAction==='install/disconnect'){disconnectAction=null;return client.end();}
       stream.write(JSON.stringify({returnValue:true,details:{state:'STARTING'}})+'\n');
       stream.write(JSON.stringify({returnValue:true,details:{state:'INSTALLED'}})+'\n');return;
     }
     if(command.includes('luna://com.webos.applicationManager/launch')){
-      launches++;if(disconnectAction==='launch'){disconnectAction=null;return client.end();}
+      launches++;if(disconnectAction==='launch/disconnect'){disconnectAction=null;return client.end();}
       return json({returnValue:true});
     }
     throw Error('Unexpected fixture command');
@@ -100,13 +106,13 @@ const listen=(server,port)=>new Promise((resolve,reject)=>{server.once('error',r
   await exec(adb,[...ownedCache,'mkdir','-p','cache/lg-guide-packages']);
   await exec(adb,[...ownedCache,'touch','cache/lg-guide-packages/fixture-interrupted.ipk']);
   await exec(adb,[...ownedCache,'test','-f','cache/lg-guide-packages/fixture-interrupted.ipk']);
-  const result=await exec(adb,['-s',serial,'shell','am','instrument','-r','-w','-e','suite','lg-install','tv.miqat.companion.test/tv.miqat.companion.CompanionCheck'],{timeout:240000,maxBuffer:1024*1024});
+  const result=await exec(adb,['-s',serial,'shell','am','instrument','-r','-w','-e','suite','lg-install','tv.miqat.companion.test/tv.miqat.companion.CompanionCheck'],{timeout:360000,maxBuffer:1024*1024});
   process.stdout.write(result.stdout);assert.match(result.stdout,/INSTRUMENTATION_CODE: -1/);assert.match(result.stdout,/PASS: LG SSH identity/);
   assert.equal(nextVersionFault,null);assert.equal(disconnectAction,null);
-  assert.equal(authenticated,10,'the paired guide reconnects after four transport drops and requires the passphrase after backgrounding');
-  assert.equal(installs,3,'the unconfirmed Install is never replayed');
+  assert.equal(authenticated,24,'the remembered Updates path authenticates each check and install and reconnects only when requested');
+  assert.equal(installs,6,'the unconfirmed Install is never replayed');
   assert.equal(launches,2,'the unconfirmed Launch is never replayed');
-  assert.equal(files.size,2,'only unconfirmed installations leave fixture package files');
+  assert.equal(files.size,4,'only refused or unconfirmed installations leave fixture package files');
   assert.equal(keyDownloads,12,'explicit Remember-off attempts request the temporary Developer Mode key');
   assert.equal(issuedQr,2);assert.equal(grants.length,2);assert.ok(identityReads>=7,'pairing completion, Install and guide connections recheck the paired TV');
   console.log('PASS: local SSH fixture observed only explicit Miqat operations; no arbitrary commands or automatic retry');

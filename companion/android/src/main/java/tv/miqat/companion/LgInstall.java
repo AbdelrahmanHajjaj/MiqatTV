@@ -107,13 +107,19 @@ final class LgInstall implements AutoCloseable {
         VersionReadFailed(Exception cause) { super("Could not read the installed version from LG Developer Mode", cause); }
     }
 
+    static final class OperationUnconfirmed extends IOException {
+        private static final long serialVersionUID = 1L;
+        OperationUnconfirmed(String message) { super(message); }
+        OperationUnconfirmed(String message, Exception cause) { super(message, cause); }
+    }
+
     String installedVersion() throws IOException, JSchException, JSONException, InterruptedException {
         JSONObject result;
         try {
             result = luna("com.webos.applicationManager/dev/listApps", new JSONObject().put("subscribe", false), false);
         } catch (IOException | JSchException | JSONException error) {
             Session current = session;
-            if (closed || current == null || !current.isConnected()) throw new VersionReadFailed(error);
+            if (error instanceof OperationUnconfirmed || closed || current == null || !current.isConnected()) throw new VersionReadFailed(error);
             throw error;
         }
         JSONArray apps=result.optJSONArray("apps");if(apps==null)throw new IOException("LG did not return its app list");
@@ -135,8 +141,8 @@ final class LgInstall implements AutoCloseable {
         if (!WebOsRelease.INSTANCE.canInstallPackage(current, pkg.version, updateOnly))
             throw new IOException("Selected IPK is ineligible for the installed LG version");
         String remote="/media/developer/temp/miqat-"+UUID.randomUUID()+".ipk";boolean finished=false;
-        command("mkdir -p /media/developer/temp",null,false);
         try {
+            command("mkdir -p /media/developer/temp",null,false);
             long size = pkg.file.length();
             progress.on(Stage.SEND, 0);
             try (InputStream file = new FileInputStream(pkg.file) {
@@ -168,7 +174,18 @@ final class LgInstall implements AutoCloseable {
             progress.on(Stage.CHECK_VERSION, -1);
             if(!pkg.version.equals(installedVersion()))throw new IOException("LG has not confirmed the selected version; check status before retrying");
             finished=true;
-        } finally {if(finished)try{command("rm -f "+remote,null,false);}catch(Exception ignored){Log.w(TAG,"Temporary package cleanup failed",ignored); }}
+        } finally {
+            if (finished) {
+                try {
+                    command("rm -f "+remote,null,false);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    Log.w(TAG, "Temporary LG package cleanup interrupted", interrupted);
+                } catch (IOException | JSchException | JSONException failure) {
+                    Log.w(TAG, "Temporary LG package cleanup failed", failure);
+                }
+            }
+        }
     }
     private JSONObject luna(String endpoint,JSONObject params,boolean installation)throws IOException,JSchException,JSONException,InterruptedException {
         String raw=command("/usr/bin/luna-send-pub "+(installation?"-i ":"-n 1 ")+"luna://"+endpoint+" '"+params.toString().replace("'","'\\''")+"'",null,installation);
@@ -176,9 +193,11 @@ final class LgInstall implements AutoCloseable {
         JSONObject result=frames.get(frames.size()-1);if(!result.optBoolean("returnValue",false))throw new IOException("LG refused the operation");return result;
     }
     private String command(String command,InputStream input,boolean installation)throws IOException,JSchException,JSONException,InterruptedException {
-        Session s=session;if(closed||s==null||!s.isConnected())throw new IOException("Reconnect to LG Developer Mode");
-        ChannelExec channel=(ChannelExec)s.openChannel("exec");
+        Session s=session;
+        if (closed || s == null || !s.isConnected()) throw new OperationUnconfirmed("Reconnect to LG Developer Mode");
+        ChannelExec channel = null;
         try {
+            channel = (ChannelExec)s.openChannel("exec");
             channel.setCommand(command);channel.setInputStream(input);
             InputStream in=channel.getInputStream();InputStream errors=channel.getErrStream();
             channel.connect(15000);ByteArrayOutputStream out=new ByteArrayOutputStream(),err=new ByteArrayOutputStream();
@@ -193,11 +212,30 @@ final class LgInstall implements AutoCloseable {
                     if(state.toUpperCase(Locale.ROOT).contains("FAILED"))throw new IOException("LG package installation failed");
                     if(state.equalsIgnoreCase("installed")||state.toUpperCase(Locale.ROOT).startsWith("SUCCESS"))return raw;
                 }
-                if(channel.isClosed()&&in.available()==0){if(channel.getExitStatus()!=0||installation)throw new IOException("LG command was not confirmed; check Developer Mode and installed status");return raw;}
-                if(closed||Thread.currentThread().isInterrupted()||System.nanoTime()>deadline)throw new IOException("LG operation interrupted; check installed status before retrying");
+                if (Thread.currentThread().isInterrupted()) throw new InterruptedException("LG operation cancelled");
+                if (closed || !s.isConnected()) throw new OperationUnconfirmed("LG connection lost before confirmation");
+                if (channel.isClosed() && in.available() == 0) {
+                    int exit = channel.getExitStatus();
+                    if (exit < 0) throw new OperationUnconfirmed("LG channel closed before confirmation");
+                    if (exit != 0) throw new IOException("LG command failed");
+                    if (installation) {
+                        if (frames(raw).isEmpty()) throw new IOException("LG returned no complete installation response");
+                        throw new OperationUnconfirmed("LG installation ended without a final result");
+                    }
+                    return raw;
+                }
+                if (System.nanoTime() > deadline) {
+                    if (installation) throw new OperationUnconfirmed("LG installation confirmation timed out");
+                    throw new IOException("LG command timed out");
+                }
                 Thread.sleep(20);
             }
-        } finally {channel.disconnect();}
+        } catch (JSchException failure) {
+            if (closed || !s.isConnected()) throw new OperationUnconfirmed("LG connection lost before confirmation", failure);
+            throw failure;
+        } finally {
+            if (channel != null) channel.disconnect();
+        }
     }
     static List<JSONObject> frames(String value)throws IOException,JSONException {
         List<JSONObject> out=new ArrayList<>();int start=-1,depth=0;boolean quoted=false,escape=false;
