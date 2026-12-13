@@ -535,7 +535,7 @@ struct TVPackageView: View {
             if let stage = lg.stage {
                 if let fraction = lg.fraction { ProgressView(preferences.text(stage), value: fraction) }
                 else { ProgressView(preferences.text(stage)) }
-                Button(preferences.text("cancel")) { lg.disconnect() }
+                Button(preferences.text("cancel"), action: disconnectLGInGuide)
             } else if lg.connected {
                 LabeledContent(preferences.text("lg_address"), value: lg.address)
                 if let version = lg.installed {
@@ -544,10 +544,7 @@ struct TVPackageView: View {
                 } else {
                     Text(preferences.text("lg_not_installed")).foregroundStyle(.secondary)
                 }
-                Button(preferences.text("lg_disconnect")) {
-                    task?.cancel()
-                    lg.disconnect()
-                }
+                Button(preferences.text("lg_disconnect"), action: disconnectLGInGuide)
             } else {
                 Button(preferences.text("lg_connect")) {
                     performInstallerAction { lg.connect(for: verification.target?.tv) }
@@ -640,6 +637,12 @@ struct TVPackageView: View {
         package?.discard()
         package = nil
         status = nil
+    }
+
+    private func disconnectLGInGuide() {
+        task?.cancel()
+        if installerPage.updatesLG { lg.closeConnection() }
+        else { lg.disconnect() }
     }
 
     private func stopSetup() {

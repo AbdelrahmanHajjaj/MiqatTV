@@ -4,7 +4,7 @@
 ## Unreleased
 
 - If a paired TV temporarily loses its connection, you can retry Manage TV apps without pairing again. If the pairing changes while you manage apps or update an LG TV from Android, Miqat asks you to scan the TV's QR code again before continuing. If the TV previously offered Stop radio or Cancel test Adhan, you can still use that action when the controls fail to refresh.
-- Update a paired Android TV through its app store or Miqat’s About screen. If the TV can’t update itself, save a local APK or download the selected production or staging APK on your phone, then install it on the TV from USB. On Android, you can download the production APK as soon as it is published. If you leave before copying starts, the destination file keeps its contents. You can return to the selected APK and save it again.
+- Update a paired Android TV through its app store or Miqat’s About screen. If the TV can’t update itself, save a local APK or download the selected production or staging APK on your phone, then install it on the TV from USB. On Android, you can download the production APK as soon as it is published. If you leave before the phone opens the destination file, that file keeps its contents. You can return to the selected APK and save it again.
 - For a paired LG TV, the phone checks the installed version before downloading a public update. It checks again before offering the package. If the TV disconnects during either check, you can reconnect from the same screen.
 - From a paired phone, choose City default for the calculation method or Automatic for digits on Android TV. On LG, choose the TV’s saved Custom palette, select additional backgrounds, or follow the TV’s system language and clock format.
 - On Android phones, Back from LG update setup returns to the selected TV and keeps the release channel last chosen in the guide.
@@ -14,7 +14,7 @@
 - Android TV rejects theme files with repeated fields.
 - Phones confirm a saved Custom TV theme after reconnecting when the save reply is lost.
 - After updating your phone, you can still control a previously paired TV. If newer settings require an update, open Check for updates for that TV. Scan its QR code again if it has forgotten the pairing. On Android, a saved pairing succeeds even if the phone needs to retry clearing old pairing data.
-- While a paired LG TV shows Developer Mode, the phone shows when to reopen Miqat. With Remember off, you can reconnect without retyping the passphrase while the guide for that TV stays open in the foreground, including after an interrupted install or launch. On iPhone, you can correct an incomplete pairing code or invalid port before submitting it.
+- While a paired LG TV shows Developer Mode, the phone shows when to reopen Miqat. With Remember off, you can reconnect without retyping the passphrase while the guide for that TV stays open in the foreground, including after an interrupted install or launch. On iPhone, this also works after you tap Cancel or Disconnect in the guide. On iPhone, you can correct an incomplete pairing code or invalid port before submitting it.
 - On Android 12 and later, updates from About on Miqat Phone and Android TV install without Android’s confirmation screen.
 - On Android TV, Arabic Changelog and Credits paragraphs read from right to left.
 - Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
