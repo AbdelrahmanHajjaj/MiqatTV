@@ -68,10 +68,12 @@ final class UpdateVisitDeviceCheck {
     }
 
     private static void cover(Instrumentation test, Activity activity) {
-        test.runOnMainSync(() -> activity.startActivity(new Intent().setClassName(test.getContext(), "android.app.Activity")));
+        var automation = test.getUiAutomation();
+        test.runOnMainSync(() -> activity.startActivity(new Intent(test.getContext(), UpdateVisitCoverActivity.class)));
         waitFor(() -> {
-            var root = test.getUiAutomation().getRootInActiveWindow();
-            return root != null && test.getContext().getPackageName().contentEquals(root.getPackageName());
+            var root = automation.getRootInActiveWindow();
+            return root != null && test.getContext().getPackageName().contentEquals(root.getPackageName())
+                    && !root.findAccessibilityNodeInfosByText(UpdateVisitCoverActivity.MARKER).isEmpty();
         }, "translucent test activity");
         test.runOnMainSync(() -> {
             CompanionApplication app = (CompanionApplication) activity.getApplication();
