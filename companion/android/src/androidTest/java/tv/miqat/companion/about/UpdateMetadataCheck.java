@@ -290,6 +290,7 @@ public final class UpdateMetadataCheck {
         test.runOnMainSync(activity::finish);
         test.waitForIdleSync();
         UpdateConfirmation.failedOffer(context, previousRelease(context));
+        UpdateNotifications.failed(context);
         UpdatePackage.confirm(context, session, UpdateApprovalCheck.fixtureOffer(context, fixture),
                 new UpdateNotifications.Labels("Updates", "Install", "Downloading", "Verifying"));
         if (Build.VERSION.SDK_INT >= 31) return false;
@@ -333,6 +334,14 @@ public final class UpdateMetadataCheck {
         var packages = context.getPackageManager();
         int boot = android.provider.Settings.Global.getInt(context.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT);
         var candidate = UpdateApprovalCheck.fixtureOffer(context, fixture(context));
+        if (suite.equals("update-recovery-overlap")) {
+            overlap(test, context, candidate);
+            return;
+        }
+        if (suite.equals("update-recovery-returned")) {
+            presentedHandoff(test, context, candidate);
+            return;
+        }
         if (suite.equals("update-recovery-history-prepare")) {
             UpdateConfirmation.failedOffer(context, previousRelease(context));
             recovery(test, "update-recovery-approved-prepare");
@@ -496,11 +505,120 @@ public final class UpdateMetadataCheck {
             throw new AssertionError("Could not age the unacknowledged installer commit");
     }
 
+    private static void overlap(Instrumentation test, Context context, AboutUpdates.Result candidate) throws Exception {
+        var installer = context.getPackageManager().getPackageInstaller();
+        var state = context.getSharedPreferences("tv.miqat.update.approval", 0);
+        var prior = previousRelease(context);
+        int missing = Integer.MIN_VALUE;
+        int[] statuses = {PackageInstaller.STATUS_FAILURE_INVALID, PackageInstaller.STATUS_FAILURE_ABORTED, PackageInstaller.STATUS_SUCCESS, missing};
+        for (int status : statuses) {
+            var params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            params.setAppPackageName(context.getPackageName());
+            int old = installer.createSession(params);
+            var callback = UpdatePackage.statusReceiver(context, old, labels().notification());
+            UpdateConfirmation.recordCommit(context, old, prior);
+            if (status == PackageInstaller.STATUS_FAILURE_ABORTED && !state.edit().putBoolean("presented", true).commit())
+                throw new AssertionError("Could not mark the prior handoff");
+            installer.abandonSession(old);
+            long limit = SystemClock.elapsedRealtime() + 5000;
+            while (installer.getSessionInfo(old) != null && SystemClock.elapsedRealtime() < limit) SystemClock.sleep(25);
+            if (installer.getSessionInfo(old) != null) throw new AssertionError("Prior session is still present");
+            recovery(test, "update-recovery-approved-prepare");
+            int current = state.getInt("session", -1);
+            try {
+                UpdateConfirmation.failedOffer(context, candidate);
+                if (status == PackageInstaller.STATUS_FAILURE_ABORTED) {
+                    if (!state.edit().putLong("terminal-time/" + old, SystemClock.elapsedRealtime() - UpdateConfirmation.CALLBACK_GRACE).commit()
+                            || !UpdateConfirmation.hasFailure(context, prior)) throw new AssertionError("Late approval has no bounded retry");
+                }
+                if (status == PackageInstaller.STATUS_SUCCESS) {
+                    UpdateConfirmation.failedOffer(context, prior);
+                    UpdateNotifications.failed(context);
+                }
+                if (status == missing) {
+                    callback.cancel();
+                    UpdateConfirmation.nextFailure(context);
+                } else {
+                    callback.send(context, 0, new Intent().putExtra(PackageInstaller.EXTRA_SESSION_ID, old)
+                            .putExtra(PackageInstaller.EXTRA_STATUS, status));
+                    limit = SystemClock.elapsedRealtime() + 5000;
+                    while (state.contains("terminal/" + old) && SystemClock.elapsedRealtime() < limit) SystemClock.sleep(25);
+                }
+                boolean failed = status == PackageInstaller.STATUS_FAILURE_INVALID || status == missing;
+                if (state.contains("terminal/" + old) != (status == missing)
+                        || UpdateConfirmation.hasFailure(context, prior) != failed
+                        || !UpdateConfirmation.hasApproval(context, current) || !UpdateConfirmation.hasFailure(context, candidate)
+                        || UpdateNotifications.hasFailure(context)) throw new AssertionError("Wrong installer result at overlap: " + status);
+            } finally {
+                callback.cancel();
+                installer.abandonSession(current);
+                limit = SystemClock.elapsedRealtime() + 5000;
+                while ((UpdateConfirmation.hasApproval(context, current) || installer.getSessionInfo(current) != null)
+                        && SystemClock.elapsedRealtime() < limit) SystemClock.sleep(25);
+                UpdateConfirmation.acknowledge(context, prior);
+                UpdateConfirmation.acknowledge(context, candidate);
+            }
+        }
+    }
+
+    private static void presentedHandoff(Instrumentation test, Context context, AboutUpdates.Result candidate) throws Exception {
+        recovery(test, "update-recovery-approved-prepare");
+        var installer = context.getPackageManager().getPackageInstaller();
+        var state = context.getSharedPreferences("tv.miqat.update.approval", 0);
+        int id = state.getInt("session", -1);
+        ageCommit(context, 0);
+        if (!UpdateConfirmation.pending(context)) throw new AssertionError("Unpresented approval expired");
+        Activity activity = test.startActivitySync(new Intent().setClassName(context, "tv.miqat.companion.MainActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+        try {
+            long limit = SystemClock.elapsedRealtime() + 20_000;
+            while (!state.getBoolean("presented", false) && SystemClock.elapsedRealtime() < limit) {
+                var root = test.getUiAutomation().getRootInActiveWindow();
+                if (root != null) for (var button : root.findAccessibilityNodeInfosByText("Download and install"))
+                    button.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                SystemClock.sleep(50);
+            }
+            boolean opened = false;
+            while (SystemClock.elapsedRealtime() < limit) {
+                var root = test.getUiAutomation().getRootInActiveWindow();
+                if (root != null && root.getPackageName().toString().contains("packageinstaller")) {
+                    opened = true;
+                    break;
+                }
+                SystemClock.sleep(50);
+            }
+            ageCommit(context, 0);
+            if (!opened || !candidate.equals(UpdateConfirmation.installing(context)) || state.getBoolean("returned", false))
+                throw new AssertionError("Android's still-open approval was interrupted");
+            try (var reader = new java.io.BufferedReader(new java.io.InputStreamReader(
+                    new android.os.ParcelFileDescriptor.AutoCloseInputStream(test.getUiAutomation().executeShellCommand(
+                            "am start -W -a android.intent.action.MAIN -c android.intent.category.HOME")), java.nio.charset.StandardCharsets.UTF_8))) {
+                if (reader.lines().noneMatch(line -> line.equals("Status: ok")))
+                    throw new AssertionError("Android Home did not replace the installer in the foreground");
+            }
+            retryInOpenAbout(test, context);
+            limit = SystemClock.elapsedRealtime() + 5000;
+            while (installer.getSessionInfo(id) != null && SystemClock.elapsedRealtime() < limit) SystemClock.sleep(25);
+            if (installer.getSessionInfo(id) != null || !candidate.equals(UpdateJob.manualOffer(context)))
+                throw new AssertionError("An abandoned installer handoff did not recover the original update");
+        } finally {
+            test.runOnMainSync(activity::finishAndRemoveTask);
+            cancelManual(context);
+            if (installer.getSessionInfo(id) != null) installer.abandonSession(id);
+        }
+    }
+
     private static void retryInOpenAbout(Instrumentation test, Context context) {
         Activity activity = test.startActivitySync(new Intent().setClassName(context, "tv.miqat.companion.MainActivity")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
         AlertDialog[] dialog = new AlertDialog[1];
         try {
+            var state = context.getSharedPreferences("tv.miqat.update.approval", 0);
+            if (state.getBoolean("presented", false)) {
+                long limit = SystemClock.elapsedRealtime() + 10_000;
+                while (!state.getBoolean("returned", false) && SystemClock.elapsedRealtime() < limit) SystemClock.sleep(50);
+                if (!state.getBoolean("returned", false)) throw new AssertionError("Miqat did not regain focus after the handoff");
+            }
             test.runOnMainSync(() -> {
                 ageCommit(context, 4000);
                 dialog[0] = AboutUpdates.show(activity, new AlertDialog.Builder(activity), false, labels());
@@ -535,8 +653,12 @@ public final class UpdateMetadataCheck {
             var installed = AboutMiqat.packageInfo(context);
             var current = new AboutUpdates.Result(AboutUpdates.code(installed), installed.versionName, candidate.url());
             UpdateConfirmation.recordCommit(context, id, current);
+            UpdateNotifications.failed(context);
+            if (!context.getSharedPreferences("tv.miqat.updates", 0).edit().putLong("installed", current.code() - 1).commit())
+                throw new AssertionError("Could not set the pre-upgrade metadata failure");
             if (!UpdatePackage.hasCallback(context, id) || UpdateConfirmation.pending(context)
-                    || UpdateConfirmation.installing(context) != null || UpdateConfirmation.nextFailure(context) != null
+                    || UpdateNotifications.hasFailure(context) || UpdateConfirmation.installing(context) != null
+                    || UpdateConfirmation.nextFailure(context) != null
                     || context.getSharedPreferences("tv.miqat.update.approval", 0).contains("session"))
                 throw new AssertionError("An already installed release left pending progress or a retry");
             UpdateConfirmation.recordCommit(context, id, current);

@@ -16,6 +16,7 @@ public final class UpdateVisits implements Application.ActivityLifecycleCallback
     public static boolean takeFocus(Activity activity) {
         if (returning.get() != activity || !activity.hasWindowFocus()) return false;
         returning.clear();
+        UpdateConfirmation.onReturn(activity);
         return true;
     }
 

@@ -126,6 +126,8 @@ prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line.
 | `update-recovery-approved-prepare`, then `update-recovery-unavailable` | On the same boot, return to a saved approval that Android cannot open. Miqat offers the original release for retry after it abandons the unusable session. | Same setup as `update-recovery-approved-prepare`. |
 | `update-recovery-prepare`, then `update-recovery-lost` or `update-recovery-waiting` | Prepare separately for each check on the same boot. Verify the original release becomes available for retry when Android loses its first response, both on return and while About stays open. | Same setup as `update-recovery-prepare`. |
 | `update-recovery-history-prepare`, then `update-recovery-history` | In a fresh process, open Miqat while another release awaits Android approval. The earlier unseen failure still identifies its exact release. The `update-opt-out` suite covers a second release still staging. | Same fixture and installer setup as `update-recovery-approved-prepare`. |
+| `update-recovery-overlap` | Start another real install while an earlier result is pending. A late failure, cancellation, success or missing result settles only its own release. | Same fixture and installer setup as `update-recovery-approved-prepare`. |
+| `update-recovery-returned` | Keep the Android approval open, return to Miqat and verify that an unresponsive installer becomes retryable in About. | Same fixture and installer setup as `update-recovery-approved-prepare`. |
 | `update-recovery-expired` | Repeat the saved-approval preparation and reboot, then run this check to remove the session before reopening Miqat. The original newer release is available for retry. | Same setup as `update-recovery-approved-prepare`. |
 | `update-recovery-aborted` | After `update-recovery-approved-prepare`, abort the pending install before presenting approval. Opening Miqat offers the original release again. | Same setup as `update-recovery-approved-prepare`. |
 | `update-recovery-approved-prepare`, then `update-recovery-notification` | Between checks, tap the posted notification in the system shade and cancel Android’s approval. Verify the request ends. | Same fixture, notifications enabled and no pending sessions before preparation. |
@@ -143,8 +145,11 @@ For the phone rollback check, grant exact alarms and notifications on an owned e
 Use the same signing key for the base and candidate APKs. Run `CompanionCheck` with
 `-e suite update-rollback` and `-e phase` set to `legacy`, `prepare`, `rollback` and
 `reupgrade` in order. Install the base, candidate, base and candidate app respectively,
-preserving app data with `adb install -r -d`. Each phase checks Android’s next prayer
-alarm and the saved About preference.
+preserving app data with `adb install -r -d`. After each replacement, run
+`adb shell am wait-for-broadcast-idle` before instrumentation so the package-replaced
+receiver can finish. The legacy phase seeds the next prayer alarm. Each later phase
+checks the saved About preference and the alarm registered with Android before
+opening Miqat or rebuilding alarms.
 
 Background location sequence: grant fine, coarse and background location, run
 `phone-background-prepare`, then `adb shell am kill tv.miqat.companion`, confirm

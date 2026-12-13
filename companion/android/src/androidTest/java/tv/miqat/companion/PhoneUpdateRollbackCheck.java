@@ -7,6 +7,7 @@ import android.app.job.JobScheduler;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.SystemClock;
 import java.util.HashMap;
 import java.util.Map;
 import org.json.JSONObject;
@@ -33,6 +34,7 @@ final class PhoneUpdateRollbackCheck {
                     if (!prayer.equals("sunrise")) values.put("call." + prayer + ".mode", "notification");
                 PhoneStore.read(context).changed(values).save(context);
                 check(!record(settings).has("installUpdatesAutomatically"), "Run legacy on the original app");
+                check(PhoneAlarms.rebuild(context).equals("phone_alerts_ready"), "Grant notifications and exact alarm access on the test emulator");
                 checkPrayerAlarm(context);
             }
             case "prepare" -> {
@@ -61,6 +63,7 @@ final class PhoneUpdateRollbackCheck {
                             "The original app did not save a check-only opt-in");
                     check(PhoneStore.read(context).value("about.auto-updates").equals("false"),
                             "The old check-only choice enabled background installation");
+                    checkPrayerAlarm(context);
                     Activity home = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                     try {
                         test.waitForIdleSync();
@@ -90,12 +93,17 @@ final class PhoneUpdateRollbackCheck {
         PhoneStore phone = PhoneStore.read(context);
         check(phone.enabled && phone.locationReady && phone.zone().getID().equals("Africa/Cairo")
                 && phone.value("call.fajr.mode").equals("notification"), "Prayer settings changed across app replacement");
-        check(PhoneAlarms.rebuild(context).equals("phone_alerts_ready"), "Grant notifications and exact alarm access on the test emulator");
-        JSONObject next = new JSONObject(PhoneStore.preferences(context).getString("next-event", ""));
-        AlarmManager.AlarmClockInfo alarm = context.getSystemService(AlarmManager.class).getNextAlarmClock();
-        check(alarm != null && alarm.getTriggerTime() == next.getLong("time")
-                && context.getPackageName().equals(alarm.getShowIntent().getCreatorPackage()),
-                "Android did not register Miqat's next prayer alarm");
+        AlarmManager manager = context.getSystemService(AlarmManager.class);
+        long deadline = SystemClock.elapsedRealtime() + 10_000;
+        do {
+            String event = PhoneStore.preferences(context).getString("next-event", null);
+            AlarmManager.AlarmClockInfo alarm = manager.getNextAlarmClock();
+            if (event != null && alarm != null && alarm.getShowIntent() != null
+                    && context.getPackageName().equals(alarm.getShowIntent().getCreatorPackage())
+                    && alarm.getTriggerTime() == new JSONObject(event).getLong("time")) return;
+            SystemClock.sleep(100);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        throw new AssertionError("Android has no registered Miqat alarm matching its saved next prayer");
     }
 
     private static void check(boolean value, String error) {

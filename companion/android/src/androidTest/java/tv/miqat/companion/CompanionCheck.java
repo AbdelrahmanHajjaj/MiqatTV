@@ -84,7 +84,8 @@ public final class CompanionCheck extends Instrumentation {
                 || suite.equals("update-recovery-terminal") || suite.equals("update-recovery-notification")
                 || suite.equals("update-recovery-aborted") || suite.equals("update-recovery-lost")
                 || suite.equals("update-recovery-waiting") || suite.equals("update-recovery-history")
-                || suite.equals("update-recovery-history-prepare"))
+                || suite.equals("update-recovery-history-prepare") || suite.equals("update-recovery-overlap")
+                || suite.equals("update-recovery-returned"))
             updateRecovery = suite;
         updateApproval = suite.equals("update-approval");
         updateOptOut = suite.equals("update-opt-out");

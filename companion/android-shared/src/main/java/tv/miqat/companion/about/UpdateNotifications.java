@@ -33,7 +33,8 @@ final class UpdateNotifications {
 
     static synchronized void failed(Context context) {
         clear(context);
-        if (!context.getSharedPreferences(CHANNEL, Context.MODE_PRIVATE).edit().putBoolean("failed", true).commit())
+        if (!context.getSharedPreferences(CHANNEL, Context.MODE_PRIVATE).edit().putBoolean("failed", true)
+                .putLong("installed", AboutUpdates.code(AboutMiqat.packageInfo(context))).commit())
             Log.w("MiqatUpdate", "Could not save the failed update for the next visit");
     }
 
@@ -41,10 +42,16 @@ final class UpdateNotifications {
         return context.getSharedPreferences(CHANNEL, Context.MODE_PRIVATE).getBoolean("failed", false);
     }
 
+    static synchronized void clearOlderFailure(Context context, long code, boolean confirmed) {
+        SharedPreferences state = context.getSharedPreferences(CHANNEL, Context.MODE_PRIVATE);
+        if (state.getBoolean("failed", false) && (confirmed || state.contains("installed")) && state.getLong("installed", -1) < code)
+            takeFailure(context);
+    }
+
     static synchronized boolean takeFailure(Context context) {
         SharedPreferences state = context.getSharedPreferences(CHANNEL, Context.MODE_PRIVATE);
         if (!state.getBoolean("failed", false)) return false;
-        if (!state.edit().remove("failed").commit())
+        if (!state.edit().remove("failed").remove("installed").commit())
             Log.w("MiqatUpdate", "Could not clear the saved update failure");
         return true;
     }
