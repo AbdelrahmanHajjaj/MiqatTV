@@ -22,6 +22,7 @@ final class PhoneFixture implements AutoCloseable {
         Phones.Phone phone=new Phones.Phone(url,identity.pin,identity.encodedCertificate(),pairing.token(),pairing.token(),"Fixture TV","android",true);
         store.put(phone);byte[] first=Files.readAllBytes(file.toPath());
         LanCheck.check(store.read().size()==1&&store.read().get(0).secret.equals(phone.secret));
+        LanCheck.check(store.read().get(0).pendingProtocol == 0);
         LanCheck.check(first[0]==1&&!new String(first,java.nio.charset.StandardCharsets.ISO_8859_1).contains(phone.secret));
         store.put(phone);byte[] second=Files.readAllBytes(file.toPath());LanCheck.check(!Arrays.equals(first,second));
         Path original = directory.toPath();
@@ -44,6 +45,23 @@ final class PhoneFixture implements AutoCloseable {
         store.put(phone);LanCheck.check(!store.read().get(0).pending&&store.read().get(0).name.equals("Renamed TV"));
         LanCheck.rejects(()->store.update(phone,current->new Phones.Phone(current.url,current.pin,current.certificate,pairing.token(),current.secret,current.name,current.profile,false)));
         Phones another=new Phones(isolated);java.util.concurrent.atomic.AtomicReference<Throwable> error=new java.util.concurrent.atomic.AtomicReference<>();
+        Phones.Phone granted = new Phones.Phone(url, Pairing.hash("pending protocol"), phone.certificate,
+                pairing.token(), pairing.token(), "Second TV", "", true, 2);
+        store.putPending(null, granted);
+        LanCheck.check(another.read().get(1).samePairing(granted));
+        File markers = new File(directory, "paired-tv-pending");
+        LanCheck.check(markers.setWritable(false, false));
+        try {
+            Phones.Phone confirmed = another.update(granted, pending -> new Phones.Phone(url, pending.pin,
+                    pending.certificate, pending.id, pending.secret, pending.name, "android", false));
+            LanCheck.check(!confirmed.pending && markers.list().length == 1);
+            LanCheck.rejects(() -> store.putPending(granted, granted));
+            LanCheck.check(store.read().get(1).samePairing(confirmed));
+        } finally {
+            LanCheck.check(markers.setWritable(true, true));
+        }
+        store.remove(store.read().get(1));
+        LanCheck.check(markers.list().length == 0 && store.read().get(0).name.equals("Renamed TV"));
         java.util.concurrent.CountDownLatch start=new java.util.concurrent.CountDownLatch(1);
         Thread[] writers=new Thread[2];
         for(int i=0;i<writers.length;i++) {

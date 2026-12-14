@@ -39,9 +39,13 @@ public final class LanClient {
 
     public String postRoute(String name) { return "/v" + config.version + "/" + name; }
 
-    public int pairedVersion(String credential, String profile) throws Exception {
+    public Result identity(String credential) throws Exception {
         if (credential == null) throw new PairingRejected("Missing paired TV credential");
-        Result info = request("GET", "/v1/info", null, null, credential, null, 0).paired();
+        return request("GET", "/v1/info", null, null, credential, null, 0);
+    }
+
+    public int pairedVersion(String credential, String profile) throws Exception {
+        Result info = identity(credential).paired();
         if (info.status != 200) throw new IOException("TV identity unavailable");
         if (!profile.equals(info.body.opt("profile"))) throw new PairingRejected("TV platform changed");
         return info.body.getInt("protocol");

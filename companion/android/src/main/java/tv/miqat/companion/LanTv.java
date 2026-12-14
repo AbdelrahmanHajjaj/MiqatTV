@@ -128,8 +128,13 @@ final class LanTv implements TvSettings {
     public synchronized boolean connect() {
         try {
             String grant = credential();
-            if (phone.pending) phone = PairRequest.complete(phone, client(), store);
-            int peer = client().pairedVersion(grant, phone.profile);
+            int peer;
+            if (phone.pending) {
+                PairRequest.Confirmed confirmed = PairRequest.recover(phone, client(), store, phone.url, config.version, 0);
+                if (confirmed == null) throw new LanClient.PairingRejected("TV refused pending grant");
+                phone = confirmed.phone();
+                peer = confirmed.version();
+            } else peer = client().pairedVersion(grant, phone.profile);
             peerMessage = peer == config.version ? null : CompanionProtocol.INSTANCE.updateMessage(config.version, peer, true);
             if (peerMessage != null) needsRefresh = true;
             online = true;

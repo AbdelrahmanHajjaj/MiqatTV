@@ -23,13 +23,23 @@ final class PeerVersionCheck implements AutoCloseable {
             try {
                 while (!listener.isClosed()) try (var socket = listener.accept()) {
                     socket.setSoTimeout(5000);
-                    Http.Request request = Http.read(socket.getInputStream(), 65536);
+                    var input = new java.io.DataInputStream(socket.getInputStream());
+                    byte[] prefix = new byte["POST /v2/".length()];
+                    input.readFully(prefix);
+                    boolean candidatePost = "POST /v2/".equals(new String(prefix, StandardCharsets.US_ASCII));
+                    byte[] route = candidatePost ? "POST /v1/".getBytes(StandardCharsets.US_ASCII) : prefix;
+                    Http.Request request = Http.read(new java.io.SequenceInputStream(new java.io.ByteArrayInputStream(route), input), 65536);
                     check(("Bearer " + credential).equals(request.headers.get("authorization")));
                     if (request.method.equals("POST")) posts++;
-                    String body = switch (request.path) {
+                    String body = switch (candidatePost ? request.path.replace("/v1/", "/v2/") : request.path) {
                         case "/v1/info" -> Json.object("protocol", version).put("name", name).put("profile", profile).toString();
                         case "/v1/remote" -> "{\"inputs\":[],\"commands\":" + commands + "}";
                         case "/v1/command" -> "{\"status\":\"accepted\"}";
+                        case "/v2/pair-complete" -> {
+                            check("2".equals(request.headers.get("miqat-protocol")));
+                            status = 200;
+                            yield "{\"state\":\"paired\"}";
+                        }
                         case "/v1/settings" -> Json.read(settings).put("customAdhanSync", true).toString();
                         default -> throw new AssertionError("Unexpected route " + request.path);
                     };
@@ -108,6 +118,14 @@ final class PeerVersionCheck implements AutoCloseable {
             peer.status = 409;
             rejects(tv::read);
             check("pairPhoneProtocolUpdate".equals(tv.peerMessage));
+            fixture.store.remove(phone);
+            Phones.Phone pending = fixture.store.putPending(null, new Phones.Phone(phone.url, phone.pin,
+                    phone.certificate, phone.id, phone.secret, phone.name, "", true, 2));
+            peer.version = 2;
+            peer.header = "Miqat-Protocol: 2\r\n";
+            peer.status = 403;
+            LanTv recovered = new LanTv(context, fixture.store, pending, catalog, wire);
+            check(recovered.connect() && peer.posts == 2 && !fixture.store.read().get(0).pending);
         }
     }
 }

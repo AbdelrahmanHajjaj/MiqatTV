@@ -4,6 +4,7 @@ import android.content.Context;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.AtomicFile;
+import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import tv.miqat.companion.lan.Json;
@@ -29,12 +30,30 @@ final class Phones {
     static final class Phone {
         final String url,pin,certificate,id,secret,name,profile;
         final boolean pending;
+        final int pendingProtocol;
         Phone(String url,String pin,String certificate,String id,String secret,String name,String profile,boolean pending) {
+            this(url, pin, certificate, id, secret, name, profile, pending, 0);
+        }
+        Phone(String url,String pin,String certificate,String id,String secret,String name,String profile,boolean pending,int pendingProtocol) {
+            if (pendingProtocol < 0 || pendingProtocol > 2 || !pending && pendingProtocol != 0)
+                throw new IllegalArgumentException("Invalid pending protocol");
+            this.pendingProtocol = pendingProtocol;
             if(!pin.matches("[0-9a-f]{64}") || !Pairing.tokenShape(id) || !Pairing.tokenShape(secret) || name.trim().isEmpty() || name.length()>64 ||
                 !Arrays.asList("","android","lg").contains(profile) || certificate.length()>4096 || url.length()>80)throw new IllegalArgumentException("Invalid paired TV");
             this.url=url;this.pin=pin;this.certificate=certificate;this.id=id;this.secret=secret;this.name=name;this.profile=profile;this.pending=pending;
         }
         String credential(){return id+"."+secret;}
+        boolean samePairing(Phone other) {
+            return other != null && pin.equals(other.pin) && Pairing.equal(credential(), other.credential())
+                    && url.equals(other.url) && profile.equals(other.profile)
+                    && pending == other.pending && pendingProtocol == other.pendingProtocol;
+        }
+        String protocolMarker() {
+            return Pairing.hash(pin + "." + credential() + ".2");
+        }
+        Phone withPendingProtocol(int version) {
+            return new Phone(url, pin, certificate, id, secret, name, profile, pending, version);
+        }
         JSONObject json()throws Exception{return new JSONObject().put("url",url).put("pin",pin).put("certificate",certificate).put("id",id).put("secret",secret).put("name",name).put("profile",profile).put("pending",pending);}
         static Phone read(JSONObject value)throws Exception {
             Json.keys(value,"url","pin","certificate","id","secret","name","profile","pending");
@@ -47,10 +66,12 @@ final class Phones {
     private static final Object LOCK=new Object();
     private static final byte[] AAD="Miqat paired TVs v1".getBytes(StandardCharsets.UTF_8);
     private final AtomicFile file;
+    private final File protocols;
     Phones(Context context) throws IOException {
         File directory = context.getFilesDir();
         if (directory == null) throw new IOException("Paired TV storage unavailable");
         file = new AtomicFile(new File(directory, "paired-tvs.bin"));
+        protocols = new File(directory, "paired-tv-pending");
     }
     private SecretKey key(boolean create)throws Exception {
         KeyStore store=KeyStore.getInstance("AndroidKeyStore");store.load(null);
@@ -79,16 +100,47 @@ final class Phones {
         JSONObject plain=Json.read(new String(cipher.doFinal(data,13,data.length-13),StandardCharsets.UTF_8));Json.keys(plain,"phones");
         JSONArray entries=plain.getJSONArray("phones");if(entries.length()>64)throw new IllegalStateException("Paired TV store too large");
         List<Phone> phones=new ArrayList<>();Set<String> pins=new HashSet<>();
-        for(int i=0;i<entries.length();i++){Phone phone=Phone.read(entries.getJSONObject(i));if(!pins.add(phone.pin))throw new IllegalStateException("Duplicate paired TV");phones.add(phone);}
+        for (int i = 0; i < entries.length(); i++) {
+            Phone phone = Phone.read(entries.getJSONObject(i));
+            if (!pins.add(phone.pin)) throw new IllegalStateException("Duplicate paired TV");
+            if (phone.pending) {
+                Path marker = protocols.toPath().resolve(phone.protocolMarker());
+                if (Files.isRegularFile(marker, LinkOption.NOFOLLOW_LINKS)) phone = phone.withPendingProtocol(2);
+                else if (!Files.notExists(marker, LinkOption.NOFOLLOW_LINKS))
+                    throw new IOException("Pending pairing protocol unavailable");
+            }
+            phones.add(phone);
+        }
+        cleanMarkers(phones);
         return phones;
     }
-    void put(Phone phone)throws Exception {synchronized(LOCK){
-        List<Phone> phones=load();int index=-1;
-        for(int i=0;i<phones.size();i++)if(phones.get(i).pin.equals(phone.pin))index=i;
-        if(index>=0&&phone.pending&&!phones.get(index).pending&&phones.get(index).id.equals(phone.id))return;
-        if(index<0){if(phones.size()>=64)throw new IllegalStateException("Paired TV limit reached");phones.add(phone);}else phones.set(index,phone);
-        write(phones);
+    Phone putPending(Phone expected, Phone granted) throws Exception { synchronized (LOCK) {
+        if (!granted.pending || granted.pendingProtocol == 0) throw new IllegalArgumentException("Missing pending protocol");
+        List<Phone> phones = load();
+        Phone current = null;
+        for (Phone phone : phones) if (phone.pin.equals(granted.pin)) current = phone;
+        if (current == null ? expected != null : !current.samePairing(expected))
+            throw new IllegalStateException("Saved TV pairing changed");
+        Phone next = current == null ? granted : new Phone(granted.url, granted.pin, granted.certificate,
+                granted.id, granted.secret, current.name, current.profile, true, granted.pendingProtocol);
+        return put(phones, next);
     }}
+    void put(Phone phone)throws Exception {synchronized(LOCK){put(load(), phone);}}
+    private Phone put(List<Phone> phones, Phone phone)throws Exception {
+        if (phone.pendingProtocol == 1) phone = phone.withPendingProtocol(0);
+        int index=-1;
+        for(int i=0;i<phones.size();i++)if(phones.get(i).pin.equals(phone.pin))index=i;
+        if(index>=0&&phone.pending&&!phones.get(index).pending&&Pairing.equal(phones.get(index).credential(),phone.credential()))return phones.get(index);
+        if(index<0){if(phones.size()>=64)throw new IllegalStateException("Paired TV limit reached");phones.add(phone);}else phones.set(index,phone);
+        if (phone.pendingProtocol == 2) {
+            Files.createDirectories(protocols.toPath());
+            File marker = new File(protocols, phone.protocolMarker());
+            if (!marker.createNewFile() && !Files.isRegularFile(marker.toPath(), LinkOption.NOFOLLOW_LINKS))
+                throw new IOException("Cannot save pending pairing protocol");
+        }
+        write(phones);
+        return phone;
+    }
     void remove(Phone expected)throws Exception {synchronized(LOCK){
         List<Phone> phones=load();
         for(int i=0;i<phones.size();i++)if(phones.get(i).pin.equals(expected.pin)) {
@@ -103,6 +155,8 @@ final class Phones {
             Phone current=phones.get(i);if(!Pairing.equal(current.id,expected.id)||!Pairing.equal(current.secret,expected.secret))throw new IllegalStateException("TV grant changed");
             Phone next=change.apply(current);
             if(!next.pin.equals(current.pin)||!next.id.equals(current.id)||!Pairing.equal(next.secret,current.secret))throw new IllegalArgumentException("Metadata cannot replace credentials");
+            if (next.pending && next.pendingProtocol != current.pendingProtocol)
+                next = next.withPendingProtocol(current.pendingProtocol);
             if(next!=current){phones.set(i,next);write(phones);}return next;
         }
         throw new IllegalStateException("TV grant unavailable");
@@ -124,5 +178,16 @@ final class Phones {
         }
         file.finishWrite(out);
         if (!Arrays.equals(data, file.readFully())) throw new IOException("Paired TV save could not be confirmed");
+        cleanMarkers(phones);
+    }
+    private void cleanMarkers(List<Phone> phones) {
+        File[] markers = protocols.listFiles();
+        if (markers == null || markers.length == 0) return;
+        Set<String> retained = new HashSet<>();
+        for (Phone phone : phones)
+            if (phone.pendingProtocol == 2) retained.add(phone.protocolMarker());
+        for (File marker : markers)
+            if (!retained.contains(marker.getName()) && !marker.delete())
+                Log.w("MiqatPairing", "Could not remove obsolete pairing metadata");
     }
 }
