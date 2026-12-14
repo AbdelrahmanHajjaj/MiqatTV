@@ -764,9 +764,9 @@ struct TVDetails: View {
                 onFailure?()
                 if !Task.isCancelled {
                     TVConnectionError.report(error, action: "Paired TV request")
-                    status = TVConnectionError.message(for: error, fallback: failure)
+                    status = TVPairingError.message(for: error, fallback: failure)
                     editable = false
-                    if TVConnectionError.invalidatesAccess(error) { remote = nil }
+                    if error is TVPairingError { remote = nil }
                 }
             }
         }
@@ -863,9 +863,9 @@ struct TVDetails: View {
                     if !Task.isCancelled {
                         TVConnectionError.report(error, action: "TV remote readback")
                         let fallback = result.status == .accepted ? "remote_readback_failed" : "unavailable"
-                        self.status = TVConnectionError.message(for: error, fallback: fallback)
+                        self.status = TVPairingError.message(for: error, fallback: fallback)
                         self.editable = false
-                        if TVConnectionError.invalidatesAccess(error) { self.remote = nil }
+                        if error is TVPairingError { self.remote = nil }
                     }
                 }
             }

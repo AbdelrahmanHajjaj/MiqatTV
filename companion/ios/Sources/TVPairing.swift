@@ -20,7 +20,7 @@ final class PairedTVs: ObservableObject {
 
     func connection(to tv: PairedTV) throws -> TVConnection {
         try TVConnection(tv.endpoint) {
-            guard self.contains(tv) else { throw TVConnectionError.denied }
+            guard self.contains(tv) else { throw TVPairingError.pairingChanged }
         }
     }
 
@@ -167,7 +167,7 @@ struct TVPairing: View {
                 dismiss()
             } catch {
                 TVConnectionError.report(error, action: "Pair TV")
-                if !Task.isCancelled { failure = TVConnectionError.message(for: error, fallback: "pair_failed") }
+                if !Task.isCancelled { failure = TVPairingError.message(for: error, fallback: "pair_failed") }
             }
         }
     }

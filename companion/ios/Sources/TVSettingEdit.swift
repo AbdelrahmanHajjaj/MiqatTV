@@ -23,7 +23,7 @@ enum TVRecordingSync {
                 if try await send(index, slot) { copied.insert(slot) }
             } catch {
                 try Task.checkCancellation()
-                if error is CancellationError || TVConnectionError.invalidatesAccess(error) { throw error }
+                if error is CancellationError || error is TVPairingError { throw error }
                 TVConnectionError.report(error, action: "TV recording upload")
             }
         }

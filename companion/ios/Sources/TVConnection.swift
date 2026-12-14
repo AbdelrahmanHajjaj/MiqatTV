@@ -4,10 +4,10 @@ import JavaScriptCore
 import MiqatKit
 import Security
 
-extension TVConnectionError {
+extension TVPairingError {
     static func message(for error: Error, fallback: String) -> String {
         switch error as? Self {
-        case .denied: "pairing_rejected"
+        case .denied, .pairingChanged: "pairing_rejected"
         case let .protocolMismatch(peer):
             CompanionProtocol.shared.updateMessage(local: TVProtocol.current.version, peer: peer, localIsPhone: true)
         default: fallback
@@ -171,7 +171,7 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
     }
 
     @MainActor private func pairedVersion(_ tv: PairedTV, remote: Bool) async throws -> Int32 {
-        guard tv.endpoint == endpoint, !tv.pending else { throw TVConnectionError.denied }
+        guard tv.endpoint == endpoint, !tv.pending else { throw TVPairingError.pairingChanged }
         let identity = try await exchange("info", as: TVIdentity.self, credential: tv.credential, expected: nil)
         return try identity.pairedVersion(profile: tv.profile, local: TVProtocol.current.version, remote: remote)
     }

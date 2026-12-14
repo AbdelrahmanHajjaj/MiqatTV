@@ -2,15 +2,12 @@ import Foundation
 import MiqatKit
 import OSLog
 
-enum TVConnectionError: Error, Equatable {
-    case invalid, unconfirmed, credentialStorage, remoteUnavailable, denied, unconfirmedProtocol, protocolMismatch(Int32)
+enum TVPairingError: Error, Equatable {
+    case denied, pairingChanged, protocolMismatch(Int32)
+}
 
-    static func invalidatesAccess(_ error: Error) -> Bool {
-        switch error as? Self {
-        case .denied, .protocolMismatch, .unconfirmedProtocol: true
-        default: false
-        }
-    }
+enum TVConnectionError: Error, Equatable {
+    case invalid, unconfirmed, credentialStorage, remoteUnavailable
 
     static func report(_ error: Error, action: String) {
         Logger(subsystem: "tv.miqat.ios", category: "Companion LAN").warning("\(action, privacy: .public) failed (\((error as NSError).code))")
@@ -24,13 +21,13 @@ struct TVIdentity: Decodable {
     private enum CodingKeys: String, CodingKey { case protocolVersion = "protocol", profile, name }
 
     func verify(profile saved: String) throws {
-        guard saved == profile else { throw TVConnectionError.denied }
+        guard saved == profile else { throw TVConnectionError.unconfirmed }
     }
 
     func pairedVersion(profile: String, local: Int32, remote: Bool) throws -> Int32 {
         try verify(profile: profile)
         guard remote ? CompanionProtocol.shared.supportsPairedRemote(local: local, peer: protocolVersion) : local == protocolVersion
-        else { throw TVConnectionError.protocolMismatch(protocolVersion) }
+        else { throw TVPairingError.protocolMismatch(protocolVersion) }
         return protocolVersion
     }
 }
@@ -48,7 +45,7 @@ enum TVPeerResponse {
     }
 
     static func validate(_ http: HTTPURLResponse, path: String, limit: Int) throws {
-        if [401, 403].contains(http.statusCode) { throw TVConnectionError.denied }
+        if [401, 403].contains(http.statusCode) { throw TVPairingError.denied }
         guard [200, 409].contains(http.statusCode) || (http.statusCode == 404 && path == "remote") else { throw TVConnectionError.unconfirmed }
         guard http.mimeType == "application/json", http.expectedContentLength <= Int64(limit)
         else { throw TVConnectionError.unconfirmed }
@@ -60,29 +57,28 @@ enum TVPeerResponse {
         guard complete || http.expectedContentLength < 0 else { throw TVConnectionError.unconfirmed }
         guard !data.contains(0), let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               fieldCount(data) == fieldCount(try JSONSerialization.data(withJSONObject: object))
-        else { throw TVConnectionError.unconfirmedProtocol }
+        else { throw TVConnectionError.unconfirmed }
         let decoder = JSONDecoder()
         let rules = CompanionProtocol.shared
         let header = http.value(forHTTPHeaderField: rules.HEADER)
         let peer = header == nil ? rules.LEGACY_VERSION : rules.advertisedVersion(header: header)
-        if http.statusCode == 409, try decoder.decode([String: String].self, from: data) == ["error": "protocol-mismatch"] {
-            guard complete, header != nil, peer > 0, peer != local, peer != expected else { throw TVConnectionError.unconfirmedProtocol }
-            throw TVConnectionError.protocolMismatch(peer)
+        if http.statusCode == 409 {
+            guard object as? [String: String] == ["error": "protocol-mismatch"], complete, header != nil,
+                  peer > 0, peer != local, peer != expected else { throw TVConnectionError.unconfirmed }
+            throw TVPairingError.protocolMismatch(peer)
         }
-        let missingRemote = path == "remote" && http.statusCode == 404
-        guard http.statusCode == 200 || missingRemote else { throw TVConnectionError.unconfirmed }
-        guard peer > 0, header != nil || complete else { throw TVConnectionError.unconfirmedProtocol }
+        guard peer > 0, header != nil || complete else { throw TVConnectionError.unconfirmed }
         if path == "info" {
             let result = try decoder.decode(type, from: data)
             guard complete, let identity = result as? TVIdentity, identity.protocolVersion == peer,
                   ["android", "lg"].contains(identity.profile), identity.name.utf8.count <= 256,
                   !identity.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            else { throw TVConnectionError.unconfirmedProtocol }
-            if let expected, expected != peer { throw TVConnectionError.protocolMismatch(peer) }
+            else { throw TVConnectionError.unconfirmed }
+            if let expected, expected != peer { throw TVPairingError.protocolMismatch(peer) }
             return result
         }
-        guard peer == expected else { throw TVConnectionError.unconfirmedProtocol }
-        if missingRemote { throw TVConnectionError.remoteUnavailable }
+        guard peer == expected else { throw TVConnectionError.unconfirmed }
+        if http.statusCode == 404 { throw TVConnectionError.remoteUnavailable }
         return try decoder.decode(type, from: data)
     }
 }

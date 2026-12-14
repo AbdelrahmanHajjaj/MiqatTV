@@ -133,13 +133,13 @@ struct TVPackageView: View {
                 defer { link.close() }
                 _ = try await link.pairedRequest("settings", as: TVSettingsState.self, tv: managedTV)
                 try Task.checkCancellation()
-                guard pairedTVs.contains(managedTV) else { throw TVConnectionError.denied }
+                guard pairedTVs.contains(managedTV) else { throw TVPairingError.pairingChanged }
                 status = nil
                 manageVerified = true
                 android.reconnectCleanup()
             } catch {
                 TVConnectionError.report(error, action: "Verify TV before managing apps")
-                if !Task.isCancelled { status = TVConnectionError.message(for: error, fallback: "tv_adb_cleanup_reconnect") }
+                if !Task.isCancelled { status = TVPairingError.message(for: error, fallback: "tv_adb_cleanup_reconnect") }
             }
         }
         .onChange(of: platform) { _, _ in clearPackage() }

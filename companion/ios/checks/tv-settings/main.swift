@@ -123,9 +123,9 @@ func identity(_ version: Int, _ profile: String = "android", _ name: String = "L
     #"{"protocol":\#(version),"profile":"\#(profile)","name":"\#(name)"}"#
 }
 
-func expectError<T>(_ expected: TVConnectionError, _ operation: @autoclosure () throws -> T) {
+func expectError<T, E: Error & Equatable>(_ expected: E, _ operation: @autoclosure () throws -> T) {
     do { _ = try operation(); preconditionFailure("Expected \(expected)") }
-    catch { precondition(error as? TVConnectionError == expected) }
+    catch { precondition(error as? E == expected) }
 }
 
 for version in [1, 2, 3] {
@@ -135,7 +135,7 @@ for version in [1, 2, 3] {
     let remote = try? peer.pairedVersion(profile: "android", local: 2, remote: true)
     precondition(settings == (version == 2 ? peer.protocolVersion : nil))
     precondition(remote == (version <= 2 ? peer.protocolVersion : nil))
-    expectError(.denied, try peer.pairedVersion(profile: "lg", local: 2, remote: true))
+    expectError(TVConnectionError.unconfirmed, try peer.pairedVersion(profile: "lg", local: 2, remote: true))
 }
 for (body, header, length) in [(identity(2), nil, nil), (identity(2), "02", nil), (identity(2), "2, 2", nil),
                                (identity(2), "3", nil), (identity(1), nil, 1000),
@@ -146,28 +146,30 @@ for (body, header, length) in [(identity(2), nil, nil), (identity(2), "02", nil)
 }
 let refusalBody = #"{"error":"protocol-mismatch"}"#
 for (peer, message) in [(Int32(1), "pairProtocolUpdate"), (3, "pairPhoneProtocolUpdate")] {
-    expectError(.protocolMismatch(peer), try peerReply(refusalBody, header: String(peer), status: 409, path: "settings", expected: 2, as: [String: String].self))
+    expectError(TVPairingError.protocolMismatch(peer), try peerReply(refusalBody, header: String(peer), status: 409,
+                path: "settings", expected: 2, as: [String: String].self))
     precondition(CompanionProtocol.shared.updateMessage(local: 2, peer: peer, localIsPhone: true) == message)
 }
-expectError(.unconfirmedProtocol, try peerReply(refusalBody, header: "1", status: 409, path: "command", expected: 1, as: TVRemoteState.Result.self))
+expectError(TVConnectionError.unconfirmed, try peerReply(refusalBody, header: "1", status: 409,
+            path: "command", expected: 1, as: TVRemoteState.Result.self))
 for header in [nil, "01", "1, 1"] as [String?] {
-    expectError(header == nil ? .remoteUnavailable : .unconfirmedProtocol,
+    expectError(header == nil ? TVConnectionError.remoteUnavailable : .unconfirmed,
                 try peerReply("{}", header: header, status: 404, path: "remote", expected: 1, as: TVRemoteState.self))
 }
 
 let slots = ["adhan-default", "adhan-fajr"]
-for refusal in [503, 403] {
+for firstStatus in [200, 503, 401, 403] {
     var sent: [String] = []
     do {
         let copied = try await TVRecordingSync.upload(slots) { index, slot in
             sent.append(slot)
-            let result = try peerReply(index == 0 ? #"{"error":"failed"}"# : #"{"status":"saved"}"#,
-                header: "2", status: index == 0 ? refusal : 200, path: slot, expected: 2, as: [String: String].self)
+            let result = try peerReply(index == 0 ? "[]" : #"{"status":"saved"}"#,
+                header: "2", status: index == 0 ? firstStatus : 200, path: slot, expected: 2, as: [String: String].self)
             return result["status"] == "saved"
         }
-        precondition(refusal == 503 && sent == slots && copied == [slots[1]])
-    } catch TVConnectionError.denied {
-        precondition(refusal == 403 && sent == [slots[0]])
+        precondition([200, 503].contains(firstStatus) && sent == slots && copied == [slots[1]])
+    } catch TVPairingError.denied {
+        precondition([401, 403].contains(firstStatus) && sent == [slots[0]])
     }
 }
 
