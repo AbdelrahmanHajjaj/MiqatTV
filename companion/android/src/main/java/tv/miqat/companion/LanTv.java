@@ -8,6 +8,7 @@ import org.json.JSONObject;
 
 import tv.miqat.companion.core.*;
 import tv.miqat.companion.lan.*;
+import tv.miqat.core.CompanionProtocol;
 
 import java.io.IOException;
 import java.util.*;
@@ -16,6 +17,7 @@ import java.util.*;
 final class LanTv implements TvSettings {
     private static final String TAG = "MiqatLanTv";
     final String key;
+    final String grantKey;
     Phones.Phone phone;
     volatile boolean online;
     volatile boolean needsRefresh = true;
@@ -25,24 +27,32 @@ final class LanTv implements TvSettings {
     private final Catalog canonical;
     private final Phones store;
     private final Context context;
+    private final LanConfig config;
     private LanClient client;
+    private LanClient.Remote remoteConnection;
+    volatile String peerMessage;
     private JSONArray controls = new JSONArray();
     private List<SettingSpec> specs = new ArrayList<>();
     private SettingsSnapshot last = new SettingsSnapshot(Collections.emptyMap());
     boolean customAdhanSync;
     List<String> customSlots = Collections.emptyList();
 
-    LanTv(Context context, Phones store, Phones.Phone phone, Catalog canonical) {
+    LanTv(Context context, Phones store, Phones.Phone phone, Catalog canonical) throws Exception {
+        this(context, store, phone, canonical, new LanConfig(context));
+    }
+
+    LanTv(Context context, Phones store, Phones.Phone phone, Catalog canonical, LanConfig config) {
+        this.config = config;
         this.context = context.getApplicationContext();
         this.canonical = canonical;
         this.store = store;
         this.phone = phone;
         key = "tv-" + phone.pin;
+        grantKey = Pairing.hash(key + phone.credential());
     }
 
     private synchronized LanClient client() throws Exception {
         if (client != null) return client;
-        LanConfig config = new LanConfig(context);
         boolean debug =
                 (context.getApplicationInfo().flags
                                 & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)
@@ -68,23 +78,65 @@ final class LanTv implements TvSettings {
         return last;
     }
 
-    boolean syncRecording(String id, java.io.File recording, java.util.function.IntConsumer progress) throws Exception {
+    private String credential() throws Exception {
+        for (Phones.Phone saved : store.read()) {
+            if (saved.pin.equals(phone.pin) && saved.url.equals(phone.url) && Pairing.equal(saved.credential(), phone.credential())
+                    && (saved.profile.equals(phone.profile) || phone.pending && phone.profile.isEmpty() && !saved.pending)) {
+                phone = saved;
+                return saved.credential();
+            }
+        }
+        throw new LanClient.PairingRejected("Saved TV pairing changed");
+    }
+
+    private void failed(Exception error) {
+        online = false;
+        needsRefresh = true;
+        peerMessage = null;
+        if (error instanceof LanClient.ProtocolMismatch mismatch)
+            peerMessage = mismatch.messageKey;
+        else for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof LanClient.PairingRejected || cause instanceof java.security.cert.CertificateException
+                    || cause instanceof javax.net.ssl.SSLPeerUnverifiedException) {
+                peerMessage = "pairing_rejected";
+                break;
+            }
+        }
+        if (peerMessage != null) remote = new JSONObject();
+    }
+
+    private String currentCredential() throws Exception {
+        int peer = client().pairedVersion(credential(), phone.profile);
+        if (peer != config.version) throw new LanClient.ProtocolMismatch(config.version, peer);
+        peerMessage = null;
+        return credential();
+    }
+
+    synchronized boolean syncRecording(String id, java.io.File recording, java.util.function.IntConsumer progress) throws Exception {
         boolean fajr = id.equals("reminders.fajr-voice");
         if (!customAdhanSync || !(fajr || id.equals("reminders.voice"))) return false;
-        LanClient.Result result = client().recording(fajr, recording, phone.credential(), progress);
-        return result.status == 200 && result.body.optString("status").equals("saved");
+        try {
+            LanClient.Result result = client().recording(fajr, recording, currentCredential(), progress).paired();
+            return result.status == 200 && result.body.optString("status").equals("saved");
+        } catch (Exception failure) {
+            failed(failure);
+            throw failure;
+        }
     }
 
     @Override
     public synchronized boolean connect() {
         try {
-            phone = PairRequest.complete(phone, client(), store);
+            String grant = credential();
+            if (phone.pending) phone = PairRequest.complete(phone, client(), store);
+            int peer = client().pairedVersion(grant, phone.profile);
+            peerMessage = peer == config.version ? null : CompanionProtocol.INSTANCE.updateMessage(config.version, peer, true);
+            if (peerMessage != null) needsRefresh = true;
             online = true;
             return true;
         } catch (Exception unavailable) {
             Log.w(TAG, "TV unavailable", unavailable);
-            online = false;
-            needsRefresh = true;
+            failed(unavailable);
             return false;
         }
     }
@@ -92,22 +144,24 @@ final class LanTv implements TvSettings {
     @Override
     public synchronized SettingsSnapshot read() {
         try {
-            LanClient.Result result = client().call("GET", "/v1/settings", null, phone.credential());
+            LanClient.Result result = client().call("GET", "/v1/settings", null, currentCredential()).paired();
             if (result.status != 200) throw new IOException("Settings unavailable");
             SettingsSnapshot snapshot = accept(result.body);
             online = true;
             needsRefresh = false;
             return snapshot;
         } catch (Exception failure) {
-            online = false;
-            needsRefresh = true;
+            failed(failure);
             throw new IllegalStateException("TV settings unavailable", failure);
         }
     }
 
     synchronized JSONObject readRemote() throws Exception {
         try {
-            LanClient.Result result = client().call("GET", "/v1/remote", null, phone.credential());
+            remoteConnection = client().pairedRemote(credential(), phone.profile);
+            LanClient.Result result = remoteConnection.read();
+            peerMessage = remoteConnection.version == config.version ? null : CompanionProtocol.INSTANCE.updateMessage(config.version, remoteConnection.version, true);
+            if (peerMessage != null) needsRefresh = true;
             if (result.status == 404) {
                 remote =
                         new JSONObject()
@@ -120,13 +174,12 @@ final class LanTv implements TvSettings {
             if (result.status != 200) throw new IOException("Remote unavailable");
             JSONArray commands = result.body.getJSONArray("commands"),
                     inputs = result.body.getJSONArray("inputs");
-            Set<String> allowed = new HashSet<>(), seen = new HashSet<>();
-            JSONArray source = canonical.data.getJSONArray("commands");
-            for (int i = 0; i < source.length(); i++) allowed.add(source.getString(i));
+            Set<String> seen = new HashSet<>();
+            JSONArray supported = new JSONArray();
             for (int i = 0; i < commands.length(); i++) {
-                String id = commands.getString(i);
-                if (!allowed.contains(id) || !seen.add(id))
+                if (!(commands.get(i) instanceof String id) || !LanConfig.validCommandId(id) || !seen.add(id))
                     throw new IOException("Invalid command capability");
+                if (config.commands.contains(id)) supported.put(id);
             }
             seen.clear();
             if (inputs.length() > 128) throw new IOException("Invalid input inventory");
@@ -139,13 +192,12 @@ final class LanTv implements TvSettings {
                         || label.length() > 255
                         || !seen.add(value)) throw new IOException("Invalid TV input");
             }
-            remote = result.body;
+            remote = result.body.put("commands", supported);
             online = true;
             remoteUncertain = false;
             return remote;
         } catch (Exception error) {
-            online = false;
-            needsRefresh = true;
+            failed(error);
             throw error;
         }
     }
@@ -154,6 +206,7 @@ final class LanTv implements TvSettings {
         boolean stopping = id.equals("radio.stop") || id.equals("tests.cancel");
         if (!online || remoteUncertain && !stopping)
             throw new IllegalStateException("Refresh remote first");
+        readRemote();
         boolean offered = false;
         JSONArray commands = remote.optJSONArray("commands");
         if (commands != null)
@@ -169,12 +222,9 @@ final class LanTv implements TvSettings {
             if (!input) throw new IllegalArgumentException("Unknown input");
         }
         try {
+            credential();
             LanClient.Result result =
-                    client().call(
-                            "POST",
-                            "/v1/command",
-                            new JSONObject().put("id", id).put("value", value),
-                            phone.credential());
+                    remoteConnection.command(new JSONObject().put("id", id).put("value", value));
             if (result.status != 200) throw new IOException("Command result not confirmed");
             String status = Json.string(result.body, "status");
             if (!Arrays.asList("accepted", "busy", "unavailable", "uncertain").contains(status))
@@ -182,9 +232,9 @@ final class LanTv implements TvSettings {
             remoteUncertain = status.equals("uncertain");
             return result.body;
         } catch (Exception error) {
-            Log.w(TAG, "TV settings refresh failed", error);
-            online = false;
-            needsRefresh = true;
+            Log.w(TAG, "TV command failed", error);
+            failed(error);
+            if (peerMessage != null) throw error;
             remoteUncertain = true;
             return Json.object("status", "uncertain");
         }
@@ -296,7 +346,7 @@ final class LanTv implements TvSettings {
                             .put("expected", new JSONObject(expected))
                             .put("changes", new JSONObject(changes));
             LanClient.Result result =
-                    client().call("POST", "/v1/settings", request, phone.credential());
+                    client().call("POST", client().postRoute("settings"), request, currentCredential()).paired();
             if (result.status != 200) throw new IOException("Write outcome not confirmed");
             String status = Json.string(result.body, "status");
             if (!Arrays.asList("saved", "conflict", "busy", "uncertain").contains(status))
@@ -314,8 +364,8 @@ final class LanTv implements TvSettings {
             return new SaveResult(status, actual, conflicts);
         } catch (Exception uncertain) {
             Log.w(TAG, "TV settings save uncertain", uncertain);
-            online = false;
-            needsRefresh = true;
+            failed(uncertain);
+            if (peerMessage != null) throw new IllegalStateException("Pairing cannot save settings", uncertain);
             return new SaveResult("uncertain", last, Collections.emptyList());
         }
     }
