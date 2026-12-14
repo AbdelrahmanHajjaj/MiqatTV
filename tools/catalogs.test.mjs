@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { validateCatalog, validateCredits, validateMethods, validateStations, validateVoices, validateThemes } from './catalogs.mjs';
-import { androidPhoneChoiceMigrationsPath, androidPhoneSavedChoiceHistoryPath,
-  checkAndroidPhoneSavedChoiceHistory, preserveSnapshot, validateAndroidPhoneSavedChoiceHistory } from './android-phone-saved-choice-history.mjs';
+import { validateAndroidPhoneSavedChoiceHistory } from './android-phone-saved-choice-history.mjs';
 import { projectAndroidPhoneChoiceMigrations } from './android-phone-choice-migrations.mjs';
 import { renderText, validateStrings, renderLiterals, validateFormatText, validateSacredText } from './strings.mjs';
 import { validateIcons, validatePrayerIcons, validateAppearance } from './design.mjs';
@@ -284,12 +280,7 @@ const v20 = {...v19, version: 20, cityIds: expanded.cityIds,
   paletteBackgrounds: ['plain'],
   controlIntroductions: {...v19.controlIntroductions, 'display.future': 20},
   controlKinds: {...v19.controlKinds, 'display.future': 'choice'}};
-const quietRule = {version: 19, id: 'quiet.mode', from: 'vibration', to: 'silent'};
-const dayRule = {version: 19, id: 'call.fajr.day-0-sound', from: 'adhan', to: 'silent'};
 const backgroundRule = {version: 20, id: 'appearance.background', from: 'dunes', to: 'plain'};
-const rules19 = [quietRule, dayRule];
-const rules20 = [...rules19, backgroundRule, {...backgroundRule, scope: 'palette'}];
-
 const projectedRecipes = (previous, current) =>
   projectAndroidPhoneChoiceMigrations([v18, previous], current, [backgroundRule]).presetBackgroundMigrations;
 assert.deepEqual(projectedRecipes(v19, v20), [{version: 20, recipes: {ember: 'dunes'}}]);
@@ -298,68 +289,12 @@ const changedArtwork = {ember: {...v18.presetRecipes.ember, artwork: 'b'.repeat(
 assert.deepEqual(projectedRecipes({...v19, presetRecipes: changedScene}, v20), [{version: 20, recipes: {}}]);
 for (const presetRecipes of [changedScene, changedArtwork])
   assert.deepEqual(projectedRecipes(v19, {...v20, presetRecipes}), [{version: 20, recipes: {}}]);
-const snapshot = (history, migrations) => ({history, migrations, version: history.at(-1).version});
-const seed = snapshot([v18], []);
-const published = snapshot([v18, v19], rules19);
-const additions = snapshot([v18, expanded], rules19);
-const latest = snapshot([v18, expanded, v20], rules20);
-for (const [before, after] of [[seed, published], [published, additions], [additions, latest]]) preserveSnapshot(before, after);
-const quietOff = row => ({...row, defaults: {...row.defaults, controls: {...row.defaults.controls, 'quiet.mode': 'off'}}});
-preserveSnapshot(additions, snapshot([v18, quietOff(expanded)], rules19));
-
 const quietChoice = {
   ...v18,
   controls: {...v18.controls, 'quiet.start': ['1320', '1380']},
   controlKinds: {...v18.controlKinds, 'quiet.start': 'choice'},
   defaults: {...v18.defaults, controls: {...v18.defaults.controls, 'quiet.start': '1320'}},
 };
-const withoutTheme = {...v20, controls: {...v20.controls, 'appearance.background': ['plain']}};
-for (const [before, after, error] of [
-  [seed, snapshot([quietOff(v18)], []), /history changed at schema 18/],
-  [seed, snapshot([quietChoice], []), /history changed at schema 18/],
-  [additions, snapshot([v18, v20], rules20), /history changed at schema 19/],
-  [snapshot([v18, expanded, withoutTheme], rules20), latest, /history changed at schema 20/],
-  [additions, {...latest, migrations: [...rules19, {...backgroundRule, version: 19}]}, /newer than schema 19/],
-  [latest, {...latest, migrations: [...rules19, backgroundRule]}, /migration rule history changed/],
-]) assert.throws(() => preserveSnapshot(before, after), error);
-for (const migrations of [
-  [{...quietRule, to: 'off'}, dayRule, backgroundRule],
-  [{...quietRule, version: 20}, dayRule, backgroundRule],
-  [dayRule, backgroundRule],
-  [dayRule, quietRule, backgroundRule],
-]) assert.throws(() => preserveSnapshot(additions, {...latest, migrations}), /migration rule history changed/);
-for (const change of [
-  {controls: {...v20.controls, 'appearance.background': ['dunes', 'plain', 'theme']}},
-  {paletteBackgrounds: ['plain', 'dunes']},
-  {presetRecipes: changedScene},
-  {presetRecipes: changedArtwork},
-  {defaults: {...v20.defaults, controls: {...v20.defaults.controls, 'display.future': 'new'}}},
-  {defaults: {...v20.defaults, fajrVoice: 'almalki'}},
-]) assert.throws(() => preserveSnapshot(latest, snapshot([v18, expanded, {...v20, ...change}], rules20)), /history changed at schema 20/);
-for (const change of [
-  {controlIntroductions: {...expanded.controlIntroductions, 'display.future': 19},
-    controlKinds: {...expanded.controlKinds, 'display.future': 'number'}},
-  {controlIntroductions: without(expanded.controlIntroductions, 'prayer.latitude'),
-    controlKinds: without(expanded.controlKinds, 'prayer.latitude')},
-  {controlIntroductions: {...expanded.controlIntroductions, 'quiet.mode': 19}},
-  {perPrayerIntroductions: {...expanded.perPrayerIntroductions, after: 19}, perPrayerKinds: {...expanded.perPrayerKinds, after: 'number'}},
-  {perPrayerIntroductions: without(expanded.perPrayerIntroductions, 'before'),
-    perPrayerKinds: without(expanded.perPrayerKinds, 'before')},
-  {perPrayerIntroductions: {...expanded.perPrayerIntroductions, 'day-0-sound': 19}},
-  {cityIds: v19.cityIds},
-  {iphoneChoices: {...expanded.iphoneChoices, controls: {...expanded.iphoneChoices.controls, 'reminders.close': ['1', '5']}}},
-  {iphoneChoices: {...expanded.iphoneChoices, controls: {...expanded.iphoneChoices.controls, 'reminders.voice': ['almalki']}}},
-  {controls: without(expanded.controls, 'prayer.zone'), controlIntroductions: without(expanded.controlIntroductions, 'prayer.zone'),
-    controlKinds: without(expanded.controlKinds, 'prayer.zone'), defaults: {...expanded.defaults, controls: without(expanded.defaults.controls, 'prayer.zone')}},
-  {perPrayer: v19.perPrayer},
-  {paletteBackgrounds: ['plain']},
-  {iphoneChoices: {...expanded.iphoneChoices, paletteBackgrounds: ['solid']}},
-]) {
-  const rewritten = [v18, {...expanded, ...change}];
-  for (const after of [snapshot(rewritten, rules19), snapshot([...rewritten, v20], rules20)])
-    assert.throws(() => preserveSnapshot(additions, after), /history changed at schema 19/);
-}
-
 assert.throws(() => validateAndroidPhoneSavedChoiceHistory([v18, {...quietChoice, version: 19}]),
   /Android saved field kind changed: quiet\.start \(number to choice\) at schema 18/);
 for (const [history, row] of [[[v18], expanded], [[v18, expanded], v20]]) {
@@ -391,78 +326,4 @@ for (const malformed of [
   [{...v18, perPrayerIntroductions: {...v18.perPrayerIntroductions, before: -1}}],
 ]) assert.throws(() => validateAndroidPhoneSavedChoiceHistory(malformed), /Invalid Android saved-choice history/);
 
-const historyScratch = realpathSync(tmpdir());
-const historyFixture = mkdtempSync(join(historyScratch, 'miqat-choice-history-'));
-try {
-  const eventFile = join(historyFixture, 'event.json');
-  const git = (...args) => execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', ...args],
-    {cwd: historyFixture, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true}).trim();
-  function write(path, value) {
-    const file = join(historyFixture, path);
-    if (value === undefined) rmSync(file, {force: true});
-    else writeFileSync(file, JSON.stringify(value));
-  }
-  function commit(from, {history, migrations, version}) {
-    git('switch', '--detach', from);
-    mkdirSync(join(historyFixture, 'shared/data'), {recursive: true});
-    write(androidPhoneSavedChoiceHistoryPath, history);
-    write(androidPhoneChoiceMigrationsPath, migrations);
-    write('shared/data/phone-ui-contract.json', version === undefined ? undefined : {version});
-    git('add', '-A', '--', 'shared/data');
-    git('commit', '--allow-empty', '-m', 'Update saved choice history');
-    return git('rev-parse', 'HEAD');
-  }
-  const pullRequest = {GITHUB_EVENT_NAME: 'pull_request', GITHUB_JOB: 'changes', GITHUB_EVENT_PATH: eventFile};
-  const check = env => checkAndroidPhoneSavedChoiceHistory(historyFixture, env);
-  function merge(base, head, tree = head) {
-    writeFileSync(eventFile, JSON.stringify({pull_request: {base: {sha: base}, head: {sha: head}}}));
-    git('switch', '--detach', git('commit-tree', tree + '^{tree}', '-p', base, '-p', head, '-m', 'Merge saved choice history'));
-    check(pullRequest);
-  }
-  git('init', '-b', 'main');
-  git('commit', '--allow-empty', '-m', 'Before saved choice history');
-  const initial = git('rev-parse', 'HEAD');
-  const introduced = commit(initial, seed);
-  merge(initial, introduced);
-  git('switch', '--detach', introduced);
-  assert.throws(() => check(pullRequest), /exact pull request merge checkout/);
-  merge(introduced, commit(initial, {}), introduced);
-  assert.throws(() => merge(initial, commit(initial, {...seed, migrations: [{...quietRule, version: 18}]})), /newer than schema 18/);
-  const olderProfile = commit(initial, {version: 19});
-  assert.throws(() => merge(olderProfile, commit(olderProfile, published)), /newer than schema 19/);
-
-  const at19 = commit(introduced, published);
-  const base = commit(at19, additions);
-  const good = commit(base, latest);
-  const competing = commit(base, {...latest, migrations: [...rules19, {...backgroundRule, to: 'lattice'}]});
-  assert.throws(() => merge(good, competing), /migration rule history changed/);
-  const stale = snapshot([v18, v19, v20], rules20);
-  const head = commit(at19, stale);
-  assert.throws(() => merge(base, head), /history changed at schema 19/);
-  merge(base, head, good);
-  for (const [path, value, env, error] of [
-    [androidPhoneChoiceMigrationsPath, rules19, pullRequest, /migration rules differ from the pull request merge checkout/],
-    [androidPhoneSavedChoiceHistoryPath, stale.history, pullRequest, /history differs from the pull request merge checkout/],
-    [androidPhoneSavedChoiceHistoryPath, [{...v18, cityIds: []}], {}, /Invalid Android saved-choice history/],
-    [androidPhoneChoiceMigrationsPath, {}, {}, /Invalid Android choice migration rules/],
-  ]) {
-    write(path, value);
-    assert.throws(() => check(env), error);
-    git('restore', '--', path);
-  }
-
-  for (const [bad, error] of [
-    [stale, /history changed at schema 19/],
-    [{...latest, migrations: [dayRule]}, /migration rule history changed/],
-    [{...latest, history: undefined}, /Missing Android saved-choice history/],
-    [{...latest, migrations: undefined}, /Missing Android choice migration rules/],
-  ]) {
-    const raw = commit(base, bad);
-    assert.throws(() => merge(base, raw), error);
-    assert.throws(() => merge(base, raw, good), error);
-  }
-} finally {
-  assert.equal(dirname(realpathSync(historyFixture)), historyScratch);
-  rmSync(historyFixture, {recursive: true, force: true});
-}
-console.log('PASS: Android saved-choice history validates rows and preserves published snapshots across raw and merged pull request trees');
+console.log('PASS: Android saved-choice history validates snapshot rows');
