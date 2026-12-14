@@ -4,11 +4,13 @@ Only the reviewer named in the REVIEW_GATE_REVIEWER repository variable sets rev
 labels added by other bots or apps are removed, labels added by people stay but never count. The label names come from
 the REVIEW_GATE_LABELS repository variable (JSON with approved, approved_with_comments and changes_requested).
 Review labels go when the head differs in patch from the head the reviewer last ruled on (a rebase keeps them), and
-when the base branch changes. The review-gate commit status passes
-only with an approving label and the reviewer's approval of the current head. A merge without both opens an issue.
+when added before the latest base branch change. The review-gate commit status passes
+only with an approving label and the reviewer's approval of the current head. A merge into the default branch without
+both opens an issue, checked by the push the merge makes.
 
-The gate also runs when a review is submitted, edited or dismissed, through the review-gate-trigger workflow that
-the gate's workflow_run starts from the default branch.
+Pull request and review events run the empty review-gate-trigger workflow, whose completion starts the gate's
+workflow_run from the default branch: GitHub blocks pull_request_target in public repositories by default. The run
+checks the pull request's current state, never the event.
 
 The reviewer's approval is a native pull request review: the reviewer's latest approving or changes-requesting review
 of the current head, or of an earlier head with the same patch, decides. GitHub records a review's commit, so it can't
@@ -23,6 +25,7 @@ Uses the Python standard library only and never runs pull request code.
 """
 
 import base64
+import hashlib
 import json
 import os
 import re
@@ -50,6 +53,11 @@ OWNER_LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")
 SHA = re.compile(r"[0-9a-f]{40}")
 PUSH_LOOKUPS = 3
 PUSH_WAIT = 10
+KIT_RECORD = ".github/review-gate/kit-files.json"
+BLOCK_FILES = ("REVIEW.md", "AGENTS.md")
+RULES_START, RULES_END = "<!-- agent-governance:review-rules:start -->", "<!-- agent-governance:review-rules:end -->"
+RULES_BLOCK = re.compile(re.escape(RULES_START) + r".*?" + re.escape(RULES_END), re.DOTALL)
+DRIFT_CHECK = "review-gate kit files"
 
 
 class ApiError(Exception):
@@ -102,6 +110,9 @@ class Api:
 
     def activity(self, branch):
         return self.request("GET", f"activity?ref={quote('refs/heads/' + branch, safe='')}&per_page=100")
+
+    def pulls_from(self, owner, branch):
+        return self.pages(f"pulls?state=all&head={quote(owner + ':' + branch, safe='')}")
 
     def compare(self, base, head):
         return self.request("GET", f"compare/{quote(base, safe='/')}...{head}")
@@ -186,6 +197,48 @@ def owner_logins(text):
     return [login for login in re.split(r"[\s,]+", text or "") if OWNER_LOGIN.fullmatch(login)]
 
 
+def kit_digest(path, data):
+    """The sha256 of a file the kit wrote, or of the kit's rules block in a file that is otherwise the repository's own;
+    None when the file or the block is gone."""
+    if data is None:
+        return None
+    if path in BLOCK_FILES:
+        found = RULES_BLOCK.search(data.decode("utf-8", "surrogateescape").replace("\r\n", "\n"))
+        if not found:
+            return None
+        data = found.group(0).encode("utf-8", "surrogateescape")
+    return hashlib.sha256(data).hexdigest()
+
+
+def sealed(record):
+    """The digest of the record's entries, which the record keeps under its own path, so an edit to it names it."""
+    return hashlib.sha256(json.dumps(record, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def drifted(read):
+    """The paths whose kit text no longer matches the kit's record, or the record alone when it was edited, from
+    read(path), a file's bytes or None; None when there is no record."""
+    data = read(KIT_RECORD)
+    if data is None:
+        return None
+    try:
+        record = json.loads(data)
+    except ValueError:
+        return [KIT_RECORD]
+    if not isinstance(record, dict) or record.pop(KIT_RECORD, None) != sealed(record):
+        return [KIT_RECORD]
+    return [path for path, digest in record.items() if kit_digest(path, read(path)) != digest]
+
+
+def pushed_head(event):
+    """The commit a push event put on the default branch, or None for any other push."""
+    head = event.get("after", "")
+    if event.get("ref") != f"refs/heads/{event['repository']['default_branch']}" or event.get("deleted") \
+            or not SHA.fullmatch(head):
+        return None
+    return head
+
+
 class Gate:
     """`owners` is the REVIEW_GATE_OWNERS value, or a function that reads it when an organization's repository needs
     it; `labels` is the REVIEW_GATE_LABELS value or a function reading it."""
@@ -193,7 +246,8 @@ class Gate:
     def __init__(self, api, repository, reviewer, owners=None, labels=None):
         self.api, self.repository, self.reviewer = api, repository, (reviewer or "").strip()
         self.owners, self.label_source = owners, labels
-        self.log, self._activity, self._reviews, self._labels, self._patches = [], None, None, None, {}
+        self.log, self._activity, self._reviews, self._labels = [], None, None, None
+        self._patches, self._events = {}, {}
 
     @property
     def labels(self):
@@ -237,32 +291,35 @@ class Gate:
         self.log.append(text)
 
     def handle(self, name, event):
-        """Check the pull request's current state, whatever the event: GitHub may drop queued runs, so no run relies
-        on the event that started it, except a merge audit and a base change, which run on their own."""
-        if name == "workflow_run":
-            pulls = event["workflow_run"].get("pull_requests") or []
-            if not pulls:
-                return self.log
-            number = pulls[0]["number"]
-        elif name == "push":
+        """Check the pull requests' current state, whatever the event: GitHub may drop queued runs, so no run relies
+        on the event that started it."""
+        if name == "push":
             self.check_push(event)
+            self.check_drift(event)
             return self.log
-        elif name == "pull_request_target":
-            number = event["pull_request"]["number"]
-            if event["action"] == "closed":
-                if event["pull_request"].get("merged"):
-                    self.check_merge(event["pull_request"])
-                return self.log
-        else:
+        if name != "workflow_run":
             raise ValueError(f"Unexpected event {name}.")
-        pull = self.api.pull(number)
-        if pull["state"] != "open":
-            return self.log
-        if name == "pull_request_target" and event["action"] == "edited" and "base" in event.get("changes", {}):
-            self.remove(pull, self.held_labels(pull), f"the base changed to {pull['base']['ref']}. Review it again")
-        self.enforce(pull)
-        self.publish(pull)
+        pulls = [self.api.pull(number) for number in self.pull_numbers(event["workflow_run"])]
+        pulls = [pull for pull in pulls if pull["state"] == "open"]
+        if len(pulls) > 1:
+            numbers = ", ".join(f"#{pull['number']}" for pull in pulls)
+            for sha in dict.fromkeys(pull["head"]["sha"] for pull in pulls):
+                self.api.status(sha, "failure", f"Not approved: open pull requests {numbers} share this head.")
+            self.note(f"status failure: {numbers} share a head")
+        elif pulls:
+            self.enforce(pulls[0])
+            self.publish(pulls[0])
         return self.log
+
+    def pull_numbers(self, run):
+        """The pull requests of the trigger run. GitHub lists none for a fork's head, so those are found by the head's
+        branch and commit."""
+        listed = [pull["number"] for pull in run.get("pull_requests") or []]
+        owner = ((run.get("head_repository") or {}).get("owner") or {}).get("login")
+        if listed or not owner or not run.get("head_branch"):
+            return listed
+        return [pull["number"] for pull in self.api.pulls_from(owner, run["head_branch"])
+                if pull["head"]["sha"] == run.get("head_sha")]
 
     def remove(self, pull, labels, reason):
         if not labels:
@@ -286,6 +343,12 @@ class Gate:
             if kind == "Bot" and not same_login(login, self.reviewer):
                 self.remove(pull, [name], f"only {self.reviewer or 'the reviewer'} sets review labels among bots, "
                                           f"not {login}")
+        changed = self.base_change(pull["number"])
+        if changed is not None:
+            added = {(entry.get("label") or {}).get("name"): entry.get("created_at")
+                     for entry in self.events(pull["number"]) if entry.get("event") == "labeled"}
+            self.remove(pull, [name for name in self.held_labels(pull) if (added.get(name) or "") <= changed],
+                        f"the base changed to {pull['base']['ref']}. Review it again")
         if not self.reviewer:
             return
         sha = pull["head"]["sha"]
@@ -304,15 +367,25 @@ class Gate:
         return [name for name in self.held_labels(pull)
                 if same_login(setters.get(name, (None, None))[0], self.reviewer)]
 
+    def events(self, number):
+        if number not in self._events:
+            self._events[number] = self.api.events(number)
+        return self._events[number]
+
     def label_events(self, number):
         """Each label added to the pull request, in order: (label, login of who added it, their account type)."""
         return [((entry.get("label") or {}).get("name"), (entry.get("actor") or {}).get("login"),
                  (entry.get("actor") or {}).get("type"))
-                for entry in self.api.events(number) if entry.get("event") == "labeled"]
+                for entry in self.events(number) if entry.get("event") == "labeled"]
 
     def label_setters(self, number):
         """Who added each label last: label -> (login, account type)."""
         return {name: (login, kind) for name, login, kind in self.label_events(number)}
+
+    def base_change(self, number):
+        """When the base branch last changed, or None."""
+        return max((entry.get("created_at") or "" for entry in self.events(number)
+                    if entry.get("event") == "base_ref_changed"), default=None)
 
     def pusher(self, pull, sha=None):
         """Who pushed a head of the pull request (the current one by default): the repository activity for the head
@@ -361,9 +434,7 @@ class Gate:
     def decisions(self, number, login, users_only=False):
         """The account's approving and changes-requesting reviews in order, without those from before the latest base
         change: an approval covers the diff against the base it was given for."""
-        changes = [entry.get("created_at") or "" for entry in self.api.events(number)
-                   if entry.get("event") == "base_ref_changed"]
-        since = max(changes, default=None)
+        since = self.base_change(number)
         return [review for review in self.reviews_by(number, login, users_only) if review["state"] in DECISIONS
                 and (since is None or (review.get("submitted_at") or "") > since)]
 
@@ -472,18 +543,20 @@ class Gate:
         self.note(f"status {'failure' if problem else 'success'} on {sha}")
 
     def check_push(self, event):
-        """A push to the default branch that no merged pull request made opens an issue naming who pushed, unless a
-        repository admin pushed: the kit's hooks stop every agent push to a default branch, so an admin's direct push is
-        that person's own, or the kit's direct gate update run for them. A merge never force pushes, so a forced push
-        by anyone else is flagged too, even back to an earlier merge commit."""
-        default = event["repository"]["default_branch"]
-        head = event.get("after", "")
-        if event.get("ref") != f"refs/heads/{default}" or event.get("deleted") or not SHA.fullmatch(head):
+        """A push to the default branch that a merged pull request made gets that merge checked. Any other push opens
+        an issue naming who pushed, unless a repository admin pushed: the kit's hooks stop every agent push to a default
+        branch, so an admin's direct push is that person's own, or the kit's direct gate update run for them. A merge
+        never force pushes, so a forced push by anyone else is flagged too, even back to an earlier merge commit."""
+        default, head = event["repository"]["default_branch"], pushed_head(event)
+        if head is None:
             return
         for attempt in range(0 if event.get("forced") else PUSH_LOOKUPS):
-            if any(pull.get("merged_at") and pull.get("merge_commit_sha") == head
-                   for pull in self.api.request("GET", f"commits/{head}/pulls")):
+            merged = [pull for pull in self.api.request("GET", f"commits/{head}/pulls")
+                      if pull.get("merged_at") and pull.get("merge_commit_sha") == head]
+            if merged:
                 self.note(f"push of {head} came from a merged pull request")
+                for pull in merged:
+                    self.check_merge(self.api.pull(pull["number"]))
                 return
             if attempt + 1 < PUSH_LOOKUPS:
                 time.sleep(PUSH_WAIT)
@@ -498,9 +571,29 @@ class Gate:
                        "with the reviewer's approval of its head.", head)
         self.note(f"raised an alert: direct push of {head}")
 
+    def check_drift(self, event):
+        """A neutral check on the pushed commit naming the kit's files that differ from its record there."""
+        head = pushed_head(event)
+        if head is None:
+            return
+        try:
+            changed = drifted(lambda path: self.api.file(path, head))
+            if changed:
+                listed = ", ".join(changed)
+                summary = (f"{listed} no longer match what the agent governance kit's repo setup wrote ({KIT_RECORD}). "
+                           "Project text belongs outside the kit's marked blocks. Run `install.py repo update` with "
+                           "the kit to restore them. This check never blocks a merge.")
+                self.api.request("POST", "check-runs", {
+                    "name": DRIFT_CHECK, "head_sha": head, "status": "completed", "conclusion": "neutral",
+                    "output": {"title": f"Kit files changed: {listed}"[:255], "summary": summary}})
+        except ApiError as error:
+            self.note(f"could not check the kit's files: {error}")
+            return
+        self.note(f"kit files that differ from the kit's record: {changed}")
+
     def check_merge(self, pull):
-        """Every merge, since agents acting through a member's sign-in merge as that member: one without a valid
-        approval opens an issue naming who merged it."""
+        """Every merge into the default branch, since agents acting through a member's sign-in merge as that member:
+        one without a valid approval opens an issue naming who merged it."""
         problem = self.problem(pull, self.reviewer_labels(pull))
         if not problem:
             self.note(f"merge of {pull['head']['sha']} was approved")
