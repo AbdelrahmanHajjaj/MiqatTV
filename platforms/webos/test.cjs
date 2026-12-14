@@ -4,7 +4,9 @@ const vm = require('node:vm');
 const path = require('node:path');
 const original = require('adhan');
 const legacy = vm.createContext({});
-vm.runInContext('Symbol = undefined; Math.trunc = undefined; Math.sign = undefined; Number.isNaN = undefined; Intl = undefined;', legacy);
+vm.runInContext('delete this.Map; delete this.Set; delete this.WeakMap; delete this.WeakSet; delete this.Symbol; ' +
+  'delete this.Promise; delete Object.assign; delete Array.from; delete Math.trunc; delete Math.sign; ' +
+  'delete Number.isNaN; delete this.Intl;', legacy);
 for (const name of ['compat.js', 'adhan.js', 'data.js', 'kotlin-kotlin-stdlib.js', 'Miqat-core.js', 'core.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, 'build/app', name), 'utf8'), legacy);
 }
