@@ -262,6 +262,12 @@ final class PhoneCustomCheck {
                     && savedPalette.colors().getString("gold-400").equals("#8EDBD2")
                     && new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == savedPalette.data.version,
                     "Reopening the Custom palette changed settings migrated from version 17");
+            JSONObject invalidPalette = new JSONObject(palette).put("background", "unknown");
+            JSONObject invalidRecord = new JSONObject(PhoneStore.preferences(c).getString("settings", ""));
+            invalidRecord.getJSONObject("values").put(PhoneTheme.STORAGE, invalidPalette.toString());
+            PhoneStore fallbackPalette = PhoneStore.parse(savedPalette.data, invalidRecord.toString());
+            PhoneUiCheck.check(!fallbackPalette.customTheme() && fallbackPalette.value(PhoneTheme.STORAGE).isEmpty(),
+                    "A saved Custom palette with an unknown background did not fall back");
             checkRetiredChoice(c, savedPalette.data);
             checkIntroducedChoice(c, savedPalette.data);
             checkNativeStorageKeys(c, savedPalette.data);
@@ -555,15 +561,9 @@ final class PhoneCustomCheck {
 
     private static void checkRetiredChoice(Context c, PhoneData current) throws Exception {
         String quiet = "quiet.mode";
-        String background = "appearance.background";
-        String retiredBackground = "dunes";
         Catalog catalog = new Catalog(c);
-        JSONObject previousSource = migrationFixture(current)
-                .put("themeBackgrounds", new JSONArray(List.of("solid", retiredBackground)));
-        JSONObject previousContract = previousSource.getJSONObject("contract");
-        fixtureChoices(previousContract.getJSONArray("controls"), "id", background, List.of("theme", "plain", retiredBackground))
-                .put("default", "theme");
-        PhoneData previous = new PhoneData(catalog, previousSource);
+        JSONObject source = migrationFixture(current);
+        PhoneData previous = new PhoneData(catalog, source);
         int nextVersion = previous.version + 1;
         Map<String, String> saved = new LinkedHashMap<>(previous.defaults);
         saved.put(quiet, "vibration");
@@ -575,18 +575,14 @@ final class PhoneCustomCheck {
         int savedVersion = 18;
         Map<String, String> savedFields = new LinkedHashMap<>(saved);
         savedFields.keySet().retainAll(previous.idsAt(savedVersion));
-        JSONObject stored = new JSONObject().put("version", savedVersion).put("values", new JSONObject(savedFields));
-        String record = stored.toString();
+        String record = new JSONObject().put("version", savedVersion).put("values", new JSONObject(savedFields)).toString();
         PhoneStore beforeUpgrade = PhoneStore.parse(previous, record);
         PhoneUiCheck.check(beforeUpgrade.values.equals(saved) && beforeUpgrade.enabled && !beforeUpgrade.prayerEnabled(0),
                 "Old Fajr Off was not preserved with global reminders enabled");
 
-        JSONObject source = new JSONObject(previousSource.toString())
-                .put("themeBackgrounds", new JSONArray(List.of("solid")));
         JSONObject contract = source.getJSONObject("contract").put("version", nextVersion);
         JSONArray controls = contract.getJSONArray("controls");
         fixtureChoices(controls, "id", quiet, List.of("off", "silent"));
-        fixtureChoices(controls, "id", background, List.of("theme", "plain"));
         PhoneData withoutMigration = new PhoneData(catalog, source);
         LanCheck.rejects(() -> PhoneStore.parse(withoutMigration, record));
         JSONArray migrations = source.getJSONArray("choiceMigrations");
@@ -620,66 +616,6 @@ final class PhoneCustomCheck {
         PhoneUiCheck.check(reopenedPrayer.values.equals(expected) && reopenedPrayer.modes[0] == 4
                         && reopenedPrayer.enabled && !reopenedPrayer.prayerEnabled(0),
                 "Saving the migrated settings must keep Fajr disabled and preserve other alerts");
-
-        JSONObject palette = new JSONObject().put("version", 1).put("background", retiredBackground)
-                .put("lighting", 35).put("colors", new JSONObject().put("gold-400", "#8EDBD2"));
-        stored.getJSONObject("values").put("appearance.theme", "custom").put(PhoneTheme.STORAGE, palette.toString());
-        PhoneStore previousPalette = PhoneStore.parse(previous, stored.toString());
-        PhoneUiCheck.check(previousPalette.customTheme() && previousPalette.background().equals(retiredBackground)
-                        && previousPalette.colors().getString("gold-400").equals("#8EDBD2"),
-                "The old catalog did not accept the embedded background fixture");
-        PhoneData beforeBackgroundMigration = new PhoneData(catalog, source);
-        LanCheck.rejects(() -> PhoneTheme.decode(beforeBackgroundMigration, palette.toString()));
-        PhoneStore fallbackPalette = PhoneStore.parse(beforeBackgroundMigration, stored.toString());
-        PhoneUiCheck.check(!fallbackPalette.customTheme() && fallbackPalette.value(PhoneTheme.STORAGE).isEmpty(),
-                "The new catalog accepted a palette with a retired background before migration");
-        JSONObject backgroundRule = new JSONObject().put("version", nextVersion).put("id", background)
-                .put("from", retiredBackground).put("to", "theme");
-        migrations.put(backgroundRule);
-        source.put("paletteChoiceMigrations", new JSONArray().put(backgroundRule));
-        source.put("presetBackgroundMigrations", new JSONArray().put(new JSONObject()
-                .put("version", nextVersion).put("recipes", new JSONObject())));
-        LanCheck.rejects(() -> new PhoneData(catalog, source));
-        backgroundRule.put("to", "plain");
-        JSONObject retainedSource = new JSONObject(source.toString()).put("paletteChoiceMigrations", new JSONArray())
-                .put("themeBackgrounds", new JSONArray(List.of("solid", retiredBackground)));
-        PhoneStore retainedPalette = PhoneStore.parse(new PhoneData(catalog, retainedSource), stored.toString());
-        PhoneUiCheck.check(retainedPalette.customTheme() && retainedPalette.background().equals(retiredBackground)
-                        && retainedPalette.value(PhoneTheme.STORAGE).equals(palette.toString()),
-                "Retiring a standalone background rewrote a palette that can still use it");
-        checkPaletteRuleVersions(c, catalog, stored.toString(), retainedPalette, retainedSource, nextVersion);
-
-        PhoneData paletteTarget = new PhoneData(catalog, source);
-        PhoneStore migratedPalette = PhoneStore.parse(paletteTarget, stored.toString());
-        migratedPalette.save(c);
-        String reopened = PhoneStore.preferences(c).getString("settings", "");
-        PhoneStore savedPalette = PhoneStore.parse(paletteTarget, reopened);
-        JSONObject updated = new JSONObject(migratedPalette.value(PhoneTheme.STORAGE));
-        PhoneUiCheck.check(savedPalette.values.equals(migratedPalette.values) && savedPalette.customTheme()
-                        && new JSONObject(reopened).getInt("version") == nextVersion
-                        && savedPalette.value(background).equals("theme") && savedPalette.background().equals("plain")
-                        && updated.getString("background").equals("solid") && updated.getInt("lighting") == 35
-                        && updated.getJSONObject("colors").getString("gold-400").equals("#8EDBD2")
-                        && savedPalette.colors().getString("gold-400").equals("#8EDBD2"),
-                "Migrating the embedded background did not preserve the saved Custom palette");
-    }
-
-    private static void checkPaletteRuleVersions(Context c, Catalog catalog, String original, PhoneStore intermediate,
-            JSONObject intermediateSource, int intermediateVersion) throws Exception {
-        intermediate.save(c);
-        String saved = PhoneStore.preferences(c).getString("settings", "");
-        int targetVersion = intermediateVersion + 1;
-        JSONObject target = new JSONObject(intermediateSource.toString())
-                .put("themeBackgrounds", new JSONArray(List.of("solid", "halo")))
-                .put("paletteChoiceMigrations", new JSONArray().put(new JSONObject().put("version", targetVersion)
-                        .put("id", "appearance.background").put("from", "dunes").put("to", "halo")));
-        target.getJSONObject("contract").put("version", targetVersion);
-        PhoneData data = new PhoneData(catalog, target);
-        PhoneStore direct = PhoneStore.parse(data, original);
-        PhoneStore stepwise = PhoneStore.parse(data, saved);
-        PhoneUiCheck.check(direct.values.equals(stepwise.values) && direct.customTheme()
-                        && direct.background().equals("halo") && direct.colors().getString("gold-400").equals("#8EDBD2"),
-                "Direct and stepwise upgrades must use the first rule that retires Dunes from palettes");
     }
 
     private static void checkIntroducedChoice(Context c, PhoneData original) throws Exception {

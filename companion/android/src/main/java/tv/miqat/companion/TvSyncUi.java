@@ -34,12 +34,16 @@ final class TvSyncUi {
     }
 
     void render(LanTv tv) {
+        if (tv.peerMessage != null) {
+            a.body.addView(a.views.text(a.t(tv.peerMessage), 14, a.accent));
+            return;
+        }
         String key = "sync-categories-" + tv.key;
         Set<String> selected = new LinkedHashSet<>(a.prefs().getStringSet(key,
                 new LinkedHashSet<>(TvSync.INSTANCE.getDefaults())));
         syncTimeline = null;
         syncPercent = null;
-        if (tv.key.equals(syncTv) && syncProgress != null) {
+        if (tv.grantKey.equals(syncTv) && syncProgress != null) {
             LinearLayout header = a.views.horizontal(a.body);
             TextView title = a.views.heading(a.t("tv_sync_progress"));
             title.setTag("tv.sync.progress-title");
@@ -154,7 +158,7 @@ final class TvSyncUi {
         }
         TvSyncProgress progress = new TvSyncProgress(categories);
         runningSync = progress;
-        syncTv = tv.key;
+        syncTv = tv.grantKey;
         syncProgress = progress.snapshot();
         a.network(() -> {
             if (!tv.connect()) throw new java.io.IOException("TV unavailable");
@@ -218,7 +222,8 @@ final class TvSyncUi {
                     failed.remove(id);
                 }
             } catch (Exception failure) {
-                if (Thread.currentThread().isInterrupted()) throw failure;
+                if (tv.peerMessage != null || Thread.currentThread().isInterrupted()) throw failure;
+                Log.w(TAG, "TV recording sync failed", failure);
             }
         }
         progress.recordingsFinished(tv.customAdhanSync, new ArrayList<>(expected), new ArrayList<>(failed));
