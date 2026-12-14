@@ -164,6 +164,8 @@ test('Android packages successive quiet mode migrations', () => {
   assert.equal(migrateAndroidPhoneChoice(latest.choiceMigrations, initial.id, step, middle.version), 'off');
   assert.equal(migrateAndroidPhoneChoice(latest.choiceMigrations, initial.id, 'vibration', savedVersion), 'off');
   assert.equal(migrateAndroidPhoneChoice(latest.choiceMigrations, initial.id, 'vibration', profile.version), 'vibration');
+  assert.throws(() => recordAndroidPhoneSavedChoices(profile, migrations, migrationHistory),
+    /Android choice migration requires an exact saved-choice snapshot for schema 19/);
 });
 test('phone generation preserves the current saved format and canonical rotation intervals', () => {
   for (const platform of ['android', 'ios']) {
@@ -178,12 +180,19 @@ test('phone generation preserves the current saved format and canonical rotation
 test('Android packages migrations for quiet and per-prayer modes', () => {
   const next = nextMigrationProfile();
   const quiet = next.controls.find(item => item.id === 'quiet.mode');
-  quiet.choices = quiet.choices.filter(value => value !== 'vibration');
+  quiet.choices = ['vibration', 'silent'];
+  assert.throws(() => generateAndroidFixture(next, []),
+    /Saved Android choice requires a migration: quiet\.mode \(off\) from schema 18/);
+  quiet.choices = ['off', 'silent'];
   const applicable = {version: next.version, id: quiet.id, from: 'vibration', to: 'silent'};
+  assert.throws(() => generateAndroidFixture(next, []),
+    /Saved Android choice requires a migration: quiet\.mode \(vibration\) from schema 18/);
   assert.deepEqual(generateAndroidFixture(next, [applicable]).choiceMigrations, [applicable]);
   const modes = next.perPrayer.find(item => item.suffix === 'mode');
   modes.choices = modes.choices.filter(value => value !== 'off');
   const modesRetired = prayerRules(next.version, 'mode', 'off', 'silent');
+  assert.throws(() => generateAndroidFixture(next, [applicable, ...modesRetired.slice(0, -1)]),
+    /Saved Android choice requires a migration: call\.isha\.mode \(off\) from schema 18/);
   const allRules = [applicable, ...modesRetired];
   assert.deepEqual(generateAndroidFixture(next, allRules).choiceMigrations, allRules);
 });
@@ -199,6 +208,8 @@ test('Android history preserves choices first saved in a newer schema', () => {
   next.perPrayer.find(item => item.suffix === 'day-0-sound').choices.pop();
   const updatedHistory = [...history, captureAndroidPhoneSavedChoices(next)];
   const rules = prayerRules(next.version, 'day-0-sound', 'vibration', 'silent');
+  assert.throws(() => generatePhone('android', next, [], updatedHistory),
+    {message: 'Saved Android choice requires a migration: call.fajr.day-0-sound (vibration) from schema ' + profile.version});
   assert.deepEqual(generatePhone('android', next, rules, updatedHistory).choiceMigrations, rules);
 });
 test('Android sound controls retain the choices required to edit saved modes', () => {
@@ -588,6 +599,9 @@ test('Android background migrations replay the exact standalone and palette cata
   assert.equal(step, 'halo');
   assert.equal(migrateAndroidPhoneChoice(newPhone.paletteChoiceMigrations, id, step, 19), 'miqat_signature');
   assert.equal(migrateAndroidPhoneChoice(newPhone.paletteChoiceMigrations, id, 'dunes', 21), 'dunes');
+
+  assert.throws(() => recordAndroidPhoneSavedChoices(v21, rules20, history19),
+    /exact saved-choice snapshot for schema 20/);
 
   const withoutTheme = structuredClone(v19);
   withoutTheme.choiceGaps[0].values.push('theme');
