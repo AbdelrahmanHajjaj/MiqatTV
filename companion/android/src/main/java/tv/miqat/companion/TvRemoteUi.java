@@ -115,7 +115,7 @@ final class TvRemoteUi {
                     remoteLoading = false;
                     if (a.real() == target && a.page.equals("overview")) {
                         a.render();
-                        a.notice("remote_failed");
+                        if (target.peerMessage == null) a.notice("remote_failed");
                     }
                 });
             }
@@ -191,6 +191,7 @@ final class TvRemoteUi {
                     return result;
                 },
                 reply -> {
+                    if (a.real() != target) return;
                     String status = reply.optString("status");
                     a.render();
                     a.notice(
@@ -203,8 +204,9 @@ final class TvRemoteUi {
                                                     : "unavailable");
                 },
                 () -> {
+                    if (a.real() != target) return;
                     a.render();
-                    a.notice("remote_uncertain");
+                    if (target.peerMessage == null) a.notice(target.online ? "unavailable" : "remote_failed");
                 });
     }
 
@@ -221,6 +223,10 @@ final class TvRemoteUi {
     }
 
     void renderRemote() {
+        if (a.real() != null && a.real().peerMessage != null) {
+            a.body.addView(a.views.text(a.t(a.real().peerMessage), 14, a.accent));
+            if (!a.online() || a.real().remote.length() == 0) return;
+        }
         JSONObject state = remoteData();
         JSONArray offered = state.optJSONArray("commands");
         if (a.real() != null && a.real().remoteUncertain)

@@ -206,7 +206,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                                     && real() == tv
                                     && tv.online
                                     && tv.remote.length() == 0) remoteUi.readRemote();
-                            else if (page.equals("tvs") || page.equals("overview")) render();
+                            else if (page.equals("tvs") || real() == tv && (page.equals("overview") || page.equals("settings"))) render();
                         }
                     });
                 });
@@ -306,6 +306,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
     }
 
     void cacheReal(LanTv tv) {
+        if (!lanTvs.contains(tv)) return;
         try {
             catalog.install(tv);
             if (!tv.cached().getValues().isEmpty())
