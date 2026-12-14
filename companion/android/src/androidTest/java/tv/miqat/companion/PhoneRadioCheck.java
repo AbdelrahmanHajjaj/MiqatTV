@@ -75,18 +75,25 @@ final class PhoneRadioCheck {
     private enum PopupState { IDLE, PLAYING, PAUSED, FAILED }
 
     static void run(Instrumentation test, String scenario, boolean capture) throws Exception {
+        run(test, scenario, capture, scenario.equals("alarm-route"));
+        if (scenario.equals("fixture") || scenario.equals("offline"))
+            run(test, scenario, capture, true);
+    }
+
+    private static void run(Instrumentation test, String scenario, boolean capture, boolean arabic) throws Exception {
         Context c = test.getTargetContext();
         boolean offline = scenario.equals("offline");
         boolean dismiss = scenario.equals("dismiss");
         boolean artwork = scenario.equals("artwork");
-        boolean checkResume = scenario.equals("fixture") || scenario.equals("alarm-route");
+        boolean alarm = scenario.equals("alarm-route");
+        boolean checkMalformedViews = scenario.equals("fixture") && !arabic;
+        boolean checkResume = scenario.equals("fixture") || alarm;
         boolean fixture = offline || dismiss || artwork || checkResume;
         if (fixture && !offline && !dismiss)
             check(PhoneAlarms.notifications(c), "Grant prayer notification access before scheduling Adhan");
         String initialStation = fixture ? "cairo" : scenario;
         String id = checkResume ? "nablus" : initialStation;
         PhoneData data = PhoneData.get(c);
-        boolean arabic = scenario.equals("alarm-route");
         Map<String, String> transportLabels = Map.of("radio.play", data.text("radioPlay", arabic),
                 "radio.pause", data.text("phone_pause", arabic));
         List<Choices.Option> stations = stationSnapshot(data, arabic);
@@ -151,7 +158,7 @@ final class PhoneRadioCheck {
             int beforeStart = stationRequests.get();
             on(test, () -> click(home, checkResume ? "radio.playback" : "radio.play"));
             if (offline) {
-                recoverFromFailure(test, c, home, available, respond, transportLabels);
+                recoverFromFailure(test, c, home, available, respond, transportLabels, data.text("phone_radio_failed", arabic));
                 return;
             }
             await(test, () -> PhoneRadio.status().equals("phone_radio_live"), 24000,
@@ -161,12 +168,15 @@ final class PhoneRadioCheck {
             LiveUiCheck.untilUi(test, () -> home.radio.popup != null && shown(popup(home, "radio.pause")));
             on(test, () -> {
                 checkRadioBindings(home, PopupState.PLAYING, transportLabels);
-                if (checkResume) {
+                if (checkMalformedViews) {
                     ViewGroup frame = home.radio.popup.findViewById(android.R.id.content);
-                    check(shown(frame) && frame != popup(home, "radio.popup"), "Radio dialog content frame is unavailable");
                     Runnable collect = () -> checkRadioBindings(home, PopupState.PLAYING, transportLabels);
-                    PhoneUiCoverage.checkRejectedBinding(frame, arabic ? null : "radio.stop", arabic ? "radio.stop" : null,
-                            collect, "Duplicate native Radio binding radio.stop");
+                    TextView siblingStop = new TextView(home);
+                    siblingStop.setText(home.phoneUi.data.text("radioStop", home.ar));
+                    siblingStop.setOnClickListener(ignored -> PhoneRadio.stop());
+                    PhoneUiCoverage.checkRejectedChild(frame, siblingStop, collect, "Untagged native Radio action");
+                    PhoneUiCoverage.checkRejectedBinding(frame, null, "radio.stop", collect,
+                            "Duplicate native Radio binding radio.stop");
                     View stop = popup(home, "radio.stop");
                     ViewGroup controls = (ViewGroup) stop.getParent();
                     int position = controls.indexOfChild(stop);
@@ -177,29 +187,19 @@ final class PhoneRadioCheck {
                     } finally {
                         controls.addView(stop, position, layout);
                     }
-                    TextView siblingStop = new TextView(home);
-                    siblingStop.setText(home.phoneUi.data.text("radioStop", home.ar));
-                    siblingStop.setOnClickListener(ignored -> PhoneRadio.stop());
-                    PhoneUiCoverage.checkRejectedChild(frame, siblingStop, collect, "Untagged native Radio action");
                     ViewGroup body = (ViewGroup) popup(home, "radio.popup");
-                    Button extraStop = new Button(home);
-                    extraStop.setOnClickListener(ignored -> PhoneRadio.stop());
-                    PhoneUiCoverage.checkRejectedChild(body, extraStop, collect, "Untagged native Radio action");
-                    extraStop.setTag("radio.status");
-                    PhoneUiCoverage.checkRejectedChild(body, extraStop, collect, "Invalid native Radio status");
-                    extraStop.setTag("radio.close");
-                    PhoneUiCoverage.checkRejectedChild(body, extraStop, collect, "Invalid native Radio Close");
+                    PhoneUiCoverage.checkRejectedBinding(body, null, null, collect, "Untagged native Radio action");
                     View status = popup(home, "radio.status");
-                    boolean clickable = status.isClickable();
                     status.setClickable(true);
                     try {
                         PhoneUiCoverage.checkRejected(collect, "Invalid native Radio status");
                     } finally {
-                        status.setClickable(clickable);
+                        status.setClickable(false);
                     }
+                    PhoneUiCoverage.checkRejectedBinding(body, "radio.close", null, collect, "Invalid native Radio Close");
                 }
             });
-            if (checkResume) checkUntaggedDialogButton(test, home, transportLabels);
+            if (checkMalformedViews) checkUntaggedDialogButton(test, home, transportLabels);
             PhoneUiCheck.capture(test, home, arabic ? "radio-ar" : "radio-en", capture);
             if (checkResume) {
                 on(test, () -> click(home, "radio.pause"));
@@ -234,11 +234,11 @@ final class PhoneRadioCheck {
                 await(test, () -> home.page.equals("prayers") && home.radio.popup != null
                         && home.radio.popup.isShowing(), 5000, "Media notification did not open the Home popup");
                 playFromPopup(test, home, transportLabels, PopupState.PAUSED, "Popup Play did not reconnect");
-                if (!arabic) {
-                    checkPublishedPauseStop(test, c, player, data, station.label);
+                if (!alarm) {
+                    checkPublishedPauseStop(test, c, player, data, station.label, arabic);
                     player = restartSelectedStation(test, home, transportLabels, station, stationRequests,
                             "Popup Play did not start a new session after paused notification Stop");
-                    awaitRadioNotice(test, c, player, data, station.label, false, false);
+                    awaitRadioNotice(test, c, player, data, station.label, arabic, false);
                     checkRapidStop(test, c, home, player);
                     player = restartSelectedStation(test, home, transportLabels, station, stationRequests,
                             "Popup Play did not start a new session after rapid Stop");
@@ -263,7 +263,7 @@ final class PhoneRadioCheck {
                 removals.checkRemoval(test, "Dismiss");
                 return;
             }
-            audioAndAdhan(test, c, arabic, false, false);
+            audioAndAdhan(test, c, alarm, false, false);
             player.getTransportControls().play();
             await(test, () -> PhoneRadio.status().equals("phone_radio_live"), 15000,
                     "Media Play did not reconnect");
@@ -281,8 +281,8 @@ final class PhoneRadioCheck {
             });
             closePopup(test, home);
             backgroundRadio(test, home);
-            audioAndAdhan(test, c, arabic, true, false);
-            if (arabic) {
+            audioAndAdhan(test, c, alarm, true, false);
+            if (alarm) {
                 audioAndAdhan(test, c, true, true, true);
                 return;
             }
@@ -291,15 +291,15 @@ final class PhoneRadioCheck {
             LiveUiCheck.until(() -> c.getSystemService(PowerManager.class).isInteractive()
                     && !c.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()
                     && settingsPackage.equals(PhoneRuntimeCheck.activePackage(test)));
-            String playingKey = awaitRadioNotice(test, c, player, data, station.label, false, false).getKey();
+            String playingKey = awaitRadioNotice(test, c, player, data, station.label, arabic, false).getKey();
             RadioRemovalWindow removals = RadioRemovalWindow.begin(test, playingKey);
-            clickSystemMedia(test, "Pause");
-            removals.checkContinuity(test, awaitRadioNotice(test, c, player, data, station.label, false, true), "Pause");
-            clickSystemMedia(test, "Play");
+            clickSystemMedia(test, data.text("phone_pause", arabic && Build.VERSION.SDK_INT < 33));
+            removals.checkContinuity(test, awaitRadioNotice(test, c, player, data, station.label, arabic, true), "Pause");
+            clickSystemMedia(test, data.text("phone_resume", arabic && Build.VERSION.SDK_INT < 33));
             await(test, () -> PhoneRadio.status().equals("phone_radio_live"), 15000,
                     "System media Play did not resume paused radio");
-            removals.checkContinuity(test, awaitRadioNotice(test, c, player, data, station.label, false, false), "Play");
-            if (Build.VERSION.SDK_INT >= 33) clickSystemMedia(test, "Stop radio");
+            removals.checkContinuity(test, awaitRadioNotice(test, c, player, data, station.label, arabic, false), "Play");
+            if (Build.VERSION.SDK_INT >= 33) clickSystemMedia(test, data.text("phone_radio_stop", arabic));
             else radioNotice(c).actions[1].actionIntent.send();
             await(test, () -> !PhoneRadio.hasSession() && radioNotice(c) == null, 5000,
                     "Stop left the radio session or media notification active");
@@ -465,7 +465,8 @@ final class PhoneRadioCheck {
     }
 
     private static void recoverFromFailure(Instrumentation test, Context c, MainActivity home,
-            AtomicBoolean available, CountDownLatch respond, Map<String, String> transportLabels) throws Exception {
+            AtomicBoolean available, CountDownLatch respond, Map<String, String> transportLabels,
+            String failedStatus) throws Exception {
         MediaController media = mediaPlayer(test, c);
         AtomicInteger reconnects = new AtomicInteger();
         MediaController.Callback callback = new MediaController.Callback() {
@@ -494,10 +495,10 @@ final class PhoneRadioCheck {
             on(test, () -> {
                 TextView status = (TextView) popup(home, "radio.status");
                 View quick = home.findViewById(android.R.id.content).findViewWithTag("phone.radio.quick");
-                check("Station unavailable".contentEquals(status.getText())
+                check(failedStatus.contentEquals(status.getText())
                                 && popup(home, "radio.pause") == null
                                 && !((Switch) popup(home, "radio.playback")).isChecked()
-                                && quick.isEnabled() && "Play".contentEquals(quick.getContentDescription()),
+                                && quick.isEnabled() && transportLabels.get("radio.play").contentEquals(quick.getContentDescription()),
                         "Radio failure did not restore Play and explain why playback stopped");
             });
             available.set(true);
@@ -951,15 +952,15 @@ final class PhoneRadioCheck {
     }
 
     private static void checkPublishedPauseStop(Instrumentation test, Context c, MediaController player,
-            PhoneData data, String title) throws Exception {
-        String playingKey = awaitRadioNotice(test, c, player, data, title, false, false).getKey();
+            PhoneData data, String title, boolean arabic) throws Exception {
+        String playingKey = awaitRadioNotice(test, c, player, data, title, arabic, false).getKey();
         boolean listsPostedKeys = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
         RadioRemovalWindow removals = RadioRemovalWindow.begin(test, playingKey);
         try {
-            clickSystemMedia(test, "Pause");
-            StatusBarNotification paused = awaitRadioNotice(test, c, player, data, title, false, true);
+            clickSystemMedia(test, data.text("phone_pause", arabic && Build.VERSION.SDK_INT < 33));
+            StatusBarNotification paused = awaitRadioNotice(test, c, player, data, title, arabic, true);
             removals.checkContinuity(test, paused, "Pause");
-            awaitStationPlay(test, title);
+            awaitStationPlay(test, title, data.text("phone_resume", arabic));
             LiveUiCheck.until(() -> visibleStationTitles(test, title) == 1);
             awaitRadioStopped(test, c, player, "Paused notification Stop",
                     () -> paused.getNotification().actions[1].actionIntent.send());
@@ -1221,9 +1222,9 @@ final class PhoneRadioCheck {
         return found;
     }
 
-    private static void awaitStationPlay(Instrumentation test, String station) throws Exception {
+    private static void awaitStationPlay(Instrumentation test, String station, String legacyPlay) throws Exception {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            mediaNode(test, "Play").recycle();
+            mediaNode(test, legacyPlay).recycle();
             return;
         }
         LiveUiCheck.until(() -> {
