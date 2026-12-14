@@ -99,6 +99,7 @@ struct YourTVs: View {
                 ZStack(alignment: .topTrailing) {
                     NavigationLink {
                         TVDetails(preferences: preferences, tv: tv, profile: tv.profile)
+                            .id(tv.grantID)
                     } label: {
                         thumbnail(tv.name)
                     }
@@ -238,8 +239,8 @@ struct TVDetails: View {
     @State private var syncReport: TvSyncProgressSnapshot?
 
     private var pendingEdit: TVSettingEdit? {
-        get { store.settingsEdits[tv?.id ?? "demo-" + profile] }
-        nonmutating set { store.settingsEdits[tv?.id ?? "demo-" + profile] = newValue }
+        get { store.settingsEdits[tv?.grantID ?? "demo-" + profile] }
+        nonmutating set { store.settingsEdits[tv?.grantID ?? "demo-" + profile] = newValue }
     }
 
     private var name: String {
@@ -354,6 +355,7 @@ struct TVDetails: View {
         .sheet(isPresented: $syncOpen) {
             NavigationStack {
                 Form {
+                    if let status { Text(preferences.text(status)).foregroundStyle(.secondary) }
                     if let syncReport {
                         Section {
                             ForEach(syncReport.rows, id: \.id) { row in
@@ -459,11 +461,11 @@ struct TVDetails: View {
         let selected = page
         connect(failure: selected == "settings" ? "stale" : "remote_failed") {
             if selected == "settings" {
-                let state = try await $0.request("settings", as: TVSettingsState.self, credential: $1)
+                let state = try await $0.pairedRequest("settings", as: TVSettingsState.self, tv: $1)
                 try Task.checkCancellation()
                 useRefreshedSettings(state)
             } else {
-                let state = try await $0.remote(credential: $1)
+                let state = try await $0.remote(for: $1)
                 try Task.checkCancellation()
                 remote = state
             }
@@ -566,8 +568,8 @@ struct TVDetails: View {
         connect(failure: "uncertain", onFailure: {
             progress.failUnfinished(message: "tv_sync_failed")
             syncReport = progress.snapshot()
-        }) { link, credential in
-            let current = try await link.request("settings", as: TVSettingsState.self, credential: credential)
+        }) { link, tv in
+            let current = try await link.pairedRequest("settings", as: TVSettingsState.self, tv: tv)
             let choices = Dictionary(current.controls.filter { $0.kind == "choice" }.map {
                 ($0.id, $0.options.map(\.value))
             }, uniquingKeysWith: { first, _ in first })
@@ -580,8 +582,8 @@ struct TVDetails: View {
             progress.settingsRead(patch: patch)
             syncReport = progress.snapshot()
             if !patch.changes.isEmpty {
-                let saved = try await link.request("settings", as: TVSettingsState.self,
-                    body: ["expected": current.values, "changes": patch.changes], credential: credential)
+                let saved = try await link.pairedRequest("settings", as: TVSettingsState.self, tv: tv,
+                    body: ["expected": current.values, "changes": patch.changes])
                 try Task.checkCancellation()
                 guard let outcome = saved.status, ["saved", "conflict", "busy", "uncertain"].contains(outcome)
                     else { throw TVConnectionError.unconfirmed }
@@ -598,34 +600,26 @@ struct TVDetails: View {
             }
             progress.settingsWritten(patch: patch)
             syncReport = progress.snapshot()
-            var failed = Set(customVoices)
-            var copied = false
-            for (index, id) in uploads.enumerated() {
-                guard let file = files[id] else { continue }
+            let copied = try await TVRecordingSync.upload(uploads) { index, id in
+                guard let file = files[id] else { return false }
                 let report: (Int) -> Void = { percent in
+                    guard store.contains(tv) else { return }
                     progress.recordingProgress(id: id, percent: Int32(percent), completed: Int32(index),
                                                total: Int32(uploads.count))
                     syncReport = progress.snapshot()
                 }
                 report(0)
-                do {
-                    let result = try await link.request(id == voices[0] ? "adhan-default" : "adhan-fajr",
-                        as: RecordingResponse.self, credential: credential, recording: file, progress: report)
-                    if result.status == "saved" {
-                        failed.remove(id)
-                        copied = true
-                    }
-                } catch {
-                    try Task.checkCancellation()
-                }
+                let result = try await link.pairedRequest(id == voices[0] ? "adhan-default" : "adhan-fajr",
+                    as: RecordingResponse.self, tv: tv, recording: file, progress: report)
+                return result.status == "saved"
             }
             if selected.contains("custom") {
                 let supported = profile == "android" && current.customAdhanSync == true
-                progress.recordingsFinished(supported: supported, expected: customVoices, failed: Array(failed))
+                progress.recordingsFinished(supported: supported, expected: customVoices, failed: customVoices.filter { !copied.contains($0) })
                 syncReport = progress.snapshot()
             }
-            if copied {
-                useRefreshedSettings(try await link.request("settings", as: TVSettingsState.self, credential: credential))
+            if !copied.isEmpty {
+                useRefreshedSettings(try await link.pairedRequest("settings", as: TVSettingsState.self, tv: tv))
             }
             try Task.checkCancellation()
             status = nil
@@ -633,7 +627,7 @@ struct TVDetails: View {
     }
 
     private func apply(_ changes: [String: String], expected: [String: String]) {
-        guard action == nil, editable, let snapshot else { return }
+        guard action == nil, editable, page == "settings", scenePhase == .active, let snapshot else { return }
         let draft = TVSettingEdit(baseline: expected, changes: changes)
         guard !draft.remaining(against: snapshot.values).isEmpty else {
             pendingEdit = nil
@@ -646,8 +640,8 @@ struct TVDetails: View {
             return
         }
         connect(failure: "uncertain") {
-            let result = try await $0.request("settings", as: TVSettingsState.self,
-                body: ["expected": expected, "changes": changes], credential: $1)
+            let result = try await $0.pairedRequest("settings", as: TVSettingsState.self, tv: $1,
+                body: ["expected": expected, "changes": changes])
             guard let resultStatus = result.status, ["saved", "conflict", "busy", "uncertain"].contains(resultStatus) else {
                 throw TVConnectionError.unconfirmed
             }
@@ -758,19 +752,23 @@ struct TVDetails: View {
     }
 
     private func connect(failure: String = "stale", onFailure: (() -> Void)? = nil,
-                         _ operation: @escaping (TVConnection, String) async throws -> Void) {
+                         _ operation: @escaping (TVConnection, PairedTV) async throws -> Void) {
         guard let tv, action == nil, scenePhase == .active else { return }
         action = Task {
             defer { action = nil }
             do {
-                let link = try TVConnection(tv.endpoint)
+                let link = try TVConnection(tv.endpoint) {
+                    guard store.contains(tv) else { throw TVConnectionError.denied }
+                }
                 defer { link.close() }
-                try await operation(link, tv.credential)
+                try await operation(link, tv)
             } catch {
                 onFailure?()
                 if !Task.isCancelled {
-                    status = failure
+                    TVConnectionError.report(error, action: "Paired TV request")
+                    status = TVConnectionError.message(for: error, fallback: failure)
                     editable = false
+                    if TVConnectionError.invalidatesAccess(error) { remote = nil }
                 }
             }
         }
@@ -837,7 +835,7 @@ struct TVDetails: View {
     }
 
     private func canSend(_ id: String, value: String = "") -> Bool {
-        action == nil && scenePhase == .active
+        action == nil && page == "remote" && scenePhase == .active
             && remote?.permits(id, value: value, fresh: editable, allowed: TVProtocol.current.commands) == true
     }
 
@@ -849,26 +847,27 @@ struct TVDetails: View {
             return
         }
         connect(failure: "remote_uncertain") {
-            let result = try await $0.request("command", as: TVRemoteState.Result.self,
-                body: ["id": id, "value": value], credential: $1)
+            let result = try await $0.command(id, value: value, on: $1)
             try Task.checkCancellation()
             switch result.status {
             case .uncertain:
                 self.status = "remote_uncertain"
                 self.editable = false
             case .busy: self.status = "tv_busy"
-            case .unavailable: self.status = "unavailable"
-            case .accepted:
+            case .accepted, .unavailable:
                 do {
-                    let state = try await $0.remote(credential: $1)
+                    let state = try await $0.remote(for: $1)
                     try Task.checkCancellation()
                     self.remote = state
-                    self.status = "remote_accepted"
+                    self.status = result.status == .accepted ? "remote_accepted" : "unavailable"
                     self.editable = true
                 } catch {
                     if !Task.isCancelled {
-                        self.status = "remote_readback_failed"
+                        TVConnectionError.report(error, action: "TV remote readback")
+                        let fallback = result.status == .accepted ? "remote_readback_failed" : "unavailable"
+                        self.status = TVConnectionError.message(for: error, fallback: fallback)
                         self.editable = false
+                        if TVConnectionError.invalidatesAccess(error) { self.remote = nil }
                     }
                 }
             }

@@ -4,12 +4,8 @@ import Security
 import SwiftUI
 import VisionKit
 
-struct TVIdentity: Decodable {
-    let protocolVersion: Int
-    let profile: String
-    let name: String
-    private enum CodingKeys: String, CodingKey { case protocolVersion = "protocol", profile, name }
-    var valid: Bool { protocolVersion == 1 && ["android", "lg"].contains(profile) && !name.isEmpty && name.utf8.count <= 256 }
+extension PairedTV {
+    var grantID: String { id + ":" + profile + ":" + TVPairQR.hexHash(Data(credential.utf8)) }
 }
 
 @MainActor
@@ -17,6 +13,10 @@ final class PairedTVs: ObservableObject {
     @Published private(set) var records: [PairedTV] = []
     @Published private(set) var inaccessible = false
     @Published var settingsEdits: [String: TVSettingEdit] = [:]
+
+    func contains(_ tv: PairedTV) -> Bool {
+        !inaccessible && records.contains { !$0.pending && $0.endpoint == tv.endpoint && $0.grantID == tv.grantID }
+    }
 
     func load() {
         do {
@@ -31,6 +31,9 @@ final class PairedTVs: ObservableObject {
         guard !inaccessible else { throw TVConnectionError.credentialStorage }
         let next = records.filter { $0.id != record.id } + [record]
         try TVKeychain.save(next)
+        if let previous = records.first(where: { $0.id == record.id }), previous.grantID != record.grantID {
+            settingsEdits[previous.grantID] = nil
+        }
         records = next
     }
 
@@ -39,7 +42,7 @@ final class PairedTVs: ObservableObject {
         let next = records.filter { $0.id != record.id }
         try TVKeychain.save(next)
         records = next
-        settingsEdits[record.id] = nil
+        settingsEdits[record.grantID] = nil
     }
 
     func rename(_ id: String, to name: String) throws {
@@ -157,7 +160,8 @@ struct TVPairing: View {
                 try await pair(qr, name: name)
                 dismiss()
             } catch {
-                if !Task.isCancelled { failure = "pair_failed" }
+                TVConnectionError.report(error, action: "Pair TV")
+                if !Task.isCancelled { failure = TVConnectionError.message(for: error, fallback: "pair_failed") }
             }
         }
     }
@@ -222,7 +226,7 @@ struct TVPairing: View {
         }
         try Task.checkCancellation()
         let identity = try await link.request("info", as: TVIdentity.self, credential: record.credential)
-        guard identity.valid else { throw TVConnectionError.unconfirmed }
+        if !record.pending { try identity.verify(profile: record.profile) }
         var confirmed = record
         confirmed.pending = false
         confirmed.name = identity.name

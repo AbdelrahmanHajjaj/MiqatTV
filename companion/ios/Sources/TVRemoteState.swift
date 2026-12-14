@@ -1,4 +1,76 @@
 import Foundation
+import MiqatKit
+import OSLog
+
+enum TVConnectionError: Error, Equatable {
+    case invalid, unconfirmed, credentialStorage, remoteUnavailable, denied, unconfirmedProtocol, protocolMismatch(Int32)
+
+    static func invalidatesAccess(_ error: Error) -> Bool {
+        switch error as? Self {
+        case .denied, .protocolMismatch, .unconfirmedProtocol: true
+        default: false
+        }
+    }
+
+    static func report(_ error: Error, action: String) {
+        Logger(subsystem: "tv.miqat.ios", category: "Companion LAN").warning("\(action, privacy: .public) failed (\((error as NSError).code))")
+    }
+}
+
+struct TVIdentity: Decodable {
+    let protocolVersion: Int32
+    let profile: String
+    let name: String
+    private enum CodingKeys: String, CodingKey { case protocolVersion = "protocol", profile, name }
+
+    func verify(profile saved: String) throws {
+        guard saved == profile else { throw TVConnectionError.denied }
+    }
+
+    func pairedVersion(profile: String, local: Int32, remote: Bool) throws -> Int32 {
+        try verify(profile: profile)
+        guard remote ? CompanionProtocol.shared.supportsPairedRemote(local: local, peer: protocolVersion) : local == protocolVersion
+        else { throw TVConnectionError.protocolMismatch(protocolVersion) }
+        return protocolVersion
+    }
+}
+
+enum TVPeerResponse {
+    static func validate(_ http: HTTPURLResponse, limit: Int) throws {
+        if [401, 403].contains(http.statusCode) { throw TVConnectionError.denied }
+        guard http.mimeType == "application/json", http.expectedContentLength <= Int64(limit)
+        else { throw TVConnectionError.unconfirmed }
+    }
+
+    static func decode<Result: Decodable>(_ data: Data, http: HTTPURLResponse, path: String, local: Int32,
+                                          expected: Int32?, as type: Result.Type) throws -> Result {
+        let complete = http.expectedContentLength == Int64(data.count)
+        guard complete || http.expectedContentLength < 0 else { throw TVConnectionError.unconfirmed }
+        let decoder = JSONDecoder()
+        let rules = CompanionProtocol.shared
+        let header = http.value(forHTTPHeaderField: rules.HEADER)
+        let peer = header == nil ? rules.LEGACY_VERSION : rules.advertisedVersion(header: header)
+        if http.statusCode == 409, try decoder.decode([String: String].self, from: data) == ["error": "protocol-mismatch"] {
+            guard complete, header != nil, peer > 0, peer != local else { throw TVConnectionError.unconfirmedProtocol }
+            throw TVConnectionError.protocolMismatch(peer)
+        }
+        let missingRemote = path == "remote" && http.statusCode == 404
+        guard http.statusCode == 200 || missingRemote else { throw TVConnectionError.unconfirmed }
+        guard peer > 0, header != nil || complete else { throw TVConnectionError.unconfirmedProtocol }
+        if path == "info" {
+            let result = try decoder.decode(type, from: data)
+            guard complete, let identity = result as? TVIdentity, identity.protocolVersion == peer,
+                  ["android", "lg"].contains(identity.profile), identity.name.utf8.count <= 256,
+                  !identity.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            else { throw TVConnectionError.unconfirmedProtocol }
+            if let expected, expected != peer { throw TVConnectionError.protocolMismatch(peer) }
+            return result
+        }
+        guard peer == expected else { throw TVConnectionError.unconfirmedProtocol }
+        if missingRemote { throw TVConnectionError.remoteUnavailable }
+        return try decoder.decode(type, from: data)
+    }
+}
 
 struct TVRemoteState: Decodable {
     struct Input: Decodable { let value: String; let label: String }
@@ -14,10 +86,13 @@ struct TVRemoteState: Decodable {
     var media: Media?
     var input: String?
 
-    func valid(allowed: [String]) -> Bool {
-        Set(commands).count == commands.count && commands.allSatisfy(allowed.contains)
-            && inputs.count <= 128 && Set(inputs.map(\.value)).count == inputs.count
-            && inputs.allSatisfy { (1...2048).contains($0.value.utf16.count) && (1...255).contains($0.label.utf16.count) }
+    func supported(allowed: [String]) -> Self? {
+        guard Set(commands).count == commands.count,
+              commands.allSatisfy({ $0.range(of: #"\A[a-z]+\.[a-z-]+\z"#, options: .regularExpression) != nil }),
+              inputs.count <= 128, Set(inputs.map(\.value)).count == inputs.count,
+              inputs.allSatisfy({ (1...2048).contains($0.value.utf16.count) && (1...255).contains($0.label.utf16.count) })
+        else { return nil }
+        return Self(commands: commands.filter(allowed.contains), inputs: inputs, media: media, input: input)
     }
 
     func permits(_ command: String, value: String = "", fresh: Bool, allowed: [String]) -> Bool {

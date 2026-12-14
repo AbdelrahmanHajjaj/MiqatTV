@@ -130,7 +130,7 @@ struct TVPackageView: View {
             do {
                 let link = try TVConnection(managedTV.endpoint)
                 defer { link.close() }
-                _ = try await link.request("settings", as: TVSettingsState.self, credential: managedTV.credential)
+                _ = try await link.pairedRequest("settings", as: TVSettingsState.self, tv: managedTV)
                 try Task.checkCancellation()
                 status = nil
                 manageVerified = true
