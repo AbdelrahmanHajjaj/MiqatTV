@@ -1,21 +1,18 @@
 package tv.miqat.companion;
 
 import android.content.Context;
-import org.json.JSONObject;
 import tv.miqat.companion.lan.*;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
-import java.util.Scanner;
 import java.util.concurrent.*;
 import javax.net.ssl.SSLServerSocket;
-import static tv.miqat.companion.LanCheck.check;
-import static tv.miqat.companion.LanCheck.rejects;
+import static tv.miqat.companion.LanCheck.*;
 
 @SuppressWarnings("try")
 final class PeerVersionCheck implements AutoCloseable {
     private final SSLServerSocket listener;
     private final FutureTask<Void> worker;
-    private volatile String header = "", profile = "android", name = "Fixture TV";
+    private volatile String header = "", profile = "android", name = "Fixture TV", missingRemote;
     private volatile int version = 1, status = 200, posts;
     private volatile String commands = "[\"device.home\",\"fixture.new-command\"]";
 
@@ -37,7 +34,8 @@ final class PeerVersionCheck implements AutoCloseable {
                         default -> throw new AssertionError("Unexpected route " + request.path);
                     };
                     if (status != 200) body = status == 409 ? "{\"error\":\"protocol-mismatch\"}" : "{\"error\":\"failed\"}";
-                    String response = "HTTP/1.1 " + status + " Result\r\n" + header + "Content-Type: application/json\r\nContent-Length: "
+                    boolean missing = missingRemote != null && request.path.equals("/v1/remote");
+                    String response = "HTTP/1.1 " + (missing ? 404 : status) + " Result\r\n" + (missing ? missingRemote : header) + "Content-Type: application/json\r\nContent-Length: "
                             + body.getBytes(StandardCharsets.UTF_8).length + "\r\n\r\n" + body;
                     socket.getOutputStream().write(response.getBytes(StandardCharsets.UTF_8));
                 }
@@ -56,14 +54,13 @@ final class PeerVersionCheck implements AutoCloseable {
 
     static void run(Context context, TlsIdentity identity, Phones.Phone grant, Catalog catalog, String snapshot) throws Exception {
         try (PeerVersionCheck peer = new PeerVersionCheck(identity, grant.credential(), snapshot);
-                PhoneFixture fixture = new PhoneFixture(context);
-                Scanner asset = new Scanner(context.getAssets().open("lan.json"), "UTF-8")) {
+                PhoneFixture fixture = new PhoneFixture(context)) {
             int port = peer.listener.getLocalPort();
-            JSONObject wire = Json.read(asset.useDelimiter("\\A").next()).put("port", port).put("version", 2);
             Phones.Phone phone = new Phones.Phone("https://127.0.0.1:" + port, grant.pin,
                     grant.certificate, grant.id, grant.secret, grant.name, grant.profile, false);
             fixture.store.put(phone);
-            LanTv tv = new LanTv(context, fixture.store, phone, catalog, new LanConfig(wire));
+            LanConfig wire = new LanConfig(LanConfig.read(context).put("port", port).put("version", 2));
+            LanTv tv = new LanTv(context, fixture.store, phone, catalog, wire);
             check(tv.connect());
             rejects(tv::read);
             check("pairProtocolUpdate".equals(tv.peerMessage));
@@ -89,6 +86,10 @@ final class PeerVersionCheck implements AutoCloseable {
             }
             peer.header = "";
             peer.version = 1;
+            for (String invalid : new String[]{"Miqat-Protocol: 01\r\n", "Miqat-Protocol: 1\r\nmiqat-protocol: 1\r\n"}) {
+                peer.missingRemote = invalid;
+                rejects(tv::readRemote);
+            }
             peer.name = "";
             check(!tv.connect() && tv.peerMessage == null);
             peer.name = "Fixture TV";

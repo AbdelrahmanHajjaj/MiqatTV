@@ -80,8 +80,11 @@ final class LanTv implements TvSettings {
 
     private String credential() throws Exception {
         for (Phones.Phone saved : store.read()) {
-            if (saved.pin.equals(phone.pin) && saved.url.equals(phone.url) && saved.profile.equals(phone.profile)
-                    && Pairing.equal(saved.credential(), phone.credential())) return saved.credential();
+            if (saved.pin.equals(phone.pin) && saved.url.equals(phone.url) && Pairing.equal(saved.credential(), phone.credential())
+                    && (saved.profile.equals(phone.profile) || phone.pending && phone.profile.isEmpty() && !saved.pending)) {
+                phone = saved;
+                return saved.credential();
+            }
         }
         throw new LanClient.PairingRejected("Saved TV pairing changed");
     }
@@ -89,11 +92,9 @@ final class LanTv implements TvSettings {
     private void failed(Exception error) {
         online = false;
         needsRefresh = true;
-        remoteConnection = null;
-        remote = new JSONObject();
         peerMessage = null;
         if (error instanceof LanClient.ProtocolMismatch mismatch)
-            peerMessage = CompanionProtocol.INSTANCE.updateMessage(mismatch.localVersion, mismatch.peerVersion, true);
+            peerMessage = mismatch.messageKey;
         else for (Throwable cause = error; cause != null; cause = cause.getCause()) {
             if (cause instanceof LanClient.PairingRejected || cause instanceof java.security.cert.CertificateException
                     || cause instanceof javax.net.ssl.SSLPeerUnverifiedException) {
@@ -101,10 +102,12 @@ final class LanTv implements TvSettings {
                 break;
             }
         }
+        if (peerMessage != null) remote = new JSONObject();
     }
 
     private String currentCredential() throws Exception {
-        client().requireCurrent(credential(), phone.profile);
+        int peer = client().pairedVersion(credential(), phone.profile);
+        if (peer != config.version) throw new LanClient.ProtocolMismatch(config.version, peer);
         peerMessage = null;
         return credential();
     }
@@ -157,7 +160,7 @@ final class LanTv implements TvSettings {
         try {
             remoteConnection = client().pairedRemote(credential(), phone.profile);
             LanClient.Result result = remoteConnection.read();
-            peerMessage = remoteConnection.current() ? null : CompanionProtocol.INSTANCE.updateMessage(config.version, CompanionProtocol.LEGACY_VERSION, true);
+            peerMessage = remoteConnection.version == config.version ? null : CompanionProtocol.INSTANCE.updateMessage(config.version, remoteConnection.version, true);
             if (peerMessage != null) needsRefresh = true;
             if (result.status == 404) {
                 remote =

@@ -13,7 +13,7 @@ public final class LanConfig {
     public LanConfig(Context context)throws Exception {
         this(read(context));
     }
-    private static JSONObject read(Context context)throws Exception {
+    public static JSONObject read(Context context)throws Exception {
         try(InputStream in=context.getAssets().open("lan.json")){
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] buffer=new byte[1024];int count;
             while((count=in.read(buffer))!=-1){if(bytes.size()+count>4096)throw new IllegalStateException("LAN configuration too large");bytes.write(buffer,0,count);}

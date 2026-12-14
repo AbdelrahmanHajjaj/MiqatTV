@@ -68,7 +68,7 @@ final class PairRequest {
             try { client.call("POST","/v1/pair-complete",new JSONObject(),phone.credential()); }
             catch(java.io.IOException uncertain) {Log.w(TAG,"Pair acknowledgement lost",uncertain); }
         }
-        LanClient.Result info=client.call("GET","/v1/info",null,phone.credential());
+        LanClient.Result info=client.call("GET","/v1/info",null,phone.credential()).paired();
         if(info.status!=200)throw new java.io.IOException("Pair completion not confirmed");
         Phones.Phone learned=confirmed(phone,info.body);
         return store.update(phone,current->current.pending?new Phones.Phone(learned.url,learned.pin,learned.certificate,current.id,current.secret,current.name.equals("TV")?learned.name:current.name,learned.profile,false):current);

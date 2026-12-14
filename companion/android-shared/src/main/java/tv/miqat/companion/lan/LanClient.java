@@ -30,11 +30,10 @@ public final class LanClient {
 
     public static final class ProtocolMismatch extends IOException {
         private static final long serialVersionUID = 1L;
-        public final int localVersion, peerVersion;
+        public final String messageKey;
         public ProtocolMismatch(int local, int peer) {
             super("TV companion protocol differs");
-            localVersion = local;
-            peerVersion = peer;
+            messageKey = CompanionProtocol.INSTANCE.updateMessage(local, peer, true);
         }
     }
 
@@ -48,16 +47,10 @@ public final class LanClient {
         return info.body.getInt("protocol");
     }
 
-    public void requireCurrent(String credential, String profile) throws Exception {
-        int peer = pairedVersion(credential, profile);
-        if (peer != config.version) throw new ProtocolMismatch(config.version, peer);
-    }
-
     public final class Remote {
-        private final int version;
+        public final int version;
         private final String credential;
         private Remote(int version, String credential) { this.version = version; this.credential = credential; }
-        public boolean current() { return version == config.version; }
         public Result read() throws Exception {
             return request("GET", "/v1/remote", null, null, credential, null, version).paired();
         }
@@ -198,7 +191,7 @@ public final class LanClient {
                 boolean complete = connection.getContentLengthLong() == bytes.size();
                 boolean info = path.equals("/v1/info") && credential != null;
                 boolean mismatch = status == 409 && result.length() == 1 && "protocol-mismatch".equals(result.opt("error"));
-                if (status >= 200 && status < 300 || mismatch) {
+                if (status >= 200 && status < 300 || mismatch || status == 404 && path.equals("/v1/remote")) {
                     String header = protocolHeader(connection);
                     int peer = header == null ? 1 : CompanionProtocol.INSTANCE.advertisedVersion(header);
                     if (peer == 0 || mismatch && (!complete || header == null || peer == config.version)
