@@ -1,5 +1,6 @@
 import { generateBranding } from './branding.mjs';
-import { checkAndroidPhoneSavedChoiceHistory } from './android-phone-saved-choice-history.mjs';
+import { androidPhoneChoiceMigrationsPath, androidPhoneSavedChoiceHistoryPath,
+  validateAndroidPhoneSavedChoiceHistory } from './android-phone-saved-choice-history.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -135,7 +136,6 @@ function generate() {
     console.log('Portable reference methods match canonical data');
     return;
   }
-  if (args[0] === '--check') checkAndroidPhoneSavedChoiceHistory(root);
   generateBranding(args[0] === '--check');
   const phoneColorIds=['lapis-900','lapis-800','lapis-700','gold-400','gold-200','plaster-100','mist-400'];
   const designColors=JSON.parse(read('shared/design/mihrab/tokens.json')).color;
@@ -167,6 +167,13 @@ function generate() {
     validateUiChoiceGaps(choices, ui, gaps);
   }
   const phone = JSON.parse(read('shared/data/phone-ui-contract.json'));
+  if (args[0] === '--check') {
+    validateAndroidPhoneSavedChoiceHistory(JSON.parse(read(androidPhoneSavedChoiceHistoryPath)));
+    if (!Array.isArray(JSON.parse(read(androidPhoneChoiceMigrationsPath))))
+      throw new Error('Invalid Android choice migration rules');
+    if (!Number.isInteger(phone?.version) || phone.version < 1 || phone.version > 0x7fffffff)
+      throw new Error('Invalid Android phone settings version for migration history');
+  }
   resolvePhoneUi(ui, phone);
   profiles.push(['Phone', phone.shared.filter(binding => binding.state), phone.choiceGaps]);
   profiles.push(['Android phone', phone.androidGaps], ['iPhone', phone.iosGaps]);
