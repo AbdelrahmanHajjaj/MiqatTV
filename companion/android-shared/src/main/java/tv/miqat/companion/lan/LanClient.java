@@ -195,12 +195,17 @@ public final class LanClient {
                 boolean complete = connection.getContentLengthLong() == bytes.size();
                 boolean info = path.equals("/v1/info") && credential != null;
                 boolean mismatch = status == 409 && result.length() == 1 && "protocol-mismatch".equals(result.opt("error"));
-                if (status >= 200 && status < 300 || mismatch || status == 404 && path.equals("/v1/remote")) {
+                if (status >= 200 && status < 300 || mismatch || info && status == 403 || status == 404 && path.equals("/v1/remote")) {
                     String header = protocolHeader(connection);
                     int peer = header == null ? 1 : CompanionProtocol.INSTANCE.advertisedVersion(header);
                     if (peer == 0 || mismatch && (!complete || header == null || peer == config.version)
                             || version != 0 && peer != version && peer == config.version)
                         throw new IOException("Invalid TV protocol response");
+                    if (info && status == 403) {
+                        if (!complete) throw new IOException("Incomplete TV refusal");
+                        if (peer != config.version) throw new PairingRejected("TV refused grant on a different protocol");
+                        return new Result(status,result);
+                    }
                     if (info && !mismatch) {
                         Object profile = result.opt("profile"), name = result.opt("name");
                         if (!complete || status != 200 || !("android".equals(profile) || "lg".equals(profile))

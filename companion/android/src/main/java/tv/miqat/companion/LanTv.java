@@ -17,8 +17,9 @@ import java.util.*;
 final class LanTv implements TvSettings {
     private static final String TAG = "MiqatLanTv";
     final String key;
-    final String grantKey;
+    volatile String grantKey;
     Phones.Phone phone;
+    private boolean staged;
     volatile boolean online;
     volatile boolean needsRefresh = true;
     String systemLanguage = "";
@@ -48,11 +49,16 @@ final class LanTv implements TvSettings {
         this.store = store;
         this.phone = phone;
         key = "tv-" + phone.pin;
-        grantKey = Pairing.hash(key + phone.credential());
+        staged = store.hasStage(phone);
+        grantKey = staged ? UUID.randomUUID().toString() : Pairing.hash(key + phone.credential());
     }
 
-    private synchronized LanClient client() throws Exception {
-        if (client != null) return client;
+    private LanClient client() throws Exception {
+        return client(phone);
+    }
+
+    private synchronized LanClient client(Phones.Phone phone) throws Exception {
+        if (client != null && phone == this.phone) return client;
         boolean debug =
                 (context.getApplicationInfo().flags
                                 & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)
@@ -79,6 +85,7 @@ final class LanTv implements TvSettings {
     }
 
     private String credential() throws Exception {
+        if (staged) throw new LanClient.PairingRejected("TV replacement needs confirmation");
         for (Phones.Phone saved : store.read()) {
             if (saved.pin.equals(phone.pin) && saved.url.equals(phone.url) && Pairing.equal(saved.credential(), phone.credential())
                     && (saved.profile.equals(phone.profile) || phone.pending && phone.profile.isEmpty() && !saved.pending)) {
@@ -127,14 +134,18 @@ final class LanTv implements TvSettings {
     @Override
     public synchronized boolean connect() {
         try {
-            String grant = credential();
             int peer;
-            if (phone.pending) {
-                PairRequest.Confirmed confirmed = PairRequest.recover(phone, client(), store, phone.url, config.version, 0);
+            if (staged || phone.pending) {
+                Phones.Phone pending = store.recovery(phone, staged);
+                if (pending == null) throw new LanClient.PairingRejected("Saved TV replacement changed");
+                store.update(pending, current -> current);
+                PairRequest.Confirmed confirmed = PairRequest.recover(pending, client(pending), store, pending.url, config.version, 0);
                 if (confirmed == null) throw new LanClient.PairingRejected("TV refused pending grant");
                 phone = confirmed.phone();
+                grantKey = Pairing.hash(key + phone.credential());
+                staged = false;
                 peer = confirmed.version();
-            } else peer = client().pairedVersion(grant, phone.profile);
+            } else peer = client().pairedVersion(credential(), phone.profile);
             peerMessage = peer == config.version ? null : CompanionProtocol.INSTANCE.updateMessage(config.version, peer, true);
             if (peerMessage != null) needsRefresh = true;
             online = true;

@@ -31,12 +31,12 @@ final class PeerVersionCheck implements AutoCloseable {
                     Http.Request request = Http.read(new java.io.SequenceInputStream(new java.io.ByteArrayInputStream(route), input), 65536);
                     check(("Bearer " + credential).equals(request.headers.get("authorization")));
                     if (request.method.equals("POST")) posts++;
-                    String body = switch (candidatePost ? request.path.replace("/v1/", "/v2/") : request.path) {
+                    String body = switch (request.path) {
                         case "/v1/info" -> Json.object("protocol", version).put("name", name).put("profile", profile).toString();
                         case "/v1/remote" -> "{\"inputs\":[],\"commands\":" + commands + "}";
                         case "/v1/command" -> "{\"status\":\"accepted\"}";
-                        case "/v2/pair-complete" -> {
-                            check("2".equals(request.headers.get("miqat-protocol")));
+                        case "/v1/pair-complete" -> {
+                            check(candidatePost && "2".equals(request.headers.get("miqat-protocol")));
                             status = 200;
                             yield "{\"state\":\"paired\"}";
                         }
@@ -119,11 +119,15 @@ final class PeerVersionCheck implements AutoCloseable {
             rejects(tv::read);
             check("pairPhoneProtocolUpdate".equals(tv.peerMessage));
             fixture.store.remove(phone);
-            Phones.Phone pending = fixture.store.putPending(null, new Phones.Phone(phone.url, phone.pin,
-                    phone.certificate, phone.id, phone.secret, phone.name, "", true, 2));
             peer.version = 2;
             peer.header = "Miqat-Protocol: 2\r\n";
             peer.status = 403;
+            Phones.Phone legacy = new Phones.Phone(phone.url, phone.pin, phone.certificate, phone.id, phone.secret, phone.name, "", true);
+            fixture.store.put(legacy);
+            LanConfig v1 = new LanConfig(LanConfig.read(context).put("port", port));
+            check(!new LanTv(context, fixture.store, legacy, catalog, v1).connect() && peer.posts == 1);
+            fixture.store.remove(legacy);
+            Phones.Phone pending = fixture.store.putPending(null, legacy.withPendingProtocol(2));
             LanTv recovered = new LanTv(context, fixture.store, pending, catalog, wire);
             check(recovered.connect() && peer.posts == 2 && !fixture.store.read().get(0).pending);
         }

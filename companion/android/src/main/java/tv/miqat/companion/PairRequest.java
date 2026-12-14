@@ -45,8 +45,13 @@ final class PairRequest {
         for(Phones.Phone known:store.read())if(known.pin.equals(endpoint.pin)) {
             certificate=known.certificate;client=new LanClient(endpoint,config,certificate);
             original = known;
-            Confirmed confirmed = recover(known, client, store, endpoint.url, config.version, CompanionProtocol.LEGACY_VERSION);
-            return confirmed == null ? null : confirmed.phone();
+            for (boolean replacement : new boolean[]{true, false}) {
+                Phones.Phone candidate = store.recovery(known, replacement);
+                if (candidate == null) continue;
+                Confirmed recovered = recover(candidate, client, store, endpoint.url, config.version, CompanionProtocol.LEGACY_VERSION);
+                if (recovered != null) return recovered.phone();
+            }
+            return null;
         }
         original = null;
         return null;
@@ -55,12 +60,12 @@ final class PairRequest {
         if (config.version != CompanionProtocol.LEGACY_VERSION)
             throw new LanClient.ProtocolMismatch(config.version, CompanionProtocol.LEGACY_VERSION);
         ensureClient();
-        LanClient.Result result=client.call("POST",client.postRoute("pair"),new JSONObject().put("token",token).put("nonce",nonce).put("name",name),null);
+        LanClient.Result result=client.call("POST","/v1/pair",new JSONObject().put("token",token).put("nonce",nonce).put("name",name),null);
         if(result.status!=200 || !Json.string(result.body,"state").equals("pending") || !Json.string(result.body,"code").equals(code))throw new java.io.IOException("Pair request not accepted");
     }
     Phones.Phone poll()throws Exception {
         ensureClient();
-        LanClient.Result result=client.call("POST",client.postRoute("pair-status"),new JSONObject().put("token",token).put("nonce",nonce),null);
+        LanClient.Result result=client.call("POST","/v1/pair-status",new JSONObject().put("token",token).put("nonce",nonce),null);
         if(result.status!=200)throw new IOException("Pairing window closed");
         String state=Json.string(result.body,"state");if(state.equals("pending"))return null;
         if(!state.equals("approved"))throw new java.io.IOException("Invalid pairing state");
@@ -75,10 +80,8 @@ final class PairRequest {
     static Confirmed recover(Phones.Phone phone, LanClient client, Phones store, String url, int local, int scanned) throws Exception {
         LanClient.Result info = client.identity(phone.credential());
         if (info.status == 403 && CompanionProtocol.INSTANCE.canCompletePendingGrant(local, phone.pending, phone.pendingProtocol, scanned)) {
-            store.update(phone, current -> {
-                if (!phone.samePairing(current)) throw new IllegalStateException("Saved TV pairing changed");
-                return current;
-            });
+            if (!phone.samePairing(store.update(phone, current -> current)))
+                throw new IllegalStateException("Saved TV pairing changed");
             try {
                 client.call("POST", client.postRoute("pair-complete"), new JSONObject(), phone.credential());
             } catch (LanClient.ProtocolMismatch mismatch) {
@@ -88,13 +91,18 @@ final class PairRequest {
             }
             info = client.identity(phone.credential());
         }
-        if (info.status == 403 || info.status == 401) return null;
+        if (info.status == 403 || info.status == 401) {
+            store.discardReplacement(phone);
+            return null;
+        }
         if (info.status != 200) throw new IOException("TV identity unavailable");
         int version = info.body.getInt("protocol");
         if (scanned != 0 && version != scanned) throw new IOException("Scanned TV protocol changed");
         String profile = Json.string(info.body, "profile");
-        if (!profile.equals(phone.profile) && !(phone.pending && phone.profile.isEmpty()))
+        if (!profile.equals(phone.profile) && !(phone.pending && phone.profile.isEmpty())) {
+            if (store.discardReplacement(phone)) return null;
             throw new LanClient.PairingRejected("TV platform changed");
+        }
         String name = Json.string(info.body, "name").trim();
         Phones.Phone saved = store.update(phone, current -> {
             if (!current.pending && current.url.equals(url) && current.profile.equals(profile)) return current;

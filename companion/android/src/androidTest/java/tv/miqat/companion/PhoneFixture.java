@@ -48,7 +48,7 @@ final class PhoneFixture implements AutoCloseable {
         Phones.Phone granted = new Phones.Phone(url, Pairing.hash("pending protocol"), phone.certificate,
                 pairing.token(), pairing.token(), "Second TV", "", true, 2);
         store.putPending(null, granted);
-        LanCheck.check(another.read().get(1).samePairing(granted));
+        LanCheck.check(granted.samePairing(another.recovery(another.read().get(1), false)));
         File markers = new File(directory, "paired-tv-pending");
         LanCheck.check(markers.setWritable(false, false));
         try {

@@ -197,8 +197,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
             Object retained = getLastNonConfigurationInstance();
             pairingUi.resume(retained);
             settingsUi.resumeEdit();
-            for (LanTv tv : lanTvs) {
-                if (pairingUi.pairing != null && pairingUi.pairing.endpoint.pin.equals(tv.phone.pin)) continue;
+            for (LanTv tv : lanTvs)
                 io.execute(() -> {
                     tv.connect();
                     runOnUiThread(() -> {
@@ -211,7 +210,6 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                         }
                     });
                 });
-            }
         } catch (Exception e) {
             throw new IllegalStateException("Companion catalog could not be loaded", e);
         }
