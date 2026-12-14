@@ -4,9 +4,17 @@ const vm = require('node:vm');
 const path = require('node:path');
 const original = require('adhan');
 const legacy = vm.createContext({});
-vm.runInContext('delete this.Map; delete this.Set; delete this.WeakMap; delete this.WeakSet; delete this.Symbol; ' +
-  'delete this.Promise; delete Object.assign; delete Array.from; delete Math.trunc; delete Math.sign; ' +
-  'delete Number.isNaN; delete this.Intl;', legacy);
+vm.runInContext(`
+  delete this.Map; delete this.Set; delete this.WeakMap; delete this.WeakSet; delete this.Symbol;
+  delete this.Promise; delete Object.assign; delete Array.from; delete Math.trunc; delete Math.sign;
+  delete Number.isNaN; delete this.Intl;
+  const NativeRegExp = RegExp;
+  RegExp = function (pattern, flags) {
+    if (flags && /[^gim]/.test(flags)) throw new SyntaxError('Unsupported ES5 RegExp flags: ' + flags);
+    return new NativeRegExp(pattern, flags);
+  };
+  RegExp.prototype = NativeRegExp.prototype;
+`, legacy);
 for (const name of ['compat.js', 'adhan.js', 'data.js', 'kotlin-kotlin-stdlib.js', 'Miqat-core.js', 'core.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, 'build/app', name), 'utf8'), legacy);
 }
@@ -19,6 +27,8 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'service/companion-settin
   }
 });
 require('./test-companion-settings.cjs')(companionModule.exports,A);
+const preset = legacy['tv.miqat:core'].tv.miqat.core.parseThemePreset('{"version":1,"lighting":35}', [], [], [], []);
+assert.equal(preset.lighting, 35);
 require('./test-companion-settings.cjs')(require('./build/service/companion-settings'),require('./build/service/core'));
 assert.equal(A.prefs().clock,'12','new installations match the phone clock default');
 const prefs = A.prefs({utcOffset: 120, clock:'24'});
