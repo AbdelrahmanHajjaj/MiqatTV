@@ -181,7 +181,8 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                     lgSetup.restore(state);
                 }
             }
-            if (getIntent().getBooleanExtra("prayer-home", false)) {
+            Object retainedPairing = getLastNonConfigurationInstance();
+            if (retainedPairing == null && getIntent().getBooleanExtra("prayer-home", false)) {
                 page = "prayers";
                 section = "";
             }
@@ -194,10 +195,10 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                     || state != null && state.getBoolean("radio-popup") || page.equals("radio"));
             if (page.equals("radio")) page = "prayers";
             render();
-            Object retained = getLastNonConfigurationInstance();
-            pairingUi.resume(retained);
+            pairingUi.resume(retainedPairing);
             settingsUi.resumeEdit();
-            for (LanTv tv : lanTvs)
+            for (LanTv tv : lanTvs) {
+                if (pairingUi.pairing != null && pairingUi.pairing.endpoint.pin.equals(tv.phone.pin)) continue;
                 io.execute(() -> {
                     tv.connect();
                     runOnUiThread(() -> {
@@ -210,6 +211,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                         }
                     });
                 });
+            }
         } catch (Exception e) {
             throw new IllegalStateException("Companion catalog could not be loaded", e);
         }

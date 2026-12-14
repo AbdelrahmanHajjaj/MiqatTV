@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "Rotating your Android phone while pairing a TV keeps the same verification code, including when you opened Miqat from a prayer notification.",
+     "ar": "إذا أدرت هاتف أندرويد أثناء إقران التلفاز، يبقى رمز التحقّق نفسه، حتى إذا فتحت ميقات من إشعار الصلاة."},
     {"en": "Android phones check which paired TV is responding and tell you which device needs an update.",
      "ar": "يتحقّق هاتف أندرويد من هوية التلفاز المقترن الذي يستجيب ويبيّن أيّ الجهازين يحتاج إلى تحديث."},
     {"en": "Turn on “Install updates automatically” in About to install updates in the background at local midnight on Miqat Phone and Android TV. Pressing Back keeps an update running. If it fails, Miqat lets you know the next time you open it.",
