@@ -397,6 +397,7 @@ final class LanCheck {
             adapter.read();
             check(!adapter.needsRefresh);
             JSONObject modern = new JSONObject(adapter.cache());
+            PeerVersionCheck.run(context, identity, adapter.phone, catalog, modern.toString());
             JSONObject retired = new JSONObject(modern.toString());
             JSONObject voice =
                     new JSONObject(
@@ -539,6 +540,7 @@ final class LanCheck {
         int before = writes[0];
         PhoneUiCheck.on(test, () -> {
             android.os.Bundle edit = new android.os.Bundle();
+            ui.saveState(edit);
             edit.putString("pending-id", "appearance.custom-theme");
             edit.putString("pending-value", EDITED_THEME);
             edit.putString("pending-base", MainActivity.encode(ui.snapshot.getValues()));
