@@ -3,7 +3,6 @@
 
 ## Unreleased
 
-- Miqat opens again on older LG TVs running webOS 2.2.
 - Turn on “Install updates automatically” in About to install updates in the background at local midnight on Miqat Phone and Android TV. Pressing Back keeps an update running. If it fails, Miqat lets you know the next time you open it.
 - After an Android phone restarts, newly scheduled test alerts still arrive and results from before the restart are cleared.
 - GitHub preview builds now include pending changes in the in-app changelog.
@@ -12,6 +11,7 @@
 - On Android 12 and later, updates from About on Miqat Phone and Android TV install without Android’s confirmation screen.
 - On Android TV, Arabic Changelog and Credits paragraphs read from right to left.
 - Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
+- Miqat opens again on older LG TVs running webOS 2.2.
 - LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.
 - LG adds eight Background choices, including the theme’s own artwork and Daylight, which follows the TV’s clock.
 - Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.
