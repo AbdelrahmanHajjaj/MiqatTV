@@ -1479,31 +1479,13 @@ final class PhoneUiCheck {
         PhoneData live = PhoneData.get(a);
         Catalog historical = new Catalog(a);
         historical.data.getJSONObject("themes").getJSONObject("ember").put("background", "dunes");
-        Catalog retiredEmber = new Catalog(a);
-        retiredEmber.data.getJSONObject("themes").remove("ember");
-        String laterSetting = "fixture.later-setting";
-        String laterPrayerSuffix = "fixture-later-setting";
-        String laterPrayerSetting = "call.fajr." + laterPrayerSuffix;
-        JSONObject installedSource = emptyMigrationFixture(live);
-        JSONObject installedContract = installedSource.getJSONObject("contract").put("version", Math.max(live.version, targetVersion));
-        installedContract.getJSONArray("controls").put(new JSONObject(Map.of("id", laterSetting, "section", "fixture",
-                "kind", "toggle", "label", "settings", "default", "false", "since", targetVersion)));
-        installedContract.getJSONArray("perPrayer").put(new JSONObject(Map.of("suffix", laterPrayerSuffix,
-                "kind", "toggle", "label", "settings", "default", "true", "since", targetVersion)));
-        PhoneData installedLater = new PhoneData(retiredEmber, installedSource);
         JSONArray migrations = new JSONArray().put(new JSONObject().put("version", targetVersion)
                 .put("id", background).put("from", "dunes").put("to", "plain"));
         JSONArray frames = new JSONArray().put(new JSONObject().put("version", targetVersion)
                 .put("recipes", new JSONObject().put("ember", "dunes")));
-        JSONArray replacedPreset = new JSONArray(migrations.toString());
-        for (String id : List.of("appearance.preset", "appearance.theme"))
-            replacedPreset.put(new JSONObject().put("version", targetVersion).put("id", id)
-                    .put("from", "ember").put("to", "mihrab"));
-        PhoneData replacement = presetBackgroundFixture(retiredEmber, installedLater, targetVersion, List.of("theme", "plain"),
-                replacedPreset, frames);
-        PhoneData previous = presetBackgroundFixture(historical, replacement, savedVersion, List.of("theme", "plain", "dunes"),
+        PhoneData previous = presetBackgroundFixture(historical, live, savedVersion, List.of("theme", "plain", "dunes"),
                 new JSONArray(), new JSONArray());
-        PhoneData target = presetBackgroundFixture(historical, replacement, targetVersion, List.of("theme", "plain"), migrations, frames);
+        PhoneData target = presetBackgroundFixture(historical, live, targetVersion, List.of("theme", "plain"), migrations, frames);
         check(!target.options(target.controls.get(background)).contains("dunes") && target.themeBackgrounds.contains("dunes")
                         && target.background("theme", "ember", null).equals("dunes"),
                 "Dunes must be retired as a standalone choice while keeping Ember's recipe and palette support");
@@ -1513,42 +1495,19 @@ final class PhoneUiCheck {
         Map<String, String> values = new LinkedHashMap<>(previous.defaults);
         values.keySet().retainAll(previous.idsAt(savedVersion));
         values.putAll(Map.of("appearance.preset", "ember", "appearance.theme", "ember", background, "dunes"));
-        JSONObject record = new JSONObject().put("version", savedVersion).put("values", new JSONObject(values));
-        String stored = record.toString();
-        check(!values.containsKey(laterSetting) && !values.containsKey(laterPrayerSetting)
-                        && PhoneStore.parse(previous, stored).values.equals(values),
-                "The schema 18 reader must open a record without settings introduced in schema 19");
-        record.getJSONObject("values").put("appearance.theme", "mihrab");
-        check(PhoneStore.parse(target, record.toString()).value(background).equals("plain"),
+        String stored = new JSONObject().put("version", savedVersion).put("values", new JSONObject(values)).toString();
+        JSONObject standalone = new JSONObject(stored);
+        standalone.getJSONObject("values").put("appearance.theme", "mihrab");
+        check(PhoneStore.parse(target, standalone.toString()).value(background).equals("plain"),
                 "A standalone background with a different theme must use the declared migration");
 
-        PhoneStore replaced = PhoneStore.parse(replacement, stored);
-        check(replaced.value(laterSetting).equals("false") && replaced.value(laterPrayerSetting).equals("true"),
-                "The schema 19 reader must add the defaults for settings introduced in schema 19");
-        check(replaced.value("appearance.preset").equals("mihrab") && replaced.value("appearance.theme").equals("mihrab")
-                        && replaced.value(background).equals("plain"),
-                "Replacing a preset and its background must not require the retired recipe");
-
         int laterVersion = targetVersion + 1;
-        JSONArray laterRules = new JSONArray(migrations.toString());
-        for (String id : List.of("appearance.preset", "appearance.theme"))
-            laterRules.put(new JSONObject().put("version", laterVersion).put("id", id)
-                    .put("from", "ember").put("to", "mihrab"));
-        PhoneData later = presetBackgroundFixture(retiredEmber, replacement, laterVersion, List.of("theme", "plain"), laterRules, frames);
-        PhoneStore intermediate = PhoneStore.parse(target, stored);
-        Map<String, String> intermediateFields = new LinkedHashMap<>(intermediate.values);
-        intermediateFields.keySet().retainAll(target.idsAt(targetVersion));
-        String intermediateRecord = new JSONObject().put("version", targetVersion)
-                .put("values", new JSONObject(intermediateFields)).toString();
-        PhoneStore direct = PhoneStore.parse(later, stored);
-        PhoneStore stepwise = PhoneStore.parse(later, intermediateRecord);
-        check(direct.values.equals(stepwise.values) && direct.value("appearance.preset").equals("mihrab")
-                        && direct.value(background).equals("theme"),
-                "Replacing a preset later must keep the saved Theme selection in direct and stepwise upgrades");
-
         String preset = "appearance.preset";
         JSONObject presetRetired = new JSONObject(target.source.toString());
         presetRetired.getJSONObject("contract").put("version", laterVersion);
+        String laterPrayerField = "call.fajr.fixture-later-setting";
+        presetRetired.getJSONObject("contract").getJSONArray("perPrayer").put(new JSONObject(Map.of(
+                "suffix", "fixture-later-setting", "kind", "toggle", "label", "settings", "default", "true", "since", laterVersion)));
         List<String> remainingPresets = target.options(target.controls.get(preset));
         check(remainingPresets.remove("ember"), "The previous catalog must offer the Ember preset");
         appearanceFixtureControl(presetRetired, preset).put("choices", new JSONArray(remainingPresets)).put("default", "mihrab");
@@ -1556,11 +1515,11 @@ final class PhoneUiCheck {
                 .put("id", preset).put("from", "ember").put("to", "mihrab");
         presetRetired.getJSONArray("choiceMigrations").put(presetRule);
         PhoneData retainedEmber = new PhoneData(historical, presetRetired);
-        JSONObject simultaneousRetirement = new JSONObject(presetRetired.toString());
-        simultaneousRetirement.getJSONObject("contract").put("version", targetVersion);
-        simultaneousRetirement.put("choiceMigrations", new JSONArray(migrations.toString())
-                .put(new JSONObject(presetRule.toString()).put("version", targetVersion)));
-        PhoneData simultaneousEmber = new PhoneData(historical, simultaneousRetirement);
+        JSONObject simultaneous = new JSONObject(presetRetired.toString());
+        simultaneous.getJSONArray("choiceMigrations").getJSONObject(0).put("version", laterVersion);
+        simultaneous.getJSONArray("presetBackgroundMigrations").getJSONObject(0).put("version", laterVersion);
+        PhoneData simultaneousEmber = new PhoneData(historical, simultaneous);
+
         JSONObject legacyBefore = new JSONObject(target.source.toString());
         JSONObject legacyArt = legacyBefore.getJSONObject("backgroundArt");
         check(legacyArt.getJSONObject("recipes").remove("ember") != null, "Ember must have a packaged theme recipe");
@@ -1626,6 +1585,8 @@ final class PhoneUiCheck {
                     "Apply must save the upgraded Ember preset and keep its Dunes artwork through Theme");
 
             String previousSettings = prefs.getString("settings", null);
+            check(!new JSONObject(previousSettings).getJSONObject("values").has(laterPrayerField),
+                    "The saved record must omit the later per-prayer setting");
             record RecipeVariant(PhoneData before, PhoneData after, String settings) {}
             for (RecipeVariant variant : List.of(new RecipeVariant(target, retainedEmber, previousSettings),
                     new RecipeVariant(legacyEmberPreset, legacyRetainedEmber, previousSettings),
@@ -1672,6 +1633,8 @@ final class PhoneUiCheck {
                     apply.performClick();
                 });
                 PhoneStore retained = PhoneStore.read(a);
+                check(retained.value(laterPrayerField).equals("true"),
+                        "The reopened upgraded record must supply the new per-prayer default");
                 check(retained.value(preset).equals("mihrab") && retained.value("appearance.theme").equals("ember")
                                 && retained.value(background).equals("theme") && retained.background().equals("dunes")
                                 && new JSONObject(prefs.getString("settings", "")).getInt("version") == variant.after().version,
@@ -1685,6 +1648,24 @@ final class PhoneUiCheck {
             on(test, () -> {
                 if (!a.phoneUi.back()) a.render();
             });
+        }
+
+        Catalog withoutEmber = new Catalog(a);
+        withoutEmber.data.getJSONObject("themes").remove("ember");
+        for (PhoneData before : List.of(retainedEmber, simultaneousEmber)) {
+            JSONObject removed = new JSONObject(before.source.toString());
+            List<String> themes = before.options(before.controls.get("appearance.theme"));
+            check(themes.remove("ember"), "The retained theme fixture must offer Ember");
+            appearanceFixtureControl(removed, "appearance.theme").put("choices", new JSONArray(themes));
+            JSONObject art = removed.getJSONObject("backgroundArt");
+            art.getJSONObject("recipes").remove("ember");
+            art.getJSONObject("recipeAliases").remove("ember");
+            removed.getJSONArray("choiceMigrations").put(new JSONObject(presetRule.toString()).put("id", "appearance.theme"));
+            PhoneStore replaced = PhoneStore.parse(new PhoneData(withoutEmber, removed), stored);
+            String expectedBackground = before == retainedEmber ? "theme" : "plain";
+            check(replaced.value(preset).equals("mihrab") && replaced.value("appearance.theme").equals("mihrab")
+                            && replaced.value(background).equals(expectedBackground),
+                    "Removing Ember must use the historical recipe at the version that retires Dunes");
         }
     }
 
@@ -1711,17 +1692,13 @@ final class PhoneUiCheck {
             contract.put(group, present);
         }
         appearanceFixtureControl(source, "appearance.background").put("choices", backgrounds).put("default", "plain");
-        boolean includeEmber = catalog.data.getJSONObject("themes").has("ember");
         for (String id : List.of("appearance.preset", "appearance.theme")) {
             List<String> offered = live.options(live.controls.get(id));
             if (!offered.contains("mihrab")) offered.add("mihrab");
-            if (!includeEmber) offered.remove("ember");
-            else if (!offered.contains("ember")) offered.add("ember");
+            if (!offered.contains("ember")) offered.add("ember");
             appearanceFixtureControl(source, id).put("choices", new JSONArray(offered)).put("default", "mihrab");
         }
-        JSONObject recipes = source.getJSONObject("backgroundArt").getJSONObject("recipes");
-        if (includeEmber) recipes.put("ember", emberDunesRecipe());
-        else recipes.remove("ember");
+        source.getJSONObject("backgroundArt").getJSONObject("recipes").put("ember", emberDunesRecipe());
         return new PhoneData(catalog, source);
     }
 

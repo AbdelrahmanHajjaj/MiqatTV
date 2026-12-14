@@ -56,7 +56,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Supplier;
 
 import tv.miqat.core.ReminderEvent;
 import tv.miqat.core.UiContract;
@@ -893,41 +892,45 @@ final class PhoneRadioCheck {
         String transport = data.text(paused ? "phone_resume" : "phone_pause", arabic);
         String stop = data.text("phone_radio_stop", arabic);
         StatusBarNotification[] matched = {null};
-        AtomicReference<Supplier<String>> lastSample = new AtomicReference<>();
+        String[] lastSample = new String[1], mismatch = new String[1];
         await(test, () -> {
             List<StatusBarNotification> notices = radioNotices(c);
             String radioStatus = PhoneRadio.status();
-            PlaybackState playback = player.getPlaybackState();
-            lastSample.set(() -> "Radio status=" + radioStatus + ", count=" + notices.size()
-                    + ", " + radioNoticeDetails(notices, player.getSessionToken(), playback));
-            if (notices.size() != 1 || !statusKey.equals(radioStatus)) return false;
+            lastSample[0] = "Radio status=" + radioStatus + ", count=" + notices.size();
+            if (!matches(mismatch, "notice count", 1, notices.size())
+                    || !matches(mismatch, "radio status", statusKey, radioStatus)) return false;
             StatusBarNotification entry = notices.get(0);
             Notification notice = entry.getNotification();
             boolean foreground = (notice.flags & Notification.FLAG_FOREGROUND_SERVICE) != 0;
-            if (foreground == paused || !title.contentEquals(notice.extras.getString(Notification.EXTRA_TITLE, ""))
-                    || !status.contentEquals(notice.extras.getString(Notification.EXTRA_TEXT, ""))
-                    || !notice.extras.getString(Notification.EXTRA_TEMPLATE, "").endsWith("$MediaStyle")
-                    || notice.contentIntent == null || notice.deleteIntent == null
-                    || !player.getSessionToken().equals(notice.extras.getParcelable(Notification.EXTRA_MEDIA_SESSION))
-                    || notice.actions == null || notice.actions.length != 2
-                    || !transport.contentEquals(notice.actions[0].title) || notice.actions[0].actionIntent == null
-                    || !stop.contentEquals(notice.actions[1].title) || notice.actions[1].actionIntent == null
-                    || playback == null
-                    || playback.getState() != (paused ? PlaybackState.STATE_PAUSED : PlaybackState.STATE_PLAYING)) {
-                return false;
+            String template = notice.extras.getString(Notification.EXTRA_TEMPLATE, "");
+            if (!matches(mismatch, "foreground service", !paused, foreground)
+                    || !matches(mismatch, "title", title, notice.extras.getString(Notification.EXTRA_TITLE, ""))
+                    || !matches(mismatch, "text", status, notice.extras.getString(Notification.EXTRA_TEXT, ""))
+                    || !matches(mismatch, "template " + template + " ends with $MediaStyle", true, template.endsWith("$MediaStyle"))
+                    || !matches(mismatch, "content intent present", true, notice.contentIntent != null)
+                    || !matches(mismatch, "delete intent present", true, notice.deleteIntent != null)
+                    || !matches(mismatch, "session token", player.getSessionToken(), notice.extras.getParcelable(Notification.EXTRA_MEDIA_SESSION))
+                    || !matches(mismatch, "action count", 2, notice.actions == null ? null : notice.actions.length)) return false;
+            for (int i = 0; i < notice.actions.length; i++) {
+                Notification.Action action = notice.actions[i];
+                if (!matches(mismatch, "action " + i + " title", i == 0 ? transport : stop,
+                            action == null || action.title == null ? null : action.title.toString())
+                        || !matches(mismatch, "action " + i + " intent present", true, action.actionIntent != null)) return false;
             }
+            PlaybackState playback = player.getPlaybackState();
+            int state = paused ? PlaybackState.STATE_PAUSED : PlaybackState.STATE_PLAYING;
             long expected = PlaybackState.ACTION_STOP | (paused ? PlaybackState.ACTION_PLAY : PlaybackState.ACTION_PAUSE);
-            long forbidden = paused ? PlaybackState.ACTION_PAUSE : PlaybackState.ACTION_PLAY;
-            if ((playback.getActions() & expected) != expected || (playback.getActions() & forbidden) != 0
-                    || playback.getCustomActions().stream().noneMatch(action ->
-                            "tv.miqat.companion.STOP_RADIO".equals(action.getAction())
-                                    && stop.contentEquals(action.getName()))) {
-                return false;
+            long mask = PlaybackState.ACTION_STOP | PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE;
+            if (!matches(mismatch, "controller state", state, playback == null ? null : playback.getState())
+                    || !matches(mismatch, "Stop/Play/Pause action bits", expected, playback.getActions() & mask)) return false;
+            List<String> stopLabels = new ArrayList<>();
+            for (PlaybackState.CustomAction action : playback.getCustomActions()) {
+                if ("tv.miqat.companion.STOP_RADIO".equals(action.getAction())) stopLabels.add(action.getName().toString());
             }
+            if (!matches(mismatch, "STOP_RADIO labels " + stopLabels + " include " + stop, true, stopLabels.contains(stop))) return false;
             matched[0] = entry;
             return true;
-        }, 5000, () -> "Expected one Radio notification for " + title + " reading " + status + " with " + transport
-                + " and " + stop + " from the current media session. Last sample: " + lastSample.get().get());
+        }, 5000, () -> lastSample[0] + ", " + mismatch[0]);
         StatusBarNotification entry = matched[0];
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             String key = entry.getKey();
@@ -942,27 +945,10 @@ final class PhoneRadioCheck {
         return entry;
     }
 
-    private static String radioNoticeDetails(List<StatusBarNotification> notices, MediaSession.Token token, PlaybackState playback) {
-        List<String> cards = new ArrayList<>();
-        for (StatusBarNotification entry : notices) {
-            Notification notice = entry.getNotification();
-            List<String> actions = new ArrayList<>();
-            if (notice.actions != null) for (Notification.Action action : notice.actions)
-                actions.add(action == null ? "null" : action.title + " (intent=" + (action.actionIntent != null) + ")");
-            cards.add("id=" + entry.getId() + ", flags=0x" + Integer.toHexString(notice.flags)
-                    + ", title=" + notice.extras.getString(Notification.EXTRA_TITLE)
-                    + ", text=" + notice.extras.getString(Notification.EXTRA_TEXT)
-                    + ", template=" + notice.extras.getString(Notification.EXTRA_TEMPLATE)
-                    + ", contentIntent=" + (notice.contentIntent != null) + ", deleteIntent=" + (notice.deleteIntent != null)
-                    + ", tokenMatches=" + token.equals(notice.extras.getParcelable(Notification.EXTRA_MEDIA_SESSION))
-                    + ", orderedActions=" + (notice.actions == null ? "null" : actions));
-        }
-        if (playback == null) return "cards=" + cards + ", controllerState=null";
-        List<String> custom = new ArrayList<>();
-        for (PlaybackState.CustomAction action : playback.getCustomActions())
-            custom.add(action.getAction() + " (" + action.getName() + ")");
-        return "cards=" + cards + ", controllerState=" + playback.getState()
-                + ", controllerActions=0x" + Long.toHexString(playback.getActions()) + ", customActions=" + custom;
+    private static boolean matches(String[] mismatch, String field, Object expected, Object observed) {
+        if (expected.equals(observed)) return true;
+        mismatch[0] = field + " expected " + expected + ", observed " + observed;
+        return false;
     }
 
     private static void checkPublishedPauseStop(Instrumentation test, Context c, MediaController player,
