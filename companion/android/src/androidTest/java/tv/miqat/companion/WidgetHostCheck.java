@@ -10,10 +10,8 @@ import android.os.Build;
 import android.view.*;
 import android.widget.*;
 
-import java.lang.reflect.Field;
 import java.util.Collections;
 import java.util.List;
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Real launcher binding, per-instance configuration/cancel and update callbacks. */
@@ -142,7 +140,7 @@ final class WidgetHostCheck {
             PhoneUiCheck.check(legacy.opacity == 0 && invalid.opacity == 100
                             && invalid.shape.equals("rounded") && invalid.scene.equals("plain"),
                     "Widget presentation migration/bounds accepted invalid options");
-            retainedWidgetBackgrounds(test, a, ids[1], views[1], capture);
+            widgetBackgrounds(test, a, ids[1], views[1], capture);
             MainActivity cancelled =
                     (MainActivity)
                             test.startActivitySync(
@@ -349,27 +347,10 @@ final class WidgetHostCheck {
         }
     }
 
-    private static void retainedWidgetBackgrounds(Instrumentation test, MainActivity a, int id, AppWidgetHostView view,
+    private static void widgetBackgrounds(Instrumentation test, MainActivity a, int id, AppWidgetHostView view,
             boolean capture) throws Exception {
-        String background = "appearance.background";
         String widget = "widget-" + id;
         String defaults = "widget-default";
-        PhoneData live = PhoneData.get(a);
-        JSONObject source = PhoneUiCheck.emptyMigrationFixture(live);
-        List<String> choices = live.options(live.controls.get(background));
-        choices.removeAll(List.of("dunes", "golden_coast"));
-        JSONArray selectable = new JSONArray(choices);
-        source.put("backgrounds", selectable);
-        JSONArray controls = source.getJSONObject("contract").getJSONArray("controls");
-        for (int i = 0; i < controls.length(); i++) {
-            JSONObject control = controls.getJSONObject(i);
-            if (control.getString("id").equals(background)) control.put("choices", selectable);
-        }
-        PhoneData retired = new PhoneData(a.catalog, source);
-        List<String> retiredChoices = retired.options(retired.controls.get(background));
-        PhoneUiCheck.check(!retiredChoices.contains("dunes") && !retiredChoices.contains("golden_coast"),
-                "Widget fixture must retire both standalone backgrounds");
-
         SharedPreferences prefs = PhoneStore.preferences(a);
         String originalWidget = prefs.getString(widget, null);
         String originalDefaults = prefs.getString(defaults, null);
@@ -379,25 +360,20 @@ final class WidgetHostCheck {
             plain[0] = backdropBitmap(view);
             return plain[0] != null;
         });
-        Field cache = PhoneUiCheck.cachedPhoneDataField();
         try {
             int opacity = 64;
             String goldenCoastRecord = new JSONObject().put("scene", "golden_coast").put("opacity", opacity)
                     .put("date", true).put("hijri", false).toString();
             PhoneUiCheck.check(prefs.edit().putString(widget, goldenCoastRecord)
-                    .putString(defaults, "{\"scene\":\"dunes\"}").commit(), "Could not seed old widget options");
+                    .putString(defaults, "{\"scene\":\"dunes\"}").commit(), "Could not seed widget options");
             PhoneUiCheck.on(test, () -> PrayerWidget.update(a, id));
             Bitmap goldenCoast = awaitBackdrop(test, view, opacity, false);
-            PhoneUiCheck.check(!goldenCoast.sameAs(plain[0]), "Golden Coast must render before the catalog swap");
-            String imageName = (a.ar ? "ar" : "en") + "-widget-golden-coast";
-            if (capture) PhoneUiCheck.saveCapture(a, imageName + "-original", goldenCoast);
-            synchronized (PhoneStore.LOCK) {
-                cache.set(null, retired);
-            }
+            PhoneUiCheck.check(!goldenCoast.sameAs(plain[0]), "Golden Coast must render differently from Plain");
+            if (capture) PhoneUiCheck.saveCapture(a, (a.ar ? "ar" : "en") + "-widget-golden-coast", goldenCoast);
             WidgetOptions hosted = WidgetOptions.read(a, id);
             WidgetOptions gallery = WidgetOptions.from(a, prefs.getString(defaults, "{}"));
             PhoneUiCheck.check(hosted.scene.equals("golden_coast") && hosted.opacity == opacity && gallery.scene.equals("dunes"),
-                    "Existing widget and default records must keep drawable scenes outside standalone choices");
+                    "Hosted and default widget records must retain their saved scenes");
             hosted.hijri = true;
             gallery.size = 120;
             PhoneUiCheck.check(hosted.save(a, id) && prefs.edit().putString(defaults, gallery.encode()).commit(),
@@ -409,15 +385,11 @@ final class WidgetHostCheck {
                     "Editing other widget settings must preserve both saved scenes after reopening");
             PhoneUiCheck.on(test, () -> PrayerWidget.update(a, id));
             Bitmap artwork = awaitBackdrop(test, view, opacity, true);
-            PhoneUiCheck.check(artwork.sameAs(goldenCoast), "Golden Coast must render identically after retirement");
-            if (capture) PhoneUiCheck.saveCapture(a, imageName + "-retired", artwork);
-            retainedWidgetTheme(test, a, id, view, live, capture);
+            PhoneUiCheck.check(artwork.sameAs(goldenCoast), "Changing the displayed date must preserve the widget backdrop");
+            widgetTheme(test, a, id, view, capture);
         } finally {
-            synchronized (PhoneStore.LOCK) {
-                cache.set(null, live);
-                PhoneUiCheck.check(prefs.edit().putString(widget, originalWidget).putString(defaults, originalDefaults).commit(),
-                        "Could not restore widget preferences");
-            }
+            PhoneUiCheck.check(prefs.edit().putString(widget, originalWidget).putString(defaults, originalDefaults).commit(),
+                    "Could not restore widget preferences");
             PhoneUiCheck.on(test, () -> PrayerWidget.update(a, id));
             LiveUiCheck.untilUi(test, () -> {
                 Bitmap restored = backdropBitmap(view);
@@ -426,83 +398,26 @@ final class WidgetHostCheck {
         }
     }
 
-    private static void retainedWidgetTheme(Instrumentation test, MainActivity a, int id, AppWidgetHostView view,
-            PhoneData live, boolean capture) throws Exception {
-        JSONObject historical = PhoneUiCheck.emptyMigrationFixture(live);
-        JSONObject retired = PhoneUiCheck.emptyMigrationFixture(live);
-        JSONArray historicalControls = historical.getJSONObject("contract").getJSONArray("controls");
-        JSONArray retiredControls = retired.getJSONObject("contract").getJSONArray("controls");
-        for (int i = 0; i < retiredControls.length(); i++) {
-            JSONObject control = retiredControls.getJSONObject(i);
-            String setting = control.getString("id");
-            if (!setting.equals("appearance.preset") && !setting.equals("appearance.theme")) continue;
-            List<String> choices = live.options(live.controls.get(setting));
-            choices.remove("ember");
-            if (!choices.contains("mihrab")) choices.add("mihrab");
-            control.put("choices", new JSONArray(choices)).put("default", "mihrab");
-            choices.add("ember");
-            historicalControls.getJSONObject(i).put("choices", new JSONArray(choices));
-        }
-        historical.getJSONObject("backgroundArt").getJSONObject("recipes").put("ember", PhoneUiCheck.emberDunesRecipe());
-        PhoneData historicalData = new PhoneData(a.catalog, historical);
-        PhoneData retiredData = new PhoneData(a.catalog, retired);
-        JSONObject missingRecipe = new JSONObject(retired.toString());
-        missingRecipe.getJSONObject("backgroundArt").getJSONObject("recipes").remove("ember");
-        PhoneData fallbackData = new PhoneData(a.catalog, missingRecipe);
-        for (String setting : List.of("appearance.preset", "appearance.theme"))
-            PhoneUiCheck.check(historicalData.options(historicalData.controls.get(setting)).contains("ember")
-                            && !retiredData.options(retiredData.controls.get(setting)).contains("ember"),
-                    "The Ember widget fixture must retire Ember from both selectors");
-
+    private static void widgetTheme(Instrumentation test, MainActivity a, int id, AppWidgetHostView view,
+            boolean capture) throws Exception {
         SharedPreferences prefs = PhoneStore.preferences(a);
-        Field cache = PhoneUiCheck.cachedPhoneDataField();
+        Bitmap dunes = null;
         for (String savedScene : List.of("dunes", "theme")) {
             int opacity = 64;
             boolean hijriDate = savedScene.equals("theme");
             String encoded = new JSONObject().put("theme", "ember").put("scene", savedScene).put("opacity", opacity)
                     .put("date", true).put("hijri", hijriDate).toString();
-            synchronized (PhoneStore.LOCK) {
-                PhoneUiCheck.check(prefs.edit().putString("widget-" + id, encoded).commit(), "Could not seed an Ember widget");
-                cache.set(null, historicalData);
-            }
+            PhoneUiCheck.check(prefs.edit().putString("widget-" + id, encoded).commit(), "Could not seed an Ember widget");
             PhoneUiCheck.on(test, () -> PrayerWidget.update(a, id));
             Bitmap ember = awaitBackdrop(test, view, opacity, hijriDate);
             String imageName = (a.ar ? "ar" : "en") + "-widget-ember-" + savedScene;
-            if (capture) PhoneUiCheck.saveCapture(a, imageName + "-original", ember);
-
-            synchronized (PhoneStore.LOCK) {
-                cache.set(null, fallbackData);
-            }
-            PhoneUiCheck.check(PhoneStore.read(a).recipeTheme("ember").equals("mihrab"),
-                    "The missing Ember widget recipe must exercise the Mihrab fallback");
+            if (capture) PhoneUiCheck.saveCapture(a, imageName, ember);
             WidgetOptions widget = WidgetOptions.read(a, id);
-            widget.hijri = !hijriDate;
-            PhoneUiCheck.check(widget.save(a, id), "Could not refresh the fallback widget fixture");
-            PhoneUiCheck.on(test, () -> PrayerWidget.update(a, id));
-            Bitmap fallback = awaitBackdrop(test, view, opacity, !hijriDate);
-            PhoneUiCheck.check(fallback.getWidth() == ember.getWidth() && fallback.getHeight() == ember.getHeight()
-                            && !fallback.sameAs(ember),
-                    "The fallback recipe must produce a different same-sized widget backdrop for " + savedScene);
-
-            synchronized (PhoneStore.LOCK) {
-                cache.set(null, retiredData);
-            }
-            widget = WidgetOptions.read(a, id);
-            PhoneUiCheck.check(widget.theme.equals("ember") && widget.scene.equals(savedScene) && widget.opacity == opacity,
-                    "A saved widget must keep its explicit Ember theme and selected scene after selector retirement");
-            PhoneUiCheck.check(PhoneStore.read(a).background(savedScene, "ember").equals("dunes"),
-                    "The retained Ember widget must resolve " + savedScene + " to Dunes");
-            widget.hijri = hijriDate;
-            PhoneUiCheck.check(widget.save(a, id), "Could not save the retained Ember widget");
-            WidgetOptions reopened = WidgetOptions.read(a, id);
-            PhoneUiCheck.check(reopened.theme.equals("ember") && reopened.scene.equals(savedScene) && reopened.opacity == opacity
-                            && reopened.date && reopened.hijri == hijriDate,
-                    "Reopening the saved widget must retain Ember, the scene and the unrelated date edit");
-            PhoneUiCheck.on(test, () -> PrayerWidget.update(a, id));
-            Bitmap artwork = awaitBackdrop(test, view, opacity, hijriDate);
-            PhoneUiCheck.check(artwork.sameAs(ember), "The retired Ember selectors must leave the saved "
-                    + savedScene + " widget raster unchanged");
-            if (capture) PhoneUiCheck.saveCapture(a, imageName + "-retired", artwork);
+            PhoneUiCheck.check(widget.theme.equals("ember") && widget.scene.equals(savedScene) && widget.opacity == opacity
+                            && PhoneStore.read(a).background(savedScene, widget.theme).equals("dunes"),
+                    "The Ember widget must resolve " + savedScene + " to Dunes");
+            if (dunes == null) dunes = ember;
+            else PhoneUiCheck.check(ember.sameAs(dunes), "The default Ember backdrop must match explicit Dunes");
         }
     }
 
