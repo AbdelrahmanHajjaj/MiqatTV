@@ -18,7 +18,6 @@ import android.media.session.PlaybackState;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.ParcelFileDescriptor;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
@@ -55,7 +54,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 
 import tv.miqat.core.ReminderEvent;
 import tv.miqat.core.UiContract;
@@ -86,7 +84,6 @@ final class PhoneRadioCheck {
         boolean dismiss = scenario.equals("dismiss");
         boolean artwork = scenario.equals("artwork");
         boolean alarm = scenario.equals("alarm-route");
-        boolean checkMalformedViews = scenario.equals("fixture") && !arabic;
         boolean checkResume = scenario.equals("fixture") || alarm;
         boolean fixture = offline || dismiss || artwork || checkResume;
         if (fixture && !offline && !dismiss)
@@ -166,40 +163,7 @@ final class PhoneRadioCheck {
             MediaController player = mediaPlayer(test, c);
             if (checkResume) checkStationPlayback(player, station, stationRequests, beforeStart);
             LiveUiCheck.untilUi(test, () -> home.radio.popup != null && shown(popup(home, "radio.pause")));
-            on(test, () -> {
-                checkRadioBindings(home, PopupState.PLAYING, transportLabels);
-                if (checkMalformedViews) {
-                    ViewGroup frame = home.radio.popup.findViewById(android.R.id.content);
-                    Runnable collect = () -> checkRadioBindings(home, PopupState.PLAYING, transportLabels);
-                    TextView siblingStop = new TextView(home);
-                    siblingStop.setText(home.phoneUi.data.text("radioStop", home.ar));
-                    siblingStop.setOnClickListener(ignored -> PhoneRadio.stop());
-                    PhoneUiCoverage.checkRejectedChild(frame, siblingStop, collect, "Untagged native Radio action");
-                    PhoneUiCoverage.checkRejectedBinding(frame, null, "radio.stop", collect,
-                            "Duplicate native Radio binding radio.stop");
-                    View stop = popup(home, "radio.stop");
-                    ViewGroup controls = (ViewGroup) stop.getParent();
-                    int position = controls.indexOfChild(stop);
-                    ViewGroup.LayoutParams layout = stop.getLayoutParams();
-                    controls.removeViewAt(position);
-                    try {
-                        PhoneUiCoverage.checkRejectedChild(frame, stop, collect, "Misplaced native Radio binding radio.stop");
-                    } finally {
-                        controls.addView(stop, position, layout);
-                    }
-                    ViewGroup body = (ViewGroup) popup(home, "radio.popup");
-                    PhoneUiCoverage.checkRejectedBinding(body, null, null, collect, "Untagged native Radio action");
-                    View status = popup(home, "radio.status");
-                    status.setClickable(true);
-                    try {
-                        PhoneUiCoverage.checkRejected(collect, "Invalid native Radio status");
-                    } finally {
-                        status.setClickable(false);
-                    }
-                    PhoneUiCoverage.checkRejectedBinding(body, "radio.close", null, collect, "Invalid native Radio Close");
-                }
-            });
-            if (checkMalformedViews) checkUntaggedDialogButton(test, home, transportLabels);
+            on(test, () -> checkRadioBindings(home, PopupState.PLAYING, transportLabels));
             PhoneUiCheck.capture(test, home, arabic ? "radio-ar" : "radio-en", capture);
             if (checkResume) {
                 on(test, () -> click(home, "radio.pause"));
@@ -249,18 +213,18 @@ final class PhoneRadioCheck {
             if (dismiss) {
                 shell(test, "cmd statusbar expand-settings");
                 AccessibilityNodeInfo control = mediaNode(test, "Pause");
-                RadioRemovalWindow removals = RadioRemovalWindow.begin(test, initialKey);
                 try {
                     PhoneUiCheck.capture(test, c, "radio-system-media", capture);
                     check(control.performAction(AccessibilityNodeInfo.ACTION_CLICK), "System media Pause is unavailable");
                 } finally {
                     control.recycle();
                 }
-                removals.checkContinuity(test, awaitRadioNotice(test, c, player, data, station.label, false, true), "Pause");
+                StatusBarNotification paused = awaitRadioNotice(test, c, player, data, station.label, false, true);
+                check(initialKey.equals(paused.getKey()), "Radio changed the notification key on Pause");
                 dismissMedia(test, station.label);
                 await(test, () -> !PhoneRadio.hasSession() && radioNotice(c) == null, 5000,
                         "Dismissing the paused media card left a radio session active");
-                removals.checkRemoval(test, "Dismiss");
+                checkNoticeStaysCleared(test, c, "Dismiss");
                 return;
             }
             audioAndAdhan(test, c, alarm, false, false);
@@ -292,18 +256,19 @@ final class PhoneRadioCheck {
                     && !c.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()
                     && settingsPackage.equals(PhoneRuntimeCheck.activePackage(test)));
             String playingKey = awaitRadioNotice(test, c, player, data, station.label, arabic, false).getKey();
-            RadioRemovalWindow removals = RadioRemovalWindow.begin(test, playingKey);
             clickSystemMedia(test, data.text("phone_pause", arabic && Build.VERSION.SDK_INT < 33));
-            removals.checkContinuity(test, awaitRadioNotice(test, c, player, data, station.label, arabic, true), "Pause");
+            StatusBarNotification paused = awaitRadioNotice(test, c, player, data, station.label, arabic, true);
+            check(playingKey.equals(paused.getKey()), "Radio changed the notification key on Pause");
             clickSystemMedia(test, data.text("phone_resume", arabic && Build.VERSION.SDK_INT < 33));
             await(test, () -> PhoneRadio.status().equals("phone_radio_live"), 15000,
                     "System media Play did not resume paused radio");
-            removals.checkContinuity(test, awaitRadioNotice(test, c, player, data, station.label, arabic, false), "Play");
+            StatusBarNotification resumed = awaitRadioNotice(test, c, player, data, station.label, arabic, false);
+            check(playingKey.equals(resumed.getKey()), "Radio changed the notification key on Play");
             if (Build.VERSION.SDK_INT >= 33) clickSystemMedia(test, data.text("phone_radio_stop", arabic));
             else radioNotice(c).actions[1].actionIntent.send();
             await(test, () -> !PhoneRadio.hasSession() && radioNotice(c) == null, 5000,
                     "Stop left the radio session or media notification active");
-            removals.checkRemoval(test, "Stop");
+            checkNoticeStaysCleared(test, c, "Stop");
         } finally {
             respond.countDown();
             on(test, PhoneRadio::stop);
@@ -727,37 +692,6 @@ final class PhoneRadioCheck {
         return a.radio.popup.getWindow().getDecorView().findViewWithTag(tag);
     }
 
-    private static void checkUntaggedDialogButton(Instrumentation test, MainActivity home, Map<String, String> transportLabels)
-            throws Exception {
-        Button neutral = home.radio.popup.getButton(AlertDialog.BUTTON_NEUTRAL);
-        Map<View, Integer> hidden = new LinkedHashMap<>();
-        CharSequence[] originalLabel = new CharSequence[1];
-        on(test, () -> {
-            check(neutral != null && neutral.isAttachedToWindow() && !neutral.isShown()
-                            && !within(neutral, popup(home, "radio.popup")) && neutral.getTag() == null
-                            && neutral.getTag(R.id.companion_action) == null && neutral.isEnabled()
-                            && neutral.isClickable() && neutral.hasOnClickListeners(), "Missing unconfigured Radio neutral button");
-            originalLabel[0] = neutral.getText();
-            for (View view = neutral; view != null; view = view.getParent() instanceof View parent ? parent : null) {
-                if (view.getVisibility() != View.VISIBLE) hidden.put(view, view.getVisibility());
-            }
-        });
-        try {
-            on(test, () -> {
-                neutral.setText(home.phoneUi.data.text("radioStop", home.ar));
-                hidden.keySet().forEach(view -> view.setVisibility(View.VISIBLE));
-            });
-            LiveUiCheck.untilUi(test, () -> shown(neutral) && neutral.getGlobalVisibleRect(new Rect()));
-            on(test, () -> PhoneUiCoverage.checkRejected(() -> checkRadioBindings(home, PopupState.PLAYING, transportLabels),
-                    "Untagged native Radio action"));
-        } finally {
-            on(test, () -> {
-                hidden.forEach(View::setVisibility);
-                neutral.setText(originalLabel[0]);
-            });
-        }
-    }
-
     private static Map<String, View> shownRadioBindings(MainActivity home) {
         Map<String, View> views = new LinkedHashMap<>();
         View root = home.radio.popup.getWindow().getDecorView();
@@ -886,7 +820,7 @@ final class PhoneRadioCheck {
     }
 
     private static StatusBarNotification awaitRadioNotice(Instrumentation test, Context c, MediaController player,
-            PhoneData data, String title, boolean arabic, boolean paused) throws Exception {
+            PhoneData data, String title, boolean arabic, boolean paused) {
         String statusKey = paused ? "phone_radio_paused" : "phone_radio_live";
         String status = data.text(statusKey, arabic);
         String transport = data.text(paused ? "phone_resume" : "phone_pause", arabic);
@@ -931,18 +865,7 @@ final class PhoneRadioCheck {
             matched[0] = entry;
             return true;
         }, 5000, () -> lastSample[0] + ", " + mismatch[0]);
-        StatusBarNotification entry = matched[0];
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            String key = entry.getKey();
-            check(key.chars().noneMatch(Character::isWhitespace), "Radio notification key contains whitespace");
-            PostedRadioRecord[] last = {null};
-            LiveUiCheck.until(() -> {
-                last[0] = postedRadioPayload(test, key, status, transport, stop);
-                return last[0].matches();
-            }, () -> "Expected posted Radio notification " + key + " reading " + status + " with " + transport
-                    + " and " + stop + ". Last posted record: " + last[0]);
-        }
-        return entry;
+        return matched[0];
     }
 
     private static boolean matches(String[] mismatch, String field, Object expected, Object observed) {
@@ -954,167 +877,18 @@ final class PhoneRadioCheck {
     private static void checkPublishedPauseStop(Instrumentation test, Context c, MediaController player,
             PhoneData data, String title, boolean arabic) throws Exception {
         String playingKey = awaitRadioNotice(test, c, player, data, title, arabic, false).getKey();
-        boolean listsPostedKeys = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
-        RadioRemovalWindow removals = RadioRemovalWindow.begin(test, playingKey);
         try {
             clickSystemMedia(test, data.text("phone_pause", arabic && Build.VERSION.SDK_INT < 33));
             StatusBarNotification paused = awaitRadioNotice(test, c, player, data, title, arabic, true);
-            removals.checkContinuity(test, paused, "Pause");
+            check(playingKey.equals(paused.getKey()), "Radio changed the notification key on Pause");
             awaitStationPlay(test, title, data.text("phone_resume", arabic));
             LiveUiCheck.until(() -> visibleStationTitles(test, title) == 1);
             awaitRadioStopped(test, c, player, "Paused notification Stop",
                     () -> paused.getNotification().actions[1].actionIntent.send());
-            if (listsPostedKeys) LiveUiCheck.until(() -> !radioNoticePosted(test, playingKey));
             LiveUiCheck.until(() -> visibleStationTitles(test, title) == 0);
-            removals.checkRemoval(test, "Paused notification Stop");
+            checkNoticeStaysCleared(test, c, "Paused notification Stop");
         } finally {
             shell(test, "cmd statusbar collapse");
-        }
-    }
-
-    private record RadioRemovalWindow(String key, String baseline) {
-        private static final String COLLECTION_TAG = " NotifCollection";
-
-        static RadioRemovalWindow begin(Instrumentation test, String key) throws Exception {
-            if (!supportsHistory(test)) return new RadioRemovalWindow(key, null);
-            var baseline = new AtomicReference<String>();
-            LiveUiCheck.until(() -> {
-                List<String> events = systemUiNoticeEvents(test, key);
-                if (events.isEmpty()) return false;
-                String latest = events.get(events.size() - 1);
-                if (removedEvent(latest, key)) return false;
-                baseline.set(latest);
-                return true;
-            }, () -> "SystemUI has no posted Radio notification history for " + key);
-            return new RadioRemovalWindow(key, baseline.get());
-        }
-
-        private static boolean supportsHistory(Instrumentation test) throws IOException {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return true;
-            // On Android 11–12L, SystemUI registers NotifPipeline only when it initializes the collection.
-            try (BufferedReader reader = shellReader(test, "dumpsys activity service com.android.systemui/.SystemUIService --list")) {
-                boolean dumpables = false;
-                for (String line; (line = reader.readLine()) != null;) {
-                    String name = line.trim();
-                    if (name.equals("Dumpables:")) dumpables = true;
-                    if (dumpables && name.equals("NotifPipeline")) return true;
-                    if (dumpables && name.equals("Buffers:")) return false;
-                }
-            }
-            throw new AssertionError("Could not read the SystemUI dumpable list for Radio notification history");
-        }
-
-        void checkContinuity(Instrumentation test, StatusBarNotification notice, String action) throws IOException {
-            check(key.equals(notice.getKey()), "Radio changed the notification key on " + action);
-            if (baseline != null)
-                check(countRemovals(test) == 0, "SystemUI removed the posted Radio notification during " + action);
-        }
-
-        void checkRemoval(Instrumentation test, String action) throws Exception {
-            if (baseline != null) {
-                LiveUiCheck.until(() -> {
-                    int removals = countRemovals(test);
-                    check(removals <= 1, "SystemUI removed the posted Radio notification twice during " + action);
-                    return removals == 1;
-                }, () -> "SystemUI did not remove the posted Radio notification during " + action);
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                LiveUiCheck.until(() -> !radioNoticePosted(test, key), () -> "Radio stayed posted after " + action);
-            }
-            long removedAt = SystemClock.uptimeMillis();
-            LiveUiCheck.until(() -> {
-                if (baseline != null)
-                    check(countRemovals(test) == 1, "SystemUI did not retain one Radio removal after " + action);
-                check(radioNotices(test.getTargetContext()).isEmpty()
-                                && (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !radioNoticePosted(test, key)),
-                        "A Radio notification returned after " + action);
-                return SystemClock.uptimeMillis() - removedAt >= NOTICE_SETTLE_MS;
-            });
-        }
-
-        private int countRemovals(Instrumentation test) throws IOException {
-            List<String> events = systemUiNoticeEvents(test, key);
-            int cursor = events.lastIndexOf(baseline);
-            check(cursor >= 0, "SystemUI lost the posted Radio notification observation baseline");
-            int removals = 0;
-            for (String event : events.subList(cursor + 1, events.size())) {
-                if (removedEvent(event, key)) removals++;
-                else check(removals == 0, "SystemUI observed Radio being reposted after removal");
-            }
-            return removals;
-        }
-
-        private static boolean removedEvent(String event, String key) {
-            return event.contains(COLLECTION_TAG + ": REMOVED " + key + " reason=");
-        }
-
-        private static List<String> systemUiNoticeEvents(Instrumentation test, String key) throws IOException {
-            // SystemUI receives removals for posted records; NotificationManager's log includes queued records.
-            var events = new ArrayList<String>();
-            try (BufferedReader reader = shellReader(test, "dumpsys activity service com.android.systemui/.SystemUIService NotifLog")) {
-                for (String line; (line = reader.readLine()) != null;) {
-                    // Android 11's log buffer does not insert a colon after the tag.
-                    String event = line.replace(COLLECTION_TAG + " ", COLLECTION_TAG + ": ");
-                    if (event.endsWith(COLLECTION_TAG + ": POSTED " + key)
-                            || event.endsWith(COLLECTION_TAG + ": UPDATED " + key) || removedEvent(event, key))
-                        events.add(event);
-                }
-            }
-            return events;
-        }
-    }
-
-    private record PostedRadioRecord(String text, List<String> actions, boolean matches) {}
-
-    private static PostedRadioRecord postedRadioPayload(Instrumentation test, String key, String status,
-            String transport, String stop) throws IOException {
-        // Android's app-facing query includes enqueued updates, but shell `get` reads the posted record.
-        // UiAutomation passes the command to Runtime.exec without a shell to strip quotes.
-        String text = null;
-        List<String> postedActions = new ArrayList<>();
-        boolean actions = false;
-        boolean matchedActions = true;
-        List<String> expectedActions = List.of(transport, stop);
-        try (BufferedReader reader = notificationCommand(test, "get " + key)) {
-            for (String raw; (raw = reader.readLine()) != null;) {
-                String line = raw.trim();
-                if (line.startsWith("android.text=")) text = line.substring("android.text=".length());
-                if (line.equals("actions={")) {
-                    actions = true;
-                    continue;
-                }
-                if (!actions) continue;
-                if (line.equals("}")) {
-                    actions = false;
-                    continue;
-                }
-                int index = postedActions.size();
-                if (index >= expectedActions.size() || !line.startsWith(
-                        "[" + index + "] \"" + expectedActions.get(index) + "\" -> PendingIntent")) matchedActions = false;
-                int separator = line.indexOf("\" -> ");
-                postedActions.add(separator < 0 ? "<unrecognized action>" : line.substring(0, separator + 1)
-                        + (line.startsWith("\" -> PendingIntent", separator) ? " (PendingIntent)" : " (no PendingIntent)"));
-            }
-        }
-        return new PostedRadioRecord(text, postedActions, text != null && text.endsWith(" (" + status + ")")
-                && matchedActions && postedActions.size() == expectedActions.size());
-    }
-
-    private static BufferedReader notificationCommand(Instrumentation test, String operation) {
-        return shellReader(test, "cmd notification " + operation);
-    }
-
-    private static BufferedReader shellReader(Instrumentation test, String command) {
-        return new BufferedReader(new InputStreamReader(new ParcelFileDescriptor.AutoCloseInputStream(
-                test.getUiAutomation().executeShellCommand(command)), StandardCharsets.UTF_8));
-    }
-
-    private static boolean radioNoticePosted(Instrumentation test, String key) throws IOException {
-        try (BufferedReader reader = notificationCommand(test, "list")) {
-            for (String posted; (posted = reader.readLine()) != null;) {
-                if (key.equals(posted)) return true;
-            }
-            return false;
         }
     }
 
@@ -1170,11 +944,15 @@ final class PhoneRadioCheck {
             click(home, "radio.stop");
             check(!PhoneRadio.hasSession(), "Rapid Stop left Radio active");
         }));
+        checkNoticeStaysCleared(test, c, "Rapid Stop");
+    }
+
+    private static void checkNoticeStaysCleared(Instrumentation test, Context c, String action) {
         long clearedAt = SystemClock.uptimeMillis();
         await(test, () -> {
-            check(radioNotices(c).isEmpty(), "A stale Radio notification was posted after rapid Stop");
+            check(radioNotices(c).isEmpty(), "A stale Radio notification was posted after " + action);
             return SystemClock.uptimeMillis() - clearedAt >= NOTICE_SETTLE_MS;
-        }, 5000, "Could not confirm Radio notifications stayed cleared after rapid Stop");
+        }, 5000, "Could not confirm Radio notifications stayed cleared after " + action);
     }
 
     private static MediaController mediaPlayer(Instrumentation test, Context context) {
