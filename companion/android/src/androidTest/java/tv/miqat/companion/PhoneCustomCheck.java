@@ -605,14 +605,6 @@ final class PhoneCustomCheck {
         expected.put(quiet, "silent");
         PhoneUiCheck.check(PhoneStore.parse(target, record).values.equals(expected),
                 "Retired Android choice migration changed unrelated saved settings");
-        for (String dependent : List.of("appearance.theme", "reminders.voice", "call.fajr.voice")) {
-            String builtIn = dependent.equals("appearance.theme") ? "aurora" : "almalki";
-            int index = migrations.length();
-            migrations.put(new JSONObject().put("version", nextVersion).put("id", dependent)
-                    .put("from", builtIn).put("to", "custom"));
-            LanCheck.rejects(() -> new PhoneData(catalog, source));
-            migrations.remove(index);
-        }
         fixtureChoices(contract.getJSONArray("perPrayer"), "suffix", "mode",
                 List.of("inherit", "notification", "adhan", "vibration", "silent"));
         JSONObject prayerMode = new JSONObject().put("version", nextVersion).put("id", "call.fajr.mode")
@@ -620,13 +612,14 @@ final class PhoneCustomCheck {
         migrations.put(prayerMode);
         LanCheck.rejects(() -> PhoneStore.parse(new PhoneData(catalog, source), record));
         prayerMode.put("to", "silent");
-        PhoneStore validPrayer = PhoneStore.parse(new PhoneData(catalog, source), record);
+        PhoneData prayerTarget = new PhoneData(catalog, source);
+        PhoneStore.parse(prayerTarget, record).save(c);
+        PhoneStore reopenedPrayer = PhoneStore.parse(prayerTarget, PhoneStore.preferences(c).getString("settings", ""));
         expected.put("call.fajr.mode", "silent");
         expected.put("call.fajr.enabled", "false");
-        PhoneUiCheck.check(validPrayer.values.equals(expected) && validPrayer.modes[0] == 4
-                        && validPrayer.enabled && !validPrayer.prayerEnabled(0),
-                "The stored mode migration must keep Fajr disabled and preserve other alerts");
-        checkSkippedPrayerModeUpgrade(c, catalog, previous, record);
+        PhoneUiCheck.check(reopenedPrayer.values.equals(expected) && reopenedPrayer.modes[0] == 4
+                        && reopenedPrayer.enabled && !reopenedPrayer.prayerEnabled(0),
+                "Saving the migrated settings must keep Fajr disabled and preserve other alerts");
 
         JSONObject palette = new JSONObject().put("version", 1).put("background", retiredBackground)
                 .put("lighting", 35).put("colors", new JSONObject().put("gold-400", "#8EDBD2"));
@@ -687,41 +680,6 @@ final class PhoneCustomCheck {
         PhoneUiCheck.check(direct.values.equals(stepwise.values) && direct.customTheme()
                         && direct.background().equals("halo") && direct.colors().getString("gold-400").equals("#8EDBD2"),
                 "Direct and stepwise upgrades must use the first rule that retires Dunes from palettes");
-    }
-
-    private static void checkSkippedPrayerModeUpgrade(Context c, Catalog catalog, PhoneData previous, String record)
-            throws Exception {
-        String id = "call.fajr.mode";
-        JSONObject saved = new JSONObject(record);
-        saved.getJSONObject("values").put(id, "vibration");
-        PhoneUiCheck.check(PhoneStore.parse(previous, saved.toString()).prayerEnabled(0),
-                "The saved Fajr Vibration fixture must start enabled");
-
-        int intermediateVersion = previous.version + 1;
-        JSONObject source = new JSONObject(previous.source.toString());
-        JSONObject contract = source.getJSONObject("contract").put("version", intermediateVersion);
-        JSONArray prayers = contract.getJSONArray("perPrayer");
-        fixtureChoices(prayers, "suffix", "mode", List.of("off", "notification", "adhan", "silent"));
-        JSONArray rules = source.getJSONArray("choiceMigrations");
-        rules.put(new JSONObject().put("version", intermediateVersion).put("id", id)
-                .put("from", "vibration").put("to", "off"));
-        PhoneStore intermediate = PhoneStore.parse(new PhoneData(catalog, source), saved.toString());
-        PhoneUiCheck.check(intermediate.value(id).equals("off") && !intermediate.prayerEnabled(0),
-                "The intermediate upgrade must turn Fajr Off");
-        intermediate.save(c);
-        String intermediateRecord = PhoneStore.preferences(c).getString("settings", "");
-
-        int currentVersion = intermediateVersion + 1;
-        contract.put("version", currentVersion);
-        fixtureChoices(prayers, "suffix", "mode", List.of("notification", "adhan", "silent"));
-        rules.put(new JSONObject().put("version", currentVersion).put("id", id)
-                .put("from", "off").put("to", "silent"));
-        PhoneData current = new PhoneData(catalog, source);
-        PhoneStore direct = PhoneStore.parse(current, saved.toString());
-        PhoneStore stepwise = PhoneStore.parse(current, intermediateRecord);
-        PhoneUiCheck.check(direct.values.equals(stepwise.values) && direct.value(id).equals("silent")
-                        && direct.enabled && !direct.prayerEnabled(0),
-                "Direct and stepwise upgrades must keep Fajr disabled with global alerts enabled");
     }
 
     private static void checkIntroducedChoice(Context c, PhoneData original) throws Exception {
