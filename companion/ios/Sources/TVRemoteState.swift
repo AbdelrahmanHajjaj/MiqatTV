@@ -36,8 +36,20 @@ struct TVIdentity: Decodable {
 }
 
 enum TVPeerResponse {
-    static func validate(_ http: HTTPURLResponse, limit: Int) throws {
+    private static func fieldCount(_ data: Data) -> Int {
+        var fields = 0, quoted = false, escaped = false
+        for byte in data {
+            if escaped { escaped = false }
+            else if byte == 92 && quoted { escaped = true }
+            else if byte == 34 { quoted.toggle() }
+            else if byte == 58 && !quoted { fields += 1 }
+        }
+        return fields
+    }
+
+    static func validate(_ http: HTTPURLResponse, path: String, limit: Int) throws {
         if [401, 403].contains(http.statusCode) { throw TVConnectionError.denied }
+        guard [200, 409].contains(http.statusCode) || (http.statusCode == 404 && path == "remote") else { throw TVConnectionError.unconfirmed }
         guard http.mimeType == "application/json", http.expectedContentLength <= Int64(limit)
         else { throw TVConnectionError.unconfirmed }
     }
@@ -46,12 +58,15 @@ enum TVPeerResponse {
                                           expected: Int32?, as type: Result.Type) throws -> Result {
         let complete = http.expectedContentLength == Int64(data.count)
         guard complete || http.expectedContentLength < 0 else { throw TVConnectionError.unconfirmed }
+        guard !data.contains(0), let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              fieldCount(data) == fieldCount(try JSONSerialization.data(withJSONObject: object))
+        else { throw TVConnectionError.unconfirmedProtocol }
         let decoder = JSONDecoder()
         let rules = CompanionProtocol.shared
         let header = http.value(forHTTPHeaderField: rules.HEADER)
         let peer = header == nil ? rules.LEGACY_VERSION : rules.advertisedVersion(header: header)
         if http.statusCode == 409, try decoder.decode([String: String].self, from: data) == ["error": "protocol-mismatch"] {
-            guard complete, header != nil, peer > 0, peer != local else { throw TVConnectionError.unconfirmedProtocol }
+            guard complete, header != nil, peer > 0, peer != local, peer != expected else { throw TVConnectionError.unconfirmedProtocol }
             throw TVConnectionError.protocolMismatch(peer)
         }
         let missingRemote = path == "remote" && http.statusCode == 404

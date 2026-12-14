@@ -259,7 +259,7 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
         }
         let (bytes, response) = try await connection.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw TVConnectionError.unconfirmed }
-        try TVPeerResponse.validate(http, limit: TVProtocol.current.maxResponseBytes)
+        try TVPeerResponse.validate(http, path: path, limit: TVProtocol.current.maxResponseBytes)
         var result = Data()
         for try await byte in bytes {
             guard result.count < TVProtocol.current.maxResponseBytes else { throw TVConnectionError.invalid }

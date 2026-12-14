@@ -757,9 +757,7 @@ struct TVDetails: View {
         action = Task {
             defer { action = nil }
             do {
-                let link = try TVConnection(tv.endpoint) {
-                    guard store.contains(tv) else { throw TVConnectionError.denied }
-                }
+                let link = try store.connection(to: tv)
                 defer { link.close() }
                 try await operation(link, tv)
             } catch {

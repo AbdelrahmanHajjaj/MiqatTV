@@ -18,6 +18,12 @@ final class PairedTVs: ObservableObject {
         !inaccessible && records.contains { !$0.pending && $0.endpoint == tv.endpoint && $0.grantID == tv.grantID }
     }
 
+    func connection(to tv: PairedTV) throws -> TVConnection {
+        try TVConnection(tv.endpoint) {
+            guard self.contains(tv) else { throw TVConnectionError.denied }
+        }
+    }
+
     func load() {
         do {
             records = try TVKeychain.load()
