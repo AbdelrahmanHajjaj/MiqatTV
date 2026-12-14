@@ -404,18 +404,23 @@ final class WidgetHostCheck {
         Bitmap dunes = null;
         for (String savedScene : List.of("dunes", "theme")) {
             int opacity = 64;
-            boolean hijriDate = savedScene.equals("theme");
             String encoded = new JSONObject().put("theme", "ember").put("scene", savedScene).put("opacity", opacity)
-                    .put("date", true).put("hijri", hijriDate).toString();
+                    .put("date", true).put("hijri", false).toString();
             PhoneUiCheck.check(prefs.edit().putString("widget-" + id, encoded).commit(), "Could not seed an Ember widget");
             PhoneUiCheck.on(test, () -> PrayerWidget.update(a, id));
-            Bitmap ember = awaitBackdrop(test, view, opacity, hijriDate);
+            Bitmap ember = awaitBackdrop(test, view, opacity, false);
             String imageName = (a.ar ? "ar" : "en") + "-widget-ember-" + savedScene;
             if (capture) PhoneUiCheck.saveCapture(a, imageName, ember);
             WidgetOptions widget = WidgetOptions.read(a, id);
-            PhoneUiCheck.check(widget.theme.equals("ember") && widget.scene.equals(savedScene) && widget.opacity == opacity
-                            && PhoneStore.read(a).background(savedScene, widget.theme).equals("dunes"),
-                    "The Ember widget must resolve " + savedScene + " to Dunes");
+            widget.hijri = true;
+            PhoneUiCheck.check(widget.save(a, id), "Could not save the Ember widget date edit");
+            WidgetOptions reopened = WidgetOptions.read(a, id);
+            PhoneUiCheck.check(reopened.theme.equals("ember") && reopened.scene.equals(savedScene) && reopened.opacity == opacity
+                            && reopened.date && reopened.hijri && PhoneStore.read(a).background(reopened.scene, reopened.theme).equals("dunes"),
+                    "Reopening the saved widget must retain Ember, the scene and the unrelated date edit");
+            PhoneUiCheck.on(test, () -> PrayerWidget.update(a, id));
+            Bitmap artwork = awaitBackdrop(test, view, opacity, true);
+            PhoneUiCheck.check(artwork.sameAs(ember), "The date edit must preserve the Ember widget backdrop for " + savedScene);
             if (dunes == null) dunes = ember;
             else PhoneUiCheck.check(ember.sameAs(dunes), "The default Ember backdrop must match explicit Dunes");
         }
