@@ -1,6 +1,8 @@
 name: Review gate trigger
 
 on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled, edited]
   pull_request_review:
     types: [submitted, dismissed, edited]
 
@@ -11,4 +13,4 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:
-      - run: echo "A review changed. The review gate workflow checks the pull request from the default branch."
+      - run: echo "A pull request or review changed. The review gate checks the pull request from the default branch."
