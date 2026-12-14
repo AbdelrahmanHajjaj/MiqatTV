@@ -41,6 +41,8 @@ final class TvSettingsUi {
     }
 
     void restore(Bundle state) {
+        LanTv tv = a.real();
+        if (tv != null && !tv.grantKey.equals(state.getString("settings-grant"))) return;
         if (state.containsKey("snapshot"))
             snapshot = new SettingsSnapshot(MainActivity.decode(state.getString("snapshot")));
         pendingId = state.getString("pending-id", "");
@@ -50,6 +52,7 @@ final class TvSettingsUi {
     }
 
     void saveState(Bundle state) {
+        if (a.real() != null) state.putString("settings-grant", a.real().grantKey);
         if (snapshot != null)
             state.putString("snapshot", MainActivity.encode(snapshot.getValues()));
         if (!pendingId.isEmpty()) {
@@ -118,7 +121,7 @@ final class TvSettingsUi {
                         if (a.real() == tv) {
                             snapshot = tv.cached().getValues().isEmpty() ? null : tv.cached();
                             a.render();
-                            a.notice("read_failed");
+                            if (tv.peerMessage == null) a.notice("read_failed");
                         }
                     });
             return;
@@ -146,7 +149,8 @@ final class TvSettingsUi {
                     .setTag("tv.sync-phone");
         if (!a.online() || a.real() != null && a.real().needsRefresh) {
             a.body.addView(
-                    a.views.text(a.t(snapshot == null ? "no_cache" : "stale"), 14, a.accent));
+                    a.views.text(a.t(a.real() != null && a.real().peerMessage != null
+                            ? a.real().peerMessage : snapshot == null ? "no_cache" : "stale"), 14, a.accent));
             a.views.bindAction(
                     a.views.button(
                             a.body,
@@ -916,10 +920,11 @@ final class TvSettingsUi {
                         if (a.real() == tv) saveResult(result, baseline, patch, isAppearance);
                     },
                     () -> {
+                        if (a.real() != tv) return;
                         tv.needsRefresh = true;
                         tv.online = false;
                         a.render();
-                        a.info(a.t("settings"), a.t("uncertain"));
+                        a.info(a.t("settings"), a.t(tv.peerMessage == null ? "uncertain" : tv.peerMessage));
                     });
             return;
         }

@@ -386,7 +386,8 @@ final class LanCheck {
             check(fixture.store.read().size() == 1);
             Phones.Phone pending = fixture.store.read().get(0);
             check(pairing.authenticate(pending.id, pending.secret));
-            LanTv adapter = new LanTv(context, fixture.store, pending, new Catalog(context));
+            Phones.Phone awaiting = new Phones.Phone(url, pending.pin, pending.certificate, pending.id, pending.secret, pending.name, "", true);
+            LanTv adapter = new LanTv(context, fixture.store, awaiting, catalog);
             int writesBefore = writes[0];
             check(
                     adapter.connect()
@@ -397,6 +398,7 @@ final class LanCheck {
             adapter.read();
             check(!adapter.needsRefresh);
             JSONObject modern = new JSONObject(adapter.cache());
+            PeerVersionCheck.run(context, identity, adapter.phone, catalog, modern.toString());
             JSONObject retired = new JSONObject(modern.toString());
             JSONObject voice =
                     new JSONObject(
@@ -424,6 +426,7 @@ final class LanCheck {
             check(adapter.command("device.home", "").getString("status").equals("accepted"));
             dropCommand[0] = true;
             check(adapter.command("device.home", "").getString("status").equals("uncertain"));
+            check(adapter.remote.getJSONArray("commands").toString().contains("\"radio.stop\""));
             int executed = commands[0];
             check(adapter.connect());
             rejects(() -> adapter.command("device.home", ""));
@@ -524,6 +527,9 @@ final class LanCheck {
             }
             pairing.revoke(pending.id);
             check(!adapter.connect());
+            fixture.store.put(awaiting);
+            LanTv expired = new LanTv(context, fixture.store, awaiting, catalog);
+            check(!expired.connect() && "pairing_rejected".equals(expired.peerMessage));
         }
     }
 
@@ -539,6 +545,7 @@ final class LanCheck {
         int before = writes[0];
         PhoneUiCheck.on(test, () -> {
             android.os.Bundle edit = new android.os.Bundle();
+            ui.saveState(edit);
             edit.putString("pending-id", "appearance.custom-theme");
             edit.putString("pending-value", EDITED_THEME);
             edit.putString("pending-base", MainActivity.encode(ui.snapshot.getValues()));
