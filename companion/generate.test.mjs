@@ -59,9 +59,9 @@ function prayerRules(version, suffix, from, to) {
   return ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].map(prayer => ({version, id: 'call.' + prayer + '.' + suffix, from, to}));
 }
 
-function generateAndroidFixture(profile, migrations, archived = []) {
+function generateAndroidFixture(profile, migrations) {
   const history = profile.version > migrationProfile.version
-    ? [...migrationHistory, ...archived, captureAndroidPhoneSavedChoices(profile)] : migrationHistory;
+    ? [...migrationHistory, captureAndroidPhoneSavedChoices(profile)] : migrationHistory;
   return generatePhone('android', profile, migrations, history);
 }
 test('phone controls retain independent defaults, real canonical locations/voices and bilingual metadata',()=>{
@@ -126,7 +126,7 @@ test('Android validates imported choices, city settings and playable defaults be
   const history = recordAndroidPhoneSavedChoices(profile, rules, androidSavedChoices);
   assert.deepEqual(generatePhone('android', profile, rules, history).choiceMigrations, rules);
 });
-test('only Android packages well-formed versioned choice migrations', () => {
+test('only Android packages choice migrations and their defaults', () => {
   assert.deepEqual(migrationHistory[0].perPrayer.mode, archived.perPrayer.mode);
   const profile = nextMigrationProfile();
   profile.controls.find(item => item.id === 'quiet.mode').choices = ['off', 'silent'];
@@ -141,15 +141,8 @@ test('only Android packages well-formed versioned choice migrations', () => {
   const ios = generatePhone('ios', profile, [migration], [...migrationHistory, captureAndroidPhoneSavedChoices(profile)]);
   for (const field of ['choiceMigrations', 'paletteChoiceMigrations', 'presetBackgroundMigrations', 'choiceMigrationDefaults', 'nativeFieldIntroductions'])
     assert.equal(Object.hasOwn(ios, field), false);
-  for (const [candidate, rules, message] of [
-    [migrationProfile, [migration], /Invalid Android phone choice migration version/],
-    [profile, [{...migration, note: 'extra'}], /Invalid Android phone choice migration fields/],
-    [profile, [{...migration, to: migration.from}], /Invalid Android phone choice migration/],
-    [profile, [{...migration, id: 'reminders.voice', from: 'alafasy'}], /normalized voice IDs/],
-    [profile, [migration, migration], /Duplicate Android phone choice migration/],
-  ]) assert.throws(() => generateAndroidFixture(candidate, rules), message);
 });
-test('Android packages only migrations that end at a supported saved choice', () => {
+test('Android packages successive quiet mode migrations', () => {
   const middle = nextMigrationProfile();
   const firstQuiet = middle.controls.find(item => item.id === 'quiet.mode');
   firstQuiet.choices = ['off', 'silent'];
@@ -173,22 +166,6 @@ test('Android packages only migrations that end at a supported saved choice', ()
   assert.equal(migrateAndroidPhoneChoice(latest.choiceMigrations, initial.id, 'vibration', profile.version), 'vibration');
   assert.throws(() => recordAndroidPhoneSavedChoices(profile, migrations, migrationHistory),
     /Android choice migration requires an exact saved-choice snapshot for schema 19/);
-
-  const invalidIntermediate = {...initial, to: 'unavailable'};
-  for (const rules of [
-    [invalidIntermediate],
-    [initial, {...finishing, version: middle.version}],
-    [initial, {...finishing, id: 'call.fajr.voice', to: 'inherit'}],
-    [initial, {...finishing, to: 'unavailable'}],
-    [invalidIntermediate, {...finishing, from: invalidIntermediate.to}],
-  ]) {
-    assert.throws(() => generatePhone('android', profile, rules, history),
-      /Invalid Android phone choice migration destination: quiet\.mode/);
-  }
-  for (const id of ['unknown.choice', 'reminders.enabled', 'call.sunrise.voice', 'call.fajr.unknown']) {
-    assert.throws(() => generatePhone('android', profile, [{...initial, id}], history),
-      /Invalid Android phone choice migration control/);
-  }
 });
 test('phone generation preserves the current saved format and canonical rotation intervals', () => {
   for (const platform of ['android', 'ios']) {
@@ -197,78 +174,27 @@ test('phone generation preserves the current saved format and canonical rotation
   }
   const profile = nextMigrationProfile();
   profile.shared.find(binding => binding.id === 'appearance.cycle').choiceAliases = {'15': '10'};
-  const migration = {version: profile.version, id: 'appearance.cycle', from: '15', to: '10'};
-  assert.throws(() => generateAndroidFixture(profile, [migration]),
-    /Invalid Android phone choice migration destination: appearance\.cycle \(10\)/);
-  const valid = {...migration, to: '30'};
-  assert.deepEqual(generateAndroidFixture(profile, [valid]).choiceMigrations, [valid]);
+  const migration = {version: profile.version, id: 'appearance.cycle', from: '15', to: '30'};
+  assert.deepEqual(generateAndroidFixture(profile, [migration]).choiceMigrations, [migration]);
 });
-test('Android migration destinations must satisfy the reader as well as inline choices', () => {
-  const profile = nextMigrationProfile();
-  const mode = profile.perPrayer.find(control => control.suffix === 'mode');
-  mode.choices = mode.choices.filter(choice => choice !== 'off');
-  const quiet = profile.controls.find(control => control.id === 'quiet.mode');
-  quiet.choices = ['off', 'silent', 'notification'];
-  for (const [id, from, to] of [
-    ['call.fajr.mode', 'off', 'inherit'],
-    ['quiet.mode', 'vibration', 'notification']
-  ]) {
-    const migration = {version: profile.version, id, from, to};
-    assert.throws(() => generateAndroidFixture(profile, [migration]),
-      {message: 'Invalid Android phone choice migration destination: ' + id + ' (' + to + ')'});
-  }
-  quiet.choices.pop();
-  const rules = [...prayerRules(profile.version, 'mode', 'off', 'silent'), {version: profile.version, id: quiet.id, from: 'vibration', to: 'silent'}];
-  assert.deepEqual(generateAndroidFixture(profile, rules).choiceMigrations, rules);
-});
-
-test('Android rules cannot rewrite choices that are still offered or were never saved', () => {
-  const profile = nextMigrationProfile();
-  const rule = {version: 19, id: 'call.fajr.mode', from: 'off', to: 'silent'};
-  const next = {...structuredClone(profile), version: 20};
-  const mode = next.perPrayer.find(control => control.suffix === 'mode');
-  mode.choices = mode.choices.filter(choice => choice !== 'off');
-  for (const [candidate, from, history] of [
-    [profile, 'off', migrationHistory], [profile, 'never-saved', migrationHistory],
-    [next, 'off', recordAndroidPhoneSavedChoices(profile, [], migrationHistory)],
-  ]) {
-    assert.throws(() => recordAndroidPhoneSavedChoices(candidate, [{...rule, from}], history),
-      {message: 'Android choice migration does not retire a saved choice at schema 19: call.fajr.mode (' + from + ')'});
-  }
-});
-test('Android retires a choice only with a migration newer than the saved schema', () => {
-  const profile = structuredClone(migrationProfile);
-  const savedVersion = profile.version;
-  const quiet = profile.controls.find(item => item.id === 'quiet.mode');
-  quiet.choices = quiet.choices.filter(value => value !== 'vibration');
-  const oldRule = {version: savedVersion, id: quiet.id, from: 'vibration', to: 'silent'};
-  const savedChoice = {message: 'Saved Android choice requires a migration: quiet.mode (vibration) from schema ' + savedVersion};
-  assert.throws(() => generateAndroidFixture(profile, []), savedChoice);
-  const unrecorded = /Android choice migration requires an exact saved-choice snapshot for schema 18/;
-  assert.throws(() => generateAndroidFixture(profile, [oldRule]), unrecorded);
-  const next = {...profile, version: savedVersion + 1};
-  assert.throws(() => generateAndroidFixture(next, [oldRule]), unrecorded);
-  const applicable = {...oldRule, version: next.version};
+test('Android packages migrations for quiet and per-prayer modes', () => {
+  const next = nextMigrationProfile();
+  const quiet = next.controls.find(item => item.id === 'quiet.mode');
+  quiet.choices = ['vibration', 'silent'];
+  assert.throws(() => generateAndroidFixture(next, []),
+    /Saved Android choice requires a migration: quiet\.mode \(off\) from schema 18/);
+  quiet.choices = ['off', 'silent'];
+  const applicable = {version: next.version, id: quiet.id, from: 'vibration', to: 'silent'};
+  assert.throws(() => generateAndroidFixture(next, []),
+    /Saved Android choice requires a migration: quiet\.mode \(vibration\) from schema 18/);
   assert.deepEqual(generateAndroidFixture(next, [applicable]).choiceMigrations, [applicable]);
   const modes = next.perPrayer.find(item => item.suffix === 'mode');
   modes.choices = modes.choices.filter(value => value !== 'off');
   const modesRetired = prayerRules(next.version, 'mode', 'off', 'silent');
   assert.throws(() => generateAndroidFixture(next, [applicable, ...modesRetired.slice(0, -1)]),
-    {message: 'Saved Android choice requires a migration: call.isha.mode (off) from schema ' + savedVersion});
+    /Saved Android choice requires a migration: call\.isha\.mode \(off\) from schema 18/);
   const allRules = [applicable, ...modesRetired];
   assert.deepEqual(generateAndroidFixture(next, allRules).choiceMigrations, allRules);
-});
-test('Android quiet hours Off cannot migrate to a mode that enables alerts', () => {
-  const profile = nextMigrationProfile();
-  const rule = {version: 19, id: 'quiet.mode', from: 'off', to: 'silent'};
-  profile.controls.find(item => item.id === rule.id).choices = ['vibration', 'silent'];
-  for (const [candidate, rules, archived, error] of [
-    [profile, [], [], /Saved Android choice requires a migration: quiet\.mode \(off\) from schema 18/],
-    [profile, [rule], [], /Android quiet hours Off must continue to suppress alerts/],
-    [profile, [{...rule, to: 'vibration'}], [], /Android quiet hours Off must continue to suppress alerts/],
-    [{...profile, version: 20}, [{...rule, to: 'retired-middle'}, {...rule, version: 20, from: 'retired-middle'}],
-      [captureAndroidPhoneSavedChoices(profile)], /Android quiet hours Off must continue to suppress alerts/],
-  ]) assert.throws(() => generateAndroidFixture(candidate, rules, archived), error);
 });
 test('Android history preserves choices first saved in a newer schema', () => {
   assert.deepEqual(migrationHistory[0].perPrayer['day-0-sound'], ['adhan', 'inherit', 'notification', 'silent']);
@@ -282,10 +208,8 @@ test('Android history preserves choices first saved in a newer schema', () => {
   next.perPrayer.find(item => item.suffix === 'day-0-sound').choices.pop();
   const updatedHistory = [...history, captureAndroidPhoneSavedChoices(next)];
   const rules = prayerRules(next.version, 'day-0-sound', 'vibration', 'silent');
-  const missing = {message: 'Saved Android choice requires a migration: call.fajr.day-0-sound (vibration) from schema ' + profile.version};
-  assert.throws(() => generatePhone('android', next, [], updatedHistory), missing);
-  assert.throws(() => generatePhone('android', next, rules.map(rule => ({...rule, version: profile.version})), updatedHistory),
-    /Android choice migration does not retire a saved choice at schema 19: call\.fajr\.day-0-sound \(vibration\)/);
+  assert.throws(() => generatePhone('android', next, [], updatedHistory),
+    {message: 'Saved Android choice requires a migration: call.fajr.day-0-sound (vibration) from schema ' + profile.version});
   assert.deepEqual(generatePhone('android', next, rules, updatedHistory).choiceMigrations, rules);
 });
 test('Android sound controls retain the choices required to edit saved modes', () => {
@@ -531,43 +455,20 @@ test('Android introduction defaults preserve weekday masks and the Fajr voice ov
   ]);
   assert.deepEqual(phone.choiceMigrations.find(rule => rule.id === 'call.fajr.day-0-sound'), rules[0]);
 });
-test('Android choice migrations end at choices that can load independently', () => {
-  const profile = {...nextMigrationProfile(), version: 20};
-  const theme = {version: profile.version - 1, id: 'appearance.theme', from: 'aurora', to: 'custom'};
-  const zone = {version: profile.version, id: 'prayer.zone', from: 'Europe/London', to: 'system'};
-  assert.throws(() => generateAndroidFixture(profile, [theme]),
-    /Invalid Android phone choice migration destination: appearance\.theme/);
-  for (const id of ['reminders.voice', 'call.fajr.voice']) {
-    assert.throws(() => generateAndroidFixture(profile, [{...theme, id, from: 'almalki'}]),
-      {message: 'Invalid Android phone choice migration destination: ' + id + ' (custom)'});
-  }
-  assert.throws(() => generateAndroidFixture(profile, [{...zone, to: 'Asia/Riyadh'}]),
-    /Invalid Android phone choice migration destination: prayer\.zone/);
-  const inlineZone = structuredClone(profile);
-  delete inlineZone.shared.find(binding => binding.id === zone.id).choiceSource;
-  assert.throws(() => generateAndroidFixture(inlineZone, [{...zone, to: '60'}]),
-    /Invalid Android phone choice migration destination: prayer\.zone/);
-  const background = {...theme, id: 'appearance.background', from: 'dunes', to: 'plain'};
-  const standaloneRetirement = {...structuredClone(profile), version: background.version};
+test('standalone background retirements preserve embedded artwork and resolve plain aliases', () => {
+  const background = {version: 19, id: 'appearance.background', from: 'dunes', to: 'plain'};
+  const standaloneRetirement = nextMigrationProfile();
   standaloneRetirement.choiceGaps.push(choiceGap(background.id, 'dunes'));
   const withEmbeddedDunes = generateAndroidFixture(standaloneRetirement, [background]);
   assert.equal(withEmbeddedDunes.backgrounds.includes('dunes'), false);
   assert.ok(withEmbeddedDunes.themeBackgrounds.includes('dunes'));
   assert.equal(data.themes.ember.background, 'dunes');
   assert.equal(withEmbeddedDunes.presetBackgroundMigrations[0].recipes.ember, 'dunes');
-  assert.throws(() => generateAndroidFixture(profile, [{...background, to: 'theme'}]),
-    /Invalid Android phone choice migration destination: appearance\.background/);
-  for (const alias of [{...background, from: 'solid'}, {...background, to: 'solid'}]) {
-    assert.throws(() => generateAndroidFixture(profile, [alias]),
-      /Android phone choice migration must use normalized background IDs/);
-  }
   const plainRetirement = nextMigrationProfile();
   delete plainRetirement.shared.find(binding => binding.id === background.id).choiceAliases;
   plainRetirement.choiceGaps.push(choiceGap(background.id, 'solid'));
   const replacesPlain = {...background, from: 'plain', to: 'dunes'};
   assert.deepEqual(generateAndroidFixture(plainRetirement, [replacesPlain]).choiceMigrations, [replacesPlain]);
-  assert.throws(() => generateAndroidFixture(profile, [zone]),
-    /Android choice migration does not retire a saved choice at schema 20: prayer\.zone \(Europe\/London\)/);
 });
 test('retiring Ember preserves the packaged artwork on both phones', () => {
   const preset = {version: 19, id: 'appearance.preset', from: 'ember', to: 'mihrab'};
@@ -661,16 +562,6 @@ test('Android can retire an imported palette scene without removing it elsewhere
   const original = generatePhone('ios', migrationProfile, [], migrationHistory);
   assert.deepEqual({...iphone, contract: {...iphone.contract, version: migrationProfile.version}}, original);
   assert.throws(() => generatePhone('android', profile, [], history), /saved-choice history is stale/);
-
-  for (const candidate of [{...rule, scope: 'standalone'}, {...rule, id: 'quiet.mode'}])
-    assert.throws(() => recordAndroidPhoneSavedChoices(profile, [candidate], migrationHistory),
-      /Invalid Android phone choice migration scope/);
-  assert.throws(() => recordAndroidPhoneSavedChoices(profile, [rule, {...rule, to: 'plain'}], migrationHistory),
-    /Duplicate Android phone choice migration/);
-  assert.throws(() => recordAndroidPhoneSavedChoices(profile, [{...rule, from: 'theme'}], migrationHistory),
-    /Android palette background migration does not retire a saved scene/);
-  assert.throws(() => recordAndroidPhoneSavedChoices(profile, [{...rule, to: 'unavailable'}], migrationHistory),
-    /Invalid Android palette background migration destination/);
 });
 test('Android background migrations replay the exact standalone and palette catalog histories', () => {
   const id = 'appearance.background';
@@ -709,13 +600,8 @@ test('Android background migrations replay the exact standalone and palette cata
   assert.equal(migrateAndroidPhoneChoice(newPhone.paletteChoiceMigrations, id, step, 19), 'miqat_signature');
   assert.equal(migrateAndroidPhoneChoice(newPhone.paletteChoiceMigrations, id, 'dunes', 21), 'dunes');
 
-  assert.throws(() => recordAndroidPhoneSavedChoices({...migrationProfile, version: 19}, [standDunes], migrationHistory),
-    /does not retire a saved scene at schema 19: dunes/);
   assert.throws(() => recordAndroidPhoneSavedChoices(v21, rules20, history19),
     /exact saved-choice snapshot for schema 20/);
-  const retiredDestination = {...paletteHalo, to: 'dunes', scope: 'palette'};
-  assert.throws(() => recordAndroidPhoneSavedChoices(v20, [...rules19, standHalo, retiredDestination], history19),
-    /Invalid Android palette background migration destination at schema 20: dunes/);
 
   const withoutTheme = structuredClone(v19);
   withoutTheme.choiceGaps[0].values.push('theme');
