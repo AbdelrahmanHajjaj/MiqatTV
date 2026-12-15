@@ -115,8 +115,8 @@ data.settingsLayout = {sidebarWidth: parseFloat(tokens.layout.settings['sidebar-
 data.homeMihrab = {width: parseFloat(tokens.layout.home['mihrab-width'].$value), minWidth: parseFloat(tokens.layout.home['mihrab-min-width'].$value), gap: parseFloat(tokens.layout.home['panel-gap'].$value)};
 data.homeHeader = {clockShare: tokens.layout.home['header-clock-share'].$value, gap: parseFloat(tokens.layout.home.gap.$value)};
 data.paletteRoles = appearance.colors;
-const editorStrings = json('companion/strings.json');
-for (const key of [...data.paletteRoles, 'phone_theme_edit', 'phone_theme_colors_invalid']) strings[key] = editorStrings[key];
+const companionStrings = json('companion/strings.json');
+for (const key of [...data.paletteRoles, 'phone_theme_edit', 'phone_theme_colors_invalid', 'pairPhoneProtocolUpdate', 'pairProtocolUpdate']) strings[key] = companionStrings[key];
 const themeTemplate = read('platforms/webos/app/style.css');
 const patternTemplates = Object.fromEntries(appearance.patterns.map(name => [name, read('shared/design/mihrab/patterns/' + name + '.svg')]));
 write(path.join(out, 'app/theme-template.js'), 'var MiqatThemeTemplate = ' + JSON.stringify({tokens, css:themeTemplate, patterns:patternTemplates}) + ';\n');

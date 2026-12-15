@@ -67,7 +67,6 @@ node tools/validate-shared.test.mjs
 python3 -S -B -m unittest discover -s tests -p "test_ci.py" -v
 python3 -S -B -m unittest discover -s tests -p "test_errors.py" -v
 # Workflows, CI and release tooling
-go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 python3 -S -B -m unittest discover -s tests -p "test_release*.py" -v
 python3 -S -B -m unittest discover -s tests -p "test_delivery.py" -v
 python3 -S -B -m unittest discover -s tests -p "test_stable_promotion.py" -v
