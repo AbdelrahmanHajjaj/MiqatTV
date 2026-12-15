@@ -77,7 +77,7 @@ public final class CompanionApplication extends Application implements Applicati
     private void showMismatch(long revision,int peer) {
         main.post(()->{
             long now=SystemClock.elapsedRealtime();
-            if(!foreground || revision!=pairing.revision(now))return;
+            if(resumed==null || revision!=pairing.revision(now))return;
             String key=CompanionProtocol.INSTANCE.updateMessage(config.version,peer,false);
             if(revision==noticeRevision && key.equals(lastNotice) && now-noticeTime<5000)return;
             clearNotice();
@@ -130,7 +130,7 @@ public final class CompanionApplication extends Application implements Applicati
         if(--started==0){foreground=false;generation++;clearNotice();token="";if(pairing!=null)pairing.close();closeServer();}
     }
     @Override public void onActivityResumed(Activity activity){resumed=activity;}
-    @Override public void onActivityPaused(Activity activity){if(resumed==activity)resumed=null;}
+    @Override public void onActivityPaused(Activity activity){if(resumed==activity){resumed=null;clearNotice();}}
     @Override public void onActivityCreated(Activity activity,Bundle state){}
     @Override public void onActivitySaveInstanceState(Activity activity,Bundle state){}
     @Override public void onActivityDestroyed(Activity activity){}

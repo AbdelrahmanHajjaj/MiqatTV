@@ -74,18 +74,14 @@ public final class PairingRoutes implements TlsServer.Handler {
                 return success(identity);
             }
             if(peer!=config.version)return refused(peer);
-            if(action.equals("remote"))return success(settings.remote());
-            return success(settings.read());
+            return success(action.equals("remote") ? settings.remote() : settings.read());
         }
-        if(request.recording!=null){
-            JSONObject result=settings.recording(action.equals("adhan-fajr"),request.recording,request.recordingLength,peer==config.version);
-            return negotiated(peer,result,id,secret);
-        }
+        if(request.recording!=null)
+            return negotiated(peer,settings.recording(action.equals("adhan-fajr"),request.recording,request.recordingLength,peer==config.version),id,secret);
         if(post&&action.equals("command")){
             Json.keys(body,"id","value");
             String command=Json.string(body,"id"),value=Json.string(body,"value");
-            if(!config.acceptsCommand(command,value))
-                throw new IllegalArgumentException("Invalid remote command");
+            if(!config.acceptsCommand(command,value))throw new IllegalArgumentException("Invalid remote command");
             if(peer!=config.version)return refused(peer);
             return success(settings.command(command,value));
         }

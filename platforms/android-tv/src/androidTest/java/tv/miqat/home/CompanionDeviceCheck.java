@@ -19,8 +19,7 @@ import java.util.*;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeoutException;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
+import java.io.*;
 import java.nio.charset.StandardCharsets;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
@@ -52,30 +51,31 @@ final class CompanionDeviceCheck {
     private static void reply(Instrumentation test, CompanionApplication app, SSLSocketFactory sockets, int peer,
             String action, JSONObject json, String grant, int status, String notice) throws Exception {
         Callable<Void> request = () -> {
-            boolean truncated = json == null;
-            byte[] body = truncated ? new byte[]{1} : json.toString().getBytes(StandardCharsets.UTF_8);
+            boolean truncated = json == null && status == 400;
+            String body = json == null ? "\u0001" : json.toString();
+            int length = body.getBytes(StandardCharsets.UTF_8).length + (truncated ? 1 : 0);
             try (java.net.Socket transport = new java.net.Socket("127.0.0.1", app.config.port);
                  SSLSocket socket = (SSLSocket) sockets.createSocket(transport, "127.0.0.1", app.config.port, true)) {
                 socket.setSoTimeout(app.config.timeoutMillis);
                 String headers = "POST /v" + peer + "/" + action + " HTTP/1.1\r\nHost: 127.0.0.1\r\n"
                     + (peer == 1 ? "" : "Miqat-Protocol: " + peer + "\r\n")
                     + (grant == null ? "" : "Authorization: Bearer " + grant + "\r\n")
-                    + (truncated ? "Content-Type: application/octet-stream\r\nContent-Length: 2" : "Content-Type: application/json\r\nContent-Length: " + body.length) + "\r\n\r\n";
-                socket.getOutputStream().write(headers.getBytes(StandardCharsets.US_ASCII));
-                socket.getOutputStream().write(body);
+                    + "Content-Type: " + (json == null ? "application/octet-stream" : "application/json") + "\r\nContent-Length: " + length + "\r\n\r\n";
+                socket.getOutputStream().write((headers + body).getBytes(StandardCharsets.UTF_8));
                 if (truncated) transport.shutdownOutput();
                 BufferedReader response = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
                 check(("HTTP/1.1 " + status + " Result").equals(response.readLine()), "HTTP status for " + action);
-                if (status == 409) {
+                if (status == 409 || status == 200) {
                     boolean version = false;
                     for (String line; !(line = response.readLine()).isEmpty();)
                         version |= line.equalsIgnoreCase("Miqat-Protocol: " + app.config.version);
-                    check(version && "{\"error\":\"protocol-mismatch\"}".equals(response.readLine()), "Versioned mismatch envelope");
+                    String expected = status == 409 ? "{\"error\":\"protocol-mismatch\"}" : "{\"status\":\"busy\"}";
+                    check(version && expected.equals(response.readLine()), "Versioned response for " + action);
                 }
             }
             return null;
         };
-        if (status == 409 && notice == null) request.call();
+        if ("".equals(notice)) request.call();
         else observeNotice(test, request, notice, action);
     }
     @SuppressWarnings("deprecation")
@@ -91,12 +91,8 @@ final class CompanionDeviceCheck {
                 check(notice != null && event.getText().stream().anyMatch(notice::contentEquals), "Localized update instruction for " + action);
             } finally { event.recycle(); }
         } catch (TimeoutException timeout) {
-            if (notice != null) {
-                request.get();
-                throw timeout;
-            }
-        }
-        request.get();
+            if (notice != null) throw timeout;
+        } finally { request.get(); }
     }
     static Set<String> bindings(Instrumentation test)throws Exception {
         Set<String> bound=new LinkedHashSet<>();PairingActivity activity=launch(test);CompanionApplication app=(CompanionApplication)activity.getApplication();
@@ -190,7 +186,7 @@ final class CompanionDeviceCheck {
             JSONObject grant=client.call("POST","/v1/pair-status",poll,null).body;
             clientId=grant.getString("id");String credential=clientId+"."+grant.getString("secret");
             reply(test,app,sockets,2,"pair-complete",new JSONObject(),clientId+"."+app.pairing.token(),403,null);
-            reply(test,app,sockets,2,"pair-complete",new JSONObject(),credential,409,null);
+            reply(test,app,sockets,2,"pair-complete",new JSONObject(),credential,409,"");
             check(app.pairing.clients().isEmpty() && !app.pairing.authenticate(clientId,grant.getString("secret")),"Mismatched completion preserves the pending grant");
             check(client.call("POST","/v1/pair-complete",new JSONObject(),credential).status==200,"Pair completion");
             reply(test,app,sockets,2,"adhan-fajr",null,credential,400,null);
@@ -338,16 +334,20 @@ final class CompanionDeviceCheck {
                 try(java.io.InputStream in=app.getAssets().open("adhan/almalki.mp3")){
                     java.nio.file.Files.copy(in,audio.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 }
-                CompanionSettings receiver=new CompanionSettings(app);
-                FutureTask<JSONObject> overlap=new FutureTask<>(()->receiver.recording(true,new java.io.ByteArrayInputStream(new byte[0]),1,false));
-                try(java.io.InputStream first=new java.io.FileInputStream(audio){
-                    @Override public int read(byte[] bytes,int offset,int length)throws java.io.IOException {
-                        if(!overlap.isDone())test.runOnMainSync(overlap);
+                FutureTask<Void> overlap=new FutureTask<>(()->{
+                    for(String slot:new String[]{"adhan-default","adhan-fajr"})reply(test,host,sockets,2,slot,null,credential,200,null);
+                    return null;
+                });
+                try(InputStream first=new FileInputStream(audio){
+                    @Override public int read(byte[] bytes,int offset,int length)throws IOException {
+                        overlap.run();
                         return super.read(bytes,offset,length);
                     }
                 }){
-                    check(receiver.recording(false,first,(int)audio.length(),false)==null && "busy".equals(overlap.get(2,java.util.concurrent.TimeUnit.SECONDS).getString("status")),
-                        "Both incompatible recording slots share the upload lock");
+                    java.lang.reflect.Field settings=CompanionApplication.class.getDeclaredField("settings");
+                    settings.setAccessible(true);
+                    check(((CompanionSettings)settings.get(host)).recording(false,first,(int)audio.length(),false)==null,"Incompatible recording stays unsaved");
+                    overlap.get(2,java.util.concurrent.TimeUnit.SECONDS);
                 }
                 String unauthorized=credential.substring(0,credential.length()-1)+(credential.endsWith("A")?"B":"A");
                 try {
@@ -419,25 +419,30 @@ final class CompanionDeviceCheck {
             JSONObject update=Json.object("expected",Json.object("display.size","120")).put("changes",Json.object("display.size","100"));
             reply(test,host,sockets,1,"settings",Json.object("changes",Json.object("display.size","100")),credential,400,null);
             reply(test,host,sockets,1,"settings",new JSONObject(update.toString()).put("changes",Json.object("display.size","large")),credential,400,null);
+            UpdateVisitDeviceCheck.cover(test,activity);
+            try { reply(test,host,sockets,1,"settings",update,credential,409,null); }
+            finally { DeviceTestSettings.shell(test,"input keyevent KEYCODE_BACK");until(activity::hasWindowFocus); }
+            long pairingRevision=host.pairing.revision(SystemClock.elapsedRealtime());
             android.app.Activity buttons=test.startActivitySync(new Intent(host,RemoteButtonsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            try { reply(test,host,sockets,1,"settings",update,credential,409,"Update Miqat on your phone"); }
-            finally { test.runOnMainSync(buttons::finish);test.waitForIdleSync(); }
+            try {
+                until(()->host.pairing.revision(SystemClock.elapsedRealtime())!=pairingRevision);
+                reply(test,host,sockets,1,"settings",update,credential,409,"Update Miqat on your phone");
+            } finally { test.runOnMainSync(buttons::finish);test.waitForIdleSync(); }
             check(beforeMismatch.equals(prefs.getAll()),"Incompatible sync preserves TV settings");
             PairingActivity paired=activity;
             for(int scale:new int[]{80,100,150}) {
                 click(test,paired,"pairing.open");until(()->!host.token.isEmpty());click(test,paired,"pairing.cancel");
                 check(prefs.edit().putInt("ui_scale",scale).commit(),"Paired screen size");
                 test.runOnMainSync(()->{paired.loadSettings(null);paired.build();});test.waitForIdleSync();
-                View[] focused={null};
-                test.runOnMainSync(()->{
-                    focused[0]=paired.getCurrentFocus();
-                    check(focused[0]!=null&&("pairing.open".equals(focused[0].getTag())||"pairing.revoke".equals(focused[0].getTag())),"Paired control has focus at "+scale);
-                });
+                FutureTask<View> capture=new FutureTask<>(paired::getCurrentFocus);
+                test.runOnMainSync(capture);
+                View focused=capture.get();
+                test.runOnMainSync(()->check(focused!=null&&("pairing.open".equals(focused.getTag())||"pairing.revoke".equals(focused.getTag())),"Paired control has focus at "+scale));
                 observeNotice(test,()->{
                     check(client.pairedVersion(credential,"android")==2,"Existing grant discovers the updated TV");
                     return null;
                 },"Update Miqat on your phone","info");
-                test.runOnMainSync(()->check(paired.hasWindowFocus()&&paired.getCurrentFocus()==focused[0],"Update notice preserves D-pad focus at "+scale));
+                test.runOnMainSync(()->check(paired.hasWindowFocus()&&paired.getCurrentFocus()==focused,"Update notice preserves D-pad focus at "+scale));
             }
             revoke(test,activity,clientId);until(()->host.pairing.clients().isEmpty());clientId=null;
             reply(test,host,sockets,1,"settings",update,credential,403,null);
