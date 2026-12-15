@@ -2,7 +2,8 @@
 `*` and `?` stay within a folder, `**` crosses folders, a pattern without `/` matches a name in any folder, and a
 pattern that matches a folder covers everything in it; backslashes and a leading `./` read as in a path). The file
 itself is always protected. A pull request that changes a protected path needs an owner's native approving review of
-its head. Used by the review gate, the review command and the ask hook; standard library only.
+its head, or the owner's OK confirmed at the kit's checkpoint, which the reviewer app posts as a review comment on that
+head. Used by the review gate, the review command and the ask hook; standard library only.
 """
 
 import functools
@@ -10,10 +11,17 @@ import re
 import unicodedata
 
 PATH = ".agents/owner-approval"
+CONFIRMED = re.compile(r"Owner OK: protected paths — confirmed by ([A-Za-z0-9][A-Za-z0-9-]{0,38}) through the kit's local "
+                       r"checkpoint\.")
 
 
 class FormatError(ValueError):
     pass
+
+
+def confirmation(login):
+    """The review comment that records this owner's OK of the head it is posted on."""
+    return f"Owner OK: protected paths — confirmed by {login} through the kit's local checkpoint."
 
 
 def parse(data):
