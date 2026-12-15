@@ -74,18 +74,41 @@ struct PhoneChoiceBinding {
 
     func title(_ preferences: PhonePreferences) -> String { preferences.text(label ?? definition.label) }
 
-    @ViewBuilder
-    func picker<Value: Hashable, Options: View>(_ preferences: PhonePreferences, selection: Binding<Value>, adaptive: Bool = false,
+    func picker<Value: Hashable, Options: View>(_ preferences: PhonePreferences, selection: Binding<Value>,
                                                 @ViewBuilder options: () -> Options) -> some View {
-        let picker = Picker(title(preferences), selection: selection) { options() }
-        if adaptive {
-            ViewThatFits(in: .horizontal) {
-                identify(picker.pickerStyle(.segmented).fixedSize(horizontal: true, vertical: false))
-                identify(VStack(alignment: .leading) { picker.pickerStyle(.inline).labelsHidden() }
-                    .accessibilityElement(children: .contain).accessibilityLabel(title(preferences)))
+        identify(Picker(title(preferences), selection: selection) { options() })
+    }
+
+    func picker<Value: Hashable>(_ preferences: PhonePreferences, selection: Binding<Value>,
+                                 options: [(value: Value, label: String)]) -> some View {
+        ViewThatFits(in: .horizontal) {
+            identify(Picker(title(preferences), selection: selection) {
+                ForEach(options.indices, id: \.self) { index in
+                    Text(options[index].label).tag(options[index].value)
+                }
             }
-        } else {
-            identify(picker)
+            .pickerStyle(.segmented)
+            .fixedSize(horizontal: true, vertical: false))
+            identify(VStack(alignment: .leading, spacing: 0) {
+                ForEach(options.indices, id: \.self) { index in
+                    let selected = options[index].value == selection.wrappedValue
+                    Button {
+                        selection.wrappedValue = options[index].value
+                    } label: {
+                        HStack {
+                            Text(options[index].label)
+                            Spacer()
+                            if selected { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true) }
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(title(preferences)))
         }
     }
 
