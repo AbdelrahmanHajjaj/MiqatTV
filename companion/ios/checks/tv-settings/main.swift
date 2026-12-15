@@ -109,14 +109,14 @@ precondition(layout.countdown == .hidden && layout.prayerIndices.isEmpty)
 print("TV preview follows countdown placement, prayer selection, TV language and display settings.")
 
 func peerReply<T: Decodable>(_ body: String, header: String?, status: Int = 200, length: Int? = nil,
-                             path: String = "info", expected: Int32? = nil, as type: T.Type) throws -> T {
+                             path: String = "info", local: Int32 = 2, expected: Int32? = nil, pending: Bool = false, as type: T.Type) throws -> T {
     let data = Data(body.utf8)
     var fields = ["Content-Type": "application/json", "Content-Length": String(length ?? data.count)]
     fields["Miqat-Protocol"] = header
     let response = HTTPURLResponse(url: URL(string: "https://192.168.1.10")!, statusCode: status,
                                    httpVersion: "HTTP/1.1", headerFields: fields)!
     try TVPeerResponse.validate(response, path: path, limit: 4096)
-    return try TVPeerResponse.decode(data, http: response, path: path, local: 2, expected: expected, as: type)
+    return try TVPeerResponse.decode(data, http: response, path: path, local: local, expected: expected, pending: pending, as: type)
 }
 
 func identity(_ version: Int, _ profile: String = "android", _ name: String = "Living room") -> String {
@@ -180,10 +180,9 @@ for header in [nil, "01", "1, 1"] as [String?] {
         do {
             _ = try await TVGrantRecovery.identity(local: 1, issued: nil, scanned: nil, acknowledged: previouslyAcknowledged) {
                 reads += 1
-                if reads == 1 && !previouslyAcknowledged || final == 403 { throw TVGrantRecovery.forbidden }
-                if final == 401 { throw TVPairingError.denied }
-                if final == 503 { throw timeout }
-                return try peerReply(identity(1), header: nil, as: TVIdentity.self)
+                let status = reads == 1 && !previouslyAcknowledged ? 403 : final
+                if status == 503 { throw timeout }
+                return try peerReply(status == 200 ? identity(1) : "{}", header: nil, status: status, local: 1, pending: true, as: TVIdentity.self)
             } acknowledge: {
                 posts += 1
                 if ack == 400 { throw TVConnectionError.unconfirmed }
@@ -195,13 +194,15 @@ for header in [nil, "01", "1, 1"] as [String?] {
         precondition(remembered == (!previouslyAcknowledged && ack == 200))
         precondition(discarded == ([401, 403].contains(final) && (previouslyAcknowledged || remembered)))
     }
-    do {
-        _ = try await TVGrantRecovery.identity(local: 2, issued: nil, scanned: 2, acknowledged: false) {
-            throw TVGrantRecovery.forbidden
-        } acknowledge: { preconditionFailure("Acknowledged on another protocol") }
-          remember: { preconditionFailure() } discard: { preconditionFailure() }
-        preconditionFailure("Expected refusal")
-    } catch TVPairingError.denied {}
+    for local in [Int32(1), 2] {
+        do {
+            _ = try await TVGrantRecovery.identity(local: local, issued: nil, scanned: local, acknowledged: false) {
+                try peerReply("{}", header: "2", status: 403, local: local, pending: true, as: TVIdentity.self)
+            } acknowledge: { preconditionFailure("Acknowledged on another protocol") }
+              remember: { preconditionFailure() } discard: { preconditionFailure("Discarded the pending grant") }
+            preconditionFailure("Expected refusal")
+        } catch TVPairingError.denied {}
+    }
 }
 try await checkGrantRecovery()
 

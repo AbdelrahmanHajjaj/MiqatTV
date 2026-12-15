@@ -7,7 +7,7 @@ enum TVPairingError: Error, Equatable {
 }
 
 enum TVGrantRecovery: Error {
-    case forbidden
+    case forbidden, unauthorized
 
     @MainActor static func recover<T>(original: () async throws -> T, replacement: () async throws -> T?) async throws -> T {
         do { return try await original() }
@@ -29,7 +29,7 @@ enum TVGrantRecovery: Error {
             if acknowledged { try discard(); throw TVPairingError.denied }
             guard CompanionProtocol.shared.canCompletePendingGrant(local: local, pending: true, issued: issued ?? 0,
                                                                     scanned: scanned ?? 0) else { throw TVPairingError.denied }
-        } catch TVPairingError.denied {
+        } catch TVGrantRecovery.unauthorized {
             if acknowledged { try discard() }
             throw TVPairingError.denied
         }
@@ -42,7 +42,7 @@ enum TVGrantRecovery: Error {
         }
         if paired { try remember() }
         do { return try await read() }
-        catch where error is TVGrantRecovery || error as? TVPairingError == .denied {
+        catch let error as TVGrantRecovery {
             TVConnectionError.report(error, action: "Confirm pending grant")
             if paired { try discard() }
             throw TVPairingError.denied
@@ -95,14 +95,15 @@ enum TVPeerResponse {
     }
 
     static func validate(_ http: HTTPURLResponse, path: String, limit: Int) throws {
-        if [401, 403].contains(http.statusCode) { throw TVPairingError.denied }
-        guard [200, 409].contains(http.statusCode) || (http.statusCode == 404 && path == "remote") else { throw TVConnectionError.unconfirmed }
+        let refused = [401, 403].contains(http.statusCode)
+        if refused && path != "info" { throw TVPairingError.denied }
+        guard refused || [200, 409].contains(http.statusCode) || (http.statusCode == 404 && path == "remote") else { throw TVConnectionError.unconfirmed }
         guard http.mimeType == "application/json", http.expectedContentLength <= Int64(limit)
         else { throw TVConnectionError.unconfirmed }
     }
 
     static func decode<Result: Decodable>(_ data: Data, http: HTTPURLResponse, path: String, local: Int32,
-                                          expected: Int32?, as type: Result.Type) throws -> Result {
+                                          expected: Int32?, pending: Bool = false, as type: Result.Type) throws -> Result {
         let complete = http.expectedContentLength == Int64(data.count)
         guard complete || http.expectedContentLength < 0 else { throw TVConnectionError.unconfirmed }
         guard !data.contains(0), let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -119,8 +120,13 @@ enum TVPeerResponse {
         }
         guard peer > 0, header != nil || complete else { throw TVConnectionError.unconfirmed }
         if path == "info" {
+            guard complete else { throw TVConnectionError.unconfirmed }
+            if [401, 403].contains(http.statusCode) {
+                guard pending && peer == local else { throw TVPairingError.denied }
+                throw http.statusCode == 403 ? TVGrantRecovery.forbidden : TVGrantRecovery.unauthorized
+            }
             let result = try decoder.decode(type, from: data)
-            guard complete, let identity = result as? TVIdentity, identity.protocolVersion == peer,
+            guard let identity = result as? TVIdentity, identity.protocolVersion == peer,
                   ["android", "lg"].contains(identity.profile), identity.name.utf8.count <= 256,
                   !identity.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             else { throw TVConnectionError.unconfirmed }

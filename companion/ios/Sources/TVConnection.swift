@@ -333,7 +333,6 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
         }
         let (bytes, response) = try await connection.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw TVConnectionError.unconfirmed }
-        if pending && http.statusCode == 403 { throw TVGrantRecovery.forbidden }
         try TVPeerResponse.validate(http, path: path, limit: TVProtocol.current.maxResponseBytes)
         var result = Data()
         for try await byte in bytes {
@@ -342,7 +341,7 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
         }
         try Task.checkCancellation()
         try checkAccess()
-        return try TVPeerResponse.decode(result, http: http, path: path, local: TVProtocol.current.version, expected: expected, as: type)
+        return try TVPeerResponse.decode(result, http: http, path: path, local: TVProtocol.current.version, expected: expected, pending: pending, as: type)
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
