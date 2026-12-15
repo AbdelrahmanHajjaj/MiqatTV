@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "LG TVs show which paired device needs a Miqat update before settings can sync.",
+     "ar": "تعرض تلفزيونات LG الجهاز المقترن الذي يحتاج إلى تحديث ميقات قبل مزامنة الإعدادات."},
     {"en": "Rotating your Android phone while pairing a TV keeps the same verification code, including when you opened Miqat from a prayer notification.",
      "ar": "إذا أدرت هاتف أندرويد أثناء إقران التلفاز، يبقى رمز التحقّق نفسه، حتى إذا فتحت ميقات من إشعار الصلاة."},
     {"en": "iPhone checks the paired TV before syncing settings or sending a remote command.",
