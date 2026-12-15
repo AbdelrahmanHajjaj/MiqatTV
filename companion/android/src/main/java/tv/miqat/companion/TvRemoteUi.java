@@ -101,7 +101,7 @@ final class TvRemoteUi {
         a.render();
         a.io.execute(() -> {
             try {
-                if (!target.online && !target.connect()) throw new java.io.IOException();
+                if (!target.ensureRemoteConnection()) throw new java.io.IOException();
                 target.readRemote();
                 a.runOnUiThread(() -> {
                     if (a.isDestroyed() || generation != remoteGeneration) return;
