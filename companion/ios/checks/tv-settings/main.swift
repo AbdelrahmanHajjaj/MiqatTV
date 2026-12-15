@@ -158,12 +158,19 @@ for header in [nil, "01", "1, 1"] as [String?] {
 }
 
 @MainActor func checkGrantRecovery() async throws {
-    var triedReplacement = false
-    let original = try await TVGrantRecovery.recover { "original" } replacement: {
-        triedReplacement = true
-        return "replacement"
+    var completed = 0
+    let scanned = URL(string: "https://192.168.1.11")!
+    try await TVGrantRecovery.waitForScan(scanned) { () -> (URL?, Task<Void, Error>)? in
+        guard completed < 2 else { return nil }
+        let endpoint = completed == 0 ? nil : URL(string: "https://192.168.1.10")
+        return (endpoint, Task<Void, Error> { @MainActor in completed += 1 })
     }
-    precondition(original == "original" && !triedReplacement)
+    precondition(completed == 2)
+
+    let original = try await TVGrantRecovery.recover { "original" } replacement: {
+        preconditionFailure("Tried a replacement before confirming the original")
+    }
+    precondition(original == "original")
     let peer = try peerReply(identity(2), header: "2", as: TVIdentity.self)
     let savedName = try peer.confirmedName(profile: "android", name: "Family TV", pending: false)
     precondition(savedName == "Family TV")

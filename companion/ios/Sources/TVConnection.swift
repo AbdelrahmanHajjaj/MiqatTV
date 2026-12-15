@@ -118,11 +118,10 @@ enum TVKeychain {
     ]
 
     static func load() throws -> [PairedTV] {
-        guard let bytes = try read(attributes) else { return [] }
-        return try JSONDecoder().decode([PairedTV].self, from: bytes)
+        try read(attributes) ?? []
     }
 
-    private static func read(_ attributes: [String: Any]) throws -> Data? {
+    private static func read<Value: Decodable>(_ attributes: [String: Any]) throws -> Value? {
         var request = attributes
         request[kSecReturnData as String] = true
         request[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -131,7 +130,7 @@ enum TVKeychain {
         if status == errSecItemNotFound { return nil }
         if status == errSecDecode { throw TVConnectionError.invalid }
         guard status == errSecSuccess, let bytes = item as? Data else { throw TVConnectionError.credentialStorage }
-        return bytes
+        return try JSONDecoder().decode(Value.self, from: bytes)
     }
 
     struct PairRequest: Codable {
@@ -140,27 +139,21 @@ enum TVKeychain {
         var started = false
     }
 
-    private static let requestAccount = attributes.merging([kSecAttrAccount as String: "pair-request"]) { $1 }
+    static let requestAccount = attributes.merging([kSecAttrAccount as String: "pair-request"]) { $1 }
 
     static func pairRequest(scope: String, nonce: String) throws -> PairRequest {
         do {
-            if let bytes = try read(requestAccount) {
-                let request = try JSONDecoder().decode(PairRequest.self, from: bytes)
-                if request.scope == scope && TVPairQR.tokenShape(request.nonce) { return request }
-            }
+            if let request: PairRequest = try read(requestAccount),
+               request.scope == scope && TVPairQR.tokenShape(request.nonce) { return request }
         } catch where error is DecodingError || error as? TVConnectionError == .invalid {
             TVConnectionError.report(error, action: "Read pairing request")
         }
         let request = PairRequest(scope: scope, nonce: nonce)
-        try save(request)
+        try save(request, to: requestAccount)
         return request
     }
 
-    static func save(_ request: PairRequest) throws {
-        try write(JSONEncoder().encode(request), to: requestAccount)
-    }
-
-    private static func stage(_ tv: PairedTV) -> [String: Any] {
+    static func stage(_ tv: PairedTV) -> [String: Any] {
         attributes.merging([kSecAttrAccount as String: "replacement-" + tv.id + TVPairQR.hexHash(Data(tv.credential.utf8))]) { $1 }
     }
 
@@ -170,8 +163,7 @@ enum TVKeychain {
 
     static func replacement(for tv: PairedTV) throws -> PairedTV? {
         do {
-            guard let bytes = try read(stage(tv)) else { return nil }
-            let record = try JSONDecoder().decode(PairedTV.self, from: bytes)
+            guard let record: PairedTV = try read(stage(tv)) else { return nil }
             guard record.id == tv.id, record.endpoint.valid, record.pending, (record.issued ?? 0) > 0,
                   TVPairQR.tokenShape(record.clientID), TVPairQR.tokenShape(record.secret)
             else { throw TVConnectionError.invalid }
@@ -188,16 +180,12 @@ enum TVKeychain {
         guard status == errSecSuccess || status == errSecItemNotFound else { throw TVConnectionError.credentialStorage }
     }
 
-    static func save(_ replacement: PairedTV, beside tv: PairedTV) throws {
-        try write(JSONEncoder().encode(replacement), to: stage(tv))
-    }
-
     static func save(_ value: [PairedTV]) throws {
-        try write(JSONEncoder().encode(value), to: attributes)
+        try save(value, to: attributes)
     }
 
-    private static func write(_ bytes: Data, to attributes: [String: Any]) throws {
-        let data: [String: Any] = [kSecValueData as String: bytes]
+    static func save(_ value: some Encodable, to attributes: [String: Any]) throws {
+        let data: [String: Any] = [kSecValueData as String: try JSONEncoder().encode(value)]
         var status = SecItemUpdate(attributes as CFDictionary, data as CFDictionary)
         if status == errSecItemNotFound {
             var record = attributes.merging(data) { $1 }

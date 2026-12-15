@@ -9,6 +9,19 @@ enum TVPairingError: Error, Equatable {
 enum TVGrantRecovery: Error {
     case forbidden, unauthorized
 
+    @MainActor static func waitForScan<T: Sendable>(_ url: URL, active: () -> (URL?, Task<T, Error>)?) async throws {
+        while let (endpoint, task) = active(), endpoint != url {
+            let (completion, signal) = AsyncStream<Void>.makeStream()
+            Task {
+                _ = await task.result
+                signal.finish()
+            }
+            var iterator = completion.makeAsyncIterator()
+            _ = await iterator.next()
+            try Task.checkCancellation()
+        }
+    }
+
     @MainActor static func recover<T>(original: () async throws -> T, replacement: () async throws -> T?) async throws -> T {
         do { return try await original() }
         catch where error as? TVPairingError == .denied || error is URLError || error as? TVConnectionError == .unconfirmed {
@@ -24,14 +37,12 @@ enum TVGrantRecovery: Error {
                                     read: () async throws -> TVIdentity, acknowledge: () async throws -> Void,
                                     remember: () throws -> Void, discard: () throws -> Void) async throws -> TVIdentity {
         do { return try await read() }
-        catch TVGrantRecovery.forbidden {
-            TVConnectionError.report(forbidden, action: "Read pending grant")
+        catch let refusal as TVGrantRecovery {
+            TVConnectionError.report(refusal, action: "Read pending grant")
             if acknowledged { try discard(); throw TVPairingError.denied }
-            guard CompanionProtocol.shared.canCompletePendingGrant(local: local, pending: true, issued: issued ?? 0,
+            guard case .forbidden = refusal,
+                  CompanionProtocol.shared.canCompletePendingGrant(local: local, pending: true, issued: issued ?? 0,
                                                                     scanned: scanned ?? 0) else { throw TVPairingError.denied }
-        } catch TVGrantRecovery.unauthorized {
-            if acknowledged { try discard() }
-            throw TVPairingError.denied
         }
         var paired = false
         do { try await acknowledge(); paired = true }

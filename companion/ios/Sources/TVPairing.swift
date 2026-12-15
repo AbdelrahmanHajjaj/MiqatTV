@@ -16,7 +16,7 @@ final class PairedTVs: ObservableObject {
     @Published private(set) var inaccessible = false
     @Published var settingsEdits: [String: TVSettingEdit] = [:]
 
-    private var recovering: [String: (TVEndpoint?, Task<PairedTV, Error>)] = [:]
+    fileprivate private(set) var recovering: [String: (URL?, Task<PairedTV, Error>)] = [:]
 
     private func current(_ saved: PairedTV) throws -> PairedTV {
         guard !inaccessible else { throw TVConnectionError.credentialStorage }
@@ -31,7 +31,7 @@ final class PairedTVs: ObservableObject {
         if let original {
             _ = try current(original)
             guard try TVKeychain.replacement(for: original) == previous else { throw TVPairingError.pairingChanged }
-            try TVKeychain.save(grant, beside: original)
+            try TVKeychain.save(grant, to: TVKeychain.stage(original))
             return original
         }
         guard !records.contains(where: { $0.id == grant.id }) else { throw TVPairingError.pairingChanged }
@@ -42,10 +42,7 @@ final class PairedTVs: ObservableObject {
     func recover(_ saved: PairedTV, scanned: TVEndpoint? = nil) async throws -> PairedTV {
         _ = try current(saved)
         if let scanned, scanned.pin != saved.id { throw TVPairingError.pairingChanged }
-        if let (endpoint, task) = recovering[saved.id] {
-            guard scanned == nil || endpoint == scanned else { throw TVPairingError.pairingChanged }
-            return try await task.value
-        }
+        if let (_, task) = recovering[saved.id] { return try await task.value }
         let task = Task {
             defer { recovering[saved.id] = nil }
             return try await TVGrantRecovery.recover {
@@ -56,7 +53,7 @@ final class PairedTVs: ObservableObject {
                 return try await self.confirm(stage, original: saved, scanned: scanned, replacement: true)
             }
         }
-        recovering[saved.id] = (scanned, task)
+        recovering[saved.id] = (scanned?.url, task)
         return try await task.value
     }
 
@@ -73,7 +70,7 @@ final class PairedTVs: ObservableObject {
             }, remember: {
                 _ = try self.current(original)
                 record.acknowledged = true
-                if replacement { try TVKeychain.save(record, beside: original) } else { try self.save(record) }
+                if replacement { try TVKeychain.save(record, to: TVKeychain.stage(original)) } else { try self.save(record) }
             }, discard: {
                 _ = try self.current(original)
                 if replacement { try TVKeychain.discardReplacement(for: original) }
@@ -248,8 +245,7 @@ struct TVPairing: View {
             } catch {
                 TVConnectionError.report(error, action: "Pair TV")
                 if !Task.isCancelled {
-                    let saved = store.records.contains { $0.id == qr.pin }
-                    let fallback = saved || error is URLError ? "tv_find_unavailable" : "pair_failed"
+                    let fallback = error is URLError ? "tv_find_unavailable" : "pair_failed"
                     failure = TVPairingError.message(for: error, fallback: fallback)
                 }
             }
@@ -264,6 +260,7 @@ struct TVPairing: View {
     }
 
     private func pair(_ pair: TVPairQR, name: String) async throws {
+        try await TVGrantRecovery.waitForScan(pair.url) { store.recovering[pair.pin] }
         let link = try TVConnection(pair.endpoint)
         defer { link.close() }
         let saved = store.records.first { $0.id == pair.pin }
@@ -298,7 +295,7 @@ struct TVPairing: View {
                 body: ["token": pair.token, "nonce": nonce, "name": name])
             guard started.state == "pending", started.code == expected else { throw TVConnectionError.unconfirmed }
             request.started = true
-            try TVKeychain.save(request)
+            try TVKeychain.save(request, to: TVKeychain.requestAccount)
         }
         displayCode = expected
         let deadline = ContinuousClock.now + .milliseconds(TVProtocol.current.pairWindowMillis)
