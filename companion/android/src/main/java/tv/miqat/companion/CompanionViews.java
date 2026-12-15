@@ -490,7 +490,7 @@ final class CompanionViews {
             RadioGroup.LayoutParams size =
                     new RadioGroup.LayoutParams(vertical ? -1 : 0, vertical ? -2 : -1, vertical ? 0 : 1);
             size.setMargins(dp(2), dp(2), dp(2), dp(2));
-            if (!vertical && !a.page.equals("settings")) {
+            if (!vertical) {
                 int labelWidth = (int) Math.ceil(button.getPaint().measureText(option.toString())) + button.getCompoundPaddingLeft()
                         + button.getCompoundPaddingRight();
                 int cellWidth = Math.max(dp(48), labelWidth) + size.leftMargin + size.rightMargin;
