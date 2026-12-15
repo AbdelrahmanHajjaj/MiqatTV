@@ -4,9 +4,9 @@ import {resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {indexedStrings} from '../tools/strings.mjs';
-import {minutePickerLabels, uiChoices, validateUiContract, validateUiGaps} from '../tools/ui-contract.mjs';
+import {minutePickerLabels, uiChoices, validateUiContract} from '../tools/ui-contract.mjs';
 import {phoneUnavailable, resolvePhoneUi} from '../tools/phone-ui-profile.mjs';
-import {tvCatalog, tvGapFiles} from '../tools/tv-ui-profile.mjs';
+import {resolveTvUi, tvCatalog, tvGapFiles} from '../tools/tv-ui-profile.mjs';
 import {androidPhoneChoiceMigrationsPath, androidPhoneSavedChoiceHistoryPath,
   validateIphoneChoiceHistory, validateAndroidNativeFieldIntroductions} from '../tools/android-phone-saved-choice-history.mjs';
 import {androidPhoneBackgroundChoice, androidPhonePrayerSlots, isPhoneSettingsVersion,
@@ -507,10 +507,9 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
   return {version:1,setupPlatforms:read('shared/data/tv-platforms.json'),commands,profiles,demoSystemLanguage:'ar',sections,colors,themeKeys:read('shared/design/appearance.json').colors,themeSurfaces:read('shared/design/appearance.json').surfaces,themes:themeData,appOptions,prayerNames:strings.prayerNames,text:phoneText(strings,controls), cities:cities.map(c=>({id:c.id,method:c.method,asr:cityAsr(c)}))};
 }
 
-function androidTvGaps(controls) {
-  const gaps = read(tvGapFiles['android-tv'].gapFile);
-  validateUiGaps(gaps, controls);
-  return gaps;
+function androidTvLayout(controls) {
+  const {gapFile, choiceGapFile} = tvGapFiles['android-tv'];
+  return resolveTvUi(controls, read('shared/data/tv-ui-contract.json'), 'android-tv', read(gapFile), read(choiceGapFile));
 }
 
 function writeAndroidBindings(project, controls, unavailable) {
@@ -532,8 +531,9 @@ if (invoked && process.argv[2] === '--record-android-saved-choices') {
     const tv = process.argv[3] === 'tv';
     if (!tv && process.argv[3] !== 'phone') throw new Error('Expected tv or phone');
     const controls = read('shared/data/ui-contract.json');
-    const unavailable = tv ? androidTvGaps(controls) : phoneUnavailable(read(phoneProfilePath), 'android');
-    const visible = controls.filter(c => !unavailable.some(row => row.id === c.id));
+    const hidden = tv ? [] : phoneUnavailable(read(phoneProfilePath), 'android');
+    const visible = tv ? Object.values(androidTvLayout(controls).sections).flat()
+      : controls.filter(c => !hidden.some(row => row.id === c.id));
     const config = tv ? null : generatePhone().contract;
     const rows = visible.map(({id}) => {
       const c = config?.controls.find(control => control.semanticId === id);
@@ -548,7 +548,13 @@ if (invoked && process.argv[2] === '--record-android-saved-choices') {
   }
   if(process.argv[2]==='--android-tv') {
     const controls = read('shared/data/ui-contract.json');
-    writeAndroidBindings('platforms/android-tv', controls, androidTvGaps(controls));
+    const {sections, gaps, excluded} = androidTvLayout(controls);
+    writeAndroidBindings('platforms/android-tv', controls, [...gaps, ...excluded.map(row => ({...row, state:'excluded'}))]);
+    const testAssets = new URL('platforms/android-tv/build/generated/tv-ui-test/', root);
+    mkdirSync(testAssets, {recursive:true});
+    const rows = Object.fromEntries(Object.entries(sections).flatMap(([surface, entries]) =>
+      entries.map((row, index) => [row.id, {...row, surface, index}])));
+    writeFileSync(new URL('tv-layout.json', testAssets), JSON.stringify(rows));
     const output=new URL('platforms/android-tv/build/generated/companion/',root);mkdirSync(output,{recursive:true});
     writeFileSync(new URL('catalog.json',output),JSON.stringify(generate(['android'], {wireOnly:true})));process.exit(0);
   }

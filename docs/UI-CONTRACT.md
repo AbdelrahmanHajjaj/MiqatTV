@@ -121,14 +121,13 @@ construction and phone settings groups. The iPhone build checks rendered SwiftUI
 from the app scene against the presented iPhone controls. Removing a reachable
 row or link can fail the check even if its binding still exists.
 
-Android TV's `-e check ui` instrumentation and LG's ES5 validator and browser
-suite check actual bindings against the portable catalog and declared TV gaps.
-The native and browser suites exercise choices and bounds, immediate saves,
-picker cancellation, focus return and per-prayer switches. The TV profile also
-records target-specific order, defaults and conditional choices. Full rendered
-coverage of those target-specific declarations is a separate step. The preview
-has profile validation and browser tests for selected interactions. Its browser
-suite does not enumerate every presented control.
+Android TV's `-e check ui` instrumentation reads the resolved Android TV profile
+from its test APK. It checks collected IDs and editor types, Settings row order,
+fresh defaults, and the position menu separately in each countdown mode. LG's ES5 validator
+and browser suite still check the portable catalog and LG gap declarations.
+Both suites exercise bounds, immediate saves, picker cancellation, focus return
+and per-prayer switches. The preview has profile validation and browser tests
+for selected interactions.
 
 Storage round trips and JVM/ES5 focus vectors exercise separate contracts.
 Physical key interception, overscan, glyph painting, audio and power behaviour

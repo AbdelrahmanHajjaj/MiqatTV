@@ -70,14 +70,16 @@ def generateCompanion = tasks.register('generateCompanion', Exec) {
     inputs.file file('../../shared/design/mihrab/tokens.json')
     inputs.files file('src/androidTest/assets/ui-gaps.json'), file('src/androidTest/assets/ui-choice-gaps.json')
     outputs.dir layout.buildDirectory.dir('generated/shared-ui')
+    outputs.dir layout.buildDirectory.dir('generated/tv-ui-test')
     outputs.file layout.buildDirectory.file('generated/companion/catalog.json')
     commandLine 'node', file('../../companion/generate.mjs'), '--android-tv'
 }
+android.sourceSets.androidTest.assets.srcDir files(layout.buildDirectory.dir('generated/tv-ui-test')).builtBy(generateCompanion)
 def checkSharedUiRows = tasks.register('checkSharedUiRows', Exec) {
     inputs.files file('../../tools/AndroidUiRenderers.java'), file('../../companion/generate.mjs'), file('../../tools/ui-contract.mjs')
     inputs.file file('../../tools/tv-ui-profile.mjs')
     inputs.dir file('../../shared/data')
-    inputs.file file('src/androidTest/assets/ui-gaps.json')
+    inputs.files file('src/androidTest/assets/ui-gaps.json'), file('src/androidTest/assets/ui-choice-gaps.json')
     inputs.files fileTree('src/main/java/tv/miqat/home') { include '*.java' }
     commandLine 'node', file('../../companion/generate.mjs'), '--check-android-rows', 'tv'
 }
