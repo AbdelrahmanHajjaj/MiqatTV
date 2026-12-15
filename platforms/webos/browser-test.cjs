@@ -1847,9 +1847,14 @@ const server = http.createServer((req, res) => {
       await page.evaluate(()=>window.failCompanion=true);await page.locator('[data-action=pairing-revoke]').click();await page.waitForFunction(()=>document.querySelector('.pairing-controls [role=status]'));
       assert.equal(await page.locator('[data-action=pairing-revoke]').count(),1,'failed revocation keeps the phone');
       await page.evaluate(()=>window.failCompanion=false);await page.locator('[data-action=pairing-revoke]').click();await page.locator('[data-action=pairing-revoke]').waitFor({state:'detached'});
-      await page.locator('[data-action=pairing-open]').click();await page.locator('.pairing-qr').waitFor();await page.keyboard.press('Escape');
+      await page.locator('[data-action=pairing-open]').click();await page.locator('.pairing-qr').waitFor();
+      const queued = await page.evaluate(() => window.companionState);
+      await page.keyboard.press('Escape');
       await page.locator('.settings-page').waitFor();assert.equal(await page.locator(':focus').getAttribute('data-action'),'companion');
       await page.waitForFunction(()=>!window.companionState.open,'leaving the pairing page cancels its window');
+      await page.evaluate(companion => window.publishCompanion({companion, protocolUpdate:'pairProtocolUpdate'}), queued);
+      assert.equal(await notice.isVisible(), false, 'a delayed notice cannot follow the user out of pairing');
+      await page.evaluate(() => window.publishCompanion());
       await page.locator('[data-action=companion]').click();await page.locator('[data-action=pairing-open]').click();await page.locator('.pairing-qr').waitFor();
       await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
       await page.waitForFunction(()=>!window.companionBridge);assert.equal(await page.locator('.pairing-qr').count(),0,'backgrounding clears the QR immediately');

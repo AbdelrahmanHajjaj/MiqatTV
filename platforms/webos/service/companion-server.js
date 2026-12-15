@@ -59,7 +59,7 @@ function listen(identity, pairing, settings, changed, host, config, ready, loopb
       var peer = protocol.requestVersion(request.version, declared === undefined ? null : declared, request.method === 'GET');
       if (!peer) { respond(400, {error: 'invalid'}); return false; }
       if (peer === config.version) { return true; }
-      settings.protocolMismatch(protocol.updateMessage(config.version, peer, false), request.operation.indexOf('pair') === 0);
+      settings.protocolMismatch(protocol.updateMessage(config.version, peer, false));
       if (request.method === 'GET' && request.version === protocol.LEGACY_VERSION && request.operation === 'info' &&
           protocol.supportsPairedRemote(peer, config.version)) { return true; }
       respond(409, {error: 'protocol-mismatch'});
@@ -98,7 +98,7 @@ function listen(identity, pairing, settings, changed, host, config, ready, loopb
         if (config.commands.indexOf(command) < 0 || value.length > 2048 || command !== 'device.inputs' && value !== '') { throw new Error('Unsupported command'); }
       } else if (post && operation === 'settings') {
         wire.keys(body, ['expected', 'changes']);
-        require('./companion-settings').validatePatch(body.expected, body.changes);
+        require('./companion-settings').validatePatch(body.expected, body.changes, request.version === protocol.LEGACY_VERSION || request.version === config.version);
       } else if (post || operation !== 'info' && operation !== 'settings' && !(operation === 'remote' && typeof settings.remote === 'function')) {
         respond(404, {error: 'unknown'}); return;
       }

@@ -43,7 +43,7 @@ const updates=env.subscribe('foreground-a');env.activities.shift()({activityId:1
 assert.equal(env.command('foreground-a','open')[0].returnValue,false,'pairing page required');
 const listener=env.open('foreground-a');const qr=updates.at(-1).companion.qr;assert.equal(qr.url,'https://192.168.1.5:'+config.port);
 const second=env.subscribe('foreground-b');
-listener.settings.protocolMismatch('pairPhoneProtocolUpdate',true);
+listener.settings.protocolMismatch('pairPhoneProtocolUpdate');
 assert.equal(updates.at(-1).protocolUpdate,'pairPhoneProtocolUpdate');
 assert.equal(second.at(-1).protocolUpdate,undefined);
 assert.equal(env.send('companionLeave',{session:'foreground-a'},{sender:'other.app'})[0].returnValue,false);assert.equal(env.closed,0);
@@ -54,6 +54,8 @@ assert.equal(env.command('foreground-a','approve',{nonce:pairingModule.token()})
 assert.equal(env.command('foreground-a','approve',{nonce})[0].returnValue,true);
 const grant=listener.pairing.poll(qr.token,nonce,100000);assert.equal(listener.pairing.authenticate(grant.id,grant.secret),false);
 listener.pairing.finish(grant.id,grant.secret,100000);listener.changed();assert.equal(updates.at(-1).companion.qr,null);
+listener.settings.protocolMismatch('pairProtocolUpdate');
+assert.equal(updates.at(-1).protocolUpdate,undefined);assert.equal(second.at(-1).protocolUpdate,undefined);
 assert.equal(updates.at(-1).companion.phones[0].name,'Home phone');assert.equal(env.timers.size,0,'completion clears the expiring window');
 let result;
 listener.settings.apply({}, {},(error,value)=>result=value);assert.equal(result.status,'busy');assert.equal(env.writes,0);

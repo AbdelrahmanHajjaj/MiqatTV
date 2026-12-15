@@ -295,14 +295,16 @@
       }
       clearTimeout(companionTimer); companionSession = reply.session;
       var oldNonce = companion.pending && companion.pending.nonce, previous = JSON.stringify(companion);
-      if ((companion.qr && companion.qr.token) !== (reply.companion.qr && reply.companion.qr.token) ||
-          oldNonce !== (reply.companion.pending && reply.companion.pending.nonce)) { clearProtocolNotice(); }
+      var sameAttempt = (companion.qr && companion.qr.token) === (reply.companion.qr && reply.companion.qr.token) &&
+        oldNonce === (reply.companion.pending && reply.companion.pending.nonce);
+      if (!sameAttempt) { clearProtocolNotice(); }
       companion = reply.companion;
       if (companion.starting || companion.open) { pairingMessage = ''; }
       var focus = focusRestoreSelector();
       var refresh = false, conflict = reply.currentUnavailable;
       if (conflict) { notify(s('pairingFailed')); }
-      if (reply.protocolUpdate === 'pairPhoneProtocolUpdate' || reply.protocolUpdate === 'pairProtocolUpdate') {
+      if (view === 'pairing' && sameAttempt && companion.open && companion.ownsPairing &&
+          (reply.protocolUpdate === 'pairPhoneProtocolUpdate' || reply.protocolUpdate === 'pairProtocolUpdate')) {
         notify(s(reply.protocolUpdate), null, true);
       }
       if (reply.current) {

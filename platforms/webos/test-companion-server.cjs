@@ -85,6 +85,12 @@ async function check(version) {
     const command={id:'device.home',value:''}, edit={expected:{'reminders.volume':'25'},changes:{'reminders.volume':'30'}};
     await refusal(400,'POST',other+'/command',{...command,id:'unknown'},credential);
     await refusal(400,'POST',other+'/settings',{...edit,changes:[]},credential);
+    await refusal(400,'POST',other+'/settings',{...edit,expected:{}},credential);
+    if (peer===1) {
+      await refusal(400,'POST',other+'/settings',{expected:{unknown:'a'},changes:{unknown:'b'}},credential);
+      await refusal(400,'POST',other+'/settings',{...edit,changes:{'reminders.volume':'101'}},credential);
+      await refusal(400,'POST',other+'/settings',{expected:{'appearance.theme':'mihrab'},changes:{'appearance.theme':'mihrab'}},credential);
+    }
     await refusal(400,'POST',other+'/command',command,credential,version);
     await refusal(409,'POST',other+'/command',command,credential);
     await refusal(409,'POST',other+'/settings',edit,credential);
