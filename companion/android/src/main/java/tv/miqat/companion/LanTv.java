@@ -17,7 +17,7 @@ import java.util.*;
 final class LanTv implements TvSettings {
     private static final String TAG = "MiqatLanTv";
     final String key;
-    final String grantKey;
+    volatile String grantKey;
     Phones.Phone phone;
     volatile boolean online;
     volatile boolean needsRefresh = true;
@@ -53,16 +53,19 @@ final class LanTv implements TvSettings {
 
     private synchronized LanClient client() throws Exception {
         if (client != null) return client;
+        client = client(phone);
+        return client;
+    }
+
+    private LanClient client(Phones.Phone phone) throws Exception {
         boolean debug =
                 (context.getApplicationInfo().flags
                                 & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)
                         != 0;
-        client =
-                new LanClient(
+        return new LanClient(
                         new Endpoint(phone.url, phone.pin, config.port, debug),
                         config,
                         phone.certificate);
-        return client;
     }
 
     @Override
@@ -128,8 +131,12 @@ final class LanTv implements TvSettings {
     public synchronized boolean connect() {
         try {
             String grant = credential();
-            if (phone.pending) phone = PairRequest.complete(phone, client(), store);
-            int peer = client().pairedVersion(grant, phone.profile);
+            PairRequest.Recovery result = PairRequest.retry(phone, store,
+                    (candidate, stage) -> PairRequest.recover(candidate, stage, client(candidate), store, candidate.url, config.version, 0));
+            phone = result.confirmed();
+            client = result.client();
+            if (!Pairing.equal(grant, phone.credential())) grantKey = Pairing.hash(key + phone.credential());
+            int peer = result.version();
             peerMessage = peer == config.version ? null : CompanionProtocol.INSTANCE.updateMessage(config.version, peer, true);
             if (peerMessage != null) needsRefresh = true;
             online = true;
@@ -155,6 +162,8 @@ final class LanTv implements TvSettings {
             throw new IllegalStateException("TV settings unavailable", failure);
         }
     }
+
+    synchronized boolean ensureRemoteConnection() { return online && !store.hasStage(phone) || connect(); }
 
     synchronized JSONObject readRemote() throws Exception {
         try {

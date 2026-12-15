@@ -48,6 +48,10 @@ async function main(executable){
     });}
     function call(method,route,body,credential){const text=body===undefined?'':JSON.stringify(body);return raw(method+' '+route+' HTTP/1.1\r\nHost: local\r\n'+(credential?'Authorization: Bearer '+credential+'\r\n':'')+(body===undefined?'':'Content-Type: application/json\r\nContent-Length: '+Buffer.byteLength(text)+'\r\n')+'\r\n'+text);}
     const nonce=crypto.randomBytes(32).toString('base64url');
+    const pair=JSON.stringify({token:qr.token,nonce,name:'هاتف الاختبار'});
+    const mismatch=await raw('POST /v2/pair HTTP/1.1\r\nHost: local\r\nMiqat-Protocol: 2\r\nContent-Type: application/json\r\nContent-Length: '+Buffer.byteLength(pair)+'\r\n\r\n'+pair);
+    assert.equal(mismatch.status,409);assert.deepEqual(mismatch.body,{error:'protocol-mismatch'});
+    assert.equal((await host.wait('notice')).message,'pairProtocolUpdate');
     assert.equal((await call('GET','/v1/settings')).status,403);
     assert.equal((await call('POST','/v1/pair',{token:qr.token,nonce,name:'هاتف الاختبار'})).body.state,'pending');
     assert.equal((await call('POST','/v1/pair-status',{token:qr.token,nonce})).body.state,'pending');
