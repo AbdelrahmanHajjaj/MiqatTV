@@ -14,7 +14,7 @@ struct PhoneRoot: View {
     @StateObject private var library = AdhanLibrary()
     @StateObject private var adhan: PhoneAdhan
     @StateObject private var radio: QuranRadio
-    @StateObject private var tvs = PairedTVs()
+    @StateObject private var tvs = PairedTVs.shared
     @State private var tab = "prayer"
     @State private var prayerPath: [PrayerHome.Destination] = []
     @State private var setup = false
