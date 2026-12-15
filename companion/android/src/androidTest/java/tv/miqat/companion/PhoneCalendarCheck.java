@@ -270,7 +270,9 @@ final class PhoneCalendarCheck {
             root.findViewWithTag("calendar.selected.next-day").performClick();
             PhoneUiCheck.check(((TextView) root.findViewWithTag("calendar.month")).getText()
                             .toString().equals(month[0]), "Next day did not restore the month");
-            root.findViewWithTag("calendar.selected.today").performClick();
+            TextView today = root.findViewWithTag("prayer.today");
+            PhoneUiCheck.check(a.t("phone_today").contentEquals(today.getText()), "Calendar action returns to today");
+            today.performClick();
             calendarTimes(a, root, a.phoneUi.settings.day(System.currentTimeMillis(), 0));
             PhoneUiCheck.check(a.body.findViewWithTag("phone.hero") != null,
                     "Calendar date browsing must leave live Home intact underneath");
