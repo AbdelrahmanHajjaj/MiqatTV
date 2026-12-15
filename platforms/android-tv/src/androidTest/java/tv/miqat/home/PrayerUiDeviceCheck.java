@@ -32,6 +32,9 @@ final class PrayerUiDeviceCheck {
             test.waitForIdleSync();
             UiContractDeviceCheck.onMain(test, () -> {
                 FocusTile[] rows = (FocusTile[]) field(day, "row");
+                java.util.List<String> shown = UiContractDeviceCheck.controls(day.root);
+                check(shown.remove("prayer.facing"), "The prayer screen shows the room direction");
+                UiContractDeviceCheck.checkOrder("prayer-day", shown, layout);
                 Map<String, ?> infoBefore = prefs.getAll();
                 rows[PrayerDay.SUNRISE].performClick();
                 check(prefs.getAll().equals(infoBefore), "Sunrise information must not write an adhan setting");
@@ -57,7 +60,6 @@ final class PrayerUiDeviceCheck {
                     View bell = ((View[]) field(day, "bell"))[prayer];
                     check(day.t.bell(expected).contentEquals(bell.getContentDescription()), "Wrong fresh switch value: " + id);
                     check(bound.add(id), "Unique per-prayer binding");
-                    UiContractDeviceCheck.checkOrder("prayer-day", bound, layout);
                     row.requestFocus();
                 });
                 UiContractDeviceCheck.key(test, day, KeyEvent.KEYCODE_DPAD_CENTER);

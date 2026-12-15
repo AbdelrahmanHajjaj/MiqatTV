@@ -224,7 +224,8 @@ final class FavouriteUiDeviceCheck {
                 } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
             }
         });
-        UiContractDeviceCheck.checkOrder("app-menu", found, UiContractDeviceCheck.layout(test));
+        org.json.JSONObject layout = UiContractDeviceCheck.layout(test);
+        onMain(test, () -> UiContractDeviceCheck.checkOrder("app-menu", UiContractDeviceCheck.controls((View) field(apps, "menu")), layout));
         bound.addAll(found);
         return found;
     }

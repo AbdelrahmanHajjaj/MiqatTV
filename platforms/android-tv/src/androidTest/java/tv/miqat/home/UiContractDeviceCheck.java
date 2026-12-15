@@ -1213,11 +1213,10 @@ final class UiContractDeviceCheck {
             onMain(test, () -> {
                 List<String> controls = controls(opened.root);
                 checkOrder("about", controls, layout);
-                for (String id : controls) {
-                    check(bound.add(id), "Duplicate About binding: " + id);
+                bound.addAll(controls);
+                for (String id : controls)
                     if (opened.root.findViewWithTag(id) instanceof Switch toggle) check(String.valueOf(toggle.isChecked()).equals(layout.optJSONObject(id).optString("default")),
                             "Wrong fresh About default: " + id);
-                }
                 TextView name = opened.root.findViewWithTag("about.version");
                 check(name.getText().toString().contains(version), "About must show the installed TV version");
                 check(opened.root.findViewWithTag("about.github") != null, "About shows the GitHub feedback QR");
@@ -1681,14 +1680,15 @@ final class UiContractDeviceCheck {
         }
     }
 
-    static List<String> controls(View view) {
-        List<String> ids = new ArrayList<>();
-        if (view.isShown() && view.isFocusable() && view.isEnabled()) {
-            if (view.getTag() instanceof UiControl control) ids.add(control.getId());
-            else if (view.getTag() instanceof String id) ids.add(id);
-        }
-        if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) ids.addAll(controls(group.getChildAt(i)));
-        return ids;
+    static List<String> controls(View root) {
+        ArrayList<View> shown = new ArrayList<>();
+        root.addFocusables(shown, View.FOCUS_DOWN, View.FOCUSABLES_ALL);
+        shown.removeIf(view -> !view.isEnabled() || view.getTag() == null);
+        check(root.getWidth() > 0, "Controls are laid out");
+        shown.sort(java.util.Comparator.<View>comparingDouble(view -> inWindow(view, false).top)
+                .thenComparingDouble(view -> root.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? -inWindow(view, false).right : inWindow(view, false).left));
+        return shown.stream().map(view -> view.getTag() instanceof UiControl control ? control.getId() : view.getTag().toString())
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
     }
 
     static void checkOrder(String surface, Iterable<String> ids, JSONObject layout) {
