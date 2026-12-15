@@ -22,7 +22,7 @@ execFileSync(process.execPath, [path.join(root, 'tools/validate-shared.mjs')], {
 const controls = json('shared/data/ui-contract.json');
 const {gapFile, choiceGapFile} = tvGapFiles.webos;
 const lg = resolveTvUi(controls, json('shared/data/tv-ui-contract.json'), 'webos', json(gapFile), json(choiceGapFile));
-const uiValidator = renderWebosUiValidator(controls, lg.gaps, lg.choiceGaps);
+const uiValidator = renderWebosUiValidator(lg);
 if (read('platforms/webos/ui-validator.js') !== uiValidator) {
   throw new Error('LG UI validator is stale; run node tools/catalogs.mjs');
 }
