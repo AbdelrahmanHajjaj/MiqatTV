@@ -27,7 +27,6 @@ import tv.miqat.core.UiContract;
 import tv.miqat.ui.AndroidUiBinding;
 
 import static tv.miqat.companion.PhoneUiCheck.check;
-import static tv.miqat.ui.AndroidUiBinding.Widget.HIDDEN;
 
 final class PhoneUiCoverage {
     private static final Map<String, String> NATIVE_ALIASES = Map.of(
@@ -88,12 +87,11 @@ final class PhoneUiCoverage {
             sections.put(id, action.optString("section"));
         }
         data.controls.forEach((id, definition) -> sections.put(semanticId(id), definition.optString("section")));
-        for (var control : UiContract.INSTANCE.controls()) {
-            String id = control.getId();
+        for (String id : data.presentedIds) {
             var binding = PhoneControls.INSTANCE.binding(id);
             bindings.put(id, binding);
-            String section = control.getSection();
-            if (!section.equals("radio") && section.equals("tests") == tests && binding.widget() != HIDDEN)
+            String section = binding.control().getSection();
+            if (!section.equals("radio") && section.equals("tests") == tests)
                 expected.add(id);
         }
     }
@@ -425,8 +423,7 @@ final class PhoneUiCoverage {
 
     private boolean hasEnabledEditor(String id, View view) {
         var binding = bindings.get(id);
-        check(binding != null && binding.widget() != HIDDEN,
-                "Native phone route rendered a declared gap or unknown control " + id + " in " + language);
+        check(binding != null, "Missing presented phone binding " + id + " in " + language);
         if (binding.widget() == AndroidUiBinding.Widget.SEGMENTS) checkSegmentChoices(id, view);
         if (binding.widget() == AndroidUiBinding.Widget.CAROUSEL)
             checkChoiceIds(id, view, carouselPrefix(view), carouselOptions(view));

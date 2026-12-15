@@ -54,10 +54,11 @@ enum PhoneData {
         struct Control: Decodable {
             let id: String
             let `default`: String
+            let choices: [String]?
         }
         let defaultCity: String
         let defaultFajrVoice: String
-        let controls: [Control]
+        let storage: [Control]
     }
 
     static let cities: [City] = load("cities")
@@ -74,7 +75,10 @@ enum PhoneData {
     private static let contract: PhoneContract = load("phone-ui-contract")
     static let defaultCity = cities.first(where: { $0.id == contract.defaultCity })!
     static let defaultFajrVoice = contract.defaultFajrVoice
-    static let defaults = Dictionary(uniqueKeysWithValues: contract.controls.map { ($0.id, $0.default) })
+    static let defaults = Dictionary(uniqueKeysWithValues: contract.storage.map { ($0.id, $0.default) })
+    static let savedChoices: [String: [String]] = Dictionary(uniqueKeysWithValues: contract.storage.compactMap { control in
+        control.choices.map { (control.id, $0) }
+    })
 
     static func load<Value: Decodable>(_ name: String, as type: Value.Type = Value.self) -> Value {
         try! JSONDecoder().decode(type, from: resource(name, "json"))
@@ -164,11 +168,11 @@ struct PhonePreferences: Codable, Equatable {
         set { savedRadioResume = newValue }
     }
     var homeCountdown: String {
-        get { savedHomeCountdown ?? PhoneData.defaults[SharedPhoneUiDefinition.appearanceCountdown.storageId] ?? "mihrab" }
+        get { savedHomeCountdown ?? PhoneData.defaults["appearance.countdown"] ?? "mihrab" }
         set { savedHomeCountdown = newValue }
     }
     var homePosition: String {
-        get { savedHomePosition ?? PhoneData.defaults[SharedPhoneUiDefinition.appearancePosition.storageId] ?? "auto" }
+        get { savedHomePosition ?? PhoneData.defaults["appearance.position"] ?? "auto" }
         set { savedHomePosition = newValue }
     }
     var homePrayers: String {
@@ -176,7 +180,7 @@ struct PhonePreferences: Codable, Equatable {
         set { savedHomePrayers = newValue }
     }
     var mihrabOpacity: Int {
-        get { savedMihrabOpacity ?? Int(PhoneData.defaults[SharedPhoneUiDefinition.appearanceMihrabOpacity.storageId] ?? "") ?? 85 }
+        get { savedMihrabOpacity ?? Int(PhoneData.defaults["appearance.mihrab-opacity"] ?? "") ?? 85 }
         set { savedMihrabOpacity = newValue }
     }
     var homeLayout: PhoneHomeLayout { PhoneHomeLayout(countdown: homeCountdown, position: homePosition, prayers: homePrayers) }
@@ -226,15 +230,15 @@ struct PhonePreferences: Codable, Equatable {
     var valid: Bool {
         coordinates.valid && offsets.count == 6 && offsets.allSatisfy { (-30...30).contains($0) }
             && (-2...2).contains(hijriOffset) && ["middle", "seventh", "angle"].contains(highLatitude)
-            && PhoneUi.bindAppearanceCountdown().choices.contains(homeCountdown)
-            && PhoneUi.bindAppearancePosition().choices.contains(homePosition)
-            && PhoneUi.bindAppearancePrayers().choices.contains(homePrayers)
+            && PhoneData.savedChoices["appearance.countdown"]?.contains(homeCountdown) == true
+            && PhoneData.savedChoices["appearance.position"]?.contains(homePosition) == true
+            && PhoneData.savedChoices["appearance.prayers"]?.contains(homePrayers) == true
             && Int(UiContract.shared.mihrabOpacity(value: Double(mihrabOpacity))) == mihrabOpacity
             && Int(AppearanceLighting.shared.resolve(saved: Int32(clamping: lighting), preset: -1)) == lighting
-            && lighting >= 0 && PhoneUi.bindAppearanceCycle().choices.contains(String(appearanceCycle))
+            && lighting >= 0 && PhoneData.savedChoices["appearance.cycle"]?.contains(String(appearanceCycle)) == true
             && prayerAlerts.count == 6 && prayerAlerts.allSatisfy(\.valid)
-            && PhoneUi.bindRemindersBefore().choices.contains(String(beforeReminder))
-            && PhoneUi.bindRemindersClose().choices.contains(String(callClose))
+            && PhoneData.savedChoices["reminders.before"]?.contains(String(beforeReminder)) == true
+            && PhoneData.savedChoices["reminders.close"]?.contains(String(callClose)) == true
             && prayerAlerts[1].before == 0 && prayerAlerts[1].after == 0
             && quietHours.valid && fastingAlerts.valid
             && adhan.selection.valid && prayerAlerts.allSatisfy { $0.audio.valid }

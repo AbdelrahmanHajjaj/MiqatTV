@@ -11,13 +11,15 @@ export function renderAndroidBindings(controls, unavailable) {
   const contract = header + 'public interface SharedUiBindings {\n' + methods.join('\n') +
     '\n\n    default AndroidUiBinding binding(String id) {\n        return switch (id) {\n' + cases.join('\n') +
     '\n            default -> throw new IllegalArgumentException("Unknown shared UI control " + id);\n        };\n    }\n}\n';
+  const files = [['SharedUiBindings.java', contract]];
+  if (!unavailable) return files;
   const stubs = unavailable.map(({id, state, reason}) => {
     const control = controls.find(definition => definition.id === id);
     return '    @Override public final AndroidUiBinding ' + sharedUiMethodName(id) + '(' + types[control.kind] +
       ' control) {\n        return control.hidden(' + JSON.stringify(state) + ', ' + JSON.stringify(reason) + ');\n    }';
   });
   return [
-    ['SharedUiBindings.java', contract],
+    ...files,
     ['DeclaredUiGaps.java', header + 'public abstract class DeclaredUiGaps implements SharedUiBindings {\n' +
       stubs.join('\n\n') + '\n}\n'],
   ];

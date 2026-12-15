@@ -46,7 +46,10 @@ writeFileSync(join(destination, 'credits.json'), validateCredits(credits));
 copyFileSync(join(root, 'tools/setup-steps.txt'), join(destination, 'android-setup-steps.txt'));
 copyFileSync(join(root, 'tools/clean-catalog.tsv'), join(destination, 'android-clean-catalog.tsv'));
 const { themes, profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage } = generate();
-writeFileSync(join(destination, 'phone-ui-contract.json'), JSON.stringify(contract));
+const storage = contract.storage.map(({id, default: value, choices}) =>
+  ({id, default: value, choices: Array.isArray(choices) ? choices : undefined}));
+writeFileSync(join(destination, 'phone-ui-contract.json'), JSON.stringify({defaultCity: contract.defaultCity,
+  defaultFajrVoice: contract.defaultFajrVoice, storage}));
 writeFileSync(join(destination, 'phone-appearance.json'), JSON.stringify({
   themes, backgroundArt: art, themeOrder, themeKeys, themeSurfaces, themeGlassOpacity,
   themeBackgrounds: uiChoices(definitions.find(control => control.id === 'appearance.background')),
