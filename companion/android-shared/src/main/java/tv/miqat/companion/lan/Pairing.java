@@ -35,7 +35,7 @@ public final class Pairing {
     private final int maxPhones;
     private List<Client> clients;
     private String window="";
-    private long deadline;
+    private long deadline,revision;
     private Pending pending;
     private Grant grant;
 
@@ -53,17 +53,20 @@ public final class Pairing {
         clear(); window=token(); deadline=now+windowMillis; return window;
     }
     public synchronized void close() { clear(); }
+    public synchronized long revision(long now) { expire(now); return revision; }
+    public synchronized long windowDeadline() { return deadline; }
     public synchronized boolean isOpen(long now) { expire(now); return !window.isEmpty(); }
     public synchronized Pending pending(long now) { expire(now); return pending; }
     public synchronized boolean approved(long now) { expire(now); return grant!=null; }
     public synchronized Pending request(String window, String name, String nonce, long now) {
+        checkRequest(window,name,nonce,now);
+        if (pending!=null) return pending;
+        pending=new Pending(name,nonce,code(window,nonce)); return pending;
+    }
+    synchronized void checkRequest(String window, String name, String nonce, long now) {
         checkWindow(window,now);
         if (!validName(name) || !tokenShape(nonce)) throw new IllegalArgumentException("Invalid pairing request");
-        if (pending!=null) {
-            if (!equal(pending.nonce,nonce) || !pending.name.equals(name)) throw new IllegalStateException("Pairing busy");
-            return pending;
-        }
-        pending=new Pending(name,nonce,code(window,nonce)); return pending;
+        if (pending!=null && (!equal(pending.nonce,nonce) || !pending.name.equals(name))) throw new IllegalStateException("Pairing busy");
     }
     /** Only the trusted TV UI calls this method. It has no network route. */
     public synchronized void approve(String nonce, long now) {
@@ -83,11 +86,14 @@ public final class Pairing {
     }
     /** Persist only after the phone possesses its grant; failures leave the exchange retryable. */
     public synchronized void finish(String id, String secret, long now) throws Exception {
-        expire(now);
-        if (grant==null || !equal(grant.id,id) || !equal(grant.secret,secret)) throw new SecurityException("Unknown grant");
+        checkGrant(id,secret,now);
         List<Client> next=new ArrayList<>(clients);
         next.add(new Client(id,pending.name,hash(secret)));
         store.write(new ArrayList<>(next)); clients=next; clear();
+    }
+    synchronized void checkGrant(String id, String secret, long now) {
+        expire(now);
+        if (grant==null || !equal(grant.id,id) || !equal(grant.secret,secret)) throw new SecurityException("Unknown grant");
     }
     public synchronized boolean authenticate(String id, String secret) {
         if (!tokenShape(id) || !tokenShape(secret)) return false;
@@ -99,14 +105,14 @@ public final class Pairing {
     public synchronized void revoke(String id) throws Exception {
         List<Client> next=new ArrayList<>(clients);
         if (!next.removeIf(client->equal(client.id,id))) throw new IllegalArgumentException("Unknown phone");
-        store.write(new ArrayList<>(next)); clients=next;
+        store.write(new ArrayList<>(next)); clients=next; revision++;
     }
     private void checkWindow(String candidate,long now) {
         expire(now);
         if (window.isEmpty() || !tokenShape(candidate) || !equal(window,candidate)) throw new SecurityException("Pairing expired");
     }
     private void expire(long now) { if (!window.isEmpty() && now>=deadline) clear(); }
-    private void clear() { window=""; pending=null; grant=null; deadline=0; }
+    private void clear() { revision++; window=""; pending=null; grant=null; deadline=0; }
     public String token() { byte[] bytes=new byte[32];random.nextBytes(bytes);return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes); }
     public static boolean tokenShape(String token) { return token!=null && token.matches("[A-Za-z0-9_-]{43}"); }
     private static boolean validName(String name) {

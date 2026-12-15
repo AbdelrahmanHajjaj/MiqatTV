@@ -1,6 +1,7 @@
 package tv.miqat.home;
 
 import android.app.Instrumentation;
+import android.app.UiAutomation;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
@@ -8,6 +9,7 @@ import android.graphics.drawable.BitmapDrawable;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
+import android.view.accessibility.AccessibilityEvent;
 import android.widget.ImageView;
 import com.google.zxing.RGBLuminanceSource;
 import org.json.JSONObject;
@@ -15,6 +17,12 @@ import tv.miqat.companion.lan.*;
 import tv.miqat.companion.qr.QrScan;
 import java.util.*;
 import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeoutException;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 
 /** Loopback TLS and real shell preferences on an explicitly selected owned emulator, never a physical TV. */
 final class CompanionDeviceCheck {
@@ -39,6 +47,52 @@ final class CompanionDeviceCheck {
     }
     static void revoke(Instrumentation test,PairingActivity activity,String id) {
         test.runOnMainSync(()->{activity.onTick();View control=phone(activity.root,id);check(control!=null,"Fixture phone revoke binding");control.performClick();});
+    }
+    private static void reply(Instrumentation test, CompanionApplication app, SSLSocketFactory sockets, int peer,
+            String action, JSONObject json, String grant, int status, String notice) throws Exception {
+        Callable<Void> request = () -> {
+            boolean truncated = json == null && status == 400;
+            String body = json == null ? "\u0001" : json.toString();
+            int length = body.getBytes(StandardCharsets.UTF_8).length + (truncated ? 1 : 0);
+            try (java.net.Socket transport = new java.net.Socket("127.0.0.1", app.config.port);
+                 SSLSocket socket = (SSLSocket) sockets.createSocket(transport, "127.0.0.1", app.config.port, true)) {
+                socket.setSoTimeout(app.config.timeoutMillis);
+                String headers = "POST /v" + peer + "/" + action + " HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                    + (peer == 1 ? "" : "Miqat-Protocol: " + peer + "\r\n")
+                    + (grant == null ? "" : "Authorization: Bearer " + grant + "\r\n")
+                    + "Content-Type: " + (json == null ? "application/octet-stream" : "application/json") + "\r\nContent-Length: " + length + "\r\n\r\n";
+                socket.getOutputStream().write((headers + body).getBytes(StandardCharsets.UTF_8));
+                if (truncated) transport.shutdownOutput();
+                BufferedReader response = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+                check(("HTTP/1.1 " + status + " Result").equals(response.readLine()), "HTTP status for " + action);
+                if (status == 409 || status == 200) {
+                    boolean version = false;
+                    for (String line; !(line = response.readLine()).isEmpty();)
+                        version |= line.equalsIgnoreCase("Miqat-Protocol: " + app.config.version);
+                    String expected = status == 409 ? "{\"error\":\"protocol-mismatch\"}" : "{\"status\":\"busy\"}";
+                    check(version && expected.equals(response.readLine()), "Versioned response for " + action);
+                }
+            }
+            return null;
+        };
+        if ("".equals(notice)) request.call();
+        else observeNotice(test, request, notice, action);
+    }
+    @SuppressWarnings("deprecation")
+    private static void observeNotice(Instrumentation test, Callable<Void> call, String notice, String action) throws Exception {
+        FutureTask<Void> request = new FutureTask<>(call);
+        UiAutomation automation = test.getUiAutomation();
+        try {
+            AccessibilityEvent event = automation.executeAndWaitForEvent(request,
+                e -> e.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
+                    && android.text.TextUtils.equals(test.getTargetContext().getPackageName(),e.getPackageName())
+                    && String.valueOf(e.getClassName()).startsWith("android.widget.Toast"), notice == null ? 1200 : 5000);
+            try {
+                check(notice != null && event.getText().stream().anyMatch(notice::contentEquals), "Localized update instruction for " + action);
+            } finally { event.recycle(); }
+        } catch (TimeoutException timeout) {
+            if (notice != null) throw timeout;
+        } finally { request.get(); }
     }
     static Set<String> bindings(Instrumentation test)throws Exception {
         Set<String> bound=new LinkedHashSet<>();PairingActivity activity=launch(test);CompanionApplication app=(CompanionApplication)activity.getApplication();
@@ -97,7 +151,7 @@ final class CompanionDeviceCheck {
     }
     static void run(Instrumentation test) {
         Bundle result=new Bundle();int code=0;SharedPreferences prefs=Prefs.of(test.getTargetContext());Map<String,?> saved=prefs.getAll();
-        PairingActivity activity=null;String clientId=null;CompanionApplication app=null;
+        PairingActivity activity=null;String clientId=null;CompanionApplication app=null;LanConfig shipped=null;
         try {
             check(android.os.Build.HARDWARE.contains("ranchu") || android.os.Build.FINGERPRINT.contains("generic"),"This check is restricted to an owned emulator");
             phase(test,"Pairing bindings");
@@ -111,17 +165,31 @@ final class CompanionDeviceCheck {
             check(app.pairing.clients().isEmpty(),"No existing emulator trust may be replaced");app.open();until(()->!host.token.isEmpty());
             LanClient client=new LanClient(new Endpoint("https://127.0.0.1:"+app.config.port,app.identity.pin,app.config.port,true),app.config,app.identity.encodedCertificate());
             java.lang.reflect.Field factory=LanClient.class.getDeclaredField("factory");factory.setAccessible(true);
-            try(javax.net.ssl.SSLSocket socket=(javax.net.ssl.SSLSocket)((javax.net.ssl.SSLSocketFactory)factory.get(client)).createSocket("127.0.0.1",app.config.port)) {
+            SSLSocketFactory sockets=(SSLSocketFactory)factory.get(client);
+            try(SSLSocket socket=(SSLSocket)sockets.createSocket("127.0.0.1",app.config.port)) {
                 socket.setSoTimeout(app.config.timeoutMillis);socket.setEnabledProtocols(new String[]{"TLSv1.2"});socket.startHandshake();
                 check(socket.getSession().getProtocol().equals("TLSv1.2"),"TLS 1.2 works with the pinned standard trust anchor");
             }
-            String token=app.token,nonce=app.pairing.token();
+            String nonce=app.pairing.token();
             Map<String,?> beforePair=prefs.getAll();
+            JSONObject attempt=Json.object("name","Version fixture").put("nonce",nonce).put("token",app.pairing.token());
+            reply(test,app,sockets,2,"pair",attempt,null,403,null);
+            reply(test,app,sockets,2,"pair",attempt.put("token",app.token),null,409,"حدّث ميقات على تلفازك");
+            check(app.pairing.pending(SystemClock.elapsedRealtime())==null,"Mismatch leaves the pairing window available");
+            click(test,activity,"pairing.cancel");click(test,activity,"pairing.open");until(()->!host.token.isEmpty());
+            String token=app.token;
             check(client.call("POST","/v1/pair",new JSONObject().put("token",token).put("nonce",nonce).put("name","Round-trip fixture"),null).status==200,"Pair request");
             click(test,activity,"pairing.approve");until(()->host.pairing.poll(token,nonce,SystemClock.elapsedRealtime())!=null);
-            JSONObject grant=client.call("POST","/v1/pair-status",new JSONObject().put("token",token).put("nonce",nonce),null).body;
+            JSONObject poll=Json.object("token",token).put("nonce",app.pairing.token());
+            reply(test,app,sockets,2,"pair-status",poll,null,403,null);
+            reply(test,app,sockets,2,"pair-status",poll.put("nonce",nonce),null,409,"حدّث ميقات على تلفازك");
+            JSONObject grant=client.call("POST","/v1/pair-status",poll,null).body;
             clientId=grant.getString("id");String credential=clientId+"."+grant.getString("secret");
+            reply(test,app,sockets,2,"pair-complete",new JSONObject(),clientId+"."+app.pairing.token(),403,null);
+            reply(test,app,sockets,2,"pair-complete",new JSONObject(),credential,409,"");
+            check(app.pairing.clients().isEmpty() && !app.pairing.authenticate(clientId,grant.getString("secret")),"Mismatched completion preserves the pending grant");
             check(client.call("POST","/v1/pair-complete",new JSONObject(),credential).status==200,"Pair completion");
+            reply(test,app,sockets,2,"adhan-fajr",null,credential,400,null);
             check(client.call("GET","/v1/info",null,credential).status==200,"Authenticated reconnect");
             check(prefs.getAll().equals(beforePair),"Pair/connect never writes settings");
             check(client.call("GET","/v1/remote",null,null).status==403,"Remote capabilities require authentication");
@@ -266,6 +334,21 @@ final class CompanionDeviceCheck {
                 try(java.io.InputStream in=app.getAssets().open("adhan/almalki.mp3")){
                     java.nio.file.Files.copy(in,audio.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 }
+                FutureTask<Void> overlap=new FutureTask<>(()->{
+                    for(String slot:new String[]{"adhan-default","adhan-fajr"})reply(test,host,sockets,2,slot,null,credential,200,null);
+                    return null;
+                });
+                try(InputStream first=new FileInputStream(audio){
+                    @Override public int read(byte[] bytes,int offset,int length)throws IOException {
+                        overlap.run();
+                        return super.read(bytes,offset,length);
+                    }
+                }){
+                    java.lang.reflect.Field settings=CompanionApplication.class.getDeclaredField("settings");
+                    settings.setAccessible(true);
+                    check(((CompanionSettings)settings.get(host)).recording(false,first,(int)audio.length(),false)==null,"Incompatible recording stays unsaved");
+                    overlap.get(2,java.util.concurrent.TimeUnit.SECONDS);
+                }
                 String unauthorized=credential.substring(0,credential.length()-1)+(credential.endsWith("A")?"B":"A");
                 try {
                     check(client.recording(false,audio,unauthorized).status==403,"Unapproved upload is denied");
@@ -326,13 +409,48 @@ final class CompanionDeviceCheck {
             until(()->!host.foreground&&!host.listening());
             PairingActivity closing=activity;test.runOnMainSync(closing::finish);activity=null;
             try{client.call("GET","/v1/info",null,credential);throw new AssertionError("Listener survived app backgrounding");}catch(java.io.IOException expected){}
+            shipped=host.config;
+            host.config=new LanConfig(LanConfig.read(host).put("version",2));
+            check(prefs.edit().putString("locale","en").commit(),"English version fixture");
             activity=launch(test);until(host::listening);
-            check(client.call("GET","/v1/info",null,credential).status==200,"Approved phone reconnects after foreground return");
+            LanClient compatible=new LanClient(new Endpoint("https://127.0.0.1:"+host.config.port,host.identity.pin,host.config.port,true),host.config,host.identity.encodedCertificate());
+            check(compatible.call("GET","/v1/settings",null,credential).body.has("values"),"Matching v2 phone reads settings");
+            Map<String,?> beforeMismatch=prefs.getAll();
+            JSONObject update=Json.object("expected",Json.object("display.size","120")).put("changes",Json.object("display.size","100"));
+            reply(test,host,sockets,1,"settings",Json.object("changes",Json.object("display.size","100")),credential,400,null);
+            reply(test,host,sockets,1,"settings",new JSONObject(update.toString()).put("changes",Json.object("display.size","large")),credential,400,null);
+            UpdateVisitDeviceCheck.cover(test,activity);
+            try { reply(test,host,sockets,1,"settings",update,credential,409,null); }
+            finally { DeviceTestSettings.shell(test,"input keyevent KEYCODE_BACK");until(activity::hasWindowFocus); }
+            long pairingRevision=host.pairing.revision(SystemClock.elapsedRealtime());
+            android.app.Activity buttons=test.startActivitySync(new Intent(host,RemoteButtonsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            try {
+                until(()->host.pairing.revision(SystemClock.elapsedRealtime())!=pairingRevision);
+                reply(test,host,sockets,1,"settings",update,credential,409,"Update Miqat on your phone");
+            } finally { test.runOnMainSync(buttons::finish);test.waitForIdleSync(); }
+            check(beforeMismatch.equals(prefs.getAll()),"Incompatible sync preserves TV settings");
+            PairingActivity paired=activity;
+            for(int scale:new int[]{80,100,150}) {
+                click(test,paired,"pairing.open");until(()->!host.token.isEmpty());click(test,paired,"pairing.cancel");
+                check(prefs.edit().putInt("ui_scale",scale).commit(),"Paired screen size");
+                test.runOnMainSync(()->{paired.loadSettings(null);paired.build();});test.waitForIdleSync();
+                FutureTask<View> capture=new FutureTask<>(paired::getCurrentFocus);
+                test.runOnMainSync(capture);
+                View focused=capture.get();
+                test.runOnMainSync(()->check(focused!=null&&("pairing.open".equals(focused.getTag())||"pairing.revoke".equals(focused.getTag())),"Paired control has focus at "+scale));
+                observeNotice(test,()->{
+                    check(client.pairedVersion(credential,"android")==2,"Existing grant discovers the updated TV");
+                    return null;
+                },"Update Miqat on your phone","info");
+                test.runOnMainSync(()->check(paired.hasWindowFocus()&&paired.getCurrentFocus()==focused,"Update notice preserves D-pad focus at "+scale));
+            }
             revoke(test,activity,clientId);until(()->host.pairing.clients().isEmpty());clientId=null;
+            reply(test,host,sockets,1,"settings",update,credential,403,null);
             check(client.call("GET","/v1/settings",null,credential).status==403,"Revocation protects real settings");
-            result.putString("stream","PASS: bilingual TV pairing controls and QR decode; real pinned-TLS settings read/apply, defaults, conflicts, preservation, foreground-only listener and revocation (owned phone emulator)\n");code=-1;
+            result.putString("stream","PASS: bilingual TV pairing controls, QR decode and scoped protocol mismatch notices; real pinned-TLS settings read/apply, defaults, conflicts, preservation, foreground-only listener and revocation (owned TV emulator)\n");code=-1;
         } catch(Throwable error){result.putString("stream",android.util.Log.getStackTraceString(error));}
         finally {
+            if(shipped!=null)app.config=shipped;
             if(app!=null&&clientId!=null)try{app.pairing.revoke(clientId);}catch(Exception ignored){}
             if(activity!=null){PairingActivity close=activity;test.runOnMainSync(close::finish);}
             SharedPreferences.Editor restore=prefs.edit().clear();
