@@ -53,9 +53,7 @@ final class PhoneControls implements SharedUiBindings {
     @Override public AndroidUiBinding bindAppearanceBackground(Choice control) { return control.carousel(); }
     @Override public AndroidUiBinding bindAppearanceApply(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindAppearanceCountdown(Choice control) { return control.segments(); }
-    @Override public AndroidUiBinding bindAppearancePosition(Choice control) { return control.segments(); }
     @Override public AndroidUiBinding bindAppearancePrayers(Choice control) { return control.segments(); }
-    @Override public AndroidUiBinding bindAppearanceMihrabOpacity(NumberControl control) { return control.stepper(); }
     @Override public AndroidUiBinding bindAppearanceReset(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindAppearanceLighting(NumberControl control) { return control.stepper(); }
     @Override public AndroidUiBinding bindAppearanceCycle(Choice control) { return control.segments(); }

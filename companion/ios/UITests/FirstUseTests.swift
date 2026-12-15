@@ -32,7 +32,10 @@ final class FirstUseTests: XCTestCase {
         tap(continueSetup)
         finishSetup(in: app)
 
-        XCTAssertTrue(app.buttons["London"].waitForExistence(timeout: 10))
+        let card = app.descendants(matching: .any)["phone.home.date-city"].firstMatch
+        XCTAssertTrue(card.buttons["London"].waitForExistence(timeout: 10))
+        XCTAssertTrue(card.descendants(matching: .any)["phone.home.countdown"].firstMatch.exists)
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "phone.home.countdown").count, 1)
         reveal(app.buttons["miqat.prayer.0"], in: app)
         reveal(app.staticTexts["Sunrise"], in: app)
         for index in [2, 3, 4, 5] {
@@ -1234,39 +1237,32 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(app.navigationBars[arabic ? "المظهر والعرض" : "Appearance & display"].waitForExistence(timeout: 10))
         let countdown = app.segmentedControls["appearance.countdown"]
         let hidden = countdown.buttons[arabic ? "مخفي" : "Hidden"]
-        reveal(hidden, in: app)
+        let compact = countdown.buttons[arabic ? "شريط مدمج" : "Compact bar"]
+        reveal(compact, in: app)
+        XCTAssertEqual(countdown.buttons.count, 2)
+        XCTAssertTrue(compact.isSelected)
         XCTAssertEqual(countdown.label, arabic ? "العد التنازلي للصلاة" : "Prayer countdown")
         tap(hidden)
         XCTAssertTrue(hidden.isSelected)
-        let position = app.segmentedControls["appearance.position"]
-        let left = position.buttons[arabic ? "يسار" : "Left"]
-        reveal(left, in: app)
-        XCTAssertEqual(position.label, arabic ? "موضع العد التنازلي" : "Countdown position")
-        tap(left)
-        XCTAssertTrue(left.isSelected)
+        XCTAssertFalse(app.segmentedControls["appearance.position"].exists)
+        XCTAssertFalse(app.steppers["appearance.mihrab-opacity"].exists)
         let information = app.segmentedControls["appearance.prayers"]
         let next = information.buttons[arabic ? "القادمة فقط" : "Next only"]
         reveal(next, in: app)
         XCTAssertEqual(information.label, arabic ? "معلومات الصلاة" : "Prayer information")
         tap(next)
         XCTAssertTrue(next.isSelected)
-        let opacity = app.steppers["appearance.mihrab-opacity"]
-        let increase = opacity.buttons["appearance.mihrab-opacity-Increment"]
-        reveal(increase, in: app)
-        XCTAssertEqual(opacity.value as? String, arabic ? "٨٥" : "85")
-        tap(increase)
-        XCTAssertEqual(opacity.value as? String, arabic ? "٩٠" : "90")
         tap(app.tabBars.buttons[arabic ? "الصلاة" : "Prayer"])
+        let card = app.descendants(matching: .any)["phone.home.date-city"].firstMatch
+        XCTAssertGreaterThanOrEqual(card.buttons.count, 2)
         XCTAssertFalse(app.descendants(matching: .any)["phone.home.countdown"].firstMatch.exists)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "miqat.prayer.")).count, 1)
         tap(app.tabBars.buttons[arabic ? "الإعدادات" : "Settings"])
         let reset = app.buttons["appearance.reset"]
         reveal(reset, in: app)
         tap(reset)
-        reveal(increase, in: app, direction: .down)
-        XCTAssertEqual(opacity.value as? String, arabic ? "٨٥" : "85")
-        let mihrab = countdown.buttons[arabic ? "محراب" : "Mihrab"]
-        reveal(mihrab, in: app, direction: .down)
-        XCTAssertTrue(mihrab.isSelected)
+        reveal(compact, in: app, direction: .down)
+        XCTAssertTrue(compact.isSelected)
     }
 
     @MainActor

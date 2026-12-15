@@ -49,7 +49,7 @@ policy. Its control catalog describes changes the phone can send to the TV.
   catalogs use list pickers. Declared missing options stay missing.
 - Standard numbers edit inline with − / +. Each valid step saves immediately; Back
   keeps the value and returns focus to the originating row. Steps: display size
-  10%, Adhan volume and Home mihrab opacity 5%, Hijri, prayer offsets and lighting
+  10%, Adhan volume and TV Home mihrab opacity 5%, Hijri, prayer offsets and lighting
   1. The room bearing
   (0–359°) uses its compass card with a 5° horizontal step; clockwise stays physical
   Right in either language and an unset bearing stays unset until confirmed.

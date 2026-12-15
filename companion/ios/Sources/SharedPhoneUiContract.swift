@@ -39,7 +39,7 @@ protocol SharedPhoneUiContract {
     static func bindDisplayOpenBar() -> HiddenPhoneUiBinding<PhoneActionBinding>
     static func bindDisplayOpenClock() -> PhoneActionBinding
     static func bindAppearanceCountdown() -> PhoneChoiceBinding
-    static func bindAppearancePosition() -> PhoneChoiceBinding
+    static func bindAppearancePosition() -> HiddenPhoneUiBinding<PhoneChoiceBinding>
     static func bindAppearancePrayers() -> PhoneChoiceBinding
     static func bindAppearanceFavourites() -> HiddenPhoneUiBinding<PhoneChoiceBinding>
     static func bindAppearancePresets() -> PhoneChoiceBinding
@@ -47,7 +47,7 @@ protocol SharedPhoneUiContract {
     static func bindAppearanceTheme() -> PhoneChoiceBinding
     static func bindAppearanceBackground() -> PhoneChoiceBinding
     static func bindAppearanceApply() -> PhoneActionBinding
-    static func bindAppearanceMihrabOpacity() -> PhoneNumberBinding
+    static func bindAppearanceMihrabOpacity() -> HiddenPhoneUiBinding<PhoneNumberBinding>
     static func bindAppearanceLighting() -> PhoneNumberBinding
     static func bindAppearanceCycle() -> PhoneChoiceBinding
     static func bindAppearanceFocusLighting() -> HiddenPhoneUiBinding<PhoneToggleBinding>
@@ -146,9 +146,17 @@ extension SharedPhoneUiContract {
         HiddenPhoneUiBinding(id: "display.open-bar", state: "product-hidden",
                              reason: "The iPhone app opens prayer times on Home and omits a shortcut for an in-app prayer bar.")
     }
+    static func bindAppearancePosition() -> HiddenPhoneUiBinding<PhoneChoiceBinding> {
+        HiddenPhoneUiBinding(id: "appearance.position", state: "product-hidden",
+                             reason: "The phone countdown has a fixed place in the date and city card.")
+    }
     static func bindAppearanceFavourites() -> HiddenPhoneUiBinding<PhoneChoiceBinding> {
         HiddenPhoneUiBinding(id: "appearance.favourites", state: "product-hidden",
                              reason: "The iPhone Home layout omits the row-layout setting for app-owned favourite shortcuts.")
+    }
+    static func bindAppearanceMihrabOpacity() -> HiddenPhoneUiBinding<PhoneNumberBinding> {
+        HiddenPhoneUiBinding(id: "appearance.mihrab-opacity", state: "product-hidden",
+                             reason: "Phone Home displays the countdown without a mihrab panel.")
     }
     static func bindAppearanceFocusLighting() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
         HiddenPhoneUiBinding(id: "appearance.focus-lighting", state: "product-hidden",
@@ -320,9 +328,7 @@ enum SharedPhoneUiDefinition {
     static let displaySize = PhoneUiDefinition(id: "display.size", label: "uiSize")
     static let displayOpenClock = PhoneUiDefinition(id: "display.open-clock", label: "clockScreen")
     static let appearanceCountdown = PhoneUiDefinition(id: "appearance.countdown", label: "homeCountdown",
-        choices: ["mihrab", "compact", "hidden"])
-    static let appearancePosition = PhoneUiDefinition(id: "appearance.position", label: "homePosition",
-        choices: ["auto", "left", "right", "top", "bottom"])
+        choices: ["compact", "hidden"])
     static let appearancePrayers = PhoneUiDefinition(id: "appearance.prayers", label: "homePrayers",
         choices: ["all", "current", "next", "both", "none"])
     static let appearancePresets = PhoneUiDefinition(id: "appearance.presets", label: "appearancePresets", storageId: "appearance.preset",
@@ -333,7 +339,6 @@ enum SharedPhoneUiDefinition {
     static let appearanceBackground = PhoneUiDefinition(id: "appearance.background", label: "backgroundRow",
         choices: ["miqat_signature", "theme", "lattice", "plain", "panorama", "daylight", "mountains", "dunes", "halo", "night_sky", "arches", "eight_point_stars", "mashrabiya", "arabesque", "star_tiles", "rosettes", "octagon_lattice", "corner_medallions", "dusk_peaks", "golden_coast", "moon_lake", "aurora_sky", "tea_hills", "monsoon", "miqat_quiet"])
     static let appearanceApply = PhoneUiDefinition(id: "appearance.apply", label: "applyAppearance")
-    static let appearanceMihrabOpacity = PhoneUiDefinition(id: "appearance.mihrab-opacity", label: "mihrabOpacity")
     static let appearanceLighting = PhoneUiDefinition(id: "appearance.lighting", label: "lightingRow")
     static let appearanceCycle = PhoneUiDefinition(id: "appearance.cycle", label: "appearanceCycle",
         choices: ["0", "15", "30"])

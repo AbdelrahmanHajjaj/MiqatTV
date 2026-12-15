@@ -4,26 +4,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 final class PhoneStorageLayoutCheck {
     static void run(Catalog catalog, JSONObject source) throws Exception {
-        JSONObject fixture = new JSONObject(source.toString());
-        JSONObject contract = fixture.getJSONObject("contract");
-        JSONArray controls = contract.getJSONArray("controls"), presented = contract.getJSONArray("presentedIds");
-        List<String> excluded = List.of("appearance.position", "appearance.mihrab-opacity");
-        for (int i = presented.length() - 1; i >= 0; i--)
-            if (excluded.contains(presented.getString(i))) presented.remove(i);
-        for (int i = controls.length() - 1; i >= 0; i--) {
-            JSONObject control = controls.getJSONObject(i);
-            String id = control.getString("id");
-            if (excluded.contains(id)) controls.remove(i);
-            if (id.equals("appearance.countdown")) control.put("choices", new JSONArray(List.of("compact", "hidden"))).put("default", "compact");
-        }
-        PhoneData data = new PhoneData(catalog, fixture);
+        PhoneData data = new PhoneData(catalog, source);
         Map<String, String> fields = new LinkedHashMap<>(data.defaults);
         fields.putAll(Map.of("appearance.countdown", "mihrab", "appearance.position", "bottom", "appearance.mihrab-opacity", "70"));
         String record = new JSONObject().put("version", 18).put("values", new JSONObject(fields)).toString();

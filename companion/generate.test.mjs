@@ -21,10 +21,9 @@ const archived = androidSavedChoices.find(row => row.version === 18);
 test('narrowing both phone layouts preserves the entire schema 18 storage snapshot', () => {
   const profile = structuredClone(phoneProfile);
   const countdown = profile.layout.sections.appearance.find(row => row.id === 'appearance.countdown');
-  delete countdown.defaultSource;
-  Object.assign(countdown, {choices: ['compact', 'hidden'], default: 'compact'});
+  countdown.choices = ['compact'];
   for (const target of Object.values(profile.layout.platforms)) {
-    target.excluded.push({id: 'appearance.position', reason: 'Excluded in the fixture.'});
+    target.excluded = target.excluded.filter(row => row.id !== 'appearance.mihrab-opacity');
     target.gaps.push({id: 'appearance.mihrab-opacity', state: 'unimplemented', reason: 'Gapped in the fixture.'});
   }
   assert.deepEqual(captureAndroidPhoneSavedChoices(profile), archived);
@@ -842,6 +841,7 @@ test('generation is deterministic and never includes network addresses or audio 
 test('companion copy is bilingual and compact/mihrab positions remain independently editable',()=>{
   for(const [key,value] of Object.entries(data.text))assert.ok(value.ar?.trim()&&value.en?.trim(),key);
   for(const controls of Object.values(data.profiles)) {
+    assert.deepEqual(controls.find(x=>x.id==='appearance.countdown').options.map(x=>x.value),['mihrab','compact','hidden']);
     assert.deepEqual(controls.find(x=>x.id==='appearance.position').options.map(x=>x.value),['auto','left','right']);
     assert.deepEqual(controls.find(x=>x.id==='appearance.compact-position').options.map(x=>x.value),['top','bottom']);
   }
@@ -960,10 +960,14 @@ test('phone radio uses the canonical station catalog and playback actions',()=>{
  }
 });
 
-test('phone Home layout keeps the shared choices and legacy defaults',()=>{
+test('phone Home narrows the menu and retains its storage domain',()=>{
  for (const platform of ['android','ios']) {
    const {contract}=generatePhone(platform);
-   const get=id=>contract.controls.find(control=>control.id===id);
+   const get=id=>contract.storage.find(control=>control.id===id);
+   const countdown=contract.controls.find(control=>control.id==='appearance.countdown');
+   assert.deepEqual([countdown.choices,countdown.default],[['compact','hidden'],'compact']);
+   for (const id of ['appearance.position','appearance.mihrab-opacity'])
+     assert.ok(!contract.presentedIds.includes(id) && !contract.controls.some(control=>control.id===id));
    assert.deepEqual(get('appearance.countdown').choices,['mihrab','compact','hidden']);
    assert.deepEqual(get('appearance.position').choices,['auto','left','right','top','bottom']);
    assert.deepEqual(get('appearance.prayers').choices,['all','current','next','both','none']);

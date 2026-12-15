@@ -544,25 +544,23 @@ private struct HomeLayoutSettings: View {
 
     var body: some View {
         layoutChoice(PhoneUi.bindAppearanceCountdown(), $preferences.homeCountdown, labels("homeCountdowns"))
-        layoutChoice(PhoneUi.bindAppearancePosition(), $preferences.homePosition, labels("homeSides") + labels("homeBars"))
         layoutChoice(PhoneUi.bindAppearancePrayers(), $preferences.homePrayers, labels("homePrayerModes"))
-        let opacity = PhoneUi.bindAppearanceMihrabOpacity()
-        opacity.stepper(value: $preferences.mihrabOpacity) {
-            LabeledContent(opacity.definition.title(preferences),
-                           value: preferences.displayDigits("\(preferences.mihrabOpacity)%"))
-        }
         PhoneUi.bindAppearanceReset().button(preferences) { preferences.resetHomeLayout() }
     }
 
     private func labels(_ id: String) -> [String] { PhoneData.list(id, arabic: preferences.arabic) }
 
     private func layoutChoice(_ control: PhoneChoiceBinding, _ value: Binding<String>, _ names: [String]) -> some View {
-        VStack(alignment: .leading) {
+        let domain = UiContract.shared.choices(id: control.definition.id)
+        let choices = (0..<Int(domain.size)).map { domain.get(index: Int32($0)) as String? }
+        return VStack(alignment: .leading) {
             Text(control.title(preferences)).accessibilityHidden(true)
             ScrollView(.horizontal) {
                 control.picker(preferences, selection: value) {
-                    ForEach(control.choices.indices, id: \.self) { index in
-                        Text(names[index]).tag(control.choices[index])
+                    ForEach(control.choices, id: \.self) { choice in
+                        if let index = choices.firstIndex(of: choice) {
+                            Text(names[index]).tag(choice)
+                        }
                     }
                 }
                 .pickerStyle(.segmented)
