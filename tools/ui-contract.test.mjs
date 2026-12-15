@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { effectivePhoneGaps, indexedPhoneStrings, resolvePhoneUi, validateUiContract, validateUiGaps, validateUiChoiceGaps, uiChoices, renderUiCatalog, renderUiGaps, sharedUiMethodName } from './ui-contract.mjs';
+import { phoneUnavailable, resolvePhoneUi } from './phone-ui-profile.mjs';
+import { tvCatalog } from './tv-ui-profile.mjs';
+import { indexedPhoneStrings, validateUiContract, validateUiGaps, validateUiChoiceGaps, uiChoices, renderUiCatalog, renderUiGaps, sharedUiMethodName } from './ui-contract.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const json = path => JSON.parse(read(path));
@@ -32,43 +34,63 @@ for (const [id, key] of [['reminders.before', 'remindChoices'], ['reminders.clos
 
 const phone = json('shared/data/phone-ui-contract.json');
 const bars = ['display.bar-mode', 'display.bar-position'];
-const digits = {id: 'display.digits', section: 'appearance', default: 'auto'};
-const fixtureControls = controls.filter(control => bars.includes(control.id) || control.id === digits.id);
-const common = {controls: [], actions: [], shared: [
-  ...bars.map(id => ({id, state: 'unimplemented', reason: 'The TV bar is hidden.'})), digits,
-]};
-const platformBars = reason => [...bars].reverse().map(id => ({id, state: 'product-hidden', reason}));
-const split = {...common, shared: [...bars.map(id => ({id})), digits],
-  androidGaps: platformBars('The Android phone omits the TV bar.'), iosGaps: platformBars('The iPhone omits the TV bar.')};
-for (const platform of ['android', 'ios']) {
-  assert.deepEqual(resolvePhoneUi(fixtureControls, split, platform), resolvePhoneUi(fixtureControls, common, platform));
-  const hidden = effectivePhoneGaps(split, platform);
-  assert.deepEqual(hidden.map(gap => gap.id), bars);
-  assert.ok(hidden.every(gap => gap.state === 'product-hidden'));
+const digits = 'display.digits';
+const fixtureControls = controls.filter(control => bars.includes(control.id) || control.id === digits);
+const fixture = {
+  controls: [], actions: [], storage: [{id: digits, default: 'auto'}],
+  layout: {
+    sections: {appearance: [{id: digits, component: 'segments', choices: 'definition', defaultSource: 'storage'}]},
+    choiceGaps: [], gaps: bars.map(id => ({id, state: 'unimplemented', reason: 'TV bar only.'})),
+    platforms: {'android-phone': {gaps: [], excluded: []}, iphone: {gaps: [], excluded: []}},
+  },
+};
+const split = structuredClone(fixture);
+split.layout.gaps = [];
+for (const [platform, decisions] of Object.entries(split.layout.platforms)) {
+  decisions.excluded = bars.map(id => ({id, reason: platform + ' omits the TV bar.'}));
 }
+for (const platform of ['android', 'ios']) {
+  assert.deepEqual(resolvePhoneUi(fixtureControls, split, platform), resolvePhoneUi(fixtureControls, fixture, platform));
+  const hidden = phoneUnavailable(split, platform);
+  assert.deepEqual(hidden.map(entry => entry.id), bars);
+  assert.ok(hidden.every(entry => entry.state === 'excluded'));
+}
+const missingIosBar = structuredClone(split);
+missingIosBar.layout.platforms.iphone.excluded.shift();
+assert.throws(() => resolvePhoneUi(fixtureControls, missingIosBar), /Missing iphone presentation decision: display\.bar-mode/);
 const hiddenChoice = {id: bars[0], values: ['tab'], state: 'unimplemented', reason: 'TV bar only.'};
-assert.throws(() => resolvePhoneUi(fixtureControls, {...split, choiceGaps: [hiddenChoice]}), /Invalid UI choice gap/);
-const missingIosBar = {...split, iosGaps: split.iosGaps.filter(gap => gap.id !== bars[0])};
-assert.throws(() => resolvePhoneUi(fixtureControls, missingIosBar), /ID-only phone binding needs a gap on both platforms: display\.bar-mode/);
-assert.throws(() => validateUiGaps(split.androidGaps, fixtureControls), /Invalid UI gap/);
-assert.throws(() => validateUiChoiceGaps([{...hiddenChoice, state: 'product-hidden'}], fixtureControls, []), /Invalid UI gap/);
-const digitGap = {id: digits.id, state: 'product-hidden', reason: 'The Android phone hides its digit picker.'};
-const singlePhone = {...common, androidGaps: [digitGap],
-  choiceGaps: [{id: digits.id, values: ['eastern'], state: 'unimplemented', reason: 'One digit option is missing.'}]};
-assert.ok(!resolvePhoneUi(fixtureControls, singlePhone).controls.some(control => control.id === digits.id));
-assert.deepEqual(resolvePhoneUi(fixtureControls, singlePhone, 'ios').controls.find(control => control.id === digits.id).choices,
+const conflicting = structuredClone(split);
+conflicting.layout.choiceGaps.push(hiddenChoice);
+assert.throws(() => resolvePhoneUi(fixtureControls, conflicting), /Invalid UI choice gap/);
+conflicting.layout.choiceGaps = [];
+conflicting.layout.platforms.iphone.gaps.push({id: bars[0], state: 'unimplemented', reason: 'Missing TV bar.'});
+assert.throws(() => resolvePhoneUi(fixtureControls, conflicting), /Conflicting phone decisions/);
+assert.throws(() => validateUiGaps(split.layout.platforms.iphone.excluded, fixtureControls), /Invalid UI gap/);
+assert.throws(() => validateUiChoiceGaps([{...hiddenChoice, state: 'excluded'}], fixtureControls, []), /Invalid UI gap/);
+const singlePhone = structuredClone(fixture);
+singlePhone.layout.platforms['android-phone'].excluded.push({id: digits, reason: 'Android omits its digit picker.'});
+singlePhone.layout.choiceGaps.push({id: digits, values: ['eastern'], state: 'unimplemented', reason: 'Missing digit option.'});
+assert.ok(!resolvePhoneUi(fixtureControls, singlePhone).controls.some(control => control.id === digits));
+assert.deepEqual(resolvePhoneUi(fixtureControls, singlePhone, 'ios').controls.find(control => control.id === digits).choices,
   ['auto', 'western']);
 const sharedVolume = controls.find(c => c.id === 'reminders.volume');
 const phoneVolume = resolvePhoneUi(controls, phone).controls.find(c => c.id === sharedVolume.id);
 assert.deepEqual([phoneVolume.minimum, phoneVolume.maximum, phoneVolume.step], sharedVolume.bounds);
 assert.equal(phoneVolume.label, sharedVolume.label);
-assert.throws(() => resolvePhoneUi(controls, {...phone, shared: phone.shared.filter(binding => binding.id !== sharedVolume.id)}),
-  /requires one phone binding/);
-const gaps = phone.shared.map(binding => binding.id === sharedVolume.id
-  ? {id: binding.id, state: 'unimplemented', reason: 'No phone playback implementation.'} : binding);
-assert.equal(resolvePhoneUi(controls, {...phone, shared: gaps}).controls.some(c => c.id === sharedVolume.id), false);
-assert.throws(() => resolvePhoneUi(controls, {...phone, shared: phone.shared.map(binding =>
-  binding.id === sharedVolume.id ? {...binding, step: 10} : binding)}), /Invalid phone shared UI binding/);
+const reordered = structuredClone(phone);
+reordered.layout.sections.appearance.reverse();
+assert.deepEqual(resolvePhoneUi(controls, reordered).appearanceRows, resolvePhoneUi(controls, phone).appearanceRows.toReversed());
+const changed = structuredClone(phone);
+changed.layout.sections.audio = changed.layout.sections.audio.filter(row => row.id !== sharedVolume.id);
+assert.throws(() => resolvePhoneUi(controls, changed), /Missing android-phone presentation decision/);
+changed.layout.gaps.push({id: sharedVolume.id, state: 'unimplemented', reason: 'No phone playback implementation.'});
+assert.ok(!resolvePhoneUi(controls, changed).controls.some(c => c.id === sharedVolume.id));
+const invalidRow = structuredClone(phone);
+invalidRow.layout.sections.audio.find(row => row.id === sharedVolume.id).step = 10;
+assert.throws(() => resolvePhoneUi(controls, invalidRow), /Invalid phone row/);
+const invalidStorage = structuredClone(phone);
+invalidStorage.storage.find(binding => binding.id === sharedVolume.id).default = '101';
+assert.throws(() => resolvePhoneUi(controls, invalidStorage), /Invalid phone numeric default/);
 for (const change of [
   c => { c.id = '../invalid'; },
   c => { c.id = ['prayer.location']; },
@@ -125,8 +147,8 @@ for (const change of [g => { g.values = []; }, g => { g.values = ['unknown']; },
   const modified = structuredClone(choiceGap); change(modified);
   assert.throws(() => validateUiChoiceGaps([modified], controls, []), /Invalid UI choice gap/);
 }
-profiles.push(['Phone', phone.shared.filter(binding => binding.state), phone.choiceGaps]);
-profiles.push(['Android phone', phone.androidGaps], ['iPhone', phone.iosGaps]);
+profiles.push(['Phone', phone.layout.gaps, phone.layout.choiceGaps]);
+profiles.push(['Android phone', phone.layout.platforms['android-phone'].gaps], ['iPhone', phone.layout.platforms.iphone.gaps]);
 const projected = resolvePhoneUi(controls, phone);
 const phoneControl = id => projected.controls.find(c => c.id === id);
 assert.equal(phoneControl('appearance.preset').component, 'carousel');
@@ -138,6 +160,6 @@ assert.deepEqual(projected.appearanceRows.map(row => row.component), ['carousel'
 for (const [id, source] of [['prayer.location', 'cities'], ['reminders.voice', 'voices'], ['radio.station', 'stations']]) {
   assert.deepEqual(uiChoices(controls.find(c => c.id === id)), json('shared/data/' + source + '.json').map(c => c.id));
 }
-assert.equal(read('shared/core/src/commonMain/kotlin/tv/miqat/core/UiCatalog.kt'), renderUiCatalog(controls));
+assert.equal(read('shared/core/src/commonMain/kotlin/tv/miqat/core/UiCatalog.kt'), renderUiCatalog(tvCatalog(controls, json('shared/data/tv-ui-contract.json'))));
 assert.equal(read('docs/UI-GAPS.md'), renderUiGaps(profiles));
 console.log('PASS: semantic UI catalog, bilingual label references, explicit gap reasons and generated core/report.');

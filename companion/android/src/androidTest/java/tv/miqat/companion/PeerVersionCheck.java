@@ -13,7 +13,7 @@ final class PeerVersionCheck implements AutoCloseable {
     private final SSLServerSocket listener;
     private final FutureTask<Void> worker;
     private volatile String header = "", profile = "android", name = "Fixture TV", missingRemote;
-    private volatile int version = 1, status = 200, posts;
+    private volatile int version = 1, status = 200, afterAck = 200, posts;
     private volatile String commands = "[\"device.home\",\"fixture.new-command\"]";
 
     private PeerVersionCheck(TlsIdentity identity, String credential, String settings) throws Exception {
@@ -23,13 +23,23 @@ final class PeerVersionCheck implements AutoCloseable {
             try {
                 while (!listener.isClosed()) try (var socket = listener.accept()) {
                     socket.setSoTimeout(5000);
-                    Http.Request request = Http.read(socket.getInputStream(), 65536);
+                    var input = new java.io.DataInputStream(socket.getInputStream());
+                    byte[] prefix = new byte["POST /v2/".length()];
+                    input.readFully(prefix);
+                    boolean candidatePost = "POST /v2/".equals(new String(prefix, StandardCharsets.US_ASCII));
+                    byte[] route = candidatePost ? "POST /v1/".getBytes(StandardCharsets.US_ASCII) : prefix;
+                    Http.Request request = Http.read(new java.io.SequenceInputStream(new java.io.ByteArrayInputStream(route), input), 65536);
                     check(("Bearer " + credential).equals(request.headers.get("authorization")));
                     if (request.method.equals("POST")) posts++;
                     String body = switch (request.path) {
                         case "/v1/info" -> Json.object("protocol", version).put("name", name).put("profile", profile).toString();
                         case "/v1/remote" -> "{\"inputs\":[],\"commands\":" + commands + "}";
                         case "/v1/command" -> "{\"status\":\"accepted\"}";
+                        case "/v1/pair-complete" -> {
+                            check(candidatePost && "2".equals(request.headers.get("miqat-protocol")));
+                            status = 200;
+                            yield "{\"state\":\"paired\"}";
+                        }
                         case "/v1/settings" -> Json.read(settings).put("customAdhanSync", true).toString();
                         default -> throw new AssertionError("Unexpected route " + request.path);
                     };
@@ -38,6 +48,7 @@ final class PeerVersionCheck implements AutoCloseable {
                     String response = "HTTP/1.1 " + (missing ? 404 : status) + " Result\r\n" + (missing ? missingRemote : header) + "Content-Type: application/json\r\nContent-Length: "
                             + body.getBytes(StandardCharsets.UTF_8).length + "\r\n\r\n" + body;
                     socket.getOutputStream().write(response.getBytes(StandardCharsets.UTF_8));
+                    if (request.path.equals("/v1/pair-complete")) status = afterAck;
                 }
             } catch (java.net.SocketException ended) {
                 if (!listener.isClosed()) throw ended;
@@ -108,6 +119,22 @@ final class PeerVersionCheck implements AutoCloseable {
             peer.status = 409;
             rejects(tv::read);
             check("pairPhoneProtocolUpdate".equals(tv.peerMessage));
+            fixture.store.remove(phone);
+            peer.version = 2;
+            peer.header = "Miqat-Protocol: 2\r\n";
+            peer.status = 403;
+            Phones.Phone legacy = new Phones.Phone(phone.url, phone.pin, phone.certificate, phone.id, phone.secret, phone.name, "", true);
+            fixture.store.put(legacy);
+            LanConfig v1 = new LanConfig(LanConfig.read(context).put("port", port));
+            check(!new LanTv(context, fixture.store, legacy, catalog, v1).connect() && peer.posts == 1);
+            fixture.store.remove(legacy);
+            Phones.Phone pending = fixture.store.putPending(null, legacy.withPendingProtocol(2));
+            LanTv recovered = new LanTv(context, fixture.store, pending, catalog, wire);
+            peer.afterAck = 403;
+            check(!recovered.connect() && peer.posts == 2 && fixture.store.read().size() == 1
+                    && pending.json().toString().equals(fixture.store.read().get(0).json().toString()));
+            peer.afterAck = 200;
+            check(recovered.connect() && peer.posts == 3 && !fixture.store.read().get(0).pending);
         }
     }
 }

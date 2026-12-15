@@ -38,12 +38,13 @@ storage, renderer or clock dependency. The JVM artifact is `tv.miqat:core`; JS
 emits ES5 UMD and exposes a private `@miqat/core` package. Load
 `kotlin-kotlin-stdlib.js` before `Miqat-core.js` in browser hosts.
 
-Common controls and choices are defined in `shared/data/ui-contract.json`. A
-control marked `shared` also projects to the phone through
-`shared/data/phone-ui-contract.json`, which holds phone defaults, placement,
-disabled declarations and phone-only controls. Core owns logical focus and editor
-policy; shells translate physical RTL input once and own rendering, scrolling and
-persistence. Unsupported controls have explicit [gaps](UI-GAPS.md).
+Shared definitions supply control IDs, labels, value domains and save behaviour.
+The phone and TV layout profiles select rows, order and choices for each target.
+They record intentional exclusions and point to declarations for missing controls
+or choices. Phone storage bindings keep persistent keys, defaults, versions and
+aliases. The paired-TV editor uses its versioned remote catalog. Core owns
+logical focus and editor policy. Shells translate physical RTL input once and
+own rendering, scrolling and persistence. See the [UI contract](UI-CONTRACT.md).
 
 ## Platform differences
 

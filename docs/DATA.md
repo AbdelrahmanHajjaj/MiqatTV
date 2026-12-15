@@ -13,7 +13,8 @@ generated files.
 | `strings.json` | Bilingual strings and lists shared with native formatting. |
 | `format-text.json` | Locale-specific formatter literals, including significant spaces. |
 | `sacred-text.json` | An-Nisa 4:103 as three exact Arabic lines, and the adhan call. |
-| `ui-contract.json`, `phone-ui-contract.json` | Shared controls and the phone profile. See [UI contract](UI-CONTRACT.md). |
+| `ui-contract.json` | Reusable control IDs, kinds, labels, value domains and save behaviour. |
+| `phone-ui-contract.json`, `tv-ui-contract.json` | Phone and TV layout decisions, target overrides, exclusions and gap declarations or references. The phone profile also carries storage bindings and phone-only controls. See [UI contract](UI-CONTRACT.md). |
 | `hijri-events.json`, `tv-platforms.json` | Phone Hijri calendar events and TV platform choices, read by `companion/generate.mjs`. |
 | `adhan-edits.json` | Approved adhan cut points with source and output hashes, used by `tools/prepare-adhans.mjs`. |
 | `credits.json` | Bilingual About credits as titled sections of items. `tools/catalogs.mjs` validates it and bundles it for Android, iPhone and LG. |
