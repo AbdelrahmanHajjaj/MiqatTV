@@ -4,6 +4,7 @@
 ## Unreleased
 
 - On phones, show or hide the next-prayer countdown in the date and city card.
+- On iPhone, rescanning a paired TV can recover its new address or confirm an interrupted pairing.
 - The phone calendar’s Today button returns to today. Settings choices stack when their labels need more room.
 - Android TV tells you when a paired device needs a Miqat update to sync.
 - On Android, rescan a moved TV or finish an interrupted pairing without losing your other saved TVs.

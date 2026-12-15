@@ -14,7 +14,7 @@ struct YourTVs: View {
 #endif
 
     var body: some View {
-        let records = store.records.filter { !$0.pending }
+        let records = store.records
         ScrollView {
             VStack(spacing: 16) {
 #if DEBUG
@@ -98,8 +98,7 @@ struct YourTVs: View {
             ForEach(records) { tv in
                 ZStack(alignment: .topTrailing) {
                     NavigationLink {
-                        TVDetails(preferences: preferences, tv: tv, profile: tv.profile)
-                            .id(tv.grantID)
+                        SavedTV(preferences: preferences, tv: tv).id(tv.grantID + tv.endpoint.url.absoluteString)
                     } label: {
                         thumbnail(tv.name)
                     }
@@ -165,6 +164,39 @@ struct YourTVs: View {
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
         .contentShape(RoundedRectangle(cornerRadius: 16))
         .accessibilityLabel(name)
+    }
+}
+
+private struct SavedTV: View {
+    let preferences: PhonePreferences
+    let tv: PairedTV
+    @EnvironmentObject private var store: PairedTVs
+    @State private var connected: PairedTV?
+    @State private var failure: String?
+    @State private var retry = 0
+
+    var body: some View {
+        VStack {
+            if let connected, store.contains(connected) {
+                TVDetails(preferences: preferences, tv: connected, profile: connected.profile).id(connected.grantID)
+            } else if let failure {
+                Text(preferences.text(failure))
+                Button(preferences.text("refresh")) { retry += 1 }
+            } else {
+                ProgressView(preferences.text("pair_connecting"))
+            }
+        }
+        .task(id: retry) {
+            failure = nil
+            do {
+                if tv.pending || TVKeychain.hasReplacement(for: tv) {
+                    connected = try await store.recover(tv)
+                } else { connected = tv }
+            } catch {
+                TVConnectionError.report(error, action: "Open saved TV")
+                failure = TVPairingError.message(for: error, fallback: "remote_failed")
+            }
+        }
     }
 }
 
