@@ -144,31 +144,31 @@ struct DisplaySettings: View {
         let language = PhoneUi.bindDisplayLanguage()
         VStack(alignment: .leading) {
             Text(language.title(preferences)).accessibilityHidden(true)
-            language.picker(preferences, selection: $preferences.language) {
+            language.picker(preferences, selection: $preferences.language, adaptive: true) {
                 Text(preferences.text("system")).tag("system")
                 Text("العربية").tag("ar")
                 Text("English").tag("en")
-            }.pickerStyle(.segmented)
+            }
         }
         let digits = PhoneUi.bindDisplayDigits()
         let followLanguage = PhoneData.list("homeSides", arabic: preferences.arabic).first ?? "auto"
         let digitLabels = ["auto": followLanguage, "western": "123", "eastern": "١٢٣"]
         VStack(alignment: .leading) {
             Text(digits.title(preferences)).accessibilityHidden(true)
-            digits.picker(preferences, selection: $preferences.digits) {
+            digits.picker(preferences, selection: $preferences.digits, adaptive: true) {
                 ForEach(digits.choices, id: \.self) { choice in
                     Text(digitLabels[choice] ?? choice).tag(choice)
                 }
-            }.pickerStyle(.segmented)
+            }
         }
         let clock = PhoneUi.bindDisplayClock()
         VStack(alignment: .leading) {
             Text(clock.title(preferences)).accessibilityHidden(true)
-            clock.picker(preferences, selection: $preferences.clock) {
+            clock.picker(preferences, selection: $preferences.clock, adaptive: true) {
                 ForEach(clock.choices, id: \.self) { choice in
                     Text(choice == "system" ? preferences.text("phone_clock_system") : preferences.displayDigits(choice)).tag(choice)
                 }
-            }.pickerStyle(.segmented)
+            }
         }
         Toggle(preferences.text("phone_home_background"), isOn: $preferences.showArtwork)
         let size = PhoneUi.bindDisplaySize()
@@ -272,14 +272,13 @@ struct PhoneAppearanceEditor: View {
                     let labels = PhoneData.list("appearanceCycleChoices", arabic: preferences.arabic)
                     VStack(alignment: .leading) {
                         Text(cycle.title(preferences)).accessibilityHidden(true)
-                        cycle.picker(preferences, selection: $preferences.appearanceCycle) {
+                        cycle.picker(preferences, selection: $preferences.appearanceCycle, adaptive: true) {
                             ForEach(cycle.choices.indices, id: \.self) { index in
                                 if let minutes = Int(cycle.choices[index]) {
                                     Text(preferences.displayDigits(labels[index])).tag(minutes)
                                 }
                             }
                         }
-                        .pickerStyle(.segmented)
                         .accessibilityLabel(cycle.title(preferences))
                     }
                     HomeLayoutSettings(preferences: $preferences)
@@ -555,19 +554,14 @@ private struct HomeLayoutSettings: View {
         let choices = (0..<Int(domain.size)).map { domain.get(index: Int32($0)) as String? }
         return VStack(alignment: .leading) {
             Text(control.title(preferences)).accessibilityHidden(true)
-            ScrollView(.horizontal) {
-                control.picker(preferences, selection: value) {
-                    ForEach(control.choices, id: \.self) { choice in
-                        if let index = choices.firstIndex(of: choice) {
-                            Text(names[index]).tag(choice)
-                        }
+            control.picker(preferences, selection: value, adaptive: true) {
+                ForEach(control.choices, id: \.self) { choice in
+                    if let index = choices.firstIndex(of: choice) {
+                        Text(names[index]).tag(choice)
                     }
                 }
-                .pickerStyle(.segmented)
-                .accessibilityLabel(control.title(preferences))
-                .fixedSize(horizontal: true, vertical: false)
             }
-            .scrollIndicators(.hidden)
+            .accessibilityLabel(control.title(preferences))
         }
     }
 }

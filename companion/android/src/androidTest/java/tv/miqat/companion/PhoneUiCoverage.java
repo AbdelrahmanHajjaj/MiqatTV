@@ -33,7 +33,6 @@ final class PhoneUiCoverage {
             "phone.language", "display.language",
             "phone.section.about", "device.about",
             "phone.section.offsets", "prayer.offsets",
-            "calendar.selected.today", "prayer.today",
             "phone.location.zone", "prayer.zone",
             "phone.playback-wave", "playback.controls",
             "phone.test.adhan", "tests.phone-adhan",

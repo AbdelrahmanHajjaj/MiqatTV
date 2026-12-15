@@ -12,8 +12,16 @@ object CompanionProtocol {
     fun advertisedVersion(header: String?): Int = header?.toIntOrNull()
         ?.takeIf { it in 1..999 && it.toString() == header } ?: 0
 
+    fun requestVersion(route: Int, header: String?, read: Boolean): Int {
+        val peer = if (route == LEGACY_VERSION && header == null) LEGACY_VERSION else advertisedVersion(header)
+        return if (peer == route || read && route == LEGACY_VERSION) peer else 0
+    }
+
     fun supportsPairedRemote(local: Int, peer: Int): Boolean =
         peer == local || local == 2 && peer == LEGACY_VERSION
+
+    fun canCompletePendingGrant(local: Int, pending: Boolean, issued: Int, scanned: Int): Boolean =
+        pending && local == (if (issued == 0) LEGACY_VERSION else issued) && (scanned == 0 || scanned == local)
 
     fun updateMessage(local: Int, peer: Int, localIsPhone: Boolean): String =
         if ((peer > local) == localIsPhone) "pairPhoneProtocolUpdate" else "pairProtocolUpdate"

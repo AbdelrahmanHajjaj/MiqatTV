@@ -39,9 +39,13 @@ public final class LanClient {
 
     public String postRoute(String name) { return "/v" + config.version + "/" + name; }
 
-    public int pairedVersion(String credential, String profile) throws Exception {
+    public Result identity(String credential) throws Exception {
         if (credential == null) throw new PairingRejected("Missing paired TV credential");
-        Result info = request("GET", "/v1/info", null, null, credential, null, 0).paired();
+        return request("GET", "/v1/info", null, null, credential, null, 0);
+    }
+
+    public int pairedVersion(String credential, String profile) throws Exception {
+        Result info = identity(credential).paired();
         if (info.status != 200) throw new IOException("TV identity unavailable");
         if (!profile.equals(info.body.opt("profile"))) throw new PairingRejected("TV platform changed");
         return info.body.getInt("protocol");
@@ -190,13 +194,20 @@ public final class LanClient {
                 JSONObject result = Json.read(StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes.toByteArray())).toString());
                 boolean complete = connection.getContentLengthLong() == bytes.size();
                 boolean info = path.equals("/v1/info") && credential != null;
+                boolean denied = info && (status == 401 || status == 403);
                 boolean mismatch = status == 409 && result.length() == 1 && "protocol-mismatch".equals(result.opt("error"));
-                if (status >= 200 && status < 300 || mismatch || status == 404 && path.equals("/v1/remote")) {
+                if (status >= 200 && status < 300 || mismatch || denied || status == 404 && path.equals("/v1/remote")) {
+                    if (!complete && path.equals(postRoute("pair-complete"))) throw new IOException("Incomplete TV acknowledgement");
                     String header = protocolHeader(connection);
                     int peer = header == null ? 1 : CompanionProtocol.INSTANCE.advertisedVersion(header);
                     if (peer == 0 || mismatch && (!complete || header == null || peer == config.version)
                             || version != 0 && peer != version && peer == config.version)
                         throw new IOException("Invalid TV protocol response");
+                    if (denied) {
+                        if (!complete) throw new IOException("Incomplete TV refusal");
+                        if (peer != config.version) throw new PairingRejected("TV refused grant on a different protocol");
+                        return new Result(status,result);
+                    }
                     if (info && !mismatch) {
                         Object profile = result.opt("profile"), name = result.opt("name");
                         if (!complete || status != 200 || !("android".equals(profile) || "lg".equals(profile))

@@ -48,7 +48,7 @@ function snapshot(state, system) {
 function record(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) { throw new Error('Invalid settings patch'); }
   Object.keys(value).forEach(function (id) {
-    if (!Object.prototype.hasOwnProperty.call(specs, id) || typeof value[id] !== 'string') { throw new Error('Unknown setting: ' + id); }
+    if (typeof value[id] !== 'string') { throw new Error('Invalid setting value'); }
   });
 }
 function validate(id, text) {
@@ -62,10 +62,19 @@ function validate(id, text) {
     if (!spec.options.some(function (option) { return option.value === text; })) { throw new Error('Invalid choice'); }
   } else { throw new Error('Unknown editor'); }
 }
-function patch(state, expected, changes, system) {
+var ids = Object.keys(specs), groups = ids.map(function (id) { return specs[id].section === 'appearance' ? 'appearance' : ''; });
+function baseline(expected) { return ids.map(function (id) { return expected[id] === undefined ? null : expected[id]; }); }
+function validatePatch(expected, changes, knownCatalog) {
   record(expected); record(changes);
-  var edits = Object.keys(changes), next = core.prefs(state.prefs), request = Object.create(null);
+  var edits = Object.keys(changes), request = Object.create(null);
   if (!edits.length) { throw new Error('Empty settings patch'); }
+  if (!knownCatalog) {
+    edits.forEach(function (id) { if (!Object.prototype.hasOwnProperty.call(expected, id)) { throw new Error('Missing edit baseline'); } });
+    return;
+  }
+  Object.keys(expected).concat(edits).forEach(function (id) {
+    if (!Object.prototype.hasOwnProperty.call(specs, id)) { throw new Error('Unknown setting: ' + id); }
+  });
   edits.forEach(function (id) { validate(id, changes[id]); request[id] = changes[id]; });
   if (request['prayer.location'] !== undefined) {
     var city = core.city(request['prayer.location']);
@@ -74,9 +83,13 @@ function patch(state, expected, changes, system) {
   }
   edits = Object.keys(request);
   if (edits.indexOf('device.startup') >= 0 && edits.length !== 1) { throw new Error('Save startup separately'); }
-  var current = snapshot(state, system), ids = Object.keys(specs);
-  var conflicts = portable.SettingChanges.conflicts(ids, ids.map(function (id) { return specs[id].section === 'appearance' ? 'appearance' : ''; }),
-    ids.map(function (id) { return current.values[id]; }), ids.map(function (id) { return expected[id] === undefined ? null : expected[id]; }), edits);
+  portable.SettingChanges.baselineIndices(ids, groups, baseline(expected), edits);
+  return request;
+}
+function patch(state, expected, changes, system) {
+  var request = validatePatch(expected, changes, true), edits = Object.keys(request);
+  var next = core.prefs(state.prefs), current = snapshot(state, system);
+  var conflicts = portable.SettingChanges.conflicts(ids, groups, ids.map(function (id) { return current.values[id]; }), baseline(expected), edits);
   if (conflicts.length) { return {prefs: next, conflicts: conflicts}; }
   edits.forEach(function (id) {
     var text = request[id], field = fields[id];
@@ -90,4 +103,4 @@ function patch(state, expected, changes, system) {
   });
   return {prefs: core.prefs(next), conflicts: [], startup: request['device.startup'] === undefined ? null : request['device.startup'] === 'true'};
 }
-module.exports = {snapshot: snapshot, patch: patch};
+module.exports = {snapshot: snapshot, patch: patch, validatePatch: validatePatch};

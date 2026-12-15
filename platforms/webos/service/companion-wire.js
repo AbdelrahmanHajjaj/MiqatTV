@@ -71,8 +71,9 @@ function request(bytes, maximum) {
     if ((bytes[i] < 32 || bytes[i] > 126) && bytes[i] !== 13 && bytes[i] !== 10) { throw new Error('Invalid header character'); }
   }
   var lines = bytes.slice(0, end).toString('ascii').split('\r\n');
-  if (!/^(GET|POST) \/v1\/[a-z-]+ HTTP\/1\.[01]$/.test(lines[0])) { throw new Error('Invalid request line'); }
-  var parts = lines.shift().split(' '), headers = Object.create(null);
+  var parts = /^(GET|POST) \/v([1-9][0-9]{0,2})\/([a-z-]+) HTTP\/1\.[01]$/.exec(lines.shift());
+  if (!parts) { throw new Error('Invalid request line'); }
+  var headers = Object.create(null);
   lines.forEach(function (line) {
     var split = line.indexOf(':'), key = line.slice(0, split);
     if (split <= 0 || !/^[A-Za-z0-9-]+$/.test(key)) { throw new Error('Invalid header'); }
@@ -85,10 +86,10 @@ function request(bytes, maximum) {
   if (!headers.host || 'origin' in headers || 'transfer-encoding' in headers || 'expect' in headers) { throw new Error('Unsupported request'); }
   var length = headers['content-length'], count = 0;
   if (length !== undefined) { if (!/^(0|[1-9][0-9]{0,8})$/.test(length)) { throw new Error('Invalid length'); } count = Number(length); }
-  if (count > maximum || parts[0] === 'GET' && count !== 0) { throw new Error('Invalid body length'); }
-  if (parts[0] === 'POST' && (length === undefined || (headers['content-type'] || '').toLowerCase() !== 'application/json')) { throw new Error('JSON required'); }
+  if (count > maximum || parts[1] === 'GET' && count !== 0) { throw new Error('Invalid body length'); }
+  if (parts[1] === 'POST' && (length === undefined || (headers['content-type'] || '').toLowerCase() !== 'application/json')) { throw new Error('JSON required'); }
   if (bytes.length < end + 4 + count) { return null; }
   if (bytes.length !== end + 4 + count) { throw new Error('Extra request bytes'); }
-  return {method: parts[0], path: parts[1], headers: headers, body: bytes.slice(end + 4)};
+  return {method: parts[1], version: Number(parts[2]), operation: parts[3], headers: headers, body: bytes.slice(end + 4)};
 }
 module.exports = {json: json, keys: keys, string: string, request: request, buffer: buffer};

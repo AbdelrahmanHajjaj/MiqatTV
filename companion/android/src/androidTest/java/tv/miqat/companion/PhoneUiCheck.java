@@ -1819,7 +1819,22 @@ final class PhoneUiCheck {
         });
     }
 
-    static void on(Instrumentation test,Runnable action){Throwable[] failure={null};test.runOnMainSync(()->{try{action.run();}catch(Throwable error){failure[0]=error;}});if(failure[0]!=null)throw new AssertionError(failure[0]);test.waitForIdleSync();}
+    static void onMain(Instrumentation test, Runnable action) {
+        Throwable[] failure = {null};
+        test.runOnMainSync(() -> {
+            try {
+                action.run();
+            } catch (Throwable error) {
+                failure[0] = error;
+            }
+        });
+        if (failure[0] != null) throw new AssertionError(failure[0]);
+    }
+
+    static void on(Instrumentation test, Runnable action) {
+        onMain(test, action);
+        test.waitForIdleSync();
+    }
 
     private static void boundAlertPresentation(Instrumentation test, MainActivity a, PhoneUiCoverage coverage) throws Exception {
         PhoneStore original = PhoneStore.read(a);
@@ -1997,7 +2012,7 @@ final class PhoneUiCheck {
     static void check(boolean condition,String message){if(!condition)throw new AssertionError(message);}
     static void capture(Instrumentation test,android.content.Context a,String name,boolean enabled)throws Exception {
         if(!enabled)return;
-        if(a instanceof MainActivity)on(test,()->{MainActivity activity=(MainActivity)a;if(activity.toast!=null)activity.toast.cancel();});
+        if(a instanceof MainActivity)onMain(test,()->{MainActivity activity=(MainActivity)a;if(activity.toast!=null)activity.toast.cancel();});
         android.os.SystemClock.sleep(500);Bitmap screenshot=test.getUiAutomation().takeScreenshot();check(screenshot!=null,"Screenshot unavailable");
         try {
             saveCapture(a, name, screenshot);

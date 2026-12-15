@@ -12,7 +12,8 @@ function stats() { return {state: state, writes: writes, reads: reads, phones: p
 function fail(error) { send({event: 'failure', message: String(error.message || error)}); process.exit(1); }
 var timeout = setTimeout(function () { if (listener) { listener.close(); } process.exit(2); }, 240000);
 var settings = {
-  info: function (done) { done(null, {protocol: 1, profile: 'lg', name: 'LG legacy integration fixture', version: 'test', systemLanguage: ''}); },
+  info: function (done) { done(null, {protocol: config.version, profile: 'lg', name: 'LG legacy integration fixture', version: 'test', systemLanguage: ''}); },
+  protocolMismatch: function (message) { send({event: 'notice', message: message}); },
   read: function (done) { reads++; done(null, adapter.snapshot(state)); },
   apply: function (expected, changes, done) {
     var edit = adapter.patch(state, expected, changes);

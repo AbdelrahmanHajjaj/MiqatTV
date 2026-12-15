@@ -145,11 +145,14 @@ final class FirstUseTests: XCTestCase {
         checkTestPreviews(app, arabic: true, notificationsAllowed: false)
         tap(app.navigationBars["تنبيهات الصلاة"].buttons.firstMatch)
         tap(app.buttons["المظهر والعرض"])
-        let clockSystem = app.segmentedControls.buttons["النظام"]
+        let clock = app.descendants(matching: .any)["display.clock"].firstMatch
+        let clockSystem = clock.buttons["النظام"]
         reveal(clockSystem, in: app)
         tap(clockSystem)
         XCTAssertTrue(clockSystem.isSelected)
-        XCTAssertGreaterThan(clockSystem.frame.midX, app.segmentedControls.buttons["٢٤"].frame.midX)
+        let last = clock.buttons["٢٤"]
+        if clock.elementType == .segmentedControl { XCTAssertGreaterThan(clockSystem.frame.midX, last.frame.midX) }
+        else { XCTAssertLessThan(clockSystem.frame.midY, last.frame.midY) }
         tap(app.navigationBars["المظهر والعرض"].buttons.firstMatch)
 
         tap(prayer)
@@ -277,6 +280,7 @@ final class FirstUseTests: XCTestCase {
         reveal(calendarLink, in: app)
         tap(calendarLink)
         XCTAssertTrue(app.navigationBars["Hijri calendar"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons["prayer.today"].label, "Today")
 
         var hijri = Calendar(identifier: .islamicUmmAlQura)
         hijri.timeZone = cairo
@@ -512,9 +516,10 @@ final class FirstUseTests: XCTestCase {
     @MainActor
     private func checkSystemClock(in app: XCUIApplication) {
         let appearance = app.navigationBars["Appearance & display"]
-        let clockSystem = app.segmentedControls.buttons["System"]
-        let twelveHours = app.segmentedControls.buttons["12"]
-        let twentyFourHours = app.segmentedControls.buttons["24"]
+        let clock = app.descendants(matching: .any)["display.clock"].firstMatch
+        let clockSystem = clock.buttons["System"]
+        let twelveHours = clock.buttons["12"]
+        let twentyFourHours = clock.buttons["24"]
         let cycle = Locale.autoupdatingCurrent.hourCycle
         let uses24Hours = cycle == .zeroToTwentyThree || cycle == .oneToTwentyFour
 
@@ -1235,7 +1240,7 @@ final class FirstUseTests: XCTestCase {
     @MainActor
     private func checkHomeLayout(in app: XCUIApplication, arabic: Bool) {
         XCTAssertTrue(app.navigationBars[arabic ? "المظهر والعرض" : "Appearance & display"].waitForExistence(timeout: 10))
-        let countdown = app.segmentedControls["appearance.countdown"]
+        let countdown = app.descendants(matching: .any)["appearance.countdown"].firstMatch
         let hidden = countdown.buttons[arabic ? "مخفي" : "Hidden"]
         let compact = countdown.buttons[arabic ? "شريط مدمج" : "Compact bar"]
         reveal(compact, in: app)
@@ -1244,9 +1249,9 @@ final class FirstUseTests: XCTestCase {
         XCTAssertEqual(countdown.label, arabic ? "العد التنازلي للصلاة" : "Prayer countdown")
         tap(hidden)
         XCTAssertTrue(hidden.isSelected)
-        XCTAssertFalse(app.segmentedControls["appearance.position"].exists)
-        XCTAssertFalse(app.steppers["appearance.mihrab-opacity"].exists)
-        let information = app.segmentedControls["appearance.prayers"]
+        XCTAssertFalse(app.descendants(matching: .any)["appearance.position"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["appearance.mihrab-opacity"].exists)
+        let information = app.descendants(matching: .any)["appearance.prayers"].firstMatch
         let next = information.buttons[arabic ? "القادمة فقط" : "Next only"]
         reveal(next, in: app)
         XCTAssertEqual(information.label, arabic ? "معلومات الصلاة" : "Prayer information")
