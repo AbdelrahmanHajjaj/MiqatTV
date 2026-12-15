@@ -74,9 +74,19 @@ struct PhoneChoiceBinding {
 
     func title(_ preferences: PhonePreferences) -> String { preferences.text(label ?? definition.label) }
 
-    func picker<Value: Hashable, Options: View>(_ preferences: PhonePreferences, selection: Binding<Value>,
+    @ViewBuilder
+    func picker<Value: Hashable, Options: View>(_ preferences: PhonePreferences, selection: Binding<Value>, adaptive: Bool = false,
                                                 @ViewBuilder options: () -> Options) -> some View {
-        identify(Picker(title(preferences), selection: selection) { options() })
+        let picker = Picker(title(preferences), selection: selection) { options() }
+        if adaptive {
+            ViewThatFits(in: .horizontal) {
+                identify(picker.pickerStyle(.segmented).fixedSize(horizontal: true, vertical: false))
+                identify(VStack(alignment: .leading) { picker.pickerStyle(.inline).labelsHidden() }
+                    .accessibilityElement(children: .contain).accessibilityLabel(title(preferences)))
+            }
+        } else {
+            identify(picker)
+        }
     }
 
     func identify<Content: View>(_ content: Content, option: String? = nil) -> some View {
@@ -140,7 +150,7 @@ enum PhoneUi: SharedPhoneUiContract {
     }
 
     static func bindPrayerHijri() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.prayerHijri) }
-    static func bindPrayerToday() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.prayerToday) }
+    static func bindPrayerToday() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.prayerToday, label: "phone_today") }
     static func bindPrayerOnline() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.prayerOnline) }
     static func bindRemindersEnabled() -> PhoneToggleBinding {
         PhoneToggleBinding(definition: SharedPhoneUiDefinition.remindersEnabled, value: \.alertsEnabled)
