@@ -16,12 +16,15 @@ object ThemePalette {
 
     private val groundRoles = listOf("lapis-950", "lapis-900", "lapis-800", "lapis-700")
     private val textRoles = listOf("plaster-100", "mist-400", "gold-400")
-    private val hex = Regex("#[0-9a-fA-F]{6}")
-
-    fun validColor(value: String): Boolean = hex.matches(value)
+    fun validColor(value: String): Boolean =
+        value.length == 7 && value[0] == '#' && (1..6).all { value[it] in "0123456789abcdefABCDEF" }
 
     @Ignore
-    fun readable(colors: Map<String, String>, surface: String?, glassOpacity: Float, whiteControls: Boolean = true): Boolean {
+    fun readable(colors: Map<String, String>, surface: String?, glassOpacity: Float): Boolean =
+        readable(colors, surface, glassOpacity, true)
+
+    @Ignore
+    fun readable(colors: Map<String, String>, surface: String?, glassOpacity: Float, whiteControls: Boolean): Boolean {
         fun rgb(role: String): Int? = colors[role]?.takeIf(::validColor)?.substring(1)?.toInt(16)
         val grounds = groundRoles.map { rgb(it) ?: return false }
         val text = textRoles.map { rgb(it) ?: return false }

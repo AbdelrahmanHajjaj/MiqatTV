@@ -122,25 +122,41 @@ class ThemeDocument private constructor(
             else -> null
         }
 
+        private fun digits(): String {
+            val start = position
+            while (position < source.length && source[position] in '0'..'9') position++
+            return source.substring(start, position)
+        }
+
         fun integer(): Int? {
             space()
-            val start = position
-            while (position < source.length && source[position] in "-+0123456789.eE") position++
-            val number = jsonNumber.matchEntire(source.substring(start, position)) ?: return null
-            if (integerPolicy == IntegerPolicy.TOKEN && (number.groups[3] != null || number.groups[4] != null)) return null
-            val fraction = number.groupValues[3]
-            val digits = (number.groupValues[2] + fraction).trimStart('0')
+            val negative = source.getOrNull(position) == '-'
+            if (negative) position++
+            val whole = digits()
+            if (whole.isEmpty() || whole.length > 1 && whole[0] == '0') return null
+            var fraction = ""
+            if (source.getOrNull(position) == '.') {
+                if (integerPolicy == IntegerPolicy.TOKEN) return null
+                position++
+                fraction = digits()
+                if (fraction.isEmpty()) return null
+            }
+            var exponent: Int? = 0
+            if (source.getOrNull(position) == 'e' || source.getOrNull(position) == 'E') {
+                if (integerPolicy == IntegerPolicy.TOKEN) return null
+                position++
+                val start = position
+                if (source.getOrNull(position) == '+' || source.getOrNull(position) == '-') position++
+                if (digits().isEmpty()) return null
+                exponent = source.substring(start, position).toIntOrNull()
+            }
+            val digits = (whole + fraction).trimStart('0')
             if (digits.isEmpty()) return 0
-            if (number.groupValues[1].isNotEmpty()) return null
-            val exponent = number.groups[4]?.let { it.value.toIntOrNull() ?: return null } ?: 0
+            if (negative || exponent == null) return null
             val significant = digits.trimEnd('0')
             val zeros = exponent.toLong() - fraction.length + (digits.length - significant.length)
             if (zeros !in 0..2 || significant.length + zeros > 3) return null
             return (significant + "0".repeat(zeros.toInt())).toInt().takeIf { it <= 100 }
-        }
-
-        companion object {
-            private val jsonNumber = Regex("""(-?)(0|[1-9][0-9]*)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?""")
         }
     }
 }
