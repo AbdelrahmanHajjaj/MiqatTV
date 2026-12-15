@@ -3,6 +3,8 @@
   "unreleased": [
     {"en": "On Android, rescan a moved TV or finish an interrupted pairing without losing your other saved TVs.",
      "ar": "على أندرويد، أعد مسح رمز التلفاز إذا تغيّر عنوانه أو أكمل اقترانًا انقطع مع الاحتفاظ بأجهزة التلفاز الأخرى المحفوظة."},
+    {"en": "Rotating your Android phone while pairing a TV keeps the same verification code, including when you opened Miqat from a prayer notification.",
+     "ar": "إذا أدرت هاتف أندرويد أثناء إقران التلفاز، يبقى رمز التحقّق نفسه، حتى إذا فتحت ميقات من إشعار الصلاة."},
     {"en": "iPhone checks the paired TV before syncing settings or sending a remote command.",
      "ar": "يتحقّق آيفون من التلفاز المقترن قبل مزامنة الإعدادات أو إرسال أمر تحكّم."},
     {"en": "Android phones check which paired TV is responding and tell you which device needs an update.",

@@ -9,7 +9,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Base64;
-import java.util.concurrent.FutureTask;
 
 /** One explicitly scanned window. It cannot apply launcher settings. */
 final class PairRequest {
@@ -21,8 +20,6 @@ final class PairRequest {
     private final LanConfig config;
     private final Phones store;
     private Phones.Phone original;
-    private FutureTask<Void> submission;
-    private FutureTask<Phones.Phone> approval;
     PairRequest(String qr,Context context,Phones store)throws Exception {
         this.store=store;config=new LanConfig(context);
         if(qr.getBytes(StandardCharsets.UTF_8).length>config.maxQrBytes)throw new IllegalArgumentException("QR too large");
@@ -44,7 +41,7 @@ final class PairRequest {
         if(client==null){String fetched=LanClient.certificate(endpoint,config);LanClient checked=new LanClient(endpoint,config,fetched);certificate=fetched;client=checked;}
     }
     /** Rescanning a known identity may repair its address; existing credentials still have to authenticate. */
-    synchronized Phones.Phone reconnect()throws Exception {
+    Phones.Phone reconnect()throws Exception {
         for(Phones.Phone known:store.read())if(known.pin.equals(endpoint.pin)) {
             certificate=known.certificate;client=new LanClient(endpoint,config,certificate);
             original = known;
@@ -59,26 +56,14 @@ final class PairRequest {
         original = null;
         return null;
     }
-    synchronized void request(String name)throws Exception {
-        if (submission == null) submission = new FutureTask<>(() -> { submit(name); return null; });
-        submission.run();
-        submission.get();
-    }
-    private void submit(String name)throws Exception {
+    void request(String name)throws Exception {
         if (config.version != CompanionProtocol.LEGACY_VERSION)
             throw new LanClient.ProtocolMismatch(config.version, CompanionProtocol.LEGACY_VERSION);
         ensureClient();
         LanClient.Result result=client.call("POST","/v1/pair",new JSONObject().put("token",token).put("nonce",nonce).put("name",name),null);
         if(result.status!=200 || !Json.string(result.body,"state").equals("pending") || !Json.string(result.body,"code").equals(code))throw new java.io.IOException("Pair request not accepted");
     }
-    synchronized Phones.Phone poll()throws Exception {
-        if (approval == null) approval = new FutureTask<>(this::pollWindow);
-        approval.run();
-        Phones.Phone result = approval.get();
-        if (result == null) approval = null;
-        return result;
-    }
-    private Phones.Phone pollWindow()throws Exception {
+    Phones.Phone poll()throws Exception {
         ensureClient();
         LanClient.Result result=client.call("POST","/v1/pair-status",new JSONObject().put("token",token).put("nonce",nonce),null);
         if(result.status!=200)throw new IOException("Pairing window closed");

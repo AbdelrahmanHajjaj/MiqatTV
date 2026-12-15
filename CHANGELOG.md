@@ -4,6 +4,7 @@
 ## Unreleased
 
 - On Android, rescan a moved TV or finish an interrupted pairing without losing your other saved TVs.
+- Rotating your Android phone while pairing a TV keeps the same verification code, including when you opened Miqat from a prayer notification.
 - iPhone checks the paired TV before syncing settings or sending a remote command.
 - Android phones check which paired TV is responding and tell you which device needs an update.
 - Turn on “Install updates automatically” in About to install updates in the background at local midnight on Miqat Phone and Android TV. Pressing Back keeps an update running. If it fails, Miqat lets you know the next time you open it.

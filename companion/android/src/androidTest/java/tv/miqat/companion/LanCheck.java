@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -211,6 +213,7 @@ final class LanCheck {
         List<String> requests = Collections.synchronizedList(new ArrayList<>());
         AtomicReference<Task> afterInfo = new AtomicReference<>();
         var failAck = new java.util.concurrent.atomic.AtomicBoolean();
+        AtomicReference<HeldPairing> held = new AtomicReference<>();
         try (TlsServer server =
                         new TlsServer(
                                 identity,
@@ -219,11 +222,21 @@ final class LanCheck {
                                     requests.add(request.path);
                                     if (request.path.equals("/v1/pair-complete") && failAck.getAndSet(false))
                                         return new TlsServer.Response(500, "{\"error\":\"failed\"}");
+                                    HeldPairing exchanging = held.get();
+                                    if (exchanging != null && request.path.equals("/v1/pair-status"))
+                                        exchanging.waitForRecreation(exchanging.polling, exchanging.releasePoll);
+                                    if (exchanging != null && request.path.equals("/v1/info")
+                                            && exchanging.holdReconnect.compareAndSet(true, false))
+                                        exchanging.waitForRecreation(exchanging.reconnecting, exchanging.releaseReconnect);
                                     TlsServer.Response response = routes.handle(request);
                                     if (request.path.equals("/v1/pair-complete")) check(response.status == 200);
                                     Task hook = request.path.equals("/v1/info") ? afterInfo.getAndSet(null) : null;
                                     if (hook != null) hook.run();
                                     if (request.path.equals("/v1/info") && profile.get() == null) return null;
+                                    if (exchanging != null && request.path.equals("/v1/pair-complete"))
+                                        exchanging.waitForRecreation(exchanging.committed, exchanging.releaseCommit);
+                                    if (exchanging != null && request.path.equals("/v1/pair"))
+                                        exchanging.waitForRecreation(exchanging.requested, exchanging.releaseRequest);
                                     if (dropAck[0] && request.path.equals("/v1/pair-complete")) {
                                         dropAck[0] = false;
                                         return null;
@@ -351,6 +364,7 @@ final class LanCheck {
             check(client.call("GET", "/v1/settings", null, credential).status == 403);
             check(client.call("POST", "/v1/pair-status", poll, null).status == 403);
             fixture.verify(identity, url, pairing);
+            checkPairingRotation(test, fixture, pairing, identity, url, requests, held);
             String window = pairing.open(SystemClock.elapsedRealtime());
             String qr =
                     new JSONObject()
@@ -388,17 +402,13 @@ final class LanCheck {
             new PairRequest(qr, context, fixture.store);
             PairRequest phoneRequest = compactRequest;
             check(phoneRequest.reconnect() == null);
-            requests.clear();
             phoneRequest.request("Phone fixture");
-            phoneRequest.request("Phone fixture");
-            check(Collections.frequency(requests, "/v1/pair") == 1);
             check(phoneRequest.certificate.equals(identity.encodedCertificate()));
             check(phoneRequest.poll() == null);
             check(pairing.clients().isEmpty());
             pairing.approve(phoneRequest.nonce, SystemClock.elapsedRealtime());
             dropAck[0] = true;
             requests.clear();
-            check(!phoneRequest.poll().pending);
             check(!phoneRequest.poll().pending);
             check(
                     requests.equals(
@@ -636,6 +646,110 @@ final class LanCheck {
 
     private static boolean sameRecord(Phones.Phone actual, Phones.Phone expected) throws Exception {
         return actual.json().toString().equals(expected.json().toString());
+    }
+
+    private static final class HeldPairing {
+        final CountDownLatch requested = new CountDownLatch(1), releaseRequest = new CountDownLatch(1);
+        final CountDownLatch polling = new CountDownLatch(1), releasePoll = new CountDownLatch(1);
+        final CountDownLatch committed = new CountDownLatch(1), releaseCommit = new CountDownLatch(1);
+        final CountDownLatch reconnecting = new CountDownLatch(1), releaseReconnect = new CountDownLatch(1);
+        final java.util.concurrent.atomic.AtomicBoolean holdReconnect = new java.util.concurrent.atomic.AtomicBoolean();
+
+        void waitForRecreation(CountDownLatch reached, CountDownLatch resume) throws Exception {
+            reached.countDown();
+            if (!resume.await(5, TimeUnit.SECONDS)) throw new java.io.IOException("Pairing recreation timed out");
+        }
+    }
+
+    private static MainActivity recreatePairing(android.app.Instrumentation test, MainActivity current, Phones store) {
+        android.app.Instrumentation.ActivityMonitor monitor = test.addMonitor(MainActivity.class.getName(), null, false);
+        try {
+            test.runOnMainSync(current::recreate);
+            MainActivity next = (MainActivity) test.waitForMonitorWithTimeout(monitor, 3500);
+            check(next != null && next != current);
+            test.runOnMainSync(() -> next.phones = store);
+            return next;
+        } finally {
+            test.removeMonitor(monitor);
+        }
+    }
+
+    private static void checkPairingRotation(android.app.Instrumentation test, PhoneFixture fixture, Pairing pairing,
+            TlsIdentity identity, String url, List<String> requests, AtomicReference<HeldPairing> held) throws Exception {
+        String qr = PairingQr.encode(url, identity.pin, pairing.open(SystemClock.elapsedRealtime()));
+        MainActivity original = LiveUiCheck.launch(test), current = original;
+        HeldPairing exchange = new HeldPairing();
+        held.set(exchange);
+        requests.clear();
+        try {
+            PhoneAlarms.open(test.getTargetContext()).send();
+            LiveUiCheck.untilUi(test, () -> original.getIntent().getBooleanExtra("prayer-home", false)
+                    && original.page.equals("prayers"));
+            PhoneUiCheck.on(test, () -> {
+                original.phones = fixture.store;
+                original.pairingUi.beginPairing(qr);
+            });
+            check(exchange.requested.await(6, TimeUnit.SECONDS));
+            Pairing.Pending pending = pairing.pending(SystemClock.elapsedRealtime());
+            current = recreatePairing(test, original, fixture.store);
+            MainActivity waiting = current;
+            PhoneUiCheck.on(test, () -> CompanionCheck.check(waiting.page.equals("pair"),
+                    "Recreating the notification-launched activity during QR pairing reopened " + waiting.page));
+            exchange.releaseRequest.countDown();
+            LiveUiCheck.untilUi(test, () -> waiting.body.findViewWithTag("pair.code") instanceof android.widget.TextView code
+                    && pending.code.contentEquals(code.getText()));
+            check(exchange.polling.await(6, TimeUnit.SECONDS));
+            current = recreatePairing(test, waiting, fixture.store);
+            MainActivity approving = current;
+            PhoneUiCheck.on(test, () -> check(approving.body.findViewWithTag("pair.code") instanceof android.widget.TextView code
+                    && pending.code.contentEquals(code.getText())));
+            check(pairing.clients().isEmpty() && fixture.store.read().isEmpty());
+            pairing.approve(pending.nonce, SystemClock.elapsedRealtime());
+            exchange.releasePoll.countDown();
+            check(exchange.committed.await(6, TimeUnit.SECONDS));
+            current = recreatePairing(test, approving, fixture.store);
+            MainActivity resumed = current;
+            exchange.releaseCommit.countDown();
+            LiveUiCheck.untilUi(test, () -> resumed.page.equals("overview") && resumed.real() != null
+                    && !resumed.networkBusy && !resumed.remoteUi.remoteLoading);
+            Phones.Phone saved = fixture.store.read().get(0);
+            List<String> observed = new ArrayList<>(requests);
+            check(!saved.pending && pairing.authenticate(saved.id, saved.secret)
+                    && Collections.frequency(observed, "/v1/pair") == 1
+                    && Collections.frequency(observed, "/v1/pair-status") == 1
+                    && Collections.frequency(observed, "/v1/pair-complete") == 1);
+            Phones installed = new Phones(test.getTargetContext());
+            check(installed.read().stream().noneMatch(phone -> phone.pin.equals(saved.pin)));
+            installed.put(saved);
+            String tileTag = "tv." + resumed.real().key;
+            try {
+                exchange.holdReconnect.set(true);
+                PhoneUiCheck.on(test, () -> resumed.pairingUi.beginPairing(qr));
+                check(exchange.reconnecting.await(6, TimeUnit.SECONDS));
+                current = recreatePairing(test, resumed, installed);
+                MainActivity list = current;
+                LiveUiCheck.untilUi(test, () -> list.page.equals("pair") && list.networkBusy);
+                LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
+                exchange.releaseReconnect.countDown();
+                LiveUiCheck.untilUi(test, () -> {
+                    android.view.View tile = list.body.findViewWithTag(tileTag);
+                    return list.page.equals("tvs") && tile != null
+                            && tile.getContentDescription().toString().endsWith(", " + list.t("connected"));
+                });
+            } finally {
+                exchange.releaseReconnect.countDown();
+                installed.remove(saved);
+            }
+            pairing.revoke(saved.id);
+            fixture.store.remove(saved);
+        } finally {
+            exchange.releaseRequest.countDown();
+            exchange.releasePoll.countDown();
+            exchange.releaseCommit.countDown();
+            held.set(null);
+            test.runOnMainSync(current::finish);
+            check(current.io.awaitTermination(10, TimeUnit.SECONDS));
+        }
     }
 
     private static void checkThemeRecovery(android.app.Instrumentation test, MainActivity activity,
