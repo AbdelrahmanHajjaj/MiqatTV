@@ -4,6 +4,7 @@
 ## Unreleased
 
 - Android TV tells you when a paired device needs a Miqat update to sync.
+- LG TVs show which paired device needs a Miqat update before settings can sync.
 - Rotating your Android phone while pairing a TV keeps the same verification code, including when you opened Miqat from a prayer notification.
 - iPhone checks the paired TV before syncing settings or sending a remote command.
 - Android phones check which paired TV is responding and tell you which device needs an update.
