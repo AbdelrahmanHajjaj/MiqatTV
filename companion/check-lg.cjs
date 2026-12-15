@@ -1,7 +1,7 @@
 // Local native LG endpoint + explicitly selected owned Android emulator. No TV/camera/remote evidence.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {execFileSync,spawn}=require('node:child_process');
-const server=require('../platforms/webos/service/companion-server');
+const server=require('../platforms/webos/build/service/companion-server');
 const {Pairing}=require('../platforms/webos/service/companion-pairing');
 const identities=require('../platforms/webos/build/service/companion-identity');
 const adapter=require('../platforms/webos/build/service/companion-settings'),core=require('../platforms/webos/build/service/core');
@@ -27,7 +27,8 @@ const now=()=>{const t=process.hrtime();return t[0]*1000+t[1]/1e6;};
   const pairing=new Pairing({read:()=>saved,write(value){saved=value;}},config);
   const identity=await new Promise((resolve,reject)=>identities.load({read:()=>null,write(){}},(error,value)=>error?reject(error):resolve(value)));
   const settings={
-    info(done){done(null,{protocol:1,profile:'lg',name:'LG local integration fixture',version:'test',systemLanguage:''});},
+    info(done){done(null,{protocol:config.version,profile:'lg',name:'LG local integration fixture',version:'test',systemLanguage:''});},
+    protocolMismatch(key){assert.fail('Same-version phone received '+key);},
     read(done){reads++;done(null,adapter.snapshot(state));},
     apply(expected,changes,done){
       const edit=adapter.patch(state,expected,changes);

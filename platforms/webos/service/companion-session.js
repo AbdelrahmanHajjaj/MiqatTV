@@ -13,13 +13,14 @@ module.exports = function (service, io) {
     if (!current.open && owner) { cancelPairing(); }
     return {supported: supported, starting: initializing || starting, failure: failure, listening: !!listener,
       phones: pairing ? pairing.list() : [], open: current.open, pending: current.pending, approved: current.approved,
-      ownsPairing: session.id === owner, qr: session.id === owner && current.open ? qr : null};
+      ownsPairing: session.id === owner, attempt: session.attempt, qr: session.id === owner && current.open ? qr : null};
   }
-  function publish(settings) {
+  function publish(settings, protocolUpdate) {
     var current = null, unavailable = false;
     if (settings) { try { current = io.current(); } catch (error) { console.error('Companion settings read failed', error && error.message); unavailable = true; } }
     Object.keys(sessions).forEach(function (token) {
       var session = sessions[token], reply = {returnValue: true, subscribed: true, session: session.id, companion: state(session)};
+      if (protocolUpdate && reply.companion.ownsPairing) { reply.protocolUpdate = protocolUpdate; }
       if (settings) { if (unavailable) { reply.currentUnavailable = true; } else { reply.current = current; } }
       try { session.message.respond(reply); } catch (error) { console.error('Companion subscriber reply failed', error && error.message); remove(token); }
     });
@@ -45,6 +46,7 @@ module.exports = function (service, io) {
   }
   var settings = {
     info: function (done) { if (!active()) { throw new Error('Launcher inactive'); } done(null, io.info()); },
+    protocolMismatch: function (message) { if (owner) { publish(false, message); } },
     read: function (done) { if (!active()) { throw new Error('Launcher inactive'); } done(null, io.snapshot()); },
     remote: function (done) {
       if (!active()) { throw new Error('Launcher inactive'); }
@@ -52,7 +54,7 @@ module.exports = function (service, io) {
       io.remote(done);
     },
     command: function (id, value, done) {
-      if (!active() || !config || config.commands.indexOf(id) < 0 || typeof value !== 'string' || value.length > 2048 || id !== 'device.inputs' && value !== '') { throw new Error('Unsupported command'); }
+      if (!active()) { throw new Error('Launcher inactive'); }
       var ids = Object.keys(sessions), stopping = id === 'radio.stop' || id === 'tests.cancel';
       if (remoteCommand || writing || !stopping && ids.some(function (token) { return sessions[token].editing; })) { done(null, {status: 'busy'}); return; }
       var target = sessions[ids[ids.length - 1]], request = require('./companion-pairing').token();
@@ -149,6 +151,7 @@ module.exports = function (service, io) {
     var session = checked(message), p = message.payload;
     if (typeof p.editing !== 'boolean' || typeof p.pairingPage !== 'boolean') { throw new Error('Invalid UI state'); }
     session.editing = p.editing; session.page = p.pairingPage;
+    if (!session.page) { session.attempt = null; }
     if (!session.page && owner === session.id) { cancelPairing(); publish(false); }
     message.respond({returnValue: true});
   });
@@ -166,7 +169,7 @@ module.exports = function (service, io) {
     var session = checked(message), p = message.payload;
     if (!session.page) { throw new Error('Pairing page required'); }
     function finish(error) {
-      if (error || !active() || !Object.keys(sessions).some(function (key) { return sessions[key] === session; }) || !session.page) {
+      if (error || sessions[session.id] !== session || !session.page || p.action === 'open' && session.attempt !== p.attempt) {
         if (p.action !== 'open') { message.respond({returnValue: false}); } return;
       }
       try {
@@ -193,6 +196,8 @@ module.exports = function (service, io) {
     }
     if (p.action === 'open') {
       if (owner && owner !== session.id) { throw new Error('Another pairing page is active'); }
+      if (!(p.attempt > 0) || Math.floor(p.attempt) !== p.attempt) { throw new Error('Invalid pairing attempt'); }
+      session.attempt = p.attempt;
       message.respond({returnValue: true}); ensureListener(finish);
     } else { finish(null); }
   });
