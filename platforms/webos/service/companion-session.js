@@ -13,7 +13,7 @@ module.exports = function (service, io) {
     if (!current.open && owner) { cancelPairing(); }
     return {supported: supported, starting: initializing || starting, failure: failure, listening: !!listener,
       phones: pairing ? pairing.list() : [], open: current.open, pending: current.pending, approved: current.approved,
-      ownsPairing: session.id === owner, qr: session.id === owner && current.open ? qr : null};
+      ownsPairing: session.id === owner, attempt: session.attempt, qr: session.id === owner && current.open ? qr : null};
   }
   function publish(settings, protocolUpdate) {
     var current = null, unavailable = false;
@@ -174,7 +174,7 @@ module.exports = function (service, io) {
       try {
         if (p.action === 'open') {
           if (owner && owner !== session.id) { throw new Error('Another pairing page is active'); }
-          var window = pairing.open(now()); owner = session.id;
+          var window = pairing.open(now()); owner = session.id; session.attempt = p.attempt;
           qr = {type: 'miqat-tv-pair', version: config.qrVersion, url: 'https://' + address + ':' + config.port, pin: identity.pin, token: window};
           if (Buffer.byteLength(JSON.stringify(qr)) > config.maxQrBytes) { cancelPairing(); throw new Error('QR too large'); }
           clearTimeout(expiry); expiry = setTimeout(function () { cancelPairing(); publish(false); }, config.pairWindowMillis);

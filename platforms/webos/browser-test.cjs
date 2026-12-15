@@ -103,7 +103,7 @@ const server = http.createServer((req, res) => {
             }
             if(method==='companionPairing') {
               if(window.failCompanion||!window.companionPage||!fixture.supported){respond(false);return;}
-              if(p.action==='open')Object.assign(fixture,{open:true,pending:null,approved:false,ownsPairing:true,qr:qrFixture});
+              if(p.action==='open')Object.assign(fixture,{open:true,pending:null,approved:false,ownsPairing:true,qr:qrFixture,attempt:p.attempt});
               else if(p.action==='approve'){if(p.nonce!==fixture.pending?.nonce){respond(false);return;}fixture.approved=true;}
               else if(p.action==='reject'||p.action==='cancel')Object.assign(fixture,{open:false,pending:null,approved:false,ownsPairing:false,qr:null});
               else if(p.action==='revoke')fixture.phones=fixture.phones.filter(phone=>phone.id!==p.id);
@@ -1816,7 +1816,20 @@ const server = http.createServer((req, res) => {
             });
         }), 'update notice fits beside the current QR, heading and focused Cancel');
       }
-      await page.locator('[data-action=pairing-cancel]').click();await page.locator('.pairing-qr').waitFor({state:'detached'});
+      async function closeWithQueuedMismatch(action) {
+        const visible = await page.evaluate(action => {
+          const companion = structuredClone(window.companionState);
+          if (action === 'back') {
+            document.dispatchEvent(new KeyboardEvent('keydown', {keyCode:27, bubbles:true}));
+            if (document.activeElement.dataset.action !== 'companion') throw Error('Back must return focus to Paired phones');
+            document.activeElement.click();
+          } else { document.querySelector('[data-action=pairing-' + action + ']').click(); }
+          window.publishCompanion({companion, protocolUpdate:'pairProtocolUpdate'});
+          return document.getElementById('notice').getClientRects().length > 0;
+        }, action);
+        assert.equal(visible, false, 'queued mismatch after ' + action);
+      }
+      await closeWithQueuedMismatch('cancel');await page.locator('.pairing-qr').waitFor({state:'detached'});
       assert.equal(await notice.isVisible(), false, 'closing the pairing window dismisses its update notice');
       await page.evaluate(()=>{window.qrMakes=0;window.originalQrFactory=window.originalQrFactory||window.qrcode;window.qrcode=(...args)=>{window.qrMakes++;return window.originalQrFactory(...args);};});
       await page.locator('[data-action=pairing-open]').click();await page.locator('.pairing-qr').waitFor();
@@ -1837,7 +1850,7 @@ const server = http.createServer((req, res) => {
           if(capture)fs.writeFileSync(path.join(shots,'companion-browser-qr.json'),require('../../companion/qr').encode(qrFixture));
         }
       }
-      await page.locator('[data-action=pairing-reject]').click();await page.locator('.pairing-code').waitFor({state:'detached'});
+      await closeWithQueuedMismatch('reject');await page.locator('.pairing-code').waitFor({state:'detached'});
       await page.locator('[data-action=pairing-open]').click();await page.locator('.pairing-qr').waitFor();await page.evaluate(()=>window.companionRequest());
       await page.evaluate(()=>{window.pairingQrNode=document.querySelector('.pairing-qr');});
       await page.locator('[data-action=pairing-approve]').click();await page.locator('[data-action=pairing-approve]').waitFor({state:'detached'});
@@ -1848,14 +1861,9 @@ const server = http.createServer((req, res) => {
       assert.equal(await page.locator('[data-action=pairing-revoke]').count(),1,'failed revocation keeps the phone');
       await page.evaluate(()=>window.failCompanion=false);await page.locator('[data-action=pairing-revoke]').click();await page.locator('[data-action=pairing-revoke]').waitFor({state:'detached'});
       await page.locator('[data-action=pairing-open]').click();await page.locator('.pairing-qr').waitFor();
-      const queued = await page.evaluate(() => window.companionState);
-      await page.keyboard.press('Escape');
-      await page.locator('.settings-page').waitFor();assert.equal(await page.locator(':focus').getAttribute('data-action'),'companion');
+      await closeWithQueuedMismatch('back');
       await page.waitForFunction(()=>!window.companionState.open,'leaving the pairing page cancels its window');
-      await page.evaluate(companion => window.publishCompanion({companion, protocolUpdate:'pairProtocolUpdate'}), queued);
-      assert.equal(await notice.isVisible(), false, 'a delayed notice cannot follow the user out of pairing');
-      await page.evaluate(() => window.publishCompanion());
-      await page.locator('[data-action=companion]').click();await page.locator('[data-action=pairing-open]').click();await page.locator('.pairing-qr').waitFor();
+      await openPairingCode();
       await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
       await page.waitForFunction(()=>!window.companionBridge);assert.equal(await page.locator('.pairing-qr').count(),0,'backgrounding clears the QR immediately');
       assert.ok(await page.evaluate(()=>window.companionCalls.some(c=>c.method==='companionLeave')&&window.companionCalls.some(c=>c.action==='bridge-cancel')));

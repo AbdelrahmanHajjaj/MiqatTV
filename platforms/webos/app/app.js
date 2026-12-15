@@ -31,6 +31,7 @@
   var settingsConflict = false;
   var companionBridge = null, companionSession = '', companionUi = '', companionTimer = null;
   var companion = {supported: null, starting: false, phones: [], open: false}, pairingMessage = '';
+  var pairingSequence = 0, pairingAttempt = 0;
   var lastRemoteRequest = '', pairingSvgKey = '', pairingSvg = '', pairingRenderKey = '';
   var input = null, inputs = [], view = 'input', picker = null, page = 0, inputStarted = false;
   var bridges = [], instance = String(Date.now()), cachedDay = null, cacheKey = '', noticeTimer;
@@ -272,7 +273,7 @@
   }
   function stopCompanion() {
     var bridge = companionBridge, session = companionSession;
-    clearProtocolNotice();
+    endPairingAttempt();
     companionBridge = null; companionSession = ''; companionUi = ''; pairingSvgKey = ''; pairingSvg = ''; clearTimeout(companionTimer);
     companion = {supported: null, starting: false, phones: [], open: false};
     if (session) { request('companionLeave', {session: session}); }
@@ -295,18 +296,21 @@
       }
       clearTimeout(companionTimer); companionSession = reply.session;
       var oldNonce = companion.pending && companion.pending.nonce, previous = JSON.stringify(companion);
-      var sameAttempt = (companion.qr && companion.qr.token) === (reply.companion.qr && reply.companion.qr.token) &&
-        oldNonce === (reply.companion.pending && reply.companion.pending.nonce);
-      if (!sameAttempt) { clearProtocolNotice(); }
+      var nextNonce = reply.companion.pending && reply.companion.pending.nonce;
+      if (reply.protocolUpdate) {
+        if (pairingAttempt && reply.companion.attempt === pairingAttempt && oldNonce === nextNonce &&
+            (reply.protocolUpdate === 'pairPhoneProtocolUpdate' || reply.protocolUpdate === 'pairProtocolUpdate')) {
+          notify(s(reply.protocolUpdate), null, true);
+        }
+        return;
+      }
+      if (!reply.companion.open && reply.companion.attempt === pairingAttempt) { endPairingAttempt(); }
+      else if (oldNonce !== nextNonce) { clearProtocolNotice(); }
       companion = reply.companion;
       if (companion.starting || companion.open) { pairingMessage = ''; }
       var focus = focusRestoreSelector();
       var refresh = false, conflict = reply.currentUnavailable;
       if (conflict) { notify(s('pairingFailed')); }
-      if (view === 'pairing' && sameAttempt && companion.open && companion.ownsPairing &&
-          (reply.protocolUpdate === 'pairPhoneProtocolUpdate' || reply.protocolUpdate === 'pairProtocolUpdate')) {
-        notify(s(reply.protocolUpdate), null, true);
-      }
       if (reply.current) {
         try {
           if (!reply.current.prefs || Object.keys(reply.current.prefs).sort().join(',') !== Object.keys(A.defaults).sort().join(',') || typeof reply.current.startup !== 'boolean') { throw new Error('Incomplete settings notification'); }
@@ -400,14 +404,17 @@
   }
   function pairingAction(action, id) {
     if (!companionSession || companion.supported !== true || companion.starting || companion.failure) { return; }
-    busy = true; companionUiState();
     var payload = {session: companionSession, action: action, id: id, nonce: companion.pending && companion.pending.nonce};
+    if (action === 'open') { pairingAttempt = ++pairingSequence; payload.attempt = pairingAttempt; }
+    if (action === 'cancel' || action === 'reject') { endPairingAttempt(); }
+    busy = true; companionUiState();
     request('companionPairing', payload, function (reply) {
       busy = false; pairingMessage = reply.returnValue ? '' : s('pairingFailed');
       if (view === 'pairing') { render(companion.approved ? 'pairing-cancel' : action === 'approve' ? 'pairing-reject' : 'pairing-back'); }
       else { companionUiState(); }
     });
   }
+  function endPairingAttempt() { pairingAttempt = 0; clearProtocolNotice(); }
   function clearProtocolNotice() {
     var el = document.getElementById('notice');
     if (el.getAttribute('data-protocol-view')) { clearTimeout(noticeTimer); el.style.display = 'none'; }
@@ -933,6 +940,7 @@
       button('tests', t('اختبار التنبيهات', 'Test alerts')) + button('home', t('الرئيسية', 'Home')) + '</div></section>';
   }
   function render(focusAction) {
+    if (pairingAttempt && view !== 'pairing') { endPairingAttempt(); }
     if (view === 'room-bearing' && settingsConflict) { focusAction = 'reload-settings'; }
     applyPendingSystemFormats();
     var previousRows = screen.querySelector('.settings-rows'), savedScroll = previousRows ? previousRows.scrollTop : 0;

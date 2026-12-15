@@ -31,7 +31,7 @@ function fixture(supported=true) {
   env.ui=(session,editing=false,pairingPage=true)=>env.send('companionUi',{session,editing,pairingPage});
   env.command=(session,action,extra={},options={})=>env.send('companionPairing',{session,action,...extra},options);
   env.cancel=id=>cancels.companionForeground({uniqueToken:id});
-  env.open=id=>{env.ui(id);const reply=env.command(id,'open');assert.equal(keys.length,1);keys.shift().callback(null,{pin:'a'.repeat(64),certificate:'public-fixture'});assert.equal(listeners.length,1);listeners[0].ready(null);assert.equal(reply[0].returnValue,true);return listeners[0];};
+  env.open=id=>{env.ui(id);const reply=env.command(id,'open',{attempt:1});assert.equal(keys.length,1);keys.shift().callback(null,{pin:'a'.repeat(64),certificate:'public-fixture'});assert.equal(listeners.length,1);listeners[0].ready(null);assert.equal(reply[0].returnValue,true);return listeners[0];};
   env.finishApply=()=>{pendingApply(null,{status:'saved'});pendingApply=null;};
   return env;
 }
@@ -45,6 +45,7 @@ const listener=env.open('foreground-a');const qr=updates.at(-1).companion.qr;ass
 const second=env.subscribe('foreground-b');
 listener.settings.protocolMismatch('pairPhoneProtocolUpdate');
 assert.equal(updates.at(-1).protocolUpdate,'pairPhoneProtocolUpdate');
+assert.equal(updates.at(-1).companion.attempt,1);
 assert.equal(second.at(-1).protocolUpdate,undefined);
 assert.equal(env.send('companionLeave',{session:'foreground-a'},{sender:'other.app'})[0].returnValue,false);assert.equal(env.closed,0);
 const nonce=pairingModule.token();listener.pairing.request(qr.token,'Home phone',nonce,100000);listener.changed();
