@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {indexedStrings, isChoiceTextList} from './strings.mjs';
+import {tvCatalog} from './tv-ui-profile.mjs';
 
 const data = path => JSON.parse(readFileSync(new URL('../shared/' + path, import.meta.url), 'utf8'));
 const appearance = data('design/appearance.json');
@@ -17,15 +18,24 @@ const choiceSources = {
   backgrounds: [appearance.defaultBackground, 'theme', ...appearance.proceduralBackgrounds, ...appearance.patterns, ...appearance.scenes.filter(id => id !== appearance.defaultBackground)],
   zones: ['system', ...Array.from({length: 105}, (_, i) => String(-720 + i * 15))],
 };
-const sections = ['prayer', 'reminders', 'radio', 'display', 'appearance', 'network', 'device', 'tests', 'offsets', 'prayer-day', 'favourites', 'apps', 'pairing', 'adhan'];
 const kinds = ['choice', 'toggle', 'number', 'action'];
+const numericRanges = {
+  'hijri-offset': [-2, 2, 1], 'prayer-offset': [-30, 30, 1],
+  percent: [0, 100, 1], bearing: [0, 359, 1], 'mihrab-opacity': [50, 100, 5],
+};
+export const uiBounds = control => control.bounds ?? numericRanges[control.range];
 const components = {
   choice: ['list', 'segments', 'carousel'],
   toggle: ['toggle'],
   number: ['stepper', 'compass'],
   action: ['button', 'disclosure'],
 };
-const component = c => c.component ?? (c.range === 'bearing' ? 'compass' : components[c.kind][0]);
+export const defaultUiComponent = control => control.range === 'bearing' ? 'compass' : components[control.kind][0];
+
+export function validUiComponent(control, view) {
+  return components[control.kind]?.includes(view) &&
+    (control.kind !== 'number' || (control.range === 'bearing') === (view === 'compass'));
+}
 
 export function uiChoices(control) {
   return (Array.isArray(control.choices) ? control.choices
@@ -66,24 +76,20 @@ export function validateUiContract(controls, strings) {
   const ids = new Set();
   const methodNames = new Map();
   for (const control of controls) {
-    const {id, section, kind, label, save, range, choices, bounds, shared, component: view, screen, ...extra} = control || {};
+    const {id, kind, label, save, range, choices, bounds, ...extra} = control || {};
     const [key, index] = typeof label === 'string' ? label.split(':') : [];
     const text = strings[key];
     if (typeof id !== 'string' || !/^[a-z]+(?:\.[a-z][a-z0-9-]*)+$/.test(id) || ids.has(id) ||
-        !sections.includes(section) || !kinds.includes(kind) ||
+        !kinds.includes(kind) ||
         !['immediate', 'action', 'apply'].includes(save) || (kind === 'action') !== (save === 'action') ||
         (save === 'apply' && kind !== 'choice') ||
         (kind === 'number' ? bounds === undefined
-          ? !['prayer-offset', 'hijri-offset', 'percent', 'bearing', 'ui-scale', 'mihrab-opacity'].includes(range)
+          ? typeof range !== 'string' || !Object.hasOwn(numericRanges, range)
           : (range !== undefined && !['percent', 'ui-scale'].includes(range)) || !Array.isArray(bounds) || bounds.length !== 3 ||
             !bounds.every(value => Number.isInteger(value) && Math.abs(value) <= 2147483647) ||
             bounds[0] >= bounds[1] || bounds[1] - bounds[0] > 2147483647 || bounds[2] <= 0 ||
             (bounds[1] - bounds[0]) % bounds[2] !== 0
           : range !== undefined || bounds !== undefined) ||
-        shared !== true ||
-        view !== undefined && !components[kind].includes(view) ||
-        kind === 'number' && (range === 'bearing') !== (component(control) === 'compass') ||
-        screen !== undefined && (section !== 'appearance' || !shared || !['appearance', 'customize'].includes(screen)) ||
         (kind === 'choice' ? !uiChoices(control).length ||
           uiChoices(control).some(value => typeof value !== 'string' || !/^-?[a-zA-Z0-9_][a-zA-Z0-9_-]*$/.test(value)) ||
           new Set(uiChoices(control)).size !== uiChoices(control).length : choices !== undefined) ||
@@ -105,97 +111,12 @@ export function validateUiContract(controls, strings) {
 }
 
 const gapStates = ['unimplemented', 'os-unsupported'];
-export const phoneGapStates = [...gapStates, 'product-hidden'];
-
-export function effectivePhoneGaps(phone, platform) {
-  const specific = platform === 'ios' ? phone.iosGaps : phone.androidGaps;
-  const byId = new Map((specific ?? []).map(gap => [gap.id, gap]));
-  return phone.shared.map(binding => binding.state ? binding : byId.get(binding.id)).filter(Boolean);
-}
-
-export function resolvePhoneUi(controls, phone, platform = 'android') {
-  const shared = controls.filter(control => control.shared);
-  if (!Array.isArray(phone.shared) || phone.shared.some(binding => !binding || typeof binding.id !== 'string'))
-    throw new Error('Missing or invalid phone shared UI bindings');
-  const gaps = phone.shared.filter(binding => binding.state !== undefined);
-  validateUiGaps(gaps, shared);
-  const iosGaps = phone.iosGaps ?? [];
-  const androidGaps = phone.androidGaps ?? [];
-  const phoneSupported = shared.filter(control => !gaps.some(gap => gap.id === control.id));
-  validateUiGaps(iosGaps, phoneSupported, phoneGapStates);
-  validateUiGaps(androidGaps, phoneSupported, phoneGapStates);
-  const androidGapIds = new Set(androidGaps.map(gap => gap.id));
-  const hiddenOnBoth = iosGaps.filter(gap => androidGapIds.has(gap.id));
-  const wholeGaps = [...gaps, ...hiddenOnBoth];
-  const wholeGapIds = new Set(wholeGaps.map(gap => gap.id));
-  for (const binding of phone.shared) {
-    if (Object.keys(binding).length === 1 && !wholeGapIds.has(binding.id))
-      throw new Error('ID-only phone binding needs a gap on both platforms: ' + binding.id);
-  }
-  const choiceGaps = phone.choiceGaps ?? [];
-  validateUiChoiceGaps(choiceGaps, shared, wholeGaps);
-  const bindings = new Map(phone.shared.map(binding => [binding.id, binding]));
-  if (bindings.size !== phone.shared.length || bindings.size !== shared.length ||
-      shared.some(control => !bindings.has(control.id))) throw new Error('Shared UI requires one phone binding or disabled declaration per ID');
-  const {controls: localControls, actions: localActions, shared: platformBindings, choiceGaps: excludedChoices,
-    iosGaps: iphoneGaps, androidGaps: androidPhoneGaps, ...settings} = phone;
-  const hidden = new Set(effectivePhoneGaps(phone, platform).map(gap => gap.id));
-  const available = control => !hidden.has(control.id);
-  const result = {...settings, controls: [...localControls], actions: [...localActions],
-    appearanceRows: shared.filter(control => control.screen && available(control))
-      .map(control => ({id: control.id, screen: control.screen, label: control.label, component: component(control)}))};
-  if ([...localControls, ...localActions].some(control => bindings.has(control.id)))
-    throw new Error('A local phone definition shadows a shared UI control');
-  for (const definition of shared) {
-    const {id, kind, label, save, bounds} = definition;
-    const binding = bindings.get(id);
-    if (!available(definition)) continue;
-    const {native, choiceSource} = binding;
-    if (Object.keys(binding).some(key => !['id', 'section', 'default', 'since', 'storageId', 'choiceAliases', 'native', 'choiceSource'].includes(key)) ||
-        typeof binding.section !== 'string' || !binding.section ||
-        native !== undefined && (native !== true || kind === 'action') ||
-        choiceSource !== undefined && (kind !== 'choice' || !['timezones', 'voices'].includes(choiceSource)) ||
-        binding.storageId !== undefined && (kind === 'action' || !/^[a-z]+(?:\.[a-z][a-z0-9-]*)+$/.test(binding.storageId)) ||
-        binding.choiceAliases !== undefined && (kind !== 'choice' || !binding.choiceAliases ||
-          typeof binding.choiceAliases !== 'object' || Array.isArray(binding.choiceAliases)) ||
-        (kind === 'action' || native ? binding.default !== undefined || binding.since !== undefined : typeof binding.default !== 'string'))
-      throw new Error('Invalid phone shared UI binding: ' + id);
-    const {storageId, choiceAliases = {}, native: nativeBinding, choiceSource: shellChoices, ...fields} = binding;
-    const control = {...fields, id: storageId ?? id, label, component: component(definition)};
-    if (kind === 'action' || native) {
-      if (native) {
-        control.kind = kind;
-        if (kind === 'choice') control.choices = uiChoices(definition);
-      }
-      result.actions.push(control);
-      continue;
-    }
-    control.kind = kind;
-    if (save === 'apply') control.save = save;
-    if (kind === 'choice') {
-      const excluded = choiceGaps.find(gap => gap.id === id)?.values ?? [];
-      const offered = uiChoices(definition).filter(value => !excluded.includes(value));
-      if (Object.entries(choiceAliases).some(([value, alias]) => !offered.includes(value) || typeof alias !== 'string' || !alias))
-        throw new Error('Invalid phone choice alias: ' + id);
-      control.choices = choiceSource ?? offered.map(value => Object.hasOwn(choiceAliases, value) ? choiceAliases[value] : value);
-    }
-    if (kind === 'number') {
-      if (bounds) [control.minimum, control.maximum, control.step] = bounds;
-      else if (['prayer-offset', 'hijri-offset', 'mihrab-opacity', 'percent'].includes(definition.range)) control.range = definition.range;
-      else throw new Error('Shared phone stepper needs bounds: ' + id);
-    }
-    control.semanticId = id;
-    result.controls.push(control);
-  }
-  return result;
-}
-
-export function validateUiGaps(gaps, controls, states = gapStates) {
+export function validateUiGaps(gaps, controls) {
   if (!Array.isArray(gaps)) throw new Error('Missing UI gaps');
   const ids = new Set(controls.map(control => control.id)), seen = new Set();
   for (const gap of gaps) {
     if (!gap || !ids.has(gap.id) || seen.has(gap.id) ||
-        !states.includes(gap.state) ||
+        !gapStates.includes(gap.state) ||
         typeof gap.reason !== 'string' || !gap.reason.trim() || /[\r\n|]/.test(gap.reason) ||
         Object.keys(gap).sort().join(',') !== 'id,reason,state') throw new Error('Invalid UI gap: ' + gap?.id);
     seen.add(gap.id);
@@ -215,11 +136,11 @@ export function validateUiChoiceGaps(gaps, controls, wholeGaps) {
 }
 
 export function renderUiCatalog(controls) {
-  return '// Generated from shared/data/ui-contract.json and its canonical catalogs by tools/ui-contract.mjs. Do not edit.\n' +
+  return '// Generated from shared UI definitions, TV layout and canonical catalogs by tools/ui-contract.mjs. Do not edit.\n' +
     'package tv.miqat.core\n\ninternal object UiCatalog {\n' +
     '    val builtInThemeIds = arrayOf(' + choiceSources.presets.map(id => JSON.stringify(id)).join(', ') + ')\n' +
     '    val controls = arrayOf(\n' +
-    controls.map(c => '        UiControl(' + [c.id, c.section, c.kind, c.label, c.save, c.range || '', component(c), c.screen || ''].map(value => JSON.stringify(value)).join(', ') +
+    controls.map(c => '        UiControl(' + [c.id, c.section, c.kind, c.label, c.save, c.range || '', c.component ?? defaultUiComponent(c), c.screen || ''].map(value => JSON.stringify(value)).join(', ') +
       ', ' + (c.kind === 'choice' ? 'arrayOf(' + uiChoices(c).map(value => JSON.stringify(value)).join(', ') + ')' : 'emptyArray()') +
       (c.bounds ? ', intArrayOf(' + c.bounds.join(', ') + ')' : '') + '),').join('\n') +
     '\n    )\n}\n';
@@ -230,7 +151,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const controls = data('data/ui-contract.json');
   validateUiContract(controls, data('data/strings.json'));
   const destination = new URL('../shared/core/src/commonMain/kotlin/tv/miqat/core/UiCatalog.kt', import.meta.url);
-  const output = renderUiCatalog(controls);
+  const output = renderUiCatalog(tvCatalog(controls, data('data/tv-ui-contract.json')));
   if (process.argv[2] === '--write') writeFileSync(destination, output);
   else if (readFileSync(destination, 'utf8') !== output) throw new Error('UiCatalog is stale; run node tools/ui-contract.mjs --write');
   console.log(process.argv[2] === '--write' ? 'Generated portable UI catalog' : 'Portable UI catalog matches canonical inputs');
@@ -241,8 +162,8 @@ export function renderUiGaps(profiles) {
     'The universal control catalog stays intact. Unimplemented controls are hidden;\n' +
     'an OS restriction has a separate reason. Actual rendered-binding coverage tests\n' +
     'must account for every other ID; this report alone does not prove implementation.\n\n' +
-    profiles.map(([name, gaps, choices = []]) => '## ' + name + '\n\n| Control | State | Reason |\n| --- | --- | --- |\n' +
-      gaps.map(gap => '| `' + gap.id + '` | ' + gap.state + ' | ' + gap.reason + ' |').join('\n') +
+    profiles.map(([name, gaps, choices = []]) => '## ' + name + '\n\n| Control | State | Reason |\n| --- | --- | --- |' +
+      gaps.map(gap => '\n| `' + gap.id + '` | ' + gap.state + ' | ' + gap.reason + ' |').join('') +
       (choices.length ? '\n\n### Choice values\n\n| Control | Missing values | State | Reason |\n| --- | --- | --- | --- |\n' +
         choices.map(gap => '| `' + gap.id + '` | ' + gap.values.map(v => '`' + v + '`').join(', ') + ' | ' + gap.state + ' | ' + gap.reason + ' |').join('\n') : '') +
       '\n').join('\n');

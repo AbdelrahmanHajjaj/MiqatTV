@@ -3,6 +3,7 @@
 # Shared UI contract and each platform's declared gaps
 shared/data/ui-contract.json
 shared/data/phone-ui-contract.json
+shared/data/tv-ui-contract.json
 ui-gaps.json
 ui-choice-gaps.json
 

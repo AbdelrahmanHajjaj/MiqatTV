@@ -67,7 +67,7 @@ final class UpdateVisitDeviceCheck {
         }
     }
 
-    private static void cover(Instrumentation test, Activity activity) {
+    static void cover(Instrumentation test, Activity activity) {
         var automation = test.getUiAutomation();
         test.runOnMainSync(() -> activity.startActivity(new Intent(test.getContext(), UpdateVisitCoverActivity.class)));
         waitFor(() -> {
