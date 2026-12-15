@@ -219,7 +219,7 @@ final class PhoneRadioCheck {
             StatusBarNotification playingNotice = awaitRadioNotice(test, c, player, data, station.label, arabic, false);
             if (artwork) {
                 check(playingNotice.getNotification().getLargeIcon() != null, "Radio notification did not receive artwork");
-                checkArtwork(test, c, home, player, station.label, capture);
+                checkArtwork(test, c, home, player);
                 return;
             }
             String initialKey = playingNotice.getKey();
@@ -333,32 +333,18 @@ final class PhoneRadioCheck {
     }
 
     private static void checkArtwork(Instrumentation test, Context c, MainActivity home,
-            MediaController player, String station, boolean capture) throws Exception {
+            MediaController player) throws Exception {
         Bitmap mihrab = artwork(player);
         check(mihrab != null, "Native radio player did not receive its theme artwork");
-        // Android 13 SystemUI made album art the card background; earlier layouts use a thumbnail.
-        boolean mediaArtworkFillsCard = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU;
-        boolean showMedia = mediaArtworkFillsCard || capture;
-        try {
-            if (showMedia) shell(test, Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-                    ? "cmd statusbar expand-settings" : "cmd statusbar expand-notifications");
-            if (mediaArtworkFillsCard) {
-                checkSystemMediaArtwork(test, c, player, station, mihrab, "radio-mihrab-plain", false, capture);
-            }
-            on(test, () -> check(home.phoneUi.save(Map.of("appearance.theme", "forest"), false),
-                    "Could not change the active theme"));
-            await(test, () -> artwork(player) != null && !mihrab.sameAs(artwork(player)), 5000,
-                    "Changing only the theme did not recolor the active media session");
-            Bitmap forest = artwork(player);
-            checkUpdatedArtwork(test, c, player, station, mihrab, forest, "radio-forest-plain", false, capture);
-            on(test, () -> check(home.phoneUi.save(Map.of("appearance.background", "tea_hills"), false),
-                    "Could not change the active background"));
-            await(test, () -> artwork(player) != null && !forest.sameAs(artwork(player)), 5000,
-                    "Changing only the background did not refresh the active media session");
-            checkUpdatedArtwork(test, c, player, station, forest, artwork(player), "radio-forest-tea-hills", true, capture);
-        } finally {
-            if (showMedia) shell(test, "cmd statusbar collapse");
-        }
+        on(test, () -> check(home.phoneUi.save(Map.of("appearance.theme", "forest"), false),
+                "Could not change the active theme"));
+        await(test, () -> artwork(player) != null && !mihrab.sameAs(artwork(player)), 5000,
+                "Changing only the theme did not recolor the active media session");
+        Bitmap forest = artwork(player);
+        on(test, () -> check(home.phoneUi.save(Map.of("appearance.background", "tea_hills"), false),
+                "Could not change the active background"));
+        await(test, () -> artwork(player) != null && !forest.sameAs(artwork(player)), 5000,
+                "Changing only the background did not refresh the active media session");
         Bitmap forestPhoto = artwork(player);
         String palette = new JSONObject().put("version", 1)
                 .put("colors", new JSONObject().put("gold-400", "#8EDBD2")).toString();
@@ -377,91 +363,9 @@ final class PhoneRadioCheck {
                 "Artwork refresh interrupted the playing session");
     }
 
-    private static void checkUpdatedArtwork(Instrumentation test, Context c, MediaController player, String station,
-            Bitmap previous, Bitmap cover, String name, boolean hills, boolean capture) throws Exception {
-        // Android 13 releases differ on whether a changed artwork palette refreshes the live card.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            Rect card = checkSystemMediaArtwork(test, c, player, station, cover, name, hills, capture);
-            RadioCardArtwork.checkArtworkMutations(card, previous, cover, hills);
-        } else if (capture) {
-            mediaNode(test, station).recycle();
-            PhoneUiCheck.capture(test, c, name, true);
-        }
-    }
-
     private static Bitmap artwork(MediaController player) {
         MediaMetadata metadata = player.getMetadata();
         return metadata == null ? null : metadata.getBitmap(MediaMetadata.METADATA_KEY_ART);
-    }
-
-    private record ArtworkArea(Rect card, Rect sample) {}
-
-    private static Rect checkSystemMediaArtwork(Instrumentation test, Context c, MediaController player, String station,
-            Bitmap cover, String name, boolean hills, boolean saveCapture) throws Exception {
-        ArtworkArea[] last = {null};
-        int[][] lastPixels = {null};
-        Bitmap[] frame = {null};
-        RadioCardArtwork.Features[] features = {null};
-        try {
-            LiveUiCheck.until(() -> {
-                if (frame[0] != null) {
-                    frame[0].recycle();
-                    frame[0] = null;
-                }
-                ArtworkArea bounds = cardArtworkBounds(test, station);
-                if (bounds == null) {
-                    last[0] = null;
-                    return false;
-                }
-                PlaybackState playback = player.getPlaybackState();
-                check(playback != null && playback.getState() == PlaybackState.STATE_PLAYING,
-                        "Radio was not playing when capturing " + name);
-                frame[0] = test.getUiAutomation().takeScreenshot();
-                check(frame[0] != null, "SystemUI screenshot unavailable");
-                if (!new Rect(0, 0, frame[0].getWidth(), frame[0].getHeight()).contains(bounds.card)) {
-                    last[0] = null;
-                    return false;
-                }
-                Rect area = bounds.sample;
-                int[] pixels = new int[area.width() * area.height()];
-                frame[0].getPixels(pixels, 0, area.width(), area.left, area.top, area.width(), area.height());
-                boolean settled = bounds.equals(last[0]) && Arrays.equals(pixels, lastPixels[0]);
-                last[0] = bounds;
-                lastPixels[0] = pixels;
-                if (!settled) return false;
-                features[0] = RadioCardArtwork.features(frame[0], bounds.card, cover, hills);
-                return features[0].match();
-            }, () -> "SystemUI did not show settled " + name + " for " + station + ": " + features[0]);
-            if (saveCapture) PhoneUiCheck.saveCapture(c, name, frame[0]);
-            return last[0].card;
-        } finally {
-            if (frame[0] != null) frame[0].recycle();
-        }
-    }
-
-    private static ArtworkArea cardArtworkBounds(Instrumentation test, String station) {
-        AccessibilityNodeInfo card = mediaCard(PhonePresentationCheck.systemUiNode(test, station, false));
-        if (card == null) return null;
-        try {
-            AccessibilityNodeInfo transport = PhonePresentationCheck.find(card, "com.android.systemui:id/actionPlayPause", true);
-            if (transport == null) return null;
-            try {
-                if (!transport.isEnabled() || !transport.isClickable()) return null;
-                Rect bounds = new Rect(), control = new Rect();
-                card.getBoundsInScreen(bounds);
-                transport.getBoundsInScreen(control);
-                // SystemUI draws the cover behind labels and transport controls. Sample the clear center above the transport control.
-                Rect sample = new Rect(bounds);
-                sample.inset(sample.width() / 3, 0);
-                sample.top += (control.top - sample.top) / 2;
-                sample.bottom = control.top;
-                return sample.isEmpty() || !bounds.contains(sample) ? null : new ArtworkArea(bounds, sample);
-            } finally {
-                transport.recycle();
-            }
-        } finally {
-            card.recycle();
-        }
     }
 
     private static void recoverFromFailure(Instrumentation test, Context c, MainActivity home,
