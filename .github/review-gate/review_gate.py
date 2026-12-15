@@ -18,6 +18,8 @@ be retargeted. No head approved this way may have been pushed by the reviewer.
 
 A pull request that changes a path listed in .agents/owner-approval on its base or default branch also needs an owner's
 approval: the latest native review of an owner that approves the current head, or an earlier head with the same patch.
+An owner's OK confirmed at the kit's checkpoint counts as that owner's approving review: the post workflow checks that an
+owner sent it, and the reviewer posts it as a review comment on the head.
 Owners are the owning user of a user's repository, and for an organization's repository the logins in the
 REVIEW_GATE_OWNERS repository variable. Only user accounts count, never apps, bots or the reviewer. Reviews from before
 the latest base change never count.
@@ -421,10 +423,23 @@ class Gate:
         return old is not None and old == self.patch(base, after)
 
     def reviews(self, number):
-        """Each submitted review that approves, requests changes or was dismissed, in order."""
+        """Each submitted review that approves, requests changes or was dismissed, in order, with an owner's confirmed
+        OK as that owner's approving review."""
         if self._reviews is None:
-            self._reviews = [review for review in self.api.reviews(number) if review.get("state") in SUBMITTED]
+            self._reviews = [review for review in map(self.confirmed, self.api.reviews(number))
+                             if review.get("state") in SUBMITTED]
         return self._reviews
+
+    def confirmed(self, review):
+        """The review, or the owner's approval it records when it is the reviewer's comment of an owner's confirmed OK.
+        Only an app's comment counts: the reviewer's verdicts carry text any member can send, and in user identity mode
+        the reviewer can be a person."""
+        found = owner_approval.CONFIRMED.fullmatch((review.get("body") or "").strip())
+        user = review.get("user") or {}
+        if not found or review.get("state") != "COMMENTED" or user.get("type") != "Bot" or not same_login(
+                user.get("login"), self.reviewer):
+            return review
+        return {**review, "state": "APPROVED", "user": {"login": found.group(1), "type": "User"}}
 
     def reviews_by(self, number, login, users_only=False):
         return [review for review in self.reviews(number)
@@ -517,21 +532,25 @@ class Gate:
     def owner_problem(self, pull):
         """Why the pull request still needs an owner's approval, or None when it changes no owner-approval path or an
         owner approved its head (or an earlier head with the same patch)."""
+        return self.owner_gap(pull)[0]
+
+    def owner_gap(self, pull):
+        """(the owner problem or None, whether an owner's approval of the head would settle it)."""
         try:
             changed = self.protected_changes(pull)
             if not changed:
-                return None
+                return None, False
             owners = self.owner_logins(pull)
         except (ApiError, owner_approval.FormatError) as error:
             self.note(f"could not check the owner-approval paths: {error}")
-            return f"the owner-approval paths could not be checked ({error})"
+            return f"the owner-approval paths could not be checked ({error})", False
         sha = pull["head"]["sha"]
         listed = ", ".join(changed[:3]) + (" and more" if len(changed) > 3 else "")
         if not owners:
-            return f"it changes owner-approval paths ({listed}) and REVIEW_GATE_OWNERS names no owner"
+            return f"it changes owner-approval paths ({listed}) and REVIEW_GATE_OWNERS names no owner", False
         if any(self.approved_commit(pull, owner, users_only=True) for owner in owners):
-            return None
-        return f"it changes owner-approval paths ({listed}) without an owner's approval of head {sha[:12]}"
+            return None, False
+        return f"it changes owner-approval paths ({listed}) without an owner's approval of head {sha[:12]}", True
 
     def publish(self, pull):
         problem = self.problem(pull, self.reviewer_labels(pull))
@@ -603,7 +622,8 @@ class Gate:
                        f"#{pull['number']} was merged by {merged_by} at head {pull['head']['sha']}: {problem}.\n\n"
                        f"A merge needs the {' or '.join(self.approval_labels)} label and the reviewer's approval of the merged "
                        "head: a native approving pull request review from the reviewer. A change to an owner-approval path also "
-                       "needs an owner's native approving review.", pull["merge_commit_sha"])
+                       "needs an owner's native approving review, or their OK confirmed at the kit's checkpoint.",
+                       pull["merge_commit_sha"])
         self.note(f"raised an alert: {problem}")
 
 
