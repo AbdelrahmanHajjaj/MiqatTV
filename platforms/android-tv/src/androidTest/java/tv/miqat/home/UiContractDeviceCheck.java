@@ -32,20 +32,20 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.IntConsumer;
 import org.json.JSONArray;
+import org.json.JSONObject;
 import tv.miqat.companion.about.UpdateJob;
 import tv.miqat.core.UiContract;
 import tv.miqat.core.UiControl;
+import tv.miqat.ui.AndroidUiBinding;
 
-/** Enumerates real native settings rows; the gap file alone cannot claim a working binding. */
 final class UiContractDeviceCheck {
     static void run(Instrumentation test) {
         SharedPreferences prefs = Prefs.of(test.getTargetContext());
@@ -55,6 +55,8 @@ final class UiContractDeviceCheck {
         SettingsActivity[] active = new SettingsActivity[1];
         StringBuilder trace = new StringBuilder();
         try {
+            JSONObject layout = layout(test);
+            checkDefaults(test, prefs, layout);
             checkDailyStartup(test);
             Prefs.City city = Prefs.city(test.getTargetContext());
             PrayerMethod customMethod = city.method == PrayerMethod.EGYPTIAN ? PrayerMethod.UMM_AL_QURA : PrayerMethod.EGYPTIAN;
@@ -75,30 +77,8 @@ final class UiContractDeviceCheck {
                 "A different city takes its calculation defaults");
             focusGlowFollowsLighting(test, prefs);
             radioMeterRestartsForEachStation(test);
-            String[] gaps;
-            Map<String, String[]> choiceGaps = new LinkedHashMap<>();
-            try (InputStream input = test.getContext().getAssets().open("ui-gaps.json");
-                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-                byte[] buffer = new byte[1024]; int count;
-                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-                JSONArray json = new JSONArray(output.toString("UTF-8"));
-                gaps = new String[json.length()];
-                for (int i = 0; i < gaps.length; i++) gaps[i] = json.getJSONObject(i).getString("id");
-            }
-            try (InputStream input = test.getContext().getAssets().open("ui-choice-gaps.json");
-                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-                byte[] buffer = new byte[1024]; int count;
-                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-                JSONArray json = new JSONArray(output.toString("UTF-8"));
-                for (int i = 0; i < json.length(); i++) {
-                    JSONArray values = json.getJSONObject(i).getJSONArray("values");
-                    String[] keys = new String[values.length()];
-                    for (int j = 0; j < keys.length; j++) keys[j] = values.getString(j);
-                    choiceGaps.put(json.getJSONObject(i).getString("id"), keys);
-                }
-            }
             for (String language : new String[] {"ar", "en"}) {
-                SharedPreferences.Editor fixture = prefs.edit();
+                SharedPreferences.Editor fixture = prefs.edit().remove(AboutActivity.AUTO_UPDATES);
                 if (language.equals("ar")) fixture.remove("digits"); else fixture.putString("digits", "");
                 check(fixture.putString("locale", language).putString("theme", "mihrab")
                     .remove("theme_json").remove(Prefs.ADHAN_VOLUME).remove(Prefs.SCHEDULED_ALERTS).commit(), "Set test prerequisites");
@@ -117,7 +97,7 @@ final class UiContractDeviceCheck {
                 test.waitForIdleSync();
                 onMain(test, () -> check((int) field(active[0], "section") == 2 && ((FocusTile[]) field(active[0], "nav"))[2].isFocused(), "Native sidebar focus previews Radio without OK"));
                 Set<String> previewed = new LinkedHashSet<>();
-                collect(test, active[0], previewed, "radio", new LinkedHashMap<>());
+                collect(test, active[0], previewed, "radio", layout);
                 check(previewed.containsAll(List.of("radio.station", "radio.play", "radio.stop")),
                     "Focused Radio section renders the station picker and separate Play and Stop buttons");
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_UP);
@@ -152,10 +132,9 @@ final class UiContractDeviceCheck {
                 onMain(test, () -> ((FocusTile[]) field(active[0], "nav"))[0].requestFocus());
                 test.waitForIdleSync();
                 Set<String> bound = new LinkedHashSet<>();
-                Map<String, Set<String>> offered = new LinkedHashMap<>();
                 String[] sections = {"prayer", "reminders", "radio", "display", "appearance", "network", "device"};
                 for (int section = 0; section < 7; section++) {
-                    collect(test, active[0], bound, sections[section], offered);
+                    collect(test, active[0], bound, sections[section], layout);
                     trace.append(language).append(':').append(section).append(' ').append(bound).append('\n');
                     if (section == 0) {
                         checkCityMethod(test, active[0], prefs);
@@ -165,7 +144,7 @@ final class UiContractDeviceCheck {
                         key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
                         key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                         key(test, active[0], KeyEvent.KEYCODE_DPAD_CENTER);
-                        collect(test, active[0], bound, "offsets", offered);
+                        collect(test, active[0], bound, "offsets", layout);
                         checkResetOffsetsAtScales(test, active[0], prefs);
                         key(test, active[0], KeyEvent.KEYCODE_BACK);
                         onMain(test, () -> {
@@ -173,7 +152,7 @@ final class UiContractDeviceCheck {
                             check(offset.contract.getId().equals("prayer.offsets") && offset.tile.isFocused(),
                                 "Back from offsets restores focus in Reminders & adhan");
                         });
-                        checkPrayerTests(test, active[0], prefs, bound, offered);
+                        checkPrayerTests(test, active[0], prefs, bound, layout);
                         key(test, active[0], KeyEvent.KEYCODE_BACK);
                     }
                     if (section == 2) checkRadioPlayback(test, active[0], prefs);
@@ -184,11 +163,7 @@ final class UiContractDeviceCheck {
                     }
                     if (section < 6) key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 }
-                checkAbout(test, active[0]);
-                bound.add("about.check-updates");
-                bound.add("about.auto-updates");
-                bound.add("about.changelog");
-                bound.add("about.credits");
+                checkAbout(test, active[0], bound, layout);
                 key(test, active[0], KeyEvent.KEYCODE_BACK);
                 // Rebuild Appearance with a valid imported-theme prerequisite, then visit all position modes.
                 check(prefs.edit().remove("appearance_preset").putString("theme_json", "{\"version\":1}").putString("theme", "mihrab")
@@ -243,10 +218,10 @@ final class UiContractDeviceCheck {
                             && appearanceRow(active[0], 3).contract.getId().equals("appearance.background")
                             && appearanceRow(active[0], 4).contract.getId().equals("appearance.apply"),
                             "Customize unfolds Theme and Background above Apply theme");
-                    View layout = appearanceRow(active[0], 5).tile;
-                    android.view.ViewGroup parent = (android.view.ViewGroup) layout.getParent();
+                    View countdown = appearanceRow(active[0], 5).tile;
+                    android.view.ViewGroup parent = (android.view.ViewGroup) countdown.getParent();
                     check(active[0].t.homeLayout().contentEquals(((android.widget.TextView)
-                            parent.getChildAt(parent.indexOfChild(layout) - 1)).getText()), "Home layout starts a separate section after Apply theme");
+                            parent.getChildAt(parent.indexOfChild(countdown) - 1)).getText()), "Home layout starts a separate section after Apply theme");
                 });
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
@@ -268,7 +243,8 @@ final class UiContractDeviceCheck {
                 key(test, active[0], KeyEvent.KEYCODE_DPAD_DOWN);
                 key(test, active[0], towardStart); key(test, active[0], towardStart);
                 for (int mode = 0; mode < 3; mode++) {
-                    collect(test, active[0], bound, "appearance", offered);
+                    check(Prefs.homeCountdown(active[0]) == mode, "Visit countdown mode " + mode);
+                    collect(test, active[0], bound, "appearance", layout);
                     if (mode < 2) key(test, active[0], towardEnd);
                 }
                 check(Prefs.homeCountdown(test.getTargetContext()) == 2
@@ -281,13 +257,16 @@ final class UiContractDeviceCheck {
                             && !presets.control.getChildAt(1).isSelected(), "Applying the custom look preserves the last preset position");
                 });
                 key(test, active[0], KeyEvent.KEYCODE_BACK);
-                bound.addAll(PrayerUiDeviceCheck.run(test, active[0]));
+                bound.addAll(PrayerUiDeviceCheck.run(test, active[0], layout));
                 bound.addAll(FavouriteUiDeviceCheck.run(test));
                 bound.addAll(CompanionDeviceCheck.bindings(test));
-                UiContract.INSTANCE.validateCoverage(bound.toArray(new String[0]), gaps);
-                for (Map.Entry<String, Set<String>> entry : offered.entrySet()) {
-                    UiContract.INSTANCE.validateChoiceCoverage(entry.getKey(), entry.getValue().toArray(new String[0]),
-                        choiceGaps.getOrDefault(entry.getKey(), new String[0]));
+                UiContract.INSTANCE.validatePresented(bound.toArray(new String[0]), strings(layout.names()));
+                for (String id : bound) {
+                    AndroidUiBinding binding = TvControls.INSTANCE.binding(id);
+                    String component = binding.widget() == AndroidUiBinding.Widget.SWITCH ? "toggle"
+                            : binding.widget().name().toLowerCase(java.util.Locale.ROOT);
+                    check(component.equals(layout.getJSONObject(id).optString("component", binding.control().getComponent())),
+                            "Wrong Android TV editor: " + id);
                 }
                 checkAppearanceHome(test, active[0], prefs);
                 test.waitForIdleSync(); active[0] = null;
@@ -295,7 +274,7 @@ final class UiContractDeviceCheck {
             checkDelayedPrayerTest(test, prefs);
             result.putString("stream", "Native UI contract passed: Arabic/English settings, reset of six offsets at 80/100/150%, "
                     + "five prayer switches, room direction, favourite menus, silent prayer test controls and 30-second "
-                    + "service delivery with return to the interrupted app, canonical labels and full binding/gap coverage.\n");
+                    + "service delivery with return to the interrupted app, canonical labels and target layout coverage.\n");
             code = Activity.RESULT_OK;
         } catch (Throwable error) {
             result.putString("stream", trace + android.util.Log.getStackTraceString(error));
@@ -508,7 +487,7 @@ final class UiContractDeviceCheck {
     }
 
     private static void checkPrayerTests(Instrumentation test, SettingsActivity settings, SharedPreferences prefs,
-                                         Set<String> bound, Map<String, Set<String>> offered) throws Exception {
+                                         Set<String> bound, JSONObject layout) throws Exception {
         CompanionSettings remote = new CompanionSettings((CompanionApplication) settings.getApplication());
         int savedScale = Prefs.uiScale(settings), savedVolume = Prefs.adhanVolume(settings);
         check(prefs.edit().putInt(Prefs.ADHAN_VOLUME, 0).putInt("test_prayer", PrayerDay.FAJR).commit(), "Silent prayer test fixture");
@@ -517,7 +496,7 @@ final class UiContractDeviceCheck {
         for (int scale : new int[] {80, 100, 150}) {
             onMain(test, () -> { Prefs.setUiScale(settings, scale); settings.loadSettings(null); settings.build(); });
             key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
-            collect(test, settings, bound, "tests", offered);
+            collect(test, settings, bound, "tests", layout);
             List<?> rows = (List<?>) field(settings, "rows");
             for (int i = 0; i < rows.size(); i++) {
                 if (i > 0) key(test, settings, KeyEvent.KEYCODE_DPAD_DOWN);
@@ -1211,7 +1190,7 @@ final class UiContractDeviceCheck {
         });
     }
 
-    private static void checkAbout(Instrumentation test, SettingsActivity settings) throws Exception {
+    private static void checkAbout(Instrumentation test, SettingsActivity settings, Set<String> bound, JSONObject layout) throws Exception {
         Instrumentation.ActivityMonitor monitor = test.addMonitor(AboutActivity.class.getName(), null, false);
         AboutActivity about = null;
         try {
@@ -1228,8 +1207,16 @@ final class UiContractDeviceCheck {
             about = (AboutActivity) test.waitForMonitorWithTimeout(monitor, 5000);
             check(about != null, "Device settings opens About");
             AboutActivity opened = about;
+            waitFocus(opened);
+            test.waitForIdleSync();
             String version = settings.getPackageManager().getPackageInfo(settings.getPackageName(), 0).versionName;
             onMain(test, () -> {
+                List<String> controls = controls(opened.root);
+                checkOrder("about", controls, layout);
+                bound.addAll(controls);
+                for (String id : controls)
+                    if (opened.root.findViewWithTag(id) instanceof Switch toggle) check(String.valueOf(toggle.isChecked()).equals(layout.optJSONObject(id).optString("default")),
+                            "Wrong fresh About default: " + id);
                 TextView name = opened.root.findViewWithTag("about.version");
                 check(name.getText().toString().contains(version), "About must show the installed TV version");
                 check(opened.root.findViewWithTag("about.github") != null, "About shows the GitHub feedback QR");
@@ -1603,30 +1590,190 @@ final class UiContractDeviceCheck {
         } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
     }
 
-    private static void collect(Instrumentation test, SettingsActivity settings, Set<String> all, String section, Map<String, Set<String>> offered) {
-        Throwable[] failure = new Throwable[1];
-        test.runOnMainSync(() -> {
-            try {
-                Set<String> found = new LinkedHashSet<>();
-                walk(settings.root, settings.t, found, section, offered);
-                check(!found.isEmpty(), "Actual section has bound controls");
-                all.addAll(found);
-            } catch (Throwable error) { failure[0] = error; }
-        });
-        if (failure[0] != null) throw new AssertionError("Rendered native contract", failure[0]);
+    private static void checkDefaults(Instrumentation test, SharedPreferences prefs, JSONObject layout) {
+        Map<String, ?> before = prefs.getAll();
+        SettingsActivity activity = null;
+        try {
+            check(prefs.edit().clear().commit(), "Start the fresh-settings fixture");
+            activity = (SettingsActivity) test.startActivitySync(new Intent(test.getTargetContext(), SettingsActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            SettingsActivity settings = activity;
+            waitFocus(settings);
+            test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+            test.waitForIdleSync();
+            FocusTile[] nav = (FocusTile[]) field(settings, "nav");
+            for (int index = 0; index < nav.length; index++) {
+                FocusTile section = nav[index];
+                onMain(test, () -> check(section.requestFocus(), "Focus default settings section"));
+                test.waitForIdleSync();
+                check((int) field(settings, "section") == index, "Visit default settings section " + index);
+                onMain(test, () -> {
+                    List<?> rows = (List<?>) field(settings, "rows");
+                    for (Object item : rows) checkDefault(settings, (SettingsActivity.Row) item, layout);
+                });
+                if (index == 1) {
+                    for (String page : new String[] {"prayer.offsets", "tests.open"}) {
+                        onMain(test, () -> row(settings, page).open());
+                        onMain(test, () -> {
+                            for (Object item : (List<?>) field(settings, "rows")) checkDefault(settings, (SettingsActivity.Row) item, layout);
+                        });
+                        key(test, settings, KeyEvent.KEYCODE_BACK);
+                    }
+                }
+                if (index == 4) {
+                    onMain(test, () -> {
+                        row(settings, "appearance.advanced").open();
+                        checkDefault(settings, row(settings, "appearance.theme"), layout);
+                        checkDefault(settings, row(settings, "appearance.background"), layout);
+                    });
+                    collect(test, settings, new LinkedHashSet<>(), "appearance", layout);
+                    onMain(test, () -> {
+                        row(settings, "appearance.countdown").select(HomeLayout.COMPACT);
+                        checkDefault(settings, row(settings, "appearance.position"), layout);
+                    });
+                }
+            }
+        } finally {
+            if (activity != null) onMain(test, activity::finish);
+            UiScaleDeviceCheck.restore(prefs, before);
+        }
     }
 
-    private static void walk(View view, Text text, Set<String> found, String section, Map<String, Set<String>> offered) throws Exception {
-        if (view.getTag() instanceof SettingsActivity.Row) {
-            SettingsActivity.Row row = (SettingsActivity.Row) view.getTag();
-            UiControl control = row.contract;
-            check(found.add(control.getId()), "Duplicate real binding: " + control.getId());
-            check(control.getSection().equals(section), "Wrong control section: " + control.getId());
-            check(view.isAttachedToWindow() && view.isShown(), "Contract row must be visible: " + control.getId());
-            check(view.isFocusable(), "Contract row must be focusable: " + control.getId());
-            if (control.getKind().equals("choice")) {
-                Collections.addAll(offered.computeIfAbsent(control.getId(), id -> new LinkedHashSet<>()), row.keys());
+    private static void checkDefault(SettingsActivity settings, SettingsActivity.Row row, JSONObject layout) {
+        String id = row.contract.getId();
+        JSONObject expected = modeRow(java.util.Objects.requireNonNull(layout.optJSONObject(id), id), settings);
+        if (expected.has("defaultSource")) {
+            boolean matches = switch (expected.optString("defaultSource")) {
+                case "unset-bearing" -> settings.t.notSet().equals(row.value());
+                case "live-playback" -> row.on() == Radio.on();
+                case "active-preset-lighting" -> row.amount() == Appearance.style(settings,
+                        layout.optJSONObject("appearance.theme").optString("default"),
+                        layout.optJSONObject("appearance.background").optString("default"), -1).lighting;
+                default -> false;
+            };
+            check(matches, "Wrong fresh default source for " + id);
+        }
+        if (!expected.has("default")) return;
+        String value = switch (id) {
+            case "prayer.location" -> Prefs.city(settings).id;
+            case "prayer.method" -> Prefs.methodChoice(settings);
+            case "prayer.zone" -> Prefs.zoneChoice(settings);
+            case "radio.station" -> Radio.station(settings).id;
+            case "reminders.voice", "reminders.fajr-voice" -> Prefs.voice(settings, id.equals("reminders.fajr-voice"));
+            case "tests.prayer" -> String.valueOf(Prefs.testPrayer(settings));
+            default -> switch (row.contract.getKind()) {
+                case "number" -> String.valueOf(row.amount());
+                case "toggle" -> String.valueOf(row.on());
+                case "choice" -> row.keys()[row.selected()];
+                default -> throw new AssertionError("Unexpected default for " + id);
+            };
+        };
+        check(value.equals(expected.optString("default")), "Wrong fresh default for " + id + ": " + value);
+    }
+
+    static JSONObject layout(Instrumentation test) throws Exception {
+        try (InputStream input = test.getContext().getAssets().open("tv-layout.json");
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096]; int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            return new JSONObject(output.toString("UTF-8"));
+        }
+    }
+
+    static List<String> controls(View root) {
+        ArrayList<View> shown = new ArrayList<>();
+        root.addFocusables(shown, View.FOCUS_DOWN, View.FOCUSABLES_ALL);
+        shown.removeIf(view -> !view.isEnabled() || view.getTag() == null);
+        check(root.getWidth() > 0, "Controls are laid out");
+        shown.sort(java.util.Comparator.<View>comparingDouble(view -> inWindow(view, false).top)
+                .thenComparingDouble(view -> root.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? -inWindow(view, false).right : inWindow(view, false).left));
+        return shown.stream().map(view -> view.getTag() instanceof UiControl control ? control.getId() : view.getTag().toString())
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+    }
+
+    static void checkOrder(String surface, Iterable<String> ids, JSONObject layout) {
+        int last = -1;
+        for (String id : ids) {
+            JSONObject expected = layout.optJSONObject(id);
+            check(expected != null && surface.equals(expected.optString("surface")), "Unexpected " + surface + " row: " + id);
+            check(expected.optInt("index", -1) > last, "Wrong row order on " + surface + ": " + id);
+            last = expected.optInt("index");
+        }
+    }
+
+    private static String[] strings(JSONArray values) {
+        String[] result = new String[values.length()];
+        for (int i = 0; i < result.length; i++) result[i] = values.optString(i);
+        return result;
+    }
+
+    private static SettingsActivity.Row row(SettingsActivity settings, String id) {
+        for (Object item : (List<?>) field(settings, "rows")) {
+            SettingsActivity.Row row = (SettingsActivity.Row) item;
+            if (id.equals(row.contract.getId())) return row;
+        }
+        throw new AssertionError("Missing rendered row: " + id);
+    }
+
+    private static JSONObject modeRow(JSONObject expected, SettingsActivity settings) {
+        if (!expected.has("by")) return expected;
+        SettingsActivity.Row selector = row(settings, expected.optString("by"));
+        return java.util.Objects.requireNonNull(expected.optJSONObject("cases").optJSONObject(selector.keys()[selector.selected()]));
+    }
+
+    private static void collect(Instrumentation test, SettingsActivity settings, Set<String> all, String section, JSONObject layout) {
+        onMain(test, () -> {
+            Set<String> found = new LinkedHashSet<>();
+            ViewGroup list = (ViewGroup) field(settings, "rowList");
+            List<View> editors = new ArrayList<>();
+            collectEditors(settings.root, list, editors);
+            for (View view : editors) {
+                check(view.getParent() == list, "Misplaced editor on " + section);
+                check(view.getTag() instanceof SettingsActivity.Row, "Untagged editor on " + section);
+                SettingsActivity.Row row = (SettingsActivity.Row) view.getTag();
+                String id = row.contract.getId();
+                check(found.add(id), "Duplicate real binding: " + id);
+                checkOrder(section, found, layout);
+                JSONObject expected = layout.optJSONObject(id);
+                check(view.isAttachedToWindow() && view.isShown() && view.isFocusable(), "Expected a visible, focusable " + id);
+                if (row.contract.getKind().equals("choice")) {
+                    JSONObject branch = modeRow(expected, settings);
+                    List<String> choices = new ArrayList<>();
+                    if (branch.has("inactive")) {
+                        check("placeholder".equals(branch.optString("inactive")) && row.control.getChildAt(0) instanceof ViewGroup track
+                                && track.getChildCount() == 1 && "—".equals(firstText(track)),
+                                "Expected an inactive placeholder: " + id);
+                    } else {
+                        choices.addAll(Arrays.asList(strings(branch.optJSONArray("choices"))));
+                        JSONObject conditions = expected.optJSONObject("choiceCondition");
+                        if (conditions != null && !Prefs.of(settings).contains("theme_json"))
+                            conditions.keys().forEachRemaining(choices::remove);
+                    }
+                    UiContract.INSTANCE.validatePresentedChoices(id, row.keys(), choices.toArray(new String[0]));
+                }
+                checkLabel(view, settings.t, row.contract);
             }
+            List<String> expectedIds = new ArrayList<>();
+            layout.keys().forEachRemaining(id -> {
+                JSONObject expected = layout.optJSONObject(id);
+                if (section.equals(expected.optString("surface")) &&
+                        (!"customize".equals(expected.optString("screen")) || (boolean) field(settings, "appearanceAdvanced")) &&
+                        !"omitted".equals(modeRow(expected, settings).optString("inactive"))) expectedIds.add(id);
+            });
+            UiContract.INSTANCE.validatePresented(found.toArray(new String[0]), expectedIds.toArray(new String[0]));
+            all.addAll(found);
+        });
+    }
+
+    private static void collectEditors(View view, ViewGroup list, List<View> editors) {
+        if (view.getTag() instanceof SettingsActivity.Row || (view.getParent() == list && view.isFocusable())) editors.add(view);
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) collectEditors(group.getChildAt(i), list, editors);
+        }
+    }
+
+    private static void checkLabel(View view, Text text, UiControl control) {
+        try {
             if (!control.getId().equals("radio.playback")) {
                 String[] key = control.getLabelKey().split(":");
                 java.lang.reflect.Method label = Text.class.getDeclaredMethod(key[0]);
@@ -1635,11 +1782,7 @@ final class UiContractDeviceCheck {
                 String expected = key.length == 1 ? (String) value : ((String[]) value)[Integer.parseInt(key[1])];
                 check(expected.equals(firstText(view)), "Canonical label: " + control.getId());
             }
-        }
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) walk(group.getChildAt(i), text, found, section, offered);
-        }
+        } catch (ReflectiveOperationException error) { throw new AssertionError(control.getId(), error); }
     }
 
     private static String firstText(View view) {

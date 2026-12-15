@@ -22,7 +22,7 @@ import static tv.miqat.home.UiContractDeviceCheck.waitFocus;
 
 /** Exercises actual arrange menus and replacement mode without launching or uninstalling an app. */
 final class FavouriteUiDeviceCheck {
-    static Set<String> run(Instrumentation test) {
+    static Set<String> run(Instrumentation test) throws Exception {
         SharedPreferences prefs = Prefs.of(test.getTargetContext());
         Map<String, ?> before = prefs.getAll();
         Set<String> bound = new LinkedHashSet<>();
@@ -183,7 +183,7 @@ final class FavouriteUiDeviceCheck {
         return index < 0 ? null : packages(apps).get(index);
     }
 
-    private static Set<String> open(Instrumentation test, AllAppsActivity apps, String pkg, Set<String> bound) {
+    private static Set<String> open(Instrumentation test, AllAppsActivity apps, String pkg, Set<String> bound) throws Exception {
         until(test, () -> packages(apps).contains(pkg), "Requested app is loaded");
         int limit = packages(apps).size() + 5;
         for (int guard = 0; guard < limit; guard++) {
@@ -224,6 +224,8 @@ final class FavouriteUiDeviceCheck {
                 } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
             }
         });
+        org.json.JSONObject layout = UiContractDeviceCheck.layout(test);
+        onMain(test, () -> UiContractDeviceCheck.checkOrder("app-menu", UiContractDeviceCheck.controls((View) field(apps, "menu")), layout));
         bound.addAll(found);
         return found;
     }
@@ -255,7 +257,7 @@ final class FavouriteUiDeviceCheck {
         until(test, restored, "Catalog refresh preserves app focus and favourite markers");
     }
 
-    private static MainActivity replace(Instrumentation test, AllAppsActivity apps, String pkg, Set<String> bound) {
+    private static MainActivity replace(Instrumentation test, AllAppsActivity apps, String pkg, Set<String> bound) throws Exception {
         open(test, apps, pkg, bound);
         Instrumentation.ActivityMonitor monitor = test.addMonitor(MainActivity.class.getName(), null, false);
         MainActivity home;

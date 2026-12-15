@@ -105,6 +105,22 @@ object UiContract {
         }
     }
 
+    fun validatePresented(bound: Array<String>, presented: Array<String>) {
+        val expected = presented.toSet()
+        val actual = bound.toSet()
+        presented.forEach { control(it) }
+        require(expected.size == presented.size) { "Duplicate presented UI control" }
+        require(bound.size == actual.size) { "Duplicate rendered UI control" }
+        require(expected == actual) { "Missing UI controls: ${expected - actual}. Unexpected UI controls: ${actual - expected}" }
+    }
+
+    fun validatePresentedChoices(id: String, offered: Array<String>, expected: Array<String>) {
+        validateChoices(id, offered)
+        require(offered.contentEquals(expected)) {
+            "Unexpected UI menu for $id: ${offered.joinToString()} (expected ${expected.joinToString()})"
+        }
+    }
+
     /** Conformance aggregates conditionally available editors before accounting for explicit gaps. */
     fun validateChoiceCoverage(id: String, offered: Array<String>, gaps: Array<String>) {
         validateChoices(id, offered)
