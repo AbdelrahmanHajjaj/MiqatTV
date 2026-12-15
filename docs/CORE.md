@@ -44,8 +44,9 @@ All sources are in `src/commonMain/kotlin/tv/miqat/core/`.
   come from the TV base layout. Phone menus and per-target TV layouts are
   resolved separately. `numberEditor`,
   `numberStep` and `adjustNumber` define numeric editing; `choices`,
-  `choiceEditor`, `validateChoices`, `validateChoiceCoverage` and
-  `validateCoverage` check real bindings against declared gaps; `prayerAdhanId`
+  `choiceEditor` and `validateChoices` define choice values; `validatePresented`
+  and `validatePresentedChoices` check rendered controls and menus against a
+  target's resolved layout; `prayerAdhanId`
   maps the five prayers to their switches; `mihrabOpacity` resolves 50–100% in
   steps of 5 (default 85).
 - `UiScale`: the `display.size` policy, 80–150% in steps of 10; invalid values
