@@ -2,7 +2,7 @@ name: Review gate post
 
 on:
   repository_dispatch:
-    types: [kit-review]
+    types: [kit-review, kit-owner-ok]
 
 permissions: {}
 
@@ -27,4 +27,5 @@ jobs:
           REVIEW_GATE_REVIEWER: ${{ vars.REVIEW_GATE_REVIEWER }}
           REVIEW_GATE_REVIEWER_APP: ${{ vars.REVIEW_GATE_REVIEWER_APP }}
           REVIEW_GATE_REVIEWER_KEY: ${{ secrets.REVIEW_GATE_REVIEWER_KEY }}
+          REVIEW_GATE_OWNERS: ${{ vars.REVIEW_GATE_OWNERS }}
           REVIEW_GATE_LABELS: ${{ vars.REVIEW_GATE_LABELS }}

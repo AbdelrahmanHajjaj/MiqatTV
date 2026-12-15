@@ -221,13 +221,13 @@ struct LocationSettings: View {
                 let school = PhoneUi.bindPrayerAsr()
                 VStack(alignment: .leading) {
                     Text(school.title(preferences)).accessibilityHidden(true)
-                    school.picker(preferences, selection: $preferences.hanafi) {
+                    school.picker(preferences, selection: $preferences.hanafi, adaptive: true) {
                         let schools = PhoneData.list("asrSchools", arabic: preferences.arabic)
                         ForEach(school.choices, id: \.self) { choice in
                             let hanafi = choice == "hanafi"
                             Text(schools[hanafi ? 1 : 0]).tag(hanafi)
                         }
-                    }.pickerStyle(.segmented)
+                    }
                 }
                 Picker(preferences.text("phone_high_latitude"), selection: $preferences.highLatitude) {
                     ForEach(["middle", "seventh", "angle"], id: \.self) { option in

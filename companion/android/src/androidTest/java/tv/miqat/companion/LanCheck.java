@@ -833,7 +833,7 @@ final class LanCheck {
             LiveUiCheck.click(test, activity, "tv.sync.now");
             check(started.await(4, java.util.concurrent.TimeUnit.SECONDS));
             LiveUiCheck.untilUi(test, () -> hasSyncNote(activity.body, activity.t("tv_sync_writing")));
-            PhoneUiCheck.on(test, () -> {
+            PhoneUiCheck.onMain(test, () -> {
                 android.widget.TextView percent = activity.body.findViewWithTag("tv.sync.percent");
                 check(!percent.getText().toString().equals(activity.phoneUi.digits("100%")));
                 android.view.View title = activity.body.findViewWithTag("tv.sync.progress-title");
