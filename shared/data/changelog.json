@@ -1,8 +1,6 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
-    {"en": "On phones, show or hide the next-prayer countdown in the date and city card.",
-     "ar": "على الهاتف، يمكنك إظهار العدّ التنازلي للصلاة القادمة في بطاقة التاريخ والمدينة أو إخفاؤه."},
     {"en": "On iPhone, rescanning a paired TV can recover its new address or confirm an interrupted pairing.",
      "ar": "على آيفون، تتيح إعادة مسح رمز التلفاز المقترن استعادة عنوانه الجديد أو تأكيد اقتران انقطع."},
     {"en": "The phone calendar’s Today button returns to today. Settings choices stack when their labels need more room.",
@@ -107,8 +105,8 @@
      "ar": "على أندرويد وآيفون، اختر من بين ١٦ خلفية إضافية، منها الزخارف الهندسية وخلفية السمة الحالية و«ضوء النهار» الذي يتبع ساعة هاتفك."},
     {"en": "On Android and iPhone, choose a prayer to preview the short or full Adhan, spoken reminders, and announcements, or schedule a background test. On iPhone, you can cancel a pending test after reopening Miqat.",
      "ar": "على أندرويد وآيفون، اختر صلاة لمعاينة الأذان القصير أو الكامل والتذكير الصوتي وإعلان دخول الوقت، أو لجدولة اختبار في الخلفية. على آيفون، يمكنك إلغاء الاختبار المعلّق بعد إعادة فتح ميقات."},
-    {"en": "Android phone and iPhone let you choose the Prayer Home countdown, its position, which prayer times appear, and the mihrab opacity. Reset layout restores the default layout.",
-     "ar": "تتيح هواتف أندرويد والآيفون اختيار شكل العدّ التنازلي وموضعه ومواقيت الصلاة المعروضة وعتامة المحراب في الصفحة الرئيسية للصلاة، مع إمكانية استعادة التخطيط الافتراضي."},
+    {"en": "Android phone and iPhone let you show or hide the next-prayer countdown in the date and city card, and choose which prayer times appear. Reset layout restores the default layout.",
+     "ar": "تتيح هواتف أندرويد والآيفون إظهار العدّ التنازلي للصلاة القادمة في بطاقة التاريخ والمدينة أو إخفاءه، واختيار مواقيت الصلاة المعروضة، مع إمكانية استعادة التخطيط الافتراضي."},
     {"en": "On Android and iPhone, the Quran Radio switch starts or stops the selected station. Turn on Resume after Adhan to continue listening after Miqat’s Adhan.",
      "ar": "في أندرويد وآيفون، يشغّل مفتاح «إذاعة القرآن» المحطة المختارة أو يوقفها. فعّل «الاستئناف بعد الأذان» لمتابعة الاستماع بعد أذان ميقات."},
     {"en": "On Android phones, the Quran Radio notification shows when playback is paused and clears when you stop it.",

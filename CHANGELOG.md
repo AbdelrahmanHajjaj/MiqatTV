@@ -3,7 +3,6 @@
 
 ## Unreleased
 
-- On phones, show or hide the next-prayer countdown in the date and city card.
 - On iPhone, rescanning a paired TV can recover its new address or confirm an interrupted pairing.
 - The phone calendar’s Today button returns to today. Settings choices stack when their labels need more room.
 - Android TV tells you when a paired device needs a Miqat update to sync.
@@ -56,7 +55,7 @@
 - Android phone and iPhone can close the Adhan screen after the Adhan or after 1, 5 or 10 minutes.
 - On Android and iPhone, choose from 16 more backgrounds, including geometric patterns, the current theme’s artwork and Daylight, which follows your phone’s clock.
 - On Android and iPhone, choose a prayer to preview the short or full Adhan, spoken reminders, and announcements, or schedule a background test. On iPhone, you can cancel a pending test after reopening Miqat.
-- Android phone and iPhone let you choose the Prayer Home countdown, its position, which prayer times appear, and the mihrab opacity. Reset layout restores the default layout.
+- Android phone and iPhone let you show or hide the next-prayer countdown in the date and city card, and choose which prayer times appear. Reset layout restores the default layout.
 - On Android and iPhone, the Quran Radio switch starts or stops the selected station. Turn on Resume after Adhan to continue listening after Miqat’s Adhan.
 - On Android phones, the Quran Radio notification shows when playback is paused and clears when you stop it.
 - On iPhone, you can start another Test Adhan when the previous countdown ends.

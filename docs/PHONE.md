@@ -24,8 +24,7 @@ it off. After a force stop, reopen Miqat to resume updates.
 
 ## Home and Hijri calendar
 
-Home shows today's timetable. The date and city card shows the next-prayer countdown
-by default. Choose **Hidden** in **Settings → Appearance & display** to hide it. Tap the city to
+Home shows today's timetable and a countdown to the next prayer. Tap the city to
 refresh or change location. Tap the date to open the Hijri calendar; swipe to
 change months or days. Browsing does not change scheduled alerts.
 
