@@ -85,7 +85,7 @@ final class PairRequest {
             boolean refused = false;
             try {
                 int status = client.call("POST", client.postRoute("pair-complete"), new JSONObject(), phone.credential()).status;
-                refused = status == 401 || status == 403;
+                refused = status == 400 || status == 401 || status == 403;
             } catch (LanClient.ProtocolMismatch mismatch) {
                 throw mismatch;
             } catch (IOException uncertain) {

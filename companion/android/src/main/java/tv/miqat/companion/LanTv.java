@@ -19,7 +19,6 @@ final class LanTv implements TvSettings {
     final String key;
     volatile String grantKey;
     Phones.Phone phone;
-    private boolean staged;
     volatile boolean online;
     volatile boolean needsRefresh = true;
     String systemLanguage = "";
@@ -49,8 +48,7 @@ final class LanTv implements TvSettings {
         this.store = store;
         this.phone = phone;
         key = "tv-" + phone.pin;
-        staged = store.hasStage(phone);
-        grantKey = staged ? UUID.randomUUID().toString() : Pairing.hash(key + phone.credential());
+        grantKey = store.hasStage(phone) ? UUID.randomUUID().toString() : Pairing.hash(key + phone.credential());
     }
 
     private synchronized LanClient client() throws Exception {
@@ -83,7 +81,7 @@ final class LanTv implements TvSettings {
     }
 
     private String credential() throws Exception {
-        if (staged) throw new LanClient.PairingRejected("TV replacement needs confirmation");
+        if (store.hasStage(phone)) throw new LanClient.PairingRejected("TV replacement needs confirmation");
         for (Phones.Phone saved : store.read()) {
             if (saved.pin.equals(phone.pin) && saved.url.equals(phone.url) && Pairing.equal(saved.credential(), phone.credential())
                     && (saved.profile.equals(phone.profile) || phone.pending && phone.profile.isEmpty() && !saved.pending)) {
@@ -133,6 +131,7 @@ final class LanTv implements TvSettings {
     public synchronized boolean connect() {
         try {
             int peer;
+            boolean staged = store.hasStage(phone);
             if (staged || phone.pending) {
                 Phones.Phone pending = store.recovery(phone, staged);
                 if (pending == null) pending = store.recovery(phone, false);
@@ -143,7 +142,6 @@ final class LanTv implements TvSettings {
                 client = connection;
                 phone = confirmed.phone();
                 grantKey = Pairing.hash(key + phone.credential());
-                staged = false;
                 peer = confirmed.version();
             } else peer = client().pairedVersion(credential(), phone.profile);
             peerMessage = peer == config.version ? null : CompanionProtocol.INSTANCE.updateMessage(config.version, peer, true);

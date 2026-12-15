@@ -212,7 +212,7 @@ final class LanCheck {
                         identity.encodedCertificate());
         List<String> requests = Collections.synchronizedList(new ArrayList<>());
         AtomicReference<Task> afterInfo = new AtomicReference<>();
-        var failAck = new java.util.concurrent.atomic.AtomicBoolean();
+        var ackStatus = new java.util.concurrent.atomic.AtomicInteger();
         AtomicReference<HeldPairing> held = new AtomicReference<>();
         try (TlsServer server =
                         new TlsServer(
@@ -220,8 +220,10 @@ final class LanCheck {
                                 config,
                                 request -> {
                                     requests.add(request.path);
-                                    if (request.path.equals("/v1/pair-complete") && failAck.getAndSet(false))
-                                        return new TlsServer.Response(500, "{\"error\":\"failed\"}");
+                                    if (request.path.equals("/v1/pair-complete")) {
+                                        int status = ackStatus.getAndSet(0);
+                                        if (status != 0) return new TlsServer.Response(status, "{\"error\":\"failed\"}");
+                                    }
                                     HeldPairing exchanging = held.get();
                                     if (exchanging != null && request.path.equals("/v1/pair-status"))
                                         exchanging.waitForRecreation(exchanging.polling, exchanging.releasePoll);
@@ -562,13 +564,21 @@ final class LanCheck {
             fixture.store.put(awaiting);
             LanTv expired = new LanTv(context, fixture.store, awaiting, catalog);
             check(!expired.connect() && "pairing_rejected".equals(expired.peerMessage));
+            String freshQr = PairingQr.encode(url, identity.pin, pairing.open(SystemClock.elapsedRealtime()));
+            PairRequest rescan = new PairRequest(freshQr, context, fixture.store);
+            ackStatus.set(400);
+            requests.clear();
+            check(rescan.reconnect() == null);
+            rescan.request("Phone fixture");
+            check(requests.equals(Arrays.asList("/v1/info", "/v1/pair-complete", "/v1/info", "/v1/pair")));
             String movedUrl = url.replace("127.0.0.1", "127.0.0.2");
             fixture.store.put(resumed.phone);
+            LanTv listed = new LanTv(context, fixture.store, resumed.phone, catalog);
             for (String platform : Arrays.asList("lg", "android")) {
                 profile.set(platform.equals("android") ? null : platform);
                 if (platform.equals("android")) {
                     damageReplacement(fixture, resumed.phone, pairing);
-                    failAck.set(true);
+                    ackStatus.set(500);
                 }
                 String newQr = PairingQr.encode(movedUrl, identity.pin, pairing.open(SystemClock.elapsedRealtime()));
                 PairRequest repair = new PairRequest(newQr, context, fixture.store);
@@ -583,7 +593,7 @@ final class LanCheck {
                 check(!new LanTv(context, fresh, resumed.phone, catalog).connect());
                 profile.set("android");
                 requests.clear();
-                check(new LanTv(context, fresh, resumed.phone, catalog).connect() && !requests.contains("/v1/pair-complete"));
+                check(listed.connect() && !requests.contains("/v1/pair-complete"));
                 Phones.Phone approved = fresh.read().get(0);
                 check(!approved.pending && !approved.credential().equals(resumed.phone.credential()) && approved.url.equals(movedUrl)
                         && approved.name.equals(resumed.phone.name) && pairing.authenticate(approved.id, approved.secret)

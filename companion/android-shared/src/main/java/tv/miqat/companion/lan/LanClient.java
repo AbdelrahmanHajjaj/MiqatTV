@@ -193,6 +193,8 @@ public final class LanClient {
                 }
                 JSONObject result = Json.read(StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes.toByteArray())).toString());
                 boolean complete = connection.getContentLengthLong() == bytes.size();
+                if (status == 400 && path.equals(postRoute("pair-complete")) && !complete)
+                    throw new IOException("Incomplete TV refusal");
                 boolean info = path.equals("/v1/info") && credential != null;
                 boolean mismatch = status == 409 && result.length() == 1 && "protocol-mismatch".equals(result.opt("error"));
                 if (status >= 200 && status < 300 || mismatch || info && status == 403 || status == 404 && path.equals("/v1/remote")) {
