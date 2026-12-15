@@ -39,8 +39,10 @@ All sources are in `src/commonMain/kotlin/tv/miqat/core/`.
   cardinal moves for Home (up to nine apps and five recent apps) and the
   five-column All apps grid. Shells translate RTL once; no pixels or key codes
   enter the core. Behaviour is specified in the [UI contract](UI-CONTRACT.md).
-- `UiContract` and generated `UiCatalog`: control IDs, kinds, label references,
-  components, bounds, choices and the ordered Appearance rows. `numberEditor`,
+- `UiContract` reads IDs, kinds, label references, bounds and choices from the
+  generated `UiCatalog`. Its section, component and Appearance screen metadata
+  come from the TV base layout. Phone menus and per-target TV layouts are
+  resolved separately. `numberEditor`,
   `numberStep` and `adjustNumber` define numeric editing; `choices`,
   `choiceEditor`, `validateChoices`, `validateChoiceCoverage` and
   `validateCoverage` check real bindings against declared gaps; `prayerAdhanId`
@@ -53,10 +55,11 @@ All sources are in `src/commonMain/kotlin/tv/miqat/core/`.
 - `SettingChanges.conflicts`: detects settings changed since an editor's baseline,
   used by the companion settings handlers on Android TV and LG.
 
-Edit `shared/data/ui-contract.json`, then run `node tools/ui-contract.mjs --write`
-to regenerate `UiCatalog.kt`, or `node tools/catalogs.mjs` to regenerate it with
-the native projections and [gap report](UI-GAPS.md). The generated Kotlin is
-checked in so core builds stand alone.
+Edit definitions in `shared/data/ui-contract.json` and TV base layout in
+`shared/data/tv-ui-contract.json`. Run `node tools/ui-contract.mjs --write` to
+regenerate `UiCatalog.kt`, or `node tools/catalogs.mjs` for all native projections
+and the [gap report](UI-GAPS.md). The generated Kotlin is checked in so core
+builds stand alone.
 
 ## API
 

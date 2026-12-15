@@ -7,6 +7,7 @@ import { projectAndroidPhoneChoiceMigrations } from './android-phone-choice-migr
 import { renderText, validateStrings, renderLiterals, validateFormatText, validateSacredText } from './strings.mjs';
 import { validateIcons, validatePrayerIcons, validateAppearance } from './design.mjs';
 import './ui-contract.test.mjs';
+import './tv-ui-profile.test.mjs';
 import './changelog.test.mjs';
 
 const cities = JSON.parse(readFileSync(new URL('../shared/data/cities.json', import.meta.url)));
