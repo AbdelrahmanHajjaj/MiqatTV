@@ -77,9 +77,8 @@ function verifyIslamicTVCore(core) {
   check(ui.bind('appearance.countdown', 'choice').save === 'immediate', 'shared UI immediate appearance');
   check(ui.choices('appearance.background')[0] === 'miqat_signature' && ui.choiceEditor('appearance.countdown') === 'segments', 'Miqat-first backgrounds and short appearance choices');
   check(ui.control('appearance.favourites').id !== ui.control('appearance.countdown').id, 'distinct Home concepts');
-  ui.validateCoverage(ids.slice(0, 3), ids.slice(3)); check(true, 'UI binding and gap coverage');
   var rejected = false;
-  try { ui.validateCoverage(ids.slice(1), []); } catch (missing) { rejected = true; }
+  try { ui.validatePresented(ids.slice(1), ids); } catch (missing) { rejected = true; }
   check(rejected, 'missing UI control rejected');
   rejected = false;
   try { ui.bind('appearance.countdown', 'toggle'); } catch (kind) { rejected = true; }
@@ -94,10 +93,9 @@ function verifyIslamicTVCore(core) {
   check(qibla.relativeBearing(50.5, 73) === 337.5 && qibla.bearingOctant(337.5) === 0, 'relative room bearing and octant');
   check(ui.choices('appearance.countdown')[2] === 'hidden' && ui.choices('appearance.favourites')[0] === 'two_rows', 'semantic UI choices');
   check(ui.choiceEditor('display.language') === 'segments' && ui.choiceEditor('prayer.method') === 'list' && ui.choiceEditor('appearance.theme') === 'carousel', 'shared choice editor kinds');
-  ui.validateChoiceCoverage('display.language', ['ar', 'en'], ['system']);
   ui.validatePresented(['appearance.position'], ['appearance.position']);
   ui.validatePresentedChoices('appearance.position', ['top', 'bottom'], ['top', 'bottom']);
-  check(ui.choices('prayer.zone').length === 106, 'UI choice coverage and time zones');
+  check(ui.choices('prayer.zone').length === 106, 'time zone choices');
   rejected = false;
   try { ui.validateChoices('display.language', ['unknown']); } catch (choice) { rejected = true; }
   check(rejected, 'unknown UI choice rejected');

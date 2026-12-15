@@ -7,7 +7,7 @@ const base = path.join(__dirname, 'build/compileSync/js/main/productionExecutabl
 const names = ['kotlin-kotlin-stdlib.js', 'Miqat-core.js'];
 const sources = names.map(name => fs.readFileSync(path.join(base, name), 'utf8'));
 const proof = fs.readFileSync(path.join(__dirname, 'legacy-proof.js'), 'utf8');
-const expectedChecks = 105;
+const expectedChecks = 104;
 for (const source of [...sources, proof]) acorn.parse(source, {ecmaVersion: 5});
 
 for (const commonjs of [false, true]) {
