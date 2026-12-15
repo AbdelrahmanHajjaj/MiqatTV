@@ -13,6 +13,7 @@ struct TVPackageView: View {
     let preferences: PhonePreferences
     private let setup: TVPackagePlatform?
     private let managedTV: PairedTV?
+    @EnvironmentObject private var pairedTVs: PairedTVs
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var lg = LGSetup()
     @StateObject private var android: AndroidTVSetup
@@ -128,15 +129,17 @@ struct TVPackageView: View {
             manageVerified = false
             guard scenePhase == .active else { return }
             do {
-                let link = try TVConnection(managedTV.endpoint)
+                let link = try pairedTVs.connection(to: managedTV)
                 defer { link.close() }
-                _ = try await link.request("settings", as: TVSettingsState.self, credential: managedTV.credential)
+                _ = try await link.pairedRequest("settings", as: TVSettingsState.self, tv: managedTV)
                 try Task.checkCancellation()
+                guard pairedTVs.contains(managedTV) else { throw TVPairingError.pairingChanged }
                 status = nil
                 manageVerified = true
                 android.reconnectCleanup()
             } catch {
-                if !Task.isCancelled { status = "tv_adb_cleanup_reconnect" }
+                TVConnectionError.report(error, action: "Verify TV before managing apps")
+                if !Task.isCancelled { status = TVPairingError.message(for: error, fallback: "tv_adb_cleanup_reconnect") }
             }
         }
         .onChange(of: platform) { _, _ in clearPackage() }

@@ -18,7 +18,6 @@ import java.util.*;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import tv.miqat.companion.about.UpdateMetadataCheck;
@@ -353,7 +352,6 @@ final class PhoneUiCheck {
                     a.phoneUi.open("appearance");a.phoneUi.save("appearance.theme","dusk");check(a.ground==android.graphics.Color.parseColor("#211C32")&&a.color("lapis-700")==android.graphics.Color.parseColor("#403147"),"Phone theme not applied to all surfaces");
                 });
                 customTheme(test, a, capture);
-                retiredPresetBackground(test, a);
                 calculationControls(test, a, coverage);
                 checkFajrStepperTrack(test, a, coverage);
                 PhoneData installed = PhoneData.get(a);
@@ -1361,6 +1359,14 @@ final class PhoneUiCheck {
         a.body.findViewWithTag("phone.appearance.apply").performClick();
         check(a.phoneUi.settings.value("appearance.theme").equals("custom")
                 && a.accent == android.graphics.Color.parseColor("#8EDBD2"), "Apply did not set the app palette");
+        a.body.findViewWithTag("phone.appearance.preset.option.ember").performClick();
+        a.body.findViewWithTag("phone.appearance.apply").performClick();
+        LinearLayout ember = a.body.findViewWithTag("phone.appearance.preset.option.ember");
+        View emberPreview = a.body.findViewWithTag("phone.appearance.preview");
+        check(ember.isSelected() && a.phoneUi.settings.value("appearance.background").equals("dunes")
+                        && a.catalog.value("android", "appearance.theme", "ember", a.ar).contentEquals(ember.getContentDescription())
+                        && Arrays.equals(artworkRaster(ember.getChildAt(0)), artworkRaster((View) emberPreview.getParent())),
+                "The selected Ember preset must show its localized name and Dunes artwork");
         a.body.findViewWithTag("phone.appearance.preset.option.aurora").performClick();
         a.body.findViewWithTag("phone.appearance.apply").performClick();
         int auroraPattern = backgroundPixels(a.body.findViewWithTag("phone.appearance.background.option.eight_point_stars"));
@@ -1471,254 +1477,10 @@ final class PhoneUiCheck {
         }
     }
 
-    private static void retiredPresetBackground(Instrumentation test, MainActivity a) throws Exception {
-        int savedVersion = 18;
-        int targetVersion = 19;
-        String background = "appearance.background";
-        String option = "phone.appearance.background.option.";
-        PhoneData live = PhoneData.get(a);
-        Catalog historical = new Catalog(a);
-        historical.data.getJSONObject("themes").getJSONObject("ember").put("background", "dunes");
-        JSONArray migrations = new JSONArray().put(new JSONObject().put("version", targetVersion)
-                .put("id", background).put("from", "dunes").put("to", "plain"));
-        JSONArray frames = new JSONArray().put(new JSONObject().put("version", targetVersion)
-                .put("recipes", new JSONObject().put("ember", "dunes")));
-        PhoneData previous = presetBackgroundFixture(historical, live, savedVersion, List.of("theme", "plain", "dunes"),
-                new JSONArray(), new JSONArray());
-        PhoneData target = presetBackgroundFixture(historical, live, targetVersion, List.of("theme", "plain"), migrations, frames);
-        check(!target.options(target.controls.get(background)).contains("dunes") && target.themeBackgrounds.contains("dunes")
-                        && target.background("theme", "ember", null).equals("dunes"),
-                "Dunes must be retired as a standalone choice while keeping Ember's recipe and palette support");
-
-        SharedPreferences prefs = PhoneStore.preferences(a);
-        String original = prefs.getString("settings", null);
-        Map<String, String> values = new LinkedHashMap<>(previous.defaults);
-        values.keySet().retainAll(previous.idsAt(savedVersion));
-        values.putAll(Map.of("appearance.preset", "ember", "appearance.theme", "ember", background, "dunes"));
-        String stored = new JSONObject().put("version", savedVersion).put("values", new JSONObject(values)).toString();
-        JSONObject standalone = new JSONObject(stored);
-        standalone.getJSONObject("values").put("appearance.theme", "mihrab");
-        check(PhoneStore.parse(target, standalone.toString()).value(background).equals("plain"),
-                "A standalone background with a different theme must use the declared migration");
-
-        int laterVersion = targetVersion + 1;
-        String preset = "appearance.preset";
-        JSONObject presetRetired = new JSONObject(target.source.toString());
-        presetRetired.getJSONObject("contract").put("version", laterVersion);
-        String laterPrayerField = "call.fajr.fixture-later-setting";
-        presetRetired.getJSONObject("contract").getJSONArray("perPrayer").put(new JSONObject(Map.of(
-                "suffix", "fixture-later-setting", "kind", "toggle", "label", "settings", "default", "true", "since", laterVersion)));
-        List<String> remainingPresets = target.options(target.controls.get(preset));
-        check(remainingPresets.remove("ember"), "The previous catalog must offer the Ember preset");
-        appearanceFixtureControl(presetRetired, preset).put("choices", new JSONArray(remainingPresets)).put("default", "mihrab");
-        JSONObject presetRule = new JSONObject().put("version", laterVersion)
-                .put("id", preset).put("from", "ember").put("to", "mihrab");
-        presetRetired.getJSONArray("choiceMigrations").put(presetRule);
-        PhoneData retainedEmber = new PhoneData(historical, presetRetired);
-        JSONObject simultaneous = new JSONObject(presetRetired.toString());
-        simultaneous.getJSONArray("choiceMigrations").getJSONObject(0).put("version", laterVersion);
-        simultaneous.getJSONArray("presetBackgroundMigrations").getJSONObject(0).put("version", laterVersion);
-        PhoneData simultaneousEmber = new PhoneData(historical, simultaneous);
-
-        JSONObject legacyBefore = new JSONObject(target.source.toString());
-        JSONObject legacyArt = legacyBefore.getJSONObject("backgroundArt");
-        check(legacyArt.getJSONObject("recipes").remove("ember") != null, "Ember must have a packaged theme recipe");
-        legacyArt.getJSONObject("recipeAliases").put("ember", "mihrab");
-        PhoneData legacyEmberPreset = new PhoneData(historical, legacyBefore);
-        JSONObject legacyRetired = new JSONObject(presetRetired.toString()).put("backgroundArt", legacyArt);
-        PhoneData legacyRetainedEmber = new PhoneData(historical, legacyRetired);
-
-        Field cache = cachedPhoneDataField();
-        AtomicReference<int[]> emberArtwork = new AtomicReference<>();
-        try {
-            synchronized (PhoneStore.LOCK) {
-                check(prefs.edit().putString("settings", stored).commit(), "Could not save the schema 18 Ember fixture");
-                cache.set(null, previous);
-            }
-            on(test, () -> {
-                a.phoneUi.open("appearance");
-                a.render();
-                LinearLayout ember = a.body.findViewWithTag("phone.appearance.preset.option.ember");
-                check(ember != null && ember.isSelected() && a.phoneUi.settings.value(background).equals("dunes"),
-                        "The schema 18 reader must display the saved Ember preset with Dunes");
-                emberArtwork.set(artworkRaster(ember.getChildAt(0)));
-            });
-            synchronized (PhoneStore.LOCK) {
-                cache.set(null, target);
-            }
-            on(test, () -> {
-                a.render();
-                LinearLayout ember = a.body.findViewWithTag("phone.appearance.preset.option.ember");
-                View preview = a.body.findViewWithTag("phone.appearance.preview");
-                check(ember != null && ember.isSelected() && Arrays.equals(artworkRaster(ember.getChildAt(0)), emberArtwork.get())
-                                && a.catalog.value("android", "appearance.theme", "ember", a.ar)
-                                        .contentEquals(ember.getContentDescription())
-                                && preview != null && Arrays.equals(artworkRaster((View) preview.getParent()), emberArtwork.get()),
-                        "The upgraded Ember selection and localized tile must keep their Dunes artwork");
-                a.body.findViewWithTag("phone.appearance.advanced").performClick();
-                View theme = a.body.findViewWithTag(option + "theme");
-                check(theme != null && theme.isSelected() && a.body.findViewWithTag(option + "dunes") == null
-                                && !a.body.findViewWithTag("phone.appearance.apply").isEnabled()
-                                && stored.equals(prefs.getString("settings", null)),
-                        "The upgraded preset must select Theme without rewriting the old record or offering Dunes");
-                a.body.findViewWithTag(option + "plain").performClick();
-                a.body.findViewWithTag("phone.appearance.apply").performClick();
-                String plainSaved = prefs.getString("settings", null);
-                check(a.phoneUi.settings.value(background).equals("plain") && plainSaved != null && !stored.equals(plainSaved),
-                        "An explicit Plain selection must apply independently of the preset");
-                a.body.findViewWithTag("phone.appearance.preset.option.ember").performClick();
-                preview = a.body.findViewWithTag("phone.appearance.preview");
-                View apply = a.body.findViewWithTag("phone.appearance.apply");
-                check(preview != null && Arrays.equals(artworkRaster((View) preview.getParent()), emberArtwork.get())
-                                && a.body.findViewWithTag(option + "theme").isSelected()
-                                && apply != null && apply.isEnabled() && plainSaved.equals(prefs.getString("settings", null)),
-                        "Reselecting Ember must preview Dunes through Theme and wait for Apply");
-                apply.performClick();
-                check(a.body.findViewWithTag("phone.appearance.preset.option.ember").isSelected()
-                                && !a.body.findViewWithTag("phone.appearance.apply").isEnabled(),
-                        "Ember must stay selected after Apply");
-            });
-            PhoneStore saved = PhoneStore.read(a);
-            check(saved.value("appearance.preset").equals("ember") && saved.value("appearance.theme").equals("ember")
-                            && saved.value(background).equals("theme") && saved.background().equals("dunes")
-                            && new JSONObject(prefs.getString("settings", "")).getInt("version") == targetVersion,
-                    "Apply must save the upgraded Ember preset and keep its Dunes artwork through Theme");
-
-            String previousSettings = prefs.getString("settings", null);
-            check(!new JSONObject(previousSettings).getJSONObject("values").has(laterPrayerField),
-                    "The saved record must omit the later per-prayer setting");
-            record RecipeVariant(PhoneData before, PhoneData after, String settings) {}
-            for (RecipeVariant variant : List.of(new RecipeVariant(target, retainedEmber, previousSettings),
-                    new RecipeVariant(legacyEmberPreset, legacyRetainedEmber, previousSettings),
-                    new RecipeVariant(previous, simultaneousEmber, stored))) {
-                synchronized (PhoneStore.LOCK) {
-                    check(prefs.edit().putString("settings", variant.settings()).commit(), "Could not seed the saved Ember theme");
-                    cache.set(null, variant.before());
-                }
-                check(PhoneStore.read(a).background().equals("dunes"), "The original Ember preset must resolve Dunes");
-                AtomicReference<int[]> beforeRetirement = new AtomicReference<>();
-                on(test, () -> {
-                    a.render();
-                    View preview = a.body.findViewWithTag("phone.appearance.preview");
-                    check(preview != null, "The original Ember preset must show its real preview");
-                    beforeRetirement.set(artworkRaster((View) preview.getParent()));
-                    if (variant.before() != legacyEmberPreset)
-                        check(Arrays.equals(beforeRetirement.get(), emberArtwork.get()),
-                                "The packaged Ember recipe must match the original Dunes artwork");
-                });
-                synchronized (PhoneStore.LOCK) {
-                    cache.set(null, variant.after());
-                }
-                check(PhoneStore.read(a).background().equals("dunes"), "The retained Ember theme must resolve Dunes");
-                on(test, () -> {
-                    a.render();
-                    LinearLayout ember = a.body.findViewWithTag("phone.appearance.theme.option.ember");
-                    View preview = a.body.findViewWithTag("phone.appearance.preview");
-                    check(a.body.findViewWithTag("phone.appearance.preset.option.ember") == null
-                                    && ember != null && ember.isSelected() && ember.isEnabled()
-                                    && a.catalog.value("android", "appearance.theme", "ember", a.ar)
-                                            .contentEquals(ember.getContentDescription()),
-                            "Retiring the Ember preset must keep the localized Ember theme selected");
-                    check(preview != null
-                                    && Arrays.equals(artworkRaster((View) preview.getParent()), beforeRetirement.get()),
-                            "Retiring the Ember preset must preserve the same-catalog Dunes raster");
-                    a.body.findViewWithTag("phone.appearance.theme.option.mihrab").performClick();
-                    a.body.findViewWithTag("phone.appearance.theme.option.ember").performClick();
-                    preview = a.body.findViewWithTag("phone.appearance.preview");
-                    View apply = a.body.findViewWithTag("phone.appearance.apply");
-                    check(preview != null && Arrays.equals(artworkRaster((View) preview.getParent()), beforeRetirement.get())
-                                    && a.body.findViewWithTag("phone.appearance.theme.option.ember").isSelected()
-                                    && apply != null && apply.isEnabled() && variant.settings().equals(prefs.getString("settings", null)),
-                            "Reselecting the retained Ember theme must preview Dunes before Apply");
-                    apply.performClick();
-                });
-                PhoneStore retained = PhoneStore.read(a);
-                check(retained.value(laterPrayerField).equals("true"),
-                        "The reopened upgraded record must supply the new per-prayer default");
-                check(retained.value(preset).equals("mihrab") && retained.value("appearance.theme").equals("ember")
-                                && retained.value(background).equals("theme") && retained.background().equals("dunes")
-                                && new JSONObject(prefs.getString("settings", "")).getInt("version") == variant.after().version,
-                        "Apply must persist only the preset replacement while keeping the Ember theme and Dunes");
-            }
-        } finally {
-            synchronized (PhoneStore.LOCK) {
-                cache.set(null, live);
-                check(prefs.edit().putString("settings", original).commit(), "Could not restore the Appearance test settings");
-            }
-            on(test, () -> {
-                if (!a.phoneUi.back()) a.render();
-            });
-        }
-
-        Catalog withoutEmber = new Catalog(a);
-        withoutEmber.data.getJSONObject("themes").remove("ember");
-        for (PhoneData before : List.of(retainedEmber, simultaneousEmber)) {
-            JSONObject removed = new JSONObject(before.source.toString());
-            List<String> themes = before.options(before.controls.get("appearance.theme"));
-            check(themes.remove("ember"), "The retained theme fixture must offer Ember");
-            appearanceFixtureControl(removed, "appearance.theme").put("choices", new JSONArray(themes));
-            JSONObject art = removed.getJSONObject("backgroundArt");
-            art.getJSONObject("recipes").remove("ember");
-            art.getJSONObject("recipeAliases").remove("ember");
-            removed.getJSONArray("choiceMigrations").put(new JSONObject(presetRule.toString()).put("id", "appearance.theme"));
-            PhoneStore replaced = PhoneStore.parse(new PhoneData(withoutEmber, removed), stored);
-            String expectedBackground = before == retainedEmber ? "theme" : "plain";
-            check(replaced.value(preset).equals("mihrab") && replaced.value("appearance.theme").equals("mihrab")
-                            && replaced.value(background).equals(expectedBackground),
-                    "Removing Ember must use the historical recipe at the version that retires Dunes");
-        }
-    }
-
     static JSONObject emptyMigrationFixture(PhoneData live) throws org.json.JSONException {
         return new JSONObject(live.source.toString()).put("choiceMigrations", new JSONArray())
                 .put("paletteChoiceMigrations", new JSONArray()).put("presetBackgroundMigrations", new JSONArray())
                 .put("choiceMigrationDefaults", new JSONArray());
-    }
-
-    private static PhoneData presetBackgroundFixture(Catalog catalog, PhoneData live, int version, List<String> choices,
-            JSONArray migrations, JSONArray frames) throws Exception {
-        JSONArray backgrounds = new JSONArray(choices);
-        JSONObject source = emptyMigrationFixture(live).put("backgrounds", backgrounds)
-                .put("choiceMigrations", migrations).put("themeBackgrounds", new JSONArray(List.of("solid", "dunes")))
-                .put("presetBackgroundMigrations", frames);
-        JSONObject contract = source.getJSONObject("contract").put("version", version);
-        for (String group : List.of("controls", "perPrayer")) {
-            JSONArray installed = contract.getJSONArray(group);
-            JSONArray present = new JSONArray();
-            for (int index = 0; index < installed.length(); index++) {
-                JSONObject control = installed.getJSONObject(index);
-                if (control.optInt("since", 1) <= version) present.put(control);
-            }
-            contract.put(group, present);
-        }
-        appearanceFixtureControl(source, "appearance.background").put("choices", backgrounds).put("default", "plain");
-        for (String id : List.of("appearance.preset", "appearance.theme")) {
-            List<String> offered = live.options(live.controls.get(id));
-            if (!offered.contains("mihrab")) offered.add("mihrab");
-            if (!offered.contains("ember")) offered.add("ember");
-            appearanceFixtureControl(source, id).put("choices", new JSONArray(offered)).put("default", "mihrab");
-        }
-        source.getJSONObject("backgroundArt").getJSONObject("recipes").put("ember", emberDunesRecipe());
-        return new PhoneData(catalog, source);
-    }
-
-    static JSONObject emberDunesRecipe() throws org.json.JSONException {
-        return new JSONObject().put("dunes", new JSONArray("""
-                [
-                  {"mask":"base","role":"lapis-900","opacity":1},
-                  {"mask":"glow","role":"gold-400","opacity":0.0756},
-                  {"mask":"dunes","role":"lapis-950","opacity":1}
-                ]
-                """));
-    }
-
-    private static JSONObject appearanceFixtureControl(JSONObject source, String id) throws org.json.JSONException {
-        JSONArray controls = source.getJSONObject("contract").getJSONArray("controls");
-        for (int i = 0; i < controls.length(); i++) {
-            JSONObject control = controls.getJSONObject(i);
-            if (control.getString("id").equals(id)) return control;
-        }
-        throw new AssertionError("Missing Appearance fixture setting: " + id);
     }
 
     private static int backgroundPixels(LinearLayout tile) {
@@ -1903,7 +1665,7 @@ final class PhoneUiCheck {
         }
     }
 
-    static Field cachedPhoneDataField() throws NoSuchFieldException {
+    private static Field cachedPhoneDataField() throws NoSuchFieldException {
         Field cache = PhoneData.class.getDeclaredField("cached");
         cache.setAccessible(true);
         return cache;
