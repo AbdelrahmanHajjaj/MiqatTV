@@ -143,10 +143,23 @@ class DeliveryChecks(unittest.TestCase):
                     release.resolve(repo, tag)
 
     def test_next_tag_skips_releases_drafts_and_existing_git_tags(self):
-        with patch.object(release, "releases", return_value=[{"tag_name": "v0.7.8-staging.1"}]), \
+        with patch.object(release, "releases", return_value=[{"tag_name": "v0.7.8-staging.1", "draft": True}]), \
                 patch.object(release, "read_api", side_effect=[
                     {"tag_name": "v0.7.7"}, [{"ref": "refs/tags/v0.7.8-staging.3"}]]):
-            self.assertEqual(release.next_tag("repos/owner/MiqatTV"), "v0.7.8-staging.4")
+            self.assertEqual(release.next_tag("repos/owner/MiqatTV", "0.7.7"), "v0.7.8-staging.4")
+
+    def test_changelog_minor_release_advances_published_staging_builds(self):
+        published = [{"tag_name": "v0.7.21-staging.3", "draft": False}]
+        with patch.object(release, "releases", return_value=published), \
+                patch.object(release, "read_api", side_effect=[{"tag_name": "v0.7.20"}, []] * 3):
+            repo = "repos/owner/MiqatTV"
+            tag = release.next_tag(repo, "0.8.0")
+            self.assertEqual(tag, "v0.8.0-staging.1")
+            self.assertEqual(release.package_version(tag), ("0.8.0", 8_000_001))
+            published.append({"tag_name": tag, "draft": False})
+            self.assertEqual(release.next_tag(repo, "0.8.0"), "v0.8.0-staging.2")
+            with self.assertRaisesRegex(ValueError, "higher Android version code than published build v0.8.0"):
+                release.next_tag(repo, "0.7.21")
 
     def test_signed_build_versions_increase_across_candidates_and_releases(self):
         tags = ["v0.7.9-staging.1", "v0.7.9-staging.999", "v0.7.10-staging.1",
