@@ -2,9 +2,9 @@ package tv.miqat.companion;
 
 import tv.miqat.ui.AndroidUiBinding;
 import tv.miqat.ui.AndroidUiBinding.*;
-import tv.miqat.ui.DeclaredUiGaps;
+import tv.miqat.ui.SharedUiBindings;
 
-final class PhoneControls extends DeclaredUiGaps {
+final class PhoneControls implements SharedUiBindings {
     static final PhoneControls INSTANCE = new PhoneControls();
 
     private PhoneControls() {}

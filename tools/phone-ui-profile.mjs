@@ -19,7 +19,7 @@ function phoneRows(definitions, layout) {
     for (const row of entries) {
       const definition = definitions.get(row?.id);
       if (!definition || rows.has(row.id) ||
-          !only(row, ['id', 'component', 'choices', 'choiceSource', 'screen', 'defaultSource', 'native']))
+          !only(row, ['id', 'component', 'choices', 'choiceSource', 'screen', 'default', 'defaultSource', 'native']))
         throw new Error('Invalid phone row: ' + row?.id);
       const {id, component, screen, choices, native, choiceSource, defaultSource} = row;
       const {kind} = definition;
@@ -32,7 +32,8 @@ function phoneRows(definitions, layout) {
           choiceSource !== undefined && (native || choices !== 'definition' ||
             !(choiceSource === 'timezones' && definition.choices === 'zones' ||
               choiceSource === 'voices' && definition.choices === 'voices')) ||
-          (kind === 'action' || native ? defaultSource !== undefined : defaultSource !== 'storage'))
+          (row.default !== undefined ? kind !== 'choice' || native || defaultSource !== undefined || !domain.includes(row.default)
+            : kind === 'action' || native ? defaultSource !== undefined : defaultSource !== 'storage'))
         throw new Error('Invalid phone row: ' + id);
       rows.set(id, {...row, section});
     }
@@ -46,7 +47,7 @@ function phoneStorage(definitions, phone, rows) {
   if ([...storedIds].some(id => definitions.has(id))) throw new Error('A local phone definition shadows a shared UI control');
   for (const entry of phone.storage) {
     const definition = definitions.get(entry?.id);
-    if (!definition || bindings.has(entry.id) || !only(entry, ['id', 'default', 'since', 'storageId', 'choiceAliases']))
+    if (!definition || bindings.has(entry.id) || !only(entry, ['id', 'default', 'since', 'storageId', 'choices', 'choiceAliases']))
       throw new Error('Invalid phone storage binding: ' + entry?.id);
     const {id, since, storageId = id, choiceAliases} = entry;
     if (definition.kind === 'action' || rows.get(id)?.native || storedIds.has(storageId) ||
@@ -69,9 +70,27 @@ function phoneStorage(definitions, phone, rows) {
     bindings.set(id, entry);
   }
   for (const row of rows.values()) {
-    if (row.defaultSource === 'storage' && !bindings.has(row.id)) throw new Error('Missing phone storage binding: ' + row.id);
+    if (!row.native && definitions.get(row.id).kind !== 'action' && !bindings.has(row.id)) throw new Error('Missing phone storage binding: ' + row.id);
   }
   return bindings;
+}
+
+function storedControl(definition, binding) {
+  const {id, kind, bounds, range} = definition;
+  const stored = {id: binding.storageId ?? id, semanticId: id, kind, default: binding.default};
+  if (binding.since !== undefined) stored.since = binding.since;
+  if (binding.choices !== undefined && (kind !== 'choice' || !Array.isArray(binding.choices) || !binding.choices.length ||
+      binding.choices.some(value => !uiChoices(definition).includes(value)))) throw new Error('Invalid phone storage choices: ' + id);
+  if (kind === 'choice') {
+    const source = {'prayer.zone': 'timezones', 'reminders.voice': 'voices'}[id];
+    stored.choices = source && !binding.choices ? source
+      : (binding.choices ?? uiChoices(definition)).map(value => binding.choiceAliases?.[value] ?? value);
+    if (Array.isArray(stored.choices) && (new Set(stored.choices).size !== stored.choices.length || !stored.choices.includes(stored.default)))
+      throw new Error('Invalid phone storage choices: ' + id);
+  }
+  if (bounds) [stored.minimum, stored.maximum, stored.step] = bounds;
+  else if (range) stored.range = range;
+  return stored;
 }
 
 function validateDecisions(controls, phone, rows) {
@@ -117,7 +136,10 @@ export function resolvePhoneUi(controls, phone, platform = 'android') {
   const bindings = phoneStorage(definitions, phone, rows);
   validateDecisions(controls, phone, rows);
   const hidden = new Set(phoneUnavailable(phone, platform).map(entry => entry.id));
-  const result = {...settings, controls: [...localControls], actions: [...localActions], appearanceRows: []};
+  const stored = new Map([...bindings].map(([id, binding]) => [id, storedControl(definitions.get(id), binding)]));
+  const localStorage = localControls.map(({section, label, editor, ...setting}) => setting);
+  const result = {...settings, controls: [...localControls], actions: [...localActions], appearanceRows: [],
+    storage: [...localStorage, ...stored.values()], presentedIds: []};
   // Schema 18 interleaves sections in definition order; each section supplies its own row order.
   const rowsBySection = new Map(Object.entries(layout.sections).map(([section, entries]) => [section, entries.values()]));
   for (const control of controls) {
@@ -125,8 +147,11 @@ export function resolvePhoneUi(controls, phone, platform = 'android') {
     if (!section) continue;
     const {id, component, screen, native, choices, choiceSource} = rowsBySection.get(section).next().value;
     if (hidden.has(id)) continue;
+    result.presentedIds.push(id);
     const {kind, label, save, bounds, range} = definitions.get(id);
     const binding = bindings.get(id);
+    const rowDefault = rows.get(id).default;
+    const displayDefault = rowDefault === undefined ? binding?.default : binding?.choiceAliases?.[rowDefault] ?? rowDefault;
     const projected = {id: binding?.storageId ?? id, section, label, component};
     if (screen) result.appearanceRows.push({id, screen, label, component});
     if (kind !== 'action') projected.kind = kind;
@@ -137,13 +162,13 @@ export function resolvePhoneUi(controls, phone, platform = 'android') {
       const aliases = binding?.choiceAliases ?? {};
       projected.choices = choiceSource ?? offered.map(value => Object.hasOwn(aliases, value) ? aliases[value] : value);
       if (Array.isArray(projected.choices) && (new Set(projected.choices).size !== projected.choices.length ||
-          binding && !projected.choices.includes(binding.default))) throw new Error('Invalid phone choices: ' + id);
+          binding && !projected.choices.includes(displayDefault))) throw new Error('Invalid phone choices: ' + id);
     }
     if (kind === 'action' || native) {
       result.actions.push(projected);
       continue;
     }
-    projected.default = binding.default;
+    projected.default = displayDefault;
     if (binding.since !== undefined) projected.since = binding.since;
     if (save === 'apply') projected.save = save;
     if (kind === 'number') {

@@ -151,7 +151,7 @@ final class PhoneAppearance {
     private static String presetBackground(PhoneData data, String theme) throws Exception {
         String id = "appearance.background";
         return PhoneBackground.INSTANCE.presetChoice(data.background("theme", theme, null),
-                data.options(data.controls.get(id)).toArray(new String[0]), data.defaults.get(id));
+                data.options(data.controls.get(id)).toArray(new String[0]), data.controls.get(id).getString("default"));
     }
 
     void editor(LinearLayout parent, boolean guided) throws Exception {
@@ -226,7 +226,9 @@ final class PhoneAppearance {
             java.util.Map<String, String> defaults = new java.util.LinkedHashMap<>();
             for (String id : new String[] {"appearance.countdown", "appearance.position", "appearance.prayers", "appearance.mihrab-opacity"}) {
                 a.phoneUi.control(a.phoneUi.data.controls.get(id));
-                defaults.put(id, a.phoneUi.data.defaults.get(id));
+                JSONObject row = a.phoneUi.data.controls.get(id);
+                if (row != null && saved.value(id).equals(saved.data.presentedValue(row, saved.value(id))))
+                    defaults.put(id, row.getString("default"));
             }
             a.phoneUi.control(a.phoneUi.data.controls.get("appearance.home-background"));
             String reset = PhoneControls.id("appearance.reset", Widget.BUTTON);
@@ -380,6 +382,7 @@ final class PhoneAppearance {
             options.remove("custom");
             options.add(0, "app");
         }
+        if (!matchApp && !options.contains(selected)) selected = a.phoneUi.data.controls.get(id).getString("default");
         HorizontalScrollView scroll = new HorizontalScrollView(a);
         scroll.setHorizontalScrollBarEnabled(false);
         scroll.setTag("phone." + id);

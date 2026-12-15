@@ -12,3 +12,15 @@ if (generated !== renderIOSSharedUi(definitions, profile)) {
 }
 const sources = readIOSSwiftSources(fileURLToPath(new URL('./Sources', import.meta.url)));
 validateIOSRenderedUi(definitions, profile, sources);
+const preferences = sources.get('PhoneData.swift');
+for (const [field, type] of [['savedHomeCountdown', 'String'], ['savedHomePosition', 'String'], ['savedMihrabOpacity', 'Int']]) {
+  if (!preferences.includes('private var ' + field + ': ' + type + '?') || !preferences.includes('get { ' + field + ' ??'))
+    throw new Error('Changed optional Codable home setting: ' + field);
+}
+if (preferences.includes('PhoneUi.bind') ||
+    !preferences.includes('PhoneData.savedChoices["appearance.countdown"]?.contains(homeCountdown)') ||
+    !preferences.includes('PhoneData.savedChoices["appearance.position"]?.contains(homePosition)'))
+  throw new Error('iPhone saved home settings must validate against storage');
+if (!preferences.includes('JSONDecoder().decode(PhonePreferences.self, from: data)') ||
+    !preferences.includes('try Self.write(value, to: Self.file)') || !preferences.includes('JSONEncoder().encode(value)'))
+  throw new Error('iPhone preference reads and writes must preserve the Codable record');

@@ -41,8 +41,8 @@ final class PhoneHome {
         rotation = rule.prepare(rotation, theme, background, minutes, null, background, now, true);
         if (minutes == 0) return saved;
         if (rotationChoices == null)
-            rotationChoices = rule.nativeChoices(saved.data.options(saved.data.controls.get("appearance.theme")),
-                    saved.data.options(saved.data.controls.get("appearance.background")));
+            rotationChoices = rule.nativeChoices(saved.data.options(saved.data.storage.get("appearance.theme")),
+                    saved.data.options(saved.data.storage.get("appearance.background")));
         rotation = rule.advance(rotation, now, rotationChoices, Math::random);
         return saved.changed(Map.of("appearance.theme", rotation.getTheme(), "appearance.background", rotation.getBackground()));
     }
