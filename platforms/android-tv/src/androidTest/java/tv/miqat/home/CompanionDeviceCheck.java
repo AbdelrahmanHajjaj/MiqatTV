@@ -40,6 +40,10 @@ final class CompanionDeviceCheck {
     static void click(Instrumentation test,PairingActivity activity,String tag) {
         test.runOnMainSync(()->{activity.onTick();View control=activity.root.findViewWithTag(tag);check(control!=null&&control.isFocusable(),"Missing real TV control: "+tag);control.performClick();});
     }
+    private static void checkOrder(Instrumentation test,PairingActivity activity)throws Exception {
+        JSONObject layout=UiContractDeviceCheck.layout(test);
+        UiContractDeviceCheck.onMain(test,()->{activity.onTick();UiContractDeviceCheck.checkOrder("pairing",new LinkedHashSet<>(UiContractDeviceCheck.controls(activity.root)),layout);});
+    }
     static View phone(View view,String id) {
         if(id.equals(view.getTag(R.id.pairing_phone_id)))return view;
         if(view instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)view;for(int i=0;i<group.getChildCount();i++){View found=phone(group.getChildAt(i),id);if(found!=null)return found;}}
@@ -128,18 +132,18 @@ final class CompanionDeviceCheck {
             check(qr.getInt("version")==3&&!qr.has("certificate"),"Compact QR has only identity fingerprint and window");
             Endpoint bootstrap=new Endpoint("https://127.0.0.1:"+app.config.port,app.identity.pin,app.config.port,true);
             new LanClient(bootstrap,app.config,LanClient.certificate(bootstrap,app.config));
-            click(test,activity,"pairing.cancel");bound.add("pairing.cancel");until(()->!app.pairing.isOpen(SystemClock.elapsedRealtime()));
+            checkOrder(test,activity);click(test,activity,"pairing.cancel");bound.add("pairing.cancel");until(()->!app.pairing.isOpen(SystemClock.elapsedRealtime()));
             test.runOnMainSync(()->{app.failed=true;activity.build();});
             click(test,activity,"pairing.open");until(()->!app.token.isEmpty());String token=app.token,nonce=app.pairing.token();
             check(!app.failed,"Failed connection exposes an explicit retry");
             app.pairing.request(token,"Fixture phone",nonce,SystemClock.elapsedRealtime());
-            click(test,activity,"pairing.reject");bound.add("pairing.reject");until(()->!app.pairing.isOpen(SystemClock.elapsedRealtime()));
+            checkOrder(test,activity);click(test,activity,"pairing.reject");bound.add("pairing.reject");until(()->!app.pairing.isOpen(SystemClock.elapsedRealtime()));
             click(test,activity,"pairing.open");until(()->!app.token.isEmpty());String nextToken=app.token;
             app.pairing.request(nextToken,"Fixture phone",nonce,SystemClock.elapsedRealtime());
             click(test,activity,"pairing.approve");bound.add("pairing.approve");until(()->app.pairing.poll(nextToken,nonce,SystemClock.elapsedRealtime())!=null);
             test.runOnMainSync(()->{activity.onTick();check(activity.root.findViewWithTag("pairing.approve")==null&&activity.root.findViewWithTag("pairing.cancel")!=null,"Approval shows waiting/completion state");});
             Pairing.Grant grant=app.pairing.poll(nextToken,nonce,SystemClock.elapsedRealtime());clientId=grant.id;app.pairing.finish(grant.id,grant.secret,SystemClock.elapsedRealtime());
-            revoke(test,activity,clientId);bound.add("pairing.revoke");String revoked=clientId;until(()->app.pairing.clients().stream().noneMatch(c->c.id.equals(revoked)));clientId=null;
+            checkOrder(test,activity);revoke(test,activity,clientId);bound.add("pairing.revoke");String revoked=clientId;until(()->app.pairing.clients().stream().noneMatch(c->c.id.equals(revoked)));clientId=null;
             check(!app.pairing.authenticate(grant.id,grant.secret),"TV revocation applied");
             return bound;
         } finally {

@@ -55,9 +55,9 @@ final class PrayerUiDeviceCheck {
                     String id = control.getId();
                     boolean expected = layout.optJSONObject(id).optBoolean("default");
                     View bell = ((View[]) field(day, "bell"))[prayer];
-                    check("prayer-day".equals(layout.optJSONObject(id).optString("surface")) && day.t.bell(expected).contentEquals(bell.getContentDescription()),
-                            "Wrong per-prayer placement or fresh switch value: " + id);
+                    check(day.t.bell(expected).contentEquals(bell.getContentDescription()), "Wrong fresh switch value: " + id);
                     check(bound.add(id), "Unique per-prayer binding");
+                    UiContractDeviceCheck.checkOrder("prayer-day", bound, layout);
                     row.requestFocus();
                 });
                 UiContractDeviceCheck.key(test, day, KeyEvent.KEYCODE_DPAD_CENTER);

@@ -55,13 +55,7 @@ final class UiContractDeviceCheck {
         SettingsActivity[] active = new SettingsActivity[1];
         StringBuilder trace = new StringBuilder();
         try {
-            JSONObject layout;
-            try (InputStream input = test.getContext().getAssets().open("tv-layout.json");
-                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-                byte[] buffer = new byte[4096]; int count;
-                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-                layout = new JSONObject(output.toString("UTF-8"));
-            }
+            JSONObject layout = layout(test);
             checkDefaults(test, prefs, layout);
             checkDailyStartup(test);
             Prefs.City city = Prefs.city(test.getTargetContext());
@@ -1217,12 +1211,11 @@ final class UiContractDeviceCheck {
             test.waitForIdleSync();
             String version = settings.getPackageManager().getPackageInfo(settings.getPackageName(), 0).versionName;
             onMain(test, () -> {
-                List<View> parts = new ArrayList<>();
-                aboutParts(opened.root, parts);
-                for (View part : parts) if (part.isFocusable() && part.isEnabled() && part.getTag() instanceof String id && id.startsWith("about.")) {
-                    check(layout.has(id) && "about".equals(layout.optJSONObject(id).optString("surface")) && bound.add(id),
-                            "Unexpected or duplicate About binding: " + id);
-                    if (part instanceof Switch toggle) check(String.valueOf(toggle.isChecked()).equals(layout.optJSONObject(id).optString("default")),
+                List<String> controls = controls(opened.root);
+                checkOrder("about", controls, layout);
+                for (String id : controls) {
+                    check(bound.add(id), "Duplicate About binding: " + id);
+                    if (opened.root.findViewWithTag(id) instanceof Switch toggle) check(String.valueOf(toggle.isChecked()).equals(layout.optJSONObject(id).optString("default")),
                             "Wrong fresh About default: " + id);
                 }
                 TextView name = opened.root.findViewWithTag("about.version");
@@ -1679,6 +1672,35 @@ final class UiContractDeviceCheck {
         check(value.equals(expected.optString("default")), "Wrong fresh default for " + id + ": " + value);
     }
 
+    static JSONObject layout(Instrumentation test) throws Exception {
+        try (InputStream input = test.getContext().getAssets().open("tv-layout.json");
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096]; int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            return new JSONObject(output.toString("UTF-8"));
+        }
+    }
+
+    static List<String> controls(View view) {
+        List<String> ids = new ArrayList<>();
+        if (view.isShown() && view.isFocusable() && view.isEnabled()) {
+            if (view.getTag() instanceof UiControl control) ids.add(control.getId());
+            else if (view.getTag() instanceof String id) ids.add(id);
+        }
+        if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) ids.addAll(controls(group.getChildAt(i)));
+        return ids;
+    }
+
+    static void checkOrder(String surface, Iterable<String> ids, JSONObject layout) {
+        int last = -1;
+        for (String id : ids) {
+            JSONObject expected = layout.optJSONObject(id);
+            check(expected != null && surface.equals(expected.optString("surface")), "Unexpected " + surface + " row: " + id);
+            check(expected.optInt("index", -1) > last, "Wrong row order on " + surface + ": " + id);
+            last = expected.optInt("index");
+        }
+    }
+
     private static String[] strings(JSONArray values) {
         String[] result = new String[values.length()];
         for (int i = 0; i < result.length; i++) result[i] = values.optString(i);
@@ -1703,7 +1725,6 @@ final class UiContractDeviceCheck {
         onMain(test, () -> {
             Set<String> found = new LinkedHashSet<>();
             ViewGroup list = (ViewGroup) field(settings, "rowList");
-            int lastIndex = -1;
             List<View> editors = new ArrayList<>();
             collectEditors(settings.root, list, editors);
             for (View view : editors) {
@@ -1712,10 +1733,8 @@ final class UiContractDeviceCheck {
                 SettingsActivity.Row row = (SettingsActivity.Row) view.getTag();
                 String id = row.contract.getId();
                 check(found.add(id), "Duplicate real binding: " + id);
+                checkOrder(section, found, layout);
                 JSONObject expected = layout.optJSONObject(id);
-                check(expected != null && section.equals(expected.optString("surface")), "Unexpected " + section + " row: " + id);
-                check(expected.optInt("index", -1) > lastIndex, "Wrong row order on " + section + ": " + id);
-                lastIndex = expected.optInt("index");
                 check(view.isAttachedToWindow() && view.isShown() && view.isFocusable(), "Expected a visible, focusable " + id);
                 if (row.contract.getKind().equals("choice")) {
                     JSONObject branch = modeRow(expected, settings);
