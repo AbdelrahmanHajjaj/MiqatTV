@@ -1,7 +1,10 @@
 package tv.miqat.companion.lan;
 
 import android.os.SystemClock;
+import java.util.Locale;
+import java.util.function.IntConsumer;
 import org.json.JSONObject;
+import tv.miqat.core.CompanionProtocol;
 
 public final class PairingRoutes implements TlsServer.Handler {
     public interface Settings {
@@ -16,41 +19,93 @@ public final class PairingRoutes implements TlsServer.Handler {
     }
     private final Pairing pairing;
     private final Settings settings;
-    public PairingRoutes(Pairing pairing,Settings settings){this.pairing=pairing;this.settings=settings;}
+    private final LanConfig config;
+    private final IntConsumer onProtocolMismatch;
+    public PairingRoutes(Pairing pairing,Settings settings,LanConfig config,IntConsumer onProtocolMismatch){
+        this.pairing=pairing;this.settings=settings;this.config=config;this.onProtocolMismatch=onProtocolMismatch;
+    }
+
     @Override public TlsServer.Response handle(Http.Request request)throws Exception {
-        JSONObject body=request.method.equals("POST") && request.recording == null ? Json.read(request.body):new JSONObject();
-        long now=SystemClock.elapsedRealtime();JSONObject result;
-        if(request.path.equals("/v1/pair") && request.method.equals("POST")) {
+        boolean post=request.method.equals("POST");
+        String action=request.action;
+        boolean discovery=!post&&(action.equals("info")||action.equals("remote")||action.equals("settings"));
+        String declared=request.headers.get(CompanionProtocol.HEADER.toLowerCase(Locale.ROOT));
+        int peer=CompanionProtocol.INSTANCE.requestVersion(request.routeVersion,declared,discovery);
+        if(peer==0)throw new IllegalArgumentException("Invalid companion protocol");
+        JSONObject body=post&&request.recording==null?Json.read(request.body):new JSONObject();
+        long now=SystemClock.elapsedRealtime();
+        if(post&&action.equals("pair")) {
             Json.keys(body,"token","name","nonce");
-            Pairing.Pending pending=pairing.request(Json.string(body,"token"),Json.string(body,"name"),Json.string(body,"nonce"),now);
-            result=new JSONObject().put("state","pending").put("code",pending.code);
-        } else if(request.path.equals("/v1/pair-status") && request.method.equals("POST")) {
-            Json.keys(body,"token","nonce");Pairing.Grant grant=pairing.poll(Json.string(body,"token"),Json.string(body,"nonce"),now);
-            result=Json.object("state",grant==null?"pending":"approved");
-            if(grant!=null)result.put("id",grant.id).put("secret",grant.secret);
-        } else {
-            String authorization=request.headers.get("authorization");
-            if(authorization==null || !authorization.matches("Bearer [A-Za-z0-9_-]{43}\\.[A-Za-z0-9_-]{43}"))throw new SecurityException();
-            String id=authorization.substring(7,50),secret=authorization.substring(51);
-            if(request.path.equals("/v1/pair-complete") && request.method.equals("POST")) {
-                Json.keys(body);pairing.finish(id,secret,now);result=Json.object("state","paired");
-            } else {
-                if(!pairing.authenticate(id,secret))throw new SecurityException();
-                if(request.recording != null) {
-                    result=settings.recording(request.path.equals("/v1/adhan-fajr"),request.recording,request.recordingLength);
-                }
-                else if(request.path.equals("/v1/info") && request.method.equals("GET"))result=settings.info();
-                else if(request.path.equals("/v1/remote") && request.method.equals("GET"))result=settings.remote();
-                else if(request.path.equals("/v1/command") && request.method.equals("POST")){
-                    Json.keys(body,"id","value");String value=Json.string(body,"value");if(value.length()>2048)throw new IllegalArgumentException();
-                    result=settings.command(Json.string(body,"id"),value);
-                }
-                else if(request.path.equals("/v1/settings") && request.method.equals("GET"))result=settings.read();
-                else if(request.path.equals("/v1/settings") && request.method.equals("POST")) {
-                    Json.keys(body,"expected","changes");result=settings.apply(body.getJSONObject("expected"),body.getJSONObject("changes"));
-                } else return new TlsServer.Response(404,"{\"error\":\"unknown\"}");
+            String token=Json.string(body,"token"),name=Json.string(body,"name"),nonce=Json.string(body,"nonce");
+            if(peer!=config.version){
+                pairing.checkRequest(token,name,nonce,now);
+                return refused(peer);
             }
+            Pairing.Pending pending=pairing.request(token,name,nonce,now);
+            return success(new JSONObject().put("state","pending").put("code",pending.code));
         }
-        return new TlsServer.Response(200,result.toString());
+        if(post&&action.equals("pair-status")) {
+            Json.keys(body,"token","nonce");
+            Pairing.Grant grant=pairing.poll(Json.string(body,"token"),Json.string(body,"nonce"),now);
+            if(peer!=config.version)return refused(peer);
+            JSONObject result=Json.object("state",grant==null?"pending":"approved");
+            if(grant!=null)result.put("id",grant.id).put("secret",grant.secret);
+            return success(result);
+        }
+
+        String authorization=request.headers.get("authorization");
+        if(authorization==null||!authorization.matches("Bearer [A-Za-z0-9_-]{43}\\.[A-Za-z0-9_-]{43}"))throw new SecurityException();
+        String id=authorization.substring(7,50),secret=authorization.substring(51);
+        if(post&&action.equals("pair-complete")) {
+            Json.keys(body);
+            if(peer!=config.version){
+                pairing.checkGrant(id,secret,now);
+                return refused(peer);
+            }
+            pairing.finish(id,secret,now);
+            return success(Json.object("state","paired"));
+        }
+        if(!pairing.authenticate(id,secret))throw new SecurityException();
+        if(discovery){
+            if(action.equals("info")){
+                JSONObject identity=settings.info();
+                if(peer!=config.version)onProtocolMismatch.accept(peer);
+                return success(identity);
+            }
+            if(peer!=config.version)return refused(peer);
+            if(action.equals("remote"))return success(settings.remote());
+            return success(settings.read());
+        }
+        if(request.recording!=null){
+            if(peer!=config.version)return refused(peer);
+            return success(settings.recording(action.equals("adhan-fajr"),request.recording,request.recordingLength));
+        }
+        if(post&&action.equals("command")){
+            Json.keys(body,"id","value");
+            String command=Json.string(body,"id"),value=Json.string(body,"value");
+            if(!config.acceptsCommand(command,value))
+                throw new IllegalArgumentException("Invalid remote command");
+            if(peer!=config.version)return refused(peer);
+            return success(settings.command(command,value));
+        }
+        if(post&&action.equals("settings")){
+            Json.keys(body,"expected","changes");
+            JSONObject expected=body.getJSONObject("expected"),changes=body.getJSONObject("changes");
+            if(changes.length()==0)throw new IllegalArgumentException("No changes");
+            for(java.util.Iterator<String> keys=changes.keys();keys.hasNext();)Json.string(changes,keys.next());
+            for(java.util.Iterator<String> keys=expected.keys();keys.hasNext();)Json.string(expected,keys.next());
+            if(peer!=config.version)return refused(peer);
+            return success(settings.apply(expected,changes));
+        }
+        return new TlsServer.Response(404,"{\"error\":\"unknown\"}");
+    }
+
+    private TlsServer.Response success(JSONObject result){
+        return new TlsServer.Response(200,result.toString(),config.version);
+    }
+
+    private TlsServer.Response refused(int peer)throws Exception {
+        onProtocolMismatch.accept(peer);
+        return new TlsServer.Response(409,Json.object("error","protocol-mismatch").toString(),config.version);
     }
 }

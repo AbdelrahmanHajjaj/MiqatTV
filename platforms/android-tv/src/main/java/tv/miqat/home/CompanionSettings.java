@@ -66,7 +66,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         finally{future.cancel(false);}
     }
     @Override public JSONObject info()throws Exception {
-        return new JSONObject().put("protocol",1).put("profile","android").put("name",android.os.Build.MODEL)
+        return new JSONObject().put("protocol",app.config.version).put("profile","android").put("name",android.os.Build.MODEL)
             .put("version",app.getPackageManager().getPackageInfo(app.getPackageName(),0).versionName)
             .put("systemLanguage",app.getResources().getConfiguration().getLocales().get(0).getLanguage());
     }
@@ -108,7 +108,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
     });}
     @Override public JSONObject command(String id,String value)throws Exception{return onMain(()->{
         if(!app.foreground)throw new IllegalStateException("Launcher inactive");
-        if(!app.config.commands.contains(id)||value.length()>2048||!id.equals("device.inputs")&&!value.isEmpty())throw new IllegalArgumentException("Unsupported command");
+        if(!app.config.acceptsCommand(id,value))throw new IllegalArgumentException("Unsupported command");
         boolean stopping=id.equals("radio.stop")||id.equals("tests.cancel");
         if(!stopping&&app.busy())return Json.object("status","busy");
         Activity activity=app.activity();
@@ -220,7 +220,6 @@ final class CompanionSettings implements PairingRoutes.Settings {
     private JSONObject applyMain(JSONObject expected,JSONObject changes)throws Exception {
         JSONObject current=snapshot();
         if(app.busy())return current.put("status","busy").put("conflicts",new JSONArray());
-        if(changes.length()==0)throw new IllegalArgumentException("No changes");
         JSONObject values=current.getJSONObject("values");JSONArray catalog=current.getJSONArray("controls");
         LinkedHashMap<String,JSONObject> specs=new LinkedHashMap<>();
         for(int i=0;i<catalog.length();i++){JSONObject c=catalog.getJSONObject(i);if(values.has(c.getString("id")))specs.put(c.getString("id"),c);}

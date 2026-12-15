@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "Android TV tells you when a paired device needs a Miqat update to sync.",
+     "ar": "يبيّن تلفاز أندرويد متى يحتاج أحد الجهازين المقترنين إلى تحديث ميقات للمزامنة."},
     {"en": "iPhone checks the paired TV before syncing settings or sending a remote command.",
      "ar": "يتحقّق آيفون من التلفاز المقترن قبل مزامنة الإعدادات أو إرسال أمر تحكّم."},
     {"en": "Android phones check which paired TV is responding and tell you which device needs an update.",

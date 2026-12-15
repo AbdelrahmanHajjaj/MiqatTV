@@ -198,7 +198,7 @@ final class LanCheck {
                                             "Fixture lost reply after applying");
                                 return snapshot().put("status", "saved").put("conflicts", new org.json.JSONArray());
                             }
-                        });
+                        }, config, peer -> { throw new AssertionError("Unexpected protocol mismatch"); });
         String url = "https://127.0.0.1:" + config.port;
         LanClient client =
                 new LanClient(

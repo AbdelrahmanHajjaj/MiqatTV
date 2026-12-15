@@ -41,6 +41,14 @@ Endpoints: `/v1/info`, `/v1/pair`, `/v1/pair-status`, `/v1/pair-complete`,
 `/v1/settings`, `/v1/remote`, `/v1/command`, and on Android TV only
 `/v1/adhan-default` and `/v1/adhan-fajr`. There is no update-install endpoint.
 
+Android TV replies to authenticated identity reads on `/v1/info` with its configured
+protocol in both the JSON body and the `Miqat-Protocol` header. Other discovery
+reads can use the same v1 prefix with the requested version in that header.
+Writes use the declared version in their route. A headerless v1 request implies
+version 1. After checking the request and its pairing token or grant, the TV
+answers an incompatible operation with HTTP 409, its version header and
+`{"error":"protocol-mismatch"}`. Pairing and settings stay as they were.
+
 ## QR schema 3
 
 `MIQ3:` followed by 107 Base45 characters (QR alphanumeric mode). The decoded
