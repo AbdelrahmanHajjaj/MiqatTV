@@ -603,7 +603,8 @@ final class LanCheck {
             check(pairing.clients().isEmpty() && fixture.store.read().isEmpty());
             pairing.approve(pending.nonce, SystemClock.elapsedRealtime());
             exchange.releasePoll.countDown();
-            LiveUiCheck.untilUi(test, () -> resumed.page.equals("overview") && resumed.real() != null && !resumed.networkBusy);
+            LiveUiCheck.untilUi(test, () -> resumed.page.equals("overview") && resumed.real() != null
+                    && !resumed.networkBusy && !resumed.remoteUi.remoteLoading);
             Phones.Phone saved = fixture.store.read().get(0);
             List<String> observed = new ArrayList<>(requests);
             check(!saved.pending && pairing.authenticate(saved.id, saved.secret)
@@ -620,6 +621,7 @@ final class LanCheck {
                 check(exchange.reconnecting.await(6, TimeUnit.SECONDS));
                 current = recreatePairing(test, resumed, installed);
                 MainActivity list = current;
+                LiveUiCheck.untilUi(test, () -> list.page.equals("pair") && list.networkBusy);
                 LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
                 exchange.releaseReconnect.countDown();
                 LiveUiCheck.untilUi(test, () -> {
