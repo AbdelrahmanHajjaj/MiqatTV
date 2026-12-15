@@ -64,6 +64,7 @@ def checkAdhanMedia = tasks.register('checkAdhanMedia', Exec) {
 }
 def generateCompanion = tasks.register('generateCompanion', Exec) {
     inputs.files file('../../companion/generate.mjs'), file('../../companion/icons.mjs'), file('../../companion/protocol/lan.json'), file('../../companion/contract.json'), file('../../companion/strings.json'), file('../../tools/ui-contract.mjs'), file('../../tools/strings.mjs'), file('../../tools/ui-enforcement-android.mjs')
+    inputs.file file('../../tools/tv-ui-profile.mjs')
     inputs.dir file('../../shared/data')
     inputs.dir file('../../shared/design')
     inputs.file file('../../shared/design/mihrab/tokens.json')
@@ -74,7 +75,9 @@ def generateCompanion = tasks.register('generateCompanion', Exec) {
 }
 def checkSharedUiRows = tasks.register('checkSharedUiRows', Exec) {
     inputs.files file('../../tools/AndroidUiRenderers.java'), file('../../companion/generate.mjs'), file('../../tools/ui-contract.mjs')
+    inputs.file file('../../tools/tv-ui-profile.mjs')
     inputs.dir file('../../shared/data')
+    inputs.file file('src/androidTest/assets/ui-gaps.json')
     inputs.files fileTree('src/main/java/tv/miqat/home') { include '*.java' }
     commandLine 'node', file('../../companion/generate.mjs'), '--check-android-rows', 'tv'
 }
