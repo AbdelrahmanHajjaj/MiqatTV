@@ -580,6 +580,8 @@ final class UiContractDeviceCheck {
             check(dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isFocused(), "D-pad focus reaches the dialog action");
         });
         test.sendKeyDownUpSync(scale == 150 ? KeyEvent.KEYCODE_DPAD_CENTER : KeyEvent.KEYCODE_BACK);
+        long deadline = SystemClock.uptimeMillis() + 5000;
+        while (field(settings, "testCard") != null && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(25);
         waitFocus(settings);
         onMain(test, () -> check(field(settings, "testCard") == null && row.tile.isFocused(), "Closing the card restores its test row"));
     }
