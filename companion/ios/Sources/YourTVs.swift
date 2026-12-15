@@ -176,7 +176,7 @@ private struct SavedTV: View {
     @State private var retry = 0
 
     var body: some View {
-        Group {
+        VStack {
             if let connected, store.contains(connected) {
                 TVDetails(preferences: preferences, tv: connected, profile: connected.profile).id(connected.grantID)
             } else if let failure {
