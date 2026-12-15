@@ -25,15 +25,19 @@ execFileSync(process.execPath, [path.join(__dirname, 'build.cjs')], {stdio: 'inh
 for (const file of sentinels) assert.ok(!fs.existsSync(file), 'stale generated output must not be packaged');
 const appDir = path.join(out, 'app');
 const appSource = fs.readFileSync(path.join(appDir, 'app.js'), 'utf8');
-const {contract, screens} = readUiBindings(appDir);
+const {contract, screens, defaults} = readUiBindings(appDir);
 const mapBindings = change => screens.map(screen => ({...screen, bindings: screen.bindings.map(change)}));
 assert.throws(() => validateBindings(contract, mapBindings(binding => binding.id === 'about.credits' ? {...binding, kind: 'number'} : binding)),
   /Wrong UI control kind: about\.credits/);
 assert.throws(() => validateBindings(contract, mapBindings(binding => binding.id === 'appearance.position' ?
-  {...binding, values: binding.values.filter(value => value !== 'top')} : binding)),
-  /Missing UI choice: appearance\.position=top/);
+  {...binding, values: binding.values.slice().reverse()} : binding)),
+  /Wrong LG UI menu: appearance\.position/);
+assert.throws(() => validateBindings(contract, mapBindings(binding => binding.id === 'appearance.position' && binding.values.includes('auto') ?
+  {...binding, values: binding.values.concat('top')} : binding)), /Wrong LG UI menu: appearance\.position/);
+assert.throws(() => validateBindings(contract, screens, {...defaults, 'appearance.position': {...defaults['appearance.position'], compact: 'bottom'}}),
+  /Wrong LG default: appearance\.position/);
 assert.throws(() => validateBindings(contract, [...screens, {name: 'undeclared', bindings: [{id: 'apps.uninstall', kind: 'action'}]}]),
-  /Duplicate UI control: apps\.uninstall/);
+  /Unexpected LG UI control: apps\.uninstall/);
 function validateApp(source, language = 'ar') {
   assert.notEqual(source, appSource);
   const app = readUiBindings(appDir, source, language);
@@ -48,7 +52,7 @@ assert.throws(() => validateApp(appSource.replace('html = aboutMarkup();', 'html
 assert.throws(() => validateApp(appSource.replace('html = aboutMarkup();', "html = prefs.lang === 'en' ? '' : aboutMarkup();"), 'en'),
   /Missing UI control: about\./);
 assert.throws(() => validateApp(appSource.replace("row('device.about', 'about',", "row('device.about', 'unreachable-about',")),
-  /Missing UI control: about\./);
+  /Unexpected LG UI control: device\.startup on about/);
 const disableButton = condition => appSource.replace("return '<button data-action=\"' + action",
   "return '<button' + (" + condition + " ? ' disabled' : '') + ' data-action=\"' + action");
 const disabledAbout = disableButton("action === 'about'");
@@ -127,12 +131,12 @@ for (const language of ['ar', 'en']) {
   assert.throws(() => validateApp(pairingWithoutSubscription, language), /Unexpected LG service request: .*\/companionForeground/);
   assert.throws(() => validateApp(duplicateDisabledCredits, language), /Duplicate LG UI control: about\.credits on about/);
   assert.throws(() => validateApp(unknownDisabledControl, language), /Unknown UI control: unknown-control/);
-  assert.throws(() => validateApp(appsUninstall, language), /Duplicate UI control: apps\.uninstall/);
+  assert.throws(() => validateApp(appsUninstall, language), /Unexpected LG UI control: apps\.uninstall/);
   assert.throws(() => validateApp(extraDisabledMethod('unknown-method'), language), /Unknown UI choice: prayer\.method=unknown-method/);
   assert.throws(() => validateApp(extraDisabledMethod('MUSLIM_WORLD_LEAGUE'), language), /Duplicate UI choice: prayer\.method=MUSLIM_WORLD_LEAGUE/);
   assert.throws(() => validateApp(methodDoesNotSave, language), /LG calculation method did not save/);
   assert.throws(() => validateApp(adhanWithoutHdmi, language), /LG Adhan HDMI sound control is unavailable/);
-  assert.throws(() => validateApp(aboutWithDuplicateAction, language), /Missing UI control: about\./);
+  assert.throws(() => validateApp(aboutWithDuplicateAction, language), /Unexpected LG UI control: device\.startup on about/);
   assert.throws(() => validateApp(adhanWithMutedHdmi, language), /LG Adhan HDMI audio was already muted/);
   assert.throws(() => validateApp(adhanMuteRemovesVideo, language), /Muting HDMI removed the LG Adhan video source/);
   assert.throws(() => validateApp(adhanWithoutVolumeOwner, language), /Unexpected LG service request: .*\/audioVolume/);
@@ -141,7 +145,7 @@ for (const language of ['ar', 'en']) {
   assert.throws(() => validateApp(pairingCodeUnavailable, language), /LG pairing did not render its QR code/);
 }
 assert.throws(() => validateApp(appSource.replace("if (action === 'offsets')", "if (action === 'unreachable-offsets')")),
-  /Missing UI control: offsets\./);
+  /Unexpected LG UI control: reminders\.enabled on settings\/offsets/);
 assert.throws(() => validateApp(appSource.replace("favouriteMenu.replacing = true; render('favourites-slot'); return;", 'return;')),
   /Missing LG UI navigation trigger: favourites-slot/);
 assert.throws(() => validateApp(appSource.replace("show('room-bearing', 'room-confirm'); return;", 'return;')),
