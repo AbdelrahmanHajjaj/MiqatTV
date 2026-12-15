@@ -71,16 +71,17 @@ final class CompanionSettings implements PairingRoutes.Settings {
             .put("systemLanguage",app.getResources().getConfiguration().getLocales().get(0).getLanguage());
     }
     @Override public JSONObject read()throws Exception{return onMain(this::snapshot);}
-    @Override public JSONObject recording(boolean fajr, InputStream data, int length)throws Exception {
-        if(!recording.tryLock())return Json.object("status","busy");
+    @Override public JSONObject recording(boolean fajr, InputStream data, int length,boolean compatible)throws Exception {
+        if(compatible&&!recording.tryLock())return Json.object("status","busy");
         try {
-            if(!onMain(()->app.foreground && !app.busy()))return Json.object("status","busy");
+            if(compatible&&!onMain(()->app.foreground && !app.busy()))return Json.object("status","busy");
             java.io.File target=CustomAdhan.file(app,fajr);
             String voice=Prefs.voice(app,fajr);
             long previous=target.lastModified();
             java.io.File staging=java.io.File.createTempFile("adhan-sync-", ".part", app.getCacheDir());
             try {
                 CustomAdhan.receive(staging,data,length);
+                if(!compatible)return null;
                 if(Thread.currentThread().isInterrupted())throw new java.io.InterruptedIOException("Recording cancelled");
                 return onMain(()->{
                     if(!app.foreground || app.busy() || previous!=target.lastModified() || !voice.equals(Prefs.voice(app,fajr)))
@@ -90,7 +91,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
                     return Json.object("status","saved");
                 });
             } finally { java.nio.file.Files.deleteIfExists(staging.toPath()); }
-        } finally {recording.unlock();}
+        } finally {if(compatible)recording.unlock();}
     }
     private static boolean isCompanionPreview(Activity activity) {
         return activity instanceof AdhanPreviewActivity && activity.getIntent().getBooleanExtra(COMPANION_PREVIEW, false);
@@ -216,10 +217,10 @@ final class CompanionSettings implements PairingRoutes.Settings {
         switch(id){case "appearance.countdown":return "home_countdown";case "appearance.position":return "home_side";
             case "appearance.compact-position":return "home_bar";case "appearance.prayers":return "home_prayers";default:throw new IllegalArgumentException();}
     }
-    @Override public JSONObject apply(JSONObject expected,JSONObject changes)throws Exception{return onMain(()->applyMain(expected,changes));}
-    private JSONObject applyMain(JSONObject expected,JSONObject changes)throws Exception {
+    @Override public JSONObject apply(JSONObject expected,JSONObject changes,boolean compatible)throws Exception{return onMain(()->applyMain(expected,changes,compatible));}
+    private JSONObject applyMain(JSONObject expected,JSONObject changes,boolean compatible)throws Exception {
         JSONObject current=snapshot();
-        if(app.busy())return current.put("status","busy").put("conflicts",new JSONArray());
+        if(compatible&&app.busy())return current.put("status","busy").put("conflicts",new JSONArray());
         JSONObject values=current.getJSONObject("values");JSONArray catalog=current.getJSONArray("controls");
         LinkedHashMap<String,JSONObject> specs=new LinkedHashMap<>();
         for(int i=0;i<catalog.length();i++){JSONObject c=catalog.getJSONObject(i);if(values.has(c.getString("id")))specs.put(c.getString("id"),c);}
@@ -240,7 +241,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         String[] ids=specs.keySet().toArray(new String[0]),groups=new String[ids.length],before=new String[ids.length],base=new String[ids.length];
         for(int i=0;i<ids.length;i++){groups[i]=specs.get(ids[i]).optString("section").equals("appearance")?"appearance":"";before[i]=values.getString(ids[i]);base[i]=expected.has(ids[i])?Json.string(expected,ids[i]):null;}
         String[] conflicts=SettingChanges.INSTANCE.conflicts(ids,groups,before,base,patch.keySet().toArray(new String[0]));
-        if(conflicts.length>0)return current.put("status","conflict").put("conflicts",new JSONArray(conflicts));
+        if(compatible&&conflicts.length>0)return current.put("status","conflict").put("conflicts",new JSONArray(conflicts));
         String theme=patch.getOrDefault("appearance.theme",values.optString("appearance.theme"));
         if(theme.equals("custom"))ThemeSpec.checked(patch.getOrDefault("appearance.custom-theme",values.optString("appearance.custom-theme")));
         SharedPreferences.Editor save=Prefs.of(app).edit();LinkedHashMap<Integer,String> mapping=mappings();boolean keysChanged=false;
@@ -256,6 +257,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         }
         if(keysChanged){List<String> table=new ArrayList<>();for(Map.Entry<Integer,String> item:mapping.entrySet())table.add(item.getKey()+"="+item.getValue());String tableValue=String.join(",",table);RemoteKeys.validate(tableValue);save.putString("keys",tableValue);}
         if(patch.containsKey("appearance.cycle")){int interval=Integer.parseInt(patch.get("appearance.cycle"));if(interval==0)save.remove("appearance_cycle_at");else save.putLong("appearance_cycle_at",AppearanceCycle.next(System.currentTimeMillis(),interval));}
+        if(!compatible)return null;
         boolean committed=save.commit();
         if(committed) {
             if(patch.containsKey("reminders.voice"))CustomAdhan.clear(app,false);

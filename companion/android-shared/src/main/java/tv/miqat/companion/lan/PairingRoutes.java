@@ -10,10 +10,11 @@ public final class PairingRoutes implements TlsServer.Handler {
     public interface Settings {
         JSONObject info()throws Exception;
         JSONObject read()throws Exception;
-        JSONObject apply(JSONObject expected,JSONObject changes)throws Exception;
+        JSONObject apply(JSONObject expected,JSONObject changes,boolean compatible)throws Exception;
         default JSONObject remote()throws Exception{return new JSONObject().put("commands",new org.json.JSONArray()).put("inputs",new org.json.JSONArray());}
         default JSONObject command(String id,String value)throws Exception{return Json.object("status","unavailable");}
-        default JSONObject recording(boolean fajr, java.io.InputStream data, int length)throws Exception {
+        default JSONObject recording(boolean fajr, java.io.InputStream data, int length,boolean compatible)throws Exception {
+            if(!compatible)throw new IllegalArgumentException("Unsupported recording");
             return Json.object("status","unavailable");
         }
     }
@@ -77,8 +78,8 @@ public final class PairingRoutes implements TlsServer.Handler {
             return success(settings.read());
         }
         if(request.recording!=null){
-            if(peer!=config.version)return refused(peer);
-            return success(settings.recording(action.equals("adhan-fajr"),request.recording,request.recordingLength));
+            JSONObject result=settings.recording(action.equals("adhan-fajr"),request.recording,request.recordingLength,peer==config.version);
+            return negotiated(peer,result,id,secret);
         }
         if(post&&action.equals("command")){
             Json.keys(body,"id","value");
@@ -92,12 +93,15 @@ public final class PairingRoutes implements TlsServer.Handler {
             Json.keys(body,"expected","changes");
             JSONObject expected=body.getJSONObject("expected"),changes=body.getJSONObject("changes");
             if(changes.length()==0)throw new IllegalArgumentException("No changes");
-            for(java.util.Iterator<String> keys=changes.keys();keys.hasNext();)Json.string(changes,keys.next());
-            for(java.util.Iterator<String> keys=expected.keys();keys.hasNext();)Json.string(expected,keys.next());
-            if(peer!=config.version)return refused(peer);
-            return success(settings.apply(expected,changes));
+            return negotiated(peer,settings.apply(expected,changes,peer==config.version),id,secret);
         }
         return new TlsServer.Response(404,"{\"error\":\"unknown\"}");
+    }
+
+    private TlsServer.Response negotiated(int peer,JSONObject result,String id,String secret)throws Exception {
+        if(peer==config.version)return success(result);
+        if(!pairing.authenticate(id,secret))throw new SecurityException();
+        return refused(peer);
     }
 
     private TlsServer.Response success(JSONObject result){

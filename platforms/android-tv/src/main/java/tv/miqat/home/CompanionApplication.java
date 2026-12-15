@@ -37,7 +37,10 @@ public final class CompanionApplication extends Application implements Applicati
     private final Handler main=new Handler(Looper.getMainLooper());
     private Toast notice;
     private String lastNotice="";
-    private long noticeTime;
+    private long noticeTime,noticeRevision;
+    private final Runnable retireNotice=()->{
+        if(notice!=null && noticeRevision!=pairing.revision(SystemClock.elapsedRealtime()))clearNotice();
+    };
 
     @Override public boolean automaticUpdatesEnabled() {
         return Prefs.of(this).getBoolean(AboutActivity.AUTO_UPDATES, false);
@@ -60,30 +63,37 @@ public final class CompanionApplication extends Application implements Applicati
         if(!foreground)return;
         synchronized(serverLock) {
             if(foreground && server==null)server=new TlsServer(identity,config,request->{
-                long attempt=generation;
                 if(!foreground)throw new SecurityException();
-                return new PairingRoutes(pairing,settings,config,peer->showMismatch(attempt,peer)).handle(request);
+                long revision=pairing.revision(SystemClock.elapsedRealtime());
+                TlsServer.Response result=new PairingRoutes(pairing,settings,config,peer->showMismatch(revision,peer)).handle(request);
+                if(request.action.equals("pair-complete") && result.status==200)main.post(retireNotice);
+                return result;
             },(getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0);
         }
     }
     private void closeServer(){synchronized(serverLock){if(server!=null){server.close();server=null;}}}
     boolean listening(){return server!=null;}
     private void unavailable(Exception error){failure=error;failed=true;}
-    private void showMismatch(long attempt,int peer) {
+    private void showMismatch(long revision,int peer) {
         main.post(()->{
-            if(!foreground || generation!=attempt || !(resumed instanceof Screen))return;
-            String key=CompanionProtocol.INSTANCE.updateMessage(config.version,peer,false);
             long now=SystemClock.elapsedRealtime();
-            if(key.equals(lastNotice) && now-noticeTime<5000)return;
+            if(!foreground || revision!=pairing.revision(now) || !(resumed instanceof Screen))return;
+            String key=CompanionProtocol.INSTANCE.updateMessage(config.version,peer,false);
+            if(revision==noticeRevision && key.equals(lastNotice) && now-noticeTime<5000)return;
             clearNotice();
             Text text=Screen.loadText(resumed);
             notice=Toast.makeText(resumed,"pairPhoneProtocolUpdate".equals(key)?text.pairPhoneProtocolUpdate():text.pairProtocolUpdate(),Toast.LENGTH_LONG);
             notice.show();
             lastNotice=key;
             noticeTime=now;
+            noticeRevision=revision;
+            long deadline=pairing.windowDeadline();
+            if(deadline!=0)main.postDelayed(retireNotice,Math.max(0,deadline-SystemClock.elapsedRealtime()));
+            retireNotice.run();
         });
     }
     private void clearNotice() {
+        main.removeCallbacks(retireNotice);
         if(notice!=null){notice.cancel();notice=null;}
         lastNotice="";
     }
@@ -91,14 +101,14 @@ public final class CompanionApplication extends Application implements Applicati
         clearNotice();
         long request=++generation;failed=false;
         worker.execute(()->{
-            try{initialize();refresh();if(request==generation && foreground && pairingPage && server!=null)token=pairing.open(SystemClock.elapsedRealtime());}
+            try{initialize();refresh();if(request==generation && foreground && pairingPage && server!=null){token=pairing.open(SystemClock.elapsedRealtime());main.post(retireNotice);}}
             catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}
         });
     }
     void cancel(){generation++;clearNotice();token="";Pairing ready=pairing;if(ready!=null)ready.close();worker.execute(()->{try{refresh();}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});}
     void approve(String nonce){failed=false;worker.execute(()->{try{if(foreground && pairingPage)pairing.approve(nonce,SystemClock.elapsedRealtime());}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});}
-    void reject(String nonce){generation++;clearNotice();failed=false;worker.execute(()->{try{if(foreground && pairingPage){pairing.reject(nonce,SystemClock.elapsedRealtime());token="";}}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});}
-    void revoke(String id){generation++;clearNotice();failed=false;worker.execute(()->{try{if(foreground && pairingPage)pairing.revoke(id);}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});}
+    void reject(String nonce){clearNotice();failed=false;worker.execute(()->{try{if(foreground && pairingPage){pairing.reject(nonce,SystemClock.elapsedRealtime());token="";main.post(retireNotice);}}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});}
+    void revoke(String id){failed=false;worker.execute(()->{try{if(foreground && pairingPage){pairing.revoke(id);main.post(retireNotice);}}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});}
     boolean busy(){return !foreground || !(resumed instanceof Screen) || !resumed.hasWindowFocus() || resumed instanceof NowActivity || ((Screen)resumed).companionEditing();}
     Activity activity(){return resumed;}
     void refreshScreen(){if(resumed instanceof Screen){Screen screen=(Screen)resumed;screen.loadSettings(null);screen.build();}}

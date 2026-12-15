@@ -22,16 +22,19 @@ public final class PairingCheck {
         check(p.poll(w,nonce,103)==null);denied(()->p.poll(w,other,103));
         denied(()->p.request(w,"Other phone",other,104));denied(()->p.approve(other,105));
         p.approve(nonce,106);Pairing.Grant grant=p.poll(w,nonce,107);
+        long approvedRevision=p.revision(107);
         check(!p.authenticate(grant.id,grant.secret));check(store.saved.isEmpty());
         denied(()->p.finish(grant.id,other,108));
         store.fail=true;try{p.finish(grant.id,grant.secret,109);throw new AssertionError();}catch(Exception disk){check(disk.getMessage().equals("disk"));}
         check(!p.authenticate(grant.id,grant.secret));store.fail=false;
         p.finish(grant.id,grant.secret,110);check(p.authenticate(grant.id,grant.secret));
+        check(p.revision(110)!=approvedRevision);
         check(!store.saved.get(0).hash.equals(grant.secret));denied(()->p.poll(w,nonce,111));
         Pairing restarted=new Pairing(store,300000,2);check(restarted.authenticate(grant.id,grant.secret));
         check(!restarted.authenticate(grant.id,other));check(!restarted.authenticate(other,grant.secret));
         String w2=p.open(120);p.request(w2,"Other",other,121);p.approve(other,122);
-        Pairing.Grant abandoned=p.poll(w2,other,123);check(!p.isOpen(300120));
+        long pendingRevision=p.revision(123);
+        Pairing.Grant abandoned=p.poll(w2,other,123);check(p.revision(300120)!=pendingRevision && !p.isOpen(300120));
         denied(()->p.finish(abandoned.id,abandoned.secret,300121));check(p.clients().size()==1);
         String w3=p.open(400000);p.request(w3,"Other",other,400001);p.reject(other,400002);
         denied(()->p.poll(w3,other,400003));

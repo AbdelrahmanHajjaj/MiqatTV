@@ -35,7 +35,7 @@ public final class Pairing {
     private final int maxPhones;
     private List<Client> clients;
     private String window="";
-    private long deadline;
+    private long deadline,revision;
     private Pending pending;
     private Grant grant;
 
@@ -53,6 +53,8 @@ public final class Pairing {
         clear(); window=token(); deadline=now+windowMillis; return window;
     }
     public synchronized void close() { clear(); }
+    public synchronized long revision(long now) { expire(now); return revision; }
+    public synchronized long windowDeadline() { return deadline; }
     public synchronized boolean isOpen(long now) { expire(now); return !window.isEmpty(); }
     public synchronized Pending pending(long now) { expire(now); return pending; }
     public synchronized boolean approved(long now) { expire(now); return grant!=null; }
@@ -103,14 +105,14 @@ public final class Pairing {
     public synchronized void revoke(String id) throws Exception {
         List<Client> next=new ArrayList<>(clients);
         if (!next.removeIf(client->equal(client.id,id))) throw new IllegalArgumentException("Unknown phone");
-        store.write(new ArrayList<>(next)); clients=next;
+        store.write(new ArrayList<>(next)); clients=next; revision++;
     }
     private void checkWindow(String candidate,long now) {
         expire(now);
         if (window.isEmpty() || !tokenShape(candidate) || !equal(window,candidate)) throw new SecurityException("Pairing expired");
     }
     private void expire(long now) { if (!window.isEmpty() && now>=deadline) clear(); }
-    private void clear() { window=""; pending=null; grant=null; deadline=0; }
+    private void clear() { revision++; window=""; pending=null; grant=null; deadline=0; }
     public String token() { byte[] bytes=new byte[32];random.nextBytes(bytes);return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes); }
     public static boolean tokenShape(String token) { return token!=null && token.matches("[A-Za-z0-9_-]{43}"); }
     private static boolean validName(String name) {

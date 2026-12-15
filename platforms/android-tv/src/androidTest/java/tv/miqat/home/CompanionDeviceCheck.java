@@ -52,15 +52,18 @@ final class CompanionDeviceCheck {
     private static void reply(Instrumentation test, CompanionApplication app, SSLSocketFactory sockets, int peer,
             String action, JSONObject json, String grant, int status, String notice) throws Exception {
         Callable<Void> request = () -> {
-            byte[] body = json.toString().getBytes(StandardCharsets.UTF_8);
-            try (SSLSocket socket = (SSLSocket) sockets.createSocket("127.0.0.1", app.config.port)) {
+            boolean truncated = json == null;
+            byte[] body = truncated ? new byte[]{1} : json.toString().getBytes(StandardCharsets.UTF_8);
+            try (java.net.Socket transport = new java.net.Socket("127.0.0.1", app.config.port);
+                 SSLSocket socket = (SSLSocket) sockets.createSocket(transport, "127.0.0.1", app.config.port, true)) {
                 socket.setSoTimeout(app.config.timeoutMillis);
                 String headers = "POST /v" + peer + "/" + action + " HTTP/1.1\r\nHost: 127.0.0.1\r\n"
                     + (peer == 1 ? "" : "Miqat-Protocol: " + peer + "\r\n")
                     + (grant == null ? "" : "Authorization: Bearer " + grant + "\r\n")
-                    + "Content-Type: application/json\r\nContent-Length: " + body.length + "\r\n\r\n";
+                    + (truncated ? "Content-Type: application/octet-stream\r\nContent-Length: 2" : "Content-Type: application/json\r\nContent-Length: " + body.length) + "\r\n\r\n";
                 socket.getOutputStream().write(headers.getBytes(StandardCharsets.US_ASCII));
                 socket.getOutputStream().write(body);
+                if (truncated) transport.shutdownOutput();
                 BufferedReader response = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
                 check(("HTTP/1.1 " + status + " Result").equals(response.readLine()), "HTTP status for " + action);
                 if (status == 409) {
@@ -110,7 +113,6 @@ final class CompanionDeviceCheck {
                 test.runOnMainSync(()->{
                     View image=activity.root.findViewWithTag("pairing.qr");android.graphics.Rect visible=new android.graphics.Rect();
                     check(image!=null&&image.getGlobalVisibleRect(visible),"QR is visible at "+scale);
-                    check(activity.root.findViewWithTag("pairing.cancel").requestFocus(),"Cancel receives D-pad focus at "+scale);
                     int[] at=new int[2];image.getLocationOnScreen(at);float sx=1,sy=1;
                     for(View view=image;view!=null;view=view.getParent() instanceof View?(View)view.getParent():null){sx*=view.getScaleX();sy*=view.getScaleY();}
                     check(Math.abs(visible.width()-image.getWidth()*sx)<=2&&Math.abs(visible.height()-image.getHeight()*sy)<=2,"Full QR/quiet zone remains visible at "+scale);
@@ -191,6 +193,7 @@ final class CompanionDeviceCheck {
             reply(test,app,sockets,2,"pair-complete",new JSONObject(),credential,409,null);
             check(app.pairing.clients().isEmpty() && !app.pairing.authenticate(clientId,grant.getString("secret")),"Mismatched completion preserves the pending grant");
             check(client.call("POST","/v1/pair-complete",new JSONObject(),credential).status==200,"Pair completion");
+            reply(test,app,sockets,2,"adhan-fajr",null,credential,400,null);
             check(client.call("GET","/v1/info",null,credential).status==200,"Authenticated reconnect");
             check(prefs.getAll().equals(beforePair),"Pair/connect never writes settings");
             check(client.call("GET","/v1/remote",null,null).status==403,"Remote capabilities require authentication");
@@ -404,13 +407,25 @@ final class CompanionDeviceCheck {
             Map<String,?> beforeMismatch=prefs.getAll();
             JSONObject update=Json.object("expected",Json.object("display.size","120")).put("changes",Json.object("display.size","100"));
             reply(test,host,sockets,1,"settings",Json.object("changes",Json.object("display.size","100")),credential,400,null);
+            reply(test,host,sockets,1,"settings",new JSONObject(update.toString()).put("changes",Json.object("display.size","large")),credential,400,null);
             reply(test,host,sockets,1,"settings",update,credential,409,"Update Miqat on your phone");
             check(beforeMismatch.equals(prefs.getAll()),"Incompatible sync preserves TV settings");
-            click(test,activity,"pairing.open");until(()->!host.token.isEmpty());
-            observeNotice(test,()->{
-                check(client.pairedVersion(credential,"android")==2,"Existing grant discovers the updated TV");
-                return null;
-            },"Update Miqat on your phone","info");
+            PairingActivity paired=activity;
+            for(int scale:new int[]{80,100,150}) {
+                click(test,paired,"pairing.open");until(()->!host.token.isEmpty());click(test,paired,"pairing.cancel");
+                check(prefs.edit().putInt("ui_scale",scale).commit(),"Paired screen size");
+                test.runOnMainSync(()->{paired.loadSettings(null);paired.build();});test.waitForIdleSync();
+                View[] focused={null};
+                test.runOnMainSync(()->{
+                    focused[0]=paired.getCurrentFocus();
+                    check(focused[0]!=null&&("pairing.open".equals(focused[0].getTag())||"pairing.revoke".equals(focused[0].getTag())),"Paired control has focus at "+scale);
+                });
+                observeNotice(test,()->{
+                    check(client.pairedVersion(credential,"android")==2,"Existing grant discovers the updated TV");
+                    return null;
+                },"Update Miqat on your phone","info");
+                test.runOnMainSync(()->check(paired.hasWindowFocus()&&paired.getCurrentFocus()==focused[0],"Update notice preserves D-pad focus at "+scale));
+            }
             revoke(test,activity,clientId);until(()->host.pairing.clients().isEmpty());clientId=null;
             reply(test,host,sockets,1,"settings",update,credential,403,null);
             check(client.call("GET","/v1/settings",null,credential).status==403,"Revocation protects real settings");

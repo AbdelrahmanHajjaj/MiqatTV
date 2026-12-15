@@ -174,8 +174,9 @@ final class LanCheck {
                                 return Json.object("status", "accepted");
                             }
 
-                            public JSONObject apply(JSONObject expected, JSONObject changes)
+                            public JSONObject apply(JSONObject expected, JSONObject changes, boolean compatible)
                                     throws Exception {
+                                if (!compatible) throw new AssertionError("Expected compatible settings");
                                 if (rejectSync.get()) {
                                     syncStarted.countDown();
                                     if (!syncRelease.await(5, java.util.concurrent.TimeUnit.SECONDS))
