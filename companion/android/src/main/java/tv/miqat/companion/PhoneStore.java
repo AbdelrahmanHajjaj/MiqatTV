@@ -170,11 +170,15 @@ final class PhoneStore {
         return new PhoneStore(data, next, methodCity);
     }
 
-    void save(Context context) throws Exception {
+    String serialize() throws JSONException {
         JSONObject record = new JSONObject().put("version", data.version).put("values", new JSONObject(values));
         if ("true".equals(values.get("about.auto-updates"))) record.put(INSTALL_CONSENT, true);
         if (value("prayer.location").equals("custom")) record.put("methodCity", methodCity);
-        String stored = record.toString();
+        return record.toString();
+    }
+
+    void save(Context context) throws Exception {
+        String stored = serialize();
         synchronized (LOCK) {
             if (!preferences(context).edit().putString("settings", stored).commit())
                 throw new IOException("Phone settings could not be saved");

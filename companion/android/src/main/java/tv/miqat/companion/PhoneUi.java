@@ -272,7 +272,7 @@ final class PhoneUi {
             for (int i = 0; i < PhoneStore.PRAYERS.length; i++) {
                 String id = i == 1 ? "prayer.sunrise-offset" : "call." + PhoneStore.PRAYERS[i] + ".offset";
                 control(data.controls.get(id), data.prayerName(i, a.ar));
-                reset.put(id, "0");
+                if (data.controls.containsKey(id)) reset.put(id, "0");
             }
             String id = PhoneControls.id("offsets.reset", Widget.BUTTON);
             a.views.button(a.body, a.t(data.actionLabel(id)), () -> save(reset, false)).setTag("phone." + id);
@@ -611,12 +611,13 @@ final class PhoneUi {
     }
 
     void control(JSONObject c) throws Exception {
+        if (c == null) return;
         String label = c.getString("id").equals("call.fajr.voice") ? data.actionLabel("reminders.fajr-voice") : c.getString("label");
         control(c, a.t(label));
     }
 
     private void control(JSONObject c, String label) throws Exception {
-        control(c, label, settings.value(c.getString("id")));
+        if (c != null) control(c, label, data.presentedValue(c, settings.value(c.getString("id"))));
     }
 
     private void control(JSONObject c, String label, String saved) throws Exception {
@@ -1035,7 +1036,7 @@ final class PhoneUi {
                 picker(
                         a.t(data.controls.get(id).getString("label")),
                         list,
-                        settings.value(id),
+                        data.presentedValue(data.controls.get(id), settings.value(id)),
                         choice -> save(id, choice));
         } catch (Exception invalid) {
             Log.w(TAG, "Settings input invalid: " + invalid.getClass().getSimpleName());

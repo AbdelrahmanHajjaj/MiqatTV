@@ -270,6 +270,13 @@ class AndroidUiRenderers {
     }
 
     private void phone() {
+        for (var bodies : methods.values()) for (Tree body : bodies) {
+            for (var call : nodes(body).calls("PhoneControls.id")) {
+                String id = string(call.getArguments().get(0));
+                if (!id.isEmpty() && !storage.containsKey(id))
+                    throw new IllegalStateException("Unpresented Android phone binding: " + id);
+            }
+        }
         var settings = method("PhoneUi.preferences");
         nativePhone("PhoneUi.preferences");
         if (settings.has("about")) nativePhone("PhoneUi.about");
@@ -330,7 +337,9 @@ class AndroidUiRenderers {
             if (loop.getStatement().toString().equals("control(data.controls.get(id));")) strings(loop.getExpression()).forEach(this::storageRow);
         for (var loop : settings.indexed) {
             if (!completePrayerLoop(loop, "PhoneStore.PRAYERS.length") || !(loop.getStatement() instanceof BlockTree block)
-                    || block.getStatements().size() != 3 || !block.getStatements().get(2).toString().equals("reset.put(id, \"0\");")
+                    || block.getStatements().size() != 3 || !(block.getStatements().get(2) instanceof IfTree reset)
+                    || !reset.getCondition().toString().equals("(data.controls.containsKey(id))")
+                    || !reset.getThenStatement().toString().equals("reset.put(id, \"0\");")
                     || !(block.getStatements().get(0) instanceof VariableTree key)
                     || !key.getName().contentEquals("id") || !(key.getInitializer() instanceof ConditionalExpressionTree id)
                     || !id.getCondition().toString().equals("i == 1")

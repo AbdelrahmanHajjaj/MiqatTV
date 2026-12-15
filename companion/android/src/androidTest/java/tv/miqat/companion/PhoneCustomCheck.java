@@ -520,7 +520,7 @@ final class PhoneCustomCheck {
         saved.keySet().retainAll(data.idsAt(version));
         Map<String, List<String>> numbers = new LinkedHashMap<>();
         int batches = 0;
-        for (JSONObject control : data.controls.values()) {
+        for (JSONObject control : data.storage.values()) {
             String id = control.getString("id");
             if (!saved.containsKey(id) || !control.getString("kind").equals("number")) continue;
             String shared = control.optString("semanticId");
@@ -581,7 +581,7 @@ final class PhoneCustomCheck {
                 "Old Fajr Off was not preserved with global reminders enabled");
 
         JSONObject contract = source.getJSONObject("contract").put("version", nextVersion);
-        JSONArray controls = contract.getJSONArray("controls");
+        JSONArray controls = contract.getJSONArray("storage");
         fixtureChoices(controls, "id", quiet, List.of("off", "silent"));
         PhoneData withoutMigration = new PhoneData(catalog, source);
         LanCheck.rejects(() -> PhoneStore.parse(withoutMigration, record));
@@ -623,7 +623,7 @@ final class PhoneCustomCheck {
         Catalog catalog = new Catalog(c);
         JSONObject source = migrationFixture(original);
         JSONObject contract = source.getJSONObject("contract");
-        JSONObject close = fixtureChoices(contract.getJSONArray("controls"), "id", id, List.of("0", "1", "5"));
+        JSONObject close = fixtureChoices(contract.getJSONArray("storage"), "id", id, List.of("0", "1", "5"));
         close.put("default", "0");
         PhoneData first = new PhoneData(catalog, source);
         Map<String, String> fields = new LinkedHashMap<>(first.defaults);
@@ -646,7 +646,7 @@ final class PhoneCustomCheck {
 
         int targetVersion = intermediateVersion + 1;
         contract.put("version", targetVersion);
-        fixtureChoices(contract.getJSONArray("controls"), "id", id, List.of("1", "5"));
+        fixtureChoices(contract.getJSONArray("storage"), "id", id, List.of("1", "5"));
         source.getJSONArray("choiceMigrations").put(new JSONObject().put("version", targetVersion)
                 .put("id", id).put("from", "0").put("to", "1"));
         PhoneData target = new PhoneData(catalog, source);
@@ -698,7 +698,7 @@ final class PhoneCustomCheck {
         JSONObject source = PhoneUiCheck.emptyMigrationFixture(current);
         int nextVersion = current.version + 1;
         JSONObject contract = source.getJSONObject("contract").put("version", nextVersion);
-        JSONArray controls = contract.getJSONArray("controls");
+        JSONArray controls = contract.getJSONArray("storage");
         for (String id : List.of("prayer.latitude", "audio.custom.fajr")) {
             int appended = controls.length();
             controls.put(new JSONObject().put("id", id).put("kind", "choice").put("since", nextVersion)
@@ -711,7 +711,7 @@ final class PhoneCustomCheck {
     private static JSONObject migrationFixture(PhoneData original) throws JSONException {
         JSONObject source = PhoneUiCheck.emptyMigrationFixture(original);
         JSONObject contract = source.getJSONObject("contract");
-        fixtureChoices(contract.getJSONArray("controls"), "id", "quiet.mode", List.of("off", "vibration", "silent"))
+        fixtureChoices(contract.getJSONArray("storage"), "id", "quiet.mode", List.of("off", "vibration", "silent"))
                 .put("default", "silent");
         fixtureChoices(contract.getJSONArray("perPrayer"), "suffix", "mode",
                 List.of("off", "notification", "adhan", "vibration", "silent")).put("default", "adhan");

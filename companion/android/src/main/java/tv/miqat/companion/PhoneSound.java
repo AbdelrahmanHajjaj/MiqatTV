@@ -195,7 +195,7 @@ final class PhoneSound {
             for (PhoneAudioLibrary.Entry entry : PhoneAudio.library(a))
                 voices.add(new Choices.Option("library:" + entry.hash, entry.name));
         } catch (Exception unavailable) { Log.w(TAG, "Custom audio unavailable", unavailable); a.notice("phone_custom_audio_failed"); }
-        String selectedVoice = ui.settings.value(id);
+        String selectedVoice = ui.data.presentedValue(ui.data.controls.get(id), ui.settings.value(id));
         if (selectedVoice.equals("custom")) {
             String hash = ui.settings.value("audio.custom." + PhoneAudio.slot(id));
             selectedVoice = "library:" + hash;

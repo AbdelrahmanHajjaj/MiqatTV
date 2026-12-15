@@ -21,6 +21,8 @@ final class PhoneData {
     final JSONObject source;
     final int version;
     final LinkedHashMap<String, JSONObject> controls = new LinkedHashMap<>();
+    final LinkedHashMap<String, JSONObject> storage = new LinkedHashMap<>();
+    final List<String> presentedIds;
     final LinkedHashMap<String, String> defaults = new LinkedHashMap<>();
     final List<AndroidPhoneChoiceMigration> choiceMigrations, paletteChoiceMigrations;
     final List<AndroidPhoneChoiceDefault> choiceMigrationDefaults;
@@ -73,8 +75,11 @@ final class PhoneData {
         choiceMigrations = readChoiceMigrations(source.getJSONArray("choiceMigrations"));
         paletteChoiceMigrations = readChoiceMigrations(source.getJSONArray("paletteChoiceMigrations"));
         presetBackgroundMigrations = readPresetBackgroundMigrations(source.getJSONArray("presetBackgroundMigrations"));
-        JSONArray general = contract.getJSONArray("controls");
-        for (int i = 0; i < general.length(); i++) add(general.getJSONObject(i));
+        presentedIds = texts(contract.getJSONArray("presentedIds"));
+        JSONArray general = contract.getJSONArray("storage");
+        for (int i = 0; i < general.length(); i++) addStored(general.getJSONObject(i));
+        JSONArray rows = contract.getJSONArray("controls");
+        for (int i = 0; i < rows.length(); i++) addControl(rows.getJSONObject(i));
         JSONArray perPrayer = contract.getJSONArray("perPrayer");
         for (String prayer : PhoneStore.PRAYERS)
             if (!prayer.equals("sunrise"))
@@ -84,7 +89,8 @@ final class PhoneData {
                             .put("section", prayer);
                     if (prayer.equals("fajr") && item.getString("suffix").equals("voice"))
                         item.put("default", contract.getString("defaultFajrVoice")).put("semanticId", "reminders.fajr-voice");
-                    add(item);
+                    addStored(item);
+                    if (!item.has("semanticId") || presentedIds.contains(item.getString("semanticId"))) addControl(item);
                 }
         choiceMigrationDefaults = readChoiceMigrationDefaults(source.getJSONArray("choiceMigrationDefaults"));
         JSONObject city = city(contract.getString("defaultCity"));
@@ -101,7 +107,7 @@ final class PhoneData {
         defaults.putAll(nativeDefaults);
         for (AndroidPhoneChoiceMigration rule : choiceMigrations) {
             String id = rule.getId();
-            JSONObject control = controls.get(id);
+            JSONObject control = storage.get(id);
             if (control == null || !control.getString("kind").equals("choice")
                     || control.optInt("since", 1) >= rule.getVersion())
                 throw new IOException("Invalid Android phone choice migration control: " + id);
@@ -150,7 +156,7 @@ final class PhoneData {
             String id = item.getString("id");
             String value = item.getString("value");
             int since = item.getInt("since");
-            JSONObject control = controls.get(id);
+            JSONObject control = storage.get(id);
             if (control == null || !ids.add(id) || since < 2 || since > version || since != control.optInt("since", 1))
                 throw new IOException("Invalid Android migration default introduction: " + id);
             historical.add(new AndroidPhoneChoiceDefault(since, id, value));
@@ -203,11 +209,15 @@ final class PhoneData {
         throw new IllegalArgumentException("Missing phone action " + id);
     }
 
-    private void add(JSONObject c) throws IOException, JSONException {
+    private void addControl(JSONObject c) throws IOException, JSONException {
+        if (controls.put(c.getString("id"), c) != null) throw new IOException("Duplicate phone control");
+    }
+
+    private void addStored(JSONObject c) throws IOException, JSONException {
         String id = c.getString("id");
         if (nativeFieldIntroductions.containsKey(id))
             throw new IOException("Phone control shadows native Android setting: " + id);
-        if (controls.put(id, c) != null) throw new IOException("Duplicate phone control");
+        if (storage.put(id, c) != null) throw new IOException("Duplicate phone setting");
         if (c.getString("kind").equals("number") && c.optInt("step", 1) < 1)
             throw new IOException("Invalid numeric step");
         defaults.put(id, c.getString("default"));
@@ -325,9 +335,14 @@ final class PhoneData {
                 semanticId.isEmpty() ? c.optInt("step", 1) : ui.numberStep(semanticId));
     }
 
+    String presentedValue(JSONObject control, String saved) throws JSONException {
+        return control.getString("kind").equals("choice") && !options(control).contains(saved)
+                ? control.getString("default") : saved;
+    }
+
     Set<String> idsAt(int version) {
         Set<String> ids = new LinkedHashSet<>(defaults.keySet());
-        for (JSONObject c : controls.values())
+        for (JSONObject c : storage.values())
             if (c.optInt("since", 1) > version) ids.remove(c.optString("id"));
         for (Map.Entry<String, Integer> field : nativeFieldIntroductions.entrySet())
             if (field.getValue() > version) ids.remove(field.getKey());
@@ -337,7 +352,7 @@ final class PhoneData {
     void validate(Map<String, String> values) throws JSONException {
         if (!values.keySet().equals(defaults.keySet()))
             throw new IllegalArgumentException("Invalid phone setting IDs");
-        for (JSONObject c : controls.values()) {
+        for (JSONObject c : storage.values()) {
             String value = values.get(c.getString("id"));
             SettingSpec spec = spec(c);
             spec.validate(value);

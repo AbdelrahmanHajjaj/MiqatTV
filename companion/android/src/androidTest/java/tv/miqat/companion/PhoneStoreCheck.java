@@ -12,6 +12,7 @@ final class PhoneStoreCheck {
         Map<String,?> tvSettings=new HashMap<>(context.getSharedPreferences("companion",0).getAll());
         try {
             PhoneStore current=PhoneStore.read(context);
+            PhoneStorageLayoutCheck.run(new Catalog(context), current.data.source);
             Map<String,String> edits=new LinkedHashMap<>();edits.put("prayer.latitude","30.0444");edits.put("prayer.longitude","31.2357");
             edits.put("prayer.location-ready","true");edits.put("reminders.enabled","false");edits.put("prayer.zone","Africa/Cairo");
             edits.put("call.fajr.mode","notification");edits.put("call.fajr.before","5");edits.put("call.fajr.after","10");
