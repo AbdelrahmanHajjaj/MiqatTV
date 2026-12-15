@@ -6,7 +6,8 @@ import {fileURLToPath} from 'node:url';
 import {captureAndroidPhoneSavedChoices,generate,generatePhone,recordAndroidPhoneSavedChoices,shortTone} from './generate.mjs';
 import {vectorIcon} from './icons.mjs';
 import {androidPhoneBackgroundChoice,migrateAndroidPhoneChoice,recordAndroidPhoneChoiceHistory} from '../tools/android-phone-choice-migrations.mjs';
-import {phoneGapStates,renderUiCatalog,uiChoices} from '../tools/ui-contract.mjs';
+import {renderUiCatalog,uiChoices,validateUiGaps} from '../tools/ui-contract.mjs';
+import {tvCatalog} from '../tools/tv-ui-profile.mjs';
 import {renderAndroidBindings} from '../tools/ui-enforcement-android.mjs';
 import {renderIOSSharedUi} from '../tools/ui-enforcement-ios.mjs';
 import {readIOSSwiftSources, validateIOSRenderedUi} from '../tools/validate-ios-rendered-ui.mjs';
@@ -17,24 +18,30 @@ const phoneProfile = JSON.parse(readFileSync(new URL('../shared/data/phone-ui-co
 const sharedUiControls = JSON.parse(readFileSync(new URL('../shared/data/ui-contract.json', import.meta.url), 'utf8'));
 
 const archived = androidSavedChoices.find(row => row.version === 18);
-const migrationBindings = [
-  {id: 'prayer.zone', section: 'calculation', default: 'system', choiceSource: 'timezones'},
-  {id: 'prayer.method', section: 'calculation', default: 'EGYPTIAN'},
-  {id: 'prayer.asr', section: 'calculation', default: 'shafi'},
-  {id: 'reminders.enabled', section: 'audio', default: 'false'},
-  {id: 'reminders.voice', section: 'audio', default: 'almalki', choiceSource: 'voices'},
-  {id: 'reminders.close', section: 'audio', default: '0', since: 16},
-  {id: 'appearance.presets', section: 'appearance', default: 'mihrab', storageId: 'appearance.preset', since: 12},
-  {id: 'appearance.theme', section: 'appearance', default: 'mihrab'},
-  {id: 'appearance.background', section: 'appearance', default: 'miqat_signature', choiceAliases: {solid: 'plain'}},
-  {id: 'appearance.cycle', section: 'appearance', default: '0', since: 15},
+const migrationStorage = [
+  {id: 'prayer.zone', default: 'system'},
+  {id: 'prayer.method', default: 'EGYPTIAN'},
+  {id: 'prayer.asr', default: 'shafi'},
+  {id: 'reminders.enabled', default: 'false'},
+  {id: 'reminders.voice', default: 'almalki'},
+  {id: 'reminders.close', default: '0', since: 16},
+  {id: 'appearance.presets', default: 'mihrab', storageId: 'appearance.preset', since: 12},
+  {id: 'appearance.theme', default: 'mihrab'},
+  {id: 'appearance.background', default: 'miqat_signature', choiceAliases: {solid: 'plain'}},
+  {id: 'appearance.cycle', default: '0', since: 15},
 ];
+const fixtureIds = new Set(migrationStorage.map(({id}) => id));
 const migrationProfile = {
   version: 18, defaultCity: 'cairo', defaultFajrVoice: archived.defaults.fajrVoice,
-  choiceGaps: [], actions: [],
-  shared: sharedUiControls.filter(control => control.shared).map(({id}) =>
-    migrationBindings.find(binding => binding.id === id) ??
-    {id, state: 'unimplemented', reason: 'Outside the migration fixture.'}),
+  storage: migrationStorage, actions: [],
+  layout: {
+    sections: Object.fromEntries(Object.entries(phoneProfile.layout.sections)
+      .map(([section, rows]) => [section, rows.filter(({id}) => fixtureIds.has(id))])),
+    gaps: sharedUiControls.filter(({id}) => !fixtureIds.has(id)).map(({id}) =>
+      ({id, state: 'unimplemented', reason: 'Outside the migration fixture.'})),
+    choiceGaps: [],
+    platforms: {'android-phone': {excluded: [], gaps: []}, iphone: {excluded: [], gaps: []}},
+  },
   controls: [
     {id: 'quiet.mode', section: 'audio', kind: 'choice', label: 'phone_quiet_mode',
       choices: ['off', 'vibration', 'silent'], default: 'silent', since: 2},
@@ -55,6 +62,9 @@ const migrationProfile = {
 const migrationHistory = [captureAndroidPhoneSavedChoices(migrationProfile)];
 const nextMigrationProfile = () => ({...structuredClone(migrationProfile), version: 19});
 const choiceGap = (id, ...values) => ({id, values, state: 'unimplemented', reason: 'Fixture choice retirement.'});
+function withChoiceGaps(profile, choiceGaps) {
+  return {...profile, layout: {...profile.layout, choiceGaps}};
+}
 function prayerRules(version, suffix, from, to) {
   return ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].map(prayer => ({version, id: 'call.' + prayer + '.' + suffix, from, to}));
 }
@@ -84,9 +94,9 @@ test('Android validates imported choices, city settings and playable defaults be
   const next = () => ({...structuredClone(phoneProfile), version});
   const retire = (id, from, to) => {
     const profile = next();
-    const gap = profile.choiceGaps.find(gap => gap.id === id);
+    const gap = profile.layout.choiceGaps.find(gap => gap.id === id);
     if (gap) gap.values.push(from);
-    else profile.choiceGaps.push(choiceGap(id, from));
+    else profile.layout.choiceGaps.push(choiceGap(id, from));
     return {profile, rules: [...published, {version, id, from, to}]};
   };
   for (const [id, from, to, error] of [
@@ -102,7 +112,7 @@ test('Android validates imported choices, city settings and playable defaults be
     ['reminders.voice', /Invalid Android voice choices: reminders\.voice/],
   ]) {
     const profile = next();
-    profile.shared.find(binding => binding.id === id).default = 'custom';
+    profile.storage.find(binding => binding.id === id).default = 'custom';
     assert.throws(() => recordAndroidPhoneSavedChoices(profile, published, androidSavedChoices), error);
   }
   const available = generatePhone('android');
@@ -173,7 +183,7 @@ test('phone generation preserves the current saved format and canonical rotation
       /Unsupported phone settings version: 17/);
   }
   const profile = nextMigrationProfile();
-  profile.shared.find(binding => binding.id === 'appearance.cycle').choiceAliases = {'15': '10'};
+  profile.storage.find(binding => binding.id === 'appearance.cycle').choiceAliases = {'15': '10'};
   const migration = {version: profile.version, id: 'appearance.cycle', from: '15', to: '30'};
   assert.deepEqual(generateAndroidFixture(profile, [migration]).choiceMigrations, [migration]);
 });
@@ -275,8 +285,8 @@ test('Android cannot change the kind of an existing saved setting', () => {
 test('Android timer migrations keep the historical default and protect existing iPhone saves', () => {
   const id = 'reminders.close';
   const profile = nextMigrationProfile();
-  profile.shared.find(binding => binding.id === id).default = '5';
-  profile.choiceGaps.push(choiceGap(id, '0'));
+  profile.storage.find(binding => binding.id === id).default = '5';
+  profile.layout.choiceGaps.push(choiceGap(id, '0'));
   const rule = {version: 19, id, from: '0', to: '1'};
   assert.throws(() => generatePhone('android', profile, [rule], migrationHistory), /saved-choice history is stale/);
   const history = [...migrationHistory, captureAndroidPhoneSavedChoices(profile)];
@@ -293,8 +303,9 @@ test('Android timer migrations keep the historical default and protect existing 
     /iPhone saved choice must remain available: reminders\.close \(0\) from schema 18/);
 
   const iosGap = {id, state: 'unimplemented', reason: 'Fixture iPhone never saved the timer setting.'};
-  const older = {...migrationProfile, iosGaps: [iosGap]};
-  const next = {...profile, iosGaps: [iosGap]};
+  const older = structuredClone(migrationProfile);
+  const next = structuredClone(profile);
+  for (const candidate of [older, next]) candidate.layout.platforms.iphone.gaps.push(iosGap);
   const safeHistory = [older, next].map(captureAndroidPhoneSavedChoices);
   assert.deepEqual(generatePhone('android', next, [rule], safeHistory).choiceMigrations, [rule]);
   const ios = generatePhone('ios', next, [rule], safeHistory);
@@ -389,7 +400,7 @@ test('iPhone history records data-driven additions and protects earlier timer an
   const latest = captureAndroidPhoneSavedChoices(later);
   const timerId = 'reminders.close';
   const limited = structuredClone(later);
-  limited.choiceGaps.push(choiceGap(timerId, '10'));
+  limited.layout.choiceGaps.push(choiceGap(timerId, '10'));
   const limitedHistory = [captureAndroidPhoneSavedChoices({...limited, version: 18}), captureAndroidPhoneSavedChoices(limited)];
   assert.throws(() => generatePhone('ios', later, [], limitedHistory), /iPhone saved-choice history is stale/);
   assert.ok(generatePhone('ios', later, [], [limitedHistory[0], latest])
@@ -411,13 +422,14 @@ test('iPhone history records data-driven additions and protects earlier timer an
 test('Android rule-free upgrades retain introduced defaults for a later choice migration', () => {
   const id = 'reminders.close';
   const before = structuredClone(migrationProfile);
-  const close = before.shared.findIndex(binding => binding.id === id);
-  before.shared[close] = {id, state: 'unimplemented', reason: 'Fixture before the setting was introduced.'};
+  before.storage = before.storage.filter(binding => binding.id !== id);
+  before.layout.sections.audio = before.layout.sections.audio.filter(row => row.id !== id);
+  before.layout.gaps.push({id, state: 'unimplemented', reason: 'Fixture before the setting was introduced.'});
   const introduced = nextMigrationProfile();
-  introduced.shared.find(binding => binding.id === id).since = 19;
+  introduced.storage.find(binding => binding.id === id).since = 19;
   const history = [captureAndroidPhoneSavedChoices(before), captureAndroidPhoneSavedChoices(introduced)];
   const bumpedDefault = {...structuredClone(introduced), version: 20};
-  bumpedDefault.shared.find(binding => binding.id === id).default = '5';
+  bumpedDefault.storage.find(binding => binding.id === id).default = '5';
   history.push(captureAndroidPhoneSavedChoices(bumpedDefault));
   const ruleFree = generatePhone('android', bumpedDefault, [], history);
   assert.equal(ruleFree.contract.controls.find(item => item.id === id).default, '5');
@@ -426,7 +438,7 @@ test('Android rule-free upgrades retain introduced defaults for a later choice m
   assert.equal(migrateAndroidPhoneChoice(ruleFree.choiceMigrations, id, oldSeed.value, 18), '0');
 
   const retired = {...structuredClone(bumpedDefault), version: 21};
-  retired.choiceGaps.push(choiceGap(id, '0'));
+  retired.layout.choiceGaps.push(choiceGap(id, '0'));
   const rule = {version: 21, id, from: '0', to: '1'};
   const later = generatePhone('android', retired, [rule], [...history, captureAndroidPhoneSavedChoices(retired)]);
   const laterSeed = later.choiceMigrationDefaults.find(item => item.id === id);
@@ -458,27 +470,27 @@ test('Android introduction defaults preserve weekday masks and the Fajr voice ov
 test('standalone background retirements preserve embedded artwork and resolve plain aliases', () => {
   const background = {version: 19, id: 'appearance.background', from: 'dunes', to: 'plain'};
   const standaloneRetirement = nextMigrationProfile();
-  standaloneRetirement.choiceGaps.push(choiceGap(background.id, 'dunes'));
+  standaloneRetirement.layout.choiceGaps.push(choiceGap(background.id, 'dunes'));
   const withEmbeddedDunes = generateAndroidFixture(standaloneRetirement, [background]);
   assert.equal(withEmbeddedDunes.backgrounds.includes('dunes'), false);
   assert.ok(withEmbeddedDunes.themeBackgrounds.includes('dunes'));
   assert.equal(data.themes.ember.background, 'dunes');
   assert.equal(withEmbeddedDunes.presetBackgroundMigrations[0].recipes.ember, 'dunes');
   const plainRetirement = nextMigrationProfile();
-  delete plainRetirement.shared.find(binding => binding.id === background.id).choiceAliases;
-  plainRetirement.choiceGaps.push(choiceGap(background.id, 'solid'));
+  delete plainRetirement.storage.find(binding => binding.id === background.id).choiceAliases;
+  plainRetirement.layout.choiceGaps.push(choiceGap(background.id, 'solid'));
   const replacesPlain = {...background, from: 'plain', to: 'dunes'};
   assert.deepEqual(generateAndroidFixture(plainRetirement, [replacesPlain]).choiceMigrations, [replacesPlain]);
 });
 test('retiring Ember preserves the packaged artwork on both phones', () => {
   const preset = {version: 19, id: 'appearance.preset', from: 'ember', to: 'mihrab'};
   const theme = {...preset, id: 'appearance.theme'};
-  const profile = {...nextMigrationProfile(), choiceGaps: [choiceGap('appearance.presets', 'ember')]};
+  const profile = withChoiceGaps(nextMigrationProfile(), [choiceGap('appearance.presets', 'ember')]);
   const themeGap = choiceGap(theme.id, 'ember');
-  assert.throws(() => recordAndroidPhoneSavedChoices({...profile, choiceGaps: [themeGap]}, [theme], migrationHistory),
+  assert.throws(() => recordAndroidPhoneSavedChoices(withChoiceGaps(profile, [themeGap]), [theme], migrationHistory),
     /Android preset requires a matching theme choice: ember/);
   const afterPreset = recordAndroidPhoneSavedChoices(profile, [preset], migrationHistory);
-  const withoutTheme = {...profile, choiceGaps: [...profile.choiceGaps, themeGap]};
+  const withoutTheme = withChoiceGaps(profile, [...profile.layout.choiceGaps, themeGap]);
   const both = [theme, preset];
   const afterBoth = recordAndroidPhoneSavedChoices(withoutTheme, both, migrationHistory);
   assert.equal(Object.hasOwn(afterBoth.at(-1).presetRecipes, 'ember'), false);
@@ -504,7 +516,7 @@ test('retiring Ember preserves the packaged artwork on both phones', () => {
   }
   for (const [version, earlier] of [[19, migrationHistory], [20, afterPreset]]) {
     const background = {version, id: 'appearance.background', from: 'dunes', to: 'plain'};
-    const candidate = {...profile, version, choiceGaps: [...profile.choiceGaps, choiceGap(background.id, 'dunes')]};
+    const candidate = withChoiceGaps({...profile, version}, [...profile.layout.choiceGaps, choiceGap(background.id, 'dunes')]);
     const rules = [preset, background];
     const history = recordAndroidPhoneSavedChoices(candidate, rules, earlier);
     const [frame] = generatePhone('android', candidate, rules, history).presetBackgroundMigrations;
@@ -513,7 +525,8 @@ test('retiring Ember preserves the packaged artwork on both phones', () => {
   }
 });
 test('the portable recipe catalog retains Ember after shared chooser retirement', () => {
-  const retired = sharedUiControls.map(control => ['appearance.presets', 'appearance.theme'].includes(control.id)
+  const tv = JSON.parse(readFileSync(new URL('../shared/data/tv-ui-contract.json', import.meta.url), 'utf8'));
+  const retired = tvCatalog(sharedUiControls, tv).map(control => ['appearance.presets', 'appearance.theme'].includes(control.id)
     ? {...control, choices: uiChoices(control).filter(id => id !== 'ember')} : control);
   const ids = renderUiCatalog(retired).match(/\bbuiltInThemeIds\s*=\s*arrayOf\s*\(([^)]*)\)/)[1];
   const recipes = JSON.parse('[' + ids + ']');
@@ -527,13 +540,13 @@ test('standalone background aliases require packaged artwork and canonical saved
     ['halo', 'solid', 'plain', {}, /Android standalone background must use a canonical ID: solid/],
   ]) {
     const profile = nextMigrationProfile();
-    const binding = profile.shared.find(control => control.id === id);
+    const binding = profile.storage.find(control => control.id === id);
     const aliases = binding.choiceAliases;
     binding.choiceAliases = {...aliases, [from]: invalid};
     const rule = {version: 19, id, from, to};
     assert.throws(() => recordAndroidPhoneSavedChoices(profile, [rule], migrationHistory), error);
     binding.choiceAliases = {...aliases, ...replacementAliases};
-    profile.choiceGaps.push(choiceGap(id, replacementAliases[from] ?? from));
+    profile.layout.choiceGaps.push(choiceGap(id, replacementAliases[from] ?? from));
     const history = recordAndroidPhoneSavedChoices(profile, [rule], migrationHistory);
     const phone = generatePhone('android', profile, [rule], history);
     assert.deepEqual(phone.choiceMigrations, [rule]);
@@ -568,14 +581,14 @@ test('Android background migrations replay the exact standalone and palette cata
   const v19 = nextMigrationProfile();
   const standDunes = {version: 19, id, from: 'dunes', to: 'plain'};
   const paletteDunes = {...standDunes, to: 'halo'};
-  v19.choiceGaps.push(choiceGap(id, 'dunes'));
+  v19.layout.choiceGaps.push(choiceGap(id, 'dunes'));
   const rules19 = [standDunes, {...paletteDunes, scope: 'palette'}];
   const history19 = recordAndroidPhoneSavedChoices(v19, rules19, migrationHistory);
   const old = generatePhone('android', v19, rules19, history19);
   const v20 = {...structuredClone(v19), version: 20};
   const standHalo = {version: 20, id, from: 'halo', to: 'plain'};
   const paletteHalo = {...standHalo, to: 'miqat_signature'};
-  v20.choiceGaps[0].values.push('halo');
+  v20.layout.choiceGaps[0].values.push('halo');
   const rules20 = [...rules19, standHalo, {...paletteHalo, scope: 'palette'}];
   const history20 = recordAndroidPhoneSavedChoices(v20, rules20, history19);
   const v21 = {...v20, version: 21};
@@ -604,7 +617,7 @@ test('Android background migrations replay the exact standalone and palette cata
     /exact saved-choice snapshot for schema 20/);
 
   const withoutTheme = structuredClone(v19);
-  withoutTheme.choiceGaps[0].values.push('theme');
+  withoutTheme.layout.choiceGaps[0].values.push('theme');
   const themeRule = {...standDunes, from: 'theme'};
   const noTheme = generateAndroidFixture(withoutTheme, [standDunes, themeRule]);
   assert.deepEqual(noTheme.presetBackgroundMigrations, [{version: 19, recipes: {}}]);
@@ -624,7 +637,7 @@ test('both phone render contracts offer Custom only in the staged theme carousel
 test('Android follows a preset for a retired background only when its artwork is unchanged', t => {
   const profile = nextMigrationProfile();
   const rule = {version: profile.version, id: 'appearance.background', from: 'dunes', to: 'plain'};
-  profile.choiceGaps.push({id: rule.id, values: [rule.from], state: 'unimplemented', reason: 'Fixture retirement.'});
+  profile.layout.choiceGaps.push({id: rule.id, values: [rule.from], state: 'unimplemented', reason: 'Fixture retirement.'});
   const baseline = recordAndroidPhoneSavedChoices(profile, [rule], migrationHistory);
   assert.equal(generatePhone('android', profile, [rule], baseline).presetBackgroundMigrations[0].recipes.ember, 'dunes');
 
@@ -660,8 +673,8 @@ test('phone carousels name and render every background with offline assets in ea
   assert.equal(Object.hasOwn(iphone, 'themeBackgrounds'), false);
   const background = sharedUiControls.find(control => control.id === 'appearance.background');
   const canonical = uiChoices(background);
-  const omitted = phoneProfile.choiceGaps.find(gap => gap.id === background.id)?.values ?? [];
-  const aliases = phoneProfile.shared.find(binding => binding.id === background.id).choiceAliases ?? {};
+  const omitted = phoneProfile.layout.choiceGaps.find(gap => gap.id === background.id)?.values ?? [];
+  const aliases = phoneProfile.storage.find(binding => binding.id === background.id).choiceAliases ?? {};
   assert.deepEqual(phone.backgrounds, canonical.filter(id => !omitted.includes(id)).map(id => aliases[id] ?? id));
   const {paletteBackgrounds, iphoneChoices} = androidSavedChoices.at(-1);
   assert.deepEqual(phone.themeBackgrounds, canonical.filter(id => paletteBackgrounds.includes(androidPhoneBackgroundChoice(id))));
@@ -962,17 +975,17 @@ test('phone variants keep real platform differences and the six existing offset 
  assert.ok(!android.perPrayer.some(c=>c.suffix==='offset'));
 });
 
-test('Android adapters must implement new visible controls and inherit only declared gaps', () => {
+test('Android adapters implement presented controls and inherit hidden bindings for exclusions and gaps', () => {
   const controls = [
-    {id: 'about.tools', kind: 'action', shared: true},
-    {id: 'display.margin', kind: 'number', shared: true},
+    {id: 'about.tools', kind: 'action'},
+    {id: 'display.margin', kind: 'number'},
   ];
   const gap = {id: 'display.margin', state: 'os-unsupported', reason: 'The system owns the margin.'};
-  assert.throws(() => renderAndroidBindings(controls, [{...gap, reason: ''}]), /Invalid UI gap/);
-  const hidden = {...gap, state: 'product-hidden', reason: 'The Android phone omits the TV margin.'};
-  assert.throws(() => renderAndroidBindings(controls, [hidden]), /Invalid UI gap/);
-  const phone = Object.fromEntries(renderAndroidBindings(controls, [hidden], phoneGapStates));
-  assert.ok(phone['DeclaredUiGaps.java'].includes('control.hidden("product-hidden", "The Android phone omits the TV margin.")'));
+  assert.throws(() => validateUiGaps([{...gap, reason: ''}], controls), /Invalid UI gap/);
+  const hidden = {...gap, state: 'excluded', reason: 'The Android phone omits the TV margin.'};
+  assert.throws(() => validateUiGaps([hidden], controls), /Invalid UI gap/);
+  const phone = Object.fromEntries(renderAndroidBindings(controls, [hidden]));
+  assert.ok(phone['DeclaredUiGaps.java'].includes('control.hidden("excluded", "The Android phone omits the TV margin.")'));
   const files = Object.fromEntries(renderAndroidBindings(controls, [gap]));
   assert.match(files['SharedUiBindings.java'], /AndroidUiBinding bindAboutTools\(Action control\);/);
   assert.match(files['SharedUiBindings.java'], /AndroidUiBinding bindDisplayMargin\(NumberControl control\);/);
@@ -1038,8 +1051,8 @@ test('iPhone renderer checks require reachable SwiftUI controls and complete gro
   rejects(settings.replace('case .appearancePresets:\n                        ' + presets,
     'case .appearancePresets: EmptyView()').replace('case .appearanceApply:', 'case .appearanceApply:\n' + presets),
     /Missing iPhone SwiftUI renderers: .*appearance\.presets/);
-  const withoutSunrise = {...phone, iosGaps: [...phone.iosGaps,
-    {id: 'offsets.sunrise', state: 'unimplemented', reason: 'Offset omitted in the fixture.'}]};
+  const withoutSunrise = structuredClone(phone);
+  withoutSunrise.layout.platforms.iphone.gaps.push({id: 'offsets.sunrise', state: 'unimplemented', reason: 'Offset omitted in the fixture.'});
   const offsets = renderIOSSharedUi(definitions, withoutSunrise).match(/static var offsets[^\n]+\n([^\n]+)/)?.[1];
   assert.match(offsets, /\(0, bindOffsetsFajr\(\)\), \(2, bindOffsetsDhuhr\(\)\)/);
   assert.match(offsets, /\(5, bindOffsetsIsha\(\)\)/);

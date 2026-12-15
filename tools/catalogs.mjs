@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { renderText, validateSacredText } from './strings.mjs';
 import { appChangelog, renderChangelog } from './changelog.mjs';
 import { validateIcons, validatePrayerIcons, validateAppearance } from './design.mjs';
-import { resolvePhoneUi, validateUiContract, validateUiGaps, validateUiChoiceGaps, renderUiCatalog, renderUiGaps } from './ui-contract.mjs';
+import { validateUiContract, renderUiCatalog, renderUiGaps } from './ui-contract.mjs';
+import { resolvePhoneUi } from './phone-ui-profile.mjs';
+import { resolveTvUi, tvCatalog, tvGapFiles } from './tv-ui-profile.mjs';
 import { renderIOSSharedUi } from './ui-enforcement-ios.mjs';
 import { renderWebosUiValidator } from './ui-enforcement-webos.mjs';
 
@@ -156,16 +158,13 @@ function generate() {
   const strings = JSON.parse(read('shared/data/strings.json'));
   const ui = JSON.parse(read('shared/data/ui-contract.json'));
   validateUiContract(ui, strings);
-  const webosGaps = JSON.parse(read('platforms/webos/ui-gaps.json'));
-  const webosChoiceGaps = JSON.parse(read('platforms/webos/ui-choice-gaps.json'));
+  const tv = JSON.parse(read('shared/data/tv-ui-contract.json'));
+  const targets = Object.fromEntries(Object.entries(tvGapFiles).map(([target, {gapFile, choiceGapFile}]) =>
+    [target, resolveTvUi(ui, tv, target, JSON.parse(read(gapFile)), choiceGapFile ? JSON.parse(read(choiceGapFile)) : [])]));
   const profiles = [
-    ['Android TV', JSON.parse(read('platforms/android-tv/src/androidTest/assets/ui-gaps.json')), JSON.parse(read('platforms/android-tv/src/androidTest/assets/ui-choice-gaps.json'))],
-    ['LG webOS', webosGaps, webosChoiceGaps],
+    ['Android TV', targets['android-tv'].gaps, targets['android-tv'].choiceGaps],
+    ['LG webOS', targets.webos.gaps, targets.webos.choiceGaps],
   ];
-  for (const [, gaps, choices] of profiles) {
-    validateUiGaps(gaps, ui);
-    validateUiChoiceGaps(choices, ui, gaps);
-  }
   const phone = JSON.parse(read('shared/data/phone-ui-contract.json'));
   if (args[0] === '--check') {
     validateAndroidPhoneSavedChoiceHistory(JSON.parse(read(androidPhoneSavedChoiceHistoryPath)));
@@ -175,8 +174,9 @@ function generate() {
       throw new Error('Invalid Android phone settings version for migration history');
   }
   resolvePhoneUi(ui, phone);
-  profiles.push(['Phone', phone.shared.filter(binding => binding.state), phone.choiceGaps]);
-  profiles.push(['Android phone', phone.androidGaps], ['iPhone', phone.iosGaps]);
+  resolvePhoneUi(ui, phone, 'ios');
+  profiles.push(['Phone', phone.layout.gaps, phone.layout.choiceGaps]);
+  profiles.push(['Android phone', phone.layout.platforms['android-phone'].gaps], ['iPhone', phone.layout.platforms.iphone.gaps]);
   validateCatalog(cities, regions);
   validateStations(stations);
   validateVoices(voices);
@@ -241,9 +241,9 @@ function generate() {
     ['tools/adhan-sources.tsv', voiceSources],
     ['platforms/android-tv/src/main/java/tv/miqat/home/SacredText.java', nativeSacred],
     ['platforms/android-tv/src/main/java/tv/miqat/home/ThemeCatalog.java', nativeThemes],
-    ['shared/core/src/commonMain/kotlin/tv/miqat/core/UiCatalog.kt', renderUiCatalog(ui)],
+    ['shared/core/src/commonMain/kotlin/tv/miqat/core/UiCatalog.kt', renderUiCatalog(tvCatalog(ui, tv))],
     ['companion/ios/Sources/SharedPhoneUiContract.swift', renderIOSSharedUi(ui, phone)],
-    ['platforms/webos/ui-validator.js', renderWebosUiValidator(ui, webosGaps, webosChoiceGaps)],
+    ['platforms/webos/ui-validator.js', renderWebosUiValidator(ui, targets.webos.gaps, targets.webos.choiceGaps)],
     [referencePath, referenceMethods],
     ['docs/UI-GAPS.md', renderUiGaps(profiles)],
     ...vectors,

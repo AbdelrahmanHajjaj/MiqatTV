@@ -153,7 +153,7 @@ function statements(tokens) {
 
 export function validateIOSRenderedUi(controls, phone, sources) {
   const { definitions, profile } = describeIOSSharedUi(controls, phone);
-  const visible = new Map(definitions.filter(control => !control.gap).map(control => [control.method, control]));
+  const visible = new Map(definitions.filter(control => !control.unavailable).map(control => [control.method, control]));
   const appearanceRows = new Map(profile.appearanceRows.map(row => [row.id, row.screen]));
   const appearanceLoops = new Map([
     ['SharedPhoneAppearanceRow . allCases', 'appearance'],

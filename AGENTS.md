@@ -25,9 +25,12 @@ from one set of shared rules, data and design sources.
   builds write the same outputs.
 - Product policy goes in `shared/core` or `companion/core` with explicit inputs and results.
   Shells own rendering, storage, scheduling, media, networking and OS APIs.
-- A shared control is defined once in `shared/data/ui-contract.json` with `shared: true`. Each shell
-  binds it or declares a gap with a reason. Phone defaults and placement live in
-  `shared/data/phone-ui-contract.json`. See [UI contract](docs/UI-CONTRACT.md).
+- Define reusable control IDs, value domains, labels and save behaviour in
+  `shared/data/ui-contract.json`. Declare presentation, order, choices, defaults and design exclusions
+  in `shared/data/phone-ui-contract.json` or `shared/data/tv-ui-contract.json`, with platform overrides
+  where needed. Each target must account for every definition. Record a gap only when an intended
+  control or choice is unimplemented or OS-unsupported. Preserve existing saved keys and values.
+  See [UI contract](docs/UI-CONTRACT.md).
 - Android stays Java Views. Shipped LG app and service code must run on WebKit 538.2 and
   Node 0.10.25 (ES5).
 - Preserve Arabic and English, RTL and LTR, joined Arabic and exact religious text. Mirror
