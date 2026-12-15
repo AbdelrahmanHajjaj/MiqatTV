@@ -34,9 +34,9 @@ export function validateChangelog(changelog) {
   if (!Array.isArray(changelog.releases) || !changelog.releases.length) throw new Error('Changelog needs releases');
   let previous = Infinity;
   for (const release of changelog.releases) {
-    if (!release || Object.keys(release).sort().join() !== 'changes,version' || !VERSION.test(release.version) ||
-        order(release.version) >= previous) {
-      throw new Error('Changelog releases must be unique versions, newest first');
+    if (!release || Object.keys(release).sort().join() !== 'changes,version' ||
+        typeof release.version !== 'string' || !VERSION.test(release.version) || order(release.version) >= previous) {
+      throw new Error('Changelog releases must be unique MAJOR.MINOR.PATCH versions, newest first');
     }
     previous = order(release.version);
     validateChanges(release.changes, release.version);
@@ -86,12 +86,14 @@ export function stagingChangelog(changelog, version) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const args = process.argv.slice(2);
   const version = args.at(-1) ?? '';
-  if (!VERSION.test(version) || !(args.length === 1 ||
-      args.length === 2 && ['--staging', '--notes'].includes(args[0]))) {
-    throw new Error('Usage: node tools/changelog.mjs [--staging|--notes] MAJOR.MINOR.PATCH');
-  }
   const changelog = JSON.parse(readFileSync(new URL('../shared/data/changelog.json', import.meta.url), 'utf8'));
-  if (args.length === 1) {
+  if (args.length === 1 && version === '--latest-version') {
+    validateChangelog(changelog);
+    console.log(changelog.releases[0].version);
+  } else if (!VERSION.test(version) || !(args.length === 1 ||
+      args.length === 2 && ['--staging', '--notes'].includes(args[0]))) {
+    throw new Error('Usage: node tools/changelog.mjs --latest-version | [--staging|--notes] MAJOR.MINOR.PATCH');
+  } else if (args.length === 1) {
     requireRelease(changelog, version);
     console.log('Changelog has v' + version);
   } else {
