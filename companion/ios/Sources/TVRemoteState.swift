@@ -6,6 +6,50 @@ enum TVPairingError: Error, Equatable {
     case denied, pairingChanged, protocolMismatch(Int32)
 }
 
+enum TVGrantRecovery: Error {
+    case forbidden
+
+    @MainActor static func recover<T>(original: () async throws -> T, replacement: () async throws -> T?) async throws -> T {
+        do { return try await original() }
+        catch where error as? TVPairingError == .denied || error is URLError || error as? TVConnectionError == .unconfirmed {
+            TVConnectionError.report(error, action: "Recover original TV grant")
+            let originalError = error
+            do { if let confirmed = try await replacement() { return confirmed } }
+            catch TVPairingError.denied { TVConnectionError.report(TVPairingError.denied, action: "Recover replacement") }
+            throw originalError
+        }
+    }
+
+    @MainActor static func identity(local: Int32, issued: Int32?, scanned: Int32?, acknowledged: Bool,
+                                    read: () async throws -> TVIdentity, acknowledge: () async throws -> Void,
+                                    remember: () throws -> Void, discard: () throws -> Void) async throws -> TVIdentity {
+        do { return try await read() }
+        catch TVGrantRecovery.forbidden {
+            TVConnectionError.report(forbidden, action: "Read pending grant")
+            if acknowledged { try discard(); throw TVPairingError.denied }
+            guard CompanionProtocol.shared.canCompletePendingGrant(local: local, pending: true, issued: issued ?? 0,
+                                                                    scanned: scanned ?? 0) else { throw TVPairingError.denied }
+        } catch TVPairingError.denied {
+            if acknowledged { try discard() }
+            throw TVPairingError.denied
+        }
+        var paired = false
+        do { try await acknowledge(); paired = true }
+        catch let error as TVPairingError where error != .denied { throw error }
+        catch {
+            TVConnectionError.report(error, action: "Acknowledge pending grant")
+            try Task.checkCancellation()
+        }
+        if paired { try remember() }
+        do { return try await read() }
+        catch where error is TVGrantRecovery || error as? TVPairingError == .denied {
+            TVConnectionError.report(error, action: "Confirm pending grant")
+            if paired { try discard() }
+            throw TVPairingError.denied
+        }
+    }
+}
+
 enum TVConnectionError: Error, Equatable {
     case invalid, unconfirmed, credentialStorage, remoteUnavailable
 
@@ -22,6 +66,12 @@ struct TVIdentity: Decodable {
 
     func verify(profile saved: String) throws {
         guard saved == profile else { throw TVConnectionError.unconfirmed }
+    }
+
+    func confirmedName(profile savedProfile: String, name savedName: String, pending: Bool) throws -> String {
+        if pending && savedProfile.isEmpty { return savedName == "TV" ? name : savedName }
+        try verify(profile: savedProfile)
+        return savedName
     }
 
     func pairedVersion(profile: String, local: Int32, remote: Bool) throws -> Int32 {

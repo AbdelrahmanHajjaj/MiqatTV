@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- On iPhone, rescanning a paired TV can recover its new address or confirm an interrupted pairing.
 - On Android, rescan a moved TV or finish an interrupted pairing without losing your other saved TVs.
 - LG TVs show which paired device needs a Miqat update before settings can sync.
 - Rotating your Android phone while pairing a TV keeps the same verification code, including when you opened Miqat from a prayer notification.

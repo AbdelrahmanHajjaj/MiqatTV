@@ -98,12 +98,14 @@ struct TVPairQR: Decodable {
 }
 
 struct PairedTV: Codable, Equatable, Identifiable {
-    let endpoint: TVEndpoint
+    var endpoint: TVEndpoint
     let clientID: String
     let secret: String
     var name: String
     var profile: String
     var pending: Bool
+    var issued: Int32?
+    var acknowledged: Bool?
     var id: String { endpoint.pin }
     var credential: String { clientID + "." + secret }
 }
@@ -116,18 +118,86 @@ enum TVKeychain {
     ]
 
     static func load() throws -> [PairedTV] {
+        guard let bytes = try read(attributes) else { return [] }
+        return try JSONDecoder().decode([PairedTV].self, from: bytes)
+    }
+
+    private static func read(_ attributes: [String: Any]) throws -> Data? {
         var request = attributes
         request[kSecReturnData as String] = true
         request[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
         let status = SecItemCopyMatching(request as CFDictionary, &item)
-        if status == errSecItemNotFound { return [] }
+        if status == errSecItemNotFound { return nil }
+        if status == errSecDecode { throw TVConnectionError.invalid }
         guard status == errSecSuccess, let bytes = item as? Data else { throw TVConnectionError.credentialStorage }
-        return try JSONDecoder().decode([PairedTV].self, from: bytes)
+        return bytes
+    }
+
+    struct PairRequest: Codable {
+        let scope: String
+        let nonce: String
+        var started = false
+    }
+
+    private static let requestAccount = attributes.merging([kSecAttrAccount as String: "pair-request"]) { $1 }
+
+    static func pairRequest(scope: String, nonce: String) throws -> PairRequest {
+        do {
+            if let bytes = try read(requestAccount) {
+                let request = try JSONDecoder().decode(PairRequest.self, from: bytes)
+                if request.scope == scope && TVPairQR.tokenShape(request.nonce) { return request }
+            }
+        } catch where error is DecodingError || error as? TVConnectionError == .invalid {
+            TVConnectionError.report(error, action: "Read pairing request")
+        }
+        let request = PairRequest(scope: scope, nonce: nonce)
+        try save(request)
+        return request
+    }
+
+    static func save(_ request: PairRequest) throws {
+        try write(JSONEncoder().encode(request), to: requestAccount)
+    }
+
+    private static func stage(_ tv: PairedTV) -> [String: Any] {
+        attributes.merging([kSecAttrAccount as String: "replacement-" + tv.id + TVPairQR.hexHash(Data(tv.credential.utf8))]) { $1 }
+    }
+
+    static func hasReplacement(for tv: PairedTV) -> Bool {
+        SecItemCopyMatching(stage(tv) as CFDictionary, nil) != errSecItemNotFound
+    }
+
+    static func replacement(for tv: PairedTV) throws -> PairedTV? {
+        do {
+            guard let bytes = try read(stage(tv)) else { return nil }
+            let record = try JSONDecoder().decode(PairedTV.self, from: bytes)
+            guard record.id == tv.id, record.endpoint.valid, record.pending, (record.issued ?? 0) > 0,
+                  TVPairQR.tokenShape(record.clientID), TVPairQR.tokenShape(record.secret)
+            else { throw TVConnectionError.invalid }
+            return record
+        } catch where error is DecodingError || error as? TVConnectionError == .invalid {
+            TVConnectionError.report(error, action: "Decode pending replacement")
+            try discardReplacement(for: tv)
+            return nil
+        }
+    }
+
+    static func discardReplacement(for tv: PairedTV) throws {
+        let status = SecItemDelete(stage(tv) as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw TVConnectionError.credentialStorage }
+    }
+
+    static func save(_ replacement: PairedTV, beside tv: PairedTV) throws {
+        try write(JSONEncoder().encode(replacement), to: stage(tv))
     }
 
     static func save(_ value: [PairedTV]) throws {
-        let data: [String: Any] = [kSecValueData as String: try JSONEncoder().encode(value)]
+        try write(JSONEncoder().encode(value), to: attributes)
+    }
+
+    private static func write(_ bytes: Data, to attributes: [String: Any]) throws {
+        let data: [String: Any] = [kSecValueData as String: bytes]
         var status = SecItemUpdate(attributes as CFDictionary, data as CFDictionary)
         if status == errSecItemNotFound {
             var record = attributes.merging(data) { $1 }
@@ -212,12 +282,16 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
 
     @MainActor func request<Result: Decodable>(_ path: String, as type: Result.Type, body: [String: Any]? = nil,
                                                credential: String? = nil) async throws -> Result {
-        guard ["pair", "pair-status", "pair-complete", "info"].contains(path) else { throw TVConnectionError.invalid }
+        guard ["pair", "pair-status", "pair-complete"].contains(path) else { throw TVConnectionError.invalid }
         return try await exchange(path, as: type, body: body, credential: credential, expected: TVProtocol.current.version)
     }
 
+    @MainActor func identity(_ tv: PairedTV, scanned: Int32?) async throws -> TVIdentity {
+        try await exchange("info", as: TVIdentity.self, credential: tv.credential, expected: scanned, pending: tv.pending)
+    }
+
     @MainActor private func exchange<Result: Decodable>(_ path: String, as type: Result.Type, body: [String: Any]? = nil,
-                credential: String?, expected: Int32?, recording: URL? = nil, progress: ((Int) -> Void)? = nil) async throws -> Result {
+                credential: String?, expected: Int32?, pending: Bool = false, recording: URL? = nil, progress: ((Int) -> Void)? = nil) async throws -> Result {
         try Task.checkCancellation()
         try checkAccess()
         guard let session else { throw TVConnectionError.invalid }
@@ -259,6 +333,7 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
         }
         let (bytes, response) = try await connection.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw TVConnectionError.unconfirmed }
+        if pending && http.statusCode == 403 { throw TVGrantRecovery.forbidden }
         try TVPeerResponse.validate(http, path: path, limit: TVProtocol.current.maxResponseBytes)
         var result = Data()
         for try await byte in bytes {

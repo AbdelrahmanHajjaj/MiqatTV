@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import MiqatKit
 import Security
 import SwiftUI
 import VisionKit
@@ -10,9 +11,87 @@ extension PairedTV {
 
 @MainActor
 final class PairedTVs: ObservableObject {
+    static let shared = PairedTVs()
     @Published private(set) var records: [PairedTV] = []
     @Published private(set) var inaccessible = false
     @Published var settingsEdits: [String: TVSettingEdit] = [:]
+
+    private var recovering: [String: (TVEndpoint?, Task<PairedTV, Error>)] = [:]
+
+    private func current(_ saved: PairedTV) throws -> PairedTV {
+        guard !inaccessible else { throw TVConnectionError.credentialStorage }
+        guard let record = records.first(where: { $0.id == saved.id }),
+              record.grantID == saved.grantID, record.endpoint == saved.endpoint, record.pending == saved.pending
+        else { throw TVPairingError.pairingChanged }
+        return record
+    }
+
+    func stage(_ grant: PairedTV, original: PairedTV?, previous: PairedTV?) throws -> PairedTV {
+        guard recovering[grant.id] == nil else { throw TVPairingError.pairingChanged }
+        if let original {
+            _ = try current(original)
+            guard try TVKeychain.replacement(for: original) == previous else { throw TVPairingError.pairingChanged }
+            try TVKeychain.save(grant, beside: original)
+            return original
+        }
+        guard !records.contains(where: { $0.id == grant.id }) else { throw TVPairingError.pairingChanged }
+        try save(grant)
+        return grant
+    }
+
+    func recover(_ saved: PairedTV, scanned: TVEndpoint? = nil) async throws -> PairedTV {
+        _ = try current(saved)
+        if let scanned, scanned.pin != saved.id { throw TVPairingError.pairingChanged }
+        if let (endpoint, task) = recovering[saved.id] {
+            guard scanned == nil || endpoint == scanned else { throw TVPairingError.pairingChanged }
+            return try await task.value
+        }
+        let task = Task {
+            defer { recovering[saved.id] = nil }
+            return try await TVGrantRecovery.recover {
+                try await self.confirm(saved, original: saved, scanned: scanned, replacement: false)
+            } replacement: {
+                _ = try self.current(saved)
+                guard let stage = try TVKeychain.replacement(for: saved) else { return nil }
+                return try await self.confirm(stage, original: saved, scanned: scanned, replacement: true)
+            }
+        }
+        recovering[saved.id] = (scanned, task)
+        return try await task.value
+    }
+
+    private func confirm(_ grant: PairedTV, original: PairedTV, scanned: TVEndpoint?, replacement: Bool) async throws -> PairedTV {
+        let link = try TVConnection(scanned ?? grant.endpoint) { _ = try self.current(original) }
+        defer { link.close() }
+        let version = scanned.map { _ in CompanionProtocol.shared.LEGACY_VERSION }
+        var record = grant
+        let identity = try await TVGrantRecovery.identity(local: TVProtocol.current.version, issued: grant.issued,
+            scanned: version, acknowledged: grant.acknowledged == true, read: { try await link.identity(grant, scanned: version) },
+            acknowledge: {
+                let reply = try await link.request("pair-complete", as: [String: String].self, body: [:], credential: grant.credential)
+                guard reply["state"] == "paired" else { throw TVConnectionError.unconfirmed }
+            }, remember: {
+                _ = try self.current(original)
+                record.acknowledged = true
+                if replacement { try TVKeychain.save(record, beside: original) } else { try self.save(record) }
+            }, discard: {
+                _ = try self.current(original)
+                if replacement { try TVKeychain.discardReplacement(for: original) }
+            })
+        let current = try self.current(original)
+        record.name = try identity.confirmedName(profile: current.profile, name: current.name, pending: current.pending)
+        record.endpoint = scanned ?? grant.endpoint
+        record.profile = identity.profile
+        record.pending = false
+        record.issued = nil
+        record.acknowledged = nil
+        if current != record { try save(record) }
+        if replacement {
+            do { try TVKeychain.discardReplacement(for: original) }
+            catch { TVConnectionError.report(error, action: "Remove superseded grant metadata") }
+        }
+        return record
+    }
 
     func contains(_ tv: PairedTV) -> Bool {
         !inaccessible && records.contains { !$0.pending && $0.endpoint == tv.endpoint && $0.grantID == tv.grantID }
@@ -33,7 +112,7 @@ final class PairedTVs: ObservableObject {
         }
     }
 
-    func save(_ record: PairedTV) throws {
+    private func save(_ record: PairedTV) throws {
         guard !inaccessible else { throw TVConnectionError.credentialStorage }
         let next = records.filter { $0.id != record.id } + [record]
         try TVKeychain.save(next)
@@ -44,7 +123,8 @@ final class PairedTVs: ObservableObject {
     }
 
     func remove(_ record: PairedTV) throws {
-        guard !inaccessible else { throw TVConnectionError.credentialStorage }
+        _ = try current(record)
+        try TVKeychain.discardReplacement(for: record)
         let next = records.filter { $0.id != record.id }
         try TVKeychain.save(next)
         records = next
@@ -164,10 +244,14 @@ struct TVPairing: View {
             defer { task = nil; displayCode = nil }
             do {
                 try await pair(qr, name: name)
-                dismiss()
+                if !Task.isCancelled { dismiss() }
             } catch {
                 TVConnectionError.report(error, action: "Pair TV")
-                if !Task.isCancelled { failure = TVPairingError.message(for: error, fallback: "pair_failed") }
+                if !Task.isCancelled {
+                    let saved = store.records.contains { $0.id == qr.pin }
+                    let fallback = saved || error is URLError ? "tv_find_unavailable" : "pair_failed"
+                    failure = TVPairingError.message(for: error, fallback: fallback)
+                }
             }
         }
     }
@@ -182,31 +266,40 @@ struct TVPairing: View {
     private func pair(_ pair: TVPairQR, name: String) async throws {
         let link = try TVConnection(pair.endpoint)
         defer { link.close() }
-        if let saved = store.records.first(where: { $0.id == pair.pin }) {
-            let repaired = PairedTV(endpoint: pair.endpoint, clientID: saved.clientID, secret: saved.secret,
-                                   name: saved.name, profile: saved.profile, pending: saved.pending)
-            let existing = try? await verify(repaired, link: link)
-            if var verified = existing {
-                try Task.checkCancellation()
-                if !saved.pending { verified.name = saved.name }
-                try store.save(verified)
-                return
+        let saved = store.records.first { $0.id == pair.pin }
+        var previous: PairedTV?
+        if let saved {
+            do { _ = try await store.recover(saved, scanned: pair.endpoint); return }
+            catch where error as? TVPairingError == .denied || error as? TVConnectionError == .unconfirmed || error is URLError {
+                TVConnectionError.report(error, action: "Rescan saved TV")
+                previous = try TVKeychain.replacement(for: saved)
+                guard error as? TVPairingError == .denied || saved.pending || previous != nil else { throw error }
             }
+        }
+        guard TVProtocol.current.version == CompanionProtocol.shared.LEGACY_VERSION else {
+            throw TVPairingError.protocolMismatch(CompanionProtocol.shared.LEGACY_VERSION)
         }
         var bytes = Data(count: 32)
         let rngStatus = bytes.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) in
             SecRandomCopyBytes(kSecRandomDefault, buffer.count, buffer.baseAddress!)
         }
         guard rngStatus == errSecSuccess else { throw TVConnectionError.invalid }
-        let nonce = bytes.base64EncodedString().replacingOccurrences(of: "+", with: "-")
+        let randomNonce = bytes.base64EncodedString().replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        let scope = [pair.pin, pair.token, saved?.grantID ?? "", previous?.grantID ?? "", name].joined(separator: ":")
+        var request = try TVKeychain.pairRequest(scope: TVPairQR.hexHash(Data(scope.utf8)), nonce: randomNonce)
+        let nonce = request.nonce
         let digest = TVPairQR.hexHash(Data((pair.token + ":" + nonce).utf8))
         guard let first = UInt32(digest.prefix(8), radix: 16) else { throw TVConnectionError.invalid }
         let expected = String(format: "%06u", first % 1_000_000)
         try Task.checkCancellation()
-        let started = try await link.request("pair", as: PairResponse.self,
-            body: ["token": pair.token, "nonce": nonce, "name": name])
-        guard started.state == "pending", started.code == expected else { throw TVConnectionError.unconfirmed }
+        if !request.started {
+            let started = try await link.request("pair", as: PairResponse.self,
+                body: ["token": pair.token, "nonce": nonce, "name": name])
+            guard started.state == "pending", started.code == expected else { throw TVConnectionError.unconfirmed }
+            request.started = true
+            try TVKeychain.save(request)
+        }
         displayCode = expected
         let deadline = ContinuousClock.now + .milliseconds(TVProtocol.current.pairWindowMillis)
         while ContinuousClock.now < deadline {
@@ -215,29 +308,12 @@ struct TVPairing: View {
             if status.state == "pending" { continue }
             guard status.state == "approved", let id = status.id, let secret = status.secret,
                   TVPairQR.tokenShape(id), TVPairQR.tokenShape(secret) else { throw TVConnectionError.unconfirmed }
-            let grant = PairedTV(endpoint: pair.endpoint, clientID: id, secret: secret, name: "TV", profile: "", pending: true)
-            try Task.checkCancellation()
-            try store.save(grant)
-            let confirmed = try await verify(grant, link: link)
-            try Task.checkCancellation()
-            try store.save(confirmed)
+            let grant = PairedTV(endpoint: pair.endpoint, clientID: id, secret: secret, name: "TV", profile: "", pending: true, issued: TVProtocol.current.version)
+            let original = try store.stage(grant, original: saved, previous: previous)
+            _ = try await store.recover(original, scanned: pair.endpoint)
             return
         }
         throw TVConnectionError.unconfirmed
-    }
-
-    private func verify(_ record: PairedTV, link: TVConnection) async throws -> PairedTV {
-        if record.pending {
-            _ = try? await link.request("pair-complete", as: PairResponse.self, body: [:], credential: record.credential)
-        }
-        try Task.checkCancellation()
-        let identity = try await link.request("info", as: TVIdentity.self, credential: record.credential)
-        if !record.pending { try identity.verify(profile: record.profile) }
-        var confirmed = record
-        confirmed.pending = false
-        confirmed.name = identity.name
-        confirmed.profile = identity.profile
-        return confirmed
     }
 }
 

@@ -157,6 +157,54 @@ for header in [nil, "01", "1, 1"] as [String?] {
                 try peerReply("{}", header: header, status: 404, path: "remote", expected: 1, as: TVRemoteState.self))
 }
 
+@MainActor func checkGrantRecovery() async throws {
+    var triedReplacement = false
+    let original = try await TVGrantRecovery.recover { "original" } replacement: {
+        triedReplacement = true
+        return "replacement"
+    }
+    precondition(original == "original" && !triedReplacement)
+    let peer = try peerReply(identity(2), header: "2", as: TVIdentity.self)
+    let savedName = try peer.confirmedName(profile: "android", name: "Family TV", pending: false)
+    precondition(savedName == "Family TV")
+    expectError(TVConnectionError.unconfirmed, try peer.confirmedName(profile: "lg", name: "TV", pending: false))
+    let timeout = URLError(.timedOut)
+    do {
+        _ = try await TVGrantRecovery.recover { throw timeout } replacement: { () -> String? in throw TVPairingError.denied }
+        preconditionFailure("Expected original transport failure")
+    } catch let error as URLError { precondition(error.code == .timedOut) }
+
+    for (ack, final, previouslyAcknowledged) in [(200, 403, false), (200, 401, false), (400, 403, false), (400, 200, false),
+                                                 (200, 503, false), (200, 403, true), (200, 200, true)] {
+        var reads = 0, posts = 0, discarded = false, remembered = false
+        do {
+            _ = try await TVGrantRecovery.identity(local: 1, issued: nil, scanned: nil, acknowledged: previouslyAcknowledged) {
+                reads += 1
+                if reads == 1 && !previouslyAcknowledged || final == 403 { throw TVGrantRecovery.forbidden }
+                if final == 401 { throw TVPairingError.denied }
+                if final == 503 { throw timeout }
+                return try peerReply(identity(1), header: nil, as: TVIdentity.self)
+            } acknowledge: {
+                posts += 1
+                if ack == 400 { throw TVConnectionError.unconfirmed }
+            } remember: { remembered = true } discard: { discarded = true }
+            precondition(final == 200)
+        } catch TVPairingError.denied { precondition([401, 403].contains(final)) }
+        catch let error as URLError { precondition(final == 503 && error.code == .timedOut) }
+        precondition(posts == (previouslyAcknowledged ? 0 : 1) && reads == posts + 1)
+        precondition(remembered == (!previouslyAcknowledged && ack == 200))
+        precondition(discarded == ([401, 403].contains(final) && (previouslyAcknowledged || remembered)))
+    }
+    do {
+        _ = try await TVGrantRecovery.identity(local: 2, issued: nil, scanned: 2, acknowledged: false) {
+            throw TVGrantRecovery.forbidden
+        } acknowledge: { preconditionFailure("Acknowledged on another protocol") }
+          remember: { preconditionFailure() } discard: { preconditionFailure() }
+        preconditionFailure("Expected refusal")
+    } catch TVPairingError.denied {}
+}
+try await checkGrantRecovery()
+
 let slots = ["adhan-default", "adhan-fajr"]
 for firstStatus in [200, 503, 401, 403] {
     var sent: [String] = []
