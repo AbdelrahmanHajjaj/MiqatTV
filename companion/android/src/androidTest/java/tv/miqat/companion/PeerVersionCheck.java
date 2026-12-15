@@ -13,7 +13,7 @@ final class PeerVersionCheck implements AutoCloseable {
     private final SSLServerSocket listener;
     private final FutureTask<Void> worker;
     private volatile String header = "", profile = "android", name = "Fixture TV", missingRemote;
-    private volatile int version = 1, status = 200, posts;
+    private volatile int version = 1, status = 200, afterAck = 200, posts;
     private volatile String commands = "[\"device.home\",\"fixture.new-command\"]";
 
     private PeerVersionCheck(TlsIdentity identity, String credential, String settings) throws Exception {
@@ -48,6 +48,7 @@ final class PeerVersionCheck implements AutoCloseable {
                     String response = "HTTP/1.1 " + (missing ? 404 : status) + " Result\r\n" + (missing ? missingRemote : header) + "Content-Type: application/json\r\nContent-Length: "
                             + body.getBytes(StandardCharsets.UTF_8).length + "\r\n\r\n" + body;
                     socket.getOutputStream().write(response.getBytes(StandardCharsets.UTF_8));
+                    if (request.path.equals("/v1/pair-complete")) status = afterAck;
                 }
             } catch (java.net.SocketException ended) {
                 if (!listener.isClosed()) throw ended;
@@ -129,7 +130,11 @@ final class PeerVersionCheck implements AutoCloseable {
             fixture.store.remove(legacy);
             Phones.Phone pending = fixture.store.putPending(null, legacy.withPendingProtocol(2));
             LanTv recovered = new LanTv(context, fixture.store, pending, catalog, wire);
-            check(recovered.connect() && peer.posts == 2 && !fixture.store.read().get(0).pending);
+            peer.afterAck = 403;
+            check(!recovered.connect() && peer.posts == 2 && fixture.store.read().size() == 1
+                    && pending.json().toString().equals(fixture.store.read().get(0).json().toString()));
+            peer.afterAck = 200;
+            check(recovered.connect() && peer.posts == 3 && !fixture.store.read().get(0).pending);
         }
     }
 }

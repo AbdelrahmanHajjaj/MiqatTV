@@ -48,11 +48,12 @@ final class LanTv implements TvSettings {
         this.store = store;
         this.phone = phone;
         key = "tv-" + phone.pin;
-        grantKey = store.hasStage(phone) ? UUID.randomUUID().toString() : Pairing.hash(key + phone.credential());
+        grantKey = Pairing.hash(key + phone.credential());
     }
 
     private synchronized LanClient client() throws Exception {
-        if (client == null) client = client(phone);
+        if (client != null) return client;
+        client = client(phone);
         return client;
     }
 
@@ -81,7 +82,6 @@ final class LanTv implements TvSettings {
     }
 
     private String credential() throws Exception {
-        if (store.hasStage(phone)) throw new LanClient.PairingRejected("TV replacement needs confirmation");
         for (Phones.Phone saved : store.read()) {
             if (saved.pin.equals(phone.pin) && saved.url.equals(phone.url) && Pairing.equal(saved.credential(), phone.credential())
                     && (saved.profile.equals(phone.profile) || phone.pending && phone.profile.isEmpty() && !saved.pending)) {
@@ -130,18 +130,13 @@ final class LanTv implements TvSettings {
     @Override
     public synchronized boolean connect() {
         try {
-            int peer;
-            Phones.Phone pending = store.recovery(phone, true);
-            if (pending != null || phone.pending) {
-                if (pending == null) pending = store.recovery(phone, false);
-                store.update(pending, current -> current);
-                LanClient connection = client(pending);
-                PairRequest.Recovery result = PairRequest.recover(pending, phone, connection, store, pending.url, config.version, 0);
-                phone = result.confirmed();
-                client = connection;
-                grantKey = Pairing.hash(key + phone.credential());
-                peer = result.version();
-            } else peer = client().pairedVersion(credential(), phone.profile);
+            String grant = credential();
+            PairRequest.Recovery result = PairRequest.retry(phone, store,
+                    (candidate, stage) -> PairRequest.recover(candidate, stage, client(candidate), store, candidate.url, config.version, 0));
+            phone = result.confirmed();
+            client = result.client();
+            if (!Pairing.equal(grant, phone.credential())) grantKey = Pairing.hash(key + phone.credential());
+            int peer = result.version();
             peerMessage = peer == config.version ? null : CompanionProtocol.INSTANCE.updateMessage(config.version, peer, true);
             if (peerMessage != null) needsRefresh = true;
             online = true;

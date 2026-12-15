@@ -578,7 +578,7 @@ final class LanCheck {
                 check(repair.reconnect() == null);
                 repair.request("Phone fixture");
                 if (platform.equals("lg")) check(obsolete.samePairing(fixture.store.recovery(original, true))
-                        && requests.equals(Arrays.asList("/v1/info", "/v1/pair-complete", "/v1/info", "/v1/pair")));
+                        && requests.equals(Arrays.asList("/v1/info", "/v1/info", "/v1/pair-complete", "/v1/info", "/v1/pair")));
                 check(repair.poll() == null);
                 pairing.approve(repair.nonce, SystemClock.elapsedRealtime());
                 rejects(repair::poll);
@@ -625,7 +625,7 @@ final class LanCheck {
         }
         fixture.store.put(saved);
         Phones.Phone replacement = new Phones.Phone(movedFrom, saved.pin, saved.certificate, saved.id,
-                pairing.token(), "Recently paired", saved.profile, false);
+                pairing.token(), "Recently paired", saved.profile, true, 1);
         afterInfo.set(() -> fixture.store.put(replacement));
         rejects(rescan::reconnect);
         List<Phones.Phone> records = fixture.store.read();
@@ -637,6 +637,10 @@ final class LanCheck {
         check(!new LanTv(context, reopened, records.get(0), catalog).connect()
                 && new LanTv(context, reopened, records.get(1), catalog).connect());
         fixture.store.remove(other);
+        fixture.store.putPending(saved, replacement);
+        Phones.Phone rescanned = rescan.reconnect();
+        LanTv listed = new LanTv(context, reopened, saved, catalog);
+        check(saved.samePairing(rescanned) && listed.connect() && listed.readRemote().has("commands") && saved.samePairing(listed.phone));
         damageReplacement(fixture, saved, pairing);
         check(new LanTv(context, reopened, saved, catalog).connect());
     }

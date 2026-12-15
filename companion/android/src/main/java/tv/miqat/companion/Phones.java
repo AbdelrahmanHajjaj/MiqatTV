@@ -8,7 +8,6 @@ import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import tv.miqat.companion.lan.Json;
-import tv.miqat.companion.lan.LanClient;
 import tv.miqat.companion.lan.Pairing;
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -137,17 +136,12 @@ final class Phones {
         return new Phone(Json.string(saved, "url"), original.pin, original.certificate, Json.string(saved, "id"),
                 Json.string(saved, "secret"), original.name, original.profile, true, version);
     }}
-    Phone rejectedGrant(Phone rejected, boolean revoked) throws Exception { synchronized (LOCK) {
-        for (Phone current : load()) if (current.pin.equals(rejected.pin)) {
-            Phone staged = recovery(current, true);
-            if (rejected.samePairing(staged)) {
-                if (!revoked) return staged;
-                stage(current, true).delete();
-                return current;
-            }
-            if (revoked && staged == null && rejected.samePairing(recovery(current, false))) { remove(current); return null; }
+    Phone discardReplacement(Phone rejected) throws Exception { synchronized (LOCK) {
+        for (Phone current : load()) if (current.pin.equals(rejected.pin) && rejected.samePairing(recovery(current, true))) {
+            stage(current, true).delete();
+            return current;
         }
-        throw new LanClient.PairingRejected("TV pairing or platform changed");
+        throw new IllegalStateException("Saved TV pairing changed");
     }}
     Phone putPending(Phone expected, Phone granted) throws Exception { synchronized (LOCK) {
         if (!granted.pending || granted.pendingProtocol == 0) throw new IllegalArgumentException("Missing pending protocol");

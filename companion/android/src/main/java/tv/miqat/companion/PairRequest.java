@@ -44,10 +44,7 @@ final class PairRequest {
     Phones.Phone reconnect()throws Exception {
         for(Phones.Phone known:store.read())if(known.pin.equals(endpoint.pin)) {
             certificate=known.certificate;client=new LanClient(endpoint,config,certificate);
-            Phones.Phone candidate = store.recovery(known, true);
-            Phones.Phone expected = candidate == null ? known : candidate;
-            if (candidate == null) candidate = store.recovery(known, false);
-            Recovery result = recover(candidate, expected, client, store, endpoint.url, config.version, CompanionProtocol.LEGACY_VERSION);
+            Recovery result = retry(known, store, (phone, stage) -> recover(phone, stage, client, store, endpoint.url, config.version, CompanionProtocol.LEGACY_VERSION));
             original = result.phone();
             return result.version() == 0 ? null : original;
         }
@@ -69,43 +66,53 @@ final class PairRequest {
         if(!state.equals("approved"))throw new java.io.IOException("Invalid pairing state");
         Phones.Phone granted=new Phones.Phone(endpoint.url,endpoint.pin,certificate,Json.string(result.body,"id"),Json.string(result.body,"secret"),"TV","",true,config.version);
         Phones.Phone saved = store.putPending(original, granted);
-        return recover(saved, original, client, store, endpoint.url, config.version, config.version).confirmed();
+        return recover(saved, original != null, client, store, endpoint.url, config.version, config.version).confirmed();
     }
-    record Recovery(Phones.Phone phone, int version) {
+    interface Attempt { Recovery recover(Phones.Phone phone, boolean staged) throws Exception; }
+    static Recovery retry(Phones.Phone saved, Phones store, Attempt attempt) throws Exception {
+        Recovery original = attempt.recover(store.recovery(saved, false), false);
+        Phones.Phone stage = original.version() == 0 ? store.recovery(saved, true) : null;
+        return stage == null ? original : attempt.recover(stage, true);
+    }
+    record Recovery(Phones.Phone phone, int version, LanClient client) {
         Phones.Phone confirmed() throws LanClient.PairingRejected {
             if (version == 0) throw new LanClient.PairingRejected("TV has not confirmed its grant");
             return phone;
         }
     }
 
-    private static LanClient.Result exchange(LanClient client, Phones.Phone phone, boolean acknowledge, int scanned) throws Exception {
+    private static LanClient.Result exchange(LanClient client, Phones.Phone phone, boolean acknowledge, boolean optional) throws Exception {
         try {
             return acknowledge ? client.call("POST", client.postRoute("pair-complete"), new JSONObject(), phone.credential())
                     : client.identity(phone.credential());
         } catch (LanClient.ProtocolMismatch | LanClient.PairingRejected mismatch) { throw mismatch; }
         catch (IOException uncertain) {
-            if (!acknowledge && (!phone.pending || scanned == 0)) throw uncertain;
+            if (!optional) throw uncertain;
             Log.w(TAG, "Grant exchange unavailable", PhoneFailure.redact(uncertain));
             return null;
         }
     }
-    static Recovery recover(Phones.Phone phone, Phones.Phone original, LanClient client, Phones store, String url, int local, int scanned) throws Exception {
-        LanClient.Result info = exchange(client, phone, false, scanned);
+    static Recovery recover(Phones.Phone phone, boolean staged, LanClient client, Phones store, String url, int local, int scanned) throws Exception {
+        boolean optional = phone.pending && scanned != 0 || !staged && store.hasStage(phone);
+        LanClient.Result info = exchange(client, phone, false, optional);
         if (info != null && info.status == 403 && CompanionProtocol.INSTANCE.canCompletePendingGrant(local, phone.pending, phone.pendingProtocol, scanned)) {
             if (!phone.samePairing(store.update(phone, current -> current)))
                 throw new IllegalStateException("Saved TV pairing changed");
-            LanClient.Result ack = exchange(client, phone, true, scanned);
-            info = exchange(client, phone, false, scanned);
-            if (ack != null && ack.status >= 200 && ack.status < 300 && info != null && (info.status == 401 || info.status == 403))
-                original = store.rejectedGrant(phone, true);
+            LanClient.Result ack = exchange(client, phone, true, true);
+            info = exchange(client, phone, false, optional);
+            if (staged && ack != null && ack.status >= 200 && ack.status < 300 && info != null && (info.status == 401 || info.status == 403))
+                return new Recovery(store.discardReplacement(phone), 0, null);
         }
-        if (info == null || info.status == 403 || info.status == 401 || phone.pending && info.status != 200) return new Recovery(original, 0);
+        if (info == null || info.status == 403 || info.status == 401 || (optional || phone.pending) && info.status != 200)
+            return new Recovery(staged ? phone : phone.withPendingProtocol(0), 0, null);
         if (info.status != 200) throw new IOException("TV identity unavailable");
         int version = info.body.getInt("protocol");
         if (scanned != 0 && version != scanned) throw new IOException("Scanned TV protocol changed");
         String profile = Json.string(info.body, "profile");
-        if (!profile.equals(phone.profile) && !(phone.pending && phone.profile.isEmpty()))
-            return new Recovery(store.rejectedGrant(phone, false), 0);
+        if (!profile.equals(phone.profile) && !(phone.pending && phone.profile.isEmpty())) {
+            if (staged) return new Recovery(phone, 0, null);
+            throw new LanClient.PairingRejected("TV platform changed");
+        }
         String name = Json.string(info.body, "name").trim();
         Phones.Phone saved = store.update(phone, current -> {
             if (!current.pending && current.url.equals(url) && current.profile.equals(profile)) return current;
@@ -113,6 +120,6 @@ final class PairRequest {
             return new Phones.Phone(url, current.pin, current.certificate, current.id, current.secret,
                     current.profile.isEmpty() && current.name.equals("TV") ? name.substring(0, Math.min(60, name.length())) : current.name, profile, false);
         });
-        return new Recovery(saved, version);
+        return new Recovery(saved, version, client);
     }
 }
