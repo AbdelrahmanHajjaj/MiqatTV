@@ -48,7 +48,7 @@ function snapshot(state, system) {
 function record(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) { throw new Error('Invalid settings patch'); }
   Object.keys(value).forEach(function (id) {
-    if (!Object.prototype.hasOwnProperty.call(specs, id) || typeof value[id] !== 'string') { throw new Error('Unknown setting: ' + id); }
+    if (typeof value[id] !== 'string') { throw new Error('Invalid setting value'); }
   });
 }
 function validate(id, text) {
@@ -62,10 +62,16 @@ function validate(id, text) {
     if (!spec.options.some(function (option) { return option.value === text; })) { throw new Error('Invalid choice'); }
   } else { throw new Error('Unknown editor'); }
 }
-function patch(state, expected, changes, system) {
+function validatePatch(expected, changes) {
   record(expected); record(changes);
+  if (!Object.keys(changes).length) { throw new Error('Empty settings patch'); }
+}
+function patch(state, expected, changes, system) {
+  validatePatch(expected, changes);
   var edits = Object.keys(changes), next = core.prefs(state.prefs), request = Object.create(null);
-  if (!edits.length) { throw new Error('Empty settings patch'); }
+  Object.keys(expected).concat(edits).forEach(function (id) {
+    if (!Object.prototype.hasOwnProperty.call(specs, id)) { throw new Error('Unknown setting: ' + id); }
+  });
   edits.forEach(function (id) { validate(id, changes[id]); request[id] = changes[id]; });
   if (request['prayer.location'] !== undefined) {
     var city = core.city(request['prayer.location']);
@@ -90,4 +96,4 @@ function patch(state, expected, changes, system) {
   });
   return {prefs: core.prefs(next), conflicts: [], startup: request['device.startup'] === undefined ? null : request['device.startup'] === 'true'};
 }
-module.exports = {snapshot: snapshot, patch: patch};
+module.exports = {snapshot: snapshot, patch: patch, validatePatch: validatePatch};

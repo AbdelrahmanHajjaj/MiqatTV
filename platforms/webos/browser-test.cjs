@@ -1796,7 +1796,28 @@ const server = http.createServer((req, res) => {
       const assertQrVisible=async()=>assert.ok(await page.locator('.pairing-symbol').evaluate(el=>{const qr=el.getBoundingClientRect(),body=el.closest('.pairing-body').getBoundingClientRect();return qr.left>=body.left&&qr.right<=body.right&&qr.top>=body.top&&qr.bottom<=body.bottom;}),'complete QR and quiet zone stay visible at the chosen UI size');
       await assertQrVisible();
       assert.equal(await page.locator('.pairing-qr').getAttribute('role'),'img');await collect();
+      await page.locator('[data-action=pairing-back]').focus();
+      await page.keyboard.press('ArrowDown');
+      const notice = page.locator('#notice[role=status]');
+      const lang = await page.locator('html').getAttribute('lang');
+      await page.evaluate(() => { window.pairingQrNode = document.querySelector('.pairing-qr'); });
+      for (const protocolUpdate of ['pairPhoneProtocolUpdate', 'pairProtocolUpdate']) {
+        await page.evaluate(key => window.publishCompanion({protocolUpdate: key}), protocolUpdate);
+        await notice.waitFor();
+        assert.equal(await notice.innerText(), require('../../companion/strings.json')[protocolUpdate][lang]);
+        assert.equal(await page.locator(':focus').getAttribute('data-action'), 'pairing-cancel');
+        assert.ok(await notice.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight &&
+            el.scrollWidth <= el.clientWidth && document.querySelector('.pairing-qr') === window.pairingQrNode &&
+            [window.pairingQrNode, document.querySelector('.pairing-page .header'), document.activeElement].every(node => {
+              const rect = node.getBoundingClientRect();
+              return rect.right <= box.left || rect.left >= box.right || rect.bottom <= box.top || rect.top >= box.bottom;
+            });
+        }), 'update notice fits beside the current QR, heading and focused Cancel');
+      }
       await page.locator('[data-action=pairing-cancel]').click();await page.locator('.pairing-qr').waitFor({state:'detached'});
+      assert.equal(await notice.isVisible(), false, 'closing the pairing window dismisses its update notice');
       await page.evaluate(()=>{window.qrMakes=0;window.originalQrFactory=window.originalQrFactory||window.qrcode;window.qrcode=(...args)=>{window.qrMakes++;return window.originalQrFactory(...args);};});
       await page.locator('[data-action=pairing-open]').click();await page.locator('.pairing-qr').waitFor();
       assert.equal(await page.evaluate(()=>window.qrMakes),1,'new window generates its QR once');

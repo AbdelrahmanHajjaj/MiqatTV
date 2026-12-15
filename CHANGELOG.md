@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- LG TVs show which paired device needs a Miqat update before settings can sync.
 - iPhone checks the paired TV before syncing settings or sending a remote command.
 - Android phones check which paired TV is responding and tell you which device needs an update.
 - Turn on “Install updates automatically” in About to install updates in the background at local midnight on Miqat Phone and Android TV. Pressing Back keeps an update running. If it fails, Miqat lets you know the next time you open it.

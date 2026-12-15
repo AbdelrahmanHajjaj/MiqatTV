@@ -15,11 +15,12 @@ module.exports = function (service, io) {
       phones: pairing ? pairing.list() : [], open: current.open, pending: current.pending, approved: current.approved,
       ownsPairing: session.id === owner, qr: session.id === owner && current.open ? qr : null};
   }
-  function publish(settings) {
+  function publish(settings, protocolUpdate, pairingOnly) {
     var current = null, unavailable = false;
     if (settings) { try { current = io.current(); } catch (error) { console.error('Companion settings read failed', error && error.message); unavailable = true; } }
     Object.keys(sessions).forEach(function (token) {
       var session = sessions[token], reply = {returnValue: true, subscribed: true, session: session.id, companion: state(session)};
+      if (protocolUpdate && (!pairingOnly || reply.companion.ownsPairing)) { reply.protocolUpdate = protocolUpdate; }
       if (settings) { if (unavailable) { reply.currentUnavailable = true; } else { reply.current = current; } }
       try { session.message.respond(reply); } catch (error) { console.error('Companion subscriber reply failed', error && error.message); remove(token); }
     });
@@ -45,6 +46,7 @@ module.exports = function (service, io) {
   }
   var settings = {
     info: function (done) { if (!active()) { throw new Error('Launcher inactive'); } done(null, io.info()); },
+    protocolMismatch: function (message, pairingOnly) { if (active()) { publish(false, message, pairingOnly); } },
     read: function (done) { if (!active()) { throw new Error('Launcher inactive'); } done(null, io.snapshot()); },
     remote: function (done) {
       if (!active()) { throw new Error('Launcher inactive'); }
@@ -52,7 +54,7 @@ module.exports = function (service, io) {
       io.remote(done);
     },
     command: function (id, value, done) {
-      if (!active() || !config || config.commands.indexOf(id) < 0 || typeof value !== 'string' || value.length > 2048 || id !== 'device.inputs' && value !== '') { throw new Error('Unsupported command'); }
+      if (!active()) { throw new Error('Launcher inactive'); }
       var ids = Object.keys(sessions), stopping = id === 'radio.stop' || id === 'tests.cancel';
       if (remoteCommand || writing || !stopping && ids.some(function (token) { return sessions[token].editing; })) { done(null, {status: 'busy'}); return; }
       var target = sessions[ids[ids.length - 1]], request = require('./companion-pairing').token();

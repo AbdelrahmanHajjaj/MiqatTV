@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "LG TVs show which paired device needs a Miqat update before settings can sync.",
+     "ar": "تعرض تلفزيونات LG الجهاز المقترن الذي يحتاج إلى تحديث ميقات قبل مزامنة الإعدادات."},
     {"en": "iPhone checks the paired TV before syncing settings or sending a remote command.",
      "ar": "يتحقّق آيفون من التلفاز المقترن قبل مزامنة الإعدادات أو إرسال أمر تحكّم."},
     {"en": "Android phones check which paired TV is responding and tell you which device needs an update.",

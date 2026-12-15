@@ -272,6 +272,7 @@
   }
   function stopCompanion() {
     var bridge = companionBridge, session = companionSession;
+    clearProtocolNotice();
     companionBridge = null; companionSession = ''; companionUi = ''; pairingSvgKey = ''; pairingSvg = ''; clearTimeout(companionTimer);
     companion = {supported: null, starting: false, phones: [], open: false};
     if (session) { request('companionLeave', {session: session}); }
@@ -293,11 +294,17 @@
         stopCompanion(); companion.failure = 'service'; if (view === 'pairing') { render(); } return;
       }
       clearTimeout(companionTimer); companionSession = reply.session;
-      var oldNonce = companion.pending && companion.pending.nonce, previous = JSON.stringify(companion); companion = reply.companion;
+      var oldNonce = companion.pending && companion.pending.nonce, previous = JSON.stringify(companion);
+      if ((companion.qr && companion.qr.token) !== (reply.companion.qr && reply.companion.qr.token) ||
+          oldNonce !== (reply.companion.pending && reply.companion.pending.nonce)) { clearProtocolNotice(); }
+      companion = reply.companion;
       if (companion.starting || companion.open) { pairingMessage = ''; }
       var focus = focusRestoreSelector();
       var refresh = false, conflict = reply.currentUnavailable;
       if (conflict) { notify(s('pairingFailed')); }
+      if (reply.protocolUpdate === 'pairPhoneProtocolUpdate' || reply.protocolUpdate === 'pairProtocolUpdate') {
+        notify(s(reply.protocolUpdate), null, true);
+      }
       if (reply.current) {
         try {
           if (!reply.current.prefs || Object.keys(reply.current.prefs).sort().join(',') !== Object.keys(A.defaults).sort().join(',') || typeof reply.current.startup !== 'boolean') { throw new Error('Incomplete settings notification'); }
@@ -399,8 +406,14 @@
       else { companionUiState(); }
     });
   }
-  function notify(text, error) {
-    var el = document.getElementById('notice'); el.textContent = text; el.style.display = 'block';
+  function clearProtocolNotice() {
+    var el = document.getElementById('notice');
+    if (el.getAttribute('data-protocol-view')) { clearTimeout(noticeTimer); el.style.display = 'none'; }
+  }
+  function notify(text, error, protocolUpdate) {
+    var el = document.getElementById('notice');
+    if (protocolUpdate) { el.setAttribute('data-protocol-view', view); } else { el.removeAttribute('data-protocol-view'); }
+    el.textContent = text; el.style.display = 'block';
     clearTimeout(noticeTimer); noticeTimer = setTimeout(function () { el.style.display = 'none'; }, 9000);
     if (error) { lastError = error; report('error'); }
   }
