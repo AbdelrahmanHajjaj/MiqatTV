@@ -1,4 +1,5 @@
 import Foundation
+import MiqatKit
 
 func changes(_ draft: TVThemeDraft) -> [String: String]? {
     draft.changes(keys: ["gold-400"], backgrounds: ["theme", "solid"], surfaces: ["glass"], maximum: 8192)
@@ -107,10 +108,75 @@ layout = TVPreviewLayout(values: values, systemLanguage: nil)
 precondition(layout.countdown == .hidden && layout.prayerIndices.isEmpty)
 print("TV preview follows countdown placement, prayer selection, TV language and display settings.")
 
+func peerReply<T: Decodable>(_ body: String, header: String?, status: Int = 200, length: Int? = nil,
+                             path: String = "info", expected: Int32? = nil, as type: T.Type) throws -> T {
+    let data = Data(body.utf8)
+    var fields = ["Content-Type": "application/json", "Content-Length": String(length ?? data.count)]
+    fields["Miqat-Protocol"] = header
+    let response = HTTPURLResponse(url: URL(string: "https://192.168.1.10")!, statusCode: status,
+                                   httpVersion: "HTTP/1.1", headerFields: fields)!
+    try TVPeerResponse.validate(response, path: path, limit: 4096)
+    return try TVPeerResponse.decode(data, http: response, path: path, local: 2, expected: expected, as: type)
+}
+
+func identity(_ version: Int, _ profile: String = "android", _ name: String = "Living room") -> String {
+    #"{"protocol":\#(version),"profile":"\#(profile)","name":"\#(name)"}"#
+}
+
+func expectError<T, E: Error & Equatable>(_ expected: E, _ operation: @autoclosure () throws -> T) {
+    do { _ = try operation(); preconditionFailure("Expected \(expected)") }
+    catch { precondition(error as? E == expected) }
+}
+
+for version in [1, 2, 3] {
+    let peer = try peerReply(identity(version), header: version == 1 ? nil : String(version), as: TVIdentity.self)
+    precondition(peer.protocolVersion == Int32(version))
+    let settings = try? peer.pairedVersion(profile: "android", local: 2, remote: false)
+    let remote = try? peer.pairedVersion(profile: "android", local: 2, remote: true)
+    precondition(settings == (version == 2 ? peer.protocolVersion : nil))
+    precondition(remote == (version <= 2 ? peer.protocolVersion : nil))
+    expectError(TVConnectionError.unconfirmed, try peer.pairedVersion(profile: "lg", local: 2, remote: true))
+}
+for (body, header, length) in [(identity(2), nil, nil), (identity(2), "02", nil), (identity(2), "2, 2", nil),
+                               (identity(2), "3", nil), (identity(1), nil, 1000),
+                               (#"{"protocol":1,"\u0070rotocol":1,"profile":"lg","name":"TV"}"#, nil, nil),
+                               (identity(1, "android", " "), nil, nil), (identity(1, "unknown"), nil, nil)] as [(String, String?, Int?)] {
+    let peer = try? peerReply(body, header: header, length: length, as: TVIdentity.self)
+    precondition(peer == nil)
+}
+let refusalBody = #"{"error":"protocol-mismatch"}"#
+for (peer, message) in [(Int32(1), "pairProtocolUpdate"), (3, "pairPhoneProtocolUpdate")] {
+    expectError(TVPairingError.protocolMismatch(peer), try peerReply(refusalBody, header: String(peer), status: 409,
+                path: "settings", expected: 2, as: [String: String].self))
+    precondition(CompanionProtocol.shared.updateMessage(local: 2, peer: peer, localIsPhone: true) == message)
+}
+expectError(TVConnectionError.unconfirmed, try peerReply(refusalBody, header: "1", status: 409,
+            path: "command", expected: 1, as: TVRemoteState.Result.self))
+for header in [nil, "01", "1, 1"] as [String?] {
+    expectError(header == nil ? TVConnectionError.remoteUnavailable : .unconfirmed,
+                try peerReply("{}", header: header, status: 404, path: "remote", expected: 1, as: TVRemoteState.self))
+}
+
+let slots = ["adhan-default", "adhan-fajr"]
+for firstStatus in [200, 503, 401, 403] {
+    var sent: [String] = []
+    do {
+        let copied = try await TVRecordingSync.upload(slots) { index, slot in
+            sent.append(slot)
+            let result = try peerReply(index == 0 ? "[]" : #"{"status":"saved"}"#,
+                header: "2", status: index == 0 ? firstStatus : 200, path: slot, expected: 2, as: [String: String].self)
+            return result["status"] == "saved"
+        }
+        precondition([200, 503].contains(firstStatus) && sent == slots && copied == [slots[1]])
+    } catch TVPairingError.denied {
+        precondition([401, 403].contains(firstStatus) && sent == [slots[0]])
+    }
+}
+
 let allowed = ["device.home", "device.inputs", "radio.play", "radio.stop", "tests.cancel"]
 let inventory = [TVRemoteState.Input(value: "HDMI_1", label: "HDMI 1")]
 let remote = TVRemoteState(commands: allowed, inputs: inventory, media: .init(kind: "radio", state: "loading"))
-precondition(remote.valid(allowed: allowed))
+precondition(remote.supported(allowed: allowed)?.commands == allowed)
 precondition(remote.permits("device.inputs", value: "HDMI_1", fresh: true, allowed: allowed))
 precondition(!remote.permits("device.inputs", value: "unlisted", fresh: true, allowed: allowed))
 precondition(!remote.permits("device.home", value: "HDMI_1", fresh: true, allowed: allowed))
@@ -119,8 +185,11 @@ precondition(!remote.permits("radio.play", fresh: false, allowed: allowed))
 precondition(remote.permits("radio.stop", fresh: false, allowed: allowed))
 precondition(remote.permits("tests.cancel", fresh: false, allowed: allowed))
 precondition(!TVRemoteState.unavailable.permits("radio.stop", fresh: false, allowed: allowed))
-precondition(!TVRemoteState(commands: ["future.command"], inputs: [], media: nil).valid(allowed: allowed))
-precondition(!TVRemoteState(commands: allowed, inputs: inventory + inventory, media: nil).valid(allowed: allowed))
+let mixed = TVRemoteState(commands: ["device.home", "future.command"], inputs: [], media: nil)
+precondition(mixed.supported(allowed: allowed)?.commands == ["device.home"])
+precondition(TVRemoteState(commands: ["future.command"], inputs: [], media: nil).supported(allowed: allowed)?.commands.isEmpty == true)
+precondition(TVRemoteState(commands: ["future.command", "future.command"], inputs: [], media: nil).supported(allowed: allowed) == nil)
+precondition(TVRemoteState(commands: allowed, inputs: inventory + inventory, media: nil).supported(allowed: allowed) == nil)
 precondition(remote.statusKey(for: "radio") == "loading_controls" && remote.statusKey(for: "adhan") == nil)
 print("TV Remote validates capabilities and inputs and keeps only offered Stop actions available after uncertainty.")
 
