@@ -178,8 +178,9 @@ final class LanCheck {
                                 return Json.object("status", "accepted");
                             }
 
-                            public JSONObject apply(JSONObject expected, JSONObject changes)
+                            public JSONObject apply(JSONObject expected, JSONObject changes, boolean compatible)
                                     throws Exception {
+                                if (!compatible) throw new AssertionError("Expected compatible settings");
                                 if (rejectSync.get()) {
                                     syncStarted.countDown();
                                     if (!syncRelease.await(5, java.util.concurrent.TimeUnit.SECONDS))
@@ -205,7 +206,7 @@ final class LanCheck {
                                             "Fixture lost reply after applying");
                                 return snapshot().put("status", "saved").put("conflicts", new org.json.JSONArray());
                             }
-                        });
+                        }, config, peer -> { throw new AssertionError("Unexpected protocol mismatch"); });
         String url = "https://127.0.0.1:" + config.port;
         LanClient client =
                 new LanClient(
@@ -832,7 +833,7 @@ final class LanCheck {
             LiveUiCheck.click(test, activity, "tv.sync.now");
             check(started.await(4, java.util.concurrent.TimeUnit.SECONDS));
             LiveUiCheck.untilUi(test, () -> hasSyncNote(activity.body, activity.t("tv_sync_writing")));
-            PhoneUiCheck.on(test, () -> {
+            PhoneUiCheck.onMain(test, () -> {
                 android.widget.TextView percent = activity.body.findViewWithTag("tv.sync.percent");
                 check(!percent.getText().toString().equals(activity.phoneUi.digits("100%")));
                 android.view.View title = activity.body.findViewWithTag("tv.sync.progress-title");

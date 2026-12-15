@@ -83,9 +83,9 @@ final class PhoneCalendar {
         TextView name = a.views.text(a.t("phone_calendar"), 20, a.ink);
         name.setTypeface(a.heading);
         title.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-        Button today = a.views.button(title, a.t(a.phoneUi.data.actionLabel(PhoneControls.id("prayer.today", Widget.BUTTON))),
+        Button today = a.views.button(title, a.t("phone_today"),
                 () -> choose(settings.day(System.currentTimeMillis(), 0).start, true));
-        today.setTag("calendar.selected.today");
+        today.setTag(PhoneControls.id("prayer.today", Widget.BUTTON));
         today.setMinWidth(0);
         today.setMinimumWidth(0);
         today.setTextSize(12);

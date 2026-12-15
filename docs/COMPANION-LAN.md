@@ -41,6 +41,10 @@ Endpoints: `/v1/info`, `/v1/pair`, `/v1/pair-status`, `/v1/pair-complete`,
 `/v1/settings`, `/v1/remote`, `/v1/command`, and on Android TV only
 `/v1/adhan-default` and `/v1/adhan-fajr`. There is no update-install endpoint.
 
+Android TV reports its protocol in authenticated `/v1/info` JSON and the `Miqat-Protocol` header. Discovery accepts a v1 route with the peer's version header.
+Headerless v1 means version 1. Writes use the declared version in their route. An authenticated upload while a recording is in progress returns `busy`.
+After validation and authorization, a protocol mismatch returns HTTP 409, the TV's version header and `{"error":"protocol-mismatch"}` without changing grants or settings.
+
 ## QR schema 3
 
 `MIQ3:` followed by 107 Base45 characters (QR alphanumeric mode). The decoded

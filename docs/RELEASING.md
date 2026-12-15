@@ -19,9 +19,13 @@ preview before creating a versioned changelog section.
 1. Open [Build](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/workflows/build.yml).
 2. **development**: any branch. Download `phone-development`,
    `android-tv-development` and `lg-development`.
-3. **staging**: `main` only. Build allocates the next Staging tag for the next
-   patch version, sets that version on all three apps, derives both Android
-   version codes, signs the APKs and publishes a prerelease with
+3. **staging**: `main` only. Build allocates the next Staging tag for the newest
+   versioned changelog section if it is ahead of Production. If that section
+   has already shipped to Production, Build uses the next Production patch.
+   An unpublished target older than Production is an error. Attempts continue
+   after the highest existing suffix for the selected version. Its Android
+   version code must exceed every published Staging build's code.
+   Build sets the version on all three apps, signs the APKs and publishes a prerelease with
    `miqat-phone.apk`, `miqat.apk`, `tv.miqat.webos_<version>_all.ipk`,
    `screenshots.zip` (from [docs/screenshots](screenshots/README.md)) and
    `SHA256SUMS`.

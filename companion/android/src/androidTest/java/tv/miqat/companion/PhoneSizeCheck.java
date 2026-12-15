@@ -253,6 +253,11 @@ final class PhoneSizeCheck {
                         PhoneRuntimeCheck.await(test, () -> clock[0].getHeight() > 0, 5000, "Open Clock row has no layout");
                         int[] scrollY = new int[1];
                         PhoneUiCheck.on(test, () -> {
+                            TextView digits = a.body.findViewWithTag("phone.display.digits.choices.western");
+                            PhoneUiCheck.check(digits != null && digits.getLayout() != null
+                                            && digits.getLayout().getLineCount() == 1
+                                            && digits.getLayout().getEllipsisCount(0) == 0,
+                                    "Digit sample split or truncated at " + expected + "% in " + lang);
                             PhoneUiCheck.check(clock[0].requestFocusFromTouch(), "Open Clock accepts focus");
                             clock[0].requestRectangleOnScreen(new Rect(0, 0, clock[0].getWidth(), clock[0].getHeight()), true);
                             scrollY[0] = a.scroll.getScrollY();
