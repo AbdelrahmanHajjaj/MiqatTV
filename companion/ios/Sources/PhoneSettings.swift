@@ -144,31 +144,25 @@ struct DisplaySettings: View {
         let language = PhoneUi.bindDisplayLanguage()
         VStack(alignment: .leading) {
             Text(language.title(preferences)).accessibilityHidden(true)
-            language.picker(preferences, selection: $preferences.language, adaptive: true) {
-                Text(preferences.text("system")).tag("system")
-                Text("العربية").tag("ar")
-                Text("English").tag("en")
-            }
+            language.picker(preferences, selection: $preferences.language, options: [
+                (value: "system", label: preferences.text("system")), (value: "ar", label: "العربية"), (value: "en", label: "English"),
+            ])
         }
         let digits = PhoneUi.bindDisplayDigits()
         let followLanguage = PhoneData.list("homeSides", arabic: preferences.arabic).first ?? "auto"
         let digitLabels = ["auto": followLanguage, "western": "123", "eastern": "١٢٣"]
         VStack(alignment: .leading) {
             Text(digits.title(preferences)).accessibilityHidden(true)
-            digits.picker(preferences, selection: $preferences.digits, adaptive: true) {
-                ForEach(digits.choices, id: \.self) { choice in
-                    Text(digitLabels[choice] ?? choice).tag(choice)
-                }
-            }
+            digits.picker(preferences, selection: $preferences.digits, options: digits.choices.map { choice in
+                (value: choice, label: digitLabels[choice] ?? choice)
+            })
         }
         let clock = PhoneUi.bindDisplayClock()
         VStack(alignment: .leading) {
             Text(clock.title(preferences)).accessibilityHidden(true)
-            clock.picker(preferences, selection: $preferences.clock, adaptive: true) {
-                ForEach(clock.choices, id: \.self) { choice in
-                    Text(choice == "system" ? preferences.text("phone_clock_system") : preferences.displayDigits(choice)).tag(choice)
-                }
-            }
+            clock.picker(preferences, selection: $preferences.clock, options: clock.choices.map { choice in
+                (value: choice, label: choice == "system" ? preferences.text("phone_clock_system") : preferences.displayDigits(choice))
+            })
         }
         Toggle(preferences.text("phone_home_background"), isOn: $preferences.showArtwork)
         let size = PhoneUi.bindDisplaySize()
@@ -272,13 +266,9 @@ struct PhoneAppearanceEditor: View {
                     let labels = PhoneData.list("appearanceCycleChoices", arabic: preferences.arabic)
                     VStack(alignment: .leading) {
                         Text(cycle.title(preferences)).accessibilityHidden(true)
-                        cycle.picker(preferences, selection: $preferences.appearanceCycle, adaptive: true) {
-                            ForEach(cycle.choices.indices, id: \.self) { index in
-                                if let minutes = Int(cycle.choices[index]) {
-                                    Text(preferences.displayDigits(labels[index])).tag(minutes)
-                                }
-                            }
-                        }
+                        cycle.picker(preferences, selection: $preferences.appearanceCycle, options: zip(cycle.choices, labels).compactMap { choice, label in
+                            Int(choice).map { (value: $0, label: preferences.displayDigits(label)) }
+                        })
                         .accessibilityLabel(cycle.title(preferences))
                     }
                     HomeLayoutSettings(preferences: $preferences)
@@ -558,11 +548,9 @@ private struct HomeLayoutSettings: View {
     private func layoutChoice(_ control: PhoneChoiceBinding, _ value: Binding<String>, _ names: [String]) -> some View {
         VStack(alignment: .leading) {
             Text(control.title(preferences)).accessibilityHidden(true)
-            control.picker(preferences, selection: value, adaptive: true) {
-                ForEach(control.choices.indices, id: \.self) { index in
-                    Text(names[index]).tag(control.choices[index])
-                }
-            }
+            control.picker(preferences, selection: value, options: zip(control.choices, names).map { choice, name in
+                (value: choice, label: name)
+            })
             .accessibilityLabel(control.title(preferences))
         }
     }
