@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "On iPhone, rescanning a paired TV can recover its new address or confirm an interrupted pairing.",
+     "ar": "على آيفون، تتيح إعادة مسح رمز التلفاز المقترن استعادة عنوانه الجديد أو تأكيد اقتران انقطع."},
     {"en": "The phone calendar’s Today button returns to today. Settings choices stack when their labels need more room.",
      "ar": "يعيدك زرّ «اليوم» إلى تاريخ اليوم في تقويم الهاتف. تظهر خيارات الإعدادات في صفوف منفصلة إذا ضاقت المساحة."},
     {"en": "Android TV tells you when a paired device needs a Miqat update to sync.",
