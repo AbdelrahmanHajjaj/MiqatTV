@@ -255,6 +255,7 @@ function serviceFixture(context, language) {
         case serviceUri + 'companionPairing':
           if (payload.action === 'open' && payload.session === session && pairingPage) {
             companion.open = companion.ownsPairing = true;
+            companion.attempt = payload.attempt;
             companion.qr = qr;
             respond({returnValue: true});
             publish();

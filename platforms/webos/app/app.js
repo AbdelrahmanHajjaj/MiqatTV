@@ -304,9 +304,10 @@
         }
         return;
       }
-      if (!reply.companion.open && reply.companion.attempt === pairingAttempt) { endPairingAttempt(); }
+      if (!reply.companion.starting && !reply.companion.open && reply.companion.attempt === pairingAttempt) { endPairingAttempt(); }
       else if (oldNonce !== nextNonce) { clearProtocolNotice(); }
       companion = reply.companion;
+      if (companion.attempt !== pairingAttempt) { discardPairingWindow(); }
       if (companion.starting || companion.open) { pairingMessage = ''; }
       var focus = focusRestoreSelector();
       var refresh = false, conflict = reply.currentUnavailable;
@@ -414,15 +415,15 @@
       else { companionUiState(); }
     });
   }
-  function endPairingAttempt() { pairingAttempt = 0; clearProtocolNotice(); }
+  function discardPairingWindow() { companion.qr = null; companion.ownsPairing = false; }
+  function endPairingAttempt() { pairingAttempt = 0; discardPairingWindow(); clearProtocolNotice(); }
   function clearProtocolNotice() {
     var el = document.getElementById('notice');
     if (el.getAttribute('data-protocol-view')) { clearTimeout(noticeTimer); el.style.display = 'none'; }
   }
   function notify(text, error, protocolUpdate) {
-    var el = document.getElementById('notice');
+    var el = document.getElementById('notice'); el.textContent = text; el.style.display = 'block';
     if (protocolUpdate) { el.setAttribute('data-protocol-view', view); } else { el.removeAttribute('data-protocol-view'); }
-    el.textContent = text; el.style.display = 'block';
     clearTimeout(noticeTimer); noticeTimer = setTimeout(function () { el.style.display = 'none'; }, 9000);
     if (error) { lastError = error; report('error'); }
   }

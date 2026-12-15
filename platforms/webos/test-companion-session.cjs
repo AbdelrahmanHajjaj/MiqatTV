@@ -29,9 +29,9 @@ function fixture(supported=true) {
   env.send=(name,payload={},options={})=>{const replies=[];handlers[name]({payload,sender:'tv.miqat.webos',uniqueToken:'request-'+ ++token,...options,respond(reply){replies.push(reply);}});return replies;};
   env.subscribe=(id)=>env.send('companionForeground',{}, {uniqueToken:id,isSubscription:true});
   env.ui=(session,editing=false,pairingPage=true)=>env.send('companionUi',{session,editing,pairingPage});
-  env.command=(session,action,extra={},options={})=>env.send('companionPairing',{session,action,...extra},options);
+  env.command=(session,action,extra={attempt:1},options={})=>env.send('companionPairing',{session,action,...extra},options);
   env.cancel=id=>cancels.companionForeground({uniqueToken:id});
-  env.open=id=>{env.ui(id);const reply=env.command(id,'open',{attempt:1});assert.equal(keys.length,1);keys.shift().callback(null,{pin:'a'.repeat(64),certificate:'public-fixture'});assert.equal(listeners.length,1);listeners[0].ready(null);assert.equal(reply[0].returnValue,true);return listeners[0];};
+  env.open=(id,beforeReady=()=>{})=>{env.ui(id);const reply=env.command(id,'open',{attempt:1});assert.equal(keys.length,1);keys.shift().callback(null,{pin:'a'.repeat(64),certificate:'public-fixture'});assert.equal(listeners.length,1);beforeReady();listeners[0].ready(null);assert.equal(reply[0].returnValue,true);return listeners[0];};
   env.finishApply=()=>{pendingApply(null,{status:'saved'});pendingApply=null;};
   return env;
 }
@@ -41,11 +41,15 @@ assert.equal(env.send('companionForeground',{subscribe:true},{isSubscription:fal
 assert.equal(env.storeReads,0);assert.equal(env.activities.length,0,'untrusted calls never initialize storage/activities');
 const updates=env.subscribe('foreground-a');env.activities.shift()({activityId:1});assert.equal(env.storeReads,1);assert.equal(updates.at(-1).companion.listening,false);
 assert.equal(env.command('foreground-a','open')[0].returnValue,false,'pairing page required');
-const listener=env.open('foreground-a');const qr=updates.at(-1).companion.qr;assert.equal(qr.url,'https://192.168.1.5:'+config.port);
+const listener=env.open('foreground-a',()=>{env.ui('foreground-a',false,false);env.ui('foreground-a');});
+assert.ok(updates.every(reply=>!reply.companion.qr),'leaving during startup retires the unpublished QR');
+assert.equal(listener.pairing.state(100000).open,false);
+env.command('foreground-a','open',{attempt:2});const qr=updates.at(-1).companion.qr;assert.equal(qr.url,'https://192.168.1.5:'+config.port);
 const second=env.subscribe('foreground-b');
+listener.pairing.verifyRequest(qr.token,'Home phone',pairingModule.token(),100000);
 listener.settings.protocolMismatch('pairPhoneProtocolUpdate');
 assert.equal(updates.at(-1).protocolUpdate,'pairPhoneProtocolUpdate');
-assert.equal(updates.at(-1).companion.attempt,1);
+assert.equal(updates.at(-1).companion.attempt,2);
 assert.equal(second.at(-1).protocolUpdate,undefined);
 assert.equal(env.send('companionLeave',{session:'foreground-a'},{sender:'other.app'})[0].returnValue,false);assert.equal(env.closed,0);
 const nonce=pairingModule.token();listener.pairing.request(qr.token,'Home phone',nonce,100000);listener.changed();
