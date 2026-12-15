@@ -436,6 +436,8 @@ final class Text {
     String pairingWaiting() { return ar ? "بانتظار إكمال الهاتف للإقران…" : "Waiting for the phone to complete pairing…"; }
     String pairingExpired() { return ar ? "انتهت صلاحية الرمز" : "Pairing code expired"; }
     String pairingEmpty() { return ar ? "لا توجد هواتف مقترنة" : "No paired phones"; }
+    String pairProtocolUpdate() { return ar ? "حدّث ميقات على تلفازك" : "Update Miqat on your TV"; }
+    String pairPhoneProtocolUpdate() { return ar ? "حدّث ميقات على هاتفك" : "Update Miqat on your phone"; }
     String pairingForeground() { return ar ? "يبقى الاتصال متاحاً أثناء فتح التطبيق" : "Connection is available while the app is open"; }
     String pairingFailed() { return ar ? "تعذّر حفظ التغيير. حاول مجدداً." : "Could not save the change. Try again."; }
     String onlineAdvisory() { return ar ? "مقارنة استرشادية. الحساب المحلي يتضمن تعديلاتك المحفوظة؛ مواقيت AlAdhan لا تتضمنها. قد يختلف التقريب أو العرف المحلي." : "Advisory comparison. Calculated times include your saved offsets; AlAdhan values do not. Rounding and local conventions may differ."; }
