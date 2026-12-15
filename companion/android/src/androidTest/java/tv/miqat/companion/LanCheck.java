@@ -219,6 +219,9 @@ final class LanCheck {
                                     HeldPairing exchanging = held.get();
                                     if (exchanging != null && request.path.equals("/v1/pair-status"))
                                         exchanging.waitForRecreation(exchanging.polling, exchanging.releasePoll);
+                                    if (exchanging != null && request.path.equals("/v1/info")
+                                            && exchanging.holdReconnect.compareAndSet(true, false))
+                                        exchanging.waitForRecreation(exchanging.reconnecting, exchanging.releaseReconnect);
                                     TlsServer.Response response = routes.handle(request);
                                     if (exchanging != null && request.path.equals("/v1/pair"))
                                         exchanging.waitForRecreation(exchanging.requested, exchanging.releaseRequest);
@@ -546,6 +549,8 @@ final class LanCheck {
     private static final class HeldPairing {
         final CountDownLatch requested = new CountDownLatch(1), releaseRequest = new CountDownLatch(1);
         final CountDownLatch polling = new CountDownLatch(1), releasePoll = new CountDownLatch(1);
+        final CountDownLatch reconnecting = new CountDownLatch(1), releaseReconnect = new CountDownLatch(1);
+        final java.util.concurrent.atomic.AtomicBoolean holdReconnect = new java.util.concurrent.atomic.AtomicBoolean();
 
         void waitForRecreation(CountDownLatch reached, CountDownLatch resume) throws Exception {
             reached.countDown();
@@ -605,6 +610,27 @@ final class LanCheck {
                     && Collections.frequency(observed, "/v1/pair") == 1
                     && Collections.frequency(observed, "/v1/pair-status") == 1
                     && Collections.frequency(observed, "/v1/pair-complete") == 1);
+            Phones installed = new Phones(test.getTargetContext());
+            check(installed.read().stream().noneMatch(phone -> phone.pin.equals(saved.pin)));
+            installed.put(saved);
+            String tileTag = "tv." + resumed.real().key;
+            try {
+                exchange.holdReconnect.set(true);
+                PhoneUiCheck.on(test, () -> resumed.pairingUi.beginPairing(qr));
+                check(exchange.reconnecting.await(6, TimeUnit.SECONDS));
+                current = recreatePairing(test, resumed, installed);
+                MainActivity list = current;
+                LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
+                exchange.releaseReconnect.countDown();
+                LiveUiCheck.untilUi(test, () -> {
+                    android.view.View tile = list.body.findViewWithTag(tileTag);
+                    return list.page.equals("tvs") && tile != null
+                            && tile.getContentDescription().toString().endsWith(", " + list.t("connected"));
+                });
+            } finally {
+                exchange.releaseReconnect.countDown();
+                installed.remove(saved);
+            }
             pairing.revoke(saved.id);
             fixture.store.remove(saved);
         } finally {

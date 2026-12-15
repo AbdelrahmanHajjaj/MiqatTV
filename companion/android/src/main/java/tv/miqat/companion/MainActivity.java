@@ -198,23 +198,26 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
             pairingUi.resume(retainedPairing);
             settingsUi.resumeEdit();
             for (LanTv tv : lanTvs) {
-                if (pairingUi.pairing != null && pairingUi.pairing.endpoint.pin.equals(tv.phone.pin)) continue;
-                io.execute(() -> {
-                    tv.connect();
-                    runOnUiThread(() -> {
-                        if (!isDestroyed() && !networkBusy) {
-                            if (page.equals("overview")
-                                    && real() == tv
-                                    && tv.online
-                                    && tv.remote.length() == 0) remoteUi.readRemote();
-                            else if (page.equals("tvs") || real() == tv && (page.equals("overview") || page.equals("settings"))) render();
-                        }
-                    });
-                });
+                if (pairingUi.pairing != null && pairingUi.pairing.endpoint.pin.equals(tv.phone.pin))
+                    pairingUi.deferredConnection = tv;
+                else connectSavedTv(tv);
             }
         } catch (Exception e) {
             throw new IllegalStateException("Companion catalog could not be loaded", e);
         }
+    }
+
+    void connectSavedTv(LanTv tv) {
+        io.execute(() -> {
+            tv.connect();
+            runOnUiThread(() -> {
+                if (isDestroyed() || networkBusy) return;
+                if (page.equals("overview") && real() == tv && tv.online && tv.remote.length() == 0)
+                    remoteUi.readRemote();
+                else if (page.equals("tvs") || real() == tv && (page.equals("overview") || page.equals("settings")))
+                    render();
+            });
+        });
     }
 
     android.content.SharedPreferences prefs() {

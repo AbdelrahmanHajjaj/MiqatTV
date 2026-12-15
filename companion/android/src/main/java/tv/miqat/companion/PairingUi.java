@@ -13,6 +13,7 @@ final class PairingUi {
     private static final String TAG = "MiqatPairingUi";
     private final MainActivity a;
     PairRequest pairing;
+    LanTv deferredConnection;
     private FutureTask<Phones.Phone> exchange;
     String pairState = "", pairCode = "";
     private final android.os.Handler polling =
@@ -41,6 +42,7 @@ final class PairingUi {
     Object retain() {
         if (pairing == null && !offerSync) return null;
         Session saved = new Session(pairing, pairState, offerSync, exchange);
+        deferredConnection = null;
         exchange = null;
         pairGeneration++;
         return saved;
@@ -295,5 +297,10 @@ final class PairingUi {
         pairing = null;
         pairState = "";
         pairCode = "";
+        if (deferredConnection != null) {
+            if (!a.isFinishing() && !a.isDestroyed() && a.lanTvs.contains(deferredConnection))
+                a.connectSavedTv(deferredConnection);
+            deferredConnection = null;
+        }
     }
 }
