@@ -126,10 +126,9 @@ final class CompanionDeviceCheck {
             int width=bitmap[0].getWidth(),height=bitmap[0].getHeight();byte[] frame=Arrays.copyOf(new RGBLuminanceSource(width,height,pixels).getMatrix(),width*height*3/2);
             String rawQr=QrScan.decode(QrScan.reader(),frame,width,height);check(rawQr!=null,"Phone scanner reads the pairing QR");
             PairingQr.Data decoded=PairingQr.decode(rawQr);
-            JSONObject qr=new JSONObject().put("version",3).put("url",decoded.url).put("pin",decoded.pin).put("token",decoded.token);
-            check(qr.getString("pin").equals(app.identity.pin)&&qr.getString("token").equals(app.token),"QR carries this TV's live identity/window");
-            new Endpoint(qr.getString("url"),qr.getString("pin"),app.config.port,false);
-            check(qr.getInt("version")==3&&!qr.has("certificate"),"Compact QR has only identity fingerprint and window");
+            check(decoded.protocolVersion==app.config.version,"QR advertises this TV protocol");
+            check(decoded.pin.equals(app.identity.pin)&&decoded.token.equals(app.token),"QR carries this TV's live identity/window");
+            new Endpoint(decoded.url,decoded.pin,app.config.port,false);
             Endpoint bootstrap=new Endpoint("https://127.0.0.1:"+app.config.port,app.identity.pin,app.config.port,true);
             new LanClient(bootstrap,app.config,LanClient.certificate(bootstrap,app.config));
             checkOrder(test,activity);
@@ -172,9 +171,9 @@ final class CompanionDeviceCheck {
             phase(test,"Actual settings host");
             activity=launch(test);app=(CompanionApplication)activity.getApplication();CompanionApplication host=app;
             check(app.pairing.clients().isEmpty(),"No existing emulator trust may be replaced");app.open();until(()->!host.token.isEmpty());
-            LanClient client=new LanClient(new Endpoint("https://127.0.0.1:"+app.config.port,app.identity.pin,app.config.port,true),app.config,app.identity.encodedCertificate());
+            LanClient compatible=new LanClient(new Endpoint("https://127.0.0.1:"+app.config.port,app.identity.pin,app.config.port,true),app.config,app.identity.encodedCertificate());
             java.lang.reflect.Field factory=LanClient.class.getDeclaredField("factory");factory.setAccessible(true);
-            SSLSocketFactory sockets=(SSLSocketFactory)factory.get(client);
+            SSLSocketFactory sockets=(SSLSocketFactory)factory.get(compatible);
             try(SSLSocket socket=(SSLSocket)sockets.createSocket("127.0.0.1",app.config.port)) {
                 socket.setSoTimeout(app.config.timeoutMillis);socket.setEnabledProtocols(new String[]{"TLSv1.2"});socket.startHandshake();
                 check(socket.getSession().getProtocol().equals("TLSv1.2"),"TLS 1.2 works with the pinned standard trust anchor");
@@ -182,22 +181,31 @@ final class CompanionDeviceCheck {
             String nonce=app.pairing.token();
             Map<String,?> beforePair=prefs.getAll();
             JSONObject attempt=Json.object("name","Version fixture").put("nonce",nonce).put("token",app.pairing.token());
-            reply(test,app,sockets,2,"pair",attempt,null,403,null);
-            reply(test,app,sockets,2,"pair",attempt.put("token",app.token),null,409,"حدّث ميقات على تلفازك");
+            reply(test,app,sockets,1,"pair",attempt,null,403,null);
+            reply(test,app,sockets,1,"pair",attempt.put("token",app.token),null,409,"حدّث ميقات على هاتفك");
             check(app.pairing.pending(SystemClock.elapsedRealtime())==null,"Mismatch leaves the pairing window available");
             click(test,activity,"pairing.cancel");click(test,activity,"pairing.open");until(()->!host.token.isEmpty());
             String token=app.token;
-            check(client.call("POST","/v1/pair",new JSONObject().put("token",token).put("nonce",nonce).put("name","Round-trip fixture"),null).status==200,"Pair request");
+            check(compatible.call("POST",compatible.postRoute("pair"),new JSONObject().put("token",token).put("nonce",nonce).put("name","Round-trip fixture"),null).status==200,"Pair request");
             click(test,activity,"pairing.approve");until(()->host.pairing.poll(token,nonce,SystemClock.elapsedRealtime())!=null);
             JSONObject poll=Json.object("token",token).put("nonce",app.pairing.token());
-            reply(test,app,sockets,2,"pair-status",poll,null,403,null);
-            reply(test,app,sockets,2,"pair-status",poll.put("nonce",nonce),null,409,"حدّث ميقات على تلفازك");
-            JSONObject grant=client.call("POST","/v1/pair-status",poll,null).body;
+            reply(test,app,sockets,1,"pair-status",poll,null,403,null);
+            reply(test,app,sockets,1,"pair-status",poll.put("nonce",nonce),null,409,"حدّث ميقات على هاتفك");
+            JSONObject grant=compatible.call("POST",compatible.postRoute("pair-status"),poll,null).body;
             clientId=grant.getString("id");String credential=clientId+"."+grant.getString("secret");
-            reply(test,app,sockets,2,"pair-complete",new JSONObject(),clientId+"."+app.pairing.token(),403,null);
-            reply(test,app,sockets,2,"pair-complete",new JSONObject(),credential,409,"");
+            reply(test,app,sockets,1,"pair-complete",new JSONObject(),clientId+"."+app.pairing.token(),403,null);
+            reply(test,app,sockets,1,"pair-complete",new JSONObject(),credential,409,"");
             check(app.pairing.clients().isEmpty() && !app.pairing.authenticate(clientId,grant.getString("secret")),"Mismatched completion preserves the pending grant");
-            check(client.call("POST","/v1/pair-complete",new JSONObject(),credential).status==200,"Pair completion");
+            check(compatible.identity(credential).status==403,"Pending grant denied by the matching TV before completion");
+            check(compatible.call("POST",compatible.postRoute("pair-complete"),new JSONObject(),credential).status==200,"Pair completion");
+            check(compatible.pairedVersion(credential,"android")==2,"Authenticated v2 pairing");
+            phase(test,"Existing grant on a v1 TV");
+            PairingActivity pairedTv=activity;test.runOnMainSync(pairedTv::finish);
+            until(()->!host.foreground&&!host.listening());
+            shipped=host.config;
+            host.config=new LanConfig(LanConfig.read(host).put("version",1));
+            activity=launch(test);until(host::listening);
+            LanClient client=new LanClient(new Endpoint("https://127.0.0.1:"+host.config.port,host.identity.pin,host.config.port,true),host.config,host.identity.encodedCertificate());
             reply(test,app,sockets,2,"adhan-fajr",null,credential,400,null);
             check(client.call("GET","/v1/info",null,credential).status==200,"Authenticated reconnect");
             check(prefs.getAll().equals(beforePair),"Pair/connect never writes settings");
@@ -418,11 +426,9 @@ final class CompanionDeviceCheck {
             until(()->!host.foreground&&!host.listening());
             PairingActivity closing=activity;test.runOnMainSync(closing::finish);activity=null;
             try{client.call("GET","/v1/info",null,credential);throw new AssertionError("Listener survived app backgrounding");}catch(java.io.IOException expected){}
-            shipped=host.config;
-            host.config=new LanConfig(LanConfig.read(host).put("version",2));
+            host.config=shipped;
             check(prefs.edit().putString("locale","en").commit(),"English version fixture");
             activity=launch(test);until(host::listening);
-            LanClient compatible=new LanClient(new Endpoint("https://127.0.0.1:"+host.config.port,host.identity.pin,host.config.port,true),host.config,host.identity.encodedCertificate());
             check(compatible.call("GET","/v1/settings",null,credential).body.has("values"),"Matching v2 phone reads settings");
             Map<String,?> beforeMismatch=prefs.getAll();
             JSONObject update=Json.object("expected",Json.object("display.size","120")).put("changes",Json.object("display.size","100"));
@@ -469,7 +475,7 @@ final class CompanionDeviceCheck {
         test.finish(code,result);
     }
     /** Bounded second-emulator host; fixture approval is injected through the TV UI, never a LAN route. */
-    static void host(Instrumentation test) {
+    static void host(Instrumentation test,boolean retain) {
         Bundle result=new Bundle();int code=0;PairingActivity activity=null;CompanionApplication app=null;
         SharedPreferences prefs=Prefs.of(test.getTargetContext());Map<String,?> saved=prefs.getAll();
         java.io.File qr=new java.io.File(test.getTargetContext().getFilesDir(),"companion-host-qr.json"),stop=new java.io.File(test.getTargetContext().getFilesDir(),"companion-host-stop");
@@ -480,7 +486,7 @@ final class CompanionDeviceCheck {
                 .putString("city","cairo").remove("method").putString("madhab","hanafi").putInt("hijri_offset",0).commit(),"Host prerequisites");
             activity=launch(test);app=(CompanionApplication)activity.getApplication();CompanionApplication ready=app;
             check(app.pairing.clients().isEmpty(),"Host requires fresh emulator trust");app.open();until(()->!ready.token.isEmpty());
-            JSONObject payload=new JSONObject().put("type","miqat-tv-pair").put("version",app.config.qrVersion).put("url",app.endpoint()).put("pin",app.identity.pin)
+            JSONObject payload=new JSONObject().put("type","miqat-tv-pair").put("version",app.config.qrVersion).put("protocolVersion",app.config.version).put("url",app.endpoint()).put("pin",app.identity.pin)
                 .put("token",app.token);
             try(java.io.FileOutputStream out=new java.io.FileOutputStream(qr)){out.write(payload.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));out.getFD().sync();}
             Bundle status=new Bundle();status.putString("stream","READY: owned TV emulator host; fixture-only approval; 180-second maximum\n");test.sendStatus(0,status);
@@ -494,7 +500,7 @@ final class CompanionDeviceCheck {
             result.putString("stream","PASS: owned-emulator TV host completed; fixture approval was injected, not physical remote acceptance\n");code=-1;
         }catch(Throwable failure){result.putString("stream",android.util.Log.getStackTraceString(failure));}
         finally {
-            if(app!=null&&app.pairing!=null)try{for(Pairing.Client client:app.pairing.clients())if(client.name.equals("Companion integration fixture"))app.pairing.revoke(client.id);app.cancel();}catch(Exception cleanup){code=0;result.putString("stream","Host credential cleanup failed\n");}
+            if(app!=null&&app.pairing!=null)try{for(Pairing.Client client:app.pairing.clients())if((!retain||code!=-1)&&client.name.equals("Companion integration fixture"))app.pairing.revoke(client.id);app.cancel();}catch(Exception cleanup){code=0;result.putString("stream","Host credential cleanup failed\n");}
             if(activity!=null){PairingActivity close=activity;test.runOnMainSync(close::finish);}
             qr.delete();stop.delete();SharedPreferences.Editor restore=prefs.edit().clear();
             for(Map.Entry<String,?> entry:saved.entrySet()){Object v=entry.getValue();String k=entry.getKey();if(v instanceof String)restore.putString(k,(String)v);else if(v instanceof Integer)restore.putInt(k,(Integer)v);else if(v instanceof Boolean)restore.putBoolean(k,(Boolean)v);else if(v instanceof Long)restore.putLong(k,(Long)v);else if(v instanceof Float)restore.putFloat(k,(Float)v);}

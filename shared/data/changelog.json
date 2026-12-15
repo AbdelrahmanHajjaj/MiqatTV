@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "After a phone update, you can still use the remote controls offered by a previously paired TV. Miqat tells you when settings sync needs an update.",
+     "ar": "بعد تحديث الهاتف، يمكنك مواصلة استخدام أدوات التحكّم التي يتيحها تلفاز اقترن به سابقًا. ويبيّن ميقات متى تتطلّب مزامنة الإعدادات تحديثًا."},
     {"en": "On iPhone, rescanning a paired TV can recover its new address or confirm an interrupted pairing.",
      "ar": "على آيفون، تتيح إعادة مسح رمز التلفاز المقترن استعادة عنوانه الجديد أو تأكيد اقتران انقطع."},
     {"en": "The phone calendar’s Today button returns to today. Settings choices stack when their labels need more room.",

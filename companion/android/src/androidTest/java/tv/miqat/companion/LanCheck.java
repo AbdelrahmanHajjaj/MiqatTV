@@ -128,7 +128,7 @@ final class LanCheck {
                         new PairingRoutes.Settings() {
                             public JSONObject info() throws Exception {
                                 return new JSONObject()
-                                        .put("protocol", 1)
+                                        .put("protocol", config.version)
                                         .put("profile", profile.get())
                                         .put("name", "Fixture TV")
                                         .put("systemLanguage", "en");
@@ -222,10 +222,10 @@ final class LanCheck {
                                 config,
                                 request -> {
                                     requests.add(request.path);
-                                    if (request.path.equals("/v1/pair-complete") && "lg".equals(profile.get()) && !pairing.approved(SystemClock.elapsedRealtime()))
+                                    if (request.path.equals("/v2/pair-complete") && "lg".equals(profile.get()) && !pairing.approved(SystemClock.elapsedRealtime()))
                                         return new TlsServer.Response(400, "{\"error\":\"invalid\"}");
                                     HeldPairing exchanging = held.get();
-                                    if (exchanging != null && request.path.equals("/v1/pair-status"))
+                                    if (exchanging != null && request.path.equals("/v2/pair-status"))
                                         exchanging.waitForRecreation(exchanging.polling, exchanging.releasePoll);
                                     if (exchanging != null && request.path.equals("/v1/info")
                                             && exchanging.holdReconnect.compareAndSet(true, false))
@@ -234,20 +234,20 @@ final class LanCheck {
                                     Task hook = request.path.equals("/v1/info") ? afterInfo.getAndSet(null) : null;
                                     if (hook != null) hook.run();
                                     if (request.path.equals("/v1/info") && profile.get() == null) return null;
-                                    if (exchanging != null && request.path.equals("/v1/pair-complete"))
+                                    if (exchanging != null && request.path.equals("/v2/pair-complete"))
                                         exchanging.waitForRecreation(exchanging.committed, exchanging.releaseCommit);
-                                    if (exchanging != null && request.path.equals("/v1/pair"))
+                                    if (exchanging != null && request.path.equals("/v2/pair"))
                                         exchanging.waitForRecreation(exchanging.requested, exchanging.releaseRequest);
-                                    if (dropAck[0] && request.path.equals("/v1/pair-complete")) {
+                                    if (dropAck[0] && request.path.equals("/v2/pair-complete")) {
                                         dropAck[0] = false;
                                         return null;
                                     } // Deliberately close after persisting the acknowledgement.
-                                    if (dropCommand[0] && request.path.equals("/v1/command")) {
+                                    if (dropCommand[0] && request.path.equals("/v2/command")) {
                                         dropCommand[0] = false;
                                         return null;
                                     }
                                     if (dropThemeReply[0] && request.method.equals("POST")
-                                            && request.path.equals("/v1/settings")) {
+                                            && request.path.equals("/v2/settings")) {
                                         dropThemeReply[0] = false;
                                         return null;
                                     }
@@ -259,7 +259,7 @@ final class LanCheck {
             check(
                     client.call(
                                                     "POST",
-                                                    "/v1/command",
+                                                    "/v2/command",
                                                     Json.object("id", "device.home")
                                                             .put("value", ""),
                                                     null)
@@ -277,18 +277,18 @@ final class LanCheck {
                             .put("token", token)
                             .put("name", "هاتف تجريبي")
                             .put("nonce", nonce);
-            LanClient.Result result = client.call("POST", "/v1/pair", request, null);
+            LanClient.Result result = client.call("POST", "/v2/pair", request, null);
             check(
                     result.status == 200
                             && result.body.getString("code").equals(Pairing.code(token, nonce)));
             JSONObject poll = new JSONObject().put("token", token).put("nonce", nonce);
             check(
-                    client.call("POST", "/v1/pair-status", poll, null)
+                    client.call("POST", "/v2/pair-status", poll, null)
                             .body
                             .getString("state")
                             .equals("pending"));
             pairing.approve(nonce, SystemClock.elapsedRealtime());
-            result = client.call("POST", "/v1/pair-status", poll, null);
+            result = client.call("POST", "/v2/pair-status", poll, null);
             check(result.status == 200);
             String id = result.body.getString("id"),
                     secret = result.body.getString("secret"),
@@ -302,9 +302,11 @@ final class LanCheck {
             check(!new LanTv(context, fixture.store, oldPending, catalog, candidate).connect()
                     && requests.equals(Collections.singletonList("/v1/info")));
             requests.clear();
+            fixture.store.remove(oldPending);
+            fixture.store.putPending(null, oldPending.withPendingProtocol(config.version));
             LanTv resumed = new LanTv(context, fixture.store, fixture.store.read().get(0), catalog);
             check(resumed.connect() && !resumed.phone.pending && resumed.phone.name.equals("Living room")
-                    && requests.equals(Arrays.asList("/v1/info", "/v1/pair-complete", "/v1/info")));
+                    && requests.equals(Arrays.asList("/v1/info", "/v2/pair-complete", "/v1/info")));
             fixture.store.remove(resumed.phone);
             check(
                     client.call("GET", "/v1/info", null, credential)
@@ -321,7 +323,7 @@ final class LanCheck {
             check(
                     client.call(
                                     "POST",
-                                    "/v1/command",
+                                    "/v2/command",
                                     Json.object("id", "device.home").put("value", ""),
                                     credential)
                             .body
@@ -330,7 +332,7 @@ final class LanCheck {
             check(
                     client.call(
                                             "POST",
-                                            "/v1/command",
+                                            "/v2/command",
                                             Json.object("id", "pairing.approve").put("value", ""),
                                             credential)
                                     .status
@@ -347,23 +349,23 @@ final class LanCheck {
                             .put("expected", Json.object("display.size", "100"))
                             .put("changes", Json.object("display.size", "110"));
             check(
-                    client.call("POST", "/v1/settings", edit, credential)
+                    client.call("POST", "/v2/settings", edit, credential)
                             .body
                             .getString("status")
                             .equals("saved"));
             check(
-                    client.call("POST", "/v1/settings", edit, credential)
+                    client.call("POST", "/v2/settings", edit, credential)
                             .body
                             .getString("status")
                             .equals("conflict"));
             check(reads[0] == 1 && writes[0] == 1 && setting[0].equals("110"));
-            check(client.call("POST", "/v1/approve", new JSONObject(), credential).status == 404);
+            check(client.call("POST", "/v2/approve", new JSONObject(), credential).status == 404);
             check(
                     client.call("GET", "/v1/settings", null, id + "." + pairing.token()).status
                             == 403);
             pairing.revoke(id);
             check(client.call("GET", "/v1/settings", null, credential).status == 403);
-            check(client.call("POST", "/v1/pair-status", poll, null).status == 403);
+            check(client.call("POST", "/v2/pair-status", poll, null).status == 403);
             fixture.verify(identity, url, pairing);
             checkPairingRotation(test, fixture, pairing, identity, url, requests, held);
             String window = pairing.open(SystemClock.elapsedRealtime());
@@ -380,9 +382,16 @@ final class LanCheck {
             JSONObject oldCompact = new JSONObject(qr).put("version", 2);
             oldCompact.remove("certificate");
             check(ScanActivity.recognizesQr(oldCompact.toString()));
-            new PairRequest(oldCompact.toString(), context, fixture.store);
-            String compact = PairingQr.encode(url, identity.pin, window);
-            check(compact.length() == 112 && compact.length() < qr.length() / 2);
+            PairRequest forgotten = new PairRequest(oldCompact.toString(), context, fixture.store);
+            check(forgotten.reconnect() == null && "pairProtocolUpdate".equals(forgotten.failureMessage()));
+            rejects(() -> forgotten.request("Phone fixture"));
+            PairRequest future = new PairRequest(PairingQr.encode(url, identity.pin, window, 3), context, fixture.store);
+            check("pairPhoneProtocolUpdate".equals(future.failureMessage()));
+            rejects(future::reconnect);
+            rejects(() -> future.request("Phone fixture"));
+            check(pairing.pending(SystemClock.elapsedRealtime()) == null);
+            String compact = PairingQr.encode(url, identity.pin, window, config.version);
+            check(compact.length() == 113 && compact.length() < qr.length() / 2);
             checkQrFrames(compact);
             checkStyledQr(context, compact);
             check(ScanActivity.recognizesQr(compact) && ScanActivity.recognizesQr(qr));
@@ -414,11 +423,11 @@ final class LanCheck {
             check(
                     requests.equals(
                             java.util.Arrays.asList(
-                                    "/v1/pair-status", "/v1/info", "/v1/pair-complete", "/v1/info")));
+                                    "/v2/pair-status", "/v1/info", "/v2/pair-complete", "/v1/info")));
             check(fixture.store.read().size() == 1);
             Phones.Phone pending = fixture.store.read().get(0);
             check(pairing.authenticate(pending.id, pending.secret));
-            checkAddressRepair(context, fixture, qr, pending, pairing, requests, afterInfo, catalog);
+            checkAddressRepair(context, fixture, compact, pending, pairing, requests, afterInfo, catalog);
             Phones.Phone awaiting = new Phones.Phone(url, pending.pin, pending.certificate, pending.id, pending.secret, pending.name, "", true);
             LanTv adapter = new LanTv(context, fixture.store, awaiting, catalog);
             int writesBefore = writes[0];
@@ -566,20 +575,20 @@ final class LanCheck {
             String movedUrl = url.replace("127.0.0.1", "127.0.0.2");
             Phones.Phone original = resumed.phone;
             fixture.store.put(original);
-            Phones.Phone obsolete = fixture.store.putPending(original, awaiting.withPendingProtocol(1));
+            Phones.Phone obsolete = fixture.store.putPending(original, awaiting.withPendingProtocol(config.version));
             for (String platform : Arrays.asList("lg", "android")) {
                 profile.set(platform.equals("android") ? null : platform);
                 if (platform.equals("android")) {
                     damageReplacement(fixture, original, pairing);
                     failGrantWrite.set(true);
                 }
-                String newQr = PairingQr.encode(movedUrl, identity.pin, pairing.open(SystemClock.elapsedRealtime()));
+                String newQr = PairingQr.encode(movedUrl, identity.pin, pairing.open(SystemClock.elapsedRealtime()), 2);
                 PairRequest repair = new PairRequest(newQr, context, fixture.store);
                 requests.clear();
                 check(repair.reconnect() == null);
                 repair.request("Phone fixture");
                 if (platform.equals("lg")) check(obsolete.samePairing(fixture.store.recovery(original, true))
-                        && requests.equals(Arrays.asList("/v1/info", "/v1/info", "/v1/pair-complete", "/v1/info", "/v1/pair")));
+                        && requests.equals(Arrays.asList("/v1/info", "/v1/info", "/v2/pair-complete", "/v1/info", "/v2/pair")));
                 check(repair.poll() == null);
                 pairing.approve(repair.nonce, SystemClock.elapsedRealtime());
                 rejects(repair::poll);
@@ -589,7 +598,7 @@ final class LanCheck {
                 check(!new LanTv(context, fresh, original, catalog).connect());
                 profile.set("android");
                 requests.clear();
-                check(resumed.online && resumed.ensureRemoteConnection() && resumed.readRemote().has("commands") && !requests.contains("/v1/pair-complete"));
+                check(resumed.online && resumed.ensureRemoteConnection() && resumed.readRemote().has("commands") && !requests.contains("/v2/pair-complete"));
                 Phones.Phone approved = fresh.read().get(0);
                 check(!approved.pending && !approved.credential().equals(original.credential()) && approved.url.equals(movedUrl)
                         && approved.name.equals(original.name) && pairing.authenticate(approved.id, approved.secret)
@@ -686,7 +695,7 @@ final class LanCheck {
 
     private static void checkPairingRotation(android.app.Instrumentation test, PhoneFixture fixture, Pairing pairing,
             TlsIdentity identity, String url, List<String> requests, AtomicReference<HeldPairing> held) throws Exception {
-        String qr = PairingQr.encode(url, identity.pin, pairing.open(SystemClock.elapsedRealtime()));
+        String qr = PairingQr.encode(url, identity.pin, pairing.open(SystemClock.elapsedRealtime()), 2);
         MainActivity original = LiveUiCheck.launch(test), current = original;
         HeldPairing exchange = new HeldPairing();
         held.set(exchange);
@@ -725,9 +734,9 @@ final class LanCheck {
             Phones.Phone saved = fixture.store.read().get(0);
             List<String> observed = new ArrayList<>(requests);
             check(!saved.pending && pairing.authenticate(saved.id, saved.secret)
-                    && Collections.frequency(observed, "/v1/pair") == 1
-                    && Collections.frequency(observed, "/v1/pair-status") == 1
-                    && Collections.frequency(observed, "/v1/pair-complete") == 1);
+                    && Collections.frequency(observed, "/v2/pair") == 1
+                    && Collections.frequency(observed, "/v2/pair-status") == 1
+                    && Collections.frequency(observed, "/v2/pair-complete") == 1);
             Phones installed = new Phones(test.getTargetContext());
             check(installed.read().stream().noneMatch(phone -> phone.pin.equals(saved.pin)));
             installed.put(saved);
@@ -894,7 +903,7 @@ final class LanCheck {
                             hex.toString(),
                             java.util.Base64.getUrlEncoder()
                                     .withoutPadding()
-                                    .encodeToString(token)));
+                                    .encodeToString(token), 2));
         }
         JSONObject themes = new Catalog(context).data.getJSONObject("themes");
         for (String qr : samples)

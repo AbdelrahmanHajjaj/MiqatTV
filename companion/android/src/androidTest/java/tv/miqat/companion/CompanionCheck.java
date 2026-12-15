@@ -22,7 +22,7 @@ import java.util.*;
 
 /** Run only on an explicitly selected owned phone emulator; no TV/device integration. */
 public final class CompanionCheck extends Instrumentation {
-    private String rollbackPhase;
+    private String rollbackPhase, pairingPhase;
     String expectedOrientation = "";
     String presentation = "";
     String backgroundSuite = "";
@@ -58,6 +58,7 @@ public final class CompanionCheck extends Instrumentation {
         mapNetwork = arguments != null && "true".equals(arguments.getString("map-network", "false"));
         captures = arguments != null && "true".equals(arguments.getString("capture", "false"));
         String suite = arguments == null ? "" : arguments.getString("suite", "");
+        if (suite.equals("live-upgrade")) pairingPhase = arguments.getString("phase", "");
         if (suite.equals("update-rollback")) rollbackPhase = arguments.getString("phase", "");
         if (suite.equals("phone-radio")) radio = arguments.getString("case", "fixture");
         backgroundSuite = suite.startsWith("phone-background-") ? suite : "";
@@ -116,6 +117,12 @@ public final class CompanionCheck extends Instrumentation {
         Bundle result = new Bundle();
         int count = 0;
         try {
+            if (pairingPhase != null) {
+                LiveUiCheck.upgrade(this, pairingPhase);
+                result.putString("stream", "PASS: paired TV " + pairingPhase + "\n");
+                finish(-1, result);
+                return;
+            }
             if (rollbackPhase != null) {
                 PhoneUpdateRollbackCheck.run(this, rollbackPhase);
                 result.putString("stream", "PASS: rollback " + rollbackPhase + ", prayer alarm registered\n");

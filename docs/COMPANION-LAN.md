@@ -37,22 +37,24 @@ window, 16 phones, body and timeout bounds) are in
 4. The approved phone fetches its credential, then acknowledges completion, which
    ends the exchange.
 
-Endpoints: `/v1/info`, `/v1/pair`, `/v1/pair-status`, `/v1/pair-complete`,
-`/v1/settings`, `/v1/remote`, `/v1/command`, and on Android TV only
-`/v1/adhan-default` and `/v1/adhan-fajr`. There is no update-install endpoint.
+Protocol 2 keeps GET `/v1/info`, `/v1/settings` and `/v1/remote` with the
+`Miqat-Protocol` header. POST routes are `/v2/pair`, `/v2/pair-status`,
+`/v2/pair-complete`, `/v2/settings`, `/v2/command` and on Android TV only
+`/v2/adhan-default` and `/v2/adhan-fajr`. There is no update-install endpoint.
 
-Android TV reports its protocol in authenticated `/v1/info` JSON and the `Miqat-Protocol` header. Discovery accepts a v1 route with the peer's version header.
+Both TVs report their version in authenticated identity JSON and send the header on success, 403 and 409.
+A phone can complete only a current pending grant after a matching 403. New pairing, sync and uploads require matching versions.
 Headerless v1 means version 1. Writes use the declared version in their route. An authenticated upload while a recording is in progress returns `busy`.
 After validation and authorization, a protocol mismatch returns HTTP 409, the TV's version header and `{"error":"protocol-mismatch"}` without changing grants or settings.
 
-## QR schema 3
+## QR schema 4
 
-`MIQ3:` followed by 107 Base45 characters (QR alphanumeric mode). The decoded
-71-byte frame is: schema byte `3`, four IPv4 octets, a two-byte big-endian port,
-the 32-byte certificate pin and the 32-byte pairing token. Wrong lengths,
+`MIQ4:` is followed by 108 Base45 characters (QR alphanumeric mode). The decoded
+72-byte frame contains schema byte `4`, four IPv4 octets, a two-byte big-endian port,
+the 32-byte certificate pin, the 32-byte pairing token and a protocol byte (2–255). Wrong lengths,
 alphabets, overflowing groups and zero ports are rejected, and normal address
-checks run before any network I/O. JSON schemas 1 and 2 with type
-`miqat-tv-pair` are still accepted. [Base45](https://www.rfc-editor.org/rfc/rfc9285.html)
+checks run before any network I/O. MIQ3 and JSON schemas 1 and 2 identify v1
+for saved-TV repair. [Base45](https://www.rfc-editor.org/rfc/rfc9285.html)
 is an encoding, not encryption.
 
 Both TVs render the code with error correction H, a 49×49 module symbol, a
@@ -89,7 +91,11 @@ are never retried automatically.
 ## Remote commands
 
 `GET /v1/remote` returns the offered actions, discovered inputs and media state.
-`POST /v1/command` accepts only `{id,value}` with an ID from `lan.json`
+An updated phone can still control a saved v1 TV after confirming its pinned
+identity, platform and grant. It sends only recognised actions from fresh
+inventory to `/v1/command` with version 1.
+
+`POST /v2/command` accepts only `{id,value}` with an ID from `lan.json`
 (`device.home`, `device.inputs`, `device.exit-input`, `radio.play`, `radio.stop`,
 `tests.adhan-short`, `tests.cancel`). It cannot approve pairing or run OS commands
 or arbitrary intents.

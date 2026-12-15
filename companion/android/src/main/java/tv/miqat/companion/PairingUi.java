@@ -216,7 +216,7 @@ final class PairingUi {
                     if (generation == pairGeneration) {
                         cancelPairing();
                         a.render();
-                        a.notice("pair_failed");
+                        a.notice(request.failureMessage());
                     } else a.render();
                 });
     }

@@ -92,12 +92,42 @@ final class LiveUiCheck {
     }
 
     static void click(Instrumentation test,MainActivity a,String tag){test.runOnMainSync(()->{View control=a.getWindow().getDecorView().findViewWithTag(tag);check(control!=null&&control.isEnabled(),"Missing enabled phone control: "+tag);control.performClick();});}
+    static void upgrade(Instrumentation test,String phase)throws Exception {
+        check(android.os.Build.HARDWARE.contains("ranchu"),"Owned emulator only");
+        var context=test.getTargetContext();
+        Phones store=new Phones(context);
+        check(java.util.Arrays.asList("pair","older-phone","older-tv","sync").contains(phase),"Unknown upgrade phase");
+        if(phase.equals("pair")){
+            String qr=new String(Files.readAllBytes(new File(context.getFilesDir(),"companion-live-qr.json").toPath()),StandardCharsets.UTF_8);
+            PairRequest request=new PairRequest(qr,context,store);
+            check(request.reconnect()==null,"Fresh pairing");
+            request.request("Companion integration fixture");
+            until(()->request.poll()!=null);
+        }
+        check(store.read().size()==1,"One saved TV survives replacement");
+        LanTv tv=new LanTv(context,store,store.read().get(0),new Catalog(context));
+        boolean online=tv.connect();
+        if(phase.equals("older-phone")){
+            check("pairPhoneProtocolUpdate".equals(tv.peerMessage),"Update phone");
+            return;
+        }
+        check(online && "accepted".equals(tv.command("tests.cancel","").getString("status")),"Paired remote");
+        if(phase.equals("older-tv")){
+            LanCheck.rejects(tv::read);
+            check("pairProtocolUpdate".equals(tv.peerMessage),"Update TV");
+        }else{
+            var values=tv.read().getValues();
+            String size="110".equals(values.get("display.size"))?"100":"110";
+            check(tv.apply(values,java.util.Collections.singletonMap("display.size",size)).getStatus().equals("saved")
+                && size.equals(tv.read().getValues().get("display.size")),"Same-version sync");
+        }
+    }
     static void run(Instrumentation test,String expectedProfile)throws Exception {
         check(android.os.Build.HARDWARE.contains("ranchu")||android.os.Build.FINGERPRINT.contains("generic"),"Owned emulator only");
         android.content.Context context=test.getTargetContext();Phones store=new Phones(context);check(store.read().isEmpty(),"Fresh companion emulator trust required");
         File qrFile=new File(context.getFilesDir(),"companion-live-qr.json"),ready=new File(context.getFilesDir(),"companion-ui-offline-ready"),go=new File(context.getFilesDir(),"companion-ui-offline-go");
         check(!ready.exists()&&!go.exists(),"No stale bridge phase may be reused");
-        String qr=new String(Files.readAllBytes(qrFile.toPath()),StandardCharsets.UTF_8);String pin=qr.startsWith("MIQ3:")?PairingQr.decode(qr).pin:Json.string(Json.read(qr),"pin");
+        String qr=new String(Files.readAllBytes(qrFile.toPath()),StandardCharsets.UTF_8);String pin=PairingQr.isCompact(qr)?PairingQr.decode(qr).pin:Json.string(Json.read(qr),"pin");
         MainActivity[] current={null};String previous=context.getSharedPreferences("companion",0).getString("language","system");
         String previousName=context.getSharedPreferences("companion",0).getString("phone-name",null);
         try {
@@ -143,7 +173,7 @@ final class LiveUiCheck {
                     JSONObject synced = verifier.call("GET","/v1/settings",null,phone.credential()).body.getJSONObject("values");
                     check(synced.getString("prayer.method").equals("UMM_AL_QURA") && synced.getString("prayer.asr").equals("hanafi"),
                             "Location-only sync follows the new city method and keeps the selected TV Asr school");
-                    JSONObject reset = verifier.call("POST", "/v1/settings", new JSONObject().put("expected", synced)
+                    JSONObject reset = verifier.call("POST", verifier.postRoute("settings"), new JSONObject().put("expected", synced)
                             .put("changes", Json.object("prayer.location", "cairo").put("prayer.asr", "hanafi")), phone.credential()).body;
                     JSONObject cairo = reset.getJSONObject("values");
                     check(reset.getString("status").equals("saved") && cairo.getString("prayer.location").equals("cairo")

@@ -55,7 +55,7 @@ identities.load({read: function () { return null; }, write: function (value) {
       if (process.argv[2] === '--phone' && pending && pending.name === 'Companion integration fixture' && !pairing.state(now()).approved) { pairing.approve(pending.nonce, now()); }
     }, '127.0.0.1', selected, function (error) {
       if (error) { fail(error); return; }
-      send({event: 'ready', qr: {type: 'miqat-tv-pair', version: config.qrVersion, url: 'https://127.0.0.1:' + listener.port(),
+      send({event: 'ready', qr: {type: 'miqat-tv-pair', version: config.qrVersion, protocolVersion: config.version, url: 'https://127.0.0.1:' + listener.port(),
         pin: identity.pin, token: pairing.open(now())}, certificate: identity.certificate, stats: stats()});
     }, true);
   } catch (failure) { fail(failure); }

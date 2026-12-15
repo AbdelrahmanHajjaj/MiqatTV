@@ -18,6 +18,7 @@ public final class AppearanceCycleDeviceCheck extends Instrumentation {
     private boolean onlineCheck, onlineNetwork, companionCheck,companionHost;
     private boolean sizeCheck, sizeWindows, dockTimeout, updateVisit;
     private String sizeRefresh;
+    private boolean retainPairing;
 
     private boolean opacityCheck, callCheck;
 
@@ -28,6 +29,7 @@ public final class AppearanceCycleDeviceCheck extends Instrumentation {
         if (requested != null && !requested.equals("opacity") && !requested.equals("call") && !requested.equals("prayer") && !requested.equals("ui") && !requested.equals("online") && !requested.equals("online-network") && !requested.equals("size") && !requested.equals("size-windows") && !dockTimeout && !updateVisit && !requested.equals("companion") && !requested.equals("companion-host")) throw new IllegalArgumentException("Unknown device check: " + requested);
         companionCheck = "companion".equals(requested);
         companionHost = "companion-host".equals(requested);
+        retainPairing = companionHost && "true".equals(arguments.getString("retain"));
         opacityCheck = "opacity".equals(requested);
         callCheck = "call".equals(requested);
         prayerCheck = "prayer".equals(requested);
@@ -42,7 +44,7 @@ public final class AppearanceCycleDeviceCheck extends Instrumentation {
     }
 
     @Override public void onStart() {
-        if (companionHost) { CompanionDeviceCheck.host(this); return; }
+        if (companionHost) { CompanionDeviceCheck.host(this,retainPairing); return; }
         if (companionCheck) { CompanionDeviceCheck.run(this); return; }
 
         if (opacityCheck) { MihrabOpacityDeviceCheck.run(this); return; }
