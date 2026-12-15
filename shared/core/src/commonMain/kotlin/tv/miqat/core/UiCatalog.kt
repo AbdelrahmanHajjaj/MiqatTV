@@ -1,4 +1,4 @@
-// Generated from shared/data/ui-contract.json and its canonical catalogs by tools/ui-contract.mjs. Do not edit.
+// Generated from shared UI definitions, TV layout and canonical catalogs by tools/ui-contract.mjs. Do not edit.
 package tv.miqat.core
 
 internal object UiCatalog {

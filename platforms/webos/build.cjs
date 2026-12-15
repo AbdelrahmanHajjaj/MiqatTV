@@ -6,6 +6,7 @@ const acorn = require('acorn');
 const themeStyle = require('./app/theme-style');
 const {checkUi} = require('./check-ui.cjs');
 const {renderWebosUiValidator} = require('../../tools/ui-enforcement-webos.mjs');
+const {resolveTvUi, tvGapFiles} = require('../../tools/tv-ui-profile.mjs');
 const {indexedStrings} = require('../../tools/strings.mjs');
 const adhanRoot = path.resolve(path.dirname(require.resolve('adhan')), '../..');
 const root = path.resolve(__dirname, '../..');
@@ -18,8 +19,10 @@ const compact = value => Array.isArray(value) ? value.map(text => text.replace(/
 const strings = Object.fromEntries(Object.entries(indexedStrings(json('shared/data/strings.json'))).map(([key, entry]) => [key, {...entry, ar: compact(entry.ar), en: compact(entry.en)}]));
 const write = (p, text) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); };
 execFileSync(process.execPath, [path.join(root, 'tools/validate-shared.mjs')], { stdio: 'inherit' });
-const uiValidator = renderWebosUiValidator(json('shared/data/ui-contract.json'),
-  json('platforms/webos/ui-gaps.json'), json('platforms/webos/ui-choice-gaps.json'));
+const controls = json('shared/data/ui-contract.json');
+const {gapFile, choiceGapFile} = tvGapFiles.webos;
+const lg = resolveTvUi(controls, json('shared/data/tv-ui-contract.json'), 'webos', json(gapFile), json(choiceGapFile));
+const uiValidator = renderWebosUiValidator(controls, lg.gaps, lg.choiceGaps);
 if (read('platforms/webos/ui-validator.js') !== uiValidator) {
   throw new Error('LG UI validator is stale; run node tools/catalogs.mjs');
 }

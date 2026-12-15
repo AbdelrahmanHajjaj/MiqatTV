@@ -1,0 +1,919 @@
+{
+  "layout": {
+    "sections": {
+      "prayer": [
+        {
+          "id": "prayer.location",
+          "choices": "definition",
+          "default": "cairo"
+        },
+        {
+          "id": "prayer.method",
+          "choices": "definition",
+          "default": "city-default"
+        },
+        {
+          "id": "prayer.asr",
+          "component": "segments",
+          "choices": [
+            "shafi",
+            "hanafi"
+          ],
+          "default": "shafi"
+        },
+        {
+          "id": "prayer.zone",
+          "choices": "definition",
+          "default": "system"
+        },
+        {
+          "id": "prayer.hijri",
+          "default": "0"
+        },
+        {
+          "id": "prayer.facing",
+          "defaultSource": "unset-bearing"
+        },
+        {
+          "id": "prayer.today"
+        },
+        {
+          "id": "prayer.online"
+        }
+      ],
+      "reminders": [
+        {
+          "id": "reminders.enabled",
+          "default": "true"
+        },
+        {
+          "id": "prayer.offsets"
+        },
+        {
+          "id": "reminders.before",
+          "choices": [
+            "5",
+            "10",
+            "15",
+            "20",
+            "30",
+            "0"
+          ],
+          "default": "15"
+        },
+        {
+          "id": "reminders.spoken",
+          "default": "true"
+        },
+        {
+          "id": "reminders.adhan",
+          "default": "true"
+        },
+        {
+          "id": "reminders.pause-media",
+          "component": "toggle",
+          "default": "false"
+        },
+        {
+          "id": "reminders.announce",
+          "default": "true"
+        },
+        {
+          "id": "reminders.voice",
+          "choices": "definition",
+          "default": "almalki"
+        },
+        {
+          "id": "reminders.fajr-voice",
+          "choices": "definition",
+          "default": "chebae_fajr"
+        },
+        {
+          "id": "reminders.volume",
+          "default": "100"
+        },
+        {
+          "id": "reminders.close",
+          "component": "segments",
+          "choices": [
+            "0",
+            "1",
+            "5",
+            "10"
+          ],
+          "default": "10"
+        },
+        {
+          "id": "reminders.per-prayer"
+        },
+        {
+          "id": "tests.open"
+        }
+      ],
+      "radio": [
+        {
+          "id": "radio.station",
+          "choices": "definition",
+          "default": "cairo"
+        },
+        {
+          "id": "radio.playback",
+          "defaultSource": "live-playback"
+        },
+        {
+          "id": "radio.play"
+        },
+        {
+          "id": "radio.stop"
+        },
+        {
+          "id": "radio.resume",
+          "default": "true"
+        },
+        {
+          "id": "radio.screen-off",
+          "component": "segments",
+          "choices": [
+            "0",
+            "15",
+            "-1"
+          ],
+          "default": "0"
+        }
+      ],
+      "display": [
+        {
+          "id": "display.language",
+          "component": "segments",
+          "choices": [
+            "system",
+            "ar",
+            "en"
+          ],
+          "default": "system"
+        },
+        {
+          "id": "display.digits",
+          "component": "segments",
+          "choices": [
+            "auto",
+            "western",
+            "eastern"
+          ],
+          "default": "auto"
+        },
+        {
+          "id": "display.clock",
+          "component": "segments",
+          "choices": [
+            "system",
+            "12",
+            "24"
+          ],
+          "default": "12"
+        },
+        {
+          "id": "display.size",
+          "default": "100"
+        },
+        {
+          "id": "display.hide-system-apps",
+          "default": "false"
+        },
+        {
+          "id": "display.quick-labels",
+          "default": "false"
+        },
+        {
+          "id": "display.bar-mode",
+          "choices": [
+            "hidden",
+            "tab",
+            "off"
+          ],
+          "default": "hidden"
+        },
+        {
+          "id": "display.bar-position",
+          "component": "segments",
+          "choices": [
+            "top",
+            "bottom"
+          ],
+          "default": "bottom"
+        },
+        {
+          "id": "display.bar-timeout",
+          "component": "segments",
+          "choices": [
+            "0",
+            "10",
+            "20",
+            "30"
+          ],
+          "default": "0"
+        },
+        {
+          "id": "display.open-bar"
+        },
+        {
+          "id": "display.open-clock"
+        }
+      ],
+      "appearance": [
+        {
+          "id": "appearance.presets",
+          "component": "carousel",
+          "screen": "appearance",
+          "choices": "definition",
+          "default": "mihrab"
+        },
+        {
+          "id": "appearance.advanced",
+          "component": "disclosure",
+          "screen": "appearance"
+        },
+        {
+          "id": "appearance.theme",
+          "component": "carousel",
+          "screen": "customize",
+          "choices": "definition",
+          "default": "mihrab"
+        },
+        {
+          "id": "appearance.background",
+          "component": "carousel",
+          "screen": "customize",
+          "choices": "definition",
+          "default": "miqat_signature"
+        },
+        {
+          "id": "appearance.apply",
+          "screen": "appearance"
+        },
+        {
+          "id": "appearance.countdown",
+          "component": "segments",
+          "choices": [
+            "mihrab",
+            "compact",
+            "hidden"
+          ],
+          "default": "mihrab"
+        },
+        {
+          "id": "appearance.position",
+          "component": "segments",
+          "by": "appearance.countdown",
+          "cases": {
+            "mihrab": {
+              "choices": [
+                "auto",
+                "left",
+                "right"
+              ],
+              "default": "auto"
+            },
+            "compact": {
+              "choices": [
+                "top",
+                "bottom"
+              ],
+              "default": "top"
+            },
+            "hidden": {
+              "inactive": "placeholder"
+            }
+          }
+        },
+        {
+          "id": "appearance.prayers",
+          "component": "segments",
+          "choices": [
+            "all",
+            "current",
+            "next",
+            "both",
+            "none"
+          ],
+          "default": "all"
+        },
+        {
+          "id": "appearance.favourites",
+          "component": "segments",
+          "choices": [
+            "two_rows",
+            "classic"
+          ],
+          "default": "two_rows"
+        },
+        {
+          "id": "appearance.mihrab-opacity",
+          "default": "85"
+        },
+        {
+          "id": "appearance.lighting",
+          "defaultSource": "active-preset-lighting"
+        },
+        {
+          "id": "appearance.cycle",
+          "component": "segments",
+          "choices": [
+            "0",
+            "15",
+            "30"
+          ],
+          "default": "0"
+        },
+        {
+          "id": "appearance.focus-lighting",
+          "default": "false"
+        },
+        {
+          "id": "appearance.reduce-motion",
+          "default": "false"
+        },
+        {
+          "id": "appearance.reset"
+        },
+        {
+          "id": "appearance.home"
+        }
+      ],
+      "network": [
+        {
+          "id": "network.settings"
+        }
+      ],
+      "device": [
+        {
+          "id": "device.companion"
+        },
+        {
+          "id": "device.settings"
+        },
+        {
+          "id": "device.home"
+        },
+        {
+          "id": "device.inputs"
+        },
+        {
+          "id": "device.apps"
+        },
+        {
+          "id": "device.screensaver"
+        },
+        {
+          "id": "device.remote"
+        },
+        {
+          "id": "device.health"
+        },
+        {
+          "id": "device.repair",
+          "default": "false"
+        },
+        {
+          "id": "device.about"
+        },
+        {
+          "id": "device.startup",
+          "defaultSource": "registered-startup"
+        },
+        {
+          "id": "device.startup-show-input",
+          "default": "false"
+        },
+        {
+          "id": "device.startup-input",
+          "choices": [
+            "DTV",
+            "ATV",
+            "HDMI_1",
+            "HDMI_2",
+            "HDMI_3",
+            "HDMI_4",
+            "AV_1",
+            "AV_2",
+            "COMP_1"
+          ],
+          "default": "DTV",
+          "when": {
+            "device.startup-show-input": "true"
+          },
+          "choiceSource": "available-inputs"
+        },
+        {
+          "id": "device.exit-input"
+        }
+      ],
+      "tests": [
+        {
+          "id": "tests.prayer",
+          "choices": [
+            "0",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "default": "0"
+        },
+        {
+          "id": "tests.banner"
+        },
+        {
+          "id": "tests.card"
+        },
+        {
+          "id": "tests.adhan-short"
+        },
+        {
+          "id": "tests.adhan-full"
+        },
+        {
+          "id": "tests.spoken"
+        },
+        {
+          "id": "tests.announcement"
+        },
+        {
+          "id": "tests.background"
+        },
+        {
+          "id": "tests.cancel"
+        }
+      ],
+      "offsets": [
+        {
+          "id": "offsets.fajr",
+          "default": "0"
+        },
+        {
+          "id": "offsets.sunrise",
+          "default": "0"
+        },
+        {
+          "id": "offsets.dhuhr",
+          "default": "0"
+        },
+        {
+          "id": "offsets.asr",
+          "default": "0"
+        },
+        {
+          "id": "offsets.maghrib",
+          "default": "0"
+        },
+        {
+          "id": "offsets.isha",
+          "default": "0"
+        },
+        {
+          "id": "offsets.reset"
+        }
+      ],
+      "prayer-day": [
+        {
+          "id": "prayer.adhan-fajr",
+          "default": "true"
+        },
+        {
+          "id": "prayer.adhan-dhuhr",
+          "default": "true"
+        },
+        {
+          "id": "prayer.adhan-asr",
+          "default": "true"
+        },
+        {
+          "id": "prayer.adhan-maghrib",
+          "default": "true"
+        },
+        {
+          "id": "prayer.adhan-isha",
+          "default": "true"
+        }
+      ],
+      "about": [
+        {
+          "id": "about.check-updates",
+          "section": "device"
+        },
+        {
+          "id": "about.changelog",
+          "section": "device"
+        },
+        {
+          "id": "about.credits",
+          "section": "device"
+        },
+        {
+          "id": "about.auto-updates",
+          "default": "false",
+          "section": "device"
+        }
+      ],
+      "app-menu": [
+        {
+          "id": "favourites.remove",
+          "section": "favourites"
+        },
+        {
+          "id": "favourites.move-earlier",
+          "section": "favourites"
+        },
+        {
+          "id": "favourites.move-later",
+          "section": "favourites"
+        },
+        {
+          "id": "favourites.add",
+          "section": "favourites"
+        },
+        {
+          "id": "favourites.replace",
+          "section": "favourites"
+        },
+        {
+          "id": "apps.uninstall",
+          "section": "apps"
+        },
+        {
+          "id": "favourites.cancel",
+          "section": "favourites"
+        }
+      ],
+      "pairing": [
+        {
+          "id": "pairing.open"
+        },
+        {
+          "id": "pairing.revoke"
+        },
+        {
+          "id": "pairing.reject"
+        },
+        {
+          "id": "pairing.approve"
+        },
+        {
+          "id": "pairing.cancel"
+        }
+      ],
+      "adhan": [
+        {
+          "id": "adhan.quiet-input"
+        }
+      ]
+    },
+    "platforms": {
+      "android-tv": {
+        "gapFile": "platforms/android-tv/src/androidTest/assets/ui-gaps.json",
+        "rows": [
+          {
+            "id": "appearance.theme",
+            "choiceCondition": {
+              "custom": "imported-palette"
+            }
+          },
+          {
+            "id": "about.check-updates",
+            "when": "sideloaded"
+          },
+          {
+            "id": "about.auto-updates",
+            "when": "sideloaded"
+          }
+        ],
+        "surfaceOrder": {},
+        "excluded": [],
+        "choiceGapFile": "platforms/android-tv/src/androidTest/assets/ui-choice-gaps.json"
+      },
+      "webos": {
+        "gapFile": "platforms/webos/ui-gaps.json",
+        "rows": [
+          {
+            "id": "reminders.enabled",
+            "default": "false"
+          },
+          {
+            "id": "reminders.spoken",
+            "default": "false"
+          },
+          {
+            "id": "reminders.close",
+            "default": "0"
+          },
+          {
+            "id": "reminders.volume",
+            "default": "60"
+          },
+          {
+            "id": "display.language",
+            "default": "ar"
+          },
+          {
+            "id": "display.bar-position",
+            "default": "top"
+          },
+          {
+            "id": "display.bar-timeout",
+            "default": "20"
+          },
+          {
+            "id": "reminders.before",
+            "choices": [
+              "0",
+              "5",
+              "10",
+              "15",
+              "20",
+              "30"
+            ]
+          },
+          {
+            "id": "appearance.position",
+            "cases": {
+              "mihrab": {
+                "choices": [
+                  "auto",
+                  "left",
+                  "right"
+                ],
+                "default": "auto"
+              },
+              "compact": {
+                "choices": [
+                  "top",
+                  "bottom"
+                ],
+                "default": "top"
+              },
+              "hidden": {
+                "inactive": "omitted"
+              }
+            }
+          }
+        ],
+        "surfaceOrder": {
+          "device": [
+            "device.startup",
+            "device.startup-show-input",
+            "device.startup-input",
+            "device.inputs",
+            "device.apps",
+            "device.settings",
+            "device.companion",
+            "device.health",
+            "device.exit-input",
+            "device.about"
+          ],
+          "about": [
+            "about.changelog",
+            "about.credits",
+            "about.check-updates"
+          ]
+        },
+        "excluded": [],
+        "choiceGapFile": "platforms/webos/ui-choice-gaps.json"
+      },
+      "preview": {
+        "gapFile": "site/src/screens/about-update-gaps.json",
+        "rows": [
+          {
+            "id": "display.language",
+            "defaultSource": "page-language"
+          },
+          {
+            "id": "display.digits",
+            "choices": [
+              "western",
+              "eastern"
+            ],
+            "defaultSource": "language-digits"
+          },
+          {
+            "id": "prayer.method",
+            "choices": [
+              "EGYPTIAN",
+              "UMM_AL_QURA",
+              "MUSLIM_WORLD_LEAGUE",
+              "KARACHI",
+              "DUBAI",
+              "KUWAIT",
+              "QATAR",
+              "NORTH_AMERICA",
+              "MOON_SIGHTING_COMMITTEE",
+              "SINGAPORE",
+              "FRANCE",
+              "TURKEY",
+              "RUSSIA",
+              "JAKIM",
+              "KEMENAG",
+              "TUNISIA",
+              "ALGERIA",
+              "MOROCCO",
+              "GULF"
+            ],
+            "defaultSource": "city-method"
+          },
+          {
+            "id": "appearance.theme",
+            "choices": "presets"
+          },
+          {
+            "id": "appearance.background",
+            "default": "theme"
+          },
+          {
+            "id": "appearance.lighting",
+            "default": "35"
+          }
+        ],
+        "surfaceOrder": {
+          "prayer": [
+            "prayer.location",
+            "prayer.method",
+            "prayer.asr",
+            "prayer.hijri",
+            "prayer.facing",
+            "prayer.online"
+          ],
+          "radio": [
+            "radio.playback",
+            "radio.station",
+            "radio.resume",
+            "radio.screen-off"
+          ],
+          "device": [
+            "device.settings",
+            "device.home",
+            "device.inputs",
+            "device.screensaver",
+            "device.remote",
+            "device.health",
+            "device.companion",
+            "device.about",
+            "device.repair"
+          ],
+          "home-links": [
+            "prayer.today",
+            "device.apps"
+          ],
+          "home-radio": [
+            "radio.play",
+            "radio.stop"
+          ]
+        },
+        "excluded": [
+          {
+            "id": "prayer.zone",
+            "reason": "The preview prayer settings and Prayer Day screen omit this editor."
+          },
+          {
+            "id": "reminders.enabled",
+            "reason": "The preview offers a smaller set of reminder controls."
+          },
+          {
+            "id": "reminders.spoken",
+            "reason": "The preview offers a smaller set of reminder controls."
+          },
+          {
+            "id": "reminders.pause-media",
+            "reason": "The preview offers a smaller set of reminder controls."
+          },
+          {
+            "id": "reminders.announce",
+            "reason": "The preview offers a smaller set of reminder controls."
+          },
+          {
+            "id": "reminders.volume",
+            "reason": "The preview offers a smaller set of reminder controls."
+          },
+          {
+            "id": "reminders.close",
+            "reason": "The preview offers a smaller set of reminder controls."
+          },
+          {
+            "id": "reminders.per-prayer",
+            "reason": "The preview offers a smaller set of reminder controls."
+          },
+          {
+            "id": "tests.open",
+            "reason": "The preview offers a smaller set of reminder controls."
+          },
+          {
+            "id": "display.hide-system-apps",
+            "reason": "The preview display settings omit this TV control."
+          },
+          {
+            "id": "display.bar-timeout",
+            "reason": "The preview display settings omit this TV control."
+          },
+          {
+            "id": "display.open-bar",
+            "reason": "The preview display settings omit this TV control."
+          },
+          {
+            "id": "display.open-clock",
+            "reason": "The preview display settings omit this TV control."
+          },
+          {
+            "id": "appearance.focus-lighting",
+            "reason": "The preview Appearance page omits this TV control."
+          },
+          {
+            "id": "appearance.home",
+            "reason": "The preview Appearance page omits this TV control."
+          },
+          {
+            "id": "about.check-updates",
+            "reason": "The preview device and About screens omit this TV operation."
+          },
+          {
+            "id": "about.changelog",
+            "reason": "The preview device and About screens omit this TV operation."
+          },
+          {
+            "id": "about.credits",
+            "reason": "The preview device and About screens omit this TV operation."
+          },
+          {
+            "id": "device.startup",
+            "reason": "The preview device and About screens omit this TV operation."
+          },
+          {
+            "id": "device.startup-show-input",
+            "reason": "The preview device and About screens omit this TV operation."
+          },
+          {
+            "id": "device.startup-input",
+            "reason": "The preview device and About screens omit this TV operation."
+          },
+          {
+            "id": "device.exit-input",
+            "reason": "The preview device and About screens omit this TV operation."
+          },
+          {
+            "id": "tests.prayer",
+            "reason": "The preview has no TV alert-test menu."
+          },
+          {
+            "id": "tests.banner",
+            "reason": "The preview has no TV alert-test menu."
+          },
+          {
+            "id": "tests.card",
+            "reason": "The preview has no TV alert-test menu."
+          },
+          {
+            "id": "tests.adhan-short",
+            "reason": "The preview has no TV alert-test menu."
+          },
+          {
+            "id": "tests.adhan-full",
+            "reason": "The preview has no TV alert-test menu."
+          },
+          {
+            "id": "tests.spoken",
+            "reason": "The preview has no TV alert-test menu."
+          },
+          {
+            "id": "tests.announcement",
+            "reason": "The preview has no TV alert-test menu."
+          },
+          {
+            "id": "tests.background",
+            "reason": "The preview has no TV alert-test menu."
+          },
+          {
+            "id": "tests.cancel",
+            "reason": "The preview has no TV alert-test menu."
+          },
+          {
+            "id": "offsets.reset",
+            "reason": "The preview edits the six offsets individually."
+          },
+          {
+            "id": "favourites.add",
+            "reason": "The preview app menu offers move, replace and cancel."
+          },
+          {
+            "id": "favourites.remove",
+            "reason": "The preview app menu offers move, replace and cancel."
+          },
+          {
+            "id": "adhan.quiet-input",
+            "reason": "The preview Adhan screen has no embedded input."
+          },
+          {
+            "id": "apps.uninstall",
+            "reason": "The preview uses example apps and offers no uninstall action."
+          }
+        ]
+      }
+    }
+  }
+}

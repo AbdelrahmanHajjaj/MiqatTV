@@ -1,41 +1,45 @@
 # Cross-platform UI and input contract
 
-This specifies the controls and input behaviour shared by the phone, Android TV,
-LG and the browser preview. Shells keep their own renderers, OS APIs and saved
-preference keys. The phone design is the common presentation reference; visual
-values come from [shared design](DESIGN.md) and editing rules from the
-[core](CORE.md).
+Miqat reuses control definitions and editing rules across Android phone, iPhone,
+Android TV, LG and the browser preview. The phone and TV profiles describe their
+respective layouts. Shells own rendering, platform APIs and preferences. Visual
+values come from [shared design](DESIGN.md) and editing rules from the [core](CORE.md).
 
 ## Defining controls
 
-Define a common control once in [ui-contract.json](../shared/data/ui-contract.json)
-with `shared: true`: ID, section, value kind, label reference, component, choices or
-numeric bounds, and save behaviour. Components are segments, a list picker or a
-carousel for choices; switches, steppers and buttons for toggles, numbers and
-actions; a disclosure for inline content; and a compass for the room bearing.
-The base contract also orders the shared Appearance rows.
+Give each reusable control an ID, value kind, bilingual label reference and
+save behaviour in [ui-contract.json](../shared/data/ui-contract.json). Define
+its full choice domain or numeric range there. Sharing a definition alone adds
+no row to a device. For every definition each target must do one of three things:
 
-Every shell must bind each control or declare why it cannot:
+- **Present it.** Choose the section, row order, component, offered choices and
+  default in the form-factor profile. A choice row may refer to the whole
+  definition or give an ordered selection of semantic values.
+- **Exclude it by design.** Record the ID and reason in the target's `excluded`
+  array. The preview, for example, deliberately offers a subset of TV controls.
+- **Declare a gap.** Give the intended control or missing choices a reason and
+  the state `unimplemented` or `os-unsupported`. The gap report lists outstanding
+  implementation work and platform restrictions. Design exclusions stay in the
+  profile. [Declared UI gaps](UI-GAPS.md)
 
-- Android TV and LG declare gaps in their `ui-gaps.json` and `ui-choice-gaps.json`;
-  these generate the [gap report](UI-GAPS.md).
-- The TV browser preview declares its automatic installation limit in the
-  [About update gaps](../site/src/screens/about-update-gaps.json).
-- The [phone profile](../shared/data/phone-ui-contract.json) gives exactly one
-  binding or disabled declaration per shared ID, with its section, default,
-  storage ID and choice aliases, plus phone-only controls such as widgets.
-  Its TV companion mode uses the target TV's profile for controls that act on
-  that TV.
+The [phone profile](../shared/data/phone-ui-contract.json) groups ordered rows in
+`layout.sections`. Rows select their component and optional Appearance screen.
+Native rows use the shell's picker or actions. A row with
+`defaultSource: "storage"` takes its default from the matching `storage` binding.
+This binding also owns the stored ID, introduction version and choice aliases.
+Resolve common gaps and the Android phone or iPhone decisions, then remove
+declared missing choice values. Local controls, actions and per-prayer fields
+retain their own definitions. Preserve stored keys and values across layout
+edits. A layout decision never authorizes a preference migration.
 
-A gap records a reason. Use `unimplemented` for a control awaiting implementation
-and `os-unsupported` for an operating system limit. Phone profiles also use
-`product-hidden` when the owner chooses to hide a control that the phone could support.
-Each phone platform records its own reason. Changes to gap states require owner approval.
-Unimplemented controls are hidden or locked but stay in the report. A catalog entry does not implement a
-control, and sharing must never reset or rename a user's saved values. OS-owned
-features (Home role, global key interception, screensaver selection, panel-off
-audio, global overlays) need declared capabilities; app-local features that have
-not been ported are gaps, not OS limitations.
+The [TV profile](../shared/data/tv-ui-contract.json) lists rows by surface.
+Android TV, webOS and preview inherit them. Each target can override row fields,
+replace surface ordering, and exclude rows. A row can name its live default
+source or select choices conditionally. Resolve target overrides and order along
+with the target's control and choice gap files. The preview records its update
+limit in its [About gap file](../site/src/screens/about-update-gaps.json).
+The phone's paired-TV editor has its own versioned protocol and remote-editing
+policy. Its control catalog describes changes the phone can send to the TV.
 
 ## Editing
 
@@ -56,7 +60,8 @@ not been ported are gaps, not OS limitations.
   scales app-owned text and controls on every screen, including prayer bars, alerts
   and pickers; video is not scaled. Above 110% shells reflow and scroll rather than
   shrink text, and controls and focus rings stay on screen in both languages.
-- Adhan volume is 0–100% in steps of 5 on every platform, saved immediately.
+- Both phones, Android TV and LG offer Adhan volume from 0–100% in steps of 5.
+  Each step saves immediately.
 - `prayer.online` is a manual, read-only comparison. It shows the date, location,
   method/school and source, all six civil-day times with signed differences, and
   supports failure, retry and Back. Leaving cancels pending work. It never writes
@@ -101,34 +106,30 @@ Shells keep scrolling, activation and hold-OK menus.
 
 ## Enforcement
 
-`tools/catalogs.mjs` generates the portable `UiCatalog`, and `UiContract` checks
-IDs, kinds and coverage. The Android Java interface and iPhone Swift protocol
-require one typed binding method per shared control. A generated hidden method
-carries the ID, state and reason from its gap declaration. Android builds check
-row construction and generated phone settings groups against Java syntax trees.
-The iPhone build and the Miqat Phone CI job run `node companion/ios/check-ui.mjs`
-to check the generated Swift bindings and the controls rendered from the app scene.
-Deleting a native row or link can fail the build even when its typed binding and
-title remain. The normal webOS
-build runs the generated ES5 validator against bindings collected from the app's
-renderers and checks choice coverage against the catalog and declared exceptions.
+The catalog tools validate the definitions, ordered profiles and individual
+target decisions. Unknown IDs, duplicate decisions, missing coverage, incompatible
+components and undeclared choice values fail validation. The portable Kotlin
+`UiCatalog` joins definitions in catalog order with TV base sections, components
+and disclosure screens. `UiContract` exposes these fields and semantic value
+domains to JVM and ES5 callers.
 
-Android rows tag their real views and LG rows expose `data-ui`.
-Android's `-e check ui` instrumentation and the LG browser suite
-enumerate the rendered controls in Arabic and English and require every
-definition to be bound or declared. They also exercise choices and bounds,
-immediate saves and picker cancellation, the five per-prayer adhan switches, the
-room-bearing editor and favourite menu actions, with return focus.
+Android's generated Java interface and iPhone's Swift protocol keep a typed
+method for every definition. An unavailable phone method carries its decision
+and reason. The generated Swift stub retains its existing internal
+`product-hidden` string for design exclusions. Android builds check Java row
+construction and phone settings groups. The iPhone build checks rendered SwiftUI
+from the app scene against the presented iPhone controls. Removing a reachable
+row or link can fail the check even if its binding still exists.
 
-Conformance checks must:
+Android TV's `-e check ui` instrumentation and LG's ES5 validator and browser
+suite check actual bindings against the portable catalog and declared TV gaps.
+The native and browser suites exercise choices and bounds, immediate saves,
+picker cancellation, focus return and per-prayer switches. The TV profile also
+records target-specific order, defaults and conditional choices. Full rendered
+coverage of those target-specific declarations is a separate step. The preview
+has profile validation and browser tests for selected interactions. Its browser
+suite does not enumerate every presented control.
 
-1. Enumerate real rendered controls, never a second hand-written list, and fail on
-   unknown or duplicate IDs or a supported control without a binding.
-2. Round-trip values without changing established storage keys.
-3. Run the same focus vectors through the JVM and ES5 rules.
-4. Test the shell adapters themselves; a passing core test does not prove the
-   renderer uses it.
-5. Report unimplemented features even when hidden.
-
-None of these checks proves native key interception, overscan, Arabic glyph
-painting, audio or power behaviour on real hardware.
+Storage round trips and JVM/ES5 focus vectors exercise separate contracts.
+Physical key interception, overscan, glyph painting, audio and power behaviour
+require hardware verification.

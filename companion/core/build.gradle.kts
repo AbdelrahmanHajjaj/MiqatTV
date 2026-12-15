@@ -25,8 +25,8 @@ tasks.named<Test>("jvmTest") {
     inputs.file(schema)
     doFirst {
         val profile = JsonSlurper().parse(schema) as Map<*, *>
-        for (binding in (profile["shared"] as List<*>).filterIsInstance<Map<*, *>>()) {
-            if (binding["default"] != null) systemProperty("miqat.test.shared.${binding["id"]}", binding["default"].toString())
+        for (binding in (profile["storage"] as List<*>).filterIsInstance<Map<*, *>>()) {
+            systemProperty("miqat.test.shared.${binding["id"]}", requireNotNull(binding["default"]).toString())
         }
         for (group in listOf("controls", "perPrayer")) {
             val rows = (profile[group] as List<*>).filterIsInstance<Map<*, *>>().filter { it["kind"] == "number" }
