@@ -10,6 +10,9 @@ public final class HttpCheck {
     public static void main(String[] args)throws Exception {
         String get="GET /v1/settings HTTP/1.1\r\nHost: localhost\r\n\r\n";
         if(!read(get).path.equals("/v1/settings"))throw new AssertionError();
+        Http.Request candidate=read(get.replace("/v1/","/v2/"));
+        if(candidate.routeVersion!=2 || !candidate.action.equals("settings"))throw new AssertionError("Versioned route");
+        for(String version:new String[]{"0","01","1000"})denied(get.replace("/v1/","/v"+version+"/"));
         String post="POST /v1/pair HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: ";
         if(!read(post+"2\r\n\r\n{}").body.equals("{}"))throw new AssertionError();
         String recording="POST /v1/adhan-default HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/octet-stream\r\nContent-Length: ";

@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "Android TV tells you when a paired device needs a Miqat update to sync.",
+     "ar": "يبيّن تلفاز أندرويد متى يحتاج أحد الجهازين المقترنين إلى تحديث ميقات للمزامنة."},
     {"en": "On Android, rescan a moved TV or finish an interrupted pairing without losing your other saved TVs.",
      "ar": "على أندرويد، أعد مسح رمز التلفاز إذا تغيّر عنوانه أو أكمل اقترانًا انقطع مع الاحتفاظ بأجهزة التلفاز الأخرى المحفوظة."},
     {"en": "LG TVs show which paired device needs a Miqat update before settings can sync.",

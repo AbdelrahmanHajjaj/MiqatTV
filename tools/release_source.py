@@ -31,16 +31,33 @@ def stable_version(tag):
     return tuple(map(int, match.groups()))
 
 
-def next_tag(repo):
-    major, minor, patch = stable_version(read_api(f"{repo}/releases/latest")["tag_name"])
-    prefix = f"v{major}.{minor}.{patch + 1}-staging."
-    used = {release["tag_name"] for release in releases(repo)}
+def next_tag(repo, changelog_version):
+    production = read_api(f"{repo}/releases/latest")["tag_name"]
+    major, minor, patch = stable_version(production)
+    target = f"v{changelog_version}"
+    existing = releases(repo)
+    if stable_version(target) <= (major, minor, patch):
+        if target != production and not any(
+                release["tag_name"] == target and not release["draft"] and not release["prerelease"]
+                for release in existing):
+            raise ValueError(f"Unpublished changelog version {target} must be newer than Production {production}")
+        target = f"v{major}.{minor}.{patch + 1}"
+    prefix = f"{target}-staging."
+    used = {release["tag_name"] for release in existing}
     refs = read_api(f"{repo}/git/matching-refs/tags/{prefix}")
     used.update(ref["ref"].removeprefix("refs/tags/") for ref in refs)
     numbers = [int(match["attempt"]) for tag in used if tag.startswith(prefix)
                and (match := re.fullmatch(STAGING_TAG, tag))]
     number = max(numbers, default=0) + 1
-    return f"{prefix}{number}"
+    tag = f"{prefix}{number}"
+    _, code = package_version(tag)
+    for release in existing:
+        published = release["tag_name"]
+        if release["draft"] or not re.fullmatch(STAGING_TAG, published):
+            continue
+        if package_version(published)[1] >= code:
+            raise ValueError(f"{tag} must have a higher Android version code than published build {published}")
+    return tag
 
 
 def package_version(tag):
@@ -131,7 +148,9 @@ if __name__ == "__main__":
     repository = os.environ["GITHUB_REPOSITORY"]
     try:
         if sys.argv[1] == "next":
-            tag = next_tag(f"repos/{repository}")
+            changelog = Path(__file__).with_name("changelog.mjs")
+            version = subprocess.check_output(["node", changelog, "--latest-version"], encoding="utf-8").strip()
+            tag = next_tag(f"repos/{repository}", version)
             name, code = package_version(tag)
             result = {"tag": tag, "version_name": name, "version_code": code}
         elif sys.argv[1] == "resolve":

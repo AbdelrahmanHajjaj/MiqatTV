@@ -3,6 +3,10 @@ package tv.miqat.home;
 import android.app.Activity;
 import android.app.Application;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.Toast;
+import tv.miqat.core.CompanionProtocol;
 import android.os.SystemClock;
 import android.net.ConnectivityManager;
 import android.net.LinkAddress;
@@ -30,6 +34,13 @@ public final class CompanionApplication extends Application implements Applicati
     private CompanionSettings settings;
     private Activity resumed;
     private int started;
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private Toast notice;
+    private String lastNotice="";
+    private long noticeTime,noticeRevision;
+    private final Runnable retireNotice=()->{
+        if(notice!=null && noticeRevision!=pairing.revision(SystemClock.elapsedRealtime()))clearNotice();
+    };
 
     @Override public boolean automaticUpdatesEnabled() {
         return Prefs.of(this).getBoolean(AboutActivity.AUTO_UPDATES, false);
@@ -50,27 +61,54 @@ public final class CompanionApplication extends Application implements Applicati
         if(identity==null)identity=new TlsIdentity();
         if(settings==null)settings=new CompanionSettings(this);
         if(!foreground)return;
-        PairingRoutes routes=new PairingRoutes(pairing,settings);
         synchronized(serverLock) {
             if(foreground && server==null)server=new TlsServer(identity,config,request->{
-                if(!foreground)throw new SecurityException();return routes.handle(request);
+                if(!foreground)throw new SecurityException();
+                long revision=pairing.revision(SystemClock.elapsedRealtime());
+                TlsServer.Response result=new PairingRoutes(pairing,settings,config,peer->showMismatch(revision,peer)).handle(request);
+                if(request.action.equals("pair-complete") && result.status==200)main.post(retireNotice);
+                return result;
             },(getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0);
         }
     }
     private void closeServer(){synchronized(serverLock){if(server!=null){server.close();server=null;}}}
     boolean listening(){return server!=null;}
     private void unavailable(Exception error){failure=error;failed=true;}
+    private void showMismatch(long revision,int peer) {
+        main.post(()->{
+            long now=SystemClock.elapsedRealtime();
+            if(resumed==null || revision!=pairing.revision(now))return;
+            String key=CompanionProtocol.INSTANCE.updateMessage(config.version,peer,false);
+            if(revision==noticeRevision && key.equals(lastNotice) && now-noticeTime<5000)return;
+            clearNotice();
+            Text text=Screen.loadText(this);
+            notice=Toast.makeText(this,"pairPhoneProtocolUpdate".equals(key)?text.pairPhoneProtocolUpdate():text.pairProtocolUpdate(),Toast.LENGTH_LONG);
+            notice.show();
+            lastNotice=key;
+            noticeTime=now;
+            noticeRevision=revision;
+            long deadline=pairing.windowDeadline();
+            if(deadline!=0)main.postDelayed(retireNotice,Math.max(0,deadline-SystemClock.elapsedRealtime()));
+            retireNotice.run();
+        });
+    }
+    private void clearNotice() {
+        main.removeCallbacks(retireNotice);
+        if(notice!=null){notice.cancel();notice=null;}
+        lastNotice="";
+    }
     void open() {
+        clearNotice();
         long request=++generation;failed=false;
         worker.execute(()->{
-            try{initialize();refresh();if(request==generation && foreground && pairingPage && server!=null)token=pairing.open(SystemClock.elapsedRealtime());}
+            try{initialize();refresh();if(request==generation && foreground && pairingPage && server!=null){token=pairing.open(SystemClock.elapsedRealtime());main.post(retireNotice);}}
             catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}
         });
     }
-    void cancel(){generation++;token="";Pairing ready=pairing;if(ready!=null)ready.close();worker.execute(()->{try{refresh();}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});}
+    void cancel(){generation++;clearNotice();token="";Pairing ready=pairing;if(ready!=null)ready.close();worker.execute(()->{try{refresh();}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});}
     void approve(String nonce){failed=false;worker.execute(()->{try{if(foreground && pairingPage)pairing.approve(nonce,SystemClock.elapsedRealtime());}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});}
-    void reject(String nonce){failed=false;worker.execute(()->{try{if(foreground && pairingPage){pairing.reject(nonce,SystemClock.elapsedRealtime());token="";}}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});}
-    void revoke(String id){failed=false;worker.execute(()->{try{if(foreground && pairingPage)pairing.revoke(id);}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});}
+    void reject(String nonce){clearNotice();failed=false;worker.execute(()->{try{if(foreground && pairingPage){pairing.reject(nonce,SystemClock.elapsedRealtime());token="";main.post(retireNotice);}}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});}
+    void revoke(String id){failed=false;worker.execute(()->{try{if(foreground && pairingPage){pairing.revoke(id);main.post(retireNotice);}}catch(Exception error){Log.w("MiqatCompanion","Companion task failed",error);unavailable(error);}});}
     boolean busy(){return !foreground || !(resumed instanceof Screen) || !resumed.hasWindowFocus() || resumed instanceof NowActivity || ((Screen)resumed).companionEditing();}
     Activity activity(){return resumed;}
     void refreshScreen(){if(resumed instanceof Screen){Screen screen=(Screen)resumed;screen.loadSettings(null);screen.build();}}
@@ -89,10 +127,10 @@ public final class CompanionApplication extends Application implements Applicati
     }
     @Override public void onActivityStopped(Activity activity){
         if(pairingPages.remove(activity)&&pairingPages.isEmpty()){pairingPage=false;cancel();}
-        if(--started==0){foreground=false;generation++;token="";if(pairing!=null)pairing.close();closeServer();}
+        if(--started==0){foreground=false;generation++;clearNotice();token="";if(pairing!=null)pairing.close();closeServer();}
     }
     @Override public void onActivityResumed(Activity activity){resumed=activity;}
-    @Override public void onActivityPaused(Activity activity){if(resumed==activity)resumed=null;}
+    @Override public void onActivityPaused(Activity activity){if(resumed==activity){resumed=null;clearNotice();}}
     @Override public void onActivityCreated(Activity activity,Bundle state){}
     @Override public void onActivitySaveInstanceState(Activity activity,Bundle state){}
     @Override public void onActivityDestroyed(Activity activity){}

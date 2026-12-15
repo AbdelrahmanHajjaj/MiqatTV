@@ -30,5 +30,8 @@ public final class LanConfig {
             maxResponseBytes<maxBodyBytes || maxResponseBytes>2097152 || timeoutMillis<1000 || timeoutMillis>10000 ||
             maxQrBytes<256 || maxQrBytes>4096 || pairWindowMillis<1000 || pairWindowMillis>300000)throw new IllegalStateException("Invalid LAN configuration");
     }
+    public boolean acceptsCommand(String id,String value) {
+        return commands.contains(id) && value.length()<=2048 && (id.equals("device.inputs") || value.isEmpty());
+    }
     public static boolean validCommandId(String id) { return id.matches("[a-z]+\\.[a-z-]+"); }
 }
