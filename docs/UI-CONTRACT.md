@@ -123,9 +123,9 @@ row or link can fail the check even if its binding still exists.
 
 Android TV's `-e check ui` instrumentation reads the resolved Android TV profile
 from its test APK. It checks collected IDs and editor types, Settings row order,
-fresh defaults, and the position menu separately in each countdown mode. LG's ES5 validator
-and browser suite still check the portable catalog and LG gap declarations.
-Both suites exercise bounds, immediate saves, picker cancellation, focus return
+fresh defaults, and the position menu separately in each countdown mode. LG's ES5
+validator and browser suite make the same checks against the resolved webOS
+profile. Both suites exercise bounds, immediate saves, picker cancellation, focus return
 and per-prayer switches. The preview has profile validation and browser tests
 for selected interactions.
 
