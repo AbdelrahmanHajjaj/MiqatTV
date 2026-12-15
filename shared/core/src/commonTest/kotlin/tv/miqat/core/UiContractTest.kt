@@ -59,13 +59,10 @@ class UiContractTest {
         }
     }
 
-    @Test fun choiceValuesAreSemanticAndCoverageAccountsForExplicitGaps() {
+    @Test fun choiceValuesAreSemanticAndRejectUnknownOrDuplicateValues() {
         assertEquals(listOf("mihrab", "compact", "hidden"), UiContract.choices("appearance.countdown").toList())
         assertEquals(listOf("two_rows", "classic"), UiContract.choices("appearance.favourites").toList())
         UiContract.validateChoices("appearance.position", arrayOf("top", "bottom"))
-        UiContract.validateChoiceCoverage("display.language", arrayOf("ar", "en"), arrayOf("system"))
-        assertFailsWith<IllegalArgumentException> { UiContract.validateChoiceCoverage("display.language", arrayOf("ar", "en"), emptyArray()) }
-        assertFailsWith<IllegalArgumentException> { UiContract.validateChoiceCoverage("display.language", arrayOf("ar", "en"), arrayOf("en", "system")) }
         assertFailsWith<IllegalArgumentException> { UiContract.validateChoices("display.language", arrayOf("ar", "ar")) }
         assertFailsWith<IllegalArgumentException> { UiContract.validateChoices("display.language", arrayOf("unknown")) }
         assertFailsWith<IllegalArgumentException> { UiContract.choices("appearance.lighting") }
@@ -125,15 +122,6 @@ class UiContractTest {
         assertEquals("immediate", UiContract.control("display.language").save)
         assertFailsWith<IllegalArgumentException> { UiContract.bind("appearance.favourites", "toggle") }
         assertFailsWith<IllegalArgumentException> { UiContract.control("unknown.control") }
-    }
-
-    @Test fun actualBindingsAndDeclaredGapsMustCoverTheWholeCatalogExactlyOnce() {
-        val ids = UiContract.controls().map { it.id }.toTypedArray()
-        UiContract.validateCoverage(ids, emptyArray())
-        UiContract.validateCoverage(ids.take(4).toTypedArray(), ids.drop(4).toTypedArray())
-        assertFailsWith<IllegalArgumentException> { UiContract.validateCoverage(ids.drop(1).toTypedArray(), emptyArray()) }
-        assertFailsWith<IllegalArgumentException> { UiContract.validateCoverage(ids, arrayOf(ids[0])) }
-        assertFailsWith<IllegalArgumentException> { UiContract.validateCoverage(ids, arrayOf("unknown.control")) }
     }
 
     @Test fun presentedControlsAndModeSpecificChoicesMustMatchTheTarget() {

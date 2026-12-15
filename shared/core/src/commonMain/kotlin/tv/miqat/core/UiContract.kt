@@ -120,27 +120,4 @@ object UiContract {
             "Unexpected UI menu for $id: ${offered.joinToString()} (expected ${expected.joinToString()})"
         }
     }
-
-    /** Conformance aggregates conditionally available editors before accounting for explicit gaps. */
-    fun validateChoiceCoverage(id: String, offered: Array<String>, gaps: Array<String>) {
-        validateChoices(id, offered)
-        validateChoices(id, gaps)
-        for (value in offered) require(value !in gaps) { "Bound UI choice declared missing: $id=$value" }
-        for (value in choices(id)) require(value in offered || value in gaps) { "Missing UI choice: $id=$value" }
-    }
-
-    /** Bindings come from real controls; omitted controls require explicit shell gap declarations. */
-    fun validateCoverage(bound: Array<String>, gaps: Array<String>) {
-        for (id in bound) {
-            control(id)
-            require(bound.count { it == id } == 1 && id !in gaps) { "Duplicate UI control: $id" }
-        }
-        for (id in gaps) {
-            control(id)
-            require(gaps.count { it == id } == 1) { "Duplicate UI control: $id" }
-        }
-        for (control in UiCatalog.controls) {
-            require(control.id in bound || control.id in gaps) { "Missing UI control: ${control.id}" }
-        }
-    }
 }
