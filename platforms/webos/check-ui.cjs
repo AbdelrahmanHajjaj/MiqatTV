@@ -33,7 +33,9 @@ function renderTree(html, parent, element) {
       continue;
     }
     const current = stack.at(-1), siblings = [];
-    const node = element(tag, attributes(raw.replace(/\/$/, '')), current.node, siblings);
+    const textEnd = html.indexOf('<', tokens.lastIndex);
+    const text = html.slice(tokens.lastIndex, textEnd < 0 ? html.length : textEnd);
+    const node = element(tag, attributes(raw.replace(/\/$/, '')), current.node, siblings, text);
     current.children.push(node);
     if (tag === 'PLAINTEXT') break;
     if (textTags.has(tag)) {
@@ -90,10 +92,10 @@ function documentFixture() {
   const nodes = new Map();
   const listeners = new Map();
   const document = {documentElement: {}, hidden: false, addEventListener: (name, listen) => listeners.set(name, listen)};
-  function element(tagName = 'DIV', attrs = new Map(), parentNode = null, rendered) {
+  function element(tagName = 'DIV', attrs = new Map(), parentNode = null, rendered, text = '') {
     const events = new Map();
     const children = [];
-    let html = '', text = '';
+    let html = '';
     const style = Object.fromEntries((attrs.get('style') ?? '').split(';').filter(rule => rule.includes(':'))
       .map(rule => [rule.slice(0, rule.indexOf(':')).trim().toLowerCase(),
         rule.slice(rule.indexOf(':') + 1).replace(/\s*!\s*important\s*$/i, '').trim()]));
@@ -221,7 +223,7 @@ function serviceFixture(context, language) {
   const inputs = context.Miqat.inputIds.map(context.Miqat.input);
   const current = context.Miqat.input('HDMI_2');
   const qr = context.PairingQr.decode(samplePairingCode);
-  const state = {prefs: prefs({lang: language, homeLayout: 'hidden'}), startup: {enabled: true}};
+  const state = {prefs: prefs(language === 'ar' ? {} : {lang: language}), startup: {enabled: true}};
   const companion = {supported: true, open: false, ownsPairing: false, phones: [
     {id: 'first-phone', name: 'First phone'}, {id: 'second-phone', name: 'Second phone'},
   ]};
@@ -311,7 +313,7 @@ function serviceFixture(context, language) {
     prepareAudio({returnValue: true, mode: 'element'});
     prepareAudio = null;
   }
-  return {state, PalmServiceBridge, incomingPairing, checkCalls, preparedVolume};
+  return {state, inputs, PalmServiceBridge, incomingPairing, checkCalls, preparedVolume};
 }
 
 function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.js'), 'utf8'), language = 'ar') {
@@ -335,15 +337,61 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
 
   const core = context['tv.miqat:core'].tv.miqat.core;
   const screens = [];
+  const defaults = language === 'ar' ? {} : undefined;
   const buttons = (surface = ui.screen) => surface.querySelectorAll('button');
   const find = (key, value) => buttons().find(node => node.getAttribute(key) === value);
+  function initialValue(node, id, kind, choices) {
+    const action = node.getAttribute('data-action'), checked = node.getAttribute('aria-checked');
+    const {prefs, startup} = service.state;
+    if (id === 'device.startup' || id === 'radio.playback') {
+      assert.equal(checked, String(id === 'device.startup' && startup.enabled), id);
+      return id === 'device.startup' ? 'registered-startup' : 'live-playback';
+    }
+    if (kind === 'toggle') return checked;
+    if (id === 'prayer.facing') {
+      assert.equal(node.querySelector('.value').textContent, context.MiqatData.strings.notSet[language]);
+      return 'unset-bearing';
+    }
+    if (kind === 'number') {
+      const digits = node.querySelector('.inline-step strong').textContent.replace(/[٠-٩]/g, n => '٠١٢٣٤٥٦٧٨٩'.indexOf(n));
+      const amount = digits.match(/^-?\d+/)[0];
+      if (id !== 'appearance.lighting') return amount;
+      assert.equal(prefs.lighting, -1, id);
+      assert.equal(Number(amount), context.MiqatData.presetLighting[prefs.theme], id);
+      return 'active-preset-lighting';
+    }
+    if (node.querySelector('.segments')) {
+      const selected = node.querySelector('.segment.selected');
+      return choices[selected?.getAttribute('data-choice-index')];
+    }
+    if (action === 'carousel') {
+      const card = node.querySelector('.carousel-card.selected')?.getAttribute('data-card');
+      return card === 'plain' ? 'solid' : card;
+    }
+    if (action === 'testPrayer') return String(context.MiqatData.strings.prayerNames[language].indexOf(node.querySelector('.value').textContent));
+    if (action === 'method') return prefs.method ?? 'city-default';
+    if (action === 'zone') return String(prefs.utcOffset ?? 'system');
+    return String(prefs[action]);
+  }
   function capture(name, surface = ui.screen) {
-    const bindings = buttons(surface).filter(node => node.hasAttribute('data-ui')).map(node => {
+    const mode = ui.stage.getAttribute('data-layout');
+    const rows = new Set(surface.querySelectorAll('.settings-rows button:not([data-action=carousel-step]):not([data-ui-parent])'));
+    const bindings = buttons(surface).filter(node => node.hasAttribute('data-ui') || rows.has(node)).map(node => {
       const values = node.getAttribute('data-ui-values');
-      return {id: node.getAttribute('data-ui'), kind: node.getAttribute('data-ui-kind'), value: node.getAttribute('data-value'),
-        values: values === null ? undefined : JSON.parse(values), interactive: ui.interactive(node)};
+      const id = node.getAttribute('data-ui'), kind = node.getAttribute('data-ui-kind');
+      const choices = values === null ? undefined : JSON.parse(values);
+      const segments = node.querySelector('.segments')?.querySelectorAll('[data-choice-index]');
+      const choice = segment => choices[segment.getAttribute('data-choice-index')];
+      const editor = kind === 'choice' ? segments ? 'segments' : node.querySelector('.carousel-cards') ? 'carousel' : 'list' : undefined;
+      if (defaults && id && kind !== 'action' && (rows.has(node) || node.getAttribute('data-action') === 'bell')) {
+        if (id === 'appearance.position') (defaults[id] ??= {})[mode] = initialValue(node, id, kind, choices);
+        else if (!(id in defaults)) defaults[id] = initialValue(node, id, kind, choices);
+      }
+      return {id, kind, editor, value: node.getAttribute('data-value'), interactive: ui.interactive(node),
+        values: segments ? segments.map(choice) : choices, interactiveValues: segments?.filter(ui.interactive).map(choice)};
     });
-    screens.push({name, bindings});
+    const customize = find('data-ui', 'appearance.advanced')?.getAttribute('aria-expanded') === 'true';
+    screens.push({name, bindings, mode, customize, showInput: service.state.prefs.bootToInput, inputs: service.inputs.map(input => input.id)});
   }
   function open(id) {
     const trigger = find('data-ui', id);
@@ -371,11 +419,15 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
   assert.equal(ui.document.documentElement.lang, language);
   for (const id of ['prayer', 'reminders', 'radio', 'display', 'appearance', 'network', 'device', 'tests']) {
     section(id);
-    if (id === 'device' && !find('data-ui', 'device.startup-input')) open('device.startup-show-input');
+    if (id === 'device' && !service.state.prefs.bootToInput) {
+      capture('settings/device');
+      open('device.startup-show-input');
+    }
     if (id !== 'appearance') {
       capture('settings/' + id);
       continue;
     }
+    capture('settings/appearance');
     open('appearance.advanced');
     const layouts = JSON.parse(find('data-ui', 'appearance.countdown').getAttribute('data-ui-values'));
     for (const [index, layout] of layouts.entries()) {
@@ -479,21 +531,23 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
     binding.interactiveValues = interactiveMethodChoices;
   }
   service.checkCalls();
-  return {contract: core.UiContract, screens};
+  return {contract: core.UiContract, screens, defaults};
 }
 
-function validateBindings(contract, screens) {
-  validateUi(contract, screens);
+function validateBindings(contract, screens, defaults) {
+  validateUi(contract, screens, defaults);
   validateUi(contract, screens.map(screen => ({...screen, bindings: screen.bindings.filter(binding => binding.interactive)
     .map(binding => ({...binding, values: binding.interactiveValues ?? binding.values}))})));
 }
 
 function checkUi(appDir) {
-  acorn.parse(fs.readFileSync(require.resolve('./ui-validator'), 'utf8'), {ecmaVersion: 5});
+  for (const file of ['./ui-validator', './validate-layout.cjs']) {
+    acorn.parse(fs.readFileSync(require.resolve(file), 'utf8'), {ecmaVersion: 5});
+  }
   const source = fs.readFileSync(path.join(appDir, 'app.js'), 'utf8');
   for (const language of ['ar', 'en']) {
-    const {contract, screens} = readUiBindings(appDir, source, language);
-    validateBindings(contract, screens);
+    const {contract, screens, defaults} = readUiBindings(appDir, source, language);
+    validateBindings(contract, screens, defaults);
   }
 }
 

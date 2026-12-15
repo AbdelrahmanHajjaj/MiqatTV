@@ -9,8 +9,8 @@ const sacred = JSON.parse(fs.readFileSync(path.join(__dirname, '../../shared/dat
 const strings = require('../../shared/data/strings.json');
 const appearance = require('../../shared/design/appearance.json');
 const tileDesign = require('../../shared/design/background-tile.json');
-const uiGaps = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui-gaps.json')));
-const uiChoiceGaps = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui-choice-gaps.json')));
+const validateUi = require('./ui-validator');
+const contract = require('../../shared/core').tv.miqat.core.UiContract;
 const appVersion = require('./build/app/appinfo.json').version;
 const shots = path.resolve(__dirname, '../../state/webos-port');
 const capture=process.argv.includes('--capture');
@@ -136,6 +136,7 @@ const server = http.createServer((req, res) => {
             inputs: (state.inputInventory || (sessionStorage.getItem('full-input-inventory')
               ? ['HDMI_1', 'HDMI_2', 'HDMI_3', 'HDMI_4', 'DTV', 'ATV', 'AV_1', 'AV_2', 'COMP_1']
               : [...new Set(['HDMI_1', 'HDMI_2', 'HDMI_3', 'DTV', state.input || 'HDMI_1'])])).map(window.Miqat.input)};
+          if (method === 'status' || method === 'inputs') window.reportedInputs = reply.inputs.map(item => item.id);
           if (method === 'onlinePrayer') {
             window.onlineCalls.push(p);
             if (p.action === 'check') {
@@ -1671,6 +1672,12 @@ const server = http.createServer((req, res) => {
     console.log('PASS: Settings spacing, About version/QR/return focus and appearance bounds in both languages.');
     if (aboutUpdatesOnly) console.log('PASS: explicit LG About update results and return focus in Arabic and English at 80%, 100% and 150%.');
     if(smoke || aboutUpdatesOnly) {
+      if (smoke) {
+        await page.keyboard.press('Enter');
+        await page.locator('[data-action=home]').click();
+        await page.locator('.home-quick [data-action=settings]').click();
+        await settingsCoverage();
+      }
       assert.deepEqual(errors, []);
       if (smoke) console.log('PASS: bilingual Paired phones and Adhan remote controls, including the pairing code, approval focus and HDMI mute.');
       return;
@@ -2014,37 +2021,46 @@ const server = http.createServer((req, res) => {
     const arCount = await page.locator('.prayer').count(); assert.equal(arCount, 6);
     await page.locator('[data-action=settings]').click();
     async function settingsCoverage() {
-      const seen = new Set();
-      const offered = {};
+      const screens = [];
+      async function capture(name, selector) {
+        const bindings = await page.locator(selector).evaluateAll(items => items.map(el =>
+          ({id: el.dataset.ui, kind: el.dataset.uiKind, value: el.dataset.value, text: el.textContent})));
+        screens.push({name, bindings});
+        return bindings;
+      }
       async function collect(section) {
         const bound = await page.locator('.settings-rows button:not([data-action=carousel-step])').evaluateAll(items => items.map(el => ({
           id: el.getAttribute('data-ui'), kind: el.getAttribute('data-ui-kind'), label: el.firstChild.textContent,
-          segments: !!el.querySelector('.segments'), role: el.getAttribute('role'), checked: el.getAttribute('aria-checked'),
-          action: el.getAttribute('data-action'), values: JSON.parse(el.getAttribute('data-ui-values'))
+          editor: el.querySelector('.segments') ? 'segments' : el.querySelector('.carousel-cards') ? 'carousel' : 'list',
+          role: el.getAttribute('role'), checked: el.getAttribute('aria-checked'),
+          action: el.getAttribute('data-action'), values: JSON.parse(el.getAttribute('data-ui-values')),
+          indexes: Array.from(el.querySelectorAll('.segment'), segment => Number(segment.dataset.choiceIndex))
         })));
+        const state = await page.evaluate(() => ({
+          mode: document.getElementById('stage').getAttribute('data-layout'),
+          customize: document.querySelector('[data-action=appearance-customize]')?.getAttribute('aria-expanded') === 'true',
+          showInput: window.Miqat.prefs(JSON.parse(localStorage.getItem('fixture')).prefs).bootToInput,
+          inputs: window.reportedInputs
+        }));
+        screens.push({name: 'settings/' + section, bindings: bound, ...state});
         assert.ok(bound.length);
         assert.equal(new Set(bound.map(item => item.id)).size, bound.length, 'no duplicate control in an actual section');
         for (const item of bound) {
           assert.ok(item.id, 'every actual settings row has a contract ID: ' + item.action);
-          const expected = await page.evaluate(({id, kind, section}) => {
+          const expected = await page.evaluate(({id, kind}) => {
             const control = window['tv.miqat:core'].tv.miqat.core.UiContract.bind(id, kind);
-            if (control.section !== section) throw new Error('Wrong control section: ' + id);
             const [key, index] = control.labelKey.split(':');
             const label = window.MiqatData.strings[key][document.documentElement.lang];
             return index === undefined ? label : label[Number(index)];
-          }, {...item, section});
+          }, item);
           assert.equal(item.label, expected, 'actual row uses its canonical bilingual label');
-          seen.add(item.id);
           if (item.kind === 'choice') {
-            const editor = await page.evaluate(id => window['tv.miqat:core'].tv.miqat.core.UiContract.choiceEditor(id), item.id);
-            assert.equal(item.segments, editor === 'segments', 'actual choice widget follows the shared editor: ' + item.id);
             if (item.id === 'display.digits') {
               const labels = await page.locator('[data-ui="display.digits"] .segment').allTextContents();
               assert.ok(labels.includes('0123') && labels.includes('٠١٢٣'), 'digit samples remain distinct in both languages');
             }
             assert.ok(Array.isArray(item.values), 'actual choice binding exposes values');
-            offered[item.id] ||= new Set();
-            item.values.forEach(value => offered[item.id].add(value));
+            if (item.editor === 'segments') assert.deepEqual(item.indexes, item.values.map((_, index) => index), item.id);
           }
           if (item.kind === 'toggle') {
             assert.equal(item.role, 'switch', 'actual toggle exposes a switch, not a text status');
@@ -2054,14 +2070,18 @@ const server = http.createServer((req, res) => {
       }
       for (const section of ['prayer', 'reminders', 'radio', 'display', 'appearance', 'network', 'device', 'tests']) {
         await page.locator('[data-action=section][data-value=' + section + ']').click();
-        if(section === 'appearance') await page.locator('[data-action=appearance-customize]').click();
         await collect(section);
+        if (section === 'device') {
+          await page.locator('[data-action=bootToInput]').click();
+          await collect(section);
+          await page.locator('[data-action=bootToInput]').click();
+        }
       }
       await pairingControls(async()=>{
-        const controls=await page.locator('[data-ui^="pairing."]').evaluateAll(items=>items.map(el=>({id:el.dataset.ui,kind:el.dataset.uiKind,text:el.textContent})));
+        const controls=await capture('pairing', '.pairing-controls button[data-ui]');
         for(const item of controls){
           const expected=await page.evaluate(({id,kind})=>{const c=window['tv.miqat:core'].tv.miqat.core.UiContract.bind(id,kind);return window.MiqatData.strings[c.labelKey][document.documentElement.lang];},item);
-          assert.ok(item.text.includes(expected),'actual pairing control uses canonical bilingual label');seen.add(item.id);
+          assert.ok(item.text.includes(expected),'actual pairing control uses canonical bilingual label');
         }
       });
       await page.locator('[data-action=section][data-value=appearance]').click();
@@ -2081,10 +2101,10 @@ const server = http.createServer((req, res) => {
       await collect('offsets');
       await page.locator('[data-action=section][data-value=prayer]').click();
       await page.locator('[data-action=prayer-day]').click();
-      const prayerBindings = await page.locator('[data-action=bell]').evaluateAll(items => items.map(el => ({id: el.getAttribute('data-ui'), kind: el.getAttribute('data-ui-kind')})));
+      const prayerBindings = await capture('prayer-day', '[data-action=bell]');
       assert.equal(prayerBindings.length, 5);
       assert.equal(new Set(prayerBindings.map(c => c.id)).size, 5);
-      for (const control of prayerBindings) { assert.equal(control.kind, 'toggle'); seen.add(control.id); }
+      for (const control of prayerBindings) assert.equal(control.kind, 'toggle');
       const bellsBefore = await page.evaluate(() => window.Miqat.prefs(JSON.parse(localStorage.getItem('fixture')).prefs).bells);
       for (const index of [0, 2, 3, 4, 5]) {
         const bell = page.locator('[data-action=bell][data-value="' + index + '"]');
@@ -2103,44 +2123,26 @@ const server = http.createServer((req, res) => {
       assert.equal(await page.locator(':focus').getAttribute('data-ui'), 'prayer.today', 'Back restores the originating setting');
       await page.locator('[data-action=section][data-value=device]').click();
       await page.locator('[data-ui="device.about"]').click();
-      for (const control of await page.locator('.about-actions button').evaluateAll(items => items.map(el => ({id: el.getAttribute('data-ui'), kind: el.getAttribute('data-ui-kind')})))) {
-        assert.equal(control.kind, 'action'); seen.add(control.id);
-      }
+      await capture('about', '.about-actions button');
       await page.keyboard.press('Escape');
       await page.locator('[data-action=section][data-value=tests]').click();
       await page.locator('[data-action=test-adhan]').click();
       const quietInput = page.locator('[data-action=quiet-input]');
       await quietInput.waitFor();
       assert.equal(await quietInput.getAttribute('data-ui-kind'), 'action');
-      seen.add(await quietInput.getAttribute('data-ui'));
+      await capture('adhan', '#overlay [data-ui]');
       await page.keyboard.press('Escape');
       await inputRestored();
       await page.locator('[data-action=section][data-value=device]').click();
       await page.locator('[data-ui="device.apps"]').click();
       for (const tile of [page.locator('.app-grid .favourite').nth(1), page.locator('.app-grid .app-tile:not(.favourite)').first()]) {
         await holdFavourite(tile);
-        const bindings = await page.locator('.favourites-options button').evaluateAll(items =>
-          items.map(item => ({id: item.dataset.ui, kind: item.dataset.uiKind})));
-        assert.equal(new Set(bindings.map(binding => binding.id)).size, bindings.length);
-        for (const binding of bindings) {
-          assert.equal(binding.kind, 'action');
-          seen.add(binding.id);
-        }
+        await capture('favourites/menu', '.favourites-options button');
         await page.keyboard.press('Escape');
       }
       await page.keyboard.press('Escape');
       await page.locator('.home-quick [data-action=settings]').click();
-      await page.evaluate(({bound, gaps}) => window['tv.miqat:core'].tv.miqat.core.UiContract.validateCoverage(bound, gaps),
-        {bound: [...seen], gaps: uiGaps.map(gap => gap.id)});
-      await page.evaluate(({offered, gaps}) => {
-        const core = window['tv.miqat:core'].tv.miqat.core.UiContract;
-        for (const [id, values] of Object.entries(offered)) core.validateChoiceCoverage(id, values, gaps.find(g => g.id === id)?.values || []);
-      }, {offered: Object.fromEntries(Object.entries(offered).map(([id, values]) => [id, [...values]])), gaps: uiChoiceGaps});
-      const rejected = await page.evaluate(({bound, gaps}) => {
-        try { window['tv.miqat:core'].tv.miqat.core.UiContract.validateCoverage(bound.slice(1), gaps); return false; }
-        catch (error) { return /Missing UI control/.test(error.message); }
-      }, {bound: [...seen], gaps: uiGaps.map(gap => gap.id)});
-      assert.ok(rejected, 'losing a real binding fails coverage');
+      validateUi(contract, screens);
       await page.locator('[data-action=section][data-value=prayer]').click();
     }
     async function settingsValuesFit() {
