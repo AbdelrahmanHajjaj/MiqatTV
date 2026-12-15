@@ -4,12 +4,17 @@ import android.content.res.ColorStateList;
 import android.util.Log;
 import android.view.*;
 import android.widget.*;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.FutureTask;
 
 /** Foreground approval journey and polling; transport/credential storage remain separate. */
 final class PairingUi {
     private static final String TAG = "MiqatPairingUi";
     private final MainActivity a;
     PairRequest pairing;
+    LanTv deferredConnection;
+    private FutureTask<Phones.Phone> exchange;
     String pairState = "", pairCode = "";
     private final android.os.Handler polling =
             new android.os.Handler(android.os.Looper.getMainLooper());
@@ -24,16 +29,23 @@ final class PairingUi {
         final PairRequest request;
         final String state;
         final boolean offerSync;
+        final FutureTask<Phones.Phone> exchange;
 
-        Session(PairRequest request, String state, boolean offerSync) {
+        Session(PairRequest request, String state, boolean offerSync, FutureTask<Phones.Phone> exchange) {
             this.request = request;
             this.state = state;
             this.offerSync = offerSync;
+            this.exchange = exchange;
         }
     }
 
     Object retain() {
-        return pairing == null && !offerSync ? null : new Session(pairing, pairState, offerSync);
+        if (pairing == null && !offerSync) return null;
+        Session saved = new Session(pairing, pairState, offerSync, exchange);
+        deferredConnection = null;
+        exchange = null;
+        pairGeneration++;
+        return saved;
     }
 
     void resume(Object retained) {
@@ -41,11 +53,11 @@ final class PairingUi {
         Session session = (Session) retained;
         offerSync = session.offerSync;
         pairing = session.request;
+        exchange = session.exchange;
         if (pairing == null) return;
         pairState = session.state;
         pairCode = pairing.code;
-        if (pairState.equals("requesting"))
-            a.getWindow().getDecorView().post(() -> requestPairing(pairing));
+        if (pairState.equals("requesting")) requestPairing(pairing);
         else a.render();
     }
 
@@ -158,6 +170,7 @@ final class PairingUi {
 
     void beginPairing(String qr) {
         cancelPairing();
+        if (a.networkBusy) return;
         a.page = "pair";
         try {
             pairing = new PairRequest(qr, a, a.phones);
@@ -177,17 +190,19 @@ final class PairingUi {
         String name = a.prefs().getString("phone-name", android.os.Build.MODEL);
         if (name.length() > 64) name = name.substring(0, 64);
         final String phoneName = name;
+        FutureTask<Phones.Phone> pending = exchange(() -> {
+            Phones.Phone known = request.reconnect();
+            if (known == null) request.request(phoneName);
+            return known;
+        });
         a.network(
-                () -> {
-                    Phones.Phone known = request.reconnect();
-                    if (known == null) request.request(phoneName);
-                    return known;
-                },
+                pending::get,
                 known -> {
                     if (generation != pairGeneration) {
                         a.render();
                         return;
                     }
+                    exchange = null;
                     if (known != null) {
                         paired(known);
                         return;
@@ -206,6 +221,14 @@ final class PairingUi {
                 });
     }
 
+    private FutureTask<Phones.Phone> exchange(Callable<Phones.Phone> operation) {
+        if (exchange == null) {
+            exchange = new FutureTask<>(operation);
+            ForkJoinPool.commonPool().execute(exchange);
+        }
+        return exchange;
+    }
+
     void schedulePoll() {
         if (!a.phoneForeground
                 || !a.page.equals("pair")
@@ -215,25 +238,28 @@ final class PairingUi {
         PairRequest request = pairing;
         polling.removeCallbacksAndMessages(null);
         polling.postDelayed(
-                () ->
-                        a.io.execute(() -> {
-                            try {
-                                Phones.Phone phone = request.poll();
-                                a.runOnUiThread(() -> {
-                                    if (a.isDestroyed() || generation != pairGeneration) return;
-                                    if (phone != null) paired(phone);
-                                    else schedulePoll();
-                                });
-                            } catch (Exception closed) {
-                                Log.w(TAG, "Pairing session closed", closed);
-                                a.runOnUiThread(() -> {
-                                    if (a.isDestroyed() || generation != pairGeneration) return;
-                                    cancelPairing();
-                                    a.render();
-                                    a.notice("pair_failed");
-                                });
-                            }
-                        }),
+                () -> {
+                    FutureTask<Phones.Phone> pending = exchange(request::poll);
+                    a.io.execute(() -> {
+                        try {
+                            Phones.Phone phone = pending.get();
+                            a.runOnUiThread(() -> {
+                                if (a.isDestroyed() || exchange != pending || generation != pairGeneration) return;
+                                exchange = null;
+                                if (phone != null) paired(phone);
+                                else schedulePoll();
+                            });
+                        } catch (Exception closed) {
+                            Log.w(TAG, "Pairing session closed", closed);
+                            a.runOnUiThread(() -> {
+                                if (a.isDestroyed() || generation != pairGeneration) return;
+                                cancelPairing();
+                                a.render();
+                                a.notice("pair_failed");
+                            });
+                        }
+                    });
+                },
                 1500);
     }
 
@@ -263,11 +289,18 @@ final class PairingUi {
 
     void cancelPairing() {
         offerSync = false;
+        if (exchange != null) exchange.cancel(true);
+        exchange = null;
         if (pairState.equals("requesting") && a.networkBusy) a.cancelNetwork();
         pairGeneration++;
         polling.removeCallbacksAndMessages(null);
         pairing = null;
         pairState = "";
         pairCode = "";
+        if (deferredConnection != null) {
+            if (!a.isFinishing() && !a.isDestroyed() && a.lanTvs.contains(deferredConnection))
+                a.connectSavedTv(deferredConnection);
+            deferredConnection = null;
+        }
     }
 }
