@@ -95,7 +95,7 @@ final class Phones {
                     || file == this.file && !Files.isDirectory(path.getParent())) throw unavailable;
             return null;
         }
-        if(data.length<30 || data.length>262144 || data[0]!=1)throw new IllegalStateException("Invalid paired TV store");
+        if(data.length<30 || data.length>262144 || data[0]!=1)throw new java.io.StreamCorruptedException("Invalid paired TV store");
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,key(false),new GCMParameterSpec(128,Arrays.copyOfRange(data,1,13)));cipher.updateAAD(aad(file));
         return Json.read(new String(cipher.doFinal(data,13,data.length-13),StandardCharsets.UTF_8));
     }
@@ -120,12 +120,14 @@ final class Phones {
     }
     Phone recovery(Phone original, boolean replacement) throws Exception { synchronized (LOCK) {
         if (!replacement && !original.pending) return original;
+        AtomicFile metadata = stage(original, replacement);
         JSONObject saved;
         try {
-            saved = decrypt(stage(original, replacement));
-        } catch (IllegalStateException | javax.crypto.AEADBadTagException damaged) {
+            saved = decrypt(metadata);
+        } catch (java.io.StreamCorruptedException | javax.crypto.AEADBadTagException damaged) {
             if (!replacement) throw damaged;
             Log.w("MiqatPairing", "Damaged replacement for saved TV", damaged);
+            metadata.delete();
             return null;
         }
         if (saved == null) return replacement ? null : original;
