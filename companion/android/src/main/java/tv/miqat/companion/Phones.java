@@ -8,6 +8,7 @@ import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import tv.miqat.companion.lan.Json;
+import tv.miqat.companion.lan.LanClient;
 import tv.miqat.companion.lan.Pairing;
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -136,26 +137,24 @@ final class Phones {
         return new Phone(Json.string(saved, "url"), original.pin, original.certificate, Json.string(saved, "id"),
                 Json.string(saved, "secret"), original.name, original.profile, true, version);
     }}
-    boolean discardReplacement(Phone rejected) throws Exception { synchronized (LOCK) {
-        for (Phone current : load()) if (current.pin.equals(rejected.pin) && rejected.samePairing(recovery(current, true))) {
-            stage(current, true).delete();
-            return true;
+    Phone discardPending(Phone rejected, boolean revoked) throws Exception { synchronized (LOCK) {
+        for (Phone current : load()) if (current.pin.equals(rejected.pin)) {
+            Phone staged = recovery(current, true);
+            if (rejected.samePairing(staged)) { stage(current, true).delete(); return current; }
+            if (revoked && staged == null && rejected.samePairing(recovery(current, false))) { remove(current); return null; }
         }
-        return false;
+        throw new LanClient.PairingRejected("TV pairing or platform changed");
     }}
     Phone putPending(Phone expected, Phone granted) throws Exception { synchronized (LOCK) {
         if (!granted.pending || granted.pendingProtocol == 0) throw new IllegalArgumentException("Missing pending protocol");
-        List<Phone> phones = load();
-        Phone current = null;
-        for (Phone phone : phones) if (phone.pin.equals(granted.pin)) current = phone;
-        if (current == null ? expected != null : !current.samePairing(expected))
+        Phone current = load().stream().filter(phone -> phone.pin.equals(granted.pin)).findFirst().orElse(null);
+        Phone previous = current == null ? null : recovery(current, true);
+        if (previous == null) previous = current;
+        if (previous == null ? expected != null : !previous.samePairing(expected))
             throw new IllegalStateException("Saved TV pairing changed");
         boolean replacing = current != null;
         Phone visible = replacing ? current : granted.withPendingProtocol(0);
         if (replacing || granted.pendingProtocol == 2) {
-            Phone staged = recovery(visible, replacing);
-            if (staged != null && !Pairing.equal(staged.credential(), granted.credential()))
-                throw new IllegalStateException("Pending TV replacement changed");
             Files.createDirectories(protocols.toPath());
             JSONObject entry = replacing ? granted.json() : new JSONObject();
             encrypt(stage(visible, replacing), entry.put("version", granted.pendingProtocol));

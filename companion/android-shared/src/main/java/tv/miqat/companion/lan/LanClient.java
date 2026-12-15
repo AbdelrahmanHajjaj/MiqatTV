@@ -193,17 +193,17 @@ public final class LanClient {
                 }
                 JSONObject result = Json.read(StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes.toByteArray())).toString());
                 boolean complete = connection.getContentLengthLong() == bytes.size();
-                if (status == 400 && path.equals(postRoute("pair-complete")) && !complete)
-                    throw new IOException("Incomplete TV refusal");
                 boolean info = path.equals("/v1/info") && credential != null;
+                boolean denied = info && (status == 401 || status == 403);
                 boolean mismatch = status == 409 && result.length() == 1 && "protocol-mismatch".equals(result.opt("error"));
-                if (status >= 200 && status < 300 || mismatch || info && status == 403 || status == 404 && path.equals("/v1/remote")) {
+                if (status >= 200 && status < 300 || mismatch || denied || status == 404 && path.equals("/v1/remote")) {
+                    if (!complete && path.equals(postRoute("pair-complete"))) throw new IOException("Incomplete TV acknowledgement");
                     String header = protocolHeader(connection);
                     int peer = header == null ? 1 : CompanionProtocol.INSTANCE.advertisedVersion(header);
                     if (peer == 0 || mismatch && (!complete || header == null || peer == config.version)
                             || version != 0 && peer != version && peer == config.version)
                         throw new IOException("Invalid TV protocol response");
-                    if (info && status == 403) {
+                    if (denied) {
                         if (!complete) throw new IOException("Incomplete TV refusal");
                         if (peer != config.version) throw new PairingRejected("TV refused grant on a different protocol");
                         return new Result(status,result);

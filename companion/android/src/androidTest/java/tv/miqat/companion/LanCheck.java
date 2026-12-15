@@ -76,6 +76,7 @@ final class LanCheck {
         TlsIdentity identity = new TlsIdentity();
         check(identity.pin.equals(new TlsIdentity().pin));
         List<Pairing.Client> saved = new ArrayList<>();
+        var failGrantWrite = new java.util.concurrent.atomic.AtomicBoolean();
         Pairing pairing =
                 new Pairing(
                         new Pairing.Store() {
@@ -83,7 +84,8 @@ final class LanCheck {
                                 return new ArrayList<>(saved);
                             }
 
-                            public void write(List<Pairing.Client> clients) {
+                            public void write(List<Pairing.Client> clients) throws java.io.IOException {
+                                if (failGrantWrite.getAndSet(false)) throw new java.io.IOException("Grant storage unavailable");
                                 saved.clear();
                                 saved.addAll(clients);
                             }
@@ -212,7 +214,7 @@ final class LanCheck {
                         identity.encodedCertificate());
         List<String> requests = Collections.synchronizedList(new ArrayList<>());
         AtomicReference<Task> afterInfo = new AtomicReference<>();
-        var ackStatus = new java.util.concurrent.atomic.AtomicInteger();
+        var unknownGrant = new java.util.concurrent.atomic.AtomicBoolean();
         AtomicReference<HeldPairing> held = new AtomicReference<>();
         try (TlsServer server =
                         new TlsServer(
@@ -220,10 +222,8 @@ final class LanCheck {
                                 config,
                                 request -> {
                                     requests.add(request.path);
-                                    if (request.path.equals("/v1/pair-complete")) {
-                                        int status = ackStatus.getAndSet(0);
-                                        if (status != 0) return new TlsServer.Response(status, "{\"error\":\"failed\"}");
-                                    }
+                                    if (request.path.equals("/v1/pair-complete") && unknownGrant.getAndSet(false))
+                                        return new TlsServer.Response(400, "{\"error\":\"invalid\"}");
                                     HeldPairing exchanging = held.get();
                                     if (exchanging != null && request.path.equals("/v1/pair-status"))
                                         exchanging.waitForRecreation(exchanging.polling, exchanging.releasePoll);
@@ -564,39 +564,37 @@ final class LanCheck {
             fixture.store.put(awaiting);
             LanTv expired = new LanTv(context, fixture.store, awaiting, catalog);
             check(!expired.connect() && "pairing_rejected".equals(expired.peerMessage));
-            String freshQr = PairingQr.encode(url, identity.pin, pairing.open(SystemClock.elapsedRealtime()));
-            PairRequest rescan = new PairRequest(freshQr, context, fixture.store);
-            ackStatus.set(400);
-            requests.clear();
-            check(rescan.reconnect() == null);
-            rescan.request("Phone fixture");
-            check(requests.equals(Arrays.asList("/v1/info", "/v1/pair-complete", "/v1/info", "/v1/pair")));
             String movedUrl = url.replace("127.0.0.1", "127.0.0.2");
-            fixture.store.put(resumed.phone);
-            LanTv listed = new LanTv(context, fixture.store, resumed.phone, catalog);
+            Phones.Phone original = resumed.phone;
+            fixture.store.put(original);
+            Phones.Phone obsolete = fixture.store.putPending(original, awaiting.withPendingProtocol(1));
+            unknownGrant.set(true);
             for (String platform : Arrays.asList("lg", "android")) {
                 profile.set(platform.equals("android") ? null : platform);
                 if (platform.equals("android")) {
-                    damageReplacement(fixture, resumed.phone, pairing);
-                    ackStatus.set(500);
+                    damageReplacement(fixture, original, pairing);
+                    failGrantWrite.set(true);
                 }
                 String newQr = PairingQr.encode(movedUrl, identity.pin, pairing.open(SystemClock.elapsedRealtime()));
                 PairRequest repair = new PairRequest(newQr, context, fixture.store);
+                requests.clear();
                 check(repair.reconnect() == null);
                 repair.request("Phone fixture");
+                if (platform.equals("lg")) check(obsolete.samePairing(fixture.store.recovery(original, true))
+                        && requests.equals(Arrays.asList("/v1/info", "/v1/pair-complete", "/v1/info", "/v1/pair")));
                 check(repair.poll() == null);
                 pairing.approve(repair.nonce, SystemClock.elapsedRealtime());
                 rejects(repair::poll);
                 Phones fresh = new Phones(fixture.isolated);
-                check(sameRecord(fresh.read().get(0), resumed.phone));
-                if (platform.equals("lg")) continue;
-                check(!new LanTv(context, fresh, resumed.phone, catalog).connect());
+                check(sameRecord(fresh.read().get(0), original));
+                if (platform.equals("lg")) { check(!fresh.hasStage(original)); continue; }
+                check(!new LanTv(context, fresh, original, catalog).connect());
                 profile.set("android");
                 requests.clear();
-                check(listed.connect() && !requests.contains("/v1/pair-complete"));
+                check(resumed.online && resumed.ensureRemoteConnection() && resumed.readRemote().has("commands") && !requests.contains("/v1/pair-complete"));
                 Phones.Phone approved = fresh.read().get(0);
-                check(!approved.pending && !approved.credential().equals(resumed.phone.credential()) && approved.url.equals(movedUrl)
-                        && approved.name.equals(resumed.phone.name) && pairing.authenticate(approved.id, approved.secret)
+                check(!approved.pending && !approved.credential().equals(original.credential()) && approved.url.equals(movedUrl)
+                        && approved.name.equals(original.name) && pairing.authenticate(approved.id, approved.secret)
                         && fixture.store.read().size() == 1);
             }
         }

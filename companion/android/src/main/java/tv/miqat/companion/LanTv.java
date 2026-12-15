@@ -131,18 +131,16 @@ final class LanTv implements TvSettings {
     public synchronized boolean connect() {
         try {
             int peer;
-            boolean staged = store.hasStage(phone);
-            if (staged || phone.pending) {
-                Phones.Phone pending = store.recovery(phone, staged);
+            Phones.Phone pending = store.recovery(phone, true);
+            if (pending != null || phone.pending) {
                 if (pending == null) pending = store.recovery(phone, false);
                 store.update(pending, current -> current);
                 LanClient connection = client(pending);
-                PairRequest.Confirmed confirmed = PairRequest.recover(pending, connection, store, pending.url, config.version, 0);
-                if (confirmed == null) throw new LanClient.PairingRejected("TV refused pending grant");
+                PairRequest.Recovery result = PairRequest.recover(pending, phone, connection, store, pending.url, config.version, 0);
+                phone = result.confirmed();
                 client = connection;
-                phone = confirmed.phone();
                 grantKey = Pairing.hash(key + phone.credential());
-                peer = confirmed.version();
+                peer = result.version();
             } else peer = client().pairedVersion(credential(), phone.profile);
             peerMessage = peer == config.version ? null : CompanionProtocol.INSTANCE.updateMessage(config.version, peer, true);
             if (peerMessage != null) needsRefresh = true;
@@ -169,6 +167,8 @@ final class LanTv implements TvSettings {
             throw new IllegalStateException("TV settings unavailable", failure);
         }
     }
+
+    synchronized boolean ensureRemoteConnection() { return online && !store.hasStage(phone) || connect(); }
 
     synchronized JSONObject readRemote() throws Exception {
         try {
