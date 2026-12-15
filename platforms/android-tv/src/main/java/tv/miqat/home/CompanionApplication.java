@@ -77,12 +77,12 @@ public final class CompanionApplication extends Application implements Applicati
     private void showMismatch(long revision,int peer) {
         main.post(()->{
             long now=SystemClock.elapsedRealtime();
-            if(!foreground || revision!=pairing.revision(now) || !(resumed instanceof Screen))return;
+            if(!foreground || revision!=pairing.revision(now))return;
             String key=CompanionProtocol.INSTANCE.updateMessage(config.version,peer,false);
             if(revision==noticeRevision && key.equals(lastNotice) && now-noticeTime<5000)return;
             clearNotice();
-            Text text=Screen.loadText(resumed);
-            notice=Toast.makeText(resumed,"pairPhoneProtocolUpdate".equals(key)?text.pairPhoneProtocolUpdate():text.pairProtocolUpdate(),Toast.LENGTH_LONG);
+            Text text=Screen.loadText(this);
+            notice=Toast.makeText(this,"pairPhoneProtocolUpdate".equals(key)?text.pairPhoneProtocolUpdate():text.pairProtocolUpdate(),Toast.LENGTH_LONG);
             notice.show();
             lastNotice=key;
             noticeTime=now;

@@ -72,7 +72,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
     }
     @Override public JSONObject read()throws Exception{return onMain(this::snapshot);}
     @Override public JSONObject recording(boolean fajr, InputStream data, int length,boolean compatible)throws Exception {
-        if(compatible&&!recording.tryLock())return Json.object("status","busy");
+        if(!recording.tryLock())return Json.object("status","busy");
         try {
             if(compatible&&!onMain(()->app.foreground && !app.busy()))return Json.object("status","busy");
             java.io.File target=CustomAdhan.file(app,fajr);
@@ -91,7 +91,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
                     return Json.object("status","saved");
                 });
             } finally { java.nio.file.Files.deleteIfExists(staging.toPath()); }
-        } finally {if(compatible)recording.unlock();}
+        } finally {recording.unlock();}
     }
     private static boolean isCompanionPreview(Activity activity) {
         return activity instanceof AdhanPreviewActivity && activity.getIntent().getBooleanExtra(COMPANION_PREVIEW, false);

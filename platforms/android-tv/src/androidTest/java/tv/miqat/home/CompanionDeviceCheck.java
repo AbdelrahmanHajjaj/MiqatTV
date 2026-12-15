@@ -338,6 +338,17 @@ final class CompanionDeviceCheck {
                 try(java.io.InputStream in=app.getAssets().open("adhan/almalki.mp3")){
                     java.nio.file.Files.copy(in,audio.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 }
+                CompanionSettings receiver=new CompanionSettings(app);
+                FutureTask<JSONObject> overlap=new FutureTask<>(()->receiver.recording(true,new java.io.ByteArrayInputStream(new byte[0]),1,false));
+                try(java.io.InputStream first=new java.io.FileInputStream(audio){
+                    @Override public int read(byte[] bytes,int offset,int length)throws java.io.IOException {
+                        if(!overlap.isDone())test.runOnMainSync(overlap);
+                        return super.read(bytes,offset,length);
+                    }
+                }){
+                    check(receiver.recording(false,first,(int)audio.length(),false)==null && "busy".equals(overlap.get(2,java.util.concurrent.TimeUnit.SECONDS).getString("status")),
+                        "Both incompatible recording slots share the upload lock");
+                }
                 String unauthorized=credential.substring(0,credential.length()-1)+(credential.endsWith("A")?"B":"A");
                 try {
                     check(client.recording(false,audio,unauthorized).status==403,"Unapproved upload is denied");
@@ -408,7 +419,9 @@ final class CompanionDeviceCheck {
             JSONObject update=Json.object("expected",Json.object("display.size","120")).put("changes",Json.object("display.size","100"));
             reply(test,host,sockets,1,"settings",Json.object("changes",Json.object("display.size","100")),credential,400,null);
             reply(test,host,sockets,1,"settings",new JSONObject(update.toString()).put("changes",Json.object("display.size","large")),credential,400,null);
-            reply(test,host,sockets,1,"settings",update,credential,409,"Update Miqat on your phone");
+            android.app.Activity buttons=test.startActivitySync(new Intent(host,RemoteButtonsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            try { reply(test,host,sockets,1,"settings",update,credential,409,"Update Miqat on your phone"); }
+            finally { test.runOnMainSync(buttons::finish);test.waitForIdleSync(); }
             check(beforeMismatch.equals(prefs.getAll()),"Incompatible sync preserves TV settings");
             PairingActivity paired=activity;
             for(int scale:new int[]{80,100,150}) {

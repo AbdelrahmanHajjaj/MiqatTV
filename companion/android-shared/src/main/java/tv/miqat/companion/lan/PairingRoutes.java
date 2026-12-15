@@ -99,7 +99,7 @@ public final class PairingRoutes implements TlsServer.Handler {
     }
 
     private TlsServer.Response negotiated(int peer,JSONObject result,String id,String secret)throws Exception {
-        if(peer==config.version)return success(result);
+        if(result!=null)return success(result);
         if(!pairing.authenticate(id,secret))throw new SecurityException();
         return refused(peer);
     }
