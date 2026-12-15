@@ -53,22 +53,20 @@ final class LanTv implements TvSettings {
         grantKey = staged ? UUID.randomUUID().toString() : Pairing.hash(key + phone.credential());
     }
 
-    private LanClient client() throws Exception {
-        return client(phone);
+    private synchronized LanClient client() throws Exception {
+        if (client == null) client = client(phone);
+        return client;
     }
 
-    private synchronized LanClient client(Phones.Phone phone) throws Exception {
-        if (client != null && phone == this.phone) return client;
+    private LanClient client(Phones.Phone phone) throws Exception {
         boolean debug =
                 (context.getApplicationInfo().flags
                                 & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)
                         != 0;
-        client =
-                new LanClient(
+        return new LanClient(
                         new Endpoint(phone.url, phone.pin, config.port, debug),
                         config,
                         phone.certificate);
-        return client;
     }
 
     @Override
@@ -137,10 +135,12 @@ final class LanTv implements TvSettings {
             int peer;
             if (staged || phone.pending) {
                 Phones.Phone pending = store.recovery(phone, staged);
-                if (pending == null) throw new LanClient.PairingRejected("Saved TV replacement changed");
+                if (pending == null) pending = store.recovery(phone, false);
                 store.update(pending, current -> current);
-                PairRequest.Confirmed confirmed = PairRequest.recover(pending, client(pending), store, pending.url, config.version, 0);
+                LanClient connection = client(pending);
+                PairRequest.Confirmed confirmed = PairRequest.recover(pending, connection, store, pending.url, config.version, 0);
                 if (confirmed == null) throw new LanClient.PairingRejected("TV refused pending grant");
+                client = connection;
                 phone = confirmed.phone();
                 grantKey = Pairing.hash(key + phone.credential());
                 staged = false;

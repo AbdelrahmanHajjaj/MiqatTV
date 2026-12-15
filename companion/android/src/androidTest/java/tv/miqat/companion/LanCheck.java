@@ -210,12 +210,15 @@ final class LanCheck {
                         identity.encodedCertificate());
         List<String> requests = Collections.synchronizedList(new ArrayList<>());
         AtomicReference<Task> afterInfo = new AtomicReference<>();
+        var failAck = new java.util.concurrent.atomic.AtomicBoolean();
         try (TlsServer server =
                         new TlsServer(
                                 identity,
                                 config,
                                 request -> {
                                     requests.add(request.path);
+                                    if (request.path.equals("/v1/pair-complete") && failAck.getAndSet(false))
+                                        return new TlsServer.Response(500, "{\"error\":\"failed\"}");
                                     TlsServer.Response response = routes.handle(request);
                                     if (request.path.equals("/v1/pair-complete")) check(response.status == 200);
                                     Task hook = request.path.equals("/v1/info") ? afterInfo.getAndSet(null) : null;
@@ -385,13 +388,17 @@ final class LanCheck {
             new PairRequest(qr, context, fixture.store);
             PairRequest phoneRequest = compactRequest;
             check(phoneRequest.reconnect() == null);
+            requests.clear();
             phoneRequest.request("Phone fixture");
+            phoneRequest.request("Phone fixture");
+            check(Collections.frequency(requests, "/v1/pair") == 1);
             check(phoneRequest.certificate.equals(identity.encodedCertificate()));
             check(phoneRequest.poll() == null);
             check(pairing.clients().isEmpty());
             pairing.approve(phoneRequest.nonce, SystemClock.elapsedRealtime());
             dropAck[0] = true;
             requests.clear();
+            check(!phoneRequest.poll().pending);
             check(!phoneRequest.poll().pending);
             check(
                     requests.equals(
@@ -549,6 +556,10 @@ final class LanCheck {
             fixture.store.put(resumed.phone);
             for (String platform : Arrays.asList("lg", "android")) {
                 profile.set(platform.equals("android") ? null : platform);
+                if (platform.equals("android")) {
+                    damageReplacement(fixture, resumed.phone, pairing);
+                    failAck.set(true);
+                }
                 String newQr = PairingQr.encode(movedUrl, identity.pin, pairing.open(SystemClock.elapsedRealtime()));
                 PairRequest repair = new PairRequest(newQr, context, fixture.store);
                 check(repair.reconnect() == null);
@@ -559,6 +570,7 @@ final class LanCheck {
                 Phones fresh = new Phones(fixture.isolated);
                 check(sameRecord(fresh.read().get(0), resumed.phone));
                 if (platform.equals("lg")) continue;
+                check(!new LanTv(context, fresh, resumed.phone, catalog).connect());
                 profile.set("android");
                 requests.clear();
                 check(new LanTv(context, fresh, resumed.phone, catalog).connect() && !requests.contains("/v1/pair-complete"));
@@ -604,16 +616,22 @@ final class LanCheck {
         List<Phones.Phone> records = fixture.store.read();
         check(records.size() == 2 && sameRecord(records.get(0), other) && sameRecord(records.get(1), replacement));
         fixture.store.put(saved);
-        fixture.store.putPending(other, new Phones.Phone(other.url, other.pin, other.certificate,
-                pairing.token(), pairing.token(), other.name, other.profile, true, 1));
-        var stages = new java.io.File(fixture.directory, "paired-tv-pending").listFiles();
-        check(stages != null && stages.length == 1);
-        java.nio.file.Files.write(stages[0].toPath(), new byte[]{0});
+        damageReplacement(fixture, other, pairing);
         Phones reopened = new Phones(fixture.isolated);
         records = reopened.read();
         check(!new LanTv(context, reopened, records.get(0), catalog).connect()
                 && new LanTv(context, reopened, records.get(1), catalog).connect());
         fixture.store.remove(other);
+        damageReplacement(fixture, saved, pairing);
+        check(new LanTv(context, reopened, saved, catalog).connect());
+    }
+
+    private static void damageReplacement(PhoneFixture fixture, Phones.Phone saved, Pairing pairing) throws Exception {
+        fixture.store.putPending(saved, new Phones.Phone(saved.url, saved.pin, saved.certificate,
+                pairing.token(), pairing.token(), saved.name, saved.profile, true, 1));
+        var stages = new java.io.File(fixture.directory, "paired-tv-pending").listFiles();
+        check(stages != null && stages.length == 1);
+        java.nio.file.Files.write(stages[0].toPath(), new byte[]{0});
     }
 
     private static boolean sameRecord(Phones.Phone actual, Phones.Phone expected) throws Exception {

@@ -106,7 +106,6 @@ final class Phones {
         JSONArray entries=plain.getJSONArray("phones");if(entries.length()>64)throw new IllegalStateException("Paired TV store too large");
         List<Phone> phones=new ArrayList<>();Set<String> pins=new HashSet<>();
         for(int i=0;i<entries.length();i++){Phone phone=Phone.read(entries.getJSONObject(i));if(!pins.add(phone.pin))throw new IllegalStateException("Duplicate paired TV");phones.add(phone);}
-        cleanMarkers(phones);
         return phones;
     }
     private AtomicFile stage(Phone original, boolean replacement) {
@@ -121,7 +120,14 @@ final class Phones {
     }
     Phone recovery(Phone original, boolean replacement) throws Exception { synchronized (LOCK) {
         if (!replacement && !original.pending) return original;
-        JSONObject saved = decrypt(stage(original, replacement));
+        JSONObject saved;
+        try {
+            saved = decrypt(stage(original, replacement));
+        } catch (IllegalStateException | javax.crypto.AEADBadTagException damaged) {
+            if (!replacement) throw damaged;
+            Log.w("MiqatPairing", "Damaged replacement for saved TV", damaged);
+            return null;
+        }
         if (saved == null) return replacement ? null : original;
         int version = saved.getInt("version");
         if (!replacement) return original.withPendingProtocol(version);
@@ -152,17 +158,16 @@ final class Phones {
             JSONObject entry = replacing ? granted.json() : new JSONObject();
             encrypt(stage(visible, replacing), entry.put("version", granted.pendingProtocol));
         }
-        if (!replacing) put(phones, visible);
+        if (!replacing) put(visible);
         return recovery(visible, replacing);
     }}
-    void put(Phone phone)throws Exception {synchronized(LOCK){put(load(), phone);}}
-    private void put(List<Phone> phones, Phone phone)throws Exception {
-        int index=-1;
+    void put(Phone phone)throws Exception {synchronized(LOCK){
+        List<Phone> phones=load();int index=-1;
         for(int i=0;i<phones.size();i++)if(phones.get(i).pin.equals(phone.pin))index=i;
         if(index>=0&&phone.pending&&!phones.get(index).pending&&Pairing.equal(phones.get(index).credential(),phone.credential()))return;
         if(index<0){if(phones.size()>=64)throw new IllegalStateException("Paired TV limit reached");phones.add(phone);}else phones.set(index,phone);
         write(phones);
-    }
+    }}
     void remove(Phone expected)throws Exception {synchronized(LOCK){
         List<Phone> phones=load();
         for(int i=0;i<phones.size();i++)if(phones.get(i).pin.equals(expected.pin)) {

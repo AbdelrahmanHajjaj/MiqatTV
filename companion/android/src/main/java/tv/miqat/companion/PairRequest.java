@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.concurrent.FutureTask;
 
 /** One explicitly scanned window. It cannot apply launcher settings. */
 final class PairRequest {
@@ -20,6 +21,8 @@ final class PairRequest {
     private final LanConfig config;
     private final Phones store;
     private Phones.Phone original;
+    private FutureTask<Void> submission;
+    private FutureTask<Phones.Phone> approval;
     PairRequest(String qr,Context context,Phones store)throws Exception {
         this.store=store;config=new LanConfig(context);
         if(qr.getBytes(StandardCharsets.UTF_8).length>config.maxQrBytes)throw new IllegalArgumentException("QR too large");
@@ -41,7 +44,7 @@ final class PairRequest {
         if(client==null){String fetched=LanClient.certificate(endpoint,config);LanClient checked=new LanClient(endpoint,config,fetched);certificate=fetched;client=checked;}
     }
     /** Rescanning a known identity may repair its address; existing credentials still have to authenticate. */
-    Phones.Phone reconnect()throws Exception {
+    synchronized Phones.Phone reconnect()throws Exception {
         for(Phones.Phone known:store.read())if(known.pin.equals(endpoint.pin)) {
             certificate=known.certificate;client=new LanClient(endpoint,config,certificate);
             original = known;
@@ -56,14 +59,26 @@ final class PairRequest {
         original = null;
         return null;
     }
-    void request(String name)throws Exception {
+    synchronized void request(String name)throws Exception {
+        if (submission == null) submission = new FutureTask<>(() -> { submit(name); return null; });
+        submission.run();
+        submission.get();
+    }
+    private void submit(String name)throws Exception {
         if (config.version != CompanionProtocol.LEGACY_VERSION)
             throw new LanClient.ProtocolMismatch(config.version, CompanionProtocol.LEGACY_VERSION);
         ensureClient();
         LanClient.Result result=client.call("POST","/v1/pair",new JSONObject().put("token",token).put("nonce",nonce).put("name",name),null);
         if(result.status!=200 || !Json.string(result.body,"state").equals("pending") || !Json.string(result.body,"code").equals(code))throw new java.io.IOException("Pair request not accepted");
     }
-    Phones.Phone poll()throws Exception {
+    synchronized Phones.Phone poll()throws Exception {
+        if (approval == null) approval = new FutureTask<>(this::pollWindow);
+        approval.run();
+        Phones.Phone result = approval.get();
+        if (result == null) approval = null;
+        return result;
+    }
+    private Phones.Phone pollWindow()throws Exception {
         ensureClient();
         LanClient.Result result=client.call("POST","/v1/pair-status",new JSONObject().put("token",token).put("nonce",nonce),null);
         if(result.status!=200)throw new IOException("Pairing window closed");
@@ -82,14 +97,18 @@ final class PairRequest {
         if (info.status == 403 && CompanionProtocol.INSTANCE.canCompletePendingGrant(local, phone.pending, phone.pendingProtocol, scanned)) {
             if (!phone.samePairing(store.update(phone, current -> current)))
                 throw new IllegalStateException("Saved TV pairing changed");
+            boolean refused = false;
             try {
-                client.call("POST", client.postRoute("pair-complete"), new JSONObject(), phone.credential());
+                int status = client.call("POST", client.postRoute("pair-complete"), new JSONObject(), phone.credential()).status;
+                refused = status == 401 || status == 403;
             } catch (LanClient.ProtocolMismatch mismatch) {
                 throw mismatch;
             } catch (IOException uncertain) {
                 Log.w(TAG, "Pair acknowledgement lost", PhoneFailure.redact(uncertain));
             }
             info = client.identity(phone.credential());
+            if (!refused && (info.status == 401 || info.status == 403))
+                throw new IOException("TV has not confirmed its pending grant");
         }
         if (info.status == 403 || info.status == 401) {
             store.discardReplacement(phone);
