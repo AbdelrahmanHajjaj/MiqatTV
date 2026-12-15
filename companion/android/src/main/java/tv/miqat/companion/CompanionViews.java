@@ -430,7 +430,29 @@ final class CompanionViews {
             String selected,
             java.util.function.Consumer<String> changed,
             boolean vertical) {
-        RadioGroup group = new RadioGroup(a);
+        class ChoiceGroup extends RadioGroup {
+            int minimumCellWidth;
+
+            ChoiceGroup() { super(a); }
+
+            @Override protected void onMeasure(int width, int height) {
+                int available = MeasureSpec.getSize(width) - getPaddingLeft() - getPaddingRight();
+                boolean stack = vertical || MeasureSpec.getMode(width) != MeasureSpec.UNSPECIFIED
+                        && available < getChildCount() * minimumCellWidth;
+                int orientation = stack ? VERTICAL : HORIZONTAL;
+                if (getOrientation() != orientation) {
+                    setOrientation(orientation);
+                    for (int i = 0; i < getChildCount(); i++) {
+                        LayoutParams size = (LayoutParams) getChildAt(i).getLayoutParams();
+                        size.width = stack ? LayoutParams.MATCH_PARENT : 0;
+                        size.height = stack ? LayoutParams.WRAP_CONTENT : LayoutParams.MATCH_PARENT;
+                        size.weight = stack ? 0 : 1;
+                    }
+                }
+                super.onMeasure(width, height);
+            }
+        }
+        ChoiceGroup group = new ChoiceGroup();
         group.setOrientation(vertical ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         group.setTag(tag);
         group.setPadding(dp(4), dp(4), dp(4), dp(4));
@@ -468,6 +490,12 @@ final class CompanionViews {
             RadioGroup.LayoutParams size =
                     new RadioGroup.LayoutParams(vertical ? -1 : 0, vertical ? -2 : -1, vertical ? 0 : 1);
             size.setMargins(dp(2), dp(2), dp(2), dp(2));
+            if (!vertical && !a.page.equals("settings")) {
+                int labelWidth = (int) Math.ceil(button.getPaint().measureText(option.toString())) + button.getCompoundPaddingLeft()
+                        + button.getCompoundPaddingRight();
+                int cellWidth = Math.max(dp(48), labelWidth) + size.leftMargin + size.rightMargin;
+                group.minimumCellWidth = Math.max(group.minimumCellWidth, cellWidth);
+            }
             group.addView(button, size);
             button.setOnClickListener(v -> changed.accept(option.value));
         }
