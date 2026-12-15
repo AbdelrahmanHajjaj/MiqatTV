@@ -65,11 +65,19 @@ class JavaChecks(unittest.TestCase):
         ]
         with tempfile.TemporaryDirectory() as temp:
             subprocess.run([shutil.which("javac"), "-d", temp, str(ROOT / "tools/AndroidUiRenderers.java")], check=True)
+            phone_rows = subprocess.check_output([shutil.which("node"), "--input-type=module", "-e",
+                "import {androidPhoneRendererRows} from './companion/generate.mjs'; console.log(androidPhoneRendererRows().join('\\n'))"],
+                cwd=ROOT, text=True).splitlines()
+            java = [shutil.which("java"), "-cp", temp, "AndroidUiRenderers"]
+            result = subprocess.run([*java, "phone", str(ROOT / "companion/android/src/main/java/tv/miqat/companion"),
+                *(row for row in phone_rows if not row.startswith("appearance.reset|"))], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Unpresented Android phone binding: appearance.reset", result.stderr)
             for index, (shell, directory, filename, entry, first, last, replacement) in enumerate(cases):
                 with self.subTest(shell=shell, entry=entry):
                     source = Path(temp) / str(index)
                     shutil.copytree(ROOT / directory, source)
-                    command = [shutil.which("java"), "-cp", temp, "AndroidUiRenderers", shell, str(source), entry]
+                    command = [*java, shell, str(source), *(phone_rows if shell == "phone" else [entry])]
                     subprocess.run(command, check=True, capture_output=True)
                     target = source / filename
                     original = target.read_text(encoding="utf-8")
@@ -82,7 +90,9 @@ class JavaChecks(unittest.TestCase):
                     target.write_text(changed, encoding="utf-8")
                     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
                     self.assertNotEqual(result.returncode, 0)
-                    self.assertIn("Missing Android " + shell + " renderer: " + entry.split("|")[0], result.stderr)
+                    failure = result.stderr.split("Missing Android " + shell + " renderer: ", 1)
+                    self.assertEqual(len(failure), 2, result.stderr)
+                    self.assertIn(entry.split("|")[0], failure[1].splitlines()[0].split(", "))
 
     def test_phone_schedule_uses_explicit_zone_and_shared_adhan_rules(self):
         runtime = core_runtime()

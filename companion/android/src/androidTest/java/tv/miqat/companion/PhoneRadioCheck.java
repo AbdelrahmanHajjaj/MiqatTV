@@ -659,11 +659,11 @@ final class PhoneRadioCheck {
             if (!control.getSection().equals("radio")) continue;
             String id = control.getId();
             View view = views.remove(id);
-            Widget widget = PhoneControls.INSTANCE.binding(id).widget();
-            if (widget == Widget.HIDDEN) {
-                check(view == null && popup(home, id) == null, "Radio rendered a declared gap " + id);
+            if (!home.phoneUi.data.presentedIds.contains(id)) {
+                check(view == null && popup(home, id) == null, "Radio rendered an unavailable control " + id);
                 continue;
             }
+            Widget widget = PhoneControls.INSTANCE.binding(id).widget();
             boolean expected = switch (id) {
                 case "radio.play" -> state != PopupState.PLAYING;
                 case "radio.stop" -> state != PopupState.IDLE;

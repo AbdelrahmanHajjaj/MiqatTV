@@ -26,7 +26,9 @@ The [phone profile](../shared/data/phone-ui-contract.json) groups ordered rows i
 `layout.sections`. Rows select their component and optional Appearance screen.
 Native rows use the shell's picker or actions. A row with
 `defaultSource: "storage"` takes its default from the matching `storage` binding.
-This binding also owns the stored ID, introduction version and choice aliases.
+Alternatively a choice row can give an offered semantic value as its own
+`default`. The storage binding owns the saved default, ID, introduction version
+and choice aliases. Its choice domain is independent of the menu.
 Resolve common gaps and the Android phone or iPhone decisions, then remove
 declared missing choice values. Local controls, actions and per-prayer fields
 retain their own definitions. Preserve stored keys and values across layout
@@ -113,10 +115,12 @@ components and undeclared choice values fail validation. The portable Kotlin
 and disclosure screens. `UiContract` exposes these fields and semantic value
 domains to JVM and ES5 callers.
 
-Android's generated Java interface and iPhone's Swift protocol keep a typed
-method for every definition. An unavailable phone method carries its decision
-and reason. The generated Swift stub retains its existing internal
-`product-hidden` string for design exclusions. Android builds check Java row
+The Android phone interface requires a typed method for each presented control.
+Android reads and validates schema 18 records against the full storage catalog.
+A saved choice outside the current menu displays the row default and retains
+its raw value. iPhone also reads defaults and validates saved choices from
+storage. Its Swift protocol still includes typed stubs for unavailable controls.
+Android builds check Java row
 construction and phone settings groups. The iPhone build checks rendered SwiftUI
 from the app scene against the presented iPhone controls. Removing a reachable
 row or link can fail the check even if its binding still exists.

@@ -1,11 +1,11 @@
 import {createHash} from 'node:crypto';
-import {existsSync, readFileSync, writeFileSync, mkdirSync} from 'node:fs';
+import {existsSync, readFileSync, writeFileSync, mkdirSync, rmSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {indexedStrings} from '../tools/strings.mjs';
 import {minutePickerLabels, uiChoices, validateUiContract} from '../tools/ui-contract.mjs';
-import {phoneUnavailable, resolvePhoneUi} from '../tools/phone-ui-profile.mjs';
+import {resolvePhoneUi} from '../tools/phone-ui-profile.mjs';
 import {resolveTvUi, tvCatalog, tvGapFiles} from '../tools/tv-ui-profile.mjs';
 import {androidPhoneChoiceMigrationsPath, androidPhoneSavedChoiceHistoryPath,
   validateIphoneChoiceHistory, validateAndroidNativeFieldIntroductions} from '../tools/android-phone-saved-choice-history.mjs';
@@ -92,7 +92,7 @@ function phoneCatalog(platform, profile) {
   }
   const cities=read('shared/data/cities.json'),voices=read('shared/data/voices.json');
   const design = read('shared/design/appearance.json');
-  const backgrounds = contract.controls.find(control => control.id === 'appearance.background').choices;
+  const backgrounds = contract.storage.find(control => control.id === 'appearance.background').choices;
   if (platform === 'android') {
     if (!Array.isArray(backgrounds)) throw new Error('Invalid Android standalone background choices');
     const packagedPhotos = design.scenes.filter(scene => existsSync(new URL('shared/design/assets/backgrounds/' + scene + '.jpg', root)));
@@ -112,8 +112,8 @@ function phoneCatalog(platform, profile) {
   const backgroundArt = {scenes: design.scenes, patterns: design.patterns, defaultScene: design.defaultBackground,
     labels: Object.fromEntries(['theme', ...design.proceduralBackgrounds, ...design.patterns, ...design.scenes].map((id, index) => [androidPhoneBackgroundChoice(id), {en: names.en[index], ar: names.ar[index]}]))};
   backgroundArt.daylight = Array.from({length: 24 * 60}, (_, minute) => Number(daylightAt(minute / 60).toFixed(5)));
-  const presetControl = contract.controls.find(control => control.id === 'appearance.preset');
-  const themeControl = contract.controls.find(control => control.id === 'appearance.theme');
+  const presetControl = contract.storage.find(control => control.id === 'appearance.preset');
+  const themeControl = contract.storage.find(control => control.id === 'appearance.theme');
   const themes = themeControl.choices;
   const themeOrder = read('shared/design/themes.json').filter(id => id !== 'custom');
   const unknownTheme = [...presetControl.choices, ...themes.filter(id => id !== 'custom')]
@@ -147,12 +147,21 @@ function phoneCatalog(platform, profile) {
   const optionsFor = control => Array.isArray(control.choices) ? control.choices : choices[control.choices];
   if(!cities.some(c=>c.id===contract.defaultCity)||!voices.some(v=>v.id===contract.defaultFajrVoice))throw Error('Invalid phone catalog location or voice');
   const ids=new Set();
-  for(const control of [...contract.controls,...contract.perPrayer]) {
+  for (const item of [...contract.controls, ...contract.perPrayer]) {
+    if (!text[item.label]?.en || !text[item.label]?.ar) throw Error('Invalid phone control: ' + (item.id ?? item.suffix));
+    if (item.save !== undefined && (item.save !== 'apply' || item.section !== 'appearance' || item.kind !== 'choice'))
+      throw Error('Invalid phone save rule: ' + item.id);
+    if (item.semanticId && item.kind === 'choice') {
+      const saved = optionsFor(contract.storage.find(setting => setting.id === item.id));
+      if (!optionsFor(item).includes(item.default) || optionsFor(item).some(value => !saved.includes(value)))
+        throw Error('Invalid phone choices: ' + item.id);
+    }
+  }
+  for(const control of [...contract.storage,...contract.perPrayer]) {
     const id=control.id??control.suffix;
-    if(typeof id!=='string'||ids.has(id)||!text[control.label]?.en||!text[control.label]?.ar||typeof control.default!=='string')throw Error('Invalid phone control: '+id);
+    if(typeof id!=='string'||ids.has(id)||typeof control.default!=='string')throw Error('Invalid phone control: '+id);
     ids.add(id);
     if(!Number.isInteger(control.since??1)||(control.since??1)<1||(control.since??1)>contract.version)throw Error('Invalid phone control version: '+id);
-    if(control.save!==undefined&&(control.save!=='apply'||control.section!=='appearance'||control.kind!=='choice'))throw Error('Invalid phone save rule: '+id);
     if(control.kind==='number') {
       if(!/^-?\d+$/.test(control.default)||(!control.range&&(![control.minimum,control.maximum,control.step].every(Number.isInteger)||control.step<1||control.minimum>control.maximum||
          +control.default<control.minimum||+control.default>control.maximum||(+control.default-control.minimum)%control.step)))throw Error('Invalid phone numeric control: '+id);
@@ -206,7 +215,7 @@ function phoneCatalog(platform, profile) {
     .filter(value => value !== 'theme');
   if (platform === 'android') {
     for (const [id, cityValue] of [['prayer.method', city => city.method], ['prayer.asr', cityAsr]]) {
-      const setting = contract.controls.find(control => control.id === id);
+      const setting = contract.storage.find(control => control.id === id);
       if (setting?.kind !== 'choice') throw new Error('Android city selection requires a choice control: ' + id);
       const offered = optionsFor(setting);
       const missing = cities.find(city => !offered.includes(cityValue(city)));
@@ -215,7 +224,7 @@ function phoneCatalog(platform, profile) {
     const nativeFieldIntroductions = validateAndroidNativeFieldIntroductions(read(androidNativeFieldsPath), contract.version);
     const perPrayerIds = androidPhonePrayerSlots.flatMap(prayer => contract.perPrayer.map(setting => 'call.' + prayer + '.' + setting.suffix));
     const savedIds = new Set();
-    for (const id of [...contract.controls.map(item => item.id), ...perPrayerIds]) {
+    for (const id of [...contract.storage.map(item => item.id), ...perPrayerIds]) {
       if (Object.hasOwn(nativeFieldIntroductions, id)) throw new Error('Android contract shadows a native saved field: ' + id);
       if (savedIds.has(id)) throw new Error('Duplicate Android saved setting ID: ' + id);
       savedIds.add(id);
@@ -239,7 +248,7 @@ const iphoneGeneratedSavedChoices = new Set([
 ]);
 
 function iphoneSavedChoiceDomains({phone, choices, themeBackgrounds}) {
-  const validated = phone.contract.controls.filter(item => iphoneGeneratedSavedChoices.has(item.id) && Array.isArray(item.choices));
+  const validated = phone.contract.storage.filter(item => iphoneGeneratedSavedChoices.has(item.id) && Array.isArray(item.choices));
   return {
     controls: {
       'appearance.theme': [...choices.themes].sort(),
@@ -262,18 +271,18 @@ function androidSavedChoiceSnapshot(catalog, profile) {
     .map(item => [item[key], item.default]).sort(([left], [right]) => left.localeCompare(right)));
   return {
     version: contract.version,
-    controls: savedChoices(contract.controls, 'id', optionsFor),
+    controls: savedChoices(contract.storage, 'id', optionsFor),
     perPrayer: savedChoices(contract.perPrayer, 'suffix', optionsFor),
     paletteBackgrounds: phone.themeBackgrounds.map(androidPhoneBackgroundChoice).sort(),
     nativeFieldIntroductions: phone.nativeFieldIntroductions,
     iphoneChoices: iphoneSavedChoiceDomains(phoneCatalog('ios', profile)),
     presetRecipes,
-    controlIntroductions: introductions(contract.controls, 'id'),
+    controlIntroductions: introductions(contract.storage, 'id'),
     perPrayerIntroductions: introductions(contract.perPrayer, 'suffix'),
-    controlKinds: kinds(contract.controls, 'id'),
+    controlKinds: kinds(contract.storage, 'id'),
     perPrayerKinds: kinds(contract.perPrayer, 'suffix'),
     defaults: {
-      controls: defaults(contract.controls, 'id'),
+      controls: defaults(contract.storage, 'id'),
       perPrayer: defaults(contract.perPrayer, 'suffix'),
       fajrVoice: contract.perPrayer.some(item => item.suffix === 'voice') ? contract.defaultFajrVoice : null,
     },
@@ -368,7 +377,7 @@ function nativeAndroidChoices(setting, options, sources, rotationMinutes) {
 }
 
 function androidChoiceSetting(contract, id) {
-  const control = contract.controls.find(setting => setting.id === id);
+  const control = contract.storage.find(setting => setting.id === id);
   if (control) return control;
   const prayer = /^call\.([a-z]+)\.([a-z0-9-]+)$/.exec(id);
   if (!prayer || !androidPhonePrayerSlots.includes(prayer[1])) return undefined;
@@ -515,8 +524,18 @@ function androidTvLayout(controls) {
 function writeAndroidBindings(project, controls, unavailable) {
   const directory = new URL(project + '/build/generated/shared-ui/tv/miqat/ui/', root);
   mkdirSync(directory, {recursive: true});
+  if (!unavailable) rmSync(new URL('DeclaredUiGaps.java', directory), {force: true});
   for (const [name, source] of renderAndroidBindings(controls, unavailable))
     writeFileSync(new URL(name, directory), source);
+}
+
+export function androidPhoneRendererRows() {
+  const {controls, presentedIds, settingsRows} = generatePhone().contract;
+  return presentedIds.map(id => {
+    const control = controls.find(row => row.semanticId === id);
+    const section = control && settingsRows[control.section]?.includes(control.id) ? control.section : '';
+    return [id, control?.id ?? id, section].join('|');
+  });
 }
 
 const invoked = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
@@ -531,15 +550,7 @@ if (invoked && process.argv[2] === '--record-android-saved-choices') {
     const tv = process.argv[3] === 'tv';
     if (!tv && process.argv[3] !== 'phone') throw new Error('Expected tv or phone');
     const controls = read('shared/data/ui-contract.json');
-    const hidden = tv ? [] : phoneUnavailable(read(phoneProfilePath), 'android');
-    const visible = tv ? Object.values(androidTvLayout(controls).sections).flat()
-      : controls.filter(c => !hidden.some(row => row.id === c.id));
-    const config = tv ? null : generatePhone().contract;
-    const rows = visible.map(({id}) => {
-      const c = config?.controls.find(control => control.semanticId === id);
-      const automatic = c && config.settingsRows[c.section]?.includes(c.id);
-      return [id, c?.id ?? id, automatic ? c.section : ''].join('|');
-    });
+    const rows = tv ? Object.values(androidTvLayout(controls).sections).flat().map(({id}) => [id, id, ''].join('|')) : androidPhoneRendererRows();
     const source = tv ? 'platforms/android-tv/src/main/java/tv/miqat/home' : 'companion/android/src/main/java/tv/miqat/companion';
     const check = spawnSync('java', [fileURLToPath(new URL('tools/AndroidUiRenderers.java', root)), tv ? 'tv' : 'phone',
       fileURLToPath(new URL(source, root)), ...rows], {stdio: 'inherit'});
@@ -566,7 +577,7 @@ if (invoked && process.argv[2] === '--record-android-saved-choices') {
   mkdirSync(output,{recursive:true});
   writeFileSync(new URL('catalog.json',output),JSON.stringify(generate()));
   const phone=generatePhone();
-  writeAndroidBindings('companion/android', read('shared/data/ui-contract.json'), phoneUnavailable(read(phoneProfilePath), 'android'));
+  writeAndroidBindings('companion/android', read('shared/data/ui-contract.json').filter(c => phone.contract.presentedIds.includes(c.id)));
   writeFileSync(new URL('phone.json',output),JSON.stringify(phone));
   const masks = new URL('masks/', output);
   mkdirSync(masks, {recursive: true});
@@ -596,7 +607,7 @@ if (invoked && process.argv[2] === '--record-android-saved-choices') {
     const cairo=read('shared/data/cities.json').find(city=>city.id==='cairo');
     const countdown=language==='ar'?'٢٤:٣٠':'24:30';
     entries.push(['widget_preview_metadata',sampleDate+' · '+cairo[language]],['widget_preview_hijri',circleDate],['widget_preview_countdown',countdown],['widget_preview_remaining',catalog.text.phone_remaining[language].replace('%s',countdown)]);
-    const clock=new Intl.DateTimeFormat(language,{hour:'numeric',minute:'2-digit',hour12:phone.contract.controls.find(c=>c.id==='display.clock').default==='12',numberingSystem:language==='ar'?'arab':'latn',timeZone:'UTC'});
+    const clock=new Intl.DateTimeFormat(language,{hour:'numeric',minute:'2-digit',hour12:phone.contract.storage.find(c=>c.id==='display.clock').default==='12',numberingSystem:language==='ar'?'arab':'latn',timeZone:'UTC'});
     entries.push(...sampleTimes.map((time,i)=>['widget_preview_time_'+i,clock.format(new Date('2026-11-21T'+time+':00Z'))]));
     const xml=entries.map(([name,value])=>'<string name="'+name+'">'+value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll("'","\\'")+'</string>').join('');
     writeFileSync(new URL('companion_widget_preview.xml',directory),'<resources>'+xml+'</resources>');

@@ -24,6 +24,8 @@ final class Catalog {
     private static final String TAG = "MiqatCatalog";
     final JSONObject data;
 
+    Catalog(JSONObject data) { this.data = data; }
+
     Catalog(Context context) throws IOException, JSONException {
         try (InputStream input = context.getAssets().open("catalog.json")) {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
