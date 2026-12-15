@@ -8,6 +8,7 @@ import android.widget.TextView;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import org.json.JSONObject;
 import tv.miqat.core.PrayerRules;
 import tv.miqat.core.UiContract;
 import tv.miqat.core.UiControl;
@@ -16,11 +17,13 @@ import static tv.miqat.home.UiContractDeviceCheck.waitFocus;
 
 /** Exercises the actual prayer screen without scheduling or playing alerts. */
 final class PrayerUiDeviceCheck {
-    static Set<String> run(Instrumentation test, SettingsActivity parent) {
+    static Set<String> run(Instrumentation test, SettingsActivity parent, JSONObject layout) {
         SharedPreferences prefs = Prefs.of(test.getTargetContext());
         Map<String, ?> before = prefs.getAll();
         Set<String> bound = new LinkedHashSet<>();
-        check(prefs.edit().putBoolean("bell_1", true).commit(), "Seed ignored legacy sunrise flag");
+        SharedPreferences.Editor fixture = prefs.edit().putBoolean("bell_1", true);
+        for (int i = 0; i < 6; i++) if (PrayerRules.INSTANCE.isPrayer(i)) fixture.remove("bell_" + i);
+        check(fixture.commit(), "Open fresh prayer switches with the ignored legacy sunrise flag");
         PrayerDayActivity day = openToday(test, parent);
         PrayerDayActivity[] editor = new PrayerDayActivity[1];
         try {
@@ -29,6 +32,9 @@ final class PrayerUiDeviceCheck {
             test.waitForIdleSync();
             UiContractDeviceCheck.onMain(test, () -> {
                 FocusTile[] rows = (FocusTile[]) field(day, "row");
+                java.util.List<String> shown = UiContractDeviceCheck.controls(day.root);
+                check(shown.remove("prayer.facing"), "The prayer screen shows the room direction");
+                UiContractDeviceCheck.checkOrder("prayer-day", shown, layout);
                 Map<String, ?> infoBefore = prefs.getAll();
                 rows[PrayerDay.SUNRISE].performClick();
                 check(prefs.getAll().equals(infoBefore), "Sunrise information must not write an adhan setting");
@@ -49,7 +55,11 @@ final class PrayerUiDeviceCheck {
                     FocusTile row = ((FocusTile[]) field(day, "row"))[prayer];
                     UiControl control = (UiControl) row.getTag();
                     check(control.getId().equals(UiContract.INSTANCE.prayerAdhanId(prayer)), "Actual per-prayer binding");
-                    check(bound.add(control.getId()), "Unique per-prayer binding");
+                    String id = control.getId();
+                    boolean expected = layout.optJSONObject(id).optBoolean("default");
+                    View bell = ((View[]) field(day, "bell"))[prayer];
+                    check(day.t.bell(expected).contentEquals(bell.getContentDescription()), "Wrong fresh switch value: " + id);
+                    check(bound.add(id), "Unique per-prayer binding");
                     row.requestFocus();
                 });
                 UiContractDeviceCheck.key(test, day, KeyEvent.KEYCODE_DPAD_CENTER);

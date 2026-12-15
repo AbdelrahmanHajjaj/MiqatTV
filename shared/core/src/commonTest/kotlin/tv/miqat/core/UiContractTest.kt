@@ -135,4 +135,15 @@ class UiContractTest {
         assertFailsWith<IllegalArgumentException> { UiContract.validateCoverage(ids, arrayOf(ids[0])) }
         assertFailsWith<IllegalArgumentException> { UiContract.validateCoverage(ids, arrayOf("unknown.control")) }
     }
+
+    @Test fun presentedControlsAndModeSpecificChoicesMustMatchTheTarget() {
+        val ids = arrayOf("appearance.countdown", "appearance.position")
+        val compact = arrayOf("top", "bottom")
+        UiContract.validatePresented(ids.reversedArray(), ids)
+        UiContract.validatePresentedChoices(ids[1], compact, compact)
+        assertFailsWith<IllegalArgumentException> { UiContract.validatePresented(arrayOf(ids[0]), ids) }
+        assertFailsWith<IllegalArgumentException> { UiContract.validatePresented(ids, ids.take(1).toTypedArray()) }
+        assertFailsWith<IllegalArgumentException> { UiContract.validatePresentedChoices(ids[1], compact.reversedArray(), compact) }
+        assertFailsWith<IllegalArgumentException> { UiContract.validatePresentedChoices(ids[1], arrayOf("left", "right"), compact) }
+    }
 }
