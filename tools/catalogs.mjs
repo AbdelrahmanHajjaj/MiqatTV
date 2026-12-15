@@ -243,7 +243,7 @@ function generate() {
     ['platforms/android-tv/src/main/java/tv/miqat/home/ThemeCatalog.java', nativeThemes],
     ['shared/core/src/commonMain/kotlin/tv/miqat/core/UiCatalog.kt', renderUiCatalog(tvCatalog(ui, tv))],
     ['companion/ios/Sources/SharedPhoneUiContract.swift', renderIOSSharedUi(ui, phone)],
-    ['platforms/webos/ui-validator.js', renderWebosUiValidator(ui, targets.webos.gaps, targets.webos.choiceGaps)],
+    ['platforms/webos/ui-validator.js', renderWebosUiValidator(targets.webos)],
     [referencePath, referenceMethods],
     ['docs/UI-GAPS.md', renderUiGaps(profiles)],
     ...vectors,
