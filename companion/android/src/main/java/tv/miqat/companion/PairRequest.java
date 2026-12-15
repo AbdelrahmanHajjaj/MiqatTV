@@ -97,7 +97,7 @@ final class PairRequest {
             LanClient.Result ack = exchange(client, phone, true, scanned);
             info = exchange(client, phone, false, scanned);
             if (ack != null && ack.status >= 200 && ack.status < 300 && info != null && (info.status == 401 || info.status == 403))
-                original = store.discardPending(phone, true);
+                original = store.rejectedGrant(phone, true);
         }
         if (info == null || info.status == 403 || info.status == 401 || phone.pending && info.status != 200) return new Recovery(original, 0);
         if (info.status != 200) throw new IOException("TV identity unavailable");
@@ -105,7 +105,7 @@ final class PairRequest {
         if (scanned != 0 && version != scanned) throw new IOException("Scanned TV protocol changed");
         String profile = Json.string(info.body, "profile");
         if (!profile.equals(phone.profile) && !(phone.pending && phone.profile.isEmpty()))
-            return new Recovery(store.discardPending(phone, false), 0);
+            return new Recovery(store.rejectedGrant(phone, false), 0);
         String name = Json.string(info.body, "name").trim();
         Phones.Phone saved = store.update(phone, current -> {
             if (!current.pending && current.url.equals(url) && current.profile.equals(profile)) return current;

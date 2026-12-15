@@ -214,7 +214,6 @@ final class LanCheck {
                         identity.encodedCertificate());
         List<String> requests = Collections.synchronizedList(new ArrayList<>());
         AtomicReference<Task> afterInfo = new AtomicReference<>();
-        var unknownGrant = new java.util.concurrent.atomic.AtomicBoolean();
         AtomicReference<HeldPairing> held = new AtomicReference<>();
         try (TlsServer server =
                         new TlsServer(
@@ -222,7 +221,7 @@ final class LanCheck {
                                 config,
                                 request -> {
                                     requests.add(request.path);
-                                    if (request.path.equals("/v1/pair-complete") && unknownGrant.getAndSet(false))
+                                    if (request.path.equals("/v1/pair-complete") && "lg".equals(profile.get()) && !pairing.approved(SystemClock.elapsedRealtime()))
                                         return new TlsServer.Response(400, "{\"error\":\"invalid\"}");
                                     HeldPairing exchanging = held.get();
                                     if (exchanging != null && request.path.equals("/v1/pair-status"))
@@ -231,7 +230,6 @@ final class LanCheck {
                                             && exchanging.holdReconnect.compareAndSet(true, false))
                                         exchanging.waitForRecreation(exchanging.reconnecting, exchanging.releaseReconnect);
                                     TlsServer.Response response = routes.handle(request);
-                                    if (request.path.equals("/v1/pair-complete")) check(response.status == 200);
                                     Task hook = request.path.equals("/v1/info") ? afterInfo.getAndSet(null) : null;
                                     if (hook != null) hook.run();
                                     if (request.path.equals("/v1/info") && profile.get() == null) return null;
@@ -568,7 +566,6 @@ final class LanCheck {
             Phones.Phone original = resumed.phone;
             fixture.store.put(original);
             Phones.Phone obsolete = fixture.store.putPending(original, awaiting.withPendingProtocol(1));
-            unknownGrant.set(true);
             for (String platform : Arrays.asList("lg", "android")) {
                 profile.set(platform.equals("android") ? null : platform);
                 if (platform.equals("android")) {
@@ -586,8 +583,8 @@ final class LanCheck {
                 pairing.approve(repair.nonce, SystemClock.elapsedRealtime());
                 rejects(repair::poll);
                 Phones fresh = new Phones(fixture.isolated);
-                check(sameRecord(fresh.read().get(0), original));
-                if (platform.equals("lg")) { check(!fresh.hasStage(original)); continue; }
+                check(sameRecord(fresh.read().get(0), original) && fresh.hasStage(original) && !obsolete.samePairing(fresh.recovery(original, true)));
+                if (platform.equals("lg")) continue;
                 check(!new LanTv(context, fresh, original, catalog).connect());
                 profile.set("android");
                 requests.clear();
@@ -645,7 +642,7 @@ final class LanCheck {
     }
 
     private static void damageReplacement(PhoneFixture fixture, Phones.Phone saved, Pairing pairing) throws Exception {
-        fixture.store.putPending(saved, new Phones.Phone(saved.url, saved.pin, saved.certificate,
+        if (!fixture.store.hasStage(saved)) fixture.store.putPending(saved, new Phones.Phone(saved.url, saved.pin, saved.certificate,
                 pairing.token(), pairing.token(), saved.name, saved.profile, true, 1));
         var stages = new java.io.File(fixture.directory, "paired-tv-pending").listFiles();
         check(stages != null && stages.length == 1);

@@ -137,10 +137,14 @@ final class Phones {
         return new Phone(Json.string(saved, "url"), original.pin, original.certificate, Json.string(saved, "id"),
                 Json.string(saved, "secret"), original.name, original.profile, true, version);
     }}
-    Phone discardPending(Phone rejected, boolean revoked) throws Exception { synchronized (LOCK) {
+    Phone rejectedGrant(Phone rejected, boolean revoked) throws Exception { synchronized (LOCK) {
         for (Phone current : load()) if (current.pin.equals(rejected.pin)) {
             Phone staged = recovery(current, true);
-            if (rejected.samePairing(staged)) { stage(current, true).delete(); return current; }
+            if (rejected.samePairing(staged)) {
+                if (!revoked) return staged;
+                stage(current, true).delete();
+                return current;
+            }
             if (revoked && staged == null && rejected.samePairing(recovery(current, false))) { remove(current); return null; }
         }
         throw new LanClient.PairingRejected("TV pairing or platform changed");
