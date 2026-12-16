@@ -46,7 +46,7 @@ const now=()=>{const t=process.hrtime();return t[0]*1000+t[1]/1e6;};
         const pending=pairing.state(now()).pending;
         if(pending&&pending.name==='Companion integration fixture'&&!pairing.state(now()).approved)pairing.approve(pending.nonce,now());
       },'127.0.0.1',config,error=>error?reject(error):resolve(),true);});
-      qr={type:'miqat-tv-pair',version:config.qrVersion,pin:identity.pin,token:pairing.open(now())};
+      qr={type:'miqat-tv-pair',version:config.qrVersion,protocolVersion:config.version,pin:identity.pin,token:pairing.open(now())};
     }
     qr.url='https://10.0.2.2:'+config.port;
     fs.writeFileSync(qrFile,require('./qr').encode(qr),{flag:'wx',mode:0o600});

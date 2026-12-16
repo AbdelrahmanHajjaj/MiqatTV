@@ -80,7 +80,7 @@ public final class TlsServer implements AutoCloseable {
                 if(request.recording!=null)readDeadline[0]=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(Http.RECORDING_TIMEOUT_MILLIS);
                 response=handler.handle(request);
             }
-            catch(SecurityException denied){Log.w(TAG,"A request was denied",denied);response=new Response(403,"{\"error\":\"denied\"}");}
+            catch(SecurityException denied){Log.w(TAG,"A request was denied",denied);response=new Response(403,"{\"error\":\"denied\"}",config.version);}
             catch(IllegalArgumentException|IOException|org.json.JSONException malformed){Log.w(TAG,"A request was malformed: "+malformed.getClass().getSimpleName());response=new Response(400,"{\"error\":\"invalid\"}");}
             catch(Exception failed){Log.w(TAG,"A request failed",failed);response=new Response(500,"{\"error\":\"failed\"}");}
             byte[] body=response.json.getBytes(StandardCharsets.UTF_8);

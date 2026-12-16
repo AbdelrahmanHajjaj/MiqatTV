@@ -48,7 +48,7 @@ async function check(version) {
     assert.equal(reply.status,status,path);
     const errors={400:'invalid',403:'denied',404:'unknown',409:'protocol-mismatch'};
     assert.deepEqual(reply.body,{error:errors[status]});
-    assert.equal(reply.version,status===409?String(version):undefined);
+    assert.equal(reply.version,status===409||status===403?String(version):undefined);
     assert.deepEqual(notices.slice(count),status===409?[peer>version?'pairProtocolUpdate':'pairPhoneProtocolUpdate']:[]);
   }
   try {
@@ -66,6 +66,8 @@ async function check(version) {
     assert.equal(saved.length,0);pairing.approve(nonce,now());
     await refusal(409,'POST',other+'/pair-status',poll);
     const grant=(await call('POST',current+'/pair-status',{token:window,nonce})).body, credential=grant.id+'.'+grant.secret;
+    const pending=await call('GET','/v1/info',undefined,credential);
+    assert.equal(pending.status,403);assert.equal(pending.version,String(version));
     assert.equal((await call('GET','/v1/settings',undefined,credential)).status,403,'approval alone cannot read settings');
     await refusal(403,'POST',other+'/pair-complete',{},grant.id+'.'+token());
     await refusal(409,'POST',other+'/pair-complete',{},credential);

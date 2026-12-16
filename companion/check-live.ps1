@@ -46,7 +46,7 @@ try {
     } while ($true)
     $raw = Invoke-FixtureAdb -CommandArgs @('-s',$Tv,'exec-out','run-as','tv.miqat.home','cat','files/companion-host-qr.json')
     $qr = ($raw -join "`n") | ConvertFrom-Json
-    if ($qr.type -ne 'miqat-tv-pair' -or $qr.version -ne 3) { throw 'Unexpected TV fixture QR.' }
+    if ($qr.type -ne 'miqat-tv-pair' -or $qr.version -ne 4 -or $qr.protocolVersion -ne 2) { throw 'Unexpected TV fixture QR.' }
     # Emulator NAT needs a local bridge; certificate, pin, token and both apps stay real.
     $qr.url = "https://10.0.2.2:$port"
     $fixtureQr = Join-Path $evidence 'bridge-qr.json'

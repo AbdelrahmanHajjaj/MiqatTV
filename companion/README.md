@@ -24,6 +24,10 @@ Tap a paired TV to change supported settings or use Home, inputs, radio and the
 12-second Adhan test. Settings load the TV's current values, save as you change
 them and keep unrelated settings. Each phone has its own revocable credential.
 
+After a phone update, you can still use the remote controls an older paired TV
+offers. Update Miqat on the older device to sync settings, send recordings or
+pair again after forgetting the TV. Rescan a saved TV to repair its address.
+
 **⋮ → Forget TV** removes a TV from the phone. To revoke a phone, use **Paired
 phones** on the TV. [Pairing protocol](../docs/COMPANION-LAN.md)
 
