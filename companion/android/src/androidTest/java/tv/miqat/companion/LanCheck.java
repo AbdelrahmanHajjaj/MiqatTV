@@ -231,14 +231,17 @@ final class LanCheck {
                                     if (exchanging != null && request.path.equals("/v1/info")
                                             && exchanging.holdReconnect.compareAndSet(true, false))
                                         exchanging.waitForRecreation(exchanging.reconnecting, exchanging.releaseReconnect);
-                                    if (request.path.equals("/v1/info") && profile.get() == null) return null;
-                                    if (request.path.equals("/v1/info") && legacyGrant.get() != null)
-                                        return legacyGrant.get().equals(request.headers.get("authorization"))
+                                    String accepted = legacyGrant.get();
+                                    if (request.path.equals("/v1/info") && accepted != null) {
+                                        if (accepted.isEmpty()) return null;
+                                        return accepted.equals(request.headers.get("authorization"))
                                                 ? new TlsServer.Response(200, "{\"protocol\":1,\"profile\":\"android\",\"name\":\"TV\"}")
                                                 : new TlsServer.Response(403, "{\"error\":\"denied\"}");
+                                    }
                                     TlsServer.Response response = routes.handle(request);
                                     Task hook = request.path.equals("/v1/info") ? afterInfo.getAndSet(null) : null;
                                     if (hook != null) hook.run();
+                                    if (request.path.equals("/v1/info") && profile.get() == null) return null;
                                     if (exchanging != null && request.path.equals("/v2/pair-complete"))
                                         exchanging.waitForRecreation(exchanging.committed, exchanging.releaseCommit);
                                     if (exchanging != null && request.path.equals("/v2/pair"))
@@ -431,14 +434,13 @@ final class LanCheck {
             check(fixture.store.read().size() == 1);
             Phones.Phone pending = fixture.store.read().get(0);
             check(pairing.authenticate(pending.id, pending.secret));
-            profile.set(null);
+            legacyGrant.set("");
             for (Phones.Phone record : Arrays.asList(oldPending, pending)) {
                 fixture.store.put(record);
                 check("pair_failed".equals(forgotten.failureMessage(rejects(forgotten::reconnect))));
             }
             fixture.store.putPending(pending, oldPending.withPendingProtocol(1));
             check("pair_failed".equals(forgotten.failureMessage(rejects(forgotten::reconnect))));
-            profile.set("android");
             legacyGrant.set("Bearer " + pairing.token());
             Exception refused = rejects(forgotten::reconnect);
             check(refused instanceof LanClient.PairingRejected);
