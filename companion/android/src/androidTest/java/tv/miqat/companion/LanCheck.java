@@ -232,13 +232,13 @@ final class LanCheck {
                                             && exchanging.holdReconnect.compareAndSet(true, false))
                                         exchanging.waitForRecreation(exchanging.reconnecting, exchanging.releaseReconnect);
                                     String accepted = legacyGrant.get();
+                                    TlsServer.Response response;
                                     if (request.path.equals("/v1/info") && accepted != null) {
                                         if (accepted.isEmpty()) return null;
-                                        return accepted.equals(request.headers.get("authorization"))
+                                        response = accepted.equals(request.headers.get("authorization"))
                                                 ? new TlsServer.Response(200, "{\"protocol\":1,\"profile\":\"android\",\"name\":\"TV\"}")
                                                 : new TlsServer.Response(403, "{\"error\":\"denied\"}");
-                                    }
-                                    TlsServer.Response response = routes.handle(request);
+                                    } else response = routes.handle(request);
                                     Task hook = request.path.equals("/v1/info") ? afterInfo.getAndSet(null) : null;
                                     if (hook != null) hook.run();
                                     if (request.path.equals("/v1/info") && profile.get() == null) return null;
@@ -446,6 +446,8 @@ final class LanCheck {
             check(refused instanceof LanClient.PairingRejected);
             check("pairProtocolUpdate".equals(forgotten.failureMessage(new java.util.concurrent.ExecutionException(refused))));
             check("pair_failed".equals(compactRequest.failureMessage(refused)));
+            afterInfo.set(() -> legacyGrant.set(""));
+            check("pair_failed".equals(forgotten.failureMessage(rejects(forgotten::reconnect))));
             legacyGrant.set("Bearer " + oldPending.credential());
             check(oldPending.credential().equals(forgotten.reconnect().credential()));
             fixture.store.put(pending);

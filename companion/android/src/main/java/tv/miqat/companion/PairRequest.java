@@ -85,17 +85,12 @@ final class PairRequest {
         try {
             original = attempt.recover(store.recovery(saved, false), false);
         } catch (LanClient.PairingRejected refused) {
+            Phones.Phone stage = store.recovery(saved, true);
+            if (stage == null) throw refused;
             Log.w(TAG, "Original grant rejected", PhoneFailure.redact(refused));
-            try {
-                Phones.Phone stage = store.recovery(saved, true);
-                if (stage != null) {
-                    Recovery replacement = attempt.recover(stage, true);
-                    if (replacement.version() != 0) return replacement;
-                }
-            } catch (Exception failed) {
-                Log.w(TAG, "Replacement grant unavailable", PhoneFailure.redact(failed));
-            }
-            throw refused;
+            Recovery replacement = attempt.recover(stage, true);
+            if (replacement.version() == 0) throw refused;
+            return replacement;
         }
         Phones.Phone stage = original.version() == 0 ? store.recovery(saved, true) : null;
         return stage == null ? original : attempt.recover(stage, true);
