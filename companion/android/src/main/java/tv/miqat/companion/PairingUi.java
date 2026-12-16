@@ -212,11 +212,11 @@ final class PairingUi {
                     a.render();
                     schedulePoll();
                 },
-                () -> {
+                error -> {
                     if (generation == pairGeneration) {
                         cancelPairing();
                         a.render();
-                        a.notice("pair_failed");
+                        a.notice(request.failureMessage(error));
                     } else a.render();
                 });
     }

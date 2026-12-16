@@ -47,7 +47,7 @@ function listen(identity, pairing, settings, changed, host, config, ready, loopb
       if (typeof text !== 'string' || Buffer.byteLength(text) > config.maxResponseBytes) { status = 500; text = '{"error":"unavailable"}'; }
       socket.end('HTTP/1.1 ' + status + ' Response\r\nContent-Type: application/json\r\nContent-Length: ' + Buffer.byteLength(text) +
         '\r\nConnection: close\r\nCache-Control: no-store\r\n' +
-        (status === 409 || status === 200 ? protocol.HEADER + ': ' + config.version + '\r\n' : '') + '\r\n' + text);
+        (status === 409 || status === 403 || status === 200 ? protocol.HEADER + ': ' + config.version + '\r\n' : '') + '\r\n' + text);
     }
     function result(error, value) { respond(error ? 500 : 200, error ? {error: 'unavailable'} : value); }
     function authorized(verify) {

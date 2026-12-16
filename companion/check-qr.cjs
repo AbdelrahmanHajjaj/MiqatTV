@@ -27,7 +27,7 @@ fs.mkdirSync(out, {recursive:true});
       const directory=path.join(out,theme);fs.mkdirSync(directory,{recursive:true});
     for (let i = 0; i < 8; i++) {
       const hash = value => crypto.createHash('sha256').update(value).digest();
-      const payload = codec.encode({type:'miqat-tv-pair',version:3,url:'https://192.168.50.'+(i+1)+':45761',pin:hash('pin'+i).toString('hex'),token:hash('token'+i).toString('base64url')});
+      const payload = codec.encode({type:'miqat-tv-pair',version:4,protocolVersion:2,url:'https://192.168.50.'+(i+1)+':45761',pin:hash('pin'+i).toString('hex'),token:hash('token'+i).toString('base64url')});
       const code = qr(0,style.errorCorrection);code.addData(payload,'Alphanumeric');code.make();
       for (const size of [400,280,220]) {
         const name=i+'-'+size;
