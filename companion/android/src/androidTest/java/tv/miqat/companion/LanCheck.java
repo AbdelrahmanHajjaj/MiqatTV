@@ -33,11 +33,11 @@ final class LanCheck {
         if (!value) throw new AssertionError();
     }
 
-    static void rejects(Task task) throws Exception {
+    static Exception rejects(Task task) throws Exception {
         try {
             task.run();
         } catch (Exception expected) {
-            return;
+            return expected;
         }
         throw new AssertionError("Accepted invalid input");
     }
@@ -234,6 +234,8 @@ final class LanCheck {
                                     Task hook = request.path.equals("/v1/info") ? afterInfo.getAndSet(null) : null;
                                     if (hook != null) hook.run();
                                     if (request.path.equals("/v1/info") && profile.get() == null) return null;
+                                    if (request.path.equals("/v1/info") && "refused".equals(profile.get()))
+                                        return new TlsServer.Response(403, "{\"error\":\"denied\"}");
                                     if (exchanging != null && request.path.equals("/v2/pair-complete"))
                                         exchanging.waitForRecreation(exchanging.committed, exchanging.releaseCommit);
                                     if (exchanging != null && request.path.equals("/v2/pair"))
@@ -383,11 +385,10 @@ final class LanCheck {
             oldCompact.remove("certificate");
             check(ScanActivity.recognizesQr(oldCompact.toString()));
             PairRequest forgotten = new PairRequest(oldCompact.toString(), context, fixture.store);
-            check(forgotten.reconnect() == null && "pairProtocolUpdate".equals(forgotten.failureMessage()));
-            rejects(() -> forgotten.request("Phone fixture"));
+            check(forgotten.reconnect() == null);
+            check("pairProtocolUpdate".equals(forgotten.failureMessage(rejects(() -> forgotten.request("Phone fixture")))));
             PairRequest future = new PairRequest(PairingQr.encode(url, identity.pin, window, 3), context, fixture.store);
-            check("pairPhoneProtocolUpdate".equals(future.failureMessage()));
-            rejects(future::reconnect);
+            check("pairPhoneProtocolUpdate".equals(future.failureMessage(rejects(future::reconnect))));
             rejects(() -> future.request("Phone fixture"));
             check(pairing.pending(SystemClock.elapsedRealtime()) == null);
             String compact = PairingQr.encode(url, identity.pin, window, config.version);
@@ -427,6 +428,15 @@ final class LanCheck {
             check(fixture.store.read().size() == 1);
             Phones.Phone pending = fixture.store.read().get(0);
             check(pairing.authenticate(pending.id, pending.secret));
+            profile.set(null);
+            Exception offline = rejects(forgotten::reconnect);
+            check(offline instanceof java.io.IOException && "pair_failed".equals(forgotten.failureMessage(offline)));
+            profile.set("refused");
+            Exception refused = rejects(forgotten::reconnect);
+            check(refused instanceof LanClient.PairingRejected);
+            check("pairProtocolUpdate".equals(forgotten.failureMessage(new java.util.concurrent.ExecutionException(refused))));
+            check("pair_failed".equals(compactRequest.failureMessage(refused)));
+            profile.set("android");
             checkAddressRepair(context, fixture, compact, pending, pairing, requests, afterInfo, catalog);
             Phones.Phone awaiting = new Phones.Phone(url, pending.pin, pending.certificate, pending.id, pending.secret, pending.name, "", true);
             LanTv adapter = new LanTv(context, fixture.store, awaiting, catalog);

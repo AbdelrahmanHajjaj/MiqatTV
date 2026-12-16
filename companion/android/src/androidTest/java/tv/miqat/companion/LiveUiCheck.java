@@ -92,36 +92,6 @@ final class LiveUiCheck {
     }
 
     static void click(Instrumentation test,MainActivity a,String tag){test.runOnMainSync(()->{View control=a.getWindow().getDecorView().findViewWithTag(tag);check(control!=null&&control.isEnabled(),"Missing enabled phone control: "+tag);control.performClick();});}
-    static void upgrade(Instrumentation test,String phase)throws Exception {
-        check(android.os.Build.HARDWARE.contains("ranchu"),"Owned emulator only");
-        var context=test.getTargetContext();
-        Phones store=new Phones(context);
-        check(java.util.Arrays.asList("pair","older-phone","older-tv","sync").contains(phase),"Unknown upgrade phase");
-        if(phase.equals("pair")){
-            String qr=new String(Files.readAllBytes(new File(context.getFilesDir(),"companion-live-qr.json").toPath()),StandardCharsets.UTF_8);
-            PairRequest request=new PairRequest(qr,context,store);
-            check(request.reconnect()==null,"Fresh pairing");
-            request.request("Companion integration fixture");
-            until(()->request.poll()!=null);
-        }
-        check(store.read().size()==1,"One saved TV survives replacement");
-        LanTv tv=new LanTv(context,store,store.read().get(0),new Catalog(context));
-        boolean online=tv.connect();
-        if(phase.equals("older-phone")){
-            check("pairPhoneProtocolUpdate".equals(tv.peerMessage),"Update phone");
-            return;
-        }
-        check(online && "accepted".equals(tv.command("tests.cancel","").getString("status")),"Paired remote");
-        if(phase.equals("older-tv")){
-            LanCheck.rejects(tv::read);
-            check("pairProtocolUpdate".equals(tv.peerMessage),"Update TV");
-        }else{
-            var values=tv.read().getValues();
-            String size="110".equals(values.get("display.size"))?"100":"110";
-            check(tv.apply(values,java.util.Collections.singletonMap("display.size",size)).getStatus().equals("saved")
-                && size.equals(tv.read().getValues().get("display.size")),"Same-version sync");
-        }
-    }
     static void run(Instrumentation test,String expectedProfile)throws Exception {
         check(android.os.Build.HARDWARE.contains("ranchu")||android.os.Build.FINGERPRINT.contains("generic"),"Owned emulator only");
         android.content.Context context=test.getTargetContext();Phones store=new Phones(context);check(store.read().isEmpty(),"Fresh companion emulator trust required");

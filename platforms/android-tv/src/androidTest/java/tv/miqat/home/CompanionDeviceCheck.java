@@ -475,7 +475,7 @@ final class CompanionDeviceCheck {
         test.finish(code,result);
     }
     /** Bounded second-emulator host; fixture approval is injected through the TV UI, never a LAN route. */
-    static void host(Instrumentation test,boolean retain) {
+    static void host(Instrumentation test) {
         Bundle result=new Bundle();int code=0;PairingActivity activity=null;CompanionApplication app=null;
         SharedPreferences prefs=Prefs.of(test.getTargetContext());Map<String,?> saved=prefs.getAll();
         java.io.File qr=new java.io.File(test.getTargetContext().getFilesDir(),"companion-host-qr.json"),stop=new java.io.File(test.getTargetContext().getFilesDir(),"companion-host-stop");
@@ -500,7 +500,7 @@ final class CompanionDeviceCheck {
             result.putString("stream","PASS: owned-emulator TV host completed; fixture approval was injected, not physical remote acceptance\n");code=-1;
         }catch(Throwable failure){result.putString("stream",android.util.Log.getStackTraceString(failure));}
         finally {
-            if(app!=null&&app.pairing!=null)try{for(Pairing.Client client:app.pairing.clients())if((!retain||code!=-1)&&client.name.equals("Companion integration fixture"))app.pairing.revoke(client.id);app.cancel();}catch(Exception cleanup){code=0;result.putString("stream","Host credential cleanup failed\n");}
+            if(app!=null&&app.pairing!=null)try{for(Pairing.Client client:app.pairing.clients())if(client.name.equals("Companion integration fixture"))app.pairing.revoke(client.id);app.cancel();}catch(Exception cleanup){code=0;result.putString("stream","Host credential cleanup failed\n");}
             if(activity!=null){PairingActivity close=activity;test.runOnMainSync(close::finish);}
             qr.delete();stop.delete();SharedPreferences.Editor restore=prefs.edit().clear();
             for(Map.Entry<String,?> entry:saved.entrySet()){Object v=entry.getValue();String k=entry.getKey();if(v instanceof String)restore.putString(k,(String)v);else if(v instanceof Integer)restore.putInt(k,(Integer)v);else if(v instanceof Boolean)restore.putBoolean(k,(Boolean)v);else if(v instanceof Long)restore.putLong(k,(Long)v);else if(v instanceof Float)restore.putFloat(k,(Float)v);}

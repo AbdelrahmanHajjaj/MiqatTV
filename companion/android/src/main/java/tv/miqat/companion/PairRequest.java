@@ -55,8 +55,12 @@ final class PairRequest {
         original = null;
         return null;
     }
-    String failureMessage() {
-        return protocol == config.version ? "pair_failed" : CompanionProtocol.INSTANCE.updateMessage(config.version, protocol, true);
+    String failureMessage(Throwable error) {
+        if (protocol == config.version) return "pair_failed";
+        if (error instanceof java.util.concurrent.ExecutionException) error = error.getCause();
+        if (error instanceof LanClient.ProtocolMismatch mismatch) return mismatch.messageKey;
+        return error instanceof LanClient.PairingRejected
+                ? CompanionProtocol.INSTANCE.updateMessage(config.version, protocol, true) : "pair_failed";
     }
     void request(String name)throws Exception {
         if (config.version != protocol)
