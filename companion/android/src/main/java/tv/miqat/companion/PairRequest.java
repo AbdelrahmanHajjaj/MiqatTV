@@ -81,7 +81,22 @@ final class PairRequest {
     }
     interface Attempt { Recovery recover(Phones.Phone phone, boolean staged) throws Exception; }
     static Recovery retry(Phones.Phone saved, Phones store, Attempt attempt) throws Exception {
-        Recovery original = attempt.recover(store.recovery(saved, false), false);
+        Recovery original;
+        try {
+            original = attempt.recover(store.recovery(saved, false), false);
+        } catch (LanClient.PairingRejected refused) {
+            Log.w(TAG, "Original grant rejected", PhoneFailure.redact(refused));
+            try {
+                Phones.Phone stage = store.recovery(saved, true);
+                if (stage != null) {
+                    Recovery replacement = attempt.recover(stage, true);
+                    if (replacement.version() != 0) return replacement;
+                }
+            } catch (Exception failed) {
+                Log.w(TAG, "Replacement grant unavailable", PhoneFailure.redact(failed));
+            }
+            throw refused;
+        }
         Phones.Phone stage = original.version() == 0 ? store.recovery(saved, true) : null;
         return stage == null ? original : attempt.recover(stage, true);
     }
@@ -105,7 +120,9 @@ final class PairRequest {
     }
     static Recovery recover(Phones.Phone phone, boolean staged, LanClient client, Phones store, String url, int local, int scanned) throws Exception {
         boolean optional = phone.pending && scanned != 0 || !staged && store.hasStage(phone);
-        LanClient.Result info = exchange(client, phone, false, optional);
+        boolean mixed = scanned != 0 && scanned != local;
+        LanClient.Result info = exchange(client, phone, false, optional && !mixed);
+        if (mixed && info.paired().status != 200) throw new IOException("TV identity unavailable");
         if (info != null && info.status == 403 && CompanionProtocol.INSTANCE.canCompletePendingGrant(local, phone.pending, phone.pendingProtocol, scanned)) {
             if (!phone.samePairing(store.update(phone, current -> current)))
                 throw new IllegalStateException("Saved TV pairing changed");
@@ -121,6 +138,7 @@ final class PairRequest {
         if (scanned != 0 && version != scanned) throw new IOException("Scanned TV protocol changed");
         String profile = Json.string(info.body, "profile");
         if (!profile.equals(phone.profile) && !(phone.pending && phone.profile.isEmpty())) {
+            if (mixed || scanned != 0 && !staged) throw new IOException("Scanned TV platform changed");
             if (staged) return new Recovery(phone, 0, null);
             throw new LanClient.PairingRejected("TV platform changed");
         }

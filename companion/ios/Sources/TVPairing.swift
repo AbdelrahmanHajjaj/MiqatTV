@@ -272,6 +272,7 @@ struct TVPairing: View {
             do { _ = try await store.recover(saved, scanned: pair); return }
             catch where error as? TVPairingError == .denied || error as? TVConnectionError == .unconfirmed || error is URLError {
                 TVConnectionError.report(error, action: "Rescan saved TV")
+                guard pair.wire == TVProtocol.current.version || error as? TVPairingError == .denied else { throw error }
                 previous = try TVKeychain.replacement(for: saved)
                 guard error as? TVPairingError == .denied || saved.pending || previous != nil else { throw error }
             }
