@@ -39,7 +39,7 @@ final class PairedTVs: ObservableObject {
         return grant
     }
 
-    func recover(_ saved: PairedTV, scanned: TVEndpoint? = nil) async throws -> PairedTV {
+    func recover(_ saved: PairedTV, scanned: TVPairQR? = nil) async throws -> PairedTV {
         _ = try current(saved)
         if let scanned, scanned.pin != saved.id { throw TVPairingError.pairingChanged }
         if let (_, task) = recovering[saved.id] { return try await task.value }
@@ -57,10 +57,10 @@ final class PairedTVs: ObservableObject {
         return try await task.value
     }
 
-    private func confirm(_ grant: PairedTV, original: PairedTV, scanned: TVEndpoint?, replacement: Bool) async throws -> PairedTV {
-        let link = try TVConnection(scanned ?? grant.endpoint) { _ = try self.current(original) }
+    private func confirm(_ grant: PairedTV, original: PairedTV, scanned: TVPairQR?, replacement: Bool) async throws -> PairedTV {
+        let link = try TVConnection(scanned?.endpoint ?? grant.endpoint) { _ = try self.current(original) }
         defer { link.close() }
-        let version = scanned.map { _ in CompanionProtocol.shared.LEGACY_VERSION }
+        let version = scanned?.wire
         var record = grant
         let identity = try await TVGrantRecovery.identity(local: TVProtocol.current.version, issued: grant.issued,
             scanned: version, acknowledged: grant.acknowledged == true, read: { try await link.identity(grant, scanned: version) },
@@ -77,7 +77,7 @@ final class PairedTVs: ObservableObject {
             })
         let current = try self.current(original)
         record.name = try identity.confirmedName(profile: current.profile, name: current.name, pending: current.pending)
-        record.endpoint = scanned ?? grant.endpoint
+        record.endpoint = scanned?.endpoint ?? grant.endpoint
         record.profile = identity.profile
         record.pending = false
         record.issued = nil
@@ -260,21 +260,25 @@ struct TVPairing: View {
     }
 
     private func pair(_ pair: TVPairQR, name: String) async throws {
+        guard CompanionProtocol.shared.supportsPairedRemote(local: TVProtocol.current.version, peer: pair.wire) else {
+            throw TVPairingError.protocolMismatch(pair.wire)
+        }
         try await TVGrantRecovery.waitForScan(pair.url) { store.recovering[pair.pin] }
         let link = try TVConnection(pair.endpoint)
         defer { link.close() }
         let saved = store.records.first { $0.id == pair.pin }
         var previous: PairedTV?
         if let saved {
-            do { _ = try await store.recover(saved, scanned: pair.endpoint); return }
+            do { _ = try await store.recover(saved, scanned: pair); return }
             catch where error as? TVPairingError == .denied || error as? TVConnectionError == .unconfirmed || error is URLError {
                 TVConnectionError.report(error, action: "Rescan saved TV")
+                guard pair.wire == TVProtocol.current.version || error as? TVPairingError == .denied else { throw error }
                 previous = try TVKeychain.replacement(for: saved)
                 guard error as? TVPairingError == .denied || saved.pending || previous != nil else { throw error }
             }
         }
-        guard TVProtocol.current.version == CompanionProtocol.shared.LEGACY_VERSION else {
-            throw TVPairingError.protocolMismatch(CompanionProtocol.shared.LEGACY_VERSION)
+        guard TVProtocol.current.version == pair.wire else {
+            throw TVPairingError.protocolMismatch(pair.wire)
         }
         var bytes = Data(count: 32)
         let rngStatus = bytes.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) in
@@ -307,7 +311,7 @@ struct TVPairing: View {
                   TVPairQR.tokenShape(id), TVPairQR.tokenShape(secret) else { throw TVConnectionError.unconfirmed }
             let grant = PairedTV(endpoint: pair.endpoint, clientID: id, secret: secret, name: "TV", profile: "", pending: true, issued: TVProtocol.current.version)
             let original = try store.stage(grant, original: saved, previous: previous)
-            _ = try await store.recover(original, scanned: pair.endpoint)
+            _ = try await store.recover(original, scanned: pair)
             return
         }
         throw TVConnectionError.unconfirmed

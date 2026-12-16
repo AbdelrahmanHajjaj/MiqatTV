@@ -34,7 +34,7 @@ const server = http.createServer((req, res) => {
     const locatorPrototype=Object.getPrototypeOf(page.locator('body')), originalClick=locatorPrototype.click;
     locatorPrototype.click=async function(...args) { await originalClick.apply(this,args); await page.waitForFunction(() => document.querySelector('#screen')?.getAttribute('aria-busy') !== 'true'); };
     const identity=await new Promise((resolve,reject)=>require('./build/service/companion-identity').load({read:()=>null,write(){}},(error,value)=>error?reject(error):resolve(value)));
-    const qrFixture={type:'miqat-tv-pair',version:3,url:'https://192.168.1.5:45761',pin:identity.pin,token:require('./service/companion-pairing').token()};
+    const qrFixture={type:'miqat-tv-pair',version:4,protocolVersion:2,url:'https://192.168.1.5:45761',pin:identity.pin,token:require('./service/companion-pairing').token()};
     await page.addInitScript(qrFixture => {
       // Mock the TV boundary and decoder events; the physical LG validates actual picture/sound.
       window.mediaCalls = [];

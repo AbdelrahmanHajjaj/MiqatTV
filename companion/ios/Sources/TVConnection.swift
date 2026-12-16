@@ -54,6 +54,8 @@ struct TVEndpoint: Codable, Equatable {
 struct TVPairQR: Decodable {
     private let type: String
     private let version: Int
+    private let protocolVersion: Int32?
+    var wire: Int32 { protocolVersion ?? CompanionProtocol.shared.LEGACY_VERSION }
     let url: URL
     let pin: String
     let token: String
@@ -64,7 +66,8 @@ struct TVPairQR: Decodable {
     static func decode(_ code: String) throws -> Self {
         guard code.utf8.count <= TVProtocol.current.maxQrBytes else { throw TVConnectionError.invalid }
         var data = Data(code.utf8)
-        if code.hasPrefix("MIQ3:") {
+        let compact = code.hasPrefix("MIQ3:") || code.hasPrefix("MIQ4:")
+        if compact {
             let js = JSContext()!
             js.evaluateScript(String(decoding: PhoneData.resource("PairingQr", "js"), as: UTF8.self))
             guard let decoded = js.objectForKeyedSubscript("PairingQr")?
@@ -73,10 +76,9 @@ struct TVPairQR: Decodable {
         }
         let pair = try JSONDecoder().decode(Self.self, from: data)
         let fields = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?.keys.sorted()
-        let expected = (["type", "version", "url", "pin", "token"] + (pair.version == 1 ? ["certificate"] : [])).sorted()
+        let expected = (["type", "version", "url", "pin", "token"] + (compact ? ["protocolVersion"] : pair.version == 1 ? ["certificate"] : [])).sorted()
         guard fields == expected else { throw TVConnectionError.invalid }
-        guard pair.type == "miqat-tv-pair", [1, 2, 3].contains(pair.version),
-              (pair.version == 3) == code.hasPrefix("MIQ3:"),
+        guard pair.type == "miqat-tv-pair", (compact ? [3, 4] : [1, 2]).contains(pair.version),
               pair.endpoint.valid, tokenShape(pair.token) else { throw TVConnectionError.invalid }
         if pair.version == 1 {
             guard let certificate = pair.certificate, certificate.utf8.count <= 4096,

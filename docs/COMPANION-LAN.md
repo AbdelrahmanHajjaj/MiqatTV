@@ -37,11 +37,14 @@ window, 16 phones, body and timeout bounds) are in
 4. The approved phone fetches its credential, then acknowledges completion, which
    ends the exchange.
 
+Protocol 2 keeps the v1 GET paths below and changes every POST prefix to `/v2/`.
+New pairing, sync and uploads require matching versions. Only a matching 403 can trigger pending grant completion.
+
 Endpoints: `/v1/info`, `/v1/pair`, `/v1/pair-status`, `/v1/pair-complete`,
 `/v1/settings`, `/v1/remote`, `/v1/command`, and on Android TV only
 `/v1/adhan-default` and `/v1/adhan-fajr`. There is no update-install endpoint.
 
-Android TV reports its protocol in authenticated `/v1/info` JSON and the `Miqat-Protocol` header. Discovery accepts a v1 route with the peer's version header.
+Both TVs report their version in authenticated identity JSON and send `Miqat-Protocol` on success, 403 and 409.
 Headerless v1 means version 1. Writes use the declared version in their route. An authenticated upload while a recording is in progress returns `busy`.
 After validation and authorization, a protocol mismatch returns HTTP 409, the TV's version header and `{"error":"protocol-mismatch"}` without changing grants or settings.
 
@@ -54,6 +57,11 @@ alphabets, overflowing groups and zero ports are rejected, and normal address
 checks run before any network I/O. JSON schemas 1 and 2 with type
 `miqat-tv-pair` are still accepted. [Base45](https://www.rfc-editor.org/rfc/rfc9285.html)
 is an encoding, not encryption.
+
+## QR schema 4
+
+Both TVs emit `MIQ4:` and 108 Base45 characters. The 72-byte frame uses schema byte `4`
+and appends the protocol byte (2–255) to the layout above. Older codes allow saved v1 TV repair.
 
 Both TVs render the code with error correction H, a 49×49 module symbol, a
 five-module quiet zone and the Miqat centre mark, coloured from the active theme.
@@ -89,6 +97,7 @@ are never retried automatically.
 ## Remote commands
 
 `GET /v1/remote` returns the offered actions, discovered inputs and media state.
+For a saved v1 TV, verify its pin, platform and grant and send only recognised, freshly advertised commands.
 `POST /v1/command` accepts only `{id,value}` with an ID from `lan.json`
 (`device.home`, `device.inputs`, `device.exit-input`, `radio.play`, `radio.stop`,
 `tests.adhan-short`, `tests.cancel`). It cannot approve pairing or run OS commands

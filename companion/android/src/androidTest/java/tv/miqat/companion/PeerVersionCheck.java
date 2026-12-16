@@ -125,11 +125,14 @@ final class PeerVersionCheck implements AutoCloseable {
             peer.status = 403;
             Phones.Phone legacy = new Phones.Phone(phone.url, phone.pin, phone.certificate, phone.id, phone.secret, phone.name, "", true);
             fixture.store.put(legacy);
-            LanConfig v1 = new LanConfig(LanConfig.read(context).put("port", port));
+            LanConfig v1 = new LanConfig(LanConfig.read(context).put("port", port).put("version", 1));
             check(!new LanTv(context, fixture.store, legacy, catalog, v1).connect() && peer.posts == 1);
             fixture.store.remove(legacy);
             Phones.Phone pending = fixture.store.putPending(null, legacy.withPendingProtocol(2));
             LanTv recovered = new LanTv(context, fixture.store, pending, catalog, wire);
+            peer.header = "";
+            check(!recovered.connect() && peer.posts == 1);
+            peer.header = "Miqat-Protocol: 2\r\n";
             peer.afterAck = 403;
             check(!recovered.connect() && peer.posts == 2 && fixture.store.read().size() == 1
                     && pending.json().toString().equals(fixture.store.read().get(0).json().toString()));

@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "qrVersion": 3,
+  "version": 2,
+  "qrVersion": 4,
   "commands": ["device.home", "device.inputs", "device.exit-input", "radio.play", "radio.stop", "tests.adhan-short", "tests.cancel"],
   "port": 45761,
   "pairWindowMillis": 300000,

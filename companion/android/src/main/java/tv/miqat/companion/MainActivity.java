@@ -324,6 +324,10 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
     }
 
     <T> void network(Callable<T> task, Consumer<T> done, Runnable failed) {
+        network(task, done, error -> failed.run());
+    }
+
+    <T> void network(Callable<T> task, Consumer<T> done, Consumer<Exception> failed) {
         if (networkBusy) return;
         networkBusy = true;
         final int generation = ++networkGeneration;
@@ -346,7 +350,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                             networkTask = null;
                             networkBusy = false;
                             networkMessage = "working";
-                            failed.run();
+                            failed.accept(error);
                         });
                     }
                 });

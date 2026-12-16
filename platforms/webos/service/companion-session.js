@@ -176,7 +176,7 @@ module.exports = function (service, io) {
         if (p.action === 'open') {
           if (owner && owner !== session.id) { throw new Error('Another pairing page is active'); }
           var window = pairing.open(now()); owner = session.id;
-          qr = {type: 'miqat-tv-pair', version: config.qrVersion, url: 'https://' + address + ':' + config.port, pin: identity.pin, token: window};
+          qr = {type: 'miqat-tv-pair', version: config.qrVersion, protocolVersion: config.version, url: 'https://' + address + ':' + config.port, pin: identity.pin, token: window};
           if (Buffer.byteLength(JSON.stringify(qr)) > config.maxQrBytes) { cancelPairing(); throw new Error('QR too large'); }
           clearTimeout(expiry); expiry = setTimeout(function () { cancelPairing(); publish(false); }, config.pairWindowMillis);
         } else if (p.action === 'revoke') { pairing.revoke(p.id); }

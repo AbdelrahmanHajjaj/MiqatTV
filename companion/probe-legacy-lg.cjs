@@ -46,23 +46,23 @@ async function main(executable){
       socket.on('secureConnect',()=>{cipher=socket.getCipher().name;protocol=socket.getProtocol();socket.write(text);});socket.on('data',chunk=>reply+=chunk);
       socket.on('end',()=>{try{assert.ok(reply.includes('\r\n\r\n'));resolve({status:Number(reply.split(' ')[1]),body:JSON.parse(reply.split('\r\n\r\n')[1]),cipher,protocol});}catch(error){reject(error);}});
     });}
-    function call(method,route,body,credential){const text=body===undefined?'':JSON.stringify(body);return raw(method+' '+route+' HTTP/1.1\r\nHost: local\r\n'+(credential?'Authorization: Bearer '+credential+'\r\n':'')+(body===undefined?'':'Content-Type: application/json\r\nContent-Length: '+Buffer.byteLength(text)+'\r\n')+'\r\n'+text);}
+    function call(method,route,body,credential){const text=body===undefined?'':JSON.stringify(body);return raw(method+' '+route+' HTTP/1.1\r\nHost: local\r\nMiqat-Protocol: '+qr.protocolVersion+'\r\n'+(credential?'Authorization: Bearer '+credential+'\r\n':'')+(body===undefined?'':'Content-Type: application/json\r\nContent-Length: '+Buffer.byteLength(text)+'\r\n')+'\r\n'+text);}
     const nonce=crypto.randomBytes(32).toString('base64url');
     const pair=JSON.stringify({token:qr.token,nonce,name:'هاتف الاختبار'});
-    const mismatch=await raw('POST /v2/pair HTTP/1.1\r\nHost: local\r\nMiqat-Protocol: 2\r\nContent-Type: application/json\r\nContent-Length: '+Buffer.byteLength(pair)+'\r\n\r\n'+pair);
+    const mismatch=await raw('POST /v1/pair HTTP/1.1\r\nHost: local\r\nContent-Type: application/json\r\nContent-Length: '+Buffer.byteLength(pair)+'\r\n\r\n'+pair);
     assert.equal(mismatch.status,409);assert.deepEqual(mismatch.body,{error:'protocol-mismatch'});
-    assert.equal((await host.wait('notice')).message,'pairProtocolUpdate');
+    assert.equal((await host.wait('notice')).message,'pairPhoneProtocolUpdate');
     assert.equal((await call('GET','/v1/settings')).status,403);
-    assert.equal((await call('POST','/v1/pair',{token:qr.token,nonce,name:'هاتف الاختبار'})).body.state,'pending');
-    assert.equal((await call('POST','/v1/pair-status',{token:qr.token,nonce})).body.state,'pending');
+    assert.equal((await call('POST','/v2/pair',{token:qr.token,nonce,name:'هاتف الاختبار'})).body.state,'pending');
+    assert.equal((await call('POST','/v2/pair-status',{token:qr.token,nonce})).body.state,'pending');
     host.command('approve',{nonce});await host.wait('approved');
-    const grant=(await call('POST','/v1/pair-status',{token:qr.token,nonce})).body,credential=grant.id+'.'+grant.secret;
+    const grant=(await call('POST','/v2/pair-status',{token:qr.token,nonce})).body,credential=grant.id+'.'+grant.secret;
     assert.equal((await call('GET','/v1/settings',undefined,credential)).status,403);
-    assert.equal((await call('POST','/v1/pair-complete',{},credential)).body.state,'paired');
+    assert.equal((await call('POST','/v2/pair-complete',{},credential)).body.state,'paired');
     const info=await call('GET','/v1/info',undefined,credential);assert.equal(info.protocol,'TLSv1.2');assert.equal(info.cipher,'AES128-GCM-SHA256');
     const before=(await call('GET','/v1/settings',undefined,credential)).body;
-    assert.equal((await call('POST','/v1/settings',{expected:before.values,changes:{'reminders.volume':'30'}},credential)).body.status,'saved');
-    assert.equal((await call('POST','/v1/settings',{expected:before.values,changes:{'reminders.volume':'35'}},credential)).body.status,'conflict');
+    assert.equal((await call('POST','/v2/settings',{expected:before.values,changes:{'reminders.volume':'30'}},credential)).body.status,'saved');
+    assert.equal((await call('POST','/v2/settings',{expected:before.values,changes:{'reminders.volume':'35'}},credential)).body.status,'conflict');
     const get='GET /v1/info HTTP/1.1\r\nHost: local\r\n\r\n';
     await assert.rejects(raw(get,{checkServerIdentity:()=>Error('Wrong TV pin')}),/Wrong TV pin/);
     await assert.rejects(raw(get,{ca:[]}),/self.signed|certificate/i);
