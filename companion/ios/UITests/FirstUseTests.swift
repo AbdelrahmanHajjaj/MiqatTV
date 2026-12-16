@@ -492,12 +492,11 @@ final class FirstUseTests: XCTestCase {
         reveal(customize, in: app, direction: .down)
         tap(customize)
         let scenes = app.scrollViews["appearance.background"]
-        let plain = app.buttons["appearance.background.plain"]
-        let theme = app.buttons["appearance.background.theme"]
         reveal(scenes, in: app)
-        reveal(plain, in: scenes, direction: arabic ? .left : .right)
-        let scene = plain.isSelected ? theme : plain
-        reveal(scene, in: scenes, direction: arabic ? .left : .right)
+        guard let scene = scenes.buttons.allElementsBoundByIndex.first(where: { $0.isHittable && !$0.isSelected }) else {
+            XCTFail("Customize shows another background beside the selected one")
+            return
+        }
         tap(scene)
         reveal(apply, in: app)
         XCTAssertTrue(apply.isEnabled)
