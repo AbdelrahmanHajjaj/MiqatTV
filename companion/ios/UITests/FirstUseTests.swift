@@ -110,6 +110,11 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(pair.isHittable && setupTV.isHittable)
         XCTAssertEqual(pair.frame.midY, setupTV.frame.midY, accuracy: 2)
         XCTAssertGreaterThan(pair.frame.midX, setupTV.frame.midX)
+        setSwitch(app.switches["تجربة أجهزة افتراضية"], enabled: true, arabic: true)
+        tap(app.buttons["Android / Google TV"])
+        tap(app.segmentedControls.buttons["التحكّم"])
+        checkRemoteStops(in: app, arabic: true)
+        tap(app.navigationBars["Android / Google TV"].buttons.firstMatch)
 
         tap(prayer)
         reveal(confirmLocation, in: app)
@@ -383,6 +388,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Android / Google TV"].waitForExistence(timeout: 10))
         tap(app.segmentedControls.buttons["Remote"])
         reveal(app.buttons["Home"], in: app)
+        checkRemoteStops(in: app, arabic: false)
 
         app.terminate()
         app.launch()
@@ -416,6 +422,21 @@ final class FirstUseTests: XCTestCase {
         tap(settings)
         tap(app.navigationBars["Fasting reminders"].buttons.firstMatch)
         checkUnavailableClock(in: app, arabic: false)
+    }
+
+    @MainActor
+    private func checkRemoteStops(in app: XCUIApplication, arabic: Bool) {
+        let disconnect = app.buttons[arabic ? "قطع اتصال التلفاز التجريبي" : "Disconnect demo TV"]
+        reveal(disconnect, in: app, direction: .down)
+        tap(disconnect)
+        let titles = arabic ? ["إذاعة القرآن", "معاينة الأذان · ١٢ ثانية"] : ["Quran radio", "Adhan preview · 12 seconds"]
+        for title in titles {
+            let stop = app.buttons[(arabic ? "إيقاف · " : "Stop · ") + title]
+            reveal(stop, in: app)
+            XCTAssertTrue(stop.isEnabled)
+            XCTAssertFalse(app.buttons[(arabic ? "تشغيل · " : "Play · ") + title].isEnabled)
+            tap(stop)
+        }
     }
 
     @MainActor
