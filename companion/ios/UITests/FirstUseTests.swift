@@ -441,6 +441,7 @@ final class FirstUseTests: XCTestCase {
         let rail = app.descendants(matching: .any)["appearance.theme"].firstMatch
         let done = app.buttons["appearance.theme.done"]
         let accent = app.textFields["theme.colour.gold-400"]
+        let hexInput = CGVector(dx: 0.35, dy: 0.7)
 
         func openFirstPalette() {
             reveal(customize, in: app)
@@ -451,10 +452,10 @@ final class FirstUseTests: XCTestCase {
             XCTAssertEqual(custom.label, arabic ? "مخصصة" : "Custom")
             tap(custom)
             reveal(accent, in: app)
-            replace(accent, with: "#111111")
+            replace(accent, with: "#111111", at: hexInput)
             XCTAssertEqual(accent.value as? String, "#111111")
             XCTAssertFalse(done.isEnabled)
-            replace(accent, with: "#8EDBD2")
+            replace(accent, with: "#8EDBD2", at: hexInput)
             XCTAssertEqual(accent.value as? String, "#8EDBD2")
             XCTAssertTrue(done.isEnabled)
             tap(done)
@@ -477,7 +478,7 @@ final class FirstUseTests: XCTestCase {
         tap(edit)
         reveal(accent, in: app)
         XCTAssertEqual(accent.value as? String, "#8EDBD2")
-        replace(accent, with: "#E3C07D")
+        replace(accent, with: "#E3C07D", at: hexInput)
         XCTAssertEqual(accent.value as? String, "#E3C07D")
         tap(done)
         reveal(apply, in: app)
@@ -491,11 +492,12 @@ final class FirstUseTests: XCTestCase {
         reveal(customize, in: app, direction: .down)
         tap(customize)
         let scenes = app.scrollViews["appearance.background"]
-        let plain = app.buttons["appearance.background.plain"]
-        let theme = app.buttons["appearance.background.theme"]
         reveal(scenes, in: app)
-        reveal(plain, in: scenes, direction: arabic ? .left : .right, visibleWhen: { theme.isHittable })
-        tap(plain.isSelected ? theme : plain)
+        guard let scene = scenes.buttons.allElementsBoundByIndex.first(where: { $0.isHittable && !$0.isSelected }) else {
+            XCTFail("Customize shows another background beside the selected one")
+            return
+        }
+        tap(scene)
         reveal(apply, in: app)
         XCTAssertTrue(apply.isEnabled)
         tap(apply)
@@ -596,15 +598,24 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func replace(_ field: XCUIElement, with text: String, file: StaticString = #filePath, line: UInt = #line) {
-        tap(field, file: file, line: line)
+    private func replace(_ field: XCUIElement, with text: String, at offset: CGVector? = nil,
+                         file: StaticString = #filePath, line: UInt = #line) {
+        if let offset {
+            field.coordinate(withNormalizedOffset: offset).tap()
+        } else {
+            tap(field, file: file, line: line)
+        }
         guard let old = field.value as? String else {
             XCTFail("Missing value for \(field.identifier)", file: file, line: line)
             return
         }
         if !old.isEmpty && old != field.placeholderValue {
-            field.tap(withNumberOfTaps: 3, numberOfTouches: 1)
-            field.typeText(XCUIKeyboardKey.delete.rawValue)
+            if offset == nil {
+                field.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+                field.typeText(XCUIKeyboardKey.delete.rawValue)
+            } else {
+                field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
+            }
         }
         let current = field.value as? String
         XCTAssertTrue(current != nil && (current == "" || current == field.placeholderValue),
