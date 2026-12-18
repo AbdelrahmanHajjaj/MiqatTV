@@ -240,7 +240,7 @@ final class LanTv implements TvSettings {
             remoteUncertain = false;
             return verified;
         } catch (Exception error) {
-            if (!(error instanceof LanClient.InventoryUnavailable)) clearRemote();
+            if (!(error instanceof LanClient.InventoryUnavailable)) advertisement = null;
             failed(error);
             throw error;
         }

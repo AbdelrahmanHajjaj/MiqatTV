@@ -509,6 +509,20 @@ final class LanCheck {
             adapter.readRemote();
             check(commands[0] == executed && !adapter.remoteUncertain);
             TlsServer.Response busy = new TlsServer.Response(503, "{}");
+            profile.set(null);
+            rejects(adapter::readRemote);
+            profile.set("android");
+            String available = adapter.remote.getJSONArray("commands").toString();
+            check(available.contains("\"radio.stop\"") && available.contains("\"tests.cancel\""));
+            requests.clear();
+            inventoryError.set(busy);
+            rejects(() -> adapter.command("radio.stop", ""));
+            check(requests.equals(Arrays.asList("/v1/info", "/v1/remote")) && commands[0] == executed);
+            requests.clear();
+            inventoryError.set(null);
+            check(adapter.command("radio.stop", "").getString("status").equals("accepted"));
+            executed++;
+            check(requests.equals(Arrays.asList("/v1/info", "/v1/remote", "/v2/command")) && commands[0] == executed);
             for (String stop : Arrays.asList("radio.stop", "tests.cancel")) {
                 requests.clear();
                 inventoryError.set(busy);
@@ -535,9 +549,11 @@ final class LanCheck {
                 requests.clear();
                 inventoryError.set(new TlsServer.Response(status, "{}"));
                 rejects(() -> adapter.command("radio.stop", ""));
-                check(!adapter.remote.has("commands") || adapter.remote.getJSONArray("commands").length() == 0);
+                if (status == 401 || status == 403) check(adapter.remote.length() == 0);
+                else check(adapter.remote.getJSONArray("commands").toString().equals(available));
                 inventoryError.set(busy);
                 rejects(() -> adapter.command("tests.cancel", ""));
+                check(adapter.remote.getJSONArray("commands").length() == 0);
                 check(!requests.contains("/v2/command") && commands[0] == executed);
                 inventoryError.set(null);
                 adapter.readRemote();
@@ -638,6 +654,18 @@ final class LanCheck {
                     PhoneUiCheck.on(test, () -> {
                         activity.ar = arabic;
                         activity.page = "overview";
+                        activity.remoteUi.readRemote();
+                    });
+                    LiveUiCheck.untilUi(test, () -> !activity.remoteUi.remoteLoading && activity.real().online);
+                    requests.clear();
+                    afterInfo.set(() -> legacyGrant.set(""));
+                    LiveUiCheck.click(test, activity, "radio.play");
+                    LiveUiCheck.untilUi(test, () -> !activity.networkBusy && !activity.real().online);
+                    legacyGrant.set(null);
+                    check(requests.equals(Arrays.asList("/v1/info", "/v1/remote", "/v2/command", "/v1/info")));
+                    PhoneUiCheck.on(test, () -> {
+                        android.view.View stop = activity.body.findViewWithTag("radio.stop");
+                        check(stop != null && stop.isEnabled());
                         activity.remoteUi.readRemote();
                     });
                     LiveUiCheck.untilUi(test, () -> !activity.remoteUi.remoteLoading && activity.real().online);
