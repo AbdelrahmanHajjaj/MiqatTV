@@ -20,6 +20,13 @@ object CompanionProtocol {
     fun supportsPairedRemote(local: Int, peer: Int): Boolean =
         peer == local || local == 2 && peer == LEGACY_VERSION
 
+    fun isStopCommand(command: String): Boolean = command == "radio.stop" || command == "tests.cancel"
+
+    fun canUseAdvertisedStop(command: String, local: Int, authenticated: Int, advertised: Int): Boolean =
+        isStopCommand(command) && local in 2..999 && authenticated == local && advertised == local
+
+    fun refreshAfterCommand(status: String): Boolean = status == "accepted" || status == "unavailable"
+
     fun canCompletePendingGrant(local: Int, pending: Boolean, issued: Int, scanned: Int): Boolean =
         pending && local == (if (issued == 0) LEGACY_VERSION else issued) && (scanned == 0 || scanned == local)
 
