@@ -2,7 +2,6 @@ package tv.miqat.companion.lan;
 
 import org.json.JSONObject;
 import android.util.Log;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.File;
@@ -51,10 +50,20 @@ public final class LanClient {
         return info.body.getInt("protocol");
     }
 
+    public static final class InventoryUnavailable extends IOException {
+        private static final long serialVersionUID = 1L;
+        private InventoryUnavailable(String message, Throwable cause) { super(message, cause); }
+    }
+
     public final class Remote {
         public final int version;
         private final String credential;
         private Remote(int version, String credential) { this.version = version; this.credential = credential; }
+        private LanClient owner() { return LanClient.this; }
+        public boolean canReuse(Remote previous, String action) {
+            return previous != null && previous.owner() == LanClient.this && Pairing.equal(credential, previous.credential)
+                    && CompanionProtocol.INSTANCE.canUseAdvertisedStop(action, config.version, version, previous.version);
+        }
         public Result read() throws Exception {
             return request("GET", "/v1/remote", null, null, credential, null, version).paired();
         }
@@ -140,6 +149,8 @@ public final class LanClient {
     private Result request(String method,String path,JSONObject body,File file,String credential,java.util.function.IntConsumer progress,int version)throws Exception {
         certificate.checkValidity();
         HttpsURLConnection connection=(HttpsURLConnection)new URL(endpoint.url+path).openConnection(Proxy.NO_PROXY);
+        boolean inventory = method.equals("GET") && path.equals("/v1/remote");
+        boolean allowTimeout = inventory;
         try {
             connection.setSSLSocketFactory(factory);
             connection.setHostnameVerifier((host,session)->{
@@ -181,24 +192,41 @@ public final class LanClient {
                 try(java.io.OutputStream out=connection.getOutputStream()){out.write(bytes);}
             }
             int status=connection.getResponseCode();
+            allowTimeout = false;
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(config.timeoutMillis);
+            long length = connection.getContentLengthLong();
+            if (length > config.maxResponseBytes) throw new IOException("TV response too large");
+            if (inventory) {
+                String declared = singleHeader(connection, "Content-Length");
+                if (declared != null && (length < 0 || !declared.matches("[0-9]+") || connection.getHeaderField("Transfer-Encoding") != null))
+                    throw new IOException("Invalid inventory length");
+            }
+            if (inventory && status >= 500 && status < 600) {
+                String header = singleHeader(connection, CompanionProtocol.HEADER);
+                if (header != null && !Integer.toString(version).equals(header))
+                    throw new IOException("Unexpected inventory protocol");
+                try (InputStream input = connection.getErrorStream()) {
+                    if (!Http.temporaryError(status, input, length, config.maxResponseBytes, deadline))
+                        throw new IOException("Incomplete TV error response");
+                }
+                throw new InventoryUnavailable("TV inventory returned HTTP " + status, null);
+            }
             if(status>=300 && status<400)throw new IOException("TV redirect refused");
             if(!"application/json".equalsIgnoreCase(connection.getContentType()))throw new IOException("Invalid TV response type");
-            if(connection.getContentLengthLong()>config.maxResponseBytes)throw new IOException("TV response too large");
+            allowTimeout = inventory && status == 200 && Integer.toString(version).equals(singleHeader(connection, CompanionProtocol.HEADER));
             try(InputStream input=status>=400?connection.getErrorStream():connection.getInputStream()) {
                 if(input==null)throw new IOException("Missing TV response");
-                ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] buffer=new byte[8192];int count;
-                long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(config.timeoutMillis);
-                while((count=input.read(buffer))!=-1) {
-                    if(System.nanoTime()>=deadline || bytes.size()+count>config.maxResponseBytes)throw new IOException("TV response limit exceeded");bytes.write(buffer,0,count);
-                }
-                JSONObject result = Json.read(StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes.toByteArray())).toString());
-                boolean complete = connection.getContentLengthLong() == bytes.size();
+                byte[] bytes = Http.readResponse(input, config.maxResponseBytes, deadline);
+                allowTimeout = false;
+                boolean complete = length == bytes.length;
+                if (inventory && length >= 0 && !complete) throw new IOException("Incomplete TV inventory");
+                JSONObject result = Json.read(StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString());
                 boolean info = path.equals("/v1/info") && credential != null;
                 boolean denied = info && (status == 401 || status == 403);
                 boolean mismatch = status == 409 && result.length() == 1 && "protocol-mismatch".equals(result.opt("error"));
                 if (status >= 200 && status < 300 || mismatch || denied || status == 404 && path.equals("/v1/remote")) {
                     if (!complete && path.equals(postRoute("pair-complete"))) throw new IOException("Incomplete TV acknowledgement");
-                    String header = protocolHeader(connection);
+                    String header = singleHeader(connection, CompanionProtocol.HEADER);
                     int peer = header == null ? 1 : CompanionProtocol.INSTANCE.advertisedVersion(header);
                     if (peer == 0 || mismatch && (!complete || header == null || peer == config.version)
                             || version != 0 && peer != version && peer == config.version)
@@ -222,13 +250,16 @@ public final class LanClient {
                 }
                 return new Result(status,result);
             }
+        } catch (java.net.SocketTimeoutException timeout) {
+            if (!allowTimeout) throw timeout;
+            throw new InventoryUnavailable("TV inventory timed out", timeout);
         } finally{connection.disconnect();}
     }
-    private static String protocolHeader(HttpsURLConnection connection) throws IOException {
+    private static String singleHeader(HttpsURLConnection connection, String name) throws IOException {
         String header = null;
         for (var field : connection.getHeaderFields().entrySet()) {
-            if (!CompanionProtocol.HEADER.equalsIgnoreCase(field.getKey())) continue;
-            if (header != null || field.getValue().size() != 1) throw new IOException("Duplicate TV protocol header");
+            if (!name.equalsIgnoreCase(field.getKey())) continue;
+            if (header != null || field.getValue().size() != 1) throw new IOException("Duplicate TV " + name + " header");
             header = field.getValue().get(0);
         }
         return header;

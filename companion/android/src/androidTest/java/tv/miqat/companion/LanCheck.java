@@ -98,6 +98,9 @@ final class LanCheck {
                 syncStarted = new java.util.concurrent.CountDownLatch(1),
                 syncRelease = new java.util.concurrent.CountDownLatch(1);
         boolean[] delayRemote = {false};
+        AtomicReference<TlsServer.Response> inventoryError = new AtomicReference<>();
+        AtomicReference<String> commandStatus = new AtomicReference<>("accepted");
+        AtomicReference<List<String>> offeredActions = new AtomicReference<>(new ArrayList<>(config.commands));
         java.util.concurrent.atomic.AtomicBoolean rejectSync = new java.util.concurrent.atomic.AtomicBoolean();
         int[] reads = {0}, writes = {0}, commands = {0};
         String[] setting = {"100"};
@@ -167,7 +170,7 @@ final class LanCheck {
                                         throw new java.io.IOException("Remote fixture timed out");
                                 }
                                 return new JSONObject()
-                                        .put("commands", new org.json.JSONArray(config.commands))
+                                        .put("commands", new org.json.JSONArray(offeredActions.get()))
                                         .put("inputs", new org.json.JSONArray());
                             }
 
@@ -175,7 +178,7 @@ final class LanCheck {
                                 if (!config.commands.contains(id) || !value.isEmpty())
                                     throw new IllegalArgumentException();
                                 commands[0]++;
-                                return Json.object("status", "accepted");
+                                return Json.object("status", commandStatus.get());
                             }
 
                             public JSONObject apply(JSONObject expected, JSONObject changes, boolean compatible)
@@ -239,6 +242,8 @@ final class LanCheck {
                                                 ? new TlsServer.Response(200, "{\"protocol\":1,\"profile\":\"android\",\"name\":\"TV\"}")
                                                 : new TlsServer.Response(403, "{\"error\":\"denied\"}");
                                     } else response = routes.handle(request);
+                                    if (request.path.equals("/v1/remote") && response.status == 200 && inventoryError.get() != null)
+                                        return inventoryError.get();
                                     Task hook = request.path.equals("/v1/info") ? afterInfo.getAndSet(null) : null;
                                     if (hook != null) hook.run();
                                     if (request.path.equals("/v1/info") && profile.get() == null) return null;
@@ -315,6 +320,7 @@ final class LanCheck {
             LanTv resumed = new LanTv(context, fixture.store, fixture.store.read().get(0), catalog);
             check(resumed.connect() && !resumed.phone.pending && resumed.phone.name.equals("Living room")
                     && requests.equals(Arrays.asList("/v1/info", "/v2/pair-complete", "/v1/info")));
+            resumed.readRemote();
             fixture.store.remove(resumed.phone);
             check(
                     client.call("GET", "/v1/info", null, credential)
@@ -502,6 +508,64 @@ final class LanCheck {
             rejects(() -> adapter.command("device.home", ""));
             adapter.readRemote();
             check(commands[0] == executed && !adapter.remoteUncertain);
+            TlsServer.Response busy = new TlsServer.Response(503, "{}");
+            profile.set(null);
+            rejects(adapter::readRemote);
+            profile.set("android");
+            String available = adapter.remote.getJSONArray("commands").toString();
+            check(available.contains("\"radio.stop\"") && available.contains("\"tests.cancel\""));
+            requests.clear();
+            inventoryError.set(busy);
+            rejects(() -> adapter.command("radio.stop", ""));
+            check(requests.equals(Arrays.asList("/v1/info", "/v1/remote")) && commands[0] == executed);
+            requests.clear();
+            inventoryError.set(null);
+            check(adapter.command("radio.stop", "").getString("status").equals("accepted"));
+            executed++;
+            check(requests.equals(Arrays.asList("/v1/info", "/v1/remote", "/v2/command")) && commands[0] == executed);
+            for (String stop : Arrays.asList("radio.stop", "tests.cancel")) {
+                requests.clear();
+                inventoryError.set(busy);
+                rejects(adapter::readRemote);
+                check(adapter.command(stop, "").getString("status").equals("accepted"));
+                check(requests.equals(Arrays.asList("/v1/info", "/v1/remote", "/v1/info", "/v1/remote", "/v2/command")));
+                check(adapter.remote.getJSONArray("commands").length() == 2);
+                rejects(() -> adapter.command("radio.play", ""));
+                rejects(() -> adapter.command("tests.adhan-short", ""));
+                executed++;
+                check(Collections.frequency(requests, "/v2/command") == 1 && commands[0] == executed);
+                inventoryError.set(null);
+                offeredActions.set(Collections.singletonList(stop.equals("radio.stop") ? "tests.cancel" : "radio.stop"));
+                rejects(() -> adapter.command(stop, ""));
+                inventoryError.set(busy);
+                rejects(() -> adapter.command(stop, ""));
+                check(Collections.frequency(requests, "/v2/command") == 1);
+                check(adapter.remote.getJSONArray("commands").length() == 1);
+                offeredActions.set(new ArrayList<>(config.commands));
+                inventoryError.set(null);
+                adapter.readRemote();
+            }
+            for (int status : new int[]{401, 403, 404, 409}) {
+                requests.clear();
+                inventoryError.set(new TlsServer.Response(status, "{}"));
+                rejects(() -> adapter.command("radio.stop", ""));
+                if (status == 401 || status == 403) check(adapter.remote.length() == 0);
+                else check(adapter.remote.getJSONArray("commands").toString().equals(available));
+                inventoryError.set(busy);
+                rejects(() -> adapter.command("tests.cancel", ""));
+                check(adapter.remote.getJSONArray("commands").length() == 0);
+                check(!requests.contains("/v2/command") && commands[0] == executed);
+                inventoryError.set(null);
+                adapter.readRemote();
+            }
+            requests.clear();
+            dropCommand[0] = true;
+            inventoryError.set(busy);
+            check(adapter.command("radio.stop", "").getString("status").equals("uncertain"));
+            inventoryError.set(null);
+            check(adapter.connect());
+            adapter.readRemote();
+            check(Collections.frequency(requests, "/v2/command") == 1 && commands[0] == executed + 1);
             adapter.read();
             uncertain[0] = true;
             tv.miqat.companion.core.SaveResult outcome =
@@ -585,6 +649,47 @@ final class LanCheck {
                 if (uiFailure[0] != null) throw new AssertionError(uiFailure[0]);
                 remoteRelease.countDown();
                 LiveUiCheck.untilUi(test, () -> !activity.remoteUi.remoteLoading);
+                boolean originalLanguage = activity.ar;
+                for (boolean arabic : new boolean[]{false, true}) {
+                    PhoneUiCheck.on(test, () -> {
+                        activity.ar = arabic;
+                        activity.page = "overview";
+                        activity.remoteUi.readRemote();
+                    });
+                    LiveUiCheck.untilUi(test, () -> !activity.remoteUi.remoteLoading && activity.real().online);
+                    requests.clear();
+                    afterInfo.set(() -> legacyGrant.set(""));
+                    LiveUiCheck.click(test, activity, "radio.play");
+                    LiveUiCheck.untilUi(test, () -> !activity.networkBusy && !activity.real().online);
+                    legacyGrant.set(null);
+                    check(requests.equals(Arrays.asList("/v1/info", "/v1/remote", "/v2/command", "/v1/info")));
+                    PhoneUiCheck.on(test, () -> {
+                        android.view.View stop = activity.body.findViewWithTag("radio.stop");
+                        check(stop != null && stop.isEnabled());
+                        activity.remoteUi.readRemote();
+                    });
+                    LiveUiCheck.untilUi(test, () -> !activity.remoteUi.remoteLoading && activity.real().online);
+                    inventoryError.set(busy);
+                    PhoneUiCheck.on(test, activity.remoteUi::readRemote);
+                    LiveUiCheck.untilUi(test, () -> !activity.remoteUi.remoteLoading && !activity.real().online);
+                    requests.clear();
+                    commandStatus.set(arabic ? "unavailable" : "accepted");
+                    PhoneUiCheck.on(test, () -> {
+                        check(!activity.body.findViewWithTag("radio.play").isEnabled());
+                        check(!activity.body.findViewWithTag("tests.adhan-short").isEnabled());
+                        android.view.View stop = activity.body.findViewWithTag(arabic ? "tests.cancel" : "radio.stop");
+                        check(stop.isEnabled() && stop.performClick());
+                    });
+                    LiveUiCheck.untilUi(test, () -> !activity.networkBusy);
+                    check(requests.equals(Arrays.asList("/v1/info", "/v1/remote", "/v2/command", "/v1/info", "/v1/remote")));
+                    inventoryError.set(null);
+                }
+                commandStatus.set("accepted");
+                PhoneUiCheck.on(test, () -> {
+                    activity.ar = originalLanguage;
+                    activity.remoteUi.readRemote();
+                });
+                LiveUiCheck.untilUi(test, () -> !activity.remoteUi.remoteLoading && activity.real().online);
                 checkSyncTimeline(test, activity, setting, uncertain, rejectSync, syncStarted, syncRelease, capture);
                 checkThemeRecovery(test, activity, activeTheme, storedTheme, writes);
                 test.runOnMainSync(() -> activity.tvListUi.forgetTv(activity.real()));
@@ -626,7 +731,11 @@ final class LanCheck {
                 check(!new LanTv(context, fresh, original, catalog).connect());
                 profile.set("android");
                 requests.clear();
-                check(resumed.online && resumed.ensureRemoteConnection() && resumed.readRemote().has("commands") && !requests.contains("/v2/pair-complete"));
+                check(resumed.online && resumed.ensureRemoteConnection() && resumed.remote.length() == 0);
+                inventoryError.set(busy);
+                rejects(() -> resumed.command("tests.cancel", ""));
+                inventoryError.set(null);
+                check(resumed.readRemote().has("commands") && !requests.contains("/v2/pair-complete") && !requests.contains("/v2/command"));
                 Phones.Phone approved = fresh.read().get(0);
                 check(!approved.pending && !approved.credential().equals(original.credential()) && approved.url.equals(movedUrl)
                         && approved.name.equals(original.name) && pairing.authenticate(approved.id, approved.secret)

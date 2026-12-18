@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- On Android, you can still stop TV radio or cancel a test Adhan if the paired TV previously offered that action and its controls temporarily fail to refresh.
 - On LG, a paired phone can select the TV’s saved Custom palette, more backgrounds, and its system language and clock format.
 - A paired phone can select City default for the calculation method and Automatic for digits on Android TV.
 - After a phone update, you can still use the remote controls offered by a previously paired TV. Miqat tells you when settings sync needs an update.

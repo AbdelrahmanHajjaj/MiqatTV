@@ -60,6 +60,25 @@ public final class Http {
             .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(body)).toString();
         return new Request(parts[0],parts[1],text,headers,null,0);
     }
+    static boolean temporaryError(int status, InputStream input, long length, int limit, long deadline) throws IOException {
+        if (status < 500 || status >= 600 || length > limit) return false;
+        if (input == null) return length == 0;
+        byte[] body = readResponse(input, limit, deadline);
+        return length == -1 || body.length == length;
+    }
+
+    static byte[] readResponse(InputStream input, int limit, long deadline) throws IOException {
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        while (true) {
+            int count = input.read(buffer);
+            if (count > limit - body.size()) throw new IOException("TV response too large");
+            if (System.nanoTime() - deadline >= 0) throw new java.net.SocketTimeoutException("TV read timed out");
+            if (count < 0) return body.toByteArray();
+            body.write(buffer, 0, count);
+        }
+    }
+
     private static String line(InputStream input,int[] budget)throws IOException {
         ByteArrayOutputStream out=new ByteArrayOutputStream();int b;
         while((b=input.read())!=-1) {
