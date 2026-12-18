@@ -2,6 +2,9 @@ package tv.miqat.companion;
 
 import android.app.Instrumentation;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.os.SystemClock;
 import android.view.View;
 import org.json.JSONObject;
@@ -92,6 +95,24 @@ final class LiveUiCheck {
     }
 
     static void click(Instrumentation test,MainActivity a,String tag){test.runOnMainSync(()->{View control=a.getWindow().getDecorView().findViewWithTag(tag);check(control!=null&&control.isEnabled(),"Missing enabled phone control: "+tag);control.performClick();});}
+    private static void lgPreview(Instrumentation test, MainActivity a, int color, String clock) throws Exception {
+        test.runOnMainSync(() -> a.settingsUi.openSection("appearance"));
+        untilUi(test, () -> a.body.findViewWithTag("appearance-preview").getWidth() > 0);
+        PhoneUiCheck.on(test, () -> {
+            View preview = a.body.findViewWithTag("appearance-preview");
+            Bitmap pixels = Bitmap.createBitmap(preview.getWidth(), preview.getHeight(), Bitmap.Config.ARGB_8888);
+            java.util.List<String> labels = new java.util.ArrayList<>();
+            preview.draw(new Canvas(pixels) {
+                @Override public void drawText(String text, float x, float y, Paint paint) {
+                    labels.add(text);
+                    super.drawText(text, x, y, paint);
+                }
+            });
+            check(labels.contains(clock), "LG preview clock " + labels);
+            check(pixels.getPixel(preview.getWidth()/2, preview.getHeight()/5) == color, "LG preview palette");
+        });
+    }
+
     static void run(Instrumentation test,String expectedProfile)throws Exception {
         check(android.os.Build.HARDWARE.contains("ranchu")||android.os.Build.FINGERPRINT.contains("generic"),"Owned emulator only");
         android.content.Context context=test.getTargetContext();Phones store=new Phones(context);check(store.read().isEmpty(),"Fresh companion emulator trust required");
@@ -209,6 +230,19 @@ final class LiveUiCheck {
             check(verifier.call("GET","/v1/settings",null,phone.credential()).body.getJSONObject("values").getString("appearance.theme").equals("aurora"),"Appearance selection confirmed immediately by actual TV");
             test.runOnMainSync(()->check(a.getWindow().getDecorView().findViewWithTag("appearance.apply")==null
                     &&a.getWindow().getDecorView().findViewWithTag("appearance.cancel")==null,"Immediate TV appearance has no Apply/Cancel footer"));
+            if (expectedProfile.equals("lg")) {
+                test.runOnMainSync(() -> a.settingsUi.openSection("display"));
+                for (String id : new String[]{"display.language", "display.clock"}) {
+                    click(test, a, id + ".option.system");
+                    untilUi(test, () -> !a.networkBusy && "system".equals(a.settingsUi.values().get(id)));
+                }
+                test.runOnMainSync(() -> a.settingsUi.openSection("appearance"));
+                click(test, a, "appearance.background.next");
+                untilUi(test, () -> !a.networkBusy && "theme".equals(a.settingsUi.values().get("appearance.background")));
+                test.runOnMainSync(() -> a.settingsUi.selectChoice("appearance.theme", "custom"));
+                untilUi(test, () -> !a.networkBusy && "custom".equals(a.settingsUi.values().get("appearance.theme")));
+                lgPreview(test, a, 0xff010203, "٢:٣٠ م");
+            }
             String savedTheme=a.settingsUi.snapshot.getValues().get("appearance.theme");
             JSONObject confirmed=verifier.call("GET","/v1/settings",null,phone.credential()).body.getJSONObject("values");
             test.runOnMainSync(a.settingsUi::readSettings);untilUi(test,()->!a.networkBusy);
@@ -231,6 +265,18 @@ final class LiveUiCheck {
             MainActivity arabic=launch(test);current[0]=arabic;test.runOnMainSync(()->{arabic.selected=2;arabic.page="settings";arabic.section="display";arabic.settingsUi.readSettings();});untilUi(test,()->!arabic.networkBusy);
             check(arabic.ar&&!arabic.settingsUi.editable()&&arabic.settingsUi.snapshot.getValues().get("display.size").equals("110"),"Arabic restart retains actual TV cache without upload");
             check(arabic.body.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL,"Real TV phone UI keeps RTL");
+            if (expectedProfile.equals("lg")) {
+                lgPreview(test, arabic, 0xff010203, "٢:٣٠ م");
+                JSONObject cache = Json.read(arabic.real().cache());
+                int base = android.graphics.Color.parseColor(arabic.catalog.data.getJSONObject("colors").getString("lapis-900"));
+                for (Object format : new Object[]{"24", 12, null}) {
+                    JSONObject palette = cache.optJSONObject("customPalette");
+                    cache.put("customPalette", format == null ? null : palette.put("gold-400", "red"));
+                    arabic.real().restore(cache.put("systemClock", format).toString());
+                    check("custom".equals(arabic.real().cached().getValues().get("appearance.theme")), "Keep LG settings");
+                    lgPreview(test, arabic, base, "١٤:٣٠");
+                }
+            }
         }finally {
             if(current[0]!=null){MainActivity close=current[0];test.runOnMainSync(close::finish);test.waitForIdleSync();check(close.io.awaitTermination(10,java.util.concurrent.TimeUnit.SECONDS),"Phone fixture IO stopped before cleanup");}
             java.util.List<Phones.Phone> records=store.read();if(records.size()==1&&records.get(0).pin.equals(pin))context.deleteFile("paired-tvs.bin");

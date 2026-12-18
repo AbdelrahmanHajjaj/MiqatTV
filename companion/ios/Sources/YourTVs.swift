@@ -206,7 +206,7 @@ struct TVControl: Decodable, Identifiable {
     let section: String
     let kind: String
     let title: Localized<String>
-    let options: [Option]
+    var options: [Option]
     let available: Bool
     let range: String?
     let maximum: Int?
@@ -232,6 +232,8 @@ struct TVSettingsState: Decodable {
     var values: [String: String]
     var status: String?
     var systemLanguage: String?
+    var systemClock: TVThemeDraft.PreviewField<String>? = nil
+    var customPalette: TVThemeDraft.PreviewField<[String: String]>? = nil
     var conflicts: [String]?
     var customAdhanSync: Bool? = nil
     var customAdhanDefault: Bool? = nil
@@ -508,7 +510,7 @@ struct TVDetails: View {
     private func set(_ id: String, _ value: String) {
         guard action == nil, editable, let snapshot, snapshot.values[id] != value else { return }
         if id == "appearance.theme", value == "custom",
-           snapshot.values["appearance.custom-theme"]?.isEmpty != false {
+           snapshot.values["appearance.custom-theme"]?.isEmpty == true {
             editTheme(snapshot)
             return
         }
@@ -762,10 +764,14 @@ struct TVDetails: View {
                                     apps: apps, savedValue: installed?.value, draft: draft)
     }
 
-    private func themeColors(_ values: [String: String]) -> [String: String] {
+    private func themeColors(_ values: [String: String], palette: [String: String]? = nil) -> [String: String] {
         let themes = PhoneAppearance.catalog.themes
         let id = values["appearance.theme"] ?? "mihrab"
         let base = themes["mihrab"]?.colors ?? [:]
+        if profile == "lg", id == "custom", let palette,
+           ThemePalette.shared.completePalette(roles: TVProfileCatalog.data.themeKeys, colors: palette) {
+            return base.merging(palette) { _, custom in custom }
+        }
         if id == "custom", let draft = TVThemeDraft.read(values["appearance.custom-theme"] ?? "") {
             return base.merging(draft.colors ?? [:]) { _, custom in custom }
         }
@@ -778,8 +784,9 @@ struct TVDetails: View {
         let theme = PhoneAppearance.catalog.themes[id]
         let custom = id == "custom" ? TVThemeDraft.read(values["appearance.custom-theme"] ?? "") : nil
         let background = values["appearance.background"]
-        return TVAppearancePreview(layout: TVPreviewLayout(values: values, systemLanguage: snapshot.systemLanguage),
-            colors: themeColors(values),
+        let layout = TVPreviewLayout(values: values, systemLanguage: snapshot.systemLanguage,
+                                     systemClock: profile == "lg" ? snapshot.systemClock?.value : nil)
+        return TVAppearancePreview(layout: layout, colors: themeColors(values, palette: snapshot.customPalette?.value),
             background: background == "theme" || background == nil ? custom?.background ?? theme?.background : background,
             lighting: values["appearance.lighting"].flatMap { Int($0) } ?? custom?.lighting ?? theme?.lighting)
     }

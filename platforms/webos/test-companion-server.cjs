@@ -14,14 +14,16 @@ async function check(version) {
   let saved=[], notifications=0, reads=0, writes=0, commands=0;
   const pairing=new Pairing({read:()=>saved,write(value){saved=value;}},config), id=await identity();
   const customPalette = require('./build/service/data.json').palettes.mihrab;
-  const state={prefs:core.prefs({volume:25, theme:'custom', customPalette})};
+  const state={prefs:core.prefs({volume:25, theme:'custom', customPalette, background:'halo', clock:'system', lang:'system'})};
+  const formats={language:'en',clock:'24'};
+  const snapshot=()=>adapter.snapshot(state,formats,version);
   const settings={
     info(done){done(null,{protocol:version,profile:'lg',name:'LG fixture',version:'test',systemLanguage:'ar'});},
     protocolMismatch(key){notices.push(key);},
-    read(done){reads++;done(null,adapter.snapshot(state));},
+    read(done){reads++;done(null,snapshot());},
     remote(done){done(null,{commands:config.commands,inputs:[]});},
     command(id,value,done){assert.ok(config.commands.includes(id));assert.equal(value,'');commands++;done(null,{status:'accepted'});},
-    apply(expected,changes,done){const edit=adapter.patch(state,expected,changes);if(!edit.conflicts.length){state.prefs=edit.prefs;writes++;}done(null,{...adapter.snapshot(state),status:edit.conflicts.length?'conflict':'saved',conflicts:edit.conflicts});}
+    apply(expected,changes,done){const edit=adapter.patch(state,expected,changes,formats,version);if(!edit.conflicts.length){state.prefs=edit.prefs;writes++;}done(null,{...snapshot(),status:edit.conflicts.length?'conflict':'saved',conflicts:edit.conflicts});}
   };
   let listener;
   await new Promise((resolve,reject)=>{listener=server.listen(id,pairing,settings,()=>notifications++,'127.0.0.1',config,e=>e?reject(e):resolve(),true);});
@@ -102,9 +104,13 @@ async function check(version) {
     assert.equal((await call('POST',current+'/command',{id:'pairing.approve',value:''},credential)).status,400);assert.equal(commands,1);assert.equal(reads,0);assert.equal(writes,0);
     const before=(await call('GET','/v1/settings',undefined,credential)).body;
     assert.equal(before.values['reminders.volume'],'25');
-    assert.equal(before.values['appearance.theme'],'mihrab');
-    assert.ok(!before.controls.find(c => c.id === 'appearance.theme').options.some(o => o.value === 'custom'));
-    assert.ok(!JSON.stringify(before).includes('customPalette'));
+    for (const [key,actual,legacy] of [['appearance.theme','custom','mihrab'],['appearance.background','halo','miqat_signature'],
+        ['display.clock','system','24'],['display.language','system','en']]) {
+      assert.equal(before.values[key],version===2?actual:legacy);
+      assert.equal(before.controls.find(c=>c.id===key).options.some(o=>o.value===actual),version===2);
+    }
+    assert.deepEqual(before.customPalette,version===2?customPalette:undefined);
+    assert.equal(before.systemClock,version===2?'24':undefined);
     assert.equal((await call('POST',current+'/settings',{expected:before.values,changes:{'reminders.volume':'30'}},credential)).body.status,'saved');
     assert.equal(state.prefs.volume,30);
     assert.equal(state.prefs.theme,'custom'); assert.deepEqual(state.prefs.customPalette,customPalette);
