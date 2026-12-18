@@ -121,7 +121,7 @@ final class Prefs {
         SharedPreferences.Editor save = prefs.edit()
                 .putString("city", city.id)
                 .putString("madhab", city.madhab == Madhab.HANAFI ? "hanafi" : "shafi");
-        applyCityMethod(c, save, city.method.name());
+        applyMethod(save, PrayerRules.INSTANCE.methodAfterCitySelection(methodChoice(c), city.method.name()));
         save.apply();
     }
 
@@ -180,12 +180,13 @@ final class Prefs {
     }
 
     static void setMethod(Context c, String choice) {
-        of(c).edit().putString("method", PrayerRules.CITY_DEFAULT_METHOD.equals(choice) ? null : PrayerMethod.valueOf(choice).name()).apply();
+        SharedPreferences.Editor save = of(c).edit();
+        applyMethod(save, choice);
+        save.apply();
     }
 
-    static void applyCityMethod(Context c, SharedPreferences.Editor save, String cityMethod) {
-        if (PrayerRules.CITY_DEFAULT_METHOD.equals(methodChoice(c))) save.remove("method");
-        else save.putString("method", cityMethod);
+    static void applyMethod(SharedPreferences.Editor save, String choice) {
+        save.putString("method", PrayerRules.CITY_DEFAULT_METHOD.equals(choice) ? null : PrayerMethod.valueOf(choice).name());
     }
 
     static Madhab madhab(Context c) {

@@ -153,6 +153,13 @@ final class CompanionSettings implements PairingRoutes.Settings {
         for(int i=0;i<source.length();i++) {
             JSONObject c=new JSONObject(source.getJSONObject(i).toString());String id=c.getString("id");found.add(id);
             if(id.equals("about.changelog")||id.equals("about.credits"))continue;
+            if(app.config.version==1&&(id.equals("prayer.method")||id.equals("display.digits"))) {
+                JSONArray choices=c.getJSONArray("options");
+                for(int j=choices.length()-1;j>=0;j--) {
+                    String choice=choices.getJSONObject(j).getString("value");
+                    if(PrayerRules.CITY_DEFAULT_METHOD.equals(choice)||"auto".equals(choice))choices.remove(j);
+                }
+            }
             if(id.equals("favourites.order"))c.put("options",options);
             if(remote.containsKey(id))remoteOptions(c,options);
             if(c.optBoolean("available") && !c.getString("kind").equals("action") && !c.getString("section").equals("tests")) {
@@ -181,10 +188,10 @@ final class CompanionSettings implements PairingRoutes.Settings {
     private String value(String id,JSONObject c,Map<Integer,String> mappings)throws Exception {
         SharedPreferences p=Prefs.of(app);
         if(id.equals("prayer.location"))return Prefs.city(app).id;
-        if(id.equals("prayer.method"))return Prefs.method(app).name();
+        if(id.equals("prayer.method"))return app.config.version==1?Prefs.method(app).name():Prefs.methodChoice(app);
         if(id.equals("prayer.zone"))return Prefs.zoneChoice(app);
         if(id.equals("prayer.asr"))return Prefs.madhab(app)==com.batoulapps.adhan.Madhab.HANAFI?"hanafi":"shafi";
-        if(id.equals("display.digits"))return Screen.loadText(app).eastern?"eastern":"western";
+        if(id.equals("display.digits"))return app.config.version==1?(Screen.loadText(app).eastern?"eastern":"western"):Prefs.digits(app);
         if(id.equals("display.clock"))return Prefs.clock(app);
         if(id.equals("display.bar-position"))return p.getString("dock_position","bottom");
         if(id.equals("display.bar-timeout"))return String.valueOf(Prefs.dockTimeout(app));
@@ -228,15 +235,6 @@ final class CompanionSettings implements PairingRoutes.Settings {
         for(Iterator<String> it=changes.keys();it.hasNext();) {
             String id=it.next();patch.put(id,validatedValue(id,Json.string(changes,id),specs));
         }
-        String requestedCity=patch.get("prayer.location");
-        boolean methodOverride=PrayerRules.INSTANCE.hasPairedMethodOverride(Prefs.methodChoice(app),
-            requestedCity!=null&&!requestedCity.equals(values.getString("prayer.location")),
-            values.getString("prayer.method"),values.getString("prayer.asr"),patch.get("prayer.method"),patch.get("prayer.asr"),
-            patch.containsKey("prayer.hijri"));
-        if(requestedCity!=null)for(Prefs.City city:Prefs.CITIES)if(city.id.equals(requestedCity)) {
-            if(!methodOverride)patch.put("prayer.method",city.method.name());
-            patch.putIfAbsent("prayer.asr",city.madhab==com.batoulapps.adhan.Madhab.HANAFI?"hanafi":"shafi");
-        }
         for(Iterator<String> it=expected.keys();it.hasNext();)if(!specs.containsKey(it.next()))throw new IllegalArgumentException("Unknown baseline");
         String[] ids=specs.keySet().toArray(new String[0]),groups=new String[ids.length],before=new String[ids.length],base=new String[ids.length];
         for(int i=0;i<ids.length;i++){groups[i]=specs.get(ids[i]).optString("section").equals("appearance")?"appearance":"";before[i]=values.getString(ids[i]);base[i]=expected.has(ids[i])?Json.string(expected,ids[i]):null;}
@@ -247,7 +245,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
         SharedPreferences.Editor save=Prefs.of(app).edit();LinkedHashMap<Integer,String> mapping=mappings();boolean keysChanged=false;
         for(Map.Entry<String,String> item:patch.entrySet()) {
             String id=item.getKey(),value=item.getValue();
-            if(id.equals("prayer.method") && !methodOverride)Prefs.applyCityMethod(app,save,value);
+            if(id.equals("prayer.method"))Prefs.applyMethod(save,value);
             else if(strings.containsKey(id))save.putString(strings.get(id),value);
             else if(numbers.containsKey(id))save.putInt(numbers.get(id),Integer.parseInt(value));
             else if(toggles.containsKey(id))save.putBoolean(toggles.get(id),Boolean.parseBoolean(value));

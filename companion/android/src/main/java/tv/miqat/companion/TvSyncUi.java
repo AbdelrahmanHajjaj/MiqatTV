@@ -125,7 +125,8 @@ final class TvSyncUi {
             String city = PhoneStore.detectedCityId(location);
             if (phone.locationReady && !city.equals("custom") && !city.equals("detected"))
                 phoneValues.put("prayer.location", city);
-            phoneValues.put("prayer.method", phone.effectiveMethod.name());
+            phoneValues.put("prayer.method", tv.phone.profile.equals("android")
+                    ? phone.value("prayer.method") : phone.effectiveMethod.name());
             for (String id : new String[] {"prayer.asr", "reminders.voice",
                     "reminders.volume", "appearance.theme",
                     "display.clock", "display.digits", "display.size"}) phoneValues.put(id, phone.value(id));
