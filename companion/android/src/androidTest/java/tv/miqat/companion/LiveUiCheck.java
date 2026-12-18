@@ -124,7 +124,7 @@ final class LiveUiCheck {
             untilUi(test,()->!a.networkBusy&&a.settingsUi.snapshot.getValues().get("display.size").equals("110"));
             check(verifier.call("GET","/v1/settings",null,phone.credential()).body.getJSONObject("values").getString("display.size").equals("110"),"Phone saved to real TV preference adapter");
             if (expectedProfile.equals("android")) {
-                check(initial.getString("prayer.location").equals("cairo") && initial.getString("prayer.method").equals("EGYPTIAN")
+                check(initial.getString("prayer.location").equals("cairo") && initial.getString("prayer.method").equals("city-default")
                         && initial.getString("prayer.asr").equals("hanafi") && initial.getString("prayer.hijri").equals("0"),
                         "Android TV host starts with Cairo calculation settings");
                 PhoneStore savedPhone = PhoneStore.read(context);
@@ -141,13 +141,13 @@ final class LiveUiCheck {
                     click(test, a, "tv.sync.now");
                     untilUi(test, () -> !a.networkBusy && "makkah".equals(a.settingsUi.snapshot.getValues().get("prayer.location")));
                     JSONObject synced = verifier.call("GET","/v1/settings",null,phone.credential()).body.getJSONObject("values");
-                    check(synced.getString("prayer.method").equals("UMM_AL_QURA") && synced.getString("prayer.asr").equals("hanafi"),
-                            "Location-only sync follows the new city method and keeps the selected TV Asr school");
+                    check(synced.getString("prayer.method").equals("city-default") && synced.getString("prayer.asr").equals("hanafi"),
+                            "Location-only sync keeps City default and keeps the selected TV Asr school");
                     JSONObject reset = verifier.call("POST", verifier.postRoute("settings"), new JSONObject().put("expected", synced)
                             .put("changes", Json.object("prayer.location", "cairo").put("prayer.asr", "hanafi")), phone.credential()).body;
                     JSONObject cairo = reset.getJSONObject("values");
                     check(reset.getString("status").equals("saved") && cairo.getString("prayer.location").equals("cairo")
-                            && cairo.getString("prayer.method").equals("EGYPTIAN") && cairo.getString("prayer.asr").equals("hanafi")
+                            && cairo.getString("prayer.method").equals("city-default") && cairo.getString("prayer.asr").equals("hanafi")
                             && cairo.getString("prayer.hijri").equals("0"), "Restore the Cairo TV calculation settings");
 
                     makkah.changed(Map.of("prayer.method", "EGYPTIAN", "prayer.asr", "hanafi", "prayer.hijri-offset", "0")).save(context);
@@ -158,6 +158,33 @@ final class LiveUiCheck {
                     check(synced.getString("prayer.location").equals("makkah") && synced.getString("prayer.method").equals("EGYPTIAN")
                             && synced.getString("prayer.asr").equals("hanafi") && synced.getString("prayer.hijri").equals("0"),
                             "Location and Calculation sync preserves a phone method that matched the old city recommendation");
+                    makkah.changed(Map.of("prayer.method", "city-default")).save(context);
+                    click(test, a, "tv.sync.now");
+                    untilUi(test, () -> !a.networkBusy && "city-default".equals(a.settingsUi.values().get("prayer.method")));
+                    for (boolean arabic : new boolean[]{false, true}) {
+                        test.runOnMainSync(() -> {
+                            a.ar = arabic;
+                            a.settingsUi.openSection("display");
+                        });
+                        for (String digits : new String[]{"western", "auto"}) {
+                            click(test, a, "display.digits.option." + digits);
+                            untilUi(test, () -> !a.networkBusy && digits.equals(a.settingsUi.values().get("display.digits")));
+                        }
+                        test.runOnMainSync(() -> a.settingsUi.openSection("prayer"));
+                        for (String method : new String[]{"EGYPTIAN", "city-default"}) {
+                            test.runOnMainSync(() -> {
+                                android.widget.AutoCompleteTextView field = a.body.findViewWithTag("prayer.method.dropdown");
+                                check(field.isEnabled() && field.getText().toString().equals(a.settingsUi.display("prayer.method",
+                                        a.settingsUi.values().get("prayer.method"))), "Stored method in the paired editor");
+                                a.settingsUi.selectChoice("prayer.method", method);
+                            });
+                            untilUi(test, () -> !a.networkBusy && method.equals(a.settingsUi.values().get("prayer.method")));
+                        }
+                        JSONObject read = verifier.call("GET", "/v1/settings", null, phone.credential()).body.getJSONObject("values");
+                        check(read.getString("prayer.method").equals("city-default") && read.getString("display.digits").equals("auto"),
+                                "Paired choices survive a fresh read");
+                    }
+                    test.runOnMainSync(() -> a.ar = false);
                 } finally {
                     savedPhone.save(context);
                     context.getSharedPreferences("companion",0).edit().remove(syncKey).apply();

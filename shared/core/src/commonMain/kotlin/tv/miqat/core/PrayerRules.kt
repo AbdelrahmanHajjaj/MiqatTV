@@ -40,14 +40,6 @@ object PrayerRules {
     fun methodAfterCitySelection(saved: String, cityMethod: String): String =
         if (saved == CITY_DEFAULT_METHOD) saved else cityMethod
 
-    fun hasPairedMethodOverride(
-        currentChoice: String, changingCity: Boolean, currentMethod: String, currentAsr: String,
-        requestedMethod: String?, requestedAsr: String?, includesHijri: Boolean,
-    ): Boolean =
-        // A v1 location sync echoes the effective method and Asr school, but does not include the Hijri offset.
-        requestedMethod != null && (currentChoice != CITY_DEFAULT_METHOD || !changingCity ||
-            requestedMethod != currentMethod || requestedAsr != currentAsr || includesHijri)
-
     fun floorToMinute(epochMilliseconds: Double): Double {
         require(epochMilliseconds.isFinite()) { "Invalid prayer time" }
         return floor(epochMilliseconds / 60000.0) * 60000.0
