@@ -474,10 +474,6 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
       if (platform === 'lg' && c.id === 'appearance.theme') options = options.filter(x => x.value !== 'custom');
       // Older LG pairing clients validate the complete list of options against their bundled profile.
       if (platform === 'lg' && ['display.language', 'display.clock'].includes(c.id)) options = options.filter(x => x.value !== 'system');
-      // Android v1 clients require a concrete calculation method for the nearby prayer comparison.
-      if (platform === 'android' && c.id === 'prayer.method') options = options.filter(x => x.value !== 'city-default');
-      // Paired v1 Android phones reject the entire settings response if it offers a new digit option.
-      if (platform === 'android' && c.id === 'display.digits') options = options.filter(x => x.value !== 'auto');
       if (platform === 'lg' && c.id === 'appearance.background') {
         const local = ['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky'];
         options = options.filter(option => !local.includes(option.value));

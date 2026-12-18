@@ -53,6 +53,19 @@ class TvSyncTest {
     }
 
     @Test
+    fun matchingCityDefaultDoesNotWriteAnUnchangedHijriAdjustment() {
+        val tv = mapOf("prayer.location" to "cairo", "prayer.method" to "city-default",
+            "prayer.asr" to "hanafi", "prayer.hijri" to "0")
+        val phone = tv + ("prayer.location" to "makkah")
+        val sync = TvSync.patch(listOf("location", "calculation"), phone, tv,
+            mapOf("prayer.method" to listOf("city-default", "UMM_AL_QURA")), emptyList(), emptyList())
+
+        assertEquals(phone - "prayer.hijri", sync.changes)
+        assertEquals(setOf("location"), sync.writing)
+        assertFalse(sync.skipped)
+    }
+
+    @Test
     fun cityAndDifferentMethodDoNotResendAnUnchangedHijriValue() {
         val tv = mapOf("prayer.location" to "cairo", "prayer.method" to "EGYPTIAN",
             "prayer.asr" to "hanafi", "prayer.hijri" to "0")

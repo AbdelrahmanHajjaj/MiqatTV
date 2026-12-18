@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- A paired phone can select City default for the calculation method and Automatic for digits on Android TV.
 - After a phone update, you can still use the remote controls offered by a previously paired TV. Miqat tells you when settings sync needs an update.
 - On iPhone, rescanning a paired TV can recover its new address or confirm an interrupted pairing.
 - The phone calendar’s Today button returns to today. Settings choices stack when their labels need more room.
