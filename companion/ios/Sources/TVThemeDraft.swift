@@ -12,6 +12,19 @@ struct TVThemeDraft: Encodable, Equatable {
     var surface: String?
     private static let logger = Logger(subsystem: "tv.miqat.ios", category: "Appearance")
 
+    struct PreviewField<Value: Decodable>: Decodable {
+        let value: Value?
+
+        init(from decoder: Decoder) throws {
+            do {
+                value = try decoder.singleValueContainer().decode(Value.self)
+            } catch let error as DecodingError {
+                TVThemeDraft.logger.warning("Invalid TV preview field: \(String(describing: error), privacy: .private)")
+                value = nil
+            }
+        }
+    }
+
     static func read(_ value: String) -> Self? {
         if value.isEmpty {
             return Self(version: 1, colors: nil, background: nil, lighting: nil, surface: nil)

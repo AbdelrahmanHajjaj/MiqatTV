@@ -9,11 +9,15 @@ struct TVDemo {
 
     init(profile: String, controls: [TVControl]) {
         storageKey = "demo-tv-settings-" + profile
-        self.controls = controls
+        self.controls = controls.map { control in
+            var entry = control
+            if profile == "lg", entry.id == "appearance.theme" { entry.options.removeAll { $0.value == "custom" } }
+            return entry
+        }
         let stored = UserDefaults.standard.dictionary(forKey: storageKey) ?? [:]
         var specs: [SettingSpec] = []
         var values: [String: String] = [:]
-        for control in controls where control.available && control.section != "tests" {
+        for control in self.controls where control.available && control.section != "tests" {
             guard control.kind != "action", let defaultValue = control.default else { continue }
             let numeric = control.kind == "number"
             let rules = UiContract.shared

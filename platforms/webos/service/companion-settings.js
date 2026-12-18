@@ -22,28 +22,50 @@ var specs = Object.create(null);
 controls.forEach(function (control) {
   if (control.available && control.kind !== 'action' && control.section !== 'tests') { specs[control.id] = control; }
 });
-function value(p, state, id, system) {
-  if (id === 'appearance.theme' && p.theme === 'custom') { return p.preset || core.defaults.theme; }
-  if (id === 'display.language') { return portable.DisplayText.language(p.lang, system ? system.language : ''); }
-  if (id === 'display.clock') { return portable.DisplayText.clock(p.clock, system ? system.clock : '', ''); }
+var legacyHidden = {
+  'appearance.theme': ['custom'], 'display.language': ['system'], 'display.clock': ['system'],
+  'appearance.background': ['theme', 'lattice', 'panorama', 'daylight', 'mountains', 'dunes', 'halo', 'night_sky']
+};
+function without(control, hidden) {
+  if (!hidden) { return control; }
+  var entry = {};
+  Object.keys(control).forEach(function (key) { entry[key] = control[key]; });
+  entry.options = control.options.filter(function (option) { return hidden.indexOf(option.value) < 0; });
+  return entry;
+}
+var builtIn = controls.map(function (c) { return c.id === 'appearance.theme' ? without(c, ['custom']) : c; });
+var legacyControls = controls.map(function (c) { return without(c, legacyHidden[c.id]); });
+function value(p, state, id) {
   if (id === 'appearance.lighting') { return String(core.lighting(p)); }
   if (fields[id]) { return String(p[fields[id]]); }
   if (id === 'prayer.method') { return p.method || core.city(p.city).method; }
   if (id === 'prayer.asr') { return p.hanafi ? 'hanafi' : 'shafi'; }
   if (id === 'prayer.zone') { return p.utcOffset === null ? 'system' : String(p.utcOffset); }
-  if (id === 'appearance.background') {
-    var background = p.background === 'plain' ? 'solid' : p.background;
-    return specs[id].options.some(function (option) { return option.value === background; }) ? background : specs[id].default;
-  }
+  if (id === 'appearance.background') { return p.background === 'plain' ? 'solid' : p.background; }
   if (id === 'device.startup') { return String(!!(state.startup && state.startup.enabled)); }
   if (id.indexOf('offsets.') === 0) { return String(p.offsets[prayers.indexOf(id.slice(8))]); }
   if (id.indexOf('prayer.adhan-') === 0) { return String(p.bells[prayers.indexOf(id.slice(13))]); }
   throw new Error('Unbound LG setting: ' + id);
 }
-function snapshot(state, system) {
+function snapshot(state, system, version) {
   var p = core.prefs(state.prefs), values = {};
-  Object.keys(specs).forEach(function (id) { values[id] = value(p, state, id, system); });
-  return {profile: 'lg', systemLanguage: system ? system.language : '', controls: controls, values: values};
+  Object.keys(specs).forEach(function (id) { values[id] = value(p, state, id); });
+  var language = system && (system.language === 'ar' || system.language === 'en') ? system.language : '';
+  var clock = system && (system.clock === '12' || system.clock === '24') ? system.clock : '';
+  var result = {profile: 'lg', systemLanguage: language, controls: p.customPalette ? controls : builtIn, values: values};
+  if (version === portable.CompanionProtocol.LEGACY_VERSION) {
+    result.controls = legacyControls;
+    values['display.language'] = portable.DisplayText.language(p.lang, language);
+    values['display.clock'] = portable.DisplayText.clock(p.clock, clock, '');
+    if (p.theme === 'custom') { values['appearance.theme'] = p.preset || core.defaults.theme; }
+    if (legacyHidden['appearance.background'].indexOf(p.background) >= 0) {
+      values['appearance.background'] = specs['appearance.background'].default;
+    }
+  } else {
+    if (clock) { result.systemClock = clock; }
+    if (p.theme === 'custom') { result.customPalette = p.customPalette; }
+  }
+  return result;
 }
 function record(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) { throw new Error('Invalid settings patch'); }
@@ -86,9 +108,15 @@ function validatePatch(expected, changes, knownCatalog) {
   portable.SettingChanges.baselineIndices(ids, groups, baseline(expected), edits);
   return request;
 }
-function patch(state, expected, changes, system) {
+function patch(state, expected, changes, system, version) {
   var request = validatePatch(expected, changes, true), edits = Object.keys(request);
-  var next = core.prefs(state.prefs), current = snapshot(state, system);
+  var next = core.prefs(state.prefs), current = snapshot(state, system, version);
+  if (!next.customPalette && request['appearance.theme'] === 'custom') { throw new Error('No saved Custom palette'); }
+  if (version === portable.CompanionProtocol.LEGACY_VERSION) {
+    edits.forEach(function (id) {
+      if (legacyHidden[id] && legacyHidden[id].indexOf(request[id]) >= 0) { throw new Error('Invalid choice'); }
+    });
+  }
   var conflicts = portable.SettingChanges.conflicts(ids, groups, ids.map(function (id) { return current.values[id]; }), baseline(expected), edits);
   if (conflicts.length) { return {prefs: next, conflicts: conflicts}; }
   edits.forEach(function (id) {

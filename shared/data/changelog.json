@@ -1,6 +1,10 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "On LG, a paired phone can select the TV’s saved Custom palette, more backgrounds, and its system language and clock format.",
+     "ar": "على تلفاز LG، يمكنك من الهاتف المقترن اختيار لوحة الألوان المخصّصة المحفوظة وخلفيات إضافية ولغة النظام وتنسيق ساعته."},
+    {"en": "A paired phone can select City default for the calculation method and Automatic for digits on Android TV.",
+     "ar": "يمكنك من الهاتف المقترن اختيار «حسب المدينة» لطريقة الحساب و«تلقائي» للأرقام على تلفاز أندرويد."},
     {"en": "After a phone update, you can still use the remote controls offered by a previously paired TV. Miqat tells you when settings sync needs an update.",
      "ar": "بعد تحديث الهاتف، يمكنك مواصلة استخدام أدوات التحكّم التي يتيحها تلفاز اقترن به سابقًا. ويبيّن ميقات متى تتطلّب مزامنة الإعدادات تحديثًا."},
     {"en": "On iPhone, rescanning a paired TV can recover its new address or confirm an interrupted pairing.",

@@ -4,7 +4,10 @@ var path = require('path'), root = path.resolve(__dirname, '../platforms/webos/b
 var server = require(root + '/companion-server'), Pairing = require(root + '/companion-pairing').Pairing;
 var identities = require(root + '/companion-identity'), adapter = require(root + '/companion-settings'), core = require(root + '/core');
 var config = require('./protocol/lan.json'), saved = [], listener = null, writes = 0, reads = 0, closing = false;
-var state = {prefs: core.prefs({lang: 'en', volume: 25}), input: 'HDMI_3', startup: {enabled: false, launches: 7}, audioVolume: {fixture: 'preserve'}};
+var customPalette = core.prefs({customPalette: require(root + '/data.json').palettes.mihrab}).customPalette;
+customPalette['lapis-900'] = '#010203';
+var state = {prefs: core.prefs({lang: 'en', volume: 25, customPalette: customPalette}), input: 'HDMI_3', startup: {enabled: false, launches: 7}, audioVolume: {fixture: 'preserve'}};
+function snapshot() { return adapter.snapshot(state, {language: 'ar', clock: '12'}); }
 var pairing = new Pairing({read: function () { return saved; }, write: function (value) { saved = value; }}, config);
 function now() { var t = process.hrtime(); return t[0] * 1000 + t[1] / 1000000; }
 function send(value) { process.stdout.write(JSON.stringify(value) + '\n'); }
@@ -14,14 +17,14 @@ var timeout = setTimeout(function () { if (listener) { listener.close(); } proce
 var settings = {
   info: function (done) { done(null, {protocol: config.version, profile: 'lg', name: 'LG legacy integration fixture', version: 'test', systemLanguage: ''}); },
   protocolMismatch: function (message) { send({event: 'notice', message: message}); },
-  read: function (done) { reads++; done(null, adapter.snapshot(state)); },
+  read: function (done) { reads++; done(null, snapshot()); },
   apply: function (expected, changes, done) {
     var edit = adapter.patch(state, expected, changes);
     if (!edit.conflicts.length) {
       if (edit.startup !== null) { throw new Error('No OS operations in fixture'); }
       state.prefs = edit.prefs; writes++;
     }
-    var result = adapter.snapshot(state); result.status = edit.conflicts.length ? 'conflict' : 'saved'; result.conflicts = edit.conflicts; done(null, result);
+    var result = snapshot(); result.status = edit.conflicts.length ? 'conflict' : 'saved'; result.conflicts = edit.conflicts; done(null, result);
   }
 };
 var input = require('readline').createInterface({input: process.stdin, output: process.stdout, terminal: false});

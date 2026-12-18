@@ -383,7 +383,7 @@ register('launchApp', function (message) {
 var companionAdapter = null;
 function companionSnapshot() {
   if (!companionAdapter) { companionAdapter = require('./companion-settings'); }
-  return companionAdapter.snapshot(read(), systemFormats);
+  return companionAdapter.snapshot(read(), systemFormats, require('./companion-lan.json').version);
 }
 var companion = require('./companion-session')(service, {
   directory: dir,
@@ -403,7 +403,7 @@ var companion = require('./companion-session')(service, {
     systemLanguage: systemFormats ? systemFormats.language : ''}; },
   apply: function (expected, changes, callback) {
     var state = read(); companionSnapshot();
-    var planned = companionAdapter.patch(state, expected, changes, systemFormats);
+    var planned = companionAdapter.patch(state, expected, changes, systemFormats, require('./companion-lan.json').version);
     function finish(status, conflicts) {
       var result;
       try { result = companionSnapshot(); result.status = status; result.conflicts = conflicts || []; }

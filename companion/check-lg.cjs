@@ -22,18 +22,20 @@ const now=()=>{const t=process.hrtime();return t[0]*1000+t[1]/1e6;};
   const evidence=path.resolve(__dirname,'../state/companion');fs.mkdirSync(evidence,{recursive:true});
   const directory=fs.mkdtempSync(path.join(evidence,'lg-phone-')),qrFile=path.join(directory,'qr.json');
   let listener,legacy,legacyStats,child,closed=false,output='',stderr='',cut=false,writes=0,reads=0,saved=[];
-  const state={prefs:core.prefs({lang:'en',volume:25}),input:'HDMI_3',startup:{enabled:false,launches:7},audioVolume:{fixture:'preserve'}};
+  const customPalette={...require('../platforms/webos/build/service/data.json').palettes.mihrab,'lapis-900':'#010203'};
+  const state={prefs:core.prefs({lang:'en',volume:25,customPalette}),input:'HDMI_3',startup:{enabled:false,launches:7},audioVolume:{fixture:'preserve'}};
+  const snapshot=()=>adapter.snapshot(state,{language:'ar',clock:'12'});
   const outer=JSON.stringify({input:state.input,startup:state.startup,audioVolume:state.audioVolume});
   const pairing=new Pairing({read:()=>saved,write(value){saved=value;}},config);
   const identity=await new Promise((resolve,reject)=>identities.load({read:()=>null,write(){}},(error,value)=>error?reject(error):resolve(value)));
   const settings={
     info(done){done(null,{protocol:config.version,profile:'lg',name:'LG local integration fixture',version:'test',systemLanguage:''});},
     protocolMismatch(key){assert.fail('Same-version phone received '+key);},
-    read(done){reads++;done(null,adapter.snapshot(state));},
+    read(done){reads++;done(null,snapshot());},
     apply(expected,changes,done){
       const edit=adapter.patch(state,expected,changes);
       if(!edit.conflicts.length){assert.equal(edit.startup,null,'This fixture does not simulate OS operations');state.prefs=edit.prefs;writes++;}
-      done(null,{...adapter.snapshot(state),status:edit.conflicts.length?'conflict':'saved',conflicts:edit.conflicts});
+      done(null,{...snapshot(),status:edit.conflicts.length?'conflict':'saved',conflicts:edit.conflicts});
     }
   };
   try {

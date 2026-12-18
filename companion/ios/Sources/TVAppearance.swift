@@ -89,7 +89,8 @@ struct TVAppearancePreview: View {
         let start: CGFloat = hasMihrab && left ? 254 : 24
         let width: CGFloat = hasMihrab ? 362 : 592
         let indices = layout.arabic ? Array(layout.prayerIndices.reversed()) : layout.prayerIndices
-        let times = ["05:10", "", "12:00", "15:15", "17:30", "19:00"]
+        let times = layout.twelveHourClock ? ["5:10", "", "12:00", "3:15", "5:30", "7:00"]
+            : ["05:10", "", "12:00", "15:15", "17:30", "19:00"]
         if !indices.isEmpty {
             let cell = width / CGFloat(indices.count)
             for (column, index) in indices.enumerated() {
