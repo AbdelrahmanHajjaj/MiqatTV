@@ -612,8 +612,10 @@ const server = http.createServer((req, res) => {
       await assertClock(true);
       const report = await page.evaluate(() => window.systemFormatReports.at(-1));
       const snapshot = require('./build/service/companion-settings').snapshot({prefs:await stored()}, report);
-      assert.equal(snapshot.values['display.clock'], '12');
-      assert.equal(snapshot.values['display.language'], other);
+      assert.equal(snapshot.values['display.clock'], 'system');
+      assert.equal(snapshot.values['display.language'], 'system');
+      assert.equal(snapshot.systemClock, '12');
+      assert.equal(snapshot.systemLanguage, other);
       assert.equal((await stored()).clock, 'system');
       await queueLocale(lang, '12');
       await page.evaluate(() => {

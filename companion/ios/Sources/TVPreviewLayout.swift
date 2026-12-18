@@ -1,3 +1,5 @@
+import MiqatKit
+
 struct TVPreviewLayout {
     enum Countdown: Equatable {
         case hidden, mihrabLeft, mihrabRight, stripTop, stripBottom
@@ -11,12 +13,12 @@ struct TVPreviewLayout {
     let favouriteRows: Int
     let opacity: Double
 
-    init(values: [String: String], systemLanguage: String?) {
+    init(values: [String: String], systemLanguage: String?, systemClock: String? = nil) {
         let language = values["display.language"] ?? "system"
         arabic = language == "ar" || (language == "system" && systemLanguage == "ar")
         let digits = values["display.digits"] ?? "western"
         easternDigits = digits == "eastern" || (digits == "auto" && arabic)
-        twelveHourClock = values["display.clock"] == "12"
+        twelveHourClock = DisplayText.shared.previewTwelveHourClock(choice: values["display.clock"], systemClock: systemClock)
         switch values["appearance.countdown"] ?? "mihrab" {
         case "hidden":
             countdown = .hidden

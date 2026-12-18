@@ -172,14 +172,7 @@ final class TvSettingsUi {
         if (a.section.equals("appearance")) {
             a.body.addView(a.views.text(a.t("preview"), 13, a.muted));
             HomePreview preview =
-                    new HomePreview(
-                            a,
-                            a.catalog,
-                            snapshot.getValues(),
-                            a.ar,
-                            a.real() == null
-                                    ? a.catalog.data.optString("demoSystemLanguage")
-                                    : a.real().systemLanguage);
+                    new HomePreview(a, a.catalog, snapshot.getValues(), a.ar, a.real());
             preview.setTag("appearance-preview");
             a.body.addView(preview, new LinearLayout.LayoutParams(-1, -2));
         }
@@ -473,7 +466,7 @@ final class TvSettingsUi {
         s.validate(value);
         a.stopAudio();
         if (id.equals("appearance.theme") && value.equals("custom")
-                && snapshot.getValues().get("appearance.custom-theme").isEmpty()) {
+                && "".equals(snapshot.getValues().get("appearance.custom-theme"))) {
             clearPending();
             edit("appearance.custom-theme");
             return;
