@@ -381,19 +381,20 @@ assert.equal(invoke('savePrefs', prefsRequest({lang:'system',clock:'system'})).r
 const systemReport = {view:'home', instance:'123-2', input:null, systemFormats:{language:'en',clock:'24'}};
 assert.equal(invoke('report', systemReport).returnValue, true);
 assert.equal(companionIo.info().systemLanguage, 'en');
-assert.equal(companionIo.snapshot().values['display.language'], 'en');
-assert.equal(companionIo.snapshot().values['display.clock'], '24');
+assert.equal(companionIo.snapshot().values['display.language'], 'system');
+assert.equal(companionIo.snapshot().values['display.clock'], 'system');
+assert.equal(companionIo.snapshot().systemClock, '24');
 assert.equal(invoke('status').state.prefs.lang, 'system');
 assert.equal(invoke('status').state.prefs.clock, 'system');
 assert.equal(invoke('status').state.ui.systemFormats, undefined, 'reported OS formats are session metadata');
 assert.equal(invoke('report', {...systemReport, systemFormats:{language:'unknown',clock:'24'}}).returnValue, false);
-assert.equal(companionIo.snapshot().values['display.language'], 'en');
+assert.equal(companionIo.snapshot().systemLanguage, 'en');
 for (const view of ['about', 'about-text']) {
   assert.equal(invoke('report', {...systemReport, view:'hidden', systemFormats:{language:'en',clock:'12'}}).returnValue, true);
-  assert.equal(companionIo.snapshot().values['display.clock'], '12');
+  assert.equal(companionIo.snapshot().systemClock, '12');
   assert.equal(invoke('report', {...systemReport, view}).returnValue, true, view + ' reports its foreground status');
   assert.equal(invoke('status').state.ui.view, view);
-  assert.equal(companionIo.snapshot().values['display.clock'], '24');
+  assert.equal(companionIo.snapshot().systemClock, '24');
   assert.equal(invoke('testAlert', {mode:'banner', prayer:0}).returnValue, true);
   const scheduled = invoke('status').state.test;
   clockNow = scheduled.time;

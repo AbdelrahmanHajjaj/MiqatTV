@@ -39,6 +39,7 @@ final class Choices {
                                 : UiContract.INSTANCE.choiceEditor(
                                         control.optString("choiceSource", id));
         List<String> visible = new ArrayList<>(spec.getOptions());
+        if (a.real() == null && a.profile().equals("lg") && id.equals("appearance.theme")) visible.remove("custom");
         visible.removeIf(option -> Catalog.retiredVoice(id, option));
         if (editor.equals("segments")) {
             LinearLayout options = a.views.column();

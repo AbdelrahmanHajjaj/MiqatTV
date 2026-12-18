@@ -9,6 +9,7 @@ import org.json.JSONObject;
 import tv.miqat.companion.core.*;
 import tv.miqat.companion.lan.*;
 import tv.miqat.core.CompanionProtocol;
+import tv.miqat.core.ThemePalette;
 
 import java.io.IOException;
 import java.util.*;
@@ -22,6 +23,8 @@ final class LanTv implements TvSettings {
     volatile boolean online;
     volatile boolean needsRefresh = true;
     String systemLanguage = "";
+    String systemClock;
+    JSONObject customPalette;
     JSONObject remote = new JSONObject();
     boolean remoteUncertain;
     private final Catalog canonical;
@@ -256,6 +259,8 @@ final class LanTv implements TvSettings {
             Log.w(TAG, "TV settings snapshot invalid: " + invalid.getClass().getSimpleName());
             controls = new JSONArray();
             specs = new ArrayList<>();
+            systemClock = null;
+            customPalette = null;
             last = new SettingsSnapshot(Collections.emptyMap());
         }
         needsRefresh = true;
@@ -265,6 +270,8 @@ final class LanTv implements TvSettings {
         return new JSONObject()
                 .put("profile", phone.profile)
                 .put("systemLanguage", systemLanguage)
+                .put("systemClock", systemClock)
+                .put("customPalette", customPalette)
                 .put("controls", controls)
                 .put("values", new JSONObject(last.getValues()))
                 .toString();
@@ -328,6 +335,10 @@ final class LanTv implements TvSettings {
         }
         if (next.size() != values.length()) throw new IOException("Unsupported settings payload");
         systemLanguage = Json.string(reply, "systemLanguage");
+        Object clock = profile.equals("lg") ? reply.opt("systemClock") : null;
+        systemClock = "12".equals(clock) || "24".equals(clock) ? (String) clock : null;
+        customPalette = profile.equals("lg") && "custom".equals(next.get("appearance.theme"))
+                ? previewPalette(reply.optJSONObject("customPalette")) : null;
         customAdhanSync = profile.equals("android") && reply.optBoolean("customAdhanSync", false);
         List<String> recordings = new ArrayList<>();
         if (customAdhanSync && reply.optBoolean("customAdhanDefault", false)) recordings.add("reminders.voice");
@@ -337,6 +348,18 @@ final class LanTv implements TvSettings {
         specs = parsed;
         last = new SettingsSnapshot(next);
         return last;
+    }
+
+    private JSONObject previewPalette(JSONObject palette) throws org.json.JSONException {
+        if (palette == null) return null;
+        List<String> roles = PhoneData.texts(canonical.data.getJSONArray("themeKeys"));
+        if (palette.length() != roles.size()) return null;
+        Map<String, String> colors = new LinkedHashMap<>();
+        for (String role : roles) {
+            if (!(palette.opt(role) instanceof String color)) return null;
+            colors.put(role, color);
+        }
+        return ThemePalette.INSTANCE.completePalette(roles, colors) ? palette : null;
     }
 
     @Override
