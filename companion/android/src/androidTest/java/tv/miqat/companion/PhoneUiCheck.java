@@ -23,6 +23,7 @@ import org.json.JSONObject;
 import tv.miqat.companion.about.UpdateMetadataCheck;
 import tv.miqat.companion.core.PhonePrayerReference;
 import tv.miqat.companion.core.PhonePrayerReport;
+import tv.miqat.companion.core.PhoneSettingsFile;
 import tv.miqat.core.ThemeContrast;
 import tv.miqat.installer.InstallerPalette;
 import tv.miqat.ui.AndroidUiBinding.Widget;
@@ -1131,8 +1132,16 @@ final class PhoneUiCheck {
                 && !portable.containsKey("prayer.zone")
                 && !portable.containsKey("audio.custom.default"), "Settings export boundary");
         var inherited = original.changed(Map.of("call.fajr.voice", "inherit"));
-        check(inherited.value("reminders.voice").equals(PhoneSettingsDocument.exportable(a, inherited).get("call.fajr.voice")),
+        var exported = PhoneSettingsFile.INSTANCE.selection(PhoneSettingsDocument.exportable(a, inherited),
+                java.util.Set.of("call.fajr.voice"));
+        var recorded = PhoneSettingsDocument.read(new ByteArrayInputStream(PhoneSettingsDocument.encode(exported)));
+        check(inherited.value("reminders.voice").equals(recorded.get("call.fajr.voice")),
                 "A Fajr-only file must include the recording used on this phone");
+        check(PhoneSettingsDocument.compatible(original.data, recorded).equals(Map.of("call.fajr.voice", "inherit")),
+                "Android imports must keep Fajr linked to the general voice");
+        recorded.put(PhoneSettingsFile.FAJR_SOURCE, "reminders.fajr-voice");
+        check(PhoneSettingsDocument.compatible(original.data, recorded).equals(Map.of("call.fajr.voice", inherited.voice(0))),
+                "iPhone imports must use the resolved Fajr recording");
         check(PhoneSettingsDocument.compatible(original.data, Map.of("prayer.zone", "Asia/Riyadh", "fasting.ashura", "true"))
                 .equals(Map.of("fasting.ashura", "true")), "Import must preserve the receiving location's time zone");
         byte[] file = PhoneSettingsDocument.encode(Map.of("appearance.lighting", "42", "appearance.cycle", "15",

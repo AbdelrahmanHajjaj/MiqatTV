@@ -105,11 +105,11 @@ final class PhoneSettingsFiles {
         add(a.t("phone_appearance"), "display.language", a.t(ui.data.actionLabel("display.language")));
         add(a.t("phone_radio"), "radio.station", a.t("phone_radio_station"));
         add(a.t("phone_radio"), "radio.resume", a.t("phone_radio_resume_after_adhan"));
-        boolean all = selected.size() == values.size();
+        boolean all = groups.values().stream().allMatch(group -> selected.containsAll(group.keySet()));
         String selection = all ? PhoneControls.id("files.clear", Widget.BUTTON) : PhoneControls.id("files.select-all", Widget.BUTTON);
         a.views.button(a.body, a.t(ui.data.actionLabel(selection)), () -> {
             selected.clear();
-            if (!all) selected.addAll(values.keySet());
+            if (!all) for (var group : groups.values()) selected.addAll(group.keySet());
             a.render();
         }).setTag(selection);
         LinearLayout rows = a.views.navigationGroup(a.body);
@@ -181,16 +181,15 @@ final class PhoneSettingsFiles {
     }
 
     private Map<String, String> selection() {
-        Map<String, String> result = new LinkedHashMap<>(values);
-        result.keySet().retainAll(selected);
-        return result;
+        return new LinkedHashMap<>(PhoneSettingsFile.INSTANCE.selection(values, selected));
     }
 
     void preview(Map<String, String> input) throws JSONException {
         var supported = PhoneSettingsDocument.compatible(ui.data, input);
         clear();
         importing = true;
-        skipped = input.size() != supported.size();
+        int metadata = supported.containsKey(PhoneSettingsFile.FAJR_VOICE) && input.containsKey(PhoneSettingsFile.FAJR_SOURCE) ? 1 : 0;
+        skipped = input.size() != supported.size() + metadata;
         values.putAll(supported);
         a.render();
     }

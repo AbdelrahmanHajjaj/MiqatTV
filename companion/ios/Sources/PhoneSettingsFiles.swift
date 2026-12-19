@@ -1,3 +1,4 @@
+import MiqatKit
 import OSLog
 import SwiftUI
 import UniformTypeIdentifiers
@@ -17,7 +18,7 @@ struct PhoneSettingsFiles: View {
 
     var body: some View {
         let values = incoming?.settings ?? PhoneSetting.available(preferences)
-        let outgoing = PhoneSettingsDocument(values.filter { selected.contains($0.key) })
+        let outgoing = PhoneSettingsDocument(PhoneSettingsFile.shared.selection(values: values, selected: selected))
         Form {
             Section {
                 if incoming != nil {
@@ -44,7 +45,7 @@ struct PhoneSettingsFiles: View {
                 if skipped { Text(preferences.text("phone_settings_skipped")) }
                 else if incoming == nil { Text(preferences.text("phone_settings_excluded")) }
             }
-            let all = Set(values.keys)
+            let all = Set(values.keys).subtracting([PhoneSettingsFile.shared.FAJR_SOURCE])
             if selected == all {
                 PhoneUi.bindFilesClear().button(preferences) { selected = [] }
             } else {

@@ -151,12 +151,15 @@ final class LgInstallCheck {
     private static void checkVersionReplies(LgInstall tv, CommandClock clock, File fixture, String version) throws Exception {
         File cache = fixture.getParentFile();
         String tag = "v" + version;
-        for (String fault : List.of("silent", "partial")) {
+        for (String fault : List.of("silent", "partial", "open")) {
             for (boolean direct : List.of(false, true)) {
                 LgPublicDownload.Transfer transfer = directory -> {
                     File verified = Files.copy(fixture.toPath(), directory.toPath().resolve("fixture.ipk")).toFile();
-                    armFixture("version/" + fault);
-                    clock.expireAfterProbe = tv;
+                    if (fault.equals("open")) armFixture("channel/stall");
+                    else {
+                        armFixture("version/" + fault);
+                        clock.expireAfterProbe = tv;
+                    }
                     return verified;
                 };
                 LgSetup.Download retry = direct
@@ -173,6 +176,13 @@ final class LgInstallCheck {
                     retry.discard();
                 }
             }
+        }
+        armFixture("channel/refuse");
+        try {
+            tv.installedVersion();
+            throw new AssertionError("A refused channel returned a version");
+        } catch (com.jcraft.jsch.JSchException refused) {
+            CompanionCheck.check(tv.installedVersion().equals("0.2.0"), "An explicit channel refusal must stay terminal on working SSH");
         }
         for (String fault : List.of("malformed", "oversized")) {
             armFixture("version/" + fault);

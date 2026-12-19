@@ -18,12 +18,14 @@ final class PhoneSettingsDocument {
         for (var entry : store.data.controls.entrySet()) {
             String id = entry.getKey();
             if (!POLICY.portable(id)) continue;
-            String value = id.equals("call.fajr.voice") ? store.voice(0)
+            String value = id.equals(PhoneSettingsFile.FAJR_VOICE) ? store.voice(0)
                     : store.data.presentedValue(entry.getValue(), store.value(id));
             if (id.startsWith("call.") && id.endsWith(".before") && store.value(id + "-explicit").equals("false"))
                 value = "inherit";
             if (POLICY.accepts(store.data.spec(entry.getValue()), value)) values.put(id, value);
         }
+        if (values.containsKey(PhoneSettingsFile.FAJR_VOICE) && store.value(PhoneSettingsFile.FAJR_VOICE).equals("inherit"))
+            values.put(PhoneSettingsFile.FAJR_SOURCE, POLICY.fajrSource(false));
         values.put("display.language", PhoneStore.language(a));
         values.put("radio.station", PhoneRadio.selected(a, store.data));
         values.put("radio.resume", Boolean.toString(PhoneRadio.resumeAfterAdhan(a)));
@@ -49,8 +51,9 @@ final class PhoneSettingsDocument {
             if (!valid) throw new IllegalArgumentException("Invalid setting value");
             supported.put(id, value);
         }
-        if (supported.isEmpty()) throw new IllegalArgumentException("No supported settings");
-        return supported;
+        var reviewed = POLICY.review(supported, input.get(PhoneSettingsFile.FAJR_SOURCE), false);
+        if (reviewed.isEmpty()) throw new IllegalArgumentException("No supported settings");
+        return reviewed;
     }
 
     static byte[] encode(Map<String, String> values) throws JSONException {

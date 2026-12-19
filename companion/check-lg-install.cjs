@@ -61,7 +61,7 @@ const api=http.createServer((req,res)=>{
   else if(req.method==='POST'&&['/version/refuse','/version/disconnect','/version/older','/version/newer','/version/silent','/version/partial','/version/malformed','/version/oversized'].includes(req.url)){
     assert.equal(nextVersionFault,null);nextVersionFault=req.url.split('/').pop();res.writeHead(204);res.end();
   }
-  else if(req.method==='POST'&&['/install/disconnect','/install/refuse','/launch/disconnect','/transfer/stall','/transfer/current'].includes(req.url)){
+  else if(req.method==='POST'&&['/install/disconnect','/install/refuse','/launch/disconnect','/transfer/stall','/transfer/current','/channel/stall','/channel/refuse'].includes(req.url)){
     assert.equal(disconnectAction,null);disconnectAction=req.url.slice(1);res.writeHead(204);res.end();
   }
   else {res.writeHead(404);res.end();}
@@ -73,7 +73,10 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
        !timingSafeEqual(ctx.key.data,allowed.getPublicSSH())||(ctx.signature&&allowed.verify(ctx.blob,ctx.signature,ctx.hashAlgo)!==true))return ctx.reject(['publickey']);
     ctx.accept();
   });
-  client.on('ready',()=>{authenticated++;const pairedGeneration=issuedQr;client.on('session',accept=>accept().on('exec',(accept,reject,info)=>{
+  client.on('ready',()=>{authenticated++;const pairedGeneration=issuedQr;client.on('session',(accept,reject)=>{
+    if(disconnectAction==='channel/stall'){disconnectAction=null;return;}
+    if(disconnectAction==='channel/refuse'){disconnectAction=null;return reject();}
+    accept().on('exec',(accept,reject,info)=>{
     assert(issuedQr<2||pairedGeneration===issuedQr,'Confirming an install with a replaced grant sent an SSH command');
     assert.equal(launchesAtRevocation,null,'The phone sent an SSH command after the TV revoked the grant');
     const stream=accept(),command=info.command;
@@ -118,7 +121,8 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
       return json({returnValue:true});
     }
     throw Error('Unexpected fixture command');
-  }));});
+    });
+  });});
 });
 const listen=(server,port)=>new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});
 (async()=>{

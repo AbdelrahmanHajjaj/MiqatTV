@@ -30,12 +30,15 @@ struct PhoneSettingsDocument: Codable, Transferable {
         var accepted = [String: String]()
         for field in PhoneSetting.fields {
             guard let value = file.settings[field.id] else { continue }
-            if field.unsupported(value) { continue }
             guard field.accepts(value) else { throw CocoaError(.fileReadCorruptFile) }
             accepted[field.id] = value
         }
-        guard !accepted.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
-        return (Self(accepted), accepted.count != file.settings.count)
+        let policy = PhoneSettingsFile.shared
+        let source = file.settings[policy.FAJR_SOURCE]
+        let reviewed = policy.review(accepted: accepted, source: source, ios: true)
+        guard !reviewed.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+        let metadata = reviewed[policy.FAJR_VOICE] != nil && source != nil ? 1 : 0
+        return (Self(reviewed), reviewed.count + metadata != file.settings.count)
     }
 
     func applying(_ selected: Set<String>, to current: PhonePreferences) throws -> PhonePreferences {
@@ -43,7 +46,7 @@ struct PhoneSettingsDocument: Codable, Transferable {
         var remaining = selected
         guard !selected.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
         for field in PhoneSetting.fields where remaining.remove(field.id) != nil {
-            guard let value = settings[field.id], field.accepts(value), field.set(&next, value) else {
+            guard let value = settings[field.id], field.accepts(value, reviewed: true), field.set(&next, value) else {
                 throw CocoaError(.fileReadCorruptFile)
             }
         }
@@ -75,10 +78,6 @@ struct PhoneSetting: Identifiable {
         }
     }
 
-    func unsupported(_ value: String) -> Bool {
-        value == "vibration" && (rowID == "mode" || id == "quiet.mode") || rowID == "mode" && value == "off"
-    }
-
     private static let specs = Dictionary(uniqueKeysWithValues: fields.map { ($0.id, $0.spec()) })
 
     private func spec() -> SettingSpec {
@@ -94,18 +93,23 @@ struct PhoneSetting: Identifiable {
                            minimum: bounds[0], maximum: bounds[1], step: bounds[2])
     }
 
-    func accepts(_ value: String) -> Bool {
+    func accepts(_ value: String, reviewed: Bool = false) -> Bool {
         guard let spec = Self.specs[id] else { return false }
-        return !unsupported(value) && PhoneSettingsFile.shared.accepts(spec: spec, value: value)
+        if reviewed && id == PhoneSettingsFile.shared.FAJR_VOICE && value == "inherit" { return true }
+        return PhoneSettingsFile.shared.accepts(spec: spec, value: value)
     }
 
     static func available(_ preferences: PhonePreferences) -> [String: String] {
         var values = [String: String]()
         for field in fields {
-            let value = field.id == "call.fajr.voice"
+            let value = field.id == PhoneSettingsFile.shared.FAJR_VOICE
                 ? preferences.adhan.forPrayer(0, settings: preferences.prayerAlerts[0]).voice
                 : field.read(preferences)
             if field.accepts(value) { values[field.id] = value }
+        }
+        let policy = PhoneSettingsFile.shared
+        if values[policy.FAJR_VOICE] != nil && preferences.prayerAlerts[0].audio.voice == "inherit" {
+            values[policy.FAJR_SOURCE] = policy.fajrSource(ios: true)
         }
         return values
     }

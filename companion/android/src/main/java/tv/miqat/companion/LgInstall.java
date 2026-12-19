@@ -245,7 +245,11 @@ final class LgInstall implements AutoCloseable {
                 Thread.sleep(20);
             }
         } catch (JSchException failure) {
-            if (closed || !s.isConnected()) throw new OperationUnconfirmed("LG connection lost before confirmation", failure);
+            // JSch gives a silent open and SSH_MSG_CHANNEL_OPEN_FAILURE the same exception, but only a refusal sets the exit status.
+            if (channel != null && channel.getExitStatus() != -1) throw failure;
+            if (closed || !s.isConnected() || connectionLost(failure)
+                    || "channel is not opened.".equals(failure.getMessage()) || "channel request: timeout".equals(failure.getMessage()))
+                throw new OperationUnconfirmed("LG channel was not confirmed", failure);
             throw failure;
         } finally {
             if (channel != null) channel.disconnect();
