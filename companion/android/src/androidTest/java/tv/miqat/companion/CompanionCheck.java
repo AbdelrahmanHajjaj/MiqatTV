@@ -968,6 +968,7 @@ public final class CompanionCheck extends Instrumentation {
                     runOnMainSync(a::finish);
                     LiveUiCheck.untilUi(this, a::isDestroyed);
                 }
+                InstallationCheck.run(this, lang);
             }
         } finally {
             prefs.edit().putString("language", originalLanguage).commit();

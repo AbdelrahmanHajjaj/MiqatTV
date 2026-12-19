@@ -12,7 +12,6 @@ import android.widget.TextView;
 import java.io.File;
 import java.util.Collections;
 
-/** Native host navigation only: no TV connection, installation or package changes. */
 @SuppressWarnings("deprecation")
 final class InstallationCheck {
     static void run(Instrumentation test, String language) throws Exception {
@@ -169,6 +168,7 @@ final class InstallationCheck {
             CompanionCheck.check(
                     phone.pairingUi.pairing == null,
                     "Setup must not automatically approve a phone");
+            offlineManagement(test, phone);
             test.runOnMainSync(phone::finish);
             test.waitForIdleSync();
         } finally {
@@ -179,6 +179,72 @@ final class InstallationCheck {
         }
     }
 
+    private static void offlineManagement(Instrumentation test, MainActivity phone) throws Exception {
+        var identity = new tv.miqat.companion.lan.TlsIdentity();
+        var saved = new Phones.Phone("https://127.0.0.2:45761", identity.pin, identity.encodedCertificate(),
+                "i".repeat(43), "s".repeat(43), "Offline TV", "android", false);
+        var ports = phone.getSharedPreferences("android-tv-installation", 0);
+        CompanionCheck.check(phone.phones.read().stream().noneMatch(p -> p.pin.equals(saved.pin))
+                && !ports.contains("port-127.0.0.2") && !ports.contains("port-127.0.0.3"), "Fixture in use");
+        var target = new LanTv(phone, phone.phones, saved, phone.catalog);
+        phone.phones.put(saved);
+        try {
+            PhoneUiCheck.on(test, () -> {
+                phone.lanTvs.add(target);
+                phone.selected = phone.lanTvs.indexOf(target) + 2;
+                phone.navigate("overview");
+            });
+            ports.edit().putInt("port-127.0.0.3", 4321).apply();
+            for (boolean remembered : new boolean[]{false, true}) {
+                if (remembered) ports.edit().putInt("port-127.0.0.2", 5555).apply();
+                var before = ports.getAll();
+                Activity setup = manage(test, phone);
+                View root = setup.getWindow().getDecorView();
+                for (int attempt = 0; attempt < 2; attempt++) {
+                    await(test, () -> find(root, phone.t("tv_reopen_miqat")) != null, "Missing reopen instruction");
+                    if (!remembered && attempt == 0)
+                        ((CompanionCheck) test).capture(phone, (phone.ar ? "ar" : "en") + "-manage-retry.png");
+                    if (attempt == 0) PhoneUiCheck.on(test, () ->
+                            find(root, setup.getString(tv.miqat.installer.R.string.try_again)).performClick());
+                }
+                test.runOnMainSync(setup::onBackPressed);
+                await(test, () -> setup.isDestroyed() && phone.hasWindowFocus(), "Manage did not return");
+                CompanionCheck.check(phone.page.equals("overview") && phone.real() == target
+                        && phone.phones.read().stream().anyMatch(saved::samePairing)
+                        && before.equals(ports.getAll()), "Retry or Back changed the TV or debugging records");
+            }
+        } finally {
+            phone.phones.remove(saved);
+            ports.edit().remove("port-127.0.0.2").remove("port-127.0.0.3").apply();
+        }
+    }
+
+    private static Activity manage(Instrumentation test, MainActivity phone) {
+        return open(test, phone, () -> phone.body.findViewWithTag("tv.cleanup").performClick());
+    }
+
+    static void changedGrant(Instrumentation test, MainActivity phone, LanCheck.Task replace) throws Exception {
+        var ports = phone.getSharedPreferences("android-tv-installation", 0);
+        var before = ports.getAll();
+        Activity setup = manage(test, phone);
+        View root = setup.getWindow().getDecorView();
+        await(test, () -> find(root, setup.getString(tv.miqat.installer.R.string.cleanup_reconnect)) != null,
+                "Paired discovery did not open");
+        rejectsOutOfRangePairingPort(test, setup);
+        replace.run();
+        PhoneUiCheck.on(test, () -> {
+            var inputs = fields(root, new java.util.ArrayList<>());
+            inputs.get(1).setText("34567");
+            find(root, setup.getString(tv.miqat.installer.R.string.pair_button)).performClick();
+        });
+        await(test, () -> find(root, phone.t("pairing_rejected")) != null, "Changed grant did not offer QR repair");
+        ((CompanionCheck) test).capture(phone, (phone.ar ? "ar" : "en") + "-manage-repair.png");
+        PhoneUiCheck.on(test, () -> find(root, phone.t("scan_qr")).performClick());
+        await(test, () -> setup.isDestroyed() && phone.getWindow().getDecorView().findViewWithTag("pair.scan") != null,
+                "Repair did not return to QR pairing");
+        CompanionCheck.check(before.equals(ports.getAll()), "QR repair changed debugging records");
+    }
+
     private static void rejectsOutOfRangePairingPort(Instrumentation test, Activity installer) {
         test.runOnMainSync(() -> {
             try {
@@ -186,7 +252,8 @@ final class InstallationCheck {
                         tv.miqat.installer.MainActivity.class.getDeclaredMethod(
                                 "showPair", String.class, int.class);
                 pair.setAccessible(true);
-                pair.invoke(installer, "192.0.2.1", 0);
+                pair.invoke(installer, installer.getIntent().getStringExtra("manage-tv-apps") == null
+                        ? "192.0.2.1" : "127.0.0.1", 0);
             } catch (ReflectiveOperationException error) {
                 throw new AssertionError(error);
             }
@@ -238,18 +305,22 @@ final class InstallationCheck {
     }
 
     private static Activity open(Instrumentation test, MainActivity phone) {
+        return open(test, phone, () -> {
+            phone.tvSetup.open();
+            phone.body.findViewWithTag("setup.platform.android").performClick();
+            CompanionCheck.check(
+                    phone.body.findViewWithTag("setup.channel.production").isSelected(),
+                    "Production must be the default");
+            phone.getWindow().getDecorView().findViewWithTag("setup.continue").performClick();
+        });
+    }
+
+    private static Activity open(Instrumentation test, MainActivity phone, Runnable launch) {
         await(test, phone::hasWindowFocus, "Caller not resumed before opening setup");
         Instrumentation.ActivityMonitor monitor =
                 test.addMonitor(SetupActivity.class.getName(), null, false);
         try {
-            test.runOnMainSync(() -> {
-                phone.tvSetup.open();
-                phone.body.findViewWithTag("setup.platform.android").performClick();
-                CompanionCheck.check(
-                        phone.body.findViewWithTag("setup.channel.production").isSelected(),
-                        "Production must be the default");
-                phone.getWindow().getDecorView().findViewWithTag("setup.continue").performClick();
-            });
+            test.runOnMainSync(launch);
             Activity installer = test.waitForMonitorWithTimeout(monitor, 5000);
             CompanionCheck.check(installer != null, "Setup did not launch inside companion");
             test.waitForIdleSync();

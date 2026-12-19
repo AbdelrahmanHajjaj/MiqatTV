@@ -8,6 +8,7 @@ import org.json.*;
 
 /** One entry journey for installation and pairing; transports keep their own guards. */
 final class TvSetup {
+    static final int REQUEST_SETUP = 72;
     private final MainActivity a;
     private String platform = "";
     String channel = "production";
@@ -172,7 +173,7 @@ final class TvSetup {
                     new Intent(a, SetupActivity.class)
                             .putExtra("release-channel", channel)
                             .putExtra("prepared", true),
-                    72);
+                    REQUEST_SETUP);
         else {
             a.lgSetup = new LgSetup(a, channel, local);
             a.navigate("lg-setup");
@@ -185,7 +186,7 @@ final class TvSetup {
                     new Intent(a, SetupActivity.class)
                             .putExtra("choose-local", true)
                             .putExtra("prepared", true),
-                    72);
+                    REQUEST_SETUP);
         else {
             if (a.lgSetup == null) a.lgSetup = new LgSetup(a, channel, local);
             a.lgSetup.source(channel, local);
