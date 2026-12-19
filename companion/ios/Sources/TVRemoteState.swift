@@ -7,6 +7,69 @@ enum TVPairingError: Error, Equatable {
     case denied, pairingChanged, protocolMismatch(Int32)
 }
 
+struct WirelessPairingInput {
+    enum Failure: Error { case port, code }
+    let port: UInt16
+    let code: String
+
+    init(port: String, code: String) throws {
+        guard let number = UInt16(port), number > 0 else { throw Failure.port }
+        let wire = AdbPairingWire.shared
+        guard wire.password(code: code, exporter: KotlinByteArray(size: wire.exporterSize)) != nil else {
+            throw Failure.code
+        }
+        self.port = number
+        self.code = code
+    }
+}
+
+@MainActor final class TVAppGrant {
+    let current: @MainActor () -> Bool
+    private let read: @MainActor () async throws -> TVIdentity
+    private let local: Int32
+    private var verifiedAt: TimeInterval?
+
+    init(local: Int32, current: @escaping @MainActor () -> Bool, read: @escaping @MainActor () async throws -> TVIdentity) {
+        self.local = local
+        self.current = current
+        self.read = read
+    }
+
+    func needsScan(_ error: Error) -> Bool {
+        guard current() else { return true }
+        if let failure = error as? TVPairingError { return failure == .denied || failure == .pairingChanged }
+        guard let failure = error as? URLError else { return false }
+        switch failure.code {
+        case .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateHasUnknownRoot,
+             .serverCertificateNotYetValid, .secureConnectionFailed, .userCancelledAuthentication,
+             .clientCertificateRejected, .clientCertificateRequired: return true
+        case .cancelled: return !Task.isCancelled
+        default: return false
+        }
+    }
+
+    func verify() async throws {
+        verifiedAt = nil
+        try Task.checkCancellation()
+        guard current() else { throw TVPairingError.pairingChanged }
+        let identity = try await read()
+        try Task.checkCancellation()
+        guard current(), identity.profile == "android" else { throw TVPairingError.pairingChanged }
+        guard identity.protocolVersion == local else { throw TVPairingError.protocolMismatch(identity.protocolVersion) }
+        verifiedAt = ProcessInfo.processInfo.systemUptime
+    }
+
+    func submit(port: String, code: String, window: TimeInterval) throws -> WirelessPairingInput {
+        let input = try WirelessPairingInput(port: port, code: code)
+        defer { verifiedAt = nil }
+        guard current() else { throw TVPairingError.pairingChanged }
+        guard let verifiedAt, ProcessInfo.processInfo.systemUptime - verifiedAt < window else {
+            throw TVConnectionError.unconfirmed
+        }
+        return input
+    }
+}
+
 enum TVGrantRecovery: Error {
     case forbidden, unauthorized
 

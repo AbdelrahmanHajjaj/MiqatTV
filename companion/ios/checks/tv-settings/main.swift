@@ -393,6 +393,49 @@ func inventoryError(_ status: Int, length: Int? = 2, count: Int = 2, interrupted
 }
 try await checkRemoteCommands()
 
+@MainActor func checkManagedApps() async throws {
+    var saved = "original"
+    var response: () throws -> TVIdentity = { TVIdentity(protocolVersion: 2, profile: "android", name: "TV") }
+    var reads = 0
+    let grant = TVAppGrant(local: 2, current: { saved == "original" }) {
+        reads += 1
+        return try response()
+    }
+    @MainActor func submit(_ port: String = "38115", _ code: String = "٠١٢٣٤٥", window: TimeInterval = 60) throws -> WirelessPairingInput {
+        try grant.submit(port: port, code: code, window: window)
+    }
+    precondition((try? submit()) == nil)
+    try await grant.verify()
+    for (port, code) in [("", "123456"), ("0", "123456"), ("65536", "123456"), ("38115", "12345"), ("38115", "12X456")] {
+        precondition((try? submit(port, code)) == nil)
+    }
+    let corrected = try submit()
+    precondition(corrected.port == 38115 && corrected.code == "٠١٢٣٤٥" && reads == 1)
+    precondition((try? submit()) == nil)
+    try await grant.verify()
+    precondition((try? submit(window: 0)) == nil)
+    try await grant.verify()
+    saved = "new"
+    precondition((try? submit()) == nil)
+    precondition(grant.needsScan(URLError(.networkConnectionLost)))
+    saved = "original"
+    precondition(!grant.needsScan(URLError(.networkConnectionLost)))
+    precondition(grant.needsScan(TVPairingError.denied) && grant.needsScan(URLError(.serverCertificateUntrusted)))
+    let success = response
+    response = { throw URLError(.networkConnectionLost) }
+    do { try await grant.verify(); preconditionFailure("Offline TV accepted") }
+    catch let error as URLError { precondition(error.code == .networkConnectionLost) }
+    response = success
+    try await grant.verify()
+    response = { throw TVPairingError.denied }
+    do { try await grant.verify(); preconditionFailure("Revoked after confirmation") }
+    catch TVPairingError.denied { precondition((try? submit()) == nil) }
+    response = { saved = "replacement"; return try success() }
+    do { try await grant.verify(); preconditionFailure("Changed during verification") }
+    catch TVPairingError.pairingChanged { precondition(reads == 7) }
+}
+try await checkManagedApps()
+
 let opening = ["appearance.theme": "mihrab", "appearance.lighting": "30", "prayer.method": "EGYPTIAN"]
 let requested = TVSettingEdit(baseline: opening, changes: ["appearance.theme": "forest"],
                               conflicts: ["appearance.lighting"])
