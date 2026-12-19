@@ -224,7 +224,7 @@ final class PhoneAppearance {
             a.phoneUi.control(a.phoneUi.data.controls.get("appearance.lighting"));
             a.phoneUi.control(a.phoneUi.data.controls.get("appearance.cycle"));
             java.util.Map<String, String> defaults = new java.util.LinkedHashMap<>();
-            for (String id : new String[] {"appearance.countdown", "appearance.position", "appearance.prayers", "appearance.mihrab-opacity"}) {
+            for (String id : new String[] {"appearance.countdown", "appearance.prayers"}) {
                 a.phoneUi.control(a.phoneUi.data.controls.get(id));
                 JSONObject row = a.phoneUi.data.controls.get(id);
                 if (row != null && saved.value(id).equals(saved.data.presentedValue(row, saved.value(id))))

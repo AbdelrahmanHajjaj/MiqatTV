@@ -235,7 +235,8 @@ final class PhoneUiCheck {
                 PhoneUiCoverage coverage = PhoneUiCoverage.settings(a);
                 on(test,()->{
                     check(a.page.equals("prayers"),"Standalone prayer must be the default");
-                    check(a.body.findViewWithTag("phone.countdown")!=null,"Calculated next prayer missing");
+                    check(a.body.findViewWithTag("phone.hero").findViewWithTag("phone.countdown") != null,
+                            "The default phone card must include the live countdown");
                     for(String prayer:PhoneStore.PRAYERS)check(a.body.findViewWithTag("phone.prayer."+prayer)!=null,"Daily overview missing "+prayer);
                     check(a.getWindow().getDecorView().findViewWithTag("nav.phone-settings").isEnabled(),"Phone settings must not need a TV");
                     check(a.body.getLayoutDirection()==(lang.equals("ar")?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR),"Phone prayer direction");
@@ -868,7 +869,7 @@ final class PhoneUiCheck {
             renderHomeAt(a, winter);
             TextView unavailable = a.body.findViewWithTag("phone.prayers.unavailable");
             check(unavailable != null && a.t("phone_unavailable").contentEquals(unavailable.getText())
-                    && a.body.findViewWithTag("phone.home.countdown") == null,
+                    && a.body.findViewWithTag("phone.next.label") == null,
                     "Next only reports unavailable prayer times with the countdown hidden");
             long beforeFajr = java.time.Instant.parse("2026-02-23T12:00:00Z").toEpochMilli();
             check(a.phoneUi.settings.day(beforeFajr, 0).times == null, "Today's polar timetable must be unavailable");
@@ -1147,6 +1148,13 @@ final class PhoneUiCheck {
         coverage.collect(a);
         a.phoneUi.open("appearance");
         a.body.findViewWithTag("phone.appearance.advanced").performClick();
+        check(a.phoneUi.save(Map.of("appearance.countdown", "mihrab", "appearance.position", "bottom",
+                        "appearance.mihrab-opacity", "70"), false), "Could not load a legacy Home layout");
+        check(a.body.findViewWithTag("phone.appearance.countdown.choices.compact").isSelected()
+                        && a.body.findViewWithTag("phone.appearance.countdown.choices.mihrab") == null
+                        && a.body.findViewWithTag("phone.appearance.position") == null
+                        && a.body.findViewWithTag("phone.appearance.mihrab-opacity") == null,
+                "Legacy mihrab must appear as compact with only phone layout controls");
         for(JSONObject control:a.phoneUi.data.controls.values()) if(control.optString("section").equals("appearance")) {
             String id=control.optString("id");
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing appearance control "+id);
@@ -1164,27 +1172,35 @@ final class PhoneUiCheck {
                     "Nested native phone carousel action for appearance.theme");
         }
         backgroundChoices(a, backgrounds);
-        a.body.findViewWithTag("phone.appearance.countdown.choices.hidden").performClick();
-        a.body.findViewWithTag("phone.appearance.prayers.choices.none").performClick();
-        a.tab("prayers");
-        check(a.body.findViewWithTag("phone.home.countdown")==null && a.body.findViewWithTag("phone.prayers")==null,
-                "Hidden countdown and prayer rows are absent from Phone Home");
-        a.phoneUi.open("appearance");
         a.body.findViewWithTag("phone.appearance.countdown.choices.compact").performClick();
-        a.body.findViewWithTag("phone.appearance.position.choices.bottom").performClick();
-        a.body.findViewWithTag("phone.appearance.prayers.choices.all").performClick();
-        a.tab("prayers");
-        check(a.body.indexOfChild(a.body.findViewWithTag("phone.home.countdown"))
-                        > a.body.indexOfChild(a.body.findViewWithTag("phone.prayers")),
-                "Compact countdown goes below the prayer rows");
-        a.phoneUi.open("appearance");
-        a.body.findViewWithTag("phone.appearance.mihrab-opacity.plus").performClick();
-        check(a.phoneUi.settings.number("appearance.mihrab-opacity") == 90, "Mihrab opacity follows the shared step");
         a.body.findViewWithTag("phone.appearance.reset").performClick();
         check(a.phoneUi.settings.value("appearance.countdown").equals("mihrab")
-                        && a.phoneUi.settings.value("appearance.position").equals("auto")
-                        && a.phoneUi.settings.number("appearance.mihrab-opacity") == 85,
-                "Layout reset restores the phone defaults");
+                        && a.phoneUi.settings.value("appearance.position").equals("bottom")
+                        && a.phoneUi.settings.number("appearance.mihrab-opacity") == 70,
+                "Re-selecting compact or resetting the layout must retain stored legacy settings");
+        a.tab("prayers");
+        TextView countdown = a.body.findViewWithTag("phone.hero").findViewWithTag("phone.countdown");
+        check(countdown != null, "A legacy layout must render its countdown inside the date card");
+        ArrayList<View> timers = new ArrayList<>();
+        a.body.findViewsWithText(timers, countdown.getText(), View.FIND_VIEWS_WITH_TEXT);
+        check(timers.equals(List.of(countdown)), "The next-prayer countdown must appear once on Home");
+        a.phoneUi.open("appearance");
+        a.body.findViewWithTag("phone.appearance.countdown.choices.hidden").performClick();
+        a.tab("prayers");
+        View card = a.body.findViewWithTag("phone.hero");
+        check(a.body.findViewWithTag("phone.next.label") == null && a.body.findViewWithTag("phone.countdown") == null
+                        && card.findViewWithTag("phone.today") != null && card.findViewWithTag("phone.location") != null,
+                "Hidden must leave the date and city in the Home card");
+        for (String prayer : PhoneStore.PRAYERS)
+            check(a.body.findViewWithTag("phone.prayer." + prayer) != null, "Hidden lost the prayer row " + prayer);
+        a.phoneUi.open("appearance");
+        a.body.findViewWithTag("phone.appearance.countdown.choices.compact").performClick();
+        a.body.findViewWithTag("phone.appearance.reset").performClick();
+        check(a.phoneUi.settings.value("appearance.countdown").equals("compact")
+                        && a.phoneUi.settings.value("appearance.prayers").equals("all")
+                        && a.phoneUi.settings.value("appearance.position").equals("bottom")
+                        && a.phoneUi.settings.number("appearance.mihrab-opacity") == 70,
+                "Editing phone choices must leave hidden layout values intact");
         filteredHome(a);
         a.body.findViewWithTag("phone.appearance.lighting.plus").performClick();
         check(a.phoneUi.settings.number("appearance.lighting") == 36, "Ambient light saves from its stepper");
@@ -1393,7 +1409,6 @@ final class PhoneUiCheck {
                 "display.size", saved.value("display.size"),
                 "appearance.lighting", saved.value("appearance.lighting"),
                 "appearance.cycle", saved.value("appearance.cycle"),
-                "appearance.mihrab-opacity", saved.value("appearance.mihrab-opacity"),
                 PhoneTheme.STORAGE, saved.value(PhoneTheme.STORAGE)), false), "Could not restore the theme fixture");
         check(a.phoneUi.back(), "Could not close Appearance after restoring its fixture");
     }
@@ -1436,6 +1451,9 @@ final class PhoneUiCheck {
         LayerDrawable home = (LayerDrawable) ((View) a.scroll.getParent()).getBackground();
         check(((ColorDrawable) home.getDrawable(1)).getColor() == a.ground,
                 "Ambient lighting must preserve the near-threshold Custom background contrast");
+        View hero = a.body.findViewWithTag("phone.hero");
+        for (int color : ((GradientDrawable) hero.getBackground()).getColors())
+            check(color == a.ground, "The prayer card must shade its artwork for the near-threshold palette");
         try {
             PhoneSchedule.Day day = a.phoneUi.settings.day(System.currentTimeMillis(), 0);
             a.body.removeAllViews();
@@ -1453,12 +1471,6 @@ final class PhoneUiCheck {
                 && ThemeContrast.INSTANCE.ratio(background, name.getCurrentTextColor()) >= 4.5
                 && ThemeContrast.INSTANCE.ratio(background, time.getCurrentTextColor()) >= 4.5,
                 "The selected prayer name and time need a readable opaque background");
-        check(a.phoneUi.save(Map.of(PhoneTheme.STORAGE, String.format(Locale.ROOT, palette, "#EC0000", "#008900"),
-                "appearance.mihrab-opacity", "50"), false), "Could not save the two-colour mihrab");
-        View content = (View) a.body.findViewWithTag("phone.next.label").getParent();
-        check(content.getBackground() instanceof ColorDrawable && ((ColorDrawable) content.getBackground()).getColor() == a.surface
-                && ((View) content.getParent()).getBackground().getAlpha() == 127,
-                "The translucent mihrab must retain its saved opacity and keep its countdown text readable");
         check(a.phoneUi.save(Map.of("appearance.cycle", "15"), false), "Could not enable rotation from Custom");
         try {
             PhoneStore saved = a.phoneUi.settings;
