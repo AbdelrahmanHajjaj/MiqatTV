@@ -82,7 +82,7 @@ struct PhoneRoot: View {
             }
             .onChange(of: store.preferences, initial: true) { _, prefs in
                 refreshAlerts()
-                radio.refreshMetadata(prefs)
+                radio.updatePreferences(prefs, adhanPlaying: adhan.prayer != nil)
             }
             .onChange(of: notifications.permission) { _, _ in refreshAlerts() }
             .onReceive(library.removedRecording, perform: removeVoiceReferences)
@@ -180,6 +180,7 @@ final class PhoneApplicationDelegate: NSObject, UIApplicationDelegate, UNUserNot
     private var travelPreferences: AnyCancellable?
     let travel = TravelLocation()
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        TVPackageDownload.discardAbandonedPackages()
         UNUserNotificationCenter.current().delegate = self
         PrayerBackgroundRefresh.register()
         travel.authorizationChanged = { [weak self] in self?.travel.update(PhoneStore.shared.preferences) }

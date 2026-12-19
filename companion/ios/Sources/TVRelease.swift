@@ -1,4 +1,5 @@
 import Foundation
+import MiqatKit
 
 enum TVPackagePlatform: String, CaseIterable {
     case android, lg
@@ -11,12 +12,33 @@ enum TVPackagePlatform: String, CaseIterable {
     }
 }
 
+enum TVSetupAddress {
+    case editable(String)
+    case paired(String)
+
+    var value: String {
+        get {
+            switch self {
+            case let .editable(host), let .paired(host): host
+            }
+        }
+        set {
+            if case .editable = self { self = .editable(newValue) }
+        }
+    }
+
+    func restoring(_ remembered: @autoclosure () -> String?) -> Self {
+        guard case .editable("") = self, let host = remembered() else { return self }
+        return .editable(host)
+    }
+}
+
 enum TVPackageChannel: String, CaseIterable {
     case production, staging
 }
 
 enum TVReleaseError: Error {
-    case unavailable, invalidMetadata, untrustedSource, invalidDownload
+    case unavailable, noUpdate, invalidMetadata, untrustedSource, invalidDownload
 }
 
 struct TVRelease {
@@ -26,13 +48,27 @@ struct TVRelease {
 
     let name: String
     let tag: String
+    let channel: TVPackageChannel
     let size: Int
     let url: URL
     let digest: String?
     let checksums: URL?
+    let productionCode: Int64
+
+    func androidVersion(of file: URL) throws -> String {
+        let version = try AndroidTVPackage.manifestVersion(of: file)
+        guard TVPackagePlatform.android.accepts(name), let versionName = version.name,
+              PublicReleaseVersion.shared.matchesAndroidPackage(tag: tag, staging: channel == .staging,
+                                                                name: versionName, code: version.code,
+                                                                productionCode: productionCode) else {
+            throw TVReleaseError.invalidDownload
+        }
+        return String(version.code)
+    }
 
     private struct Listing: Decodable {
         let tagName: String
+        let body: String?
         let draft: Bool
         let prerelease: Bool
         let publishedAt: String?
@@ -77,8 +113,15 @@ struct TVRelease {
             }
         }
         guard digest != nil || checksums != nil else { throw TVReleaseError.invalidMetadata }
-        return .init(name: package.name, tag: release.tagName, size: package.size, url: url,
-                     digest: digest.map { String($0.dropFirst(7)).lowercased() }, checksums: checksums)
+        let code: Int64
+        if platform == .android && channel == .production {
+            code = PublicReleaseVersion.shared.productionCode(tag: release.tagName, notes: release.body ?? "")
+            guard code > 0 else { throw TVReleaseError.invalidMetadata }
+        } else {
+            code = 0
+        }
+        return .init(name: package.name, tag: release.tagName, channel: channel, size: package.size, url: url,
+                     digest: digest.map { String($0.dropFirst(7)).lowercased() }, checksums: checksums, productionCode: code)
     }
 
     private static func assetURL(_ asset: Asset, tag: String) throws -> URL {

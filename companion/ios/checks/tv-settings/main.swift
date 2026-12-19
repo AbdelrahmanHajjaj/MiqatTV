@@ -394,6 +394,22 @@ func inventoryError(_ status: Int, length: Int? = 2, count: Int = 2, interrupted
 try await checkRemoteCommands()
 
 @MainActor func checkManagedApps() async throws {
+    var platform = "lg"
+    var peer: Int32 = 2
+    let lg = TVAppGrant(local: 2, profile: "lg", current: { true }) {
+        TVIdentity(protocolVersion: peer, profile: platform, name: "LG", version: "0.7.9")
+    }
+    try await lg.verify()
+    peer = 1
+    let legacy = try await lg.verify()
+    precondition(legacy.version == "0.7.9")
+    peer = 3
+    do { try await lg.verify(); preconditionFailure("Accepted an unknown LG protocol") }
+    catch TVPairingError.protocolMismatch(let version) { precondition(version == 3) }
+    peer = 2
+    platform = "android"
+    do { try await lg.verify(); preconditionFailure("A changed platform authorized LG setup") }
+    catch TVPairingError.pairingChanged { precondition(lg.needsScan(TVPairingError.pairingChanged)) }
     var saved = "original"
     var response: () throws -> TVIdentity = { TVIdentity(protocolVersion: 2, profile: "android", name: "TV") }
     var reads = 0

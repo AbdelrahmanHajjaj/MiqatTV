@@ -9,6 +9,7 @@ import tv.miqat.companion.about.UpdateJob;
 public final class PhoneApplication extends Application implements UpdateJob.Preferences {
     @Override public void onCreate() {
         super.onCreate();
+        LgGuidePackage.clearAbandoned(getCacheDir());
         registerActivityLifecycleCallbacks(new tv.miqat.companion.about.UpdateVisits());
     }
 

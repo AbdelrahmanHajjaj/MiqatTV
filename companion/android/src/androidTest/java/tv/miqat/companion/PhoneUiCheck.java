@@ -23,6 +23,7 @@ import org.json.JSONObject;
 import tv.miqat.companion.about.UpdateMetadataCheck;
 import tv.miqat.companion.core.PhonePrayerReference;
 import tv.miqat.companion.core.PhonePrayerReport;
+import tv.miqat.companion.core.PhoneSettingsFile;
 import tv.miqat.core.ThemeContrast;
 import tv.miqat.installer.InstallerPalette;
 import tv.miqat.ui.AndroidUiBinding.Widget;
@@ -242,6 +243,7 @@ final class PhoneUiCheck {
                     check(a.body.getLayoutDirection()==(lang.equals("ar")?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR),"Phone prayer direction");
                 });
                 capture(test,a,lang+"-phone-home",capture);
+                settingsFiles(test, a, lang, capture, coverage);
                 radioControls(test, a);
                 boundAlertPresentation(test, a, coverage);
                 String installedVersion = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
@@ -1122,6 +1124,86 @@ final class PhoneUiCheck {
                 "Fajr offset track must only open its numeric editor");
     }
 
+    private static void settingsFiles(Instrumentation test, MainActivity a, String lang, boolean capture, PhoneUiCoverage coverage) throws Exception {
+        PhoneStore original = PhoneStore.read(a);
+        var portable = PhoneSettingsDocument.exportable(a, original);
+        check(portable.containsKey("display.language") && portable.containsKey("call.fajr.mode")
+                && !portable.containsKey("about.auto-updates") && !portable.containsKey("prayer.latitude")
+                && !portable.containsKey("prayer.zone")
+                && !portable.containsKey("audio.custom.default"), "Settings export boundary");
+        var inherited = original.changed(Map.of("call.fajr.voice", "inherit"));
+        var exported = PhoneSettingsFile.INSTANCE.selection(PhoneSettingsDocument.exportable(a, inherited),
+                java.util.Set.of("call.fajr.voice"));
+        var recorded = PhoneSettingsDocument.read(new ByteArrayInputStream(PhoneSettingsDocument.encode(exported)));
+        check(inherited.value("reminders.voice").equals(recorded.get("call.fajr.voice")),
+                "A Fajr-only file must include the recording used on this phone");
+        check(PhoneSettingsDocument.compatible(original.data, recorded).equals(Map.of("call.fajr.voice", "inherit")),
+                "Android imports must keep Fajr linked to the general voice");
+        recorded.put(PhoneSettingsFile.FAJR_SOURCE, "reminders.fajr-voice");
+        check(PhoneSettingsDocument.compatible(original.data, recorded).equals(Map.of("call.fajr.voice", inherited.voice(0))),
+                "iPhone imports must use the resolved Fajr recording");
+        check(PhoneSettingsDocument.compatible(original.data, Map.of("prayer.zone", "Asia/Riyadh", "fasting.ashura", "true"))
+                .equals(Map.of("fasting.ashura", "true")), "Import must preserve the receiving location's time zone");
+        var prefs = PhoneStore.preferences(a);
+        String setupChoice = "onboarding-enable-with-permission";
+        boolean hadChoice = prefs.contains(setupChoice);
+        boolean originalChoice = prefs.getBoolean(setupChoice, false);
+        check(prefs.edit().putBoolean(setupChoice, true).commit(), "Prepare unfinished notification setup");
+        on(test, () -> check(a.phoneUi.save(Map.of("reminders.duration", "30"), false), "Prepare legacy limit"));
+        byte[] file = PhoneSettingsDocument.encode(Map.of("appearance.lighting", "42", "appearance.cycle", "15",
+                "reminders.enabled", "false", "reminders.length-percent", "100", "fasting.ashura", "true"));
+        var parsed = PhoneSettingsDocument.read(new ByteArrayInputStream(file));
+        on(test, () -> {
+            a.tab("phone-settings");
+            coverage.collect(a);
+            a.body.findViewWithTag("files.open").performClick();
+            coverage.fileAction(a, "files.import");
+            coverage.fileAction(a, "files.export").performClick();
+            check(!a.body.findViewWithTag("files.export").isEnabled(), "Export needs an explicit selection");
+            coverage.fileAction(a, "files.select-all").performClick();
+            coverage.fileAction(a, "files.share");
+            coverage.fileAction(a, "files.clear").performClick();
+            check(!a.body.findViewWithTag("files.share").isEnabled(), "Clear selection must disable sharing");
+            a.back();
+            try {
+                a.phoneUi.files.preview(parsed);
+            } catch (org.json.JSONException invalid) {
+                throw new AssertionError(invalid);
+            }
+            coverage.fileAction(a, "files.category.appearance.lighting").performClick();
+            coverage.fileAction(a, "files.category.reminders.length-percent").performClick();
+        });
+        capture(test, a, lang + "-settings-categories", capture);
+        on(test, () -> coverage.fileAction(a, "files.import").performClick());
+        capture(test, a, lang + "-settings-overwrite", capture);
+        on(test, () -> {
+            TextView message = a.phoneUi.choiceDialog.findViewById(android.R.id.message);
+            check(message.getText().toString().contains(a.phoneUi.digits("30")), "Import must disclose the removed duration limit");
+            a.phoneUi.choiceDialog.getButton(-2).performClick();
+        });
+        check(PhoneStore.read(a).values.equals(original.changed(Map.of("reminders.duration", "30")).values)
+                        && prefs.getBoolean(setupChoice, false),
+                "Cancelled import wrote settings");
+        on(test, () -> coverage.fileAction(a, "files.import").performClick());
+        on(test, () -> coverage.fileAction(a, "files.overwrite").performClick());
+        check(PhoneStore.read(a).values.equals(original.changed(Map.of("appearance.lighting", "42",
+                        "appearance.cycle", "15", "reminders.enabled", "false", "reminders.length-percent", "100",
+                        "reminders.duration", "0")).values),
+                "Settings import must change only the selected values");
+        check(!prefs.getBoolean(setupChoice, true), "Finishing setup must respect imported alerts Off");
+        on(test, () -> {
+            a.phoneUi.save(Map.of("appearance.lighting", original.value("appearance.lighting"),
+                    "appearance.cycle", original.value("appearance.cycle"), "reminders.enabled", original.value("reminders.enabled"),
+                    "reminders.duration", original.value("reminders.duration"),
+                    "reminders.length-percent", original.value("reminders.length-percent")), false);
+            var restore = prefs.edit();
+            if (hadChoice) restore.putBoolean(setupChoice, originalChoice);
+            else restore.remove(setupChoice);
+            check(restore.commit(), "Restore setup alert preference");
+            a.tab("prayers");
+        });
+    }
+
     private static void boundControls(MainActivity a, PhoneUiCoverage coverage, List<String> backgrounds) {
         a.phoneUi.open("audio");
         check(a.phoneUi.settings.number("reminders.close") == 0, "Older phone settings use After adhan");
@@ -1203,7 +1285,10 @@ final class PhoneUiCheck {
                 "Editing phone choices must leave hidden layout values intact");
         filteredHome(a);
         a.body.findViewWithTag("phone.appearance.lighting.plus").performClick();
-        check(a.phoneUi.settings.number("appearance.lighting") == 36, "Ambient light saves from its stepper");
+        EditText lighting = a.body.findViewWithTag("phone.appearance.lighting.input");
+        check(a.phoneUi.settings.number("appearance.lighting") == 36
+                        && lighting.getText().toString().equals(a.phoneUi.digits("36")),
+                "Ambient light saves from its stepper and follows the digit setting");
         a.body.findViewWithTag("phone.appearance.cycle.choices.15").performClick();
         check(a.phoneUi.settings.number("appearance.cycle") == 15, "Appearance interval saves from the real row");
         try {
@@ -1406,6 +1491,7 @@ final class PhoneUiCheck {
         check(a.phoneUi.save(Map.of("appearance.theme", saved.value("appearance.theme"),
                 "appearance.preset", saved.value("appearance.preset"),
                 "appearance.background", saved.value("appearance.background"),
+                "appearance.home-background", saved.value("appearance.home-background"),
                 "display.size", saved.value("display.size"),
                 "appearance.lighting", saved.value("appearance.lighting"),
                 "appearance.cycle", saved.value("appearance.cycle"),
@@ -1437,7 +1523,7 @@ final class PhoneUiCheck {
                 }}
                 """;
         check(a.phoneUi.save(Map.of(PhoneTheme.STORAGE, String.format(Locale.ROOT, palette, "#767676", "#767676"), "appearance.background", "golden_coast",
-                "appearance.lighting", "100"), false),
+                "appearance.home-background", "true", "appearance.lighting", "100"), false),
                 "Could not save the near-threshold Custom palette");
         View preview = a.body.findViewWithTag("phone.appearance.preview");
         GradientDrawable shade = (GradientDrawable) preview.getBackground();

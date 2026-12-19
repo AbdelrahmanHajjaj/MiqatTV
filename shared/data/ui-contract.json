@@ -770,5 +770,53 @@
     "kind": "action",
     "label": "uninstall",
     "save": "action"
+  },
+  {
+    "id": "files.open",
+    "kind": "action",
+    "label": "settingsFiles",
+    "save": "action"
+  },
+  {
+    "id": "files.import",
+    "kind": "action",
+    "label": "settingsImport",
+    "save": "action"
+  },
+  {
+    "id": "files.export",
+    "kind": "action",
+    "label": "settingsExport",
+    "save": "action"
+  },
+  {
+    "id": "files.share",
+    "kind": "action",
+    "label": "settingsShare",
+    "save": "action"
+  },
+  {
+    "id": "files.select-all",
+    "kind": "action",
+    "label": "settingsSelectAll",
+    "save": "action"
+  },
+  {
+    "id": "files.clear",
+    "kind": "action",
+    "label": "settingsClear",
+    "save": "action"
+  },
+  {
+    "id": "files.category",
+    "kind": "action",
+    "label": "settingsCategory",
+    "save": "action"
+  },
+  {
+    "id": "files.overwrite",
+    "kind": "action",
+    "label": "settingsOverwrite",
+    "save": "action"
   }
 ]

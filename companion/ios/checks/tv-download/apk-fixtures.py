@@ -17,8 +17,10 @@ def chunk(kind, extra, data):
     return struct.pack("<HHI", kind, header_size, header_size + len(data)) + extra + data
 
 
-def manifest(package="tv.miqat.home", version=42, major=None, utf8=True):
+def manifest(package="tv.miqat.home", version=42, major=None, utf8=True, version_name=None):
     strings = ["manifest", "package", package, namespace, "versionCode", "versionCodeMajor"]
+    if version_name is not None:
+        strings.extend(["versionName", version_name])
     offsets = []
     pool = bytearray()
     for value in strings:
@@ -41,6 +43,8 @@ def manifest(package="tv.miqat.home", version=42, major=None, utf8=True):
     attributes = [attribute(absent, 1, 2, 3, 2), attribute(3, 4, absent, 16, version)]
     if major is not None:
         attributes.append(attribute(3, 5, absent, 16, major))
+    if version_name is not None:
+        attributes.append(attribute(3, 6, 7, 3, 7))
     root = chunk(
         0x0102, struct.pack("<II", 1, absent),
         struct.pack("<II6H", absent, 0, 20, 20, len(attributes), 0, 0, 0) + b"".join(attributes),
@@ -49,14 +53,14 @@ def manifest(package="tv.miqat.home", version=42, major=None, utf8=True):
     return chunk(3, b"", string_pool + root + end)
 
 
-def archive(xml, compression=zipfile.ZIP_DEFLATED, names=(manifest_name,)):
+def archive(xml, compression=zipfile.ZIP_DEFLATED, names=(manifest_name,), comment=b"fixture"):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression) as apk:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", UserWarning)
             for name in names:
                 apk.writestr(name, xml)
-        apk.comment = b"fixture"
+        apk.comment = comment
     return buffer.getvalue()
 
 
@@ -67,6 +71,7 @@ corrupt = bytearray(stored)
 corrupt[stored.index(plain_xml) + 4] ^= 1
 cases = {
     "valid": valid,
+    "release": archive(manifest(version=8_000_001, version_name="0.8.0"), comment=bytes(1024)),
     "stored-utf16": stored,
     "wrong-package": archive(manifest(package="tv.miqat.phone")),
     "zero-version": archive(manifest(version=0)),

@@ -12,9 +12,11 @@ webOS together. [CI](CI.md) describes the workflows.
 ## Build
 
 Staging builds take their preview notes from `shared/data/changelog.json`.
-They include `unreleased` entries and any notes already filed under the assigned
-version in all three packages and on the GitHub prerelease. You can build a
-preview before creating a versioned changelog section.
+The GitHub prerelease includes `unreleased` entries and any notes already filed
+under the assigned version. If the version has bilingual highlights, all three
+apps show those highlights and GitHub puts the full list under **All changes**.
+Otherwise the apps show the combined list. You can build a preview before
+creating a versioned changelog section.
 
 1. Open [Build](https://github.com/AbdelrahmanHajjaj/MiqatTV/actions/workflows/build.yml).
 2. **development**: any branch. Download `phone-development`,

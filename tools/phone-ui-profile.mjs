@@ -2,7 +2,7 @@ import {uiBounds, uiChoices, validUiComponent, validateUiChoiceGaps, validateUiG
 
 const targets = {android: 'android-phone', ios: 'iphone'};
 const sections = ['calculation', 'prayers', 'audio', 'radio', 'display', 'appearance', 'support', 'about',
-  'fajr', 'offsets', 'dhuhr', 'asr', 'maghrib', 'isha', 'adhan-prayers', 'companion', 'fasting'];
+  'fajr', 'offsets', 'dhuhr', 'asr', 'maghrib', 'isha', 'adhan-prayers', 'companion', 'fasting', 'files'];
 const only = (entry, keys) => entry && typeof entry === 'object' && !Array.isArray(entry) &&
   Object.keys(entry).every(key => keys.includes(key));
 
@@ -19,12 +19,13 @@ function phoneRows(definitions, layout) {
     for (const row of entries) {
       const definition = definitions.get(row?.id);
       if (!definition || rows.has(row.id) ||
-          !only(row, ['id', 'component', 'choices', 'choiceSource', 'screen', 'default', 'defaultSource', 'native']))
+          !only(row, ['id', 'component', 'choices', 'choiceLabels', 'choiceSource', 'screen', 'default', 'defaultSource', 'native']))
         throw new Error('Invalid phone row: ' + row?.id);
       const {id, component, screen, choices, native, choiceSource, defaultSource} = row;
       const {kind} = definition;
       const domain = uiChoices(definition);
       if (!validUiComponent(definition, component) ||
+          row.choiceLabels !== undefined && (kind !== 'choice' || !only(row.choiceLabels, domain)) ||
           screen !== undefined && (section !== 'appearance' || !['appearance', 'customize'].includes(screen)) ||
           (kind === 'choice' ? choices !== 'definition' && (!Array.isArray(choices) || !choices.length ||
             new Set(choices).size !== choices.length || choices.some(value => !domain.includes(value))) : choices !== undefined) ||
@@ -160,7 +161,10 @@ export function resolvePhoneUi(controls, phone, platform = 'android') {
       const offered = (choices === 'definition' ? uiChoices(definitions.get(id)) : choices).filter(value => !missing.includes(value));
       if (!offered.length || choiceSource && missing.length) throw new Error('Invalid phone choice gap: ' + id);
       const aliases = binding?.choiceAliases ?? {};
-      projected.choices = choiceSource ?? offered.map(value => Object.hasOwn(aliases, value) ? aliases[value] : value);
+      const labels = rows.get(id).choiceLabels;
+      if (labels) projected.choiceLabels = Object.fromEntries(offered.filter(value => Object.hasOwn(labels, value))
+        .map(value => [aliases[value] ?? value, labels[value]]));
+      projected.choices = choiceSource ?? offered.map(value => aliases[value] ?? value);
       if (Array.isArray(projected.choices) && (new Set(projected.choices).size !== projected.choices.length ||
           binding && !projected.choices.includes(displayDefault))) throw new Error('Invalid phone choices: ' + id);
     }

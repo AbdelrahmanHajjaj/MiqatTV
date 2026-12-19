@@ -3,7 +3,12 @@
 
 ## Unreleased
 
-Nothing yet.
+- The in-app changelog shows only the latest release in your language. On TV, scroll with the remote.
+- Save or share a settings file between Android and iPhone. Choose which categories to include and review what will be overwritten before importing.
+- Save an Android TV installation file on your phone for a manual update by USB, even when the paired TV is offline.
+- Miqat checks the installed version before updating a paired LG TV. If the connection drops, you can retry with the verified file for up to ten minutes while setup stays open.
+- LG setup keeps the passphrase while you stay in the guide. Turn on Remember to keep it for later.
+- The phone countdown option now names the date card. On Android, ambient lighting follows your digit preference and pairing again from Manage TV Apps returns to the TV overview.
 
 ## v0.8.0
 
@@ -29,7 +34,6 @@ Nothing yet.
 - Phones confirm a saved Custom TV theme after reconnecting when the save reply is lost.
 - On Android 12 and later, updates from About on Miqat Phone and Android TV install without Android’s confirmation screen.
 - On Android TV, Arabic Changelog and Credits paragraphs read from right to left.
-- Changelog in About on Miqat Phone and Android TV shows every release in your language, and the TV remote scrolls through it.
 - Miqat opens again on older LG TVs running webOS 2.2.
 - LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.
 - LG adds eight Background choices, including the theme’s own artwork and Daylight, which follows the TV’s clock.

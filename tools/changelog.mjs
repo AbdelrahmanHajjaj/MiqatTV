@@ -34,12 +34,16 @@ export function validateChangelog(changelog) {
   if (!Array.isArray(changelog.releases) || !changelog.releases.length) throw new Error('Changelog needs releases');
   let previous = Infinity;
   for (const release of changelog.releases) {
-    if (!release || Object.keys(release).sort().join() !== 'changes,version' ||
+    if (!release || !['changes,version', 'changes,highlights,version'].includes(Object.keys(release).sort().join()) ||
         typeof release.version !== 'string' || !VERSION.test(release.version) || order(release.version) >= previous) {
       throw new Error('Changelog releases must be unique MAJOR.MINOR.PATCH versions, newest first');
     }
     previous = order(release.version);
     validateChanges(release.changes, release.version);
+    if ('highlights' in release) {
+      validateChanges(release.highlights, release.version);
+      if (!release.highlights.length || !release.changes.length) throw new Error('Highlights need a nonempty release and summary');
+    }
   }
   if (!changelog.releases.some(release => release.changes.length)) throw new Error('Changelog needs a release with changes');
 }
@@ -60,8 +64,8 @@ export function appChangelog(changelog) {
   validateChangelog(changelog);
   const title = version => Object.fromEntries(['ar', 'en'].map(language =>
     [language, changelog.title[language].replace('{version}', '\u2066' + version + '\u2069')]));
-  return JSON.stringify({releases: changelog.releases.filter(release => release.changes.length)
-    .map(release => ({title: title(release.version), changes: release.changes}))}, null, 1) + '\n';
+  return JSON.stringify({releases: changelog.releases.filter(release => release.changes.length).slice(0, 1)
+    .map(release => ({title: title(release.version), changes: release.highlights ?? release.changes}))}, null, 1) + '\n';
 }
 
 export function requireRelease(changelog, version) {
@@ -79,7 +83,7 @@ export function stagingChangelog(changelog, version) {
   const sameVersion = latest.version === version;
   const changes = [...changelog.unreleased, ...(sameVersion ? latest.changes : [])];
   return {...changelog, unreleased: [], releases: [
-    {version, changes}, ...(sameVersion ? history : changelog.releases),
+    sameVersion ? {...latest, changes} : {version, changes}, ...(sameVersion ? history : changelog.releases),
   ]};
 }
 
@@ -101,10 +105,12 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     if (args[0] === '--staging') {
       process.stdout.write(appChangelog(staged));
     } else {
-      const changes = staged.releases[0].changes;
-      for (const [language, heading, empty] of [['en', 'Changes', 'No user-visible changes.'],
-        ['ar', 'التغييرات', 'لا توجد تغييرات ظاهرة للمستخدم.']]) {
-        console.log('## ' + heading + '\n\n' + (changes.map(change => '- ' + change[language]).join('\n') || empty) + '\n');
+      const {highlights, changes} = staged.releases[0];
+      for (const [language, heading, full, empty] of [['en', 'Changes', 'All changes', 'No user-visible changes.'],
+        ['ar', 'التغييرات', 'كل التغييرات', 'لا توجد تغييرات ظاهرة للمستخدم.']]) {
+        const bullets = entries => entries.map(change => '- ' + change[language]).join('\n');
+        console.log('## ' + heading + '\n\n' + (bullets(highlights ?? changes) || empty) + '\n');
+        if (highlights) console.log('<details><summary>' + full + '</summary>\n\n' + bullets(changes) + '\n\n</details>\n');
       }
     }
   }

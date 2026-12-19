@@ -107,6 +107,14 @@ protocol SharedPhoneUiContract {
     static func bindPairingRevoke() -> HiddenPhoneUiBinding<PhoneActionBinding>
     static func bindAdhanQuietInput() -> HiddenPhoneUiBinding<PhoneActionBinding>
     static func bindAppsUninstall() -> HiddenPhoneUiBinding<PhoneActionBinding>
+    static func bindFilesOpen() -> PhoneActionBinding
+    static func bindFilesImport() -> PhoneActionBinding
+    static func bindFilesExport() -> PhoneActionBinding
+    static func bindFilesShare() -> PhoneActionBinding
+    static func bindFilesSelectAll() -> PhoneActionBinding
+    static func bindFilesClear() -> PhoneActionBinding
+    static func bindFilesCategory() -> PhoneActionBinding
+    static func bindFilesOverwrite() -> PhoneActionBinding
 }
 
 extension SharedPhoneUiContract {
@@ -369,6 +377,14 @@ enum SharedPhoneUiDefinition {
     static let prayerAdhanAsr = PhoneUiDefinition(id: "prayer.adhan-asr", label: "prayerNames:3")
     static let prayerAdhanMaghrib = PhoneUiDefinition(id: "prayer.adhan-maghrib", label: "prayerNames:4")
     static let prayerAdhanIsha = PhoneUiDefinition(id: "prayer.adhan-isha", label: "prayerNames:5")
+    static let filesOpen = PhoneUiDefinition(id: "files.open", label: "settingsFiles")
+    static let filesImport = PhoneUiDefinition(id: "files.import", label: "settingsImport")
+    static let filesExport = PhoneUiDefinition(id: "files.export", label: "settingsExport")
+    static let filesShare = PhoneUiDefinition(id: "files.share", label: "settingsShare")
+    static let filesSelectAll = PhoneUiDefinition(id: "files.select-all", label: "settingsSelectAll")
+    static let filesClear = PhoneUiDefinition(id: "files.clear", label: "settingsClear")
+    static let filesCategory = PhoneUiDefinition(id: "files.category", label: "settingsCategory")
+    static let filesOverwrite = PhoneUiDefinition(id: "files.overwrite", label: "settingsOverwrite")
 }
 
 enum SharedPhoneAppearanceRow: CaseIterable, Hashable {

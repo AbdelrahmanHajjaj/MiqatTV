@@ -38,6 +38,14 @@ final class Text {
     String nextPrayer() { return ar ? "الصلاة القادمة" : "NEXT PRAYER"; }
     String today() { return ar ? "مواقيت اليوم والقبلة" : "Today & Qibla"; }
     String settings() { return ar ? "الإعدادات" : "Settings"; }
+    String settingsFiles() { return ar ? "ملفات الإعدادات" : "Settings files"; }
+    String settingsImport() { return ar ? "استيراد الإعدادات" : "Import settings"; }
+    String settingsExport() { return ar ? "تصدير الإعدادات" : "Export settings"; }
+    String settingsShare() { return ar ? "مشاركة الإعدادات" : "Share settings"; }
+    String settingsSelectAll() { return ar ? "تحديد الكل" : "Select all"; }
+    String settingsClear() { return ar ? "إلغاء التحديد" : "Clear selection"; }
+    String settingsCategory() { return ar ? "الفئة" : "Category"; }
+    String settingsOverwrite() { return ar ? "استبدال" : "Overwrite"; }
     String aboutMiqat() { return ar ? "عن ميقات" : "About Miqat"; }
     String aboutVersion() { return ar ? "الإصدار" : "Version"; }
     String aboutDeveloper() { return ar ? "تطوير عبد الرحمن حجاج" : "Developed by Abdelrahman Hajjaj"; }

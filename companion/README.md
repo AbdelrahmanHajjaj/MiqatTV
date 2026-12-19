@@ -33,11 +33,15 @@ phones** on the TV. [Pairing protocol](../docs/COMPANION-LAN.md)
 
 ## Update a paired TV
 
-Open a paired TV, choose **Check for updates**, pick **Production** or
-**Staging** and confirm. The phone uses the TV's saved installation connection:
-Android TV needs the existing debugging authorization (wireless debugging may
-need re-enabling after a restart); LG needs an active Developer Mode session with
-saved credentials.
+On Android TV, use the TV's store or **About → Check for updates** in Miqat.
+For a USB install, open the paired TV on your phone and choose **Check for
+updates**. Download **Production** or **Staging**, or choose a local TV APK.
+Save the APK to USB and open it on the TV to confirm installation. Preparing
+the file works without a connection to the TV or debugging access.
+
+On LG, start Developer Mode and Key Server. Open the paired TV on your phone
+and choose **Check for updates**. Pick **Production** or **Staging** and
+confirm the newer version. [LG setup](../docs/WEBOS.md)
 
 ## Development
 

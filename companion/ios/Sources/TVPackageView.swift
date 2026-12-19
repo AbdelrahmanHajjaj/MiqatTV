@@ -1,3 +1,4 @@
+import MiqatKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -15,7 +16,13 @@ struct TVPackageView: View {
     private let managedTV: PairedTV?
     @EnvironmentObject private var pairedTVs: PairedTVs
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var lg = LGSetup()
+    private let manualAPK: Bool
+    private let updatingLG: PairedTV?
+    private let lgGrant: TVAppGrant?
+    @State private var lgVerification: Task<Void, Never>?
+    @State private var lgFailure: String?
+    @State private var downloadOnConnect = true
+    @StateObject private var lg: LGSetup
     @StateObject private var android: AndroidTVSetup
     @State private var platform: TVPackagePlatform
     @State private var channel = TVPackageChannel.production
@@ -39,45 +46,36 @@ struct TVPackageView: View {
     @State private var cleanupPackage: String?
 
     init(preferences: PhonePreferences, setup: TVPackagePlatform? = nil, host: String = "", port: Int = 5555,
-         wireless: Bool = false, pairingPort: Int? = nil, managedTV: PairedTV? = nil) {
+         wireless: Bool = false, pairingPort: Int? = nil, managedTV: PairedTV? = nil,
+         manualAPK: Bool = false, updatingLG: PairedTV? = nil, grant: TVAppGrant? = nil) {
         self.preferences = preferences
         let store = PairedTVs.shared
-        let savedGrant = managedTV.map { tv in
-            TVAppGrant(local: TVProtocol.current.version, current: {
-                tv.profile == "android" && !tv.pending && store.contains(tv)
+        let paired = managedTV ?? updatingLG
+        let selected: TVPackagePlatform? = managedTV != nil ? .android : updatingLG != nil ? .lg : setup
+        let authorization = grant ?? paired.map { tv in
+            TVAppGrant(local: TVProtocol.current.version, profile: tv.profile, current: {
+                tv.profile == selected?.rawValue && !tv.pending && store.contains(tv)
             }, read: {
                 let link = try store.connection(to: tv)
                 defer { link.close() }
                 return try await link.identity(tv, scanned: nil)
             })
         }
-#if DEBUG && targetEnvironment(simulator)
-        var managedTV = managedTV
-        var grant = savedGrant
-        if setup == .android, Bundle.main.bundleIdentifier == "tv.miqat.ios.fixture",
-           ProcessInfo.processInfo.environment["MIQAT_MANAGE_APPS"] == "1" {
-            let endpoint = TVEndpoint(url: URL(string: "https://192.0.2.1")!, pin: "")
-            managedTV = PairedTV(endpoint: endpoint, clientID: "", secret: "", name: "TV", profile: "android", pending: false)
-            var retry = false
-            grant = TVAppGrant(local: TVProtocol.current.version, current: { true }) {
-                if retry { throw TVPairingError.denied }
-                retry = true
-                throw URLError(.networkConnectionLost)
-            }
-        }
-#else
-        let grant = savedGrant
-#endif
-        self.setup = managedTV == nil ? setup : .android
+        self.manualAPK = manualAPK
+        self.updatingLG = updatingLG
+        self.lgGrant = updatingLG == nil ? nil : authorization
+        self.setup = selected
         self.managedTV = managedTV
-        _android = StateObject(wrappedValue: AndroidTVSetup(address: managedTV?.endpoint.url.host ?? host,
-                                                           port: port, wireless: wireless, pairingPort: pairingPort, grant: grant))
-        _platform = State(initialValue: managedTV == nil ? setup ?? .android : .android)
+        _lg = StateObject(wrappedValue: LGSetup(address: updatingLG.map { .paired($0.endpoint.url.host ?? "") } ?? .editable(host)))
+        _android = StateObject(wrappedValue: AndroidTVSetup(address: managedTV?.endpoint.url.host ?? host, port: port,
+                                    wireless: wireless, pairingPort: pairingPort, grant: managedTV == nil ? nil : authorization))
+        _platform = State(initialValue: selected ?? .android)
     }
 
     private var connected: Bool { setup == .lg ? lg.connected : android.connected }
-    private var setupBusy: Bool { setup == .lg ? lg.busy : android.busy }
+    private var setupBusy: Bool { setup == .lg ? lg.busy || lgVerification != nil : android.busy }
     private var title: String {
+        if manualAPK || updatingLG != nil { return "aboutCheckUpdates" }
         if managedTV != nil { return "tv_adb_cleanup_manage" }
         return switch setup {
         case .lg: "lg_intro"
@@ -88,8 +86,18 @@ struct TVPackageView: View {
 
     var body: some View {
         Form {
-            if setup == .lg {
-                lgConnection
+            if manualAPK {
+                if channel == .production { Text(preferences.text("tv_manual_update_on_tv")) }
+                Text(preferences.text("tv_manual_update_usb"))
+            } else if setup == .lg {
+                lgConnection.disabled(lgVerification != nil)
+                if lgVerification != nil { ProgressView(preferences.text("pair_verify")) }
+                if let lgFailure, !lg.busy {
+                    Text(preferences.text(lgFailure))
+                    if lgFailure == "pairing_rejected" {
+                        NavigationLink(preferences.text("scan_qr")) { TVPairing(preferences: preferences) }
+                    }
+                }
             } else if setup == .android {
                 androidConnection
             } else {
@@ -113,7 +121,7 @@ struct TVPackageView: View {
                     Button(preferences.text("refresh")) { android.prepareCleanup(reconnect: !preparingWireless) }
                 }
             }
-            if managedTV == nil {
+            if managedTV == nil, updatingLG == nil || lg.connected {
                 Picker(preferences.text("tv_public"), selection: $channel) {
                     ForEach(TVPackageChannel.allCases, id: \.self) { value in
                         Text(preferences.text("tv_channel_" + value.rawValue)).tag(value)
@@ -128,16 +136,25 @@ struct TVPackageView: View {
                     }
                 }
                 if let status { Text(preferences.text(status)).foregroundStyle(.secondary) }
-                if let package {
+                if let package, updatingLG == nil || canInstall(package) {
                     LabeledContent(package.url.lastPathComponent, value: setup != nil ? (package.version ?? package.tag) : package.tag)
                     if setup != nil {
                         Button(preferences.text("lg_install")) { confirmingInstall = true }
-                            .disabled(!connected || setupBusy || package.version == nil)
+                            .disabled(!connected || setupBusy || !canInstall(package))
                             .confirmationDialog(preferences.text("lg_install_confirm"), isPresented: $confirmingInstall,
                                                 titleVisibility: .visible) {
                                 Button(preferences.text("lg_install")) {
-                                    if setup == .lg { lg.install(package) }
-                                    else { android.install(package) }
+                                    if setup == .lg {
+                                        verifyLG {
+                                            guard self.package?.url == package.url, canInstall(package) else { return }
+                                            lg.install(package, verifyUpdate: installCheck) {
+                                                if self.package?.url == package.url {
+                                                    self.package = nil
+                                                    downloadOnConnect = false
+                                                }
+                                            }
+                                        }
+                                    } else { android.install(package) }
                                 }
                                 Button(preferences.text("cancel"), role: .cancel) {}
                             }
@@ -165,6 +182,26 @@ struct TVPackageView: View {
                 android.grantChanged()
             }
         }
+        .onChange(of: updatingLG.map { pairedTVs.contains($0) }) { _, current in
+            if current == false {
+                stopSetup()
+                clearPackage()
+                lgFailure = "pairing_rejected"
+            }
+        }
+        .task(id: package?.url) {
+            guard let package, let verified = package.verifiedUpdate else { return }
+            let elapsed = (ProcessInfo.processInfo.systemUptime - verified.uptime) * 1000
+            let remaining = Double(WebOsRelease.shared.packageRetryWindowMillis) - elapsed
+            if remaining > 0 {
+                do { try await Task.sleep(for: .milliseconds(remaining)) }
+                catch {
+                    if !Task.isCancelled { TVConnectionError.report(error, action: "Expire LG update") }
+                    return
+                }
+            }
+            if !Task.isCancelled && self.package?.url == package.url && !lg.busy { clearPackage() }
+        }
         .onChange(of: platform) { _, _ in clearPackage() }
         .onChange(of: channel) { _, _ in clearPackage() }
         .onAppear { if setup == .lg { lg.refreshIdentity() } }
@@ -182,10 +219,18 @@ struct TVPackageView: View {
             confirmingCleanup = false
             cleanupRestore = []
             stopSetup()
+            if updatingLG != nil { clearPackage() }
+        }
+        .onChange(of: lg.busy) { _, busy in
+            if !busy {
+                if lg.status == "lg_changed_key" || lg.rejectedConnection { clearPackage() }
+                else { checkRetainedPackage() }
+            }
         }
         .onChange(of: connected) { _, connected in
             if connected && managedTV != nil { android.reviewCleanup() }
-            else if setup != nil && connected && package == nil && !importing && task == nil { start() }
+            else if connected && updatingLG != nil && package != nil { checkRetainedPackage() }
+            else if setup != nil && connected && package == nil && !importing && task == nil && downloadOnConnect { start() }
         }
         .onChange(of: android.recoveryBackup) { _, backup in
             exportingRecovery = backup != nil
@@ -204,7 +249,7 @@ struct TVPackageView: View {
         .alert(item: $lg.approval) { candidate in
             Alert(title: Text(preferences.text("lg_trust")),
                   message: Text(preferences.text("lg_trust_info") + "\n\n" + candidate.address + "\n" + candidate.fingerprint),
-                  primaryButton: .default(Text(preferences.text("lg_trust"))) { lg.approve(candidate) },
+                  primaryButton: .default(Text(preferences.text("lg_trust"))) { verifyLG { lg.approve(candidate, for: updatingLG) } },
                   secondaryButton: .cancel(Text(preferences.text("cancel"))))
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
@@ -481,7 +526,7 @@ struct TVPackageView: View {
     private var lgConnection: some View {
         Section {
             DisclosureGroup(preferences.text("lg_setup_steps")) {
-                Text(preferences.text("tv_lg_steps"))
+                Text(preferences.text(updatingLG == nil ? "tv_lg_steps" : "tv_lg_paired_steps"))
             }
             if !lg.connected {
                 TextField(preferences.text("lg_address"), text: $lg.address)
@@ -490,8 +535,8 @@ struct TVPackageView: View {
                     .textInputAutocapitalization(.never)
                     .environment(\.layoutDirection, .leftToRight)
                     .onChange(of: lg.address) { _, _ in lg.refreshIdentity() }
-                    .disabled(lg.busy)
-                SecureField(preferences.text(lg.savedPassphrase ? "lg_saved_passphrase" : "lg_passphrase"), text: $lg.passphrase)
+                    .disabled(lg.busy || updatingLG != nil)
+                SecureField(preferences.text(lg.savedPassphrase ? "lg_saved_passphrase" : "lg_passphrase"), text: Binding(get: { lg.passphrase }, set: lg.editPassphrase))
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .disabled(lg.busy)
@@ -500,35 +545,111 @@ struct TVPackageView: View {
             if let stage = lg.stage {
                 if let fraction = lg.fraction { ProgressView(preferences.text(stage), value: fraction) }
                 else { ProgressView(preferences.text(stage)) }
-                Button(preferences.text("cancel")) { lg.disconnect() }
+                Button(preferences.text("cancel")) { lg.closeConnection() }
             } else if lg.connected {
                 LabeledContent(preferences.text("lg_address"), value: lg.address)
                 if let version = lg.installed {
                     LabeledContent(preferences.text("lg_current_version"), value: version)
-                    Button(preferences.text("lg_launch")) { lg.launch() }.disabled(task != nil)
+                    Button(preferences.text("lg_launch")) { lg.launch(ifAuthorized: authorizeLG) }.disabled(task != nil)
                 } else {
                     Text(preferences.text("lg_not_installed")).foregroundStyle(.secondary)
                 }
                 Button(preferences.text("lg_disconnect")) {
                     task?.cancel()
-                    lg.disconnect()
+                    lg.closeConnection()
                 }
             } else {
-                Button(preferences.text("lg_connect")) { lg.connect() }.disabled(task != nil || importing)
+                Button(preferences.text("lg_connect")) { verifyLG { lg.connect(for: updatingLG) } }.disabled(task != nil || importing)
                 if lg.hasIdentity {
                     Button(preferences.text("lg_forget_key"), role: .destructive) { confirmingForget = true }
                         .confirmationDialog(preferences.text("lg_forget_key_info"), isPresented: $confirmingForget,
                                             titleVisibility: .visible) {
-                            Button(preferences.text("lg_forget_key"), role: .destructive) { lg.forgetIdentity() }
+                            Button(preferences.text("lg_forget_key"), role: .destructive) { clearPackage(); lg.forgetIdentity() }
                             Button(preferences.text("cancel"), role: .cancel) {}
                         }
                 }
             }
             if let status = lg.status { Text(preferences.text(status)).foregroundStyle(.secondary) }
             if lg.storageError { Text(preferences.text("lg_save_failed")).foregroundStyle(.secondary) }
-            if lg.status == "lg_launched" || lg.status == "lg_installed" {
+            if updatingLG == nil, lg.status == "lg_launched" || lg.status == "lg_installed" {
                 NavigationLink(preferences.text("tv_already")) { TVPairing(preferences: preferences) }
             }
+        }
+    }
+
+    private var installCheck: LGInstallation.UpdateCheck? {
+        guard updatingLG != nil else { return nil }
+        return { try await verifyLGGrant() }
+    }
+
+    private func authorizeLG() async -> Bool {
+        do {
+            try await requireLGGrant()
+            return true
+        } catch {
+            if !Task.isCancelled { TVConnectionError.report(error, action: "Verify paired LG TV") }
+            return false
+        }
+    }
+
+    private func requireLGGrant() async throws {
+        do {
+            _ = try await verifyLGGrant()
+        } catch {
+            try Task.checkCancellation()
+            let revoked = lgFailure == "pairing_rejected"
+            if revoked || lg.connected { lg.closeConnection() }
+            if revoked || !TVPackageDownload.interruptedLGCheck(error) { clearPackage() }
+            throw error
+        }
+    }
+
+    private func verifyLGGrant() async throws -> String? {
+        guard let lgGrant else {
+            if updatingLG != nil { throw TVPairingError.pairingChanged }
+            return nil
+        }
+        lgFailure = nil
+        let identity: TVIdentity
+        do {
+            identity = try await lgGrant.verify()
+        } catch {
+            try Task.checkCancellation()
+            if lgGrant.needsScan(error) {
+                lgFailure = "pairing_rejected"
+                lg.clearPassphrase()
+            } else {
+                lgFailure = TVPairingError.message(for: error, fallback: "tv_reopen_miqat")
+            }
+            throw error
+        }
+        try Task.checkCancellation()
+        guard scenePhase == .active else { throw CancellationError() }
+        return identity.version
+    }
+
+    private func verifyLG(_ next: @escaping @MainActor () -> Void) {
+        guard lgVerification == nil else { return }
+        lgVerification = Task {
+            defer { if !Task.isCancelled { lgVerification = nil } }
+            if await authorizeLG() { next() }
+        }
+    }
+
+    private func canInstall(_ candidate: TVPackageDownload.Package) -> Bool {
+        guard updatingLG != nil else { return candidate.version != nil }
+        return lgGrant?.current() == true && candidate.lgUpdateState(connected: lg.connected,
+            installed: lg.installed, uptime: ProcessInfo.processInfo.systemUptime) == .ready
+    }
+
+    private func checkRetainedPackage() {
+        guard updatingLG != nil, let package, !lg.busy else { return }
+        switch package.lgUpdateState(connected: lg.connected, installed: lg.installed, uptime: ProcessInfo.processInfo.systemUptime) {
+        case .expired: clearPackage()
+        case .noUpdate:
+            clearPackage()
+            status = "aboutNoUpdate"
+        case .disconnected, .ready: break
         }
     }
 
@@ -539,6 +660,8 @@ struct TVPackageView: View {
     }
 
     private func stopSetup() {
+        lgVerification?.cancel()
+        lgVerification = nil
         selectedOption = nil
         confirmingCleanup = false
         if setup == .lg { lg.disconnect() }
@@ -548,24 +671,56 @@ struct TVPackageView: View {
 
     private func start() {
         guard task == nil, setup == nil || (connected && !setupBusy) else { return }
+        let selection = (platform, channel)
+        let connection = lg.updateConnection
+        let currentGuide: @MainActor @Sendable () -> Bool = {
+            (lgGrant?.current() ?? true) && platform == selection.0 && channel == selection.1
+        }
+        let currentSelection: @MainActor @Sendable () -> Bool = {
+            currentGuide() && lg.updateConnection === connection
+        }
+        let readInstalled: TVPackageDownload.LGVersionReader?
+        if updatingLG != nil {
+            guard let connection else { return }
+            downloadOnConnect = false
+            readInstalled = {
+                try Task.checkCancellation()
+                guard currentSelection() else { throw CancellationError() }
+                try await requireLGGrant()
+                let version = try await lg.refreshInstalled(on: connection)
+                try Task.checkCancellation()
+                guard currentSelection() else { throw CancellationError() }
+                return version
+            }
+        } else {
+            readInstalled = nil
+        }
         clearPackage()
         progress = .lookup
-        let selection = (platform, channel)
         task = Task {
             defer {
                 task = nil
                 progress = nil
             }
             do {
-                let ready = try await TVPackageDownload.download(platform: selection.0, channel: selection.1) { update in
+                let ready = try await TVPackageDownload.download(platform: selection.0, channel: selection.1,
+                                                                 readInstalled: readInstalled) { update in
                     await MainActor.run { if !Task.isCancelled { progress = update } }
                 }
                 if Task.isCancelled { ready.discard(); return }
+                if let readInstalled {
+                    let disconnectedGuide = { currentGuide() && lg.updateConnection == nil }
+                    try await ready.confirmLGUpdate(keepOnDisconnect: disconnectedGuide, readInstalled: readInstalled)
+                    guard !Task.isCancelled, currentSelection() || disconnectedGuide() else { ready.discard(); return }
+                }
                 package = ready
+            } catch TVReleaseError.noUpdate {
+                if !Task.isCancelled, currentSelection() { status = "aboutNoUpdate" }
             } catch TVReleaseError.unavailable {
-                status = "tv_public_unavailable"
+                if currentSelection() { status = "tv_public_unavailable" }
             } catch {
-                status = Task.isCancelled ? "tv_public_cancelled" : "tv_public_failed"
+                if !Task.isCancelled { TVConnectionError.report(error, action: "Download TV update") }
+                if currentSelection() { status = Task.isCancelled ? "tv_public_cancelled" : "tv_public_failed" }
             }
         }
     }
@@ -580,7 +735,15 @@ struct TVPackageView: View {
             do {
                 let ready = try await TVPackageDownload.importLocal(url, platform: selection)
                 if Task.isCancelled { ready.discard(); return }
+                if updatingLG != nil {
+                    try await ready.confirmLGUpdate(keepOnDisconnect: { false }) {
+                        guard let connection = lg.updateConnection, await authorizeLG() else { throw CancellationError() }
+                        return try await lg.refreshInstalled(on: connection)
+                    }
+                }
                 package = ready
+            } catch TVReleaseError.noUpdate {
+                status = "aboutNoUpdate"
             } catch {
                 status = Task.isCancelled ? "tv_public_cancelled" : "tv_local_invalid"
             }

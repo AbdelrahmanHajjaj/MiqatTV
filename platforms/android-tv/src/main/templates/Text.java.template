@@ -37,6 +37,14 @@ final class Text {
     String nextPrayer() { {{STRINGS:nextPrayer}} }
     String today() { {{STRINGS:today}} }
     String settings() { {{STRINGS:settings}} }
+    String settingsFiles() { {{STRINGS:settingsFiles}} }
+    String settingsImport() { {{STRINGS:settingsImport}} }
+    String settingsExport() { {{STRINGS:settingsExport}} }
+    String settingsShare() { {{STRINGS:settingsShare}} }
+    String settingsSelectAll() { {{STRINGS:settingsSelectAll}} }
+    String settingsClear() { {{STRINGS:settingsClear}} }
+    String settingsCategory() { {{STRINGS:settingsCategory}} }
+    String settingsOverwrite() { {{STRINGS:settingsOverwrite}} }
     String aboutMiqat() { {{STRINGS:aboutMiqat}} }
     String aboutVersion() { {{STRINGS:aboutVersion}} }
     String aboutDeveloper() { {{STRINGS:aboutDeveloper}} }

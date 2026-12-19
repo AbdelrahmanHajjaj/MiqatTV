@@ -51,7 +51,7 @@ final class LanTv implements TvSettings {
         this.store = store;
         this.phone = phone;
         key = "tv-" + phone.pin;
-        grantKey = Pairing.hash(key + phone.credential());
+        grantKey = phone.grantKey();
     }
 
     private synchronized LanClient client() throws Exception {
@@ -61,6 +61,10 @@ final class LanTv implements TvSettings {
     }
 
     private LanClient client(Phones.Phone phone) throws Exception {
+        return client(context, config, phone);
+    }
+
+    private static LanClient client(Context context, LanConfig config, Phones.Phone phone) throws Exception {
         boolean debug =
                 (context.getApplicationInfo().flags
                                 & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)
@@ -69,6 +73,29 @@ final class LanTv implements TvSettings {
                         new Endpoint(phone.url, phone.pin, config.port, debug),
                         config,
                         phone.certificate);
+    }
+
+    static String verifySetupTarget(Context context, Phones store, String pin, String host, String profile, String grant) throws Exception {
+        Phones.Phone saved = savedSetupTarget(store, pin, host, profile, grant);
+        var peer = client(context, new LanConfig(context), saved).pairedIdentity(saved.credential(), profile);
+        savedSetupTarget(store, pin, host, profile, grant);
+        return peer.version();
+    }
+
+    static Phones.Phone savedSetupTarget(Phones store, String pin, String host, String profile, String grant) throws Exception {
+        for (Phones.Phone saved : store.read()) {
+            if (saved.pin.equals(pin) && !saved.pending && saved.profile.equals(profile)
+                    && host.equals(java.net.URI.create(saved.url).getHost()) && Pairing.equal(saved.grantKey(), grant)) return saved;
+        }
+        throw new LanClient.PairingRejected("Saved TV pairing or address changed");
+    }
+
+    static boolean isPairingRejected(Exception error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof LanClient.PairingRejected || cause instanceof java.security.cert.CertificateException
+                    || cause instanceof javax.net.ssl.SSLPeerUnverifiedException) return true;
+        }
+        return false;
     }
 
     @Override
@@ -101,13 +128,7 @@ final class LanTv implements TvSettings {
         peerMessage = null;
         if (error instanceof LanClient.ProtocolMismatch mismatch)
             peerMessage = mismatch.messageKey;
-        else for (Throwable cause = error; cause != null; cause = cause.getCause()) {
-            if (cause instanceof LanClient.PairingRejected || cause instanceof java.security.cert.CertificateException
-                    || cause instanceof javax.net.ssl.SSLPeerUnverifiedException) {
-                peerMessage = "pairing_rejected";
-                break;
-            }
-        }
+        else if (isPairingRejected(error)) peerMessage = "pairing_rejected";
         if (peerMessage != null) clearRemote();
     }
 
@@ -146,7 +167,7 @@ final class LanTv implements TvSettings {
             boolean changed = !Pairing.equal(grant, phone.credential());
             if (client != result.client() || changed || result.version() != config.version) clearRemote();
             client = result.client();
-            if (changed) grantKey = Pairing.hash(key + phone.credential());
+            if (changed) grantKey = phone.grantKey();
             int peer = result.version();
             peerMessage = peer == config.version ? null : CompanionProtocol.INSTANCE.updateMessage(config.version, peer, true);
             if (peerMessage != null) needsRefresh = true;

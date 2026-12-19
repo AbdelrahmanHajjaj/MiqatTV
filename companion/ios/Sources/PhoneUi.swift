@@ -37,8 +37,13 @@ struct PhoneActionBinding {
     func title(_ preferences: PhonePreferences) -> String { preferences.text(label ?? definition.label) }
 
     func button(_ preferences: PhonePreferences, title customTitle: String? = nil,
-                action: @escaping () -> Void) -> some View {
-        Button(customTitle ?? title(preferences), action: action).accessibilityIdentifier(identifier ?? definition.id)
+                role: ButtonRole? = nil, action: @escaping () -> Void) -> some View {
+        Button(customTitle ?? title(preferences), role: role, action: action).accessibilityIdentifier(identifier ?? definition.id)
+    }
+
+    func identify<Content: View>(_ content: Content, option: String? = nil) -> some View {
+        let base = identifier ?? definition.id
+        return content.accessibilityIdentifier(option.map { "\(base).\($0)" } ?? base)
     }
 
     func link<Destination: View>(_ preferences: PhonePreferences, systemImage: String? = nil,
@@ -74,14 +79,25 @@ struct PhoneChoiceBinding {
 
     func title(_ preferences: PhonePreferences) -> String { preferences.text(label ?? definition.label) }
 
-    func picker<Value: Hashable, Options: View>(_ preferences: PhonePreferences, selection: Binding<Value>,
-                                                @ViewBuilder options: () -> Options) -> some View {
-        identify(Picker(title(preferences), selection: selection) { options() })
+    private func presented<Value: LosslessStringConvertible & Hashable>(_ source: Binding<Value>) -> Binding<Value> {
+        guard let row = PhoneData.rows[definition.storageId] else { return source }
+        return Binding(get: {
+            let saved = source.wrappedValue
+            return Value(row.presented(String(saved))) ?? saved
+        }, set: { value in
+            if row.presented(String(source.wrappedValue)) != String(value) { source.wrappedValue = value }
+        })
     }
 
-    func picker<Value: Hashable>(_ preferences: PhonePreferences, selection: Binding<Value>,
+    func picker<Value: LosslessStringConvertible & Hashable, Options: View>(_ preferences: PhonePreferences, selection: Binding<Value>,
+                                                @ViewBuilder options: () -> Options) -> some View {
+        identify(Picker(title(preferences), selection: presented(selection)) { options() })
+    }
+
+    func picker<Value: LosslessStringConvertible & Hashable>(_ preferences: PhonePreferences, selection source: Binding<Value>,
                                  options: [(value: Value, label: String)]) -> some View {
-        ViewThatFits(in: .horizontal) {
+        let selection = presented(source)
+        return ViewThatFits(in: .horizontal) {
             identify(Picker(title(preferences), selection: selection) {
                 ForEach(options.indices, id: \.self) { index in
                     Text(options[index].label).tag(options[index].value)
@@ -162,6 +178,14 @@ struct PhoneNumberBinding {
 }
 
 enum PhoneUi: SharedPhoneUiContract {
+    static func bindFilesOpen() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.filesOpen) }
+    static func bindFilesImport() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.filesImport) }
+    static func bindFilesExport() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.filesExport) }
+    static func bindFilesShare() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.filesShare) }
+    static func bindFilesSelectAll() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.filesSelectAll) }
+    static func bindFilesClear() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.filesClear) }
+    static func bindFilesCategory() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.filesCategory) }
+    static func bindFilesOverwrite() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.filesOverwrite) }
     static func bindPrayerLocation() -> PhoneChoiceBinding {
         PhoneChoiceBinding(SharedPhoneUiDefinition.prayerLocation, label: "phone_city", identifier: "miqat.location.city")
     }

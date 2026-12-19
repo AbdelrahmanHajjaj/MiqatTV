@@ -12,7 +12,7 @@ final class PhoneStorageLayoutCheck {
         PhoneData data = new PhoneData(catalog, source);
         Map<String, String> fields = new LinkedHashMap<>(data.defaults);
         fields.putAll(Map.of("appearance.countdown", "mihrab", "appearance.position", "bottom", "appearance.mihrab-opacity", "70"));
-        String record = new JSONObject().put("version", 18).put("values", new JSONObject(fields)).toString();
+        String record = new JSONObject().put("version", data.version).put("values", new JSONObject(fields)).toString();
         PhoneStore saved = PhoneStore.parse(data, record);
         if (data.controls.containsKey("appearance.position") || data.controls.containsKey("appearance.mihrab-opacity")
                 || !"compact".equals(data.presentedValue(data.controls.get("appearance.countdown"), saved.value("appearance.countdown")))
@@ -21,7 +21,7 @@ final class PhoneStorageLayoutCheck {
         String edited = saved.changed(Map.of("reminders.volume", "35")).serialize();
         JSONObject output = new JSONObject(edited);
         JSONObject raw = output.getJSONObject("values");
-        if (!Integer.valueOf(18).equals(output.get("version")) || raw.length() != fields.size())
+        if (!Integer.valueOf(data.version).equals(output.get("version")) || raw.length() != fields.size())
             throw new AssertionError("Unrelated volume edit changed stored phone fields");
         for (Map.Entry<String, String> field : fields.entrySet())
             if (!field.getValue().equals(raw.get(field.getKey()))) throw new AssertionError("Changed phone field: " + field.getKey());

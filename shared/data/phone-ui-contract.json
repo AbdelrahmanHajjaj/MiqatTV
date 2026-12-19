@@ -421,6 +421,7 @@
         },
         {
           "id": "appearance.countdown",
+          "choiceLabels": {"compact": "phone_countdown_card"},
           "component": "segments",
           "choices": [
             "compact",
@@ -499,6 +500,16 @@
           "id": "appearance.home",
           "component": "button"
         }
+      ],
+      "files": [
+        {"id": "files.open", "component": "button"},
+        {"id": "files.import", "component": "button"},
+        {"id": "files.export", "component": "button"},
+        {"id": "files.share", "component": "button"},
+        {"id": "files.select-all", "component": "button"},
+        {"id": "files.clear", "component": "button"},
+        {"id": "files.category", "component": "button"},
+        {"id": "files.overwrite", "component": "button"}
       ],
       "support": [
         {

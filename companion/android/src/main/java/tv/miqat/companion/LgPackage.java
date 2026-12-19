@@ -14,6 +14,8 @@ final class LgPackage {
     final File file;
     private LgPackage(File file, String version) { this.file=file;this.version=version; }
 
+    LgPackage at(File stagedFile) { return new LgPackage(stagedFile, version); }
+
     static LgPackage read(File file) throws IOException {
         if (file.length()<128 || file.length()>MAX_BYTES) throw new IOException("Invalid IPK size");
         String control=null;boolean data=false;Set<String> members=new HashSet<>();
@@ -47,11 +49,6 @@ final class LgPackage {
         if(!ID.equals(fields.get("Package"))||version==null||!WebOsRelease.INSTANCE.validVersion(version))
             throw new IOException("Choose a Miqat webOS IPK");
         return new LgPackage(file,version);
-    }
-    static int compareVersions(String left,String right)throws IOException {
-        Integer order=WebOsRelease.INSTANCE.compareVersions(left,right);
-        if(order==null)throw new IOException("Invalid Miqat version");
-        return order;
     }
 
     private static String control(byte[] compressed) throws IOException {

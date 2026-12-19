@@ -14,6 +14,7 @@ module.exports = require('./validate-layout.cjs').bind(null, {
   "prayer-day": [{"section":"prayer-day","id":"prayer.adhan-fajr","default":"true"},{"section":"prayer-day","id":"prayer.adhan-dhuhr","default":"true"},{"section":"prayer-day","id":"prayer.adhan-asr","default":"true"},{"section":"prayer-day","id":"prayer.adhan-maghrib","default":"true"},{"section":"prayer-day","id":"prayer.adhan-isha","default":"true"}],
   "about": [{"section":"device","id":"about.changelog"},{"section":"device","id":"about.credits"},{"section":"device","id":"about.check-updates"}],
   "app-menu": [{"section":"favourites","id":"favourites.remove"},{"section":"favourites","id":"favourites.move-earlier"},{"section":"favourites","id":"favourites.move-later"},{"section":"favourites","id":"favourites.add"},{"section":"favourites","id":"favourites.replace"},{"section":"favourites","id":"favourites.cancel"}],
+  "files": [],
   "pairing": [{"section":"pairing","id":"pairing.open"},{"section":"pairing","id":"pairing.revoke"},{"section":"pairing","id":"pairing.reject"},{"section":"pairing","id":"pairing.approve"},{"section":"pairing","id":"pairing.cancel"}],
   "adhan": [{"section":"adhan","id":"adhan.quiet-input"}]
 });

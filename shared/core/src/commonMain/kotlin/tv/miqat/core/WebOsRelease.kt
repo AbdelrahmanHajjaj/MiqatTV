@@ -6,6 +6,11 @@ import kotlin.js.JsExport
 
 @JsExport
 object WebOsRelease {
+    val packageRetryWindowMillis: Int = 10 * 60 * 1000
+
+    fun canRetryPackage(elapsedMillis: Double): Boolean =
+        elapsedMillis >= 0.0 && elapsedMillis < packageRetryWindowMillis
+
     private fun parts(version: String, minParts: Int, maxParts: Int, maxDigits: Int): IntArray? {
         val parts = IntArray(maxParts)
         var index = 0
@@ -35,6 +40,12 @@ object WebOsRelease {
             if (order != 0) return order
         }
         return 0
+    }
+
+    fun canInstallPackage(installed: String, candidate: String, updateOnly: Boolean): Boolean {
+        if (installed.isEmpty()) return !updateOnly && validVersion(candidate)
+        val order = compareVersions(candidate, installed) ?: return false
+        return order > 0 || (!updateOnly && order == 0)
     }
 
     fun stableVersion(tag: String, asset: String): String? {
