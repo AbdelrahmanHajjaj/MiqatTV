@@ -52,6 +52,9 @@ public abstract class MainActivity extends Activity {
     private Finder finder, pairFinder;
     private Adb adb;
     private String manageHost;
+    protected enum Grant { CURRENT, REJECTED, UNAVAILABLE }
+    protected abstract Grant verifyManagement(String host, boolean submittingCode);
+    protected abstract String managementText(String key);
     private CleanupUi cleanup;
 
     private LinearLayout stages, footer;
@@ -65,7 +68,7 @@ public abstract class MainActivity extends Activity {
      * Bumped whenever the user moves to another screen, so a worker that finishes afterwards (a connect that
      * succeeds after the user went Back) leaves the screen alone.
      */
-    int gen;
+    volatile int gen;
     /** The TV list on the find screen, refreshed as the finder hears from TVs. */
     private LinearLayout tvList;
     private View help;
@@ -105,7 +108,7 @@ public abstract class MainActivity extends Activity {
         manageHost = getIntent().getStringExtra("manage-tv-apps");
         if (manageHost != null) {
             int port = PairedAndroidUpdate.rememberedPort(this, manageHost);
-            if (port > 0) typed(manageHost + ":" + port); else showFind();
+            if (port > 0) typed(manageHost + ":" + port); else findManagedTv();
         }
         else if(getIntent().getBooleanExtra("choose-local",false)){showGuide();chooseLocal();}
         else if(getIntent().getBooleanExtra("prepared",false))showFind();
@@ -131,6 +134,7 @@ public abstract class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        gen++;
         stopFinders();
         work.shutdownNow();
         if (adb != null) {
@@ -198,6 +202,40 @@ public abstract class MainActivity extends Activity {
     }
 
     // Connect: finding the TV
+
+    private void findManagedTv() {
+        frame(CONNECT, Hero.Mode.SEARCH, getString(R.string.connecting_title), getString(R.string.connecting, manageHost));
+        back = () -> go(this::finish);
+        int g = gen;
+        work.execute(() -> {
+            if (verified(g, false, this::findManagedTv)) post(g, this::showFind);
+        });
+    }
+
+    private boolean verified(int g, boolean submittingCode, Runnable retry) {
+        if (manageHost == null) return true;
+        Grant grant = verifyManagement(manageHost, submittingCode);
+        if (g != gen || Thread.currentThread().isInterrupted()) return false;
+        if (grant == Grant.CURRENT) return true;
+        post(g, () -> {
+            boolean repair = grant == Grant.REJECTED;
+            frame(CONNECT, Hero.Mode.PROBLEM, getString(R.string.cleanup_manage),
+                    managementText(repair ? "pairing_rejected" : "reopenMiqatTv"));
+            if (repair) {
+                foot(Ui.primary(this, managementText("scan_qr"), v -> {
+                    setResult(RESULT_OK);
+                    finish();
+                }));
+            } else foot(Ui.primary(this, getString(R.string.try_again), v -> go(retry)));
+            managementBack();
+        });
+        return false;
+    }
+
+    private void managementBack() {
+        back = () -> go(this::finish);
+        foot(Ui.secondary(this, getString(R.string.back), v -> back.run()));
+    }
 
     private void showFind() {
         if(getIntent().getBooleanExtra("choose-local",false)&&localApk==null){chooseLocal();return;}
@@ -405,10 +443,11 @@ public abstract class MainActivity extends Activity {
         this.host = host;
         stopFinders();
         frame(CONNECT, Hero.Mode.SEARCH, getString(R.string.connecting_title), getString(R.string.connecting, host));
-        foot(Ui.secondary(this, getString(R.string.back), v -> go(this::showFind)));
-        back = () -> go(this::showFind);
+        back = () -> go(manageHost == null ? this::showFind : this::finish);
+        foot(Ui.secondary(this, getString(R.string.back), v -> back.run()));
         int g = gen;
         work.execute(() -> {
+            if (!verified(g, false, () -> connect(host, tls, classic))) return;
             Adb a;
             try {
                 a = adb();
@@ -437,6 +476,7 @@ public abstract class MainActivity extends Activity {
                 }
             }
             if (classic > 0) {
+                if (tls > 0 && !verified(g, false, () -> connect(host, 0, classic))) return;
                 post(g, this::showAllow);
                 try {
                     if (a.connect(host, classic)) {
@@ -464,7 +504,7 @@ public abstract class MainActivity extends Activity {
                 Ui.wide(this, 14));
         add(card, 14);
         add(waiting(getString(R.string.waiting)), 18);
-        foot(Ui.secondary(this, getString(R.string.back), v -> go(this::showFind)));
+        foot(Ui.secondary(this, getString(R.string.back), v -> back.run()));
     }
 
     // Connect: pairing
@@ -539,8 +579,8 @@ public abstract class MainActivity extends Activity {
             go(() -> pair(host, pp, c, tlsPort));
         });
         foot(pairButton);
-        foot(Ui.secondary(this, getString(R.string.back), v -> go(this::showFind)));
-        back = () -> go(this::showFind);
+        back = () -> go(manageHost == null ? this::showFind : this::finish);
+        foot(Ui.secondary(this, getString(R.string.back), v -> back.run()));
         code.post(code::focus);
     }
 
@@ -559,11 +599,19 @@ public abstract class MainActivity extends Activity {
         back = null;
         int g = gen;
         work.execute(() -> {
+            if (!verified(g, true, () -> connect(host, tlsPort, 0))) return;
             try {
                 Adb a = adb();
                 a.pair(host, pairPort, code);
                 a.disconnect();
-                if (a.connect(host, tlsPort)) {
+                if (manageHost != null) {
+                    post(g, () -> {
+                        frame(CONNECT, Hero.Mode.PAIR, getString(R.string.badge_wireless),
+                                managementText("reopenMiqatTv"));
+                        foot(Ui.primary(this, getString(R.string.stage_connect), v -> go(() -> connect(host, tlsPort, 0))));
+                        managementBack();
+                    });
+                } else if (a.connect(host, tlsPort)) {
                     connected(g, tlsPort);
                 } else {
                     fail(g, getString(R.string.error_connect, host));
@@ -604,6 +652,7 @@ public abstract class MainActivity extends Activity {
         back = () -> go(this::finish);
         int generation = gen;
         work.execute(() -> {
+            if (!verified(generation, false, () -> manage(port))) return;
             try {
                 Adb connection = adb();
                 PairedAndroidUpdate.verifyRemembered(this, manageHost, connection);

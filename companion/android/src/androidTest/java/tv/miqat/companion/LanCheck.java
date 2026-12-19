@@ -892,11 +892,42 @@ final class LanCheck {
                     return list.page.equals("tvs") && tile != null
                             && tile.getContentDescription().toString().endsWith(", " + list.t("connected"));
                 });
+                var preferences = list.prefs();
+                String language = preferences.getString("language", null);
+                try {
+                    for (String lang : new String[]{"en", "ar"}) {
+                        preferences.edit().putString("language", lang).apply();
+                        current = recreatePairing(test, current, installed);
+                        MainActivity phone = current;
+                        PhoneUiCheck.on(test, () -> phone.tab("tvs"));
+                        LiveUiCheck.untilUi(test, () -> phone.lanTvs.stream().anyMatch(tv -> tv.phone.pin.equals(saved.pin) && tv.online));
+                        PhoneUiCheck.on(test, () -> phone.body.findViewWithTag(tileTag).performClick());
+                        LiveUiCheck.untilUi(test, () -> !phone.networkBusy && !phone.remoteUi.remoteLoading);
+                        check(phone.ar == lang.equals("ar"));
+                        InstallationCheck.changedGrant(test, phone, () -> {
+                            pairing.revoke(phone.real().phone.id);
+                            long now = SystemClock.elapsedRealtime();
+                            String window = pairing.open(now), nonce = pairing.token();
+                            pairing.request(window, "Replacement", nonce, now);
+                            pairing.approve(nonce, now);
+                            Pairing.Grant next = pairing.poll(window, nonce, now);
+                            pairing.finish(next.id, next.secret, now);
+                            installed.put(new Phones.Phone(url, saved.pin, saved.certificate, next.id, next.secret,
+                                    saved.name, saved.profile, false));
+                        });
+                        Phones.Phone next = installed.read().stream().filter(p -> p.pin.equals(saved.pin)).findFirst().get();
+                        check(pairing.authenticate(next.id, next.secret));
+                    }
+                } finally {
+                    preferences.edit().putString("language", language).apply();
+                }
             } finally {
                 exchange.releaseReconnect.countDown();
-                installed.remove(saved);
+                for (Phones.Phone record : installed.read()) if (record.pin.equals(saved.pin)) {
+                    pairing.revoke(record.id);
+                    installed.remove(record);
+                }
             }
-            pairing.revoke(saved.id);
             fixture.store.remove(saved);
         } finally {
             exchange.releaseRequest.countDown();

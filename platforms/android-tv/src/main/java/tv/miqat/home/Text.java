@@ -436,6 +436,7 @@ final class Text {
     String pairingWaiting() { return ar ? "بانتظار إكمال الهاتف للإقران…" : "Waiting for the phone to complete pairing…"; }
     String pairingExpired() { return ar ? "انتهت صلاحية الرمز" : "Pairing code expired"; }
     String pairingEmpty() { return ar ? "لا توجد هواتف مقترنة" : "No paired phones"; }
+    String reopenMiqatTv() { return ar ? "أعد فتح ميقات على التلفاز المحدد للمتابعة." : "Reopen Miqat on the selected TV to continue."; }
     String pairProtocolUpdate() { return ar ? "حدّث ميقات على تلفازك" : "Update Miqat on your TV"; }
     String pairPhoneProtocolUpdate() { return ar ? "حدّث ميقات على هاتفك" : "Update Miqat on your phone"; }
     String pairingForeground() { return ar ? "يبقى الاتصال متاحاً أثناء فتح التطبيق" : "Connection is available while the app is open"; }
