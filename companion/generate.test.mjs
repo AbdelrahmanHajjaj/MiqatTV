@@ -693,16 +693,20 @@ test('paired settings honor each TV layout exclusion without changing the other 
     const original = read(path, ...args);
     if (!(path instanceof URL) || !path.pathname.endsWith('/shared/data/tv-ui-contract.json')) return original;
     const tv = JSON.parse(original);
-    tv.layout.platforms.webos.excluded.push({id: 'appearance.lighting', reason: 'Hidden on this layout.'});
+    for (const id of ['appearance.lighting', 'appearance.apply', 'appearance.position']) {
+      tv.layout.platforms.webos.excluded.push({id, reason: 'Hidden on this layout.'});
+    }
     return JSON.stringify(tv);
   });
   syncBuiltinESMExports();
   try {
     const {profiles} = generate();
-    const lighting = profile => profile.find(row => row.id === 'appearance.lighting');
-    assert.equal(lighting(profiles.lg).available, false);
-    assert.equal(lighting(profiles.lg).reason, 'Hidden on this layout.');
-    assert.equal(lighting(profiles.android).available, true);
+    for (const id of ['appearance.lighting', 'appearance.apply', 'appearance.position', 'appearance.compact-position']) {
+      const control = profiles.lg.find(row => row.id === id);
+      assert.equal(control.available, false, id);
+      assert.equal(control.reason, 'Hidden on this layout.', id);
+    }
+    assert.deepEqual(profiles.android, data.profiles.android);
   } finally {
     t.mock.restoreAll();
     syncBuiltinESMExports();

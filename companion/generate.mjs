@@ -487,11 +487,11 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
       const save = c.id === 'appearance.theme' || c.id === 'appearance.background' ? 'immediate' : c.save;
       return {...c, save, options, default:def ?? (c.kind==='toggle' ? String(trueIds.includes(c.id)) : c.kind==='number' ? '0' : options[0]?.value || ''),
         available:!unsupported.has(c.id) && !localAppearance(c.id) && !onDevice && !localPlayback,
-        reason:localAppearance(c.id) ? 'This action belongs to the Appearance preview on the TV.' :
-          unsupported.get(c.id) || (localPlayback ? 'Use the Play and Stop actions for this TV.' :
-            onDevice ? 'Change this setting on the TV.' : '')};
+        reason:unsupported.get(c.id) || (localAppearance(c.id) ? 'This action belongs to the Appearance preview on the TV.' :
+          localPlayback ? 'Use the Play and Stop actions for this TV.' : onDevice ? 'Change this setting on the TV.' : '')};
     });
-    entries.push(...extras.filter(x=>x.profiles?.includes(platform)||!x.profiles&&platform==='android').map(x=>({...x,available:true})));
+    entries.push(...extras.filter(x=>x.profiles?.includes(platform)||!x.profiles&&platform==='android')
+      .map(x=>unsupported.has(x.choiceSource) ? {...x,available:false,reason:unsupported.get(x.choiceSource)} : {...x,available:true}));
     if (platform === 'android') entries.push(...buttons.map(x=>({...x,available:true})));
     profiles[platform] = entries;
   }
