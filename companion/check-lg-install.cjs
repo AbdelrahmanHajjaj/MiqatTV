@@ -140,7 +140,10 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
       }
       installs++;
       if(disconnectAction!=='install/disconnect')stream.write(JSON.stringify({returnValue:true,details:{state:'STARTING'}})+'\n');
-      if(disconnectAction==='install/starting'){disconnectAction=null;reservation.pending=true;return done();}
+      if(disconnectAction==='install/starting'){
+        disconnectAction=null;reservation.pending=true;
+        return done('{"returnValue":true,"details":');
+      }
       if(installs===1||disconnectAction==='install/refuse'){
         disconnectAction=null;return json({returnValue:true,details:{state:'FAILED',reason:'fixture refusal'}});
       }

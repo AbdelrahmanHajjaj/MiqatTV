@@ -225,8 +225,12 @@ struct LGInstallation {
             if state == "STARTING" { started = true }
             if state == "INSTALLED" || state.hasPrefix("SUCCESS") { confirmed = true }
         }
-        if finished && (parsed.incomplete || (!confirmed && !started)) { throw Failure.invalidResponse }
-        return confirmed && !parsed.incomplete
+        if confirmed {
+            if finished && parsed.incomplete { throw Failure.invalidResponse }
+            return !parsed.incomplete
+        }
+        if finished && !started { throw Failure.invalidResponse }
+        return false
     }
 
     private static func frames(_ data: Data) throws -> (replies: [Reply], incomplete: Bool) {

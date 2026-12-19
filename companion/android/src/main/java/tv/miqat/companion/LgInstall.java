@@ -282,7 +282,6 @@ final class LgInstall implements AutoCloseable {
                     if (installation && exit == LgInstallSlot.expiredExit && raw.isEmpty()) throw new ReservationExpired();
                     if (exit != 0) throw new IOException("LG command failed");
                     if (installation) {
-                        frames(raw);
                         if (acknowledged) throw new OperationUnconfirmed("LG installation ended before confirmation");
                         throw new IOException("LG installation ended without a valid result");
                     }

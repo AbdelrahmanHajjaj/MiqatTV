@@ -320,11 +320,13 @@ enum LGInstallationCheck {
             precondition(FileManager.default.fileExists(atPath: retry.url.path))
         }
         let starting = #"{"returnValue":true,"details":{"state":"STARTING"}}"#
+        let partial = starting + "\n" + #"{"returnValue":true,"details":"#
         for terminal in [#"{"returnValue":false}"#, #"{"returnValue":true,"details":{"state":"FAILED"}}"#,
-                         "", "{", starting + "\n{", "{}", "invalid", String(repeating: " ", count: LGInstallation.responseLimit),
-                         "disconnected", starting] {
+                         "", "{", "{}", "invalid", String(repeating: " ", count: LGInstallation.responseLimit),
+                         "disconnected", starting, partial] {
             let lost = terminal == "disconnected"
-            let retained = lost || terminal == starting
+            let acknowledged = terminal == starting || terminal == partial
+            let retained = lost || acknowledged
             let package = try await stageUpdate(bytes, uptime: ProcessInfo.processInfo.systemUptime)
             defer { package.discard() }
             let tv = TV(digest: digest, before: "0.2.8", after: lost ? "0.2.28" : "0.2.8", terminal: terminal)
@@ -335,7 +337,7 @@ enum LGInstallationCheck {
                 preconditionFailure("An invalid or missing install response confirmed the update")
             } catch let failure as LGInstallation.Failure {
                 precondition((failure == .disconnected) == lost)
-                precondition((failure == .missingConfirmation) == (terminal == starting))
+                precondition((failure == .missingConfirmation) == acknowledged)
                 precondition(selected == retained && FileManager.default.fileExists(atPath: package.url.path) == retained)
             }
             let current = try await Guide(tv).read(tv)
@@ -343,7 +345,7 @@ enum LGInstallationCheck {
             precondition(commands == ["list", "prepare", "upload", "digest", "list", "install", "list"])
             let state = package.lgUpdateState(connected: true, installed: current, uptime: ProcessInfo.processInfo.systemUptime)
             precondition(state == (lost ? .noUpdate : retained ? .ready : .expired))
-            if terminal == starting {
+            if acknowledged {
                 do {
                     try await package.install(on: LGInstallation(transport: tv), verifyUpdate: { "0.2.8" },
                                               invalidated: { selected = false }) { _ in }
