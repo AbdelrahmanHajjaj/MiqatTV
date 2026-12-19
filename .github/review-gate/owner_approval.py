@@ -3,7 +3,8 @@
 pattern that matches a folder covers everything in it; backslashes and a leading `./` read as in a path). The file
 itself is always protected. A pull request that changes a protected path needs an owner's native approving review of
 its head, or the owner's OK confirmed at the kit's checkpoint, which the reviewer app posts as a review comment on that
-head. Used by the review gate, the review command and the ask hook; standard library only.
+head. So does one that changes a risky path or one of the reviewer's sensitive paths, kept here once for the gate and
+the reviewer. Used by the review gate, the review command and the ask hook; standard library only.
 """
 
 import functools
@@ -11,6 +12,10 @@ import re
 import unicodedata
 
 PATH = ".agents/owner-approval"
+RISKY_PATHS = (".github/workflows/**", ".github/review-gate/**", ".agents/**")
+SENSITIVE_PATHS = (".github/workflows/**", ".claude/**", ".codex/**", ".mcp.json", "**/*permission*",
+                   "**/*permission*/**", "**/*secret*", "**/*secret*/**", "**/*token*", "**/*token*/**",
+                   "**/*credential*", "**/*credential*/**", "**/*security*", "**/*security*/**")
 CONFIRMED = re.compile(r"Owner OK: protected paths — confirmed by ([A-Za-z0-9][A-Za-z0-9-]{0,38}) through the kit's local "
                        r"checkpoint\.")
 
