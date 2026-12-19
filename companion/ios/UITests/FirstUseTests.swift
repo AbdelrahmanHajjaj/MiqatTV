@@ -317,6 +317,12 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     private func checkSettingsFile(in app: XCUIApplication) {
+        tap(app.buttons["phone.radio.open"])
+        tap(app.buttons["radio.play"])
+        let status = app.staticTexts["radio.status"]
+        waitForRadioStatus(status, "On air", owner: .radio)
+        tap(app.buttons["radio.pause"])
+        waitForRadioStatus(status, "Paused", owner: .radio)
         tap(app.tabBars.buttons["Settings"])
         tap(app.buttons["files.open"])
         let save = app.buttons["files.export"]
@@ -342,6 +348,11 @@ final class FirstUseTests: XCTestCase {
         tap(load)
         tap(app.buttons["files.overwrite"])
         XCTAssertTrue(app.staticTexts["Settings saved"].waitForExistence(timeout: 10))
+        tap(app.tabBars.buttons["Prayer"])
+        XCTAssertTrue(app.switches["radio.resume"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.switches["radio.resume"].value as? String, "1")
+        XCTAssertFalse(status.exists, "Importing a new station must close the paused stream")
+        tap(app.tabBars.buttons["Settings"])
         tap(app.navigationBars["Settings files"].buttons.firstMatch)
         tap(app.buttons["Fasting reminders"])
         let mondays = app.switches["Mondays and Thursdays"]
@@ -363,7 +374,7 @@ final class FirstUseTests: XCTestCase {
         fixture.launchEnvironment["MIQAT_MANUAL_APK"] = "1"
         fixture.launchEnvironment["MIQAT_LG_UPDATE"] = "1"
         fixture.launchEnvironment["MIQAT_PHONE_SETTINGS"] = """
-        {"format":"tv.miqat.phone.settings","version":1,"settings":{"fasting.white-days":"true","fasting.monday-thursday":"true","radio.resume":"true","display.size":"120"}}
+        {"format":"tv.miqat.phone.settings","version":1,"settings":{"fasting.white-days":"true","fasting.monday-thursday":"true","radio.resume":"true","radio.station":"nablus","display.size":"120"}}
         """
         fixture.launch()
         checkSettingsFile(in: fixture)

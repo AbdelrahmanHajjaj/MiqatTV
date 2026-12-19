@@ -7,7 +7,7 @@ struct LGInstallation {
     private static let folder = "/media/developer/temp"
 
     enum Failure: Error, Equatable {
-        case changedPackage, downgrade, transferMismatch, invalidResponse, refused, unconfirmed, disconnected
+        case changedPackage, downgrade, transferMismatch, invalidResponse, refused, unconfirmed, missingConfirmation, disconnected
     }
 
     enum Stage: Sendable {
@@ -78,10 +78,12 @@ struct LGInstallation {
         }
     }
 
-    func install(_ file: URL, version: String, updateOnly: Bool = false, verifiedSHA256: String? = nil,
+    typealias UpdateCheck = @MainActor @Sendable () async throws -> Void
+
+    func install(_ file: URL, version: String, verifyUpdate: UpdateCheck? = nil, verifiedSHA256: String? = nil,
                  report: @Sendable (Stage) async -> Void) async throws {
         guard try LgPackage.version(of: file) == version else { throw Failure.changedPackage }
-        try await requireEligible(version, updateOnly: updateOnly)
+        try await requireEligible(version, updateOnly: verifyUpdate != nil)
         let digest = try Self.transferDigest(file, verifiedSHA256: verifiedSHA256)
         let remote = "\(Self.folder)/miqat-\(UUID().uuidString.lowercased()).ipk"
         let cleanup = Command("rm -f \(remote)")
@@ -97,18 +99,19 @@ struct LGInstallation {
             let hashReply = try await execute(Command("md5sum \(remote)"))
             let remoteHash = String(data: hashReply, encoding: .ascii)?.split(whereSeparator: \.isWhitespace).first
             guard remoteHash == digest[...] else { throw Failure.transferMismatch }
-            if updateOnly { try await requireEligible(version, updateOnly: true) }
+            if verifyUpdate != nil { try await requireEligible(version, updateOnly: true) }
+            await report(.installing)
+            try await verifyUpdate?()
         } catch {
             if !Task.isCancelled { _ = try? await execute(cleanup) }
             throw error
         }
 
-        await report(.installing)
         let install = Self.luna("com.webos.appInstallService/dev/install",
                                 json: #"{"id":"\#(LgPackage.packageID)","ipkUrl":"\#(remote)","subscribe":true}"#,
                                 streaming: true)
         let response = try await execute(install)
-        guard try Self.installCompleted(response) else { throw Failure.unconfirmed }
+        guard try Self.installCompleted(response) else { throw Failure.missingConfirmation }
 
         await report(.verifyingVersion)
         guard try await installedVersion() == version else { throw Failure.unconfirmed }

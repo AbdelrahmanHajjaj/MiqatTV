@@ -45,7 +45,7 @@ async function startPairing(){
 const api=http.createServer((req,res)=>{
   if(req.url==='/webos_rsa'){keyDownloads++;res.writeHead(200);res.end(privateKey);}
   else if(req.url==='/fixture.ipk'){res.writeHead(200);res.end(content);}
-  else if(req.url==='/fixture.qr'&&fixtureQr&&issuedQr<2){issuedQr++;res.writeHead(200);res.end(fixtureQr());}
+  else if(req.url==='/fixture.qr'&&fixtureQr&&issuedQr<3){issuedQr++;res.writeHead(200);res.end(fixtureQr());}
   else if(req.method==='POST'&&req.url==='/pairing/stall'){
     assert.equal(stallIdentity,false);stallIdentity=true;res.writeHead(204);res.end();
   }
@@ -61,7 +61,7 @@ const api=http.createServer((req,res)=>{
   else if(req.method==='POST'&&['/version/refuse','/version/disconnect','/version/older','/version/newer','/version/silent','/version/partial','/version/malformed','/version/oversized'].includes(req.url)){
     assert.equal(nextVersionFault,null);nextVersionFault=req.url.split('/').pop();res.writeHead(204);res.end();
   }
-  else if(req.method==='POST'&&['/install/disconnect','/install/refuse','/launch/disconnect','/transfer/stall','/transfer/current','/channel/stall','/channel/refuse'].includes(req.url)){
+  else if(req.method==='POST'&&['/install/disconnect','/install/starting','/install/refuse','/transfer/revoke','/launch/disconnect','/transfer/stall','/transfer/current','/channel/stall','/channel/refuse'].includes(req.url)){
     assert.equal(disconnectAction,null);disconnectAction=req.url.slice(1);res.writeHead(204);res.end();
   }
   else {res.writeHead(404);res.end();}
@@ -73,7 +73,7 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
        !timingSafeEqual(ctx.key.data,allowed.getPublicSSH())||(ctx.signature&&allowed.verify(ctx.blob,ctx.signature,ctx.hashAlgo)!==true))return ctx.reject(['publickey']);
     ctx.accept();
   });
-  client.on('ready',()=>{authenticated++;const pairedGeneration=issuedQr;client.on('session',(accept,reject)=>{
+  client.on('ready',()=>{authenticated++;const pairedGeneration=issuedQr;let uploadIdentityReads;client.on('session',(accept,reject)=>{
     if(disconnectAction==='channel/stall'){disconnectAction=null;return;}
     if(disconnectAction==='channel/refuse'){disconnectAction=null;return reject();}
     accept().on('exec',(accept,reject,info)=>{
@@ -88,6 +88,8 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
     match=command.match(/^md5sum (\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)$/);
     if(match){
       assert.deepEqual(files.get(match[1]),content);
+      uploadIdentityReads=identityReads;
+      if(disconnectAction==='transfer/revoke'){disconnectAction=null;pairing.revoke(pairing.list()[0].id);}
       if(disconnectAction==='transfer/stall'){disconnectAction=null;return;}
       if(disconnectAction==='transfer/current'){disconnectAction=null;version=packageVersion;}
       return done(createHash('md5').update(content).digest('hex')+'  '+match[1]+'\n');
@@ -107,13 +109,15 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
     }
     if(command.includes('luna://com.webos.appInstallService/dev/install')){
       const payload=JSON.parse(command.slice(command.indexOf(" '{")+2,-1));assert.equal(payload.id,'tv.miqat.webos');assert.deepEqual(files.get(payload.ipkUrl),content);
+      if(issuedQr)assert(identityReads>uploadIdentityReads,'Paired Install must check the live Miqat grant after upload');
       installs++;
+      if(disconnectAction!=='install/disconnect')stream.write(JSON.stringify({returnValue:true,details:{state:'STARTING'}})+'\n');
+      if(disconnectAction==='install/starting'){disconnectAction=null;return done();}
       if(installs===1||disconnectAction==='install/refuse'){
         disconnectAction=null;return json({returnValue:true,details:{state:'FAILED',reason:'fixture refusal'}});
       }
       version=packageVersion;
       if(disconnectAction==='install/disconnect'){disconnectAction=null;return client.end();}
-      stream.write(JSON.stringify({returnValue:true,details:{state:'STARTING'}})+'\n');
       stream.write(JSON.stringify({returnValue:true,details:{state:'INSTALLED'}})+'\n');return;
     }
     if(command.includes('luna://com.webos.applicationManager/launch')){
@@ -139,13 +143,13 @@ const listen=(server,port)=>new Promise((resolve,reject)=>{server.once('error',r
   assert.equal(silentReads,2,'both update paths reached the final unanswered version read over SSH');
   assert.equal(partialReads,2,'both update paths received a partial final version reply over SSH');
   assert.equal(identityTimeouts,2,'both verified update paths lost the paired LAN service while SSH stayed connected');
-  assert.equal(authenticated,39,'the remembered Updates path authenticates each check and install and reconnects only when requested');
-  assert.equal(installs,7,'the unconfirmed Install is never replayed');
+  assert.equal(authenticated,44,'the remembered Updates path authenticates each check and install and reconnects only when requested');
+  assert.equal(installs,8,'the unconfirmed Install is never replayed');
   assert.equal(launches,2,'the unconfirmed Launch is never replayed');
-  assert.equal(files.size,5,'only refused or unconfirmed installations leave fixture package files');
+  assert.equal(files.size,6,'only refused or unconfirmed installations leave fixture package files');
   assert.equal(keyDownloads,16,'explicit Remember-off attempts request the temporary Developer Mode key');
   assert.equal(launchesAtRevocation,launches,'Launch must never reach SSH after revocation');
-  assert.equal(issuedQr,2);assert.equal(grants.length,1);assert.ok(identityReads>=7,'pairing completion, Install and guide connections recheck the paired TV');
+  assert.equal(issuedQr,3);assert.equal(grants.length,1);assert.ok(identityReads>=7,'pairing completion, Install and guide connections recheck the paired TV');
   console.log('PASS: local SSH fixture observed only explicit Miqat operations; no arbitrary commands or automatic retry');
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{
   for(const client of clients)client.end();

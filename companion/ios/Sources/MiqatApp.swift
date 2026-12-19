@@ -82,7 +82,7 @@ struct PhoneRoot: View {
             }
             .onChange(of: store.preferences, initial: true) { _, prefs in
                 refreshAlerts()
-                radio.refreshMetadata(prefs)
+                radio.updatePreferences(prefs, adhanPlaying: adhan.prayer != nil)
             }
             .onChange(of: notifications.permission) { _, _ in refreshAlerts() }
             .onReceive(library.removedRecording, perform: removeVoiceReferences)

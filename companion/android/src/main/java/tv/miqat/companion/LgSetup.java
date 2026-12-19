@@ -480,9 +480,13 @@ final class LgSetup {
         return new Download(checked.value(), available && staging, status, checked.installed(), reconnect);
     }
 
-    String pairedVersion(LgInstall session) throws Exception {
+    private void verifyPeer(LgInstall session) throws Exception {
         if (session != client || Thread.currentThread().isInterrupted()) throw new InterruptedIOException("LG setup closed");
         LgPublicDownload.verifyPeer(a, pairedPin, address, pairedGrant);
+    }
+
+    String pairedVersion(LgInstall session) throws Exception {
+        verifyPeer(session);
         return session.installedVersion();
     }
 
@@ -650,7 +654,8 @@ final class LgSetup {
                 () -> {
                     if (staged != null && (!pkg.file.isFile() || !staged.matches()
                             || updateOnly && staged.remainingMillis(SystemClock.elapsedRealtime()) == 0)) return false;
-                    transport.install(pkg, updateOnly, (stage, percent) -> postStage(generation, stage.label, percent));
+                    transport.install(pkg, updateOnly ? () -> verifyPeer(transport) : null,
+                            (stage, percent) -> postStage(generation, stage.label, percent));
                     return true;
                 },
                 installed -> {

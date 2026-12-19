@@ -30,6 +30,7 @@ final class LgInstall implements AutoCloseable {
         Stage(String label) { this.label = label; }
     }
 
+    interface UpdateCheck { void verify() throws Exception; }
     interface Progress { void on(Stage stage, int percent); }
     private final JSch ssh=new JSch();
     private volatile Session session;
@@ -149,7 +150,8 @@ final class LgInstall implements AutoCloseable {
         if (!WebOsRelease.INSTANCE.canInstallPackage(installedVersion(), pkg.version, updateOnly))
             throw new IOException("Selected IPK is ineligible for the installed LG version");
     }
-    void install(LgPackage pkg, boolean updateOnly, Progress progress)throws Exception {
+    void install(LgPackage pkg, UpdateCheck paired, Progress progress)throws Exception {
+        boolean updateOnly = paired != null;
         LgPackage checked=LgPackage.read(pkg.file);
         if(!checked.version.equals(pkg.version))throw new IOException("Selected IPK changed");
         requireEligible(pkg, updateOnly);
@@ -184,7 +186,10 @@ final class LgInstall implements AutoCloseable {
             try(InputStream in=new FileInputStream(pkg.file)){byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)digest.update(b,0,n);}
             StringBuilder hash=new StringBuilder();for(byte b:digest.digest())hash.append(String.format(Locale.ROOT,"%02x",b&255));
             if(!hash.toString().equals(md5))throw new IOException("LG package transfer did not match");
-            if (updateOnly) requireEligible(pkg, true);
+            if (paired != null) {
+                requireEligible(pkg, true);
+                paired.verify();
+            }
             progress.on(Stage.INSTALL, -1);
             cleanup = false;
             luna("com.webos.appInstallService/dev/install",new JSONObject().put("id",LgPackage.ID).put("ipkUrl",remote).put("subscribe",true),true);
@@ -223,9 +228,11 @@ final class LgInstall implements AutoCloseable {
             while(true) {
                 for(InputStream stream:new InputStream[]{in,errors})while(stream.available()>0){int n=stream.read(b);if(n<0)break;ByteArrayOutputStream dest=stream==in?out:err;if(dest.size()+n>1048576)throw new IOException("LG response too large");dest.write(b,0,n);}
                 String raw=new String(out.toByteArray(),StandardCharsets.UTF_8);
+                boolean acknowledged = false;
                 if(installation)for(JSONObject frame:frames(raw)) {
                     if (!Boolean.TRUE.equals(frame.opt("returnValue"))) throw new IOException("LG refused package installation");
                     String state=frame.optJSONObject("details")==null?"":frame.getJSONObject("details").optString("state");
+                    if (state.equalsIgnoreCase("STARTING")) acknowledged = true;
                     if(state.toUpperCase(Locale.ROOT).contains("FAILED"))throw new IOException("LG package installation failed");
                     if(state.equalsIgnoreCase("installed")||state.toUpperCase(Locale.ROOT).startsWith("SUCCESS"))return raw;
                 }
@@ -236,6 +243,7 @@ final class LgInstall implements AutoCloseable {
                     if (exit < 0) throw new OperationUnconfirmed("LG channel closed before confirmation");
                     if (exit != 0) throw new IOException("LG command failed");
                     if (installation) {
+                        if (acknowledged) throw new OperationUnconfirmed("LG installation ended before confirmation");
                         throw new IOException("LG installation ended without a valid result");
                     }
                     return raw;

@@ -69,17 +69,17 @@ enum TVPackageDownload {
             }
         }
 
-        func install(on tv: LGInstallation, updateOnly: Bool, invalidated: @MainActor () -> Void,
+        func install(on tv: LGInstallation, verifyUpdate: LGInstallation.UpdateCheck?, invalidated: @MainActor () -> Void,
                      report: @Sendable (LGInstallation.Stage) async -> Void) async throws {
             do {
                 guard let version else { throw LGInstallation.Failure.changedPackage }
-                try await tv.install(url, version: version, updateOnly: updateOnly, verifiedSHA256: verifiedUpdate?.sha256, report: report)
+                try await tv.install(url, version: version, verifyUpdate: verifyUpdate, verifiedSHA256: verifiedUpdate?.sha256, report: report)
             } catch {
                 let failed = error as? LGInstallation.Failure
-                let interrupted = failed == .disconnected || error is CancellationError
+                let interrupted = failed == .missingConfirmation || TVPackageDownload.interruptedLGCheck(error) || error is CancellationError
                 let retry = interrupted && verifiedUpdate != nil &&
                     lgUpdateState(connected: false, installed: nil, uptime: ProcessInfo.processInfo.systemUptime) == .disconnected
-                if !retry && (updateOnly || failed == .changedPackage || error is LgPackage.Invalid) {
+                if !retry && (verifyUpdate != nil || failed == .changedPackage || error is LgPackage.Invalid) {
                     discard()
                     await invalidated()
                 }

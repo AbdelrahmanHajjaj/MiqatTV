@@ -142,10 +142,10 @@ final class LGSetup: ObservableObject {
         }
     }
 
-    func install(_ package: TVPackageDownload.Package, updateOnly: Bool, invalidated: @escaping @MainActor () -> Void) {
+    func install(_ package: TVPackageDownload.Package, verifyUpdate: LGInstallation.UpdateCheck?, invalidated: @escaping @MainActor () -> Void) {
         guard let client, let version = package.version, !busy else { return }
         run("lg_sending") {
-            try await package.install(on: LGInstallation(transport: client), updateOnly: updateOnly, invalidated: invalidated) { update in
+            try await package.install(on: LGInstallation(transport: client), verifyUpdate: verifyUpdate, invalidated: invalidated) { update in
                 await self.report(update)
             }
             try Task.checkCancellation()

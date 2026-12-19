@@ -336,9 +336,12 @@ final class TvUpdates {
                 requireSelection(target, checked, chosenChannel, generation);
                 return installed;
             }, directory -> update.transfer().download(directory, receiving), pkg -> {
-                verify(target, host, grant);
-                requireSelection(target, checked, chosenChannel, generation);
-                transport.install(pkg, true, (stage, percent) -> progress(generation, stage.label, percent));
+                LgInstall.UpdateCheck paired = () -> {
+                    verify(target, host, grant);
+                    requireSelection(target, checked, chosenChannel, generation);
+                };
+                paired.verify();
+                transport.install(pkg, paired, (stage, percent) -> progress(generation, stage.label, percent));
                 return pkg.version;
             }));
         }, completed -> {

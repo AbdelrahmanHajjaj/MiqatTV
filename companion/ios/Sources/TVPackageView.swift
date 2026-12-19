@@ -147,7 +147,7 @@ struct TVPackageView: View {
                                     if setup == .lg {
                                         verifyLG {
                                             guard self.package?.url == package.url, canInstall(package) else { return }
-                                            lg.install(package, updateOnly: updatingLG != nil) {
+                                            lg.install(package, verifyUpdate: installCheck) {
                                                 if self.package?.url == package.url {
                                                     self.package = nil
                                                     downloadOnConnect = false
@@ -575,6 +575,11 @@ struct TVPackageView: View {
                 NavigationLink(preferences.text("tv_already")) { TVPairing(preferences: preferences) }
             }
         }
+    }
+
+    private var installCheck: LGInstallation.UpdateCheck? {
+        guard updatingLG != nil else { return nil }
+        return { try await requireLGGrant() }
     }
 
     private func authorizeLG() async -> Bool {
