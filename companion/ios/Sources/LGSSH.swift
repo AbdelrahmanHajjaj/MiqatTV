@@ -160,15 +160,20 @@ final class LGSSH: LGInstallation.Transport, @unchecked Sendable {
     }
 
     private func execute(_ command: LGInstallation.Command, progress: (Double) -> Void) throws -> Data {
-        guard let session, libssh2_userauth_authenticated(session) == 1,
-              let channel = libssh2_channel_open_ex(session, "session", 7, 2 * 1024 * 1024, 32768, nil, 0) else {
+        guard let session, libssh2_userauth_authenticated(session) == 1 else {
+            throw LGInstallation.Failure.disconnected
+        }
+        guard let channel = libssh2_channel_open_ex(session, "session", 7, 2 * 1024 * 1024, 32768, nil, 0) else {
+            if libssh2_session_last_errno(session) == LIBSSH2_ERROR_CHANNEL_FAILURE { throw LGInstallation.Failure.refused }
             throw LGInstallation.Failure.disconnected
         }
         defer { _ = libssh2_channel_free(channel) }
-        guard libssh2_channel_handle_extended_data2(channel, LIBSSH2_CHANNEL_EXTENDED_DATA_IGNORE) == 0,
-              libssh2_channel_process_startup(channel, "exec", 4, command.text, UInt32(command.text.utf8.count)) == 0 else {
+        guard libssh2_channel_handle_extended_data2(channel, LIBSSH2_CHANNEL_EXTENDED_DATA_IGNORE) == 0 else {
             throw LGInstallation.Failure.disconnected
         }
+        let startup = libssh2_channel_process_startup(channel, "exec", 4, command.text, UInt32(command.text.utf8.count))
+        if startup == LIBSSH2_ERROR_CHANNEL_REQUEST_DENIED { throw LGInstallation.Failure.refused }
+        guard startup == 0 else { throw LGInstallation.Failure.disconnected }
         let deadline = DispatchTime.now() + .seconds(180)
         if let input = command.input { try send(input, channel: channel, deadline: deadline, report: progress) }
         guard libssh2_channel_send_eof(channel) == 0 else { throw LGInstallation.Failure.disconnected }

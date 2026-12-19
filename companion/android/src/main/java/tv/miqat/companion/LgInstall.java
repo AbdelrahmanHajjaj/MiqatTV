@@ -267,7 +267,7 @@ final class LgInstall implements AutoCloseable {
                 for(InputStream stream:new InputStream[]{in,errors})while(stream.available()>0){int n=stream.read(b);if(n<0)break;ByteArrayOutputStream dest=stream==in?out:err;if(dest.size()+n>1048576)throw new IOException("LG response too large");dest.write(b,0,n);}
                 String raw=new String(out.toByteArray(),StandardCharsets.UTF_8);
                 boolean acknowledged = false;
-                if(installation)for(JSONObject frame:frames(raw)) {
+                if(installation)for(JSONObject frame:frames(raw, true)) {
                     if (!Boolean.TRUE.equals(frame.opt("returnValue"))) throw new InstallRefused("LG refused package installation");
                     String state=frame.optJSONObject("details")==null?"":frame.getJSONObject("details").optString("state");
                     if (state.equalsIgnoreCase("STARTING")) acknowledged = true;
@@ -282,6 +282,7 @@ final class LgInstall implements AutoCloseable {
                     if (installation && exit == LgInstallSlot.expiredExit && raw.isEmpty()) throw new ReservationExpired();
                     if (exit != 0) throw new IOException("LG command failed");
                     if (installation) {
+                        frames(raw);
                         if (acknowledged) throw new OperationUnconfirmed("LG installation ended before confirmation");
                         throw new IOException("LG installation ended without a valid result");
                     }
@@ -303,6 +304,10 @@ final class LgInstall implements AutoCloseable {
         }
     }
     static List<JSONObject> frames(String value)throws IOException,JSONException {
+        return frames(value, false);
+    }
+
+    private static List<JSONObject> frames(String value, boolean streaming) throws IOException, JSONException {
         List<JSONObject> out=new ArrayList<>();int start=-1,depth=0;boolean quoted=false,escape=false;
         for(int i=0;i<value.length();i++) {
             char c=value.charAt(i);
@@ -311,6 +316,7 @@ final class LgInstall implements AutoCloseable {
             else if(c=='\"')quoted=true;else if(c=='{'||c=='[')depth++;else if((c=='}'||c==']')&&--depth==0){out.add(new JSONObject(value.substring(start,i+1)));start=-1;}
             if(depth>32)throw new IOException("LG response nesting too deep");
         }
+        if (!streaming && start >= 0) throw new IOException("Incomplete LG response");
         return out;
     }
     @Override public void close(){closed=true;Session s=session;if(s!=null)s.disconnect();try{ssh.removeAllIdentity();}catch(JSchException ignored){Log.w(TAG,"Releasing SSH identities failed",ignored); }}

@@ -132,7 +132,7 @@ struct LGInstallation {
         var confirmed = false
         do {
             let response = try await execute(install)
-            guard try Self.installCompleted(response) else { throw Failure.missingConfirmation }
+            guard try Self.installCompleted(response, finished: true) else { throw Failure.missingConfirmation }
             confirmed = true
             await report(.verifyingVersion)
             guard try await installedVersion() == version else { throw Failure.unconfirmed }
@@ -214,15 +214,18 @@ struct LGInstallation {
         return reply
     }
 
-    static func installCompleted(_ data: Data) throws -> Bool {
+    static func installCompleted(_ data: Data, finished: Bool = false) throws -> Bool {
         let parsed = try frames(data)
         var confirmed = false
+        var started = false
         for frame in parsed.replies {
             let state = frame.details?.state?.uppercased() ?? ""
             guard let accepted = frame.returnValue else { throw Failure.invalidResponse }
             if !accepted || state.contains("FAILED") { throw Failure.refused }
+            if state == "STARTING" { started = true }
             if state == "INSTALLED" || state.hasPrefix("SUCCESS") { confirmed = true }
         }
+        if finished && (parsed.incomplete || (!confirmed && !started)) { throw Failure.invalidResponse }
         return confirmed && !parsed.incomplete
     }
 

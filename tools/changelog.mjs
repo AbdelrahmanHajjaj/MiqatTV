@@ -106,9 +106,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       process.stdout.write(appChangelog(staged));
     } else {
       const {highlights, changes} = staged.releases[0];
-      for (const [language, heading, empty] of [['en', 'Changes', 'No user-visible changes.'],
-        ['ar', 'التغييرات', 'لا توجد تغييرات ظاهرة للمستخدم.']]) {
-        console.log('## ' + heading + '\n\n' + ((highlights ?? changes).map(change => '- ' + change[language]).join('\n') || empty) + '\n');
+      for (const [language, heading, full, empty] of [['en', 'Changes', 'All changes', 'No user-visible changes.'],
+        ['ar', 'التغييرات', 'كل التغييرات', 'لا توجد تغييرات ظاهرة للمستخدم.']]) {
+        const bullets = entries => entries.map(change => '- ' + change[language]).join('\n');
+        console.log('## ' + heading + '\n\n' + (bullets(highlights ?? changes) || empty) + '\n');
+        if (highlights) console.log('<details><summary>' + full + '</summary>\n\n' + bullets(changes) + '\n\n</details>\n');
       }
     }
   }

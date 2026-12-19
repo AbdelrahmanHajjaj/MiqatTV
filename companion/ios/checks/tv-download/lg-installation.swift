@@ -62,10 +62,6 @@ enum LGInstallationCheck {
         try await rejects(package, on: refused, with: .refused,
                           after: ["list", "prepare", "upload", "digest", "list", "install"])
 
-        let stalled = TV(digest: digest, after: "0.2.28", terminal: "")
-        try await rejects(package, on: stalled, with: .missingConfirmation,
-                          after: ["list", "prepare", "upload", "digest", "list", "install"])
-
         let stale = TV(digest: digest, after: "0.2.27")
         try await rejects(package, on: stale, with: .unconfirmed,
                           after: ["list", "prepare", "upload", "digest", "list", "install", "list"])
@@ -325,7 +321,8 @@ enum LGInstallationCheck {
         }
         let starting = #"{"returnValue":true,"details":{"state":"STARTING"}}"#
         for terminal in [#"{"returnValue":false}"#, #"{"returnValue":true,"details":{"state":"FAILED"}}"#,
-                         "{}", "invalid", String(repeating: " ", count: LGInstallation.responseLimit), "disconnected", starting] {
+                         "", "{", starting + "\n{", "{}", "invalid", String(repeating: " ", count: LGInstallation.responseLimit),
+                         "disconnected", starting] {
             let lost = terminal == "disconnected"
             let retained = lost || terminal == starting
             let package = try await stageUpdate(bytes, uptime: ProcessInfo.processInfo.systemUptime)

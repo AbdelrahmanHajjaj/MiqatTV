@@ -48,8 +48,10 @@ const expected = stagingChangelog(changelog, version);
 const run = mode => execFileSync(process.execPath, [fileURLToPath(new URL('./changelog.mjs', import.meta.url)), mode, version], {encoding: 'utf8'});
 assert.equal(run('--staging'), appChangelog(expected));
 const notes = run('--notes');
-for (const {en, ar} of expected.releases[0].highlights ?? expected.releases[0].changes) {
+const {highlights = [], changes} = expected.releases[0];
+for (const {en, ar} of [...highlights, ...changes]) {
   assert.ok(notes.includes('- ' + en + '\n') && notes.includes('- ' + ar + '\n'));
 }
+if (highlights.length) assert.equal(notes.match(/<details>/g)?.length, 2);
 assert.ok(notes.includes('## Changes\n') && notes.includes('## التغييرات\n'));
 console.log('PASS: bilingual changelog validation, rendering, bundled app copy and release gate');

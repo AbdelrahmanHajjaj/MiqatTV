@@ -197,7 +197,7 @@ final class LgInstallCheck {
         } catch (com.jcraft.jsch.JSchException refused) {
             CompanionCheck.check(tv.installedVersion().equals("0.2.0"), "An explicit channel refusal must stay terminal on working SSH");
         }
-        for (String fault : List.of("malformed", "oversized")) {
+        for (String fault : List.of("malformed", "oversized", "truncated")) {
             armFixture("version/" + fault);
             try {
                 tv.installedVersion();

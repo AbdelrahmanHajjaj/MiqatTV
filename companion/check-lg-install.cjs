@@ -59,7 +59,7 @@ const api=http.createServer((req,res)=>{
   else if(req.method==='POST'&&['/installed/older','/installed/current'].includes(req.url)){
     version=req.url==='/installed/older'?'0.2.0':packageVersion;res.writeHead(204);res.end();
   }
-  else if(req.method==='POST'&&['/version/refuse','/version/disconnect','/version/older','/version/newer','/version/silent','/version/partial','/version/malformed','/version/oversized'].includes(req.url)){
+  else if(req.method==='POST'&&['/version/refuse','/version/disconnect','/version/older','/version/newer','/version/silent','/version/partial','/version/malformed','/version/oversized','/version/truncated'].includes(req.url)){
     assert.equal(nextVersionFault,null);nextVersionFault=req.url.split('/').pop();res.writeHead(204);res.end();
   }
   else if(req.method==='POST'&&req.url==='/reservation/expire'){
@@ -121,6 +121,7 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
       if(fault==='disconnect')return client.end();
       if(fault==='silent'){silentReads++;return;}
       if(fault==='partial'){partialReads++;stream.write('{"returnValue":true,"apps":[');return;}
+      if(fault==='truncated')return done('{"returnValue":true,"apps":[]}\n{');
       if(fault==='malformed')return done('[]');
       if(fault==='oversized')return stream.write(Buffer.alloc(1024*1024+1,32),()=>{stream.exit(0);stream.end();});
       if(fault==='refuse')return json({returnValue:false});
