@@ -100,8 +100,8 @@ function validatePatch(expected, changes, knownCatalog) {
   edits.forEach(function (id) { validate(id, changes[id]); request[id] = changes[id]; });
   if (request['prayer.location'] !== undefined) {
     var city = core.city(request['prayer.location']);
-    if (request['prayer.method'] === undefined) { request['prayer.method'] = city.method; }
-    if (request['prayer.asr'] === undefined) { request['prayer.asr'] = city.hanafi ? 'hanafi' : 'shafi'; }
+    if (specs['prayer.method'] && request['prayer.method'] === undefined) { request['prayer.method'] = city.method; }
+    if (specs['prayer.asr'] && request['prayer.asr'] === undefined) { request['prayer.asr'] = city.hanafi ? 'hanafi' : 'shafi'; }
   }
   edits = Object.keys(request);
   if (edits.indexOf('device.startup') >= 0 && edits.length !== 1) { throw new Error('Save startup separately'); }

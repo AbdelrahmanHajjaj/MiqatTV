@@ -19,14 +19,24 @@ for (const name of ['compat.js', 'adhan.js', 'data.js', 'kotlin-kotlin-stdlib.js
   vm.runInContext(fs.readFileSync(path.join(__dirname, 'build/app', name), 'utf8'), legacy);
 }
 const A = legacy.Miqat, data = legacy.MiqatData;
-const companionModule = {exports:{}};
 const companionCatalog = JSON.parse(fs.readFileSync(path.join(__dirname,'build/service/companion-catalog.json')));
-vm.runInNewContext(fs.readFileSync(path.join(__dirname,'service/companion-settings.js'),'utf8'), {
-  module:companionModule, require(name) {
-    return name === './core' ? A : name === './Miqat-core' ? legacy['tv.miqat:core'] : companionCatalog;
-  }
-});
-require('./test-companion-settings.cjs')(companionModule.exports,A);
+function companionSettings(catalog) {
+  const companionModule = {exports:{}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'service/companion-settings.js'),'utf8'), {
+    module:companionModule, require(name) {
+      return name === './core' ? A : name === './Miqat-core' ? legacy['tv.miqat:core'] : catalog;
+    }
+  });
+  return companionModule.exports;
+}
+require('./test-companion-settings.cjs')(companionSettings(companionCatalog),A);
+const cityOnly = companionSettings(companionCatalog.map(c =>
+  ['prayer.method','prayer.asr'].includes(c.id) ? {...c, available:false} : c));
+const cityState = {prefs:A.prefs({city:'cairo', method:A.city('cairo').method, hanafi:true})};
+const changedCity = cityOnly.patch(cityState, cityOnly.snapshot(cityState).values, {'prayer.location':'london'}).prefs;
+assert.equal(changedCity.city, 'london');
+assert.equal(changedCity.method, cityState.prefs.method);
+assert.equal(changedCity.hanafi, cityState.prefs.hanafi);
 const preset = legacy['tv.miqat:core'].tv.miqat.core.parseThemePreset('{"version":1,"lighting":35}', [], [], [], []);
 assert.equal(preset.lighting, 35);
 require('./test-companion-settings.cjs')(require('./build/service/companion-settings'),require('./build/service/core'));

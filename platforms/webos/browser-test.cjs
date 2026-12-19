@@ -2073,14 +2073,14 @@ const server = http.createServer((req, res) => {
         return bindings;
       }
       async function collect(section) {
-        const bound = await page.locator('.settings-rows button:not([data-action=carousel-step])').evaluateAll(items => items.map(el => ({
-          id: el.getAttribute('data-ui'), kind: el.getAttribute('data-ui-kind'), label: el.firstChild.textContent,
-          editor: el.querySelector('.segments') ? 'segments' : el.querySelector('.carousel-cards') ? 'carousel' : 'list',
-          role: el.getAttribute('role'), checked: el.getAttribute('aria-checked'),
-          action: el.getAttribute('data-action'), values: JSON.parse(el.getAttribute('data-ui-values')),
-          indexes: Array.from(el.querySelectorAll('.segment'), segment => Number(segment.dataset.choiceIndex))
-        })));
-        const state = await page.evaluate(() => ({
+        const {bound, ...state} = await page.locator('.settings-rows button:not([data-action=carousel-step])').evaluateAll(items => ({
+          bound: items.map(el => ({
+            id: el.getAttribute('data-ui'), kind: el.getAttribute('data-ui-kind'), label: el.firstChild.textContent,
+            editor: el.querySelector('.segments') ? 'segments' : el.querySelector('.carousel-cards') ? 'carousel' : 'list',
+            role: el.getAttribute('role'), checked: el.getAttribute('aria-checked'),
+            action: el.getAttribute('data-action'), values: JSON.parse(el.getAttribute('data-ui-values')),
+            indexes: Array.from(el.querySelectorAll('.segment'), segment => Number(segment.dataset.choiceIndex))
+          })),
           mode: document.getElementById('stage').getAttribute('data-layout'),
           customize: document.querySelector('[data-action=appearance-customize]')?.getAttribute('aria-expanded') === 'true',
           showInput: window.Miqat.prefs(JSON.parse(localStorage.getItem('fixture')).prefs).bootToInput,
