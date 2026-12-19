@@ -7,7 +7,6 @@ struct TVPackageView: View {
         let id: String
         let en: String
         let ar: String
-        let manageAppsReopen: Localized<String>?
     }
 
     private static let platforms: [Platform] = PhoneData.load("tv-platforms")
@@ -108,7 +107,7 @@ struct TVPackageView: View {
                     NavigationLink(preferences.text("scan_qr")) { TVPairing(preferences: preferences) }
                 } else {
                     if let failure = android.verificationFailure {
-                        if failure == "disconnected" { reopenMiqat }
+                        if failure == "disconnected" { Text(preferences.text("tv_reopen_miqat")) }
                         else { Text(preferences.text(failure)) }
                     }
                     Button(preferences.text("refresh")) { android.prepareCleanup(reconnect: !preparingWireless) }
@@ -216,12 +215,6 @@ struct TVPackageView: View {
         }
     }
 
-    @ViewBuilder private var reopenMiqat: some View {
-        if let instruction = Self.platforms.first(where: { $0.id == "android" })?.manageAppsReopen {
-            Text(instruction.value(preferences.arabic))
-        }
-    }
-
     private var androidConnection: some View {
         Section {
             if !android.connected {
@@ -310,7 +303,7 @@ struct TVPackageView: View {
                     Button(preferences.text("tv_adb_pair_wireless")) { android.pair() }
                         .disabled(task != nil || importing || android.pairingCode.isEmpty)
                 } else {
-                    if managedTV != nil { reopenMiqat }
+                    if managedTV != nil { Text(preferences.text("tv_reopen_miqat")) }
                     Button(preferences.text("lg_connect")) { android.connect() }
                         .disabled(task != nil || importing)
                 }

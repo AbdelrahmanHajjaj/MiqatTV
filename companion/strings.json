@@ -661,5 +661,6 @@
   "phone_test_finished":{"en":"Test finished","ar":"انتهى الاختبار"},
   "phone_test_sent":{"en":"Test notification sent","ar":"أُرسل إشعار الاختبار"},
   "phone_test_failed":{"en":"Could not schedule the test","ar":"تعذّرت جدولة الاختبار"},
-  "phone_alert_schedule_failed":{"en":"Some alerts could not be scheduled","ar":"تعذّرت جدولة بعض التنبيهات"}
+  "phone_alert_schedule_failed":{"en":"Some alerts could not be scheduled","ar":"تعذّرت جدولة بعض التنبيهات"},
+  "tv_reopen_miqat":{"en":"Reopen Miqat on the selected TV to continue.","ar":"أعد فتح ميقات على التلفاز المحدد للمتابعة."}
 }

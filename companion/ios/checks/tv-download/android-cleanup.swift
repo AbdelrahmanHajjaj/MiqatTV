@@ -2,15 +2,6 @@ import Foundation
 
 enum AndroidCleanupCheck {
     static func run() async throws {
-        struct Platform: Decodable {
-            let id: String
-            let manageAppsReopen: [String: String]?
-        }
-        let data = try Data(contentsOf: URL(fileURLWithPath: "shared/data/tv-platforms.json"))
-        let platforms = try JSONDecoder().decode([Platform].self, from: data)
-        let guide = platforms.first { $0.id == "android" }?.manageAppsReopen
-        precondition(guide?["en"]?.contains("Reopen Miqat") == true && guide?["ar"]?.contains("افتح ميقات") == true)
-        precondition(platforms.first { $0.id == "lg" }?.manageAppsReopen == nil)
         let path = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: path) }
         let tv = TV(path: path)

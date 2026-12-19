@@ -1107,8 +1107,8 @@ final class FirstUseTests: XCTestCase {
         let refresh = app.buttons[arabic ? "تحديث من التلفاز" : "Refresh from TV"]
         let scan = app.buttons[arabic ? "مسح رمز التلفاز" : "Scan TV QR code"]
         let connect = app.buttons[arabic ? "الاتصال بالتلفاز" : "Connect to TV"]
-        let reopen = app.staticTexts[arabic ? "افتح ميقات مجددًا على التلفاز المحدد، ثم أعد المحاولة."
-            : "Reopen Miqat on the selected TV, then try again."]
+        let reopen = app.staticTexts[arabic ? "أعد فتح ميقات على التلفاز المحدد للمتابعة."
+            : "Reopen Miqat on the selected TV to continue."]
         XCTAssertTrue(reopen.waitForExistence(timeout: 10))
         reveal(refresh, in: app)
         XCTAssertTrue(reopen.isHittable)
