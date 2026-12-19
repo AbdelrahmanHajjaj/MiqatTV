@@ -86,7 +86,7 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     func testDeferLocationInArabic() {
-        let app = launch(language: "ar", region: "EG", fixture: true, comparisonCity: "cairo")
+        let app = launch(language: "ar", region: "EG", fixture: true, manageApps: true, comparisonCity: "cairo")
         XCTAssertTrue(app.staticTexts["مرحبًا بك في ميقات"].waitForExistence(timeout: 10))
         tap(app.buttons["ابدأ الآن"])
         let deferLocation = app.buttons["الإعداد لاحقاً"]
@@ -113,6 +113,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(pair.isHittable && setupTV.isHittable)
         XCTAssertEqual(pair.frame.midY, setupTV.frame.midY, accuracy: 2)
         XCTAssertGreaterThan(pair.frame.midX, setupTV.frame.midX)
+        checkUnverifiedManageTVApps(in: app, arabic: true)
         setSwitch(app.switches["تجربة أجهزة افتراضية"], enabled: true, arabic: true)
         tap(app.buttons["Android / Google TV"])
         tap(app.segmentedControls.buttons["التحكّم"])
@@ -316,6 +317,14 @@ final class FirstUseTests: XCTestCase {
 
     @MainActor
     func testOfflinePhoneSettingsAndTVDemo() {
+        let fixture = launch(fixture: true, manageApps: true)
+        tap(fixture.buttons["Get started"])
+        tap(fixture.buttons["Set up later"])
+        finishSetup(in: fixture)
+        tap(fixture.tabBars.buttons["TV"])
+        checkUnverifiedManageTVApps(in: fixture, arabic: false)
+        fixture.terminate()
+
         let app = launch()
         tap(app.buttons["Get started"])
         tap(app.buttons["Set up later"])
@@ -1094,11 +1103,36 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(language: String = "en", region: String = "US", fixture: Bool = false,
+    private func checkUnverifiedManageTVApps(in app: XCUIApplication, arabic: Bool) {
+        let setup = arabic ? "إعداد تلفازي" : "Set up my TV"
+        tap(app.buttons[setup])
+        tap(app.buttons[arabic ? "تثبيت ميقات على تلفاز Android" : "Install Miqat on Android TV"])
+        let refresh = app.buttons[arabic ? "تحديث من التلفاز" : "Refresh from TV"]
+        let scan = app.buttons[arabic ? "مسح رمز التلفاز" : "Scan TV QR code"]
+        let connect = app.buttons[arabic ? "الاتصال بالتلفاز" : "Connect to TV"]
+        let reopen = app.staticTexts[arabic ? "أعد فتح ميقات على التلفاز المحدد للمتابعة."
+            : "Reopen Miqat on the selected TV to continue."]
+        XCTAssertTrue(reopen.waitForExistence(timeout: 10))
+        reveal(refresh, in: app)
+        XCTAssertTrue(reopen.isHittable)
+        XCTAssertFalse(connect.exists || scan.exists)
+        tap(app.buttons[arabic ? "تفعيل تصحيح الأخطاء عبر الشبكة" : "Enable network debugging"])
+        reveal(refresh, in: app)
+        tap(refresh)
+        reveal(scan, in: app)
+        XCTAssertFalse(reopen.exists || connect.exists || refresh.exists)
+        tap(app.navigationBars[arabic ? "إدارة تطبيقات التلفاز" : "Manage TV apps"].buttons.firstMatch)
+        tap(app.navigationBars[setup].buttons.firstMatch)
+        XCTAssertTrue(app.buttons[setup].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func launch(language: String = "en", region: String = "US", fixture: Bool = false, manageApps: Bool = false,
                         comparisonCity: String? = nil, scheduledVoice: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
         let app = fixture ? XCUIApplication(bundleIdentifier: "tv.miqat.ios.fixture") : XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "\(language)_\(region)"]
+        if manageApps { app.launchEnvironment["MIQAT_MANAGE_APPS"] = "1" }
         if let scheduledVoice { app.launchEnvironment["MIQAT_SCHEDULED_VOICE"] = scheduledVoice }
         if let comparisonCity { app.launchEnvironment["MIQAT_REFERENCE_CITY"] = comparisonCity }
         app.launch()

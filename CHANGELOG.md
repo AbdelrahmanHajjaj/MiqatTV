@@ -7,6 +7,7 @@ Nothing yet.
 
 ## v0.8.0
 
+- On iPhone, Manage TV Apps lets you retry after reopening Miqat or scan again if the pairing has changed.
 - On iPhone, Stop Radio and Cancel Test Adhan remain available during a temporary refresh failure if the paired TV had offered them.
 - On Android, you can still stop TV radio or cancel a test Adhan if the paired TV previously offered that action and its controls temporarily fail to refresh.
 - On LG, a paired phone can select the TV’s saved Custom palette, more backgrounds, and its system language and clock format.
