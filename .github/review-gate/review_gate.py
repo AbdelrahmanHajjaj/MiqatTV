@@ -48,7 +48,6 @@ LABELS_VARIABLE = "REVIEW_GATE_LABELS"
 CONTEXT = "review-gate"
 DECISIONS = ("APPROVED", "CHANGES_REQUESTED")
 SUBMITTED = (*DECISIONS, "DISMISSED")
-HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@", re.MULTILINE)
 COMPARE_FILE_LIMIT = 300
 PULL_FILE_LIMIT = 3000
 OWNER_LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")
@@ -166,6 +165,12 @@ class Api:
                 return False
             raise
         return found.get("permission") == "admin"
+
+
+def changed_lines(patch):
+    """A file patch's added and removed lines in order, without hunk headers or context, so a change of the base
+    branch next to them leaves it the same."""
+    return "\n".join(line for line in patch.splitlines() if line[:1] in ("+", "-", "\\"))
 
 
 def same_login(first, second):
@@ -415,7 +420,7 @@ class Gate:
         if files is None or len(files) >= COMPARE_FILE_LIMIT:
             return None
         return sorted((entry["filename"], entry.get("previous_filename") or "", entry["status"],
-                       HUNK_HEADER.sub("@@", entry["patch"]) if "patch" in entry else "blob " + entry.get("sha", ""))
+                       changed_lines(entry["patch"]) if "patch" in entry else "blob " + entry.get("sha", ""))
                       for entry in files)
 
     def same_patch(self, base, before, after):
