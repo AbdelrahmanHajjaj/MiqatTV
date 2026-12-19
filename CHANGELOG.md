@@ -3,15 +3,16 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## v0.8.0
+
 - The in-app changelog shows only the latest release in your language. On TV, scroll with the remote.
 - Save or share a settings file between Android and iPhone. Choose which categories to include and review what will be overwritten before importing.
 - Save an Android TV installation file on your phone for a manual update by USB, even when the paired TV is offline.
 - Miqat checks the installed version before updating a paired LG TV. If the connection drops, you can retry with the verified file for up to ten minutes while setup stays open.
 - LG setup keeps the passphrase while you stay in the guide. Turn on Remember to keep it for later.
 - The phone countdown option now names the date card. On Android, ambient lighting follows your digit preference and pairing again from Manage TV Apps returns to the TV overview.
-
-## v0.8.0
-
 - On iPhone, Manage TV Apps lets you retry after reopening Miqat or scan again if the pairing has changed.
 - If Manage TV Apps loses contact, Android asks you to reopen Miqat on the selected TV before continuing.
 - On iPhone, Stop Radio and Cancel Test Adhan remain available during a temporary refresh failure if the paired TV had offered them.
