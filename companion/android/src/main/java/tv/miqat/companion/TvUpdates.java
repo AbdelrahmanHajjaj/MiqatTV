@@ -40,14 +40,11 @@ final class TvUpdates {
     void openApps() {
         LanTv target = a.real();
         if (target == null || !target.phone.profile.equals("android") || a.networkBusy) return;
-        String host = URI.create(target.phone.url).getHost();
-        a.network(() -> {
-            verify(target, host);
-            return host;
-        }, verified -> {
-            if (a.real() != target || a.isFinishing()) return;
-            a.startActivity(new android.content.Intent(a, SetupActivity.class).putExtra("manage-tv-apps", verified));
-        }, () -> a.notice("disconnected"));
+        Phones.Phone selected = target.phone;
+        a.startActivityForResult(new android.content.Intent(a, SetupActivity.class)
+                .putExtra("manage-tv-apps", URI.create(selected.url).getHost())
+                .putExtra("manage-pin", selected.pin)
+                .putExtra("manage-grant", target.grantKey), TvSetup.REQUEST_SETUP);
     }
 
     void render() {
