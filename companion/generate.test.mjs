@@ -687,6 +687,28 @@ test('Android follows a preset for a retired background only when its artwork is
   }
 });
 
+test('paired settings honor each TV layout exclusion without changing the other platform', t => {
+  const read = fs.readFileSync;
+  t.mock.method(fs, 'readFileSync', (path, ...args) => {
+    const original = read(path, ...args);
+    if (!(path instanceof URL) || !path.pathname.endsWith('/shared/data/tv-ui-contract.json')) return original;
+    const tv = JSON.parse(original);
+    tv.layout.platforms.webos.excluded.push({id: 'appearance.lighting', reason: 'Hidden on this layout.'});
+    return JSON.stringify(tv);
+  });
+  syncBuiltinESMExports();
+  try {
+    const {profiles} = generate();
+    const lighting = profile => profile.find(row => row.id === 'appearance.lighting');
+    assert.equal(lighting(profiles.lg).available, false);
+    assert.equal(lighting(profiles.lg).reason, 'Hidden on this layout.');
+    assert.equal(lighting(profiles.android).available, true);
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+});
+
 test('phone carousels name and render every background with offline assets in each theme', () => {
   const phone = generatePhone();
   const iphone = generatePhone('ios');

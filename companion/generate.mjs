@@ -399,7 +399,8 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
   const definitions = read('shared/data/ui-contract.json'), stringCatalog = read('shared/data/strings.json');
   const contract = read('companion/contract.json');
   validateUiContract(definitions, stringCatalog);
-  const controls = tvCatalog(definitions, read('shared/data/tv-ui-contract.json'));
+  const tvProfile = read('shared/data/tv-ui-contract.json');
+  const controls = tvCatalog(definitions, tvProfile);
   const strings = indexedStrings(stringCatalog);
   const pair = (ar, en) => ({ar, en});
   const label = key => {
@@ -460,9 +461,10 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     options:['@default','@home','@apps','@inputs','@settings','@dock'].map((value,i)=>({value,...indexed('buttonActions',i)})).concat(appOptions)}));
   const profiles = {};
   for (const platform of platforms) {
-    const paths = tvGapFiles[platform === 'android' ? 'android-tv' : 'webos'];
+    const target = platform === 'android' ? 'android-tv' : 'webos';
+    const paths = tvGapFiles[target];
     const gaps = read(paths.gapFile), choiceGaps = read(paths.choiceGapFile);
-    const unsupported = new Set(gaps.map(x=>x.id));
+    const unsupported = new Map([...gaps, ...tvProfile.layout.platforms[target].excluded].map(x=>[x.id, x.reason]));
     const localAppearance = id => ['appearance.advanced', 'appearance.apply', 'appearance.presets'].includes(id);
     // Older version-1 clients reject unknown IDs even when a control is unavailable.
     const tvOnlySettings = ['reminders.pause-media', 'about.auto-updates'];
@@ -486,7 +488,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
       return {...c, save, options, default:def ?? (c.kind==='toggle' ? String(trueIds.includes(c.id)) : c.kind==='number' ? '0' : options[0]?.value || ''),
         available:!unsupported.has(c.id) && !localAppearance(c.id) && !onDevice && !localPlayback,
         reason:localAppearance(c.id) ? 'This action belongs to the Appearance preview on the TV.' :
-          gaps.find(x=>x.id===c.id)?.reason || (localPlayback ? 'Use the Play and Stop actions for this TV.' :
+          unsupported.get(c.id) || (localPlayback ? 'Use the Play and Stop actions for this TV.' :
             onDevice ? 'Change this setting on the TV.' : '')};
     });
     entries.push(...extras.filter(x=>x.profiles?.includes(platform)||!x.profiles&&platform==='android').map(x=>({...x,available:true})));
