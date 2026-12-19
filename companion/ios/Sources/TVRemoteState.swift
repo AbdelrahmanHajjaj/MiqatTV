@@ -50,7 +50,8 @@ struct WirelessPairingInput {
         }
     }
 
-    func verify() async throws {
+    @discardableResult
+    func verify() async throws -> TVIdentity {
         verifiedAt = nil
         try Task.checkCancellation()
         guard current() else { throw TVPairingError.pairingChanged }
@@ -59,6 +60,7 @@ struct WirelessPairingInput {
         guard current(), identity.profile == profile else { throw TVPairingError.pairingChanged }
         guard identity.protocolVersion == local else { throw TVPairingError.protocolMismatch(identity.protocolVersion) }
         verifiedAt = ProcessInfo.processInfo.systemUptime
+        return identity
     }
 
     func submit(port: String, code: String, window: TimeInterval) throws -> WirelessPairingInput {
@@ -139,7 +141,8 @@ struct TVIdentity: Decodable {
     let protocolVersion: Int32
     let profile: String
     let name: String
-    private enum CodingKeys: String, CodingKey { case protocolVersion = "protocol", profile, name }
+    var version: String?
+    private enum CodingKeys: String, CodingKey { case protocolVersion = "protocol", profile, name, version }
 
     func verify(profile saved: String) throws {
         guard saved == profile else { throw TVConnectionError.unconfirmed }

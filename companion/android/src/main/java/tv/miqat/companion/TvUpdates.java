@@ -337,8 +337,9 @@ final class TvUpdates {
                 return installed;
             }, directory -> update.transfer().download(directory, receiving), pkg -> {
                 LgInstall.UpdateCheck paired = () -> {
-                    verify(target, host, grant);
+                    String version = verify(target, host, grant);
                     requireSelection(target, checked, chosenChannel, generation);
+                    return version;
                 };
                 paired.verify();
                 transport.install(pkg, paired, (stage, percent) -> progress(generation, stage.label, percent));
@@ -401,10 +402,11 @@ final class TvUpdates {
         }
     }
 
-    private void verify(LanTv target, String host, String grant) throws Exception {
+    private String verify(LanTv target, String host, String grant) throws Exception {
         requireActive();
-        LgPublicDownload.verifyPeer(a, target.phone.pin, host, grant);
+        String version = LgPublicDownload.verifyPeer(a, target.phone.pin, host, grant);
         requireActive();
+        return version;
     }
 
     private static void requireActive() throws InterruptedException {

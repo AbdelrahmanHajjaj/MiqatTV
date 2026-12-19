@@ -34,7 +34,7 @@ async function startPairing(){
     identityReads++;
     if(disconnectAction==='pairing/current'){disconnectAction=null;version=packageVersion;}
     if(stallIdentity){stallIdentity=false;identityTimeouts++;return;}
-    done(null,{protocol:config.version,profile:'lg',name:'LG install fixture',version:packageVersion,systemLanguage:''});
+    done(null,{protocol:config.version,profile:'lg',name:'LG install fixture',version,systemLanguage:''});
   }};
   pairedListener=await new Promise((resolve,reject)=>lan.listen(identity,pairing,settings,()=>{
     const state=pairing.state(now());
@@ -90,7 +90,7 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
     if(match){
       assert.deepEqual(files.get(match[1]),content);
       uploadIdentityReads=identityReads;
-      if(disconnectAction==='transfer/revoke'){disconnectAction=null;pairing.revoke(pairing.list()[0].id);}
+      if(disconnectAction==='transfer/revoke')disconnectAction='version/revoke';
       if(disconnectAction==='transfer/stall'){disconnectAction=null;return;}
       if(disconnectAction==='transfer/current')disconnectAction='pairing/current';
       return done(createHash('md5').update(content).digest('hex')+'  '+match[1]+'\n');
@@ -98,6 +98,7 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
     match=command.match(/^rm -f (\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)$/);
     if(match){assert(files.delete(match[1]));return done();}
     if(command.includes('luna://com.webos.applicationManager/dev/listApps')){
+      if(disconnectAction==='version/revoke'){disconnectAction=null;pairing.revoke(pairing.list()[0].id);}
       const fault=nextVersionFault;nextVersionFault=null;
       if(fault==='disconnect')return client.end();
       if(fault==='silent'){silentReads++;return;}
@@ -110,7 +111,7 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
     }
     if(command.includes('luna://com.webos.appInstallService/dev/install')){
       const payload=JSON.parse(command.slice(command.indexOf(" '{")+2,-1));assert.equal(payload.id,'tv.miqat.webos');assert.deepEqual(files.get(payload.ipkUrl),content);
-      if(issuedQr)assert(identityReads>uploadIdentityReads,'Paired Install must check the live Miqat grant after upload');
+      if(issuedQr)assert(identityReads>=uploadIdentityReads+2,'Paired Install must check the grant around the final version read');
       installs++;
       if(disconnectAction!=='install/disconnect')stream.write(JSON.stringify({returnValue:true,details:{state:'STARTING'}})+'\n');
       if(disconnectAction==='install/starting'){disconnectAction=null;return done();}

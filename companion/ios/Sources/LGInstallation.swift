@@ -67,7 +67,8 @@ struct LGInstallation {
         return version
     }
 
-    private func requireEligible(_ version: String, updateOnly: Bool) async throws {
+    @discardableResult
+    private func requireEligible(_ version: String, updateOnly: Bool) async throws -> String {
         let current = try await installedVersion() ?? ""
         let versions = WebOsRelease.shared
         guard versions.canInstallPackage(installed: current, candidate: version, updateOnly: updateOnly) else {
@@ -76,9 +77,10 @@ struct LGInstallation {
             }
             throw Failure.unconfirmed
         }
+        return current
     }
 
-    typealias UpdateCheck = @MainActor @Sendable () async throws -> Void
+    typealias UpdateCheck = @MainActor @Sendable () async throws -> String?
 
     func install(_ file: URL, version: String, verifyUpdate: UpdateCheck? = nil, verifiedSHA256: String? = nil,
                  report: @Sendable (Stage) async -> Void) async throws {
@@ -101,8 +103,12 @@ struct LGInstallation {
             guard remoteHash == digest[...] else { throw Failure.transferMismatch }
             await report(.installing)
             if let verifyUpdate {
-                try await verifyUpdate()
-                try await requireEligible(version, updateOnly: true)
+                _ = try await verifyUpdate()
+                let installed = try await requireEligible(version, updateOnly: true)
+                guard let paired = try await verifyUpdate(),
+                      WebOsRelease.shared.compareVersions(left: installed, right: paired)?.intValue == 0 else {
+                    throw Failure.unconfirmed
+                }
             }
         } catch {
             if !Task.isCancelled { _ = try? await execute(cleanup) }

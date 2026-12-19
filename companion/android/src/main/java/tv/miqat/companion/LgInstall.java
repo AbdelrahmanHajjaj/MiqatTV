@@ -30,7 +30,7 @@ final class LgInstall implements AutoCloseable {
         Stage(String label) { this.label = label; }
     }
 
-    interface UpdateCheck { void verify() throws Exception; }
+    interface UpdateCheck { String verify() throws Exception; }
     interface Progress { void on(Stage stage, int percent); }
     private final JSch ssh=new JSch();
     private volatile Session session;
@@ -146,9 +146,11 @@ final class LgInstall implements AutoCloseable {
         return installed;
     }
     void launch()throws Exception {luna("com.webos.applicationManager/launch",new JSONObject().put("id",LgPackage.ID),false);}
-    private void requireEligible(LgPackage pkg, boolean updateOnly) throws IOException, JSchException, JSONException, InterruptedException {
-        if (!WebOsRelease.INSTANCE.canInstallPackage(installedVersion(), pkg.version, updateOnly))
+    private String requireEligible(LgPackage pkg, boolean updateOnly) throws IOException, JSchException, JSONException, InterruptedException {
+        String installed = installedVersion();
+        if (!WebOsRelease.INSTANCE.canInstallPackage(installed, pkg.version, updateOnly))
             throw new IOException("Selected IPK is ineligible for the installed LG version");
+        return installed;
     }
     void install(LgPackage pkg, UpdateCheck paired, Progress progress)throws Exception {
         boolean updateOnly = paired != null;
@@ -188,7 +190,9 @@ final class LgInstall implements AutoCloseable {
             if(!hash.toString().equals(md5))throw new IOException("LG package transfer did not match");
             if (paired != null) {
                 paired.verify();
-                requireEligible(pkg, true);
+                String installed = requireEligible(pkg, true);
+                if (!Integer.valueOf(0).equals(WebOsRelease.INSTANCE.compareVersions(installed, paired.verify())))
+                    throw new IOException("Paired LG version changed before installation");
             }
             progress.on(Stage.INSTALL, -1);
             cleanup = false;

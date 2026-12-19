@@ -480,9 +480,9 @@ final class LgSetup {
         return new Download(checked.value(), available && staging, status, checked.installed(), reconnect);
     }
 
-    private void verifyPeer(LgInstall session) throws Exception {
+    private String verifyPeer(LgInstall session) throws Exception {
         if (session != client || Thread.currentThread().isInterrupted()) throw new InterruptedIOException("LG setup closed");
-        LgPublicDownload.verifyPeer(a, pairedPin, address, pairedGrant);
+        return LgPublicDownload.verifyPeer(a, pairedPin, address, pairedGrant);
     }
 
     String pairedVersion(LgInstall session) throws Exception {

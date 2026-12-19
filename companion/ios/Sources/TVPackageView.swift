@@ -92,7 +92,7 @@ struct TVPackageView: View {
             } else if setup == .lg {
                 lgConnection.disabled(lgVerification != nil)
                 if lgVerification != nil { ProgressView(preferences.text("pair_verify")) }
-                if let lgFailure {
+                if let lgFailure, !lg.busy {
                     Text(preferences.text(lgFailure))
                     if lgFailure == "pairing_rejected" {
                         NavigationLink(preferences.text("scan_qr")) { TVPairing(preferences: preferences) }
@@ -594,7 +594,7 @@ struct TVPackageView: View {
 
     private func requireLGGrant() async throws {
         do {
-            try await verifyLGGrant()
+            _ = try await verifyLGGrant()
         } catch {
             try Task.checkCancellation()
             let revoked = lgFailure == "pairing_rejected"
@@ -604,14 +604,15 @@ struct TVPackageView: View {
         }
     }
 
-    private func verifyLGGrant() async throws {
+    private func verifyLGGrant() async throws -> String? {
         guard let lgGrant else {
             if updatingLG != nil { throw TVPairingError.pairingChanged }
-            return
+            return nil
         }
         lgFailure = nil
+        let identity: TVIdentity
         do {
-            try await lgGrant.verify()
+            identity = try await lgGrant.verify()
         } catch {
             try Task.checkCancellation()
             if lgGrant.needsScan(error) {
@@ -624,6 +625,7 @@ struct TVPackageView: View {
         }
         try Task.checkCancellation()
         guard scenePhase == .active else { throw CancellationError() }
+        return identity.version
     }
 
     private func verifyLG(_ next: @escaping @MainActor () -> Void) {

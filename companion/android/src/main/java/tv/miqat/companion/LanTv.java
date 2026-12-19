@@ -75,10 +75,11 @@ final class LanTv implements TvSettings {
                         phone.certificate);
     }
 
-    static void verifySetupTarget(Context context, Phones store, String pin, String host, String profile, String grant) throws Exception {
+    static String verifySetupTarget(Context context, Phones store, String pin, String host, String profile, String grant) throws Exception {
         Phones.Phone saved = savedSetupTarget(store, pin, host, profile, grant);
-        client(context, new LanConfig(context), saved).pairedVersion(saved.credential(), profile);
+        var peer = client(context, new LanConfig(context), saved).pairedIdentity(saved.credential(), profile);
         savedSetupTarget(store, pin, host, profile, grant);
+        return peer.version();
     }
 
     static Phones.Phone savedSetupTarget(Phones store, String pin, String host, String profile, String grant) throws Exception {

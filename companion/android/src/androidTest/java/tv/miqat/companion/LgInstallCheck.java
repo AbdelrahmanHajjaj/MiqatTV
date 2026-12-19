@@ -81,7 +81,7 @@ final class LgInstallCheck {
             TvUpdates.Installation stalled = TvUpdates.installConfirmedLg(fixture.getParentFile(), "v" + pkg.version, false,
                     tv::installedVersion, directory -> Files.copy(fixture.toPath(), directory.toPath().resolve("update.ipk")).toFile(),
                     candidate -> {
-                        tv.install(candidate, () -> {}, (stage, percent) -> {
+                        tv.install(candidate, () -> "0.2.0", (stage, percent) -> {
                             if (stage == LgInstall.Stage.CHECK_TRANSFER) clock.expireAfterProbe = tv;
                         });
                         throw new AssertionError("An unanswered checksum must block installation");
@@ -92,8 +92,10 @@ final class LgInstallCheck {
             } finally {
                 stalled.discard();
             }
+            LanCheck.rejects(() -> tv.install(pkg, () -> pkg.version, (stage, percent) ->
+                    CompanionCheck.check(stage != LgInstall.Stage.INSTALL, "The paired app and SSH versions disagree")));
             List<LgInstall.Stage> failedStages = Collections.synchronizedList(new ArrayList<>());
-            LanCheck.rejects(()->tv.install(pkg, () -> {}, (stage, percent) -> failedStages.add(stage)));
+            LanCheck.rejects(()->tv.install(pkg, () -> "0.2.0", (stage, percent) -> failedStages.add(stage)));
             CompanionCheck.check(!failedStages.contains(LgInstall.Stage.CHECK_VERSION),
                     "Refused install reached version confirmation");
             CompanionCheck.check(tv.installedVersion().equals("0.2.0"),"Failed install changed version");
@@ -102,7 +104,7 @@ final class LgInstallCheck {
             TvUpdates.Installation completed = TvUpdates.installConfirmedLg(fixture.getParentFile(), "v" + pkg.version, false,
                     tv::installedVersion, directory -> java.nio.file.Files.copy(fixture.toPath(),
                             directory.toPath().resolve("update.ipk")).toFile(), candidate -> {
-                        tv.install(candidate, () -> {}, (stage, percent) -> {
+                        tv.install(candidate, () -> "0.2.0", (stage, percent) -> {
                             if (stage == LgInstall.Stage.SEND) sent.add(percent);
                             if (stages.isEmpty() || stages.get(stages.size() - 1) != stage) stages.add(stage);
                         });
@@ -117,7 +119,7 @@ final class LgInstallCheck {
                     LgInstall.Stage.INSTALL, LgInstall.Stage.CHECK_VERSION)), "LG install stages out of order");
             CompanionCheck.check(tv.installedVersion().equals(pkg.version),"Installed version not verified");
             List<LgInstall.Stage> repeatedStages = new ArrayList<>();
-            LanCheck.rejects(() -> tv.install(pkg, () -> {}, (stage, percent) -> repeatedStages.add(stage)));
+            LanCheck.rejects(() -> tv.install(pkg, () -> "0.2.0", (stage, percent) -> repeatedStages.add(stage)));
             CompanionCheck.check(repeatedStages.isEmpty(), "A paired update must reject an equal IPK before sending it");
             tv.launch();
             verifyRemembered(test, host, fixture, LgInstall.fingerprint(expected));
