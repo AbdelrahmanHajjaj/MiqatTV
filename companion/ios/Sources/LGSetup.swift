@@ -168,7 +168,7 @@ final class LGSetup: ObservableObject {
         closeConnection()
     }
 
-    private func clearPassphrase() {
+    func clearPassphrase() {
         passphrase = ""
         retryPassphrase.clear()
     }

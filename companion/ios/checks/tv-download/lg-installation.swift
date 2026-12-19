@@ -270,18 +270,30 @@ enum LGInstallationCheck {
             preconditionFailure("Revoking pairing during upload allowed installation")
         } catch LGInstallation.Failure.refused {
             let commands = await revoked.commands
-            precondition(commands == ["list", "prepare", "upload", "digest", "list", "clean"])
+            precondition(commands == ["list", "prepare", "upload", "digest", "clean"])
             precondition(invalidated && !FileManager.default.fileExists(atPath: update.url.path))
+        }
+        let timeout = TV(digest: digest, before: "0.2.8", after: "0.2.28")
+        let retry = try await stageUpdate(bytes, uptime: ProcessInfo.processInfo.systemUptime)
+        defer { retry.discard() }
+        do {
+            try await retry.install(on: LGInstallation(transport: timeout), verifyUpdate: {
+                throw URLError(.timedOut)
+            }, invalidated: { preconditionFailure("Timeout discarded the local package") }) { _ in }
+            preconditionFailure("Pairing timeout allowed installation")
+        } catch let error as URLError where error.code == .timedOut {
+            let commands = await timeout.commands
+            precondition(commands == ["list", "prepare", "upload", "digest", "clean"])
+            precondition(FileManager.default.fileExists(atPath: retry.url.path))
         }
         for version in ["0.2.28", "0.2.29"] {
             let tv = TV(digest: digest, before: "0.2.8", after: "0.2.28")
             let package = try await stageUpdate(bytes, uptime: ProcessInfo.processInfo.systemUptime)
             var selected = true
             do {
-                try await package.install(on: LGInstallation(transport: tv), verifyUpdate: {},
-                                          invalidated: { selected = false }) { stage in
-                    if case .checkingTransfer = stage { await tv.changeInstalled(to: version) }
-                }
+                try await package.install(on: LGInstallation(transport: tv), verifyUpdate: {
+                    await tv.changeInstalled(to: version)
+                }, invalidated: { selected = false }) { _ in }
                 preconditionFailure("The TV already had this version or newer when the upload completed")
             } catch let failure as LGInstallation.Failure {
                 precondition(failure == (version == "0.2.28" ? .unconfirmed : .downgrade))

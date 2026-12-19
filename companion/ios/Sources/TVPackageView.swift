@@ -579,7 +579,7 @@ struct TVPackageView: View {
 
     private var installCheck: LGInstallation.UpdateCheck? {
         guard updatingLG != nil else { return nil }
-        return { try await requireLGGrant() }
+        return { try await verifyLGGrant() }
     }
 
     private func authorizeLG() async -> Bool {
@@ -593,6 +593,18 @@ struct TVPackageView: View {
     }
 
     private func requireLGGrant() async throws {
+        do {
+            try await verifyLGGrant()
+        } catch {
+            try Task.checkCancellation()
+            let revoked = lgFailure == "pairing_rejected"
+            if revoked || lg.connected { lg.closeConnection() }
+            if revoked || !TVPackageDownload.interruptedLGCheck(error) { clearPackage() }
+            throw error
+        }
+    }
+
+    private func verifyLGGrant() async throws {
         guard let lgGrant else {
             if updatingLG != nil { throw TVPairingError.pairingChanged }
             return
@@ -604,12 +616,9 @@ struct TVPackageView: View {
             try Task.checkCancellation()
             if lgGrant.needsScan(error) {
                 lgFailure = "pairing_rejected"
-                lg.disconnect()
-                clearPackage()
+                lg.clearPassphrase()
             } else {
                 lgFailure = TVPairingError.message(for: error, fallback: "tv_reopen_miqat")
-                if lg.connected { lg.closeConnection() }
-                if !TVPackageDownload.interruptedLGCheck(error) { clearPackage() }
             }
             throw error
         }

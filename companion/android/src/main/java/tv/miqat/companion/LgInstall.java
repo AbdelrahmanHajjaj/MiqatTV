@@ -187,8 +187,8 @@ final class LgInstall implements AutoCloseable {
             StringBuilder hash=new StringBuilder();for(byte b:digest.digest())hash.append(String.format(Locale.ROOT,"%02x",b&255));
             if(!hash.toString().equals(md5))throw new IOException("LG package transfer did not match");
             if (paired != null) {
-                requireEligible(pkg, true);
                 paired.verify();
+                requireEligible(pkg, true);
             }
             progress.on(Stage.INSTALL, -1);
             cleanup = false;

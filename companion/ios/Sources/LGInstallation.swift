@@ -99,9 +99,11 @@ struct LGInstallation {
             let hashReply = try await execute(Command("md5sum \(remote)"))
             let remoteHash = String(data: hashReply, encoding: .ascii)?.split(whereSeparator: \.isWhitespace).first
             guard remoteHash == digest[...] else { throw Failure.transferMismatch }
-            if verifyUpdate != nil { try await requireEligible(version, updateOnly: true) }
             await report(.installing)
-            try await verifyUpdate?()
+            if let verifyUpdate {
+                try await verifyUpdate()
+                try await requireEligible(version, updateOnly: true)
+            }
         } catch {
             if !Task.isCancelled { _ = try? await execute(cleanup) }
             throw error

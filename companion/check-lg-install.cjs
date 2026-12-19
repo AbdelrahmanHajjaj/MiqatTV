@@ -32,6 +32,7 @@ async function startPairing(){
   const identity=await new Promise((resolve,reject)=>identities.load({read:()=>null,write(){}},(error,value)=>error?reject(error):resolve(value)));
   const settings={info(done){
     identityReads++;
+    if(disconnectAction==='pairing/current'){disconnectAction=null;version=packageVersion;}
     if(stallIdentity){stallIdentity=false;identityTimeouts++;return;}
     done(null,{protocol:config.version,profile:'lg',name:'LG install fixture',version:packageVersion,systemLanguage:''});
   }};
@@ -91,7 +92,7 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
       uploadIdentityReads=identityReads;
       if(disconnectAction==='transfer/revoke'){disconnectAction=null;pairing.revoke(pairing.list()[0].id);}
       if(disconnectAction==='transfer/stall'){disconnectAction=null;return;}
-      if(disconnectAction==='transfer/current'){disconnectAction=null;version=packageVersion;}
+      if(disconnectAction==='transfer/current')disconnectAction='pairing/current';
       return done(createHash('md5').update(content).digest('hex')+'  '+match[1]+'\n');
     }
     match=command.match(/^rm -f (\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)$/);
