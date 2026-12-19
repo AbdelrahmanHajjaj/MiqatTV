@@ -74,14 +74,25 @@ struct PhoneChoiceBinding {
 
     func title(_ preferences: PhonePreferences) -> String { preferences.text(label ?? definition.label) }
 
-    func picker<Value: Hashable, Options: View>(_ preferences: PhonePreferences, selection: Binding<Value>,
-                                                @ViewBuilder options: () -> Options) -> some View {
-        identify(Picker(title(preferences), selection: selection) { options() })
+    private func presented<Value: LosslessStringConvertible & Hashable>(_ source: Binding<Value>) -> Binding<Value> {
+        guard let row = PhoneData.rows[definition.storageId] else { return source }
+        return Binding(get: {
+            let saved = source.wrappedValue
+            return Value(row.presented(String(saved))) ?? saved
+        }, set: { value in
+            if row.presented(String(source.wrappedValue)) != String(value) { source.wrappedValue = value }
+        })
     }
 
-    func picker<Value: Hashable>(_ preferences: PhonePreferences, selection: Binding<Value>,
+    func picker<Value: LosslessStringConvertible & Hashable, Options: View>(_ preferences: PhonePreferences, selection: Binding<Value>,
+                                                @ViewBuilder options: () -> Options) -> some View {
+        identify(Picker(title(preferences), selection: presented(selection)) { options() })
+    }
+
+    func picker<Value: LosslessStringConvertible & Hashable>(_ preferences: PhonePreferences, selection source: Binding<Value>,
                                  options: [(value: Value, label: String)]) -> some View {
-        ViewThatFits(in: .horizontal) {
+        let selection = presented(source)
+        return ViewThatFits(in: .horizontal) {
             identify(Picker(title(preferences), selection: selection) {
                 ForEach(options.indices, id: \.self) { index in
                     Text(options[index].label).tag(options[index].value)

@@ -30,7 +30,7 @@ public final class CompanionCheck extends Instrumentation {
     boolean mapNetwork, phoneFasting, phoneFocus;
     boolean updateForeground;
     String updateRecovery = "";
-    boolean updateInstall, updateInstalled, updateBackground, updateApproval, updateOptOut;
+    boolean updateInstall, updateInstalled, updateBackground, updateApproval, updateOptOut, manualExport;
     boolean guidedCleanup;
     boolean tvTabOnly;
     String radio = "";
@@ -73,6 +73,7 @@ public final class CompanionCheck extends Instrumentation {
         phoneFasting = suite.equals("phone-fasting");
         journey = suite.equals("phone-journey");
         customCheck = suite.equals("phone-custom");
+        manualExport = suite.equals("manual-update-export");
         releaseCheck = suite.equals("public-release");
         updateInstall = suite.equals("update-install");
         updateInstalled = suite.equals("update-installed");
@@ -119,6 +120,12 @@ public final class CompanionCheck extends Instrumentation {
             if (rollbackPhase != null) {
                 PhoneUpdateRollbackCheck.run(this, rollbackPhase);
                 result.putString("stream", "PASS: rollback " + rollbackPhase + ", prayer alarm registered\n");
+                finish(-1, result);
+                return;
+            }
+            if (manualExport) {
+                InstallationCheck.recreatedManualExport(this);
+                result.putString("stream", "PASS: offline phone exported the selected TV APK through both document pickers after recreation\n");
                 finish(-1, result);
                 return;
             }

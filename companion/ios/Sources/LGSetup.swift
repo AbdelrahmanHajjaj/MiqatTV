@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import MiqatKit
 import SwiftUI
 
 @MainActor
@@ -14,8 +15,12 @@ final class LGSetup: ObservableObject {
     }
 
     private static let lastAddress = "lg-installation-address"
-    @Published var address = UserDefaults.standard.string(forKey: LGSetup.lastAddress) ?? ""
-    @Published var passphrase = ""
+    @Published private var destination: TVSetupAddress
+    var address: String {
+        get { destination.value }
+        set { destination.value = newValue }
+    }
+    @Published private(set) var passphrase = ""
     @Published var remember = false
     @Published var approval: Candidate?
     @Published private(set) var savedPassphrase = false
@@ -23,13 +28,29 @@ final class LGSetup: ObservableObject {
     @Published private(set) var connected = false
     @Published private(set) var installed: String?
     @Published private(set) var status: String?
+    @Published private(set) var rejectedConnection = false
     @Published private(set) var storageError = false
     @Published private(set) var stage: String?
     @Published private(set) var fraction: Double?
     private var client: LGSSH?
     private var task: Task<Void, Never>?
+    private let retryPassphrase = LgGuidePassphrase()
+
+    init(address: TVSetupAddress) {
+        destination = address.restoring(UserDefaults.standard.string(forKey: Self.lastAddress))
+    }
 
     var busy: Bool { stage != nil }
+    var updateConnection: LGSSH? { connected ? client : nil }
+
+    func refreshInstalled(on connection: LGSSH) async throws -> String? {
+        let current = try await LGInstallation(transport: connection).refreshInstalledVersion(
+            isCurrent: { self.updateConnection === connection }, disconnect: { self.closeConnection() })
+        try Task.checkCancellation()
+        guard updateConnection === connection else { throw CancellationError() }
+        installed = current
+        return current
+    }
 
     func refreshIdentity() {
         let record: LGInstallCredentials.Record?
@@ -46,21 +67,25 @@ final class LGSetup: ObservableObject {
         remember = savedPassphrase
     }
 
-    func connect() {
+    func connect(for tv: PairedTV?) {
         guard !connected, !busy else { return }
         guard let host = LGSSH.privateAddress(address) else { status = "lg_invalid_host"; return }
         let record: LGInstallCredentials.Record?
         do { record = try LGInstallCredentials.load(host) }
         catch { storageError = true; return }
 
-        let phrase = passphrase.isEmpty ? (record?.passphrase ?? "") : passphrase
+        let pairing = tv.map { TVPairQR.hexHash(Data(($0.endpoint.url.absoluteString + "/" + $0.id + "/" + $0.credential).utf8)) }
+        let hostKey = record?.hostKey.base64EncodedString()
+        let phrase = retryPassphrase.forConnection(pairing: pairing, hostKey: hostKey, entered: passphrase, saved: record?.passphrase)
         guard !phrase.isEmpty else { status = "lg_passphrase_required"; return }
         let keep = remember
+        rejectedConnection = false
         run("lg_connecting") {
             let opened = try await LGDeveloperMode.connect(address: host, approvedKey: record?.hostKey, passphrase: phrase)
             var accepted = false
             defer { if !accepted { opened.close() } }
-            let version = try await LGInstallation(transport: opened).installedVersion()
+            let version = try await LGInstallation(transport: opened).confirmConnection(self.retryPassphrase,
+                pairing: pairing, hostKey: hostKey, phrase: phrase, remember: keep)
             try Task.checkCancellation()
             self.passphrase = ""
             var saved = record
@@ -88,14 +113,14 @@ final class LGSetup: ObservableObject {
         }
     }
 
-    func approve(_ candidate: Candidate) {
+    func approve(_ candidate: Candidate, for tv: PairedTV?) {
         guard !busy, !connected, LGSSH.privateAddress(address) == candidate.address else { return }
         do {
             guard try LGInstallCredentials.load(candidate.address) == nil else { return }
             try LGInstallCredentials.save(.init(hostKey: candidate.hostKey, passphrase: nil), for: candidate.address)
             hasIdentity = true
             storageError = false
-            connect()
+            connect(for: tv)
         } catch {
             storageError = true
         }
@@ -109,7 +134,7 @@ final class LGSetup: ObservableObject {
                 UserDefaults.standard.removeObject(forKey: Self.lastAddress)
             }
             approval = nil
-            passphrase = ""
+            clearPassphrase()
             status = nil
             refreshIdentity()
         } catch {
@@ -117,10 +142,10 @@ final class LGSetup: ObservableObject {
         }
     }
 
-    func install(_ package: TVPackageDownload.Package) {
+    func install(_ package: TVPackageDownload.Package, updateOnly: Bool, invalidated: @escaping @MainActor () -> Void) {
         guard let client, let version = package.version, !busy else { return }
         run("lg_sending") {
-            try await LGInstallation(transport: client).install(package.url, version: version) { update in
+            try await package.install(on: LGInstallation(transport: client), updateOnly: updateOnly, invalidated: invalidated) { update in
                 await self.report(update)
             }
             try Task.checkCancellation()
@@ -129,20 +154,34 @@ final class LGSetup: ObservableObject {
         }
     }
 
-    func launch() {
+    func launch(ifAuthorized authorize: @escaping @MainActor () async -> Bool) {
         guard let client, installed != nil, !busy else { return }
         run("lg_launching") {
-            try await LGInstallation(transport: client).launch()
+            guard try await LGInstallation(transport: client).launch(ifAuthorized: authorize) else { return }
             try Task.checkCancellation()
             self.status = "lg_launched"
         }
     }
 
     func disconnect() {
+        clearPassphrase()
+        closeConnection()
+    }
+
+    private func clearPassphrase() {
+        passphrase = ""
+        retryPassphrase.clear()
+    }
+
+    func editPassphrase(_ value: String) {
+        retryPassphrase.clear()
+        passphrase = value
+    }
+
+    func closeConnection() {
         task?.cancel()
         task = nil
         approval = nil
-        passphrase = ""
         resetConnection()
         stage = nil
         fraction = nil
@@ -173,11 +212,22 @@ final class LGSetup: ObservableObject {
                 guard !Task.isCancelled, let host = LGSSH.privateAddress(address) else { return }
                 approval = Candidate(address: host, hostKey: key)
             } catch LGSSH.Failure.changedHostKey {
-                if !Task.isCancelled { status = "lg_changed_key" }
+                guard !Task.isCancelled else { return }
+                if case .paired = destination { clearPassphrase() }
+                status = "lg_changed_key"
+            } catch LGSSH.Failure.authentication {
+                guard !Task.isCancelled else { return }
+                if case .paired = destination { clearPassphrase() }
+                resetConnection()
+                status = "lg_failed"
             } catch LGInstallation.Failure.downgrade {
                 if !Task.isCancelled { status = "lg_downgrade" }
             } catch {
                 guard !Task.isCancelled else { return }
+                TVConnectionError.report(error, action: "LG Developer Mode operation")
+                if label == "lg_connecting" {
+                    rejectedConnection = (error as? LGInstallation.Failure).map { $0 != .disconnected } ?? (error is DecodingError)
+                }
                 resetConnection()
                 status = "lg_failed"
             }

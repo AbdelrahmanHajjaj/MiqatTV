@@ -421,6 +421,7 @@
         },
         {
           "id": "appearance.countdown",
+          "choiceLabels": {"compact": "phone_countdown_card"},
           "component": "segments",
           "choices": [
             "compact",

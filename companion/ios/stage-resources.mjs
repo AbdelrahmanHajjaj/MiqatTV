@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { generate, generatePhone, shortTone } from '../generate.mjs';
 import { validateCredits } from '../../tools/catalogs.mjs';
-import { indexedPhoneStrings, uiChoices } from '../../tools/ui-contract.mjs';
+import { indexedPhoneStrings, uiBounds, uiChoices } from '../../tools/ui-contract.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(here, '../..');
@@ -48,8 +48,15 @@ copyFileSync(join(root, 'tools/clean-catalog.tsv'), join(destination, 'android-c
 const { themes, profiles, sections, themeKeys, themeSurfaces, demoSystemLanguage } = generate();
 const storage = contract.storage.map(({id, default: value, choices}) =>
   ({id, default: value, choices: Array.isArray(choices) ? choices : undefined}));
+const rows = [...contract.controls, ...contract.actions.filter(row => row.kind && row.kind !== 'action'),
+  ...contract.perPrayer].map(row => {
+  const {id, suffix, label, default: value, choices, kind, minimum, maximum, step} = row;
+  const bounds = kind === 'number' ? uiBounds(row) ?? [minimum, maximum, step] : undefined;
+  return [id ?? suffix, {label, kind, default: value, choices: Array.isArray(choices) ? choices : undefined, bounds}];
+});
 writeFileSync(join(destination, 'phone-ui-contract.json'), JSON.stringify({defaultCity: contract.defaultCity,
-  defaultFajrVoice: contract.defaultFajrVoice, storage}));
+  defaultFajrVoice: contract.defaultFajrVoice, storage, rows: Object.fromEntries(rows),
+  choiceLabels: Object.fromEntries(contract.controls.filter(c => c.choiceLabels).map(c => [c.id, c.choiceLabels]))}));
 writeFileSync(join(destination, 'phone-appearance.json'), JSON.stringify({
   themes, backgroundArt: art, themeOrder, themeKeys, themeSurfaces, themeGlassOpacity,
   themeBackgrounds: uiChoices(definitions.find(control => control.id === 'appearance.background')),

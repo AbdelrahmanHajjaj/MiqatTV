@@ -125,11 +125,21 @@ Under **Customize**, select **Custom** to edit the palette or **Import theme fil
 to choose an existing Miqat JSON theme. **Apply theme** saves the preview. The
 palette stays on the phone when you sync settings with a TV.
 
+## Settings files
+
+In **Settings → Settings files**, choose the categories to export or share as
+a JSON file. On the receiving phone, choose **Import settings**, open the file
+and check the categories you want. Review the values and tap **Overwrite**
+to apply them. Unchecked categories and settings absent from the file stay
+unchanged. Location, permissions, automatic updates, custom files and paired
+TVs stay on the original phone.
+
 ## TV
 
 The **TV** tab has **Pair a TV**, **Set up my TV** and your paired TVs. Tap a TV to
 change its settings, use the remote (Home, inputs, Quran Radio, Adhan test) or
-**Check for updates**. [TV installation and pairing](../companion/README.md)
+**Check for updates**. For an offline Android TV, use **Save update APK** to
+copy a local or downloaded APK to USB. [TV installation and pairing](../companion/README.md)
 
 In a TV's **Settings → Sync settings**, choose what to copy and select **Sync
 now**. Choices are saved per TV. Supported items include the prayer city,

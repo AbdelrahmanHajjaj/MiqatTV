@@ -1,12 +1,13 @@
 import CryptoKit
 import Foundation
+import MiqatKit
 
 struct LGInstallation {
     static let responseLimit = 1024 * 1024
     private static let folder = "/media/developer/temp"
 
     enum Failure: Error, Equatable {
-        case changedPackage, downgrade, transferMismatch, invalidResponse, refused, unconfirmed
+        case changedPackage, downgrade, transferMismatch, invalidResponse, refused, unconfirmed, disconnected
     }
 
     enum Stage: Sendable {
@@ -32,6 +33,29 @@ struct LGInstallation {
 
     let transport: any Transport
 
+    @MainActor func confirmConnection(_ retry: LgGuidePassphrase, pairing: String?, hostKey: String?,
+                                      phrase: String, remember: Bool) async throws -> String? {
+        let version = try await installedVersion()
+        try Task.checkCancellation()
+        retry.connected(pairing: pairing, hostKey: hostKey, phrase: phrase, remember: remember)
+        return version
+    }
+
+    @MainActor func refreshInstalledVersion(isCurrent: () -> Bool, disconnect: () -> Void) async throws -> String? {
+        try Task.checkCancellation()
+        guard isCurrent() else { throw CancellationError() }
+        let version: String?
+        do {
+            version = try await installedVersion()
+        } catch let error where (error as? Failure) == .disconnected || error is CancellationError {
+            if isCurrent() { disconnect() }
+            throw error
+        }
+        try Task.checkCancellation()
+        guard isCurrent() else { throw CancellationError() }
+        return version
+    }
+
     func installedVersion() async throws -> String? {
         let data = try await execute(Self.luna("com.webos.applicationManager/dev/listApps", json: #"{"subscribe":false}"#))
         guard let apps = try Self.reply(data).apps else { throw Failure.invalidResponse }
@@ -39,18 +63,23 @@ struct LGInstallation {
         guard matches.count <= 1 else { throw Failure.invalidResponse }
         guard let match = matches.first else { return nil }
         guard let version = match.version else { throw Failure.invalidResponse }
-        _ = try LgPackage.versionComponents(version)
+        guard WebOsRelease.shared.validVersion(version: version) else { throw Failure.invalidResponse }
         return version
     }
 
-    func install(_ file: URL, version: String, report: @Sendable (Stage) async -> Void) async throws {
+    func install(_ file: URL, version: String, updateOnly: Bool = false, verifiedSHA256: String? = nil,
+                 report: @Sendable (Stage) async -> Void) async throws {
         guard try LgPackage.version(of: file) == version else { throw Failure.changedPackage }
-        if let current = try await installedVersion(),
-           try LgPackage.versionComponents(version).lexicographicallyPrecedes(LgPackage.versionComponents(current)) {
-            throw Failure.downgrade
+        let current = try await installedVersion() ?? ""
+        let versions = WebOsRelease.shared
+        guard versions.canInstallPackage(installed: current, candidate: version, updateOnly: updateOnly) else {
+            if let order = versions.compareVersions(left: version, right: current), order.intValue < 0 {
+                throw Failure.downgrade
+            }
+            throw Failure.unconfirmed
         }
 
-        let digest = try Self.transferDigest(file)
+        let digest = try Self.transferDigest(file, verifiedSHA256: verifiedSHA256)
         let remote = "\(Self.folder)/miqat-\(UUID().uuidString.lowercased()).ipk"
         let cleanup = Command("rm -f \(remote)")
         _ = try await execute(Command("mkdir -p \(Self.folder)"))
@@ -82,9 +111,11 @@ struct LGInstallation {
         if !Task.isCancelled { _ = try? await execute(cleanup) }
     }
 
-    func launch() async throws {
+    func launch(ifAuthorized authorize: @MainActor () async -> Bool) async throws -> Bool {
+        guard await authorize() else { return false }
         let data = try await execute(Self.luna("com.webos.applicationManager/launch", json: #"{"id":"\#(LgPackage.packageID)"}"#))
         _ = try Self.reply(data)
+        return true
     }
 
     private func execute(_ command: Command) async throws -> Data {
@@ -100,16 +131,22 @@ struct LGInstallation {
         return Command("/usr/bin/luna-send-pub \(mode) luna://\(endpoint) '\(json)'", streamsInstallStatus: streaming)
     }
 
-    private static func transferDigest(_ file: URL) throws -> String {
+    private static func transferDigest(_ file: URL, verifiedSHA256: String?) throws -> String {
         let input = try FileHandle(forReadingFrom: file)
         defer { try? input.close() }
         var size = 0
         var hash = Insecure.MD5()
+        var releaseHash = SHA256()
         while let bytes = try input.read(upToCount: 65536), !bytes.isEmpty {
             try Task.checkCancellation()
             size += bytes.count
             guard size <= LgPackage.maximumSize else { throw Failure.changedPackage }
             hash.update(data: bytes)
+            if verifiedSHA256 != nil { releaseHash.update(data: bytes) }
+        }
+        if let verifiedSHA256 {
+            let actual = releaseHash.finalize().map { String(format: "%02x", $0) }.joined()
+            guard actual == verifiedSHA256 else { throw Failure.changedPackage }
         }
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
@@ -136,10 +173,11 @@ struct LGInstallation {
         var confirmed = false
         for frame in parsed.replies {
             let state = frame.details?.state?.uppercased() ?? ""
-            if frame.returnValue == false || state.contains("FAILED") { throw Failure.refused }
-            if frame.returnValue == true, state == "INSTALLED" || state.hasPrefix("SUCCESS") { confirmed = true }
+            guard let accepted = frame.returnValue else { throw Failure.invalidResponse }
+            if !accepted || state.contains("FAILED") { throw Failure.refused }
+            if state == "INSTALLED" || state.hasPrefix("SUCCESS") { confirmed = true }
         }
-        return confirmed
+        return confirmed && !parsed.incomplete
     }
 
     private static func frames(_ data: Data) throws -> (replies: [Reply], incomplete: Bool) {

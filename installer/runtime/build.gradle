@@ -27,6 +27,7 @@ android {
 tasks.named('preBuild') { dependsOn bundleCleanupCatalog }
 
 dependencies {
+    implementation 'tv.miqat:companion-core'
     implementation 'com.github.MuntashirAkon:libadb-android:3.1.1'
     implementation 'org.conscrypt:conscrypt-android:2.5.3'
 }

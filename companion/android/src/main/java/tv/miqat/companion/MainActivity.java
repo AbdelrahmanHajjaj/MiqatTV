@@ -141,7 +141,10 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
             qibla = new QiblaUi(this);
             radio = new PhoneRadioUi(this, PhoneData.get(this));
             widgetUi = new WidgetUi(this);
-            if (state != null) tvSetup.restore(state);
+            if (state != null) {
+                tvSetup.restore(state);
+                tvUpdates.restore(state);
+            }
             try {
                 phones = new Phones(this);
                 for (Phones.Phone phone : phones.read()) addPhone(phone);
@@ -162,7 +165,9 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                         if (lanTvs.get(i).phone.pin.equals(pin)) selected = i + 2;
                     if (selected < 0) {
                         selected = 0;
-                        page = "tvs";
+                        boolean missingSetupGrant = !vaultFailed && (page.equals("updates")
+                                || page.equals("lg-setup") && tvSetup.targetHost != null);
+                        page = missingSetupGrant ? "pair" : "tvs";
                         phoneUi.resetNavigation();
                         state = null;
                     }
@@ -328,6 +333,10 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
     }
 
     <T> void network(Callable<T> task, Consumer<T> done, Consumer<Exception> failed) {
+        network(task, done, failed, null);
+    }
+
+    <T> void network(Callable<T> task, Consumer<T> done, Consumer<Exception> failed, Consumer<T> discarded) {
         if (networkBusy) return;
         networkBusy = true;
         final int generation = ++networkGeneration;
@@ -337,7 +346,10 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                     try {
                         T result = task.call();
                         runOnUiThread(() -> {
-                            if (isDestroyed() || generation != networkGeneration) return;
+                            if (isDestroyed() || generation != networkGeneration) {
+                                if (discarded != null) discarded.accept(result);
+                                return;
+                            }
                             networkTask = null;
                             networkBusy = false;
                             networkMessage = "working";
@@ -365,13 +377,19 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         if (pending != null) pending.cancel(true);
     }
 
+    private boolean canNavigate() {
+        return !networkBusy || tvUpdates.checkingIdentity();
+    }
+
     void tab(String target) {
-        if (networkBusy) return;
+        if (!canNavigate()) return;
         if (page.equals(target)
                 && (!Arrays.asList("settings", "phone-settings").contains(target)
                         || section.isEmpty())) return;
         Runnable change =
                 () -> {
+                    if (tvUpdates.checkingIdentity()) cancelNetwork();
+                    if (page.equals("updates")) tvUpdates.leave();
                     if (phoneUi != null) {
                         phoneUi.resetNavigation();
                     }
@@ -464,6 +482,8 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
     }
 
     void navigate(String target) {
+        if (!page.equals(target) && tvUpdates.checkingIdentity()) cancelNetwork();
+        if (page.equals("updates") && !page.equals(target)) tvUpdates.leave();
         if (phoneUi != null) phoneUi.locationUi.cancelLocation();
         if (qibla != null) qibla.stop();
         stopAudio();
@@ -589,7 +609,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                 || page.equals("phone-settings") && !section.isEmpty())
             views.iconButton(toolbar, "back", t("back"), this::back).setTag("navigation.back");
         View backButton = toolbar.findViewWithTag("navigation.back");
-        if (backButton != null) backButton.setEnabled(!networkBusy || page.equals("pair"));
+        if (backButton != null) backButton.setEnabled(canNavigate() || page.equals("pair"));
         if (page.equals("tvs") || page.equals("prayers")) {
             ImageView brand = new ImageView(this);
             brand.setImageResource(R.drawable.miqat_mark);
@@ -677,7 +697,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                 item.setTag("tv-nav." + target);
                 item.setSelected(page.equals(target));
                 item.setTextColor(page.equals(target) ? accent : muted);
-                item.setEnabled(!networkBusy);
+                item.setEnabled(canNavigate());
                 if (target.equals("settings")) views.bindAction(item, "open-settings");
             }
         }
@@ -740,6 +760,11 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                 progress.setContentDescription(t(networkMessage));
                 progress.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
                 shell.addView(progress, new LinearLayout.LayoutParams(-1, views.dp(3)));
+                if (page.equals("updates") && real() != null && real().phone.profile.equals("android"))
+                    views.button(shell, t("cancel"), () -> {
+                        tvUpdates.stop();
+                        render();
+                    }).setTag("tv.update.cancel");
             }
         }
         if (editorActions) return;
@@ -784,6 +809,8 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
     @Override
     protected void onActivityResult(int request, int result, android.content.Intent data) {
         super.onActivityResult(request, result, data);
+        if (phoneUi != null && (request == PhoneSettingsFiles.OPEN || request == PhoneSettingsFiles.CREATE))
+            phoneUi.files.result(request, result == RESULT_OK && data != null ? data.getData() : null);
         if (request == 79 && phoneUi != null)
             phoneUi.sound.audioResult(result == RESULT_OK && data != null ? data.getData() : null);
         if (request == PhoneAppearance.IMPORT_THEME && result == RESULT_OK && data != null && phoneUi != null)
@@ -792,7 +819,10 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
             String qr = data.getStringExtra("qr");
             if (qr != null) pairingUi.beginPairing(qr);
         }
-        if (request == 72 && result == RESULT_OK) pairingUi.openAfterSetup();
+        if (request == TvSetup.REQUEST_SETUP && result == RESULT_OK) pairingUi.openAfterSetup();
+        if (request == TvSetup.REQUEST_MANAGE_APPS && result == RESULT_OK) tab("pair");
+        if (request == AndroidTvUpdateFiles.PICK_APK || request == AndroidTvUpdateFiles.SAVE_APK)
+            tvUpdates.fileResult(request, result, data);
         if (request == 73 && result == RESULT_OK && data != null && data.getData() != null) {
             if (lgSetup == null) lgSetup = new LgSetup(this);
             lgSetup.select(data.getData());
@@ -949,6 +979,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         if (radio != null) radio.dismiss();
         pairingUi.cancelPairing();
         if (lgSetup != null) lgSetup.close();
+        if (isFinishing() && tvUpdates != null) tvUpdates.leave();
         io.shutdownNow();
         super.onDestroy();
     }
@@ -963,19 +994,15 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
 
     void back() {
         if (phoneUi != null) phoneUi.locationUi.cancelLocation();
-        if (networkBusy && !page.equals("pair")) return;
+        if (!canNavigate() && !page.equals("pair")) return;
         stopAudio();
         if (page.equals("widgets") && widgetUi.cancel()) return;
         if (page.equals("onboarding")) {
             onboarding.back();
             return;
         }
-        if (page.equals("tv-setup")) {
+        if (page.equals("tv-setup") || page.equals("lg-setup")) {
             tvSetup.back();
-            return;
-        }
-        if (page.equals("lg-setup") && lgSetup != null) {
-            lgSetup.back();
             return;
         }
         if (page.equals("qibla") || page.equals("widgets")) {
@@ -1027,6 +1054,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         if (tvSetup != null) tvSetup.save(state);
+        if (tvUpdates != null) tvUpdates.save(state);
         if (phoneUi != null) phoneUi.save(state);
         if (widgetUi != null) widgetUi.save(state);
         state.putBoolean("radio-popup", radio != null && radio.popup != null && radio.popup.isShowing());

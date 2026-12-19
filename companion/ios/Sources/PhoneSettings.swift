@@ -39,6 +39,11 @@ struct PhoneSettings: View {
                 } label: {
                     Label(preferences.text("phone_appearance"), systemImage: "paintbrush")
                 }
+                NavigationLink {
+                    PhoneSettingsFiles(preferences: $preferences, notifications: notifications)
+                } label: {
+                    Label(preferences.text("phone_settings_files"), systemImage: "doc.badge.gearshape")
+                }
             }
             Section(preferences.text("phone_settings_support")) {
                 if !preferences.setupFinished {
@@ -144,9 +149,9 @@ struct DisplaySettings: View {
         let language = PhoneUi.bindDisplayLanguage()
         VStack(alignment: .leading) {
             Text(language.title(preferences)).accessibilityHidden(true)
-            language.picker(preferences, selection: $preferences.language, options: [
-                (value: "system", label: preferences.text("system")), (value: "ar", label: "العربية"), (value: "en", label: "English"),
-            ])
+            language.picker(preferences, selection: $preferences.language, options: language.choices.map { choice in
+                (value: choice, label: choice == "system" ? preferences.text("system") : choice == "ar" ? "العربية" : "English")
+            })
         }
         let digits = PhoneUi.bindDisplayDigits()
         let followLanguage = PhoneData.list("homeSides", arabic: preferences.arabic).first ?? "auto"
@@ -421,6 +426,8 @@ struct PhoneAppearanceEditor: View {
                                     name: @escaping (String) -> String,
                                     change: @escaping (String) -> Void,
                                     @ViewBuilder swatch: @escaping (String) -> Swatch) -> some View {
+        let row = PhoneData.rows[binding.definition.storageId]
+        let visible = selected.map { row?.presented($0) ?? $0 }
         Text(binding.title(preferences)).font(.headline)
         binding.identify(ScrollViewReader { reader in
             ScrollView(.horizontal) {
@@ -432,7 +439,7 @@ struct PhoneAppearanceEditor: View {
                                     .frame(height: 46)
                                     .clipShape(.rect(cornerRadius: 8))
                                     .overlay(alignment: .topTrailing) {
-                                        if id == selected {
+                                        if id == visible {
                                             Image(systemName: "checkmark.circle.fill")
                                                 .symbolRenderingMode(.palette)
                                                 .foregroundStyle(.white, .black)
@@ -444,14 +451,14 @@ struct PhoneAppearanceEditor: View {
                             .frame(width: 110, alignment: .leading)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityAddTraits(id == selected ? .isSelected : [])
+                        .accessibilityAddTraits(id == visible ? .isSelected : [])
                         .accessibilityIdentifier("appearance.\(itemKind).\(id)")
                         .id(id)
                     }
                 }
             }
             .scrollIndicators(.hidden)
-            .onAppear { reader.scrollTo(anchor, anchor: .center) }
+            .onAppear { reader.scrollTo(row?.presented(anchor) ?? anchor, anchor: .center) }
         }.accessibilityElement(children: .contain))
     }
 }
@@ -545,7 +552,10 @@ private struct HomeLayoutSettings: View {
         return VStack(alignment: .leading) {
             Text(control.title(preferences)).accessibilityHidden(true)
             control.picker(preferences, selection: value, options: control.choices.compactMap { choice in
-                choices.firstIndex(of: choice).map { (value: choice, label: names[$0]) }
+                choices.firstIndex(of: choice).map { index in
+                    let key = PhoneData.choiceLabels[control.definition.id]?[choice]
+                    return (value: choice, label: key.map { preferences.text($0) } ?? names[index])
+                }
             })
             .accessibilityLabel(control.title(preferences))
         }

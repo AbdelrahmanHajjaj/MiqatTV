@@ -242,6 +242,7 @@ final class PhoneUiCheck {
                     check(a.body.getLayoutDirection()==(lang.equals("ar")?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR),"Phone prayer direction");
                 });
                 capture(test,a,lang+"-phone-home",capture);
+                settingsFiles(test, a, lang, capture);
                 radioControls(test, a);
                 boundAlertPresentation(test, a, coverage);
                 String installedVersion = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
@@ -1122,6 +1123,48 @@ final class PhoneUiCheck {
                 "Fajr offset track must only open its numeric editor");
     }
 
+    private static void settingsFiles(Instrumentation test, MainActivity a, String lang, boolean capture) throws Exception {
+        PhoneStore original = PhoneStore.read(a);
+        var portable = PhoneSettingsDocument.exportable(a, original);
+        check(portable.containsKey("display.language") && portable.containsKey("call.fajr.mode")
+                && !portable.containsKey("about.auto-updates") && !portable.containsKey("prayer.latitude")
+                && !portable.containsKey("audio.custom.default"), "Settings export boundary");
+        byte[] file = PhoneSettingsDocument.encode(Map.of("appearance.lighting", "42", "appearance.cycle", "15",
+                "reminders.volume", "25", "fasting.ashura", "true"));
+        var parsed = PhoneSettingsDocument.read(new ByteArrayInputStream(file));
+        on(test, () -> {
+            a.tab("phone-settings");
+            a.body.findViewWithTag("phone.section.settings_files").performClick();
+            a.body.findViewWithTag("files.export").performClick();
+            check(!a.body.findViewWithTag("files.apply").isEnabled(), "Export needs an explicit selection");
+            a.body.findViewWithTag("files.all").performClick();
+            check(a.body.findViewWithTag("files.share").isEnabled(), "Selected settings can be shared");
+            a.back();
+            try {
+                a.phoneUi.files.preview(parsed);
+            } catch (org.json.JSONException invalid) {
+                throw new AssertionError(invalid);
+            }
+            a.body.findViewWithTag("files.group.appearance.lighting").performClick();
+            a.body.findViewWithTag("files.group.fasting.ashura").performClick();
+        });
+        capture(test, a, lang + "-settings-categories", capture);
+        on(test, () -> a.body.findViewWithTag("files.apply").performClick());
+        capture(test, a, lang + "-settings-overwrite", capture);
+        on(test, () -> a.phoneUi.choiceDialog.getButton(-2).performClick());
+        check(PhoneStore.read(a).values.equals(original.values), "Cancelled import wrote settings");
+        on(test, () -> a.body.findViewWithTag("files.apply").performClick());
+        on(test, () -> a.phoneUi.choiceDialog.getButton(-1).performClick());
+        check(PhoneStore.read(a).values.equals(original.changed(Map.of("appearance.lighting", "42",
+                        "appearance.cycle", "15", "fasting.ashura", "true")).values),
+                "Settings import must change only the selected values");
+        on(test, () -> {
+            a.phoneUi.save(Map.of("appearance.lighting", original.value("appearance.lighting"),
+                    "appearance.cycle", original.value("appearance.cycle"), "fasting.ashura", original.value("fasting.ashura")), false);
+            a.tab("prayers");
+        });
+    }
+
     private static void boundControls(MainActivity a, PhoneUiCoverage coverage, List<String> backgrounds) {
         a.phoneUi.open("audio");
         check(a.phoneUi.settings.number("reminders.close") == 0, "Older phone settings use After adhan");
@@ -1203,7 +1246,10 @@ final class PhoneUiCheck {
                 "Editing phone choices must leave hidden layout values intact");
         filteredHome(a);
         a.body.findViewWithTag("phone.appearance.lighting.plus").performClick();
-        check(a.phoneUi.settings.number("appearance.lighting") == 36, "Ambient light saves from its stepper");
+        EditText lighting = a.body.findViewWithTag("phone.appearance.lighting.input");
+        check(a.phoneUi.settings.number("appearance.lighting") == 36
+                        && lighting.getText().toString().equals(a.phoneUi.digits("36")),
+                "Ambient light saves from its stepper and follows the digit setting");
         a.body.findViewWithTag("phone.appearance.cycle.choices.15").performClick();
         check(a.phoneUi.settings.number("appearance.cycle") == 15, "Appearance interval saves from the real row");
         try {
@@ -1406,6 +1452,7 @@ final class PhoneUiCheck {
         check(a.phoneUi.save(Map.of("appearance.theme", saved.value("appearance.theme"),
                 "appearance.preset", saved.value("appearance.preset"),
                 "appearance.background", saved.value("appearance.background"),
+                "appearance.home-background", saved.value("appearance.home-background"),
                 "display.size", saved.value("display.size"),
                 "appearance.lighting", saved.value("appearance.lighting"),
                 "appearance.cycle", saved.value("appearance.cycle"),
@@ -1437,7 +1484,7 @@ final class PhoneUiCheck {
                 }}
                 """;
         check(a.phoneUi.save(Map.of(PhoneTheme.STORAGE, String.format(Locale.ROOT, palette, "#767676", "#767676"), "appearance.background", "golden_coast",
-                "appearance.lighting", "100"), false),
+                "appearance.home-background", "true", "appearance.lighting", "100"), false),
                 "Could not save the near-threshold Custom palette");
         View preview = a.body.findViewWithTag("phone.appearance.preview");
         GradientDrawable shade = (GradientDrawable) preview.getBackground();

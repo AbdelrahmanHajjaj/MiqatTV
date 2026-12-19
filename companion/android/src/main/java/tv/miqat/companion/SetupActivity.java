@@ -5,7 +5,6 @@ import android.os.SystemClock;
 import tv.miqat.companion.lan.Endpoint;
 import tv.miqat.companion.lan.LanClient;
 import tv.miqat.companion.lan.LanConfig;
-import tv.miqat.companion.lan.Pairing;
 
 /** Host the shared installer with the companion's selected language. */
 public final class SetupActivity extends tv.miqat.installer.MainActivity {
@@ -26,12 +25,7 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
     private Phones.Phone selected(Phones store, String host) throws Exception {
         String pin = getIntent().getStringExtra("manage-pin");
         String grant = getIntent().getStringExtra("manage-grant");
-        for (Phones.Phone phone : store.read()) {
-            if (phone.pin.equals(pin) && !phone.pending && phone.profile.equals("android")
-                    && host.equals(java.net.URI.create(phone.url).getHost())
-                    && Pairing.equal(grant, Pairing.hash("tv-" + pin + phone.credential()))) return phone;
-        }
-        throw new LanClient.PairingRejected("Selected TV grant changed");
+        return LanTv.savedSetupTarget(store, pin, host, "android", grant);
     }
 
     @Override protected Grant verifyManagement(String host, boolean submittingCode) {
@@ -55,10 +49,7 @@ public final class SetupActivity extends tv.miqat.installer.MainActivity {
             return Grant.CURRENT;
         } catch (Exception failure) {
             Log.w(TAG, "Could not verify the selected TV for app management", PhoneFailure.redact(failure));
-            for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
-                if (cause instanceof LanClient.PairingRejected || cause instanceof java.security.cert.CertificateException
-                        || cause instanceof javax.net.ssl.SSLPeerUnverifiedException) return Grant.REJECTED;
-            }
+            if (LanTv.isPairingRejected(failure)) return Grant.REJECTED;
             return Grant.UNAVAILABLE;
         }
     }

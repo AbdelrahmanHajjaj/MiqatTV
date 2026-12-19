@@ -42,6 +42,7 @@ final class Phones {
                 !Arrays.asList("","android","lg").contains(profile) || certificate.length()>4096 || url.length()>80)throw new IllegalArgumentException("Invalid paired TV");
             this.url=url;this.pin=pin;this.certificate=certificate;this.id=id;this.secret=secret;this.name=name;this.profile=profile;this.pending=pending;
         }
+        String grantKey() { return Pairing.hash("tv-" + pin + credential()); }
         String credential(){return id+"."+secret;}
         boolean samePairing(Phone other) {
             return other != null && pin.equals(other.pin) && Pairing.equal(credential(), other.credential())

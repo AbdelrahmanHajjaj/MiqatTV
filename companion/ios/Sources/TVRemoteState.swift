@@ -27,10 +27,12 @@ struct WirelessPairingInput {
     let current: @MainActor () -> Bool
     private let read: @MainActor () async throws -> TVIdentity
     private let local: Int32
+    private let profile: String
     private var verifiedAt: TimeInterval?
 
-    init(local: Int32, current: @escaping @MainActor () -> Bool, read: @escaping @MainActor () async throws -> TVIdentity) {
+    init(local: Int32, profile: String = "android", current: @escaping @MainActor () -> Bool, read: @escaping @MainActor () async throws -> TVIdentity) {
         self.local = local
+        self.profile = profile
         self.current = current
         self.read = read
     }
@@ -54,7 +56,7 @@ struct WirelessPairingInput {
         guard current() else { throw TVPairingError.pairingChanged }
         let identity = try await read()
         try Task.checkCancellation()
-        guard current(), identity.profile == "android" else { throw TVPairingError.pairingChanged }
+        guard current(), identity.profile == profile else { throw TVPairingError.pairingChanged }
         guard identity.protocolVersion == local else { throw TVPairingError.protocolMismatch(identity.protocolVersion) }
         verifiedAt = ProcessInfo.processInfo.systemUptime
     }
@@ -159,18 +161,18 @@ struct TVIdentity: Decodable {
     }
 }
 
-enum TVPeerResponse {
-    private static func fieldCount(_ data: Data) -> Int {
-        var fields = 0, quoted = false, escaped = false
-        for byte in data {
-            if escaped { escaped = false }
-            else if byte == 92 && quoted { escaped = true }
-            else if byte == 34 { quoted.toggle() }
-            else if byte == 58 && !quoted { fields += 1 }
-        }
-        return fields
+func jsonFieldCount(_ data: Data) -> Int {
+    var fields = 0, quoted = false, escaped = false
+    for byte in data {
+        if escaped { escaped = false }
+        else if byte == 92 && quoted { escaped = true }
+        else if byte == 34 { quoted.toggle() }
+        else if byte == 58 && !quoted { fields += 1 }
     }
+    return fields
+}
 
+enum TVPeerResponse {
     static func validate(_ http: HTTPURLResponse, path: String, limit: Int) throws {
         let refused = [401, 403].contains(http.statusCode)
         if refused && path != "info" { throw TVPairingError.denied }
@@ -211,7 +213,7 @@ enum TVPeerResponse {
             throw TVConnectionError.temporaryInventory
         }
         guard !data.contains(0), let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              fieldCount(data) == fieldCount(try JSONSerialization.data(withJSONObject: object))
+              jsonFieldCount(data) == jsonFieldCount(try JSONSerialization.data(withJSONObject: object))
         else { throw TVConnectionError.unconfirmed }
         let decoder = JSONDecoder()
         if http.statusCode == 409 {

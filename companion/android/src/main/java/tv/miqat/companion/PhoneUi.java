@@ -40,6 +40,7 @@ final class PhoneUi {
     String pending = "", draft = "";
     final PhoneSound sound;
     final PhoneAppearance appearance;
+    final PhoneSettingsFiles files;
     final PhoneOnlinePrayerUi onlinePrayer;
     private final ArrayList<Bundle> history = new ArrayList<>();
 
@@ -48,6 +49,7 @@ final class PhoneUi {
         home = new PhoneHome(a, this);
         locationUi = new PhoneLocationUi(a, this);
         appearance = new PhoneAppearance(a);
+        files = new PhoneSettingsFiles(this);
         sound = new PhoneSound(a, this);
         onlinePrayer = new PhoneOnlinePrayerUi(this);
     }
@@ -55,6 +57,7 @@ final class PhoneUi {
     @SuppressWarnings("deprecation")
     void restore(Bundle b) {
         appearance.restore(b);
+        files.restore(b);
         locationUi.background.restore(b);
         ArrayList<Bundle> saved = b.getParcelableArrayList("phone-history");
         if (saved != null)
@@ -77,6 +80,7 @@ final class PhoneUi {
 
     void save(Bundle b) {
         appearance.save(b);
+        files.save(b);
         locationUi.background.save(b);
         b.putParcelableArrayList("phone-history", new ArrayList<>(history));
         b.putString("phone-audio-import", sound.audioImport);
@@ -147,6 +151,7 @@ final class PhoneUi {
     }
 
     void resetNavigation() {
+        files.clear();
         onlinePrayer.clear();
         pending = "";
         history.clear();
@@ -180,6 +185,7 @@ final class PhoneUi {
     }
 
     boolean back() {
+        if (a.section.equals("settings_files") && files.back()) return true;
         onlinePrayer.clear();
         pending = "";
         if (history.isEmpty()) return false;
@@ -210,6 +216,7 @@ final class PhoneUi {
                             app, "folder", a.t("phone_widgets"), "", () -> a.navigate("widgets"))
                     .setTag("phone.section.widgets");
             a.languageChoices(app);
+            settingsRow(app, "folder", "settings_files");
 
             a.body.addView(a.views.heading(a.t("phone_settings_support")));
             LinearLayout support = a.views.navigationGroup(a.body);
@@ -220,6 +227,10 @@ final class PhoneUi {
             a.views.navigationRow(support, "book", a.t(data.actionLabel(PhoneControls.id("device.about", Widget.BUTTON))), "",
                     () -> open("about")).setTag("phone.section.about");
             reset(a.body);
+            return;
+        }
+        if (a.section.equals("settings_files")) {
+            files.render();
             return;
         }
         if (a.section.startsWith("days:") || a.section.startsWith("day:")) {
@@ -556,6 +567,9 @@ final class PhoneUi {
     }
 
     String value(String id, String value) throws JSONException {
+        JSONObject control = data.controls.get(id);
+        JSONObject labels = control == null ? null : control.optJSONObject("choiceLabels");
+        if (labels != null && labels.has(value)) return a.t(labels.getString(value));
         if (id.equals("prayer.method") && value.equals(tv.miqat.core.PrayerRules.CITY_DEFAULT_METHOD)) return a.t("cityDefaultMethod");
         if (id.equals("prayer.week-start"))
             return new java.text.DateFormatSymbols(locale()).getWeekdays()[Integer.parseInt(value)];
@@ -890,7 +904,7 @@ final class PhoneUi {
         input.setTypeface(a.regular);
         input.setGravity(Gravity.CENTER);
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED);
-        input.setText(editing ? draft : saved);
+        input.setText(editing ? draft : digits(saved));
         input.setTextDirection(View.TEXT_DIRECTION_LTR);
         input.setContentDescription(label);
         input.setTag("phone." + id + ".input");
@@ -898,7 +912,7 @@ final class PhoneUi {
         track.setOnClickListener(v -> {
             if (editing) return;
             pending = id;
-            draft = saved;
+            draft = digits(saved);
             a.render();
         });
         input.setFocusableInTouchMode(editing);
@@ -909,7 +923,7 @@ final class PhoneUi {
         input.setOnClickListener(v -> {
             if (!editing) {
                 pending = id;
-                draft = saved;
+                draft = digits(saved);
                 a.render();
                 View next = a.body.findViewWithTag("phone." + id + ".input");
                 if (next != null) next.requestFocus();

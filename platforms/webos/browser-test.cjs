@@ -1574,7 +1574,11 @@ const server = http.createServer((req, res) => {
         assert.equal(await page.locator(':focus').getAttribute('data-action'), 'about-text-back');
         const text = page.locator('.about-text');
         if (action === 'about-changelog') {
-          assert.match(await text.innerText(), lang === 'ar' ? /ميقات 0\.7\.4/ : /Miqat 0\.7\.4/, 'the changelog lists the oldest bundled release');
+          const releaseNotes = require('../../shared/data/changelog.json');
+          const latest = releaseNotes.releases.find(release => release.changes.length);
+          const headings = (await text.innerText()).replace(/[\u2066\u2069]/g, '').split('\n')
+            .filter(line => /^(ميقات|Miqat) \d+\.\d+\.\d+$/.test(line));
+          assert.deepEqual(headings, [releaseNotes.title[lang].replace('{version}', latest.version)]);
           assert.ok(await text.evaluate(el => el.scrollHeight > el.clientHeight), 'the changelog is taller than the page');
           for (let i = 0; i < 200 && await text.evaluate(el => el.scrollTop + el.clientHeight < el.scrollHeight - 1); i++) await page.keyboard.press('ArrowDown');
           assert.ok(await text.evaluate(el => el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1), 'Down reaches the end of the changelog');
@@ -2065,14 +2069,14 @@ const server = http.createServer((req, res) => {
         return bindings;
       }
       async function collect(section) {
-        const bound = await page.locator('.settings-rows button:not([data-action=carousel-step])').evaluateAll(items => items.map(el => ({
+        const {bound, ...state} = await page.locator('.settings-rows button:not([data-action=carousel-step])').evaluateAll(items => ({
+          bound: items.map(el => ({
           id: el.getAttribute('data-ui'), kind: el.getAttribute('data-ui-kind'), label: el.firstChild.textContent,
           editor: el.querySelector('.segments') ? 'segments' : el.querySelector('.carousel-cards') ? 'carousel' : 'list',
           role: el.getAttribute('role'), checked: el.getAttribute('aria-checked'),
           action: el.getAttribute('data-action'), values: JSON.parse(el.getAttribute('data-ui-values')),
           indexes: Array.from(el.querySelectorAll('.segment'), segment => Number(segment.dataset.choiceIndex))
-        })));
-        const state = await page.evaluate(() => ({
+          })),
           mode: document.getElementById('stage').getAttribute('data-layout'),
           customize: document.querySelector('[data-action=appearance-customize]')?.getAttribute('aria-expanded') === 'true',
           showInput: window.Miqat.prefs(JSON.parse(localStorage.getItem('fixture')).prefs).bootToInput,

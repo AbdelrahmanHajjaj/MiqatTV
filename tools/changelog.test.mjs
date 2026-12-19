@@ -31,7 +31,7 @@ const pending = {en: 'Radio starts.', ar: 'تبدأ الإذاعة.'};
 const draft = {...valid, unreleased: [pending], releases: [{version: '1.2.10', changes: [change]}, valid.releases[1]]};
 const same = stagingChangelog(draft, '1.2.10');
 assert.deepEqual(same.releases, [{version: '1.2.10', changes: [pending, change]}, valid.releases[1]]);
-assert.deepEqual(JSON.parse(appChangelog(same)).releases[0].changes, [pending, change]);
+assert.deepEqual(JSON.parse(appChangelog(same)).releases.map(release => release.changes), [[pending, change]]);
 assert.deepEqual(stagingChangelog(draft, '1.2.11').releases, [{version: '1.2.11', changes: [pending]}, ...draft.releases]);
 assert.deepEqual(stagingChangelog(valid, '1.2.11').releases[0], {version: '1.2.11', changes: []});
 assert.deepEqual(stagingChangelog(valid, '1.2.10'), valid);
