@@ -18,7 +18,8 @@ final class PhoneSettingsDocument {
         for (var entry : store.data.controls.entrySet()) {
             String id = entry.getKey();
             if (!POLICY.portable(id)) continue;
-            String value = store.data.presentedValue(entry.getValue(), store.value(id));
+            String value = id.equals("call.fajr.voice") ? store.voice(0)
+                    : store.data.presentedValue(entry.getValue(), store.value(id));
             if (id.startsWith("call.") && id.endsWith(".before") && store.value(id + "-explicit").equals("false"))
                 value = "inherit";
             if (POLICY.accepts(store.data.spec(entry.getValue()), value)) values.put(id, value);
@@ -33,12 +34,6 @@ final class PhoneSettingsDocument {
         Map<String, String> supported = new LinkedHashMap<>();
         for (var entry : input.entrySet()) {
             String id = entry.getKey(), value = entry.getValue();
-            if (id.equals("reminders.fajr-voice")) {
-                if (!input.getOrDefault("call.fajr.voice", "inherit").equals("inherit")) continue;
-                id = "call.fajr.voice";
-            } else if (id.equals("call.fajr.voice") && value.equals("inherit") && input.containsKey("reminders.fajr-voice")) {
-                continue;
-            }
             if (!POLICY.portable(id)) continue;
             JSONObject control = data.controls.get(id);
             boolean valid;

@@ -85,7 +85,6 @@ struct PhoneSetting: Identifiable {
         let row = PhoneData.rows[rowID]!
         let choices: [String]
         switch rowID {
-        case "prayer.zone": choices = ["system"] + TimeZone.knownTimeZoneIdentifiers
         case "voice": choices = ["inherit"] + PhoneData.voices.map(\.id)
         case "reminders.voice": choices = PhoneData.voices.map(\.id)
         default: choices = row.choices ?? []
@@ -103,7 +102,9 @@ struct PhoneSetting: Identifiable {
     static func available(_ preferences: PhonePreferences) -> [String: String] {
         var values = [String: String]()
         for field in fields {
-            let value = field.read(preferences)
+            let value = field.id == "call.fajr.voice"
+                ? preferences.adhan.forPrayer(0, settings: preferences.prayerAlerts[0]).voice
+                : field.read(preferences)
             if field.accepts(value) { values[field.id] = value }
         }
         return values
@@ -127,7 +128,6 @@ struct PhoneSetting: Identifiable {
             .init("phone_calculation", "prayer.method", \.method),
             .init("phone_calculation", "prayer.asr", \.fileSchool),
             .init("phone_calculation", "prayer.high-latitude", \.highLatitude),
-            .init("phone_calculation", "prayer.zone", \.fileZone),
             .init("phone_calculation", "prayer.hijri-offset", \.hijriOffset),
             .init("phone_calculation", "prayer.sunrise-offset", \.offsets[1], label: "phone_sunrise_offset"),
             .init("phone_audio", "reminders.enabled", \.alertsEnabled),
@@ -186,10 +186,6 @@ private extension PhonePreferences {
     var fileSchool: String {
         get { hanafi ? "hanafi" : "shafi" }
         set { hanafi = newValue == "hanafi" }
-    }
-    var fileZone: String {
-        get { zoneID.isEmpty ? "system" : zoneID }
-        set { zoneID = newValue == "system" ? "" : newValue }
     }
     var filePreset: String {
         get { appearancePreset ?? PhoneData.defaults["appearance.preset"] ?? "mihrab" }

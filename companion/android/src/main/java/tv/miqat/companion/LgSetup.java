@@ -478,6 +478,12 @@ final class LgSetup {
         return new Download(checked.value(), available && staging, status, checked.installed(), reconnect);
     }
 
+    String pairedVersion(LgInstall session) throws Exception {
+        if (session != client || Thread.currentThread().isInterrupted()) throw new InterruptedIOException("LG setup closed");
+        LgPublicDownload.verifyPeer(a, pairedPin, address, pairedGrant);
+        return session.installedVersion();
+    }
+
     private void download() {
         LgInstall session = client;
         LanTv target = a.real();
@@ -486,11 +492,7 @@ final class LgSetup {
         discardPublicPackage();
         selected = null;
         preview = false;
-        Callable<String> pairedVersion = updateOnly ? () -> {
-            if (session != client || Thread.currentThread().isInterrupted()) throw new InterruptedIOException("LG setup closed");
-            LanTv.verifySetupTarget(a, a.phones, pairedPin, address, "lg", pairedGrant);
-            return session.installedVersion();
-        } : null;
+        Callable<String> pairedVersion = updateOnly ? () -> pairedVersion(session) : null;
         setStage("tv_public_lookup", -1);
         int generation = a.networkGeneration + 1;
         String selectedChannel = channel;
@@ -535,6 +537,10 @@ final class LgSetup {
         acceptPublicPackage(result, hostKey, true);
     }
 
+    void waitForDownload() {
+        downloadOnConnect = false;
+    }
+
     private void acceptPublicPackage(Download result, String hostKey, boolean reconnect) {
         discardPublicPackage();
         publicPackage = result.staged();
@@ -545,6 +551,7 @@ final class LgSetup {
         if (publicPackage != null) {
             packageHostKey = hostKey;
             if (updateOnly) {
+                downloadOnConnect = false;
                 long remaining = publicPackage.remainingMillis(SystemClock.elapsedRealtime());
                 if (remaining == 0) {
                     discardPublicPackage();

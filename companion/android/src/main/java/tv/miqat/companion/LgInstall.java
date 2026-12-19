@@ -42,12 +42,14 @@ final class LgInstall implements AutoCloseable {
     }
     static boolean rejectedCredentials(Exception failure) {
         if (failure instanceof JSchHostKeyException) return true;
-        if (!(failure instanceof JSchException)) return false;
+        return failure instanceof JSchException && !connectionLost(failure);
+    }
+    static boolean connectionLost(Exception failure) {
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
-            if (cause instanceof SocketException || cause instanceof SocketTimeoutException || cause instanceof EOFException)
-                return false;
+            if (cause instanceof SocketException || cause instanceof SocketTimeoutException
+                    || cause instanceof EOFException || cause instanceof UnknownHostException) return true;
         }
-        return true;
+        return false;
     }
     static String host(String value)throws IOException {
         if(value==null||!value.matches("(?:0|[1-9][0-9]{0,2})(?:\\.(?:0|[1-9][0-9]{0,2})){3}"))throw new IOException("Use the TV's private IPv4 address");
@@ -113,7 +115,7 @@ final class LgInstall implements AutoCloseable {
     }
     static final class VersionReadFailed extends IOException {
         private static final long serialVersionUID = 1L;
-        VersionReadFailed(Exception cause) { super("Could not read the installed version from LG Developer Mode", cause); }
+        VersionReadFailed(Exception cause) { super("Could not verify the LG TV or its installed version", cause); }
     }
 
     static final class OperationUnconfirmed extends IOException {

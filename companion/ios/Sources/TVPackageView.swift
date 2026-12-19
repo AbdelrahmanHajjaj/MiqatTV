@@ -578,14 +578,25 @@ struct TVPackageView: View {
     }
 
     private func authorizeLG() async -> Bool {
-        guard let lgGrant else { return updatingLG == nil }
+        do {
+            try await requireLGGrant()
+            return true
+        } catch {
+            if !Task.isCancelled { TVConnectionError.report(error, action: "Verify paired LG TV") }
+            return false
+        }
+    }
+
+    private func requireLGGrant() async throws {
+        guard let lgGrant else {
+            if updatingLG != nil { throw TVPairingError.pairingChanged }
+            return
+        }
         lgFailure = nil
         do {
             try await lgGrant.verify()
-            return scenePhase == .active && !Task.isCancelled
         } catch {
-            guard !Task.isCancelled else { return false }
-            TVConnectionError.report(error, action: "Verify paired LG TV")
+            try Task.checkCancellation()
             if lgGrant.needsScan(error) {
                 lgFailure = "pairing_rejected"
                 lg.disconnect()
@@ -593,9 +604,12 @@ struct TVPackageView: View {
             } else {
                 lgFailure = TVPairingError.message(for: error, fallback: "tv_reopen_miqat")
                 if lg.connected { lg.closeConnection() }
+                if !TVPackageDownload.interruptedLGCheck(error) { clearPackage() }
             }
-            return false
+            throw error
         }
+        try Task.checkCancellation()
+        guard scenePhase == .active else { throw CancellationError() }
     }
 
     private func verifyLG(_ next: @escaping @MainActor () -> Void) {
@@ -655,7 +669,7 @@ struct TVPackageView: View {
             readInstalled = {
                 try Task.checkCancellation()
                 guard currentSelection() else { throw CancellationError() }
-                guard await authorizeLG() else { throw CancellationError() }
+                try await requireLGGrant()
                 let version = try await lg.refreshInstalled(on: connection)
                 try Task.checkCancellation()
                 guard currentSelection() else { throw CancellationError() }
@@ -678,6 +692,7 @@ struct TVPackageView: View {
                 }
                 if Task.isCancelled { ready.discard(); return }
                 if let readInstalled {
+                    downloadOnConnect = false
                     let disconnectedGuide = { currentGuide() && lg.updateConnection == nil }
                     try await ready.confirmLGUpdate(keepOnDisconnect: disconnectedGuide, readInstalled: readInstalled)
                     guard !Task.isCancelled, currentSelection() || disconnectedGuide() else { ready.discard(); return }

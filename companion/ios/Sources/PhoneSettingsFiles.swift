@@ -177,7 +177,7 @@ private extension PhoneSetting {
             return prefs.text(rowID == "voice" ? "phone_inherit" : rowID == "before" ? "phone_before_use_default" : "phone_use_defaults")
         }
         if value == "system" {
-            return prefs.text(id == "prayer.zone" ? "phone_system" : id == "display.clock" ? "phone_clock_system" : "system")
+            return prefs.text(id == "display.clock" ? "phone_clock_system" : "system")
         }
         if rowID == "mode" || rowID == "quiet.mode" || id.hasSuffix("-sound") || id == "prayer.high-latitude" {
             return prefs.text("phone_" + value)

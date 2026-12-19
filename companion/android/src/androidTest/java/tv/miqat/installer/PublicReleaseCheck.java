@@ -141,20 +141,50 @@ public final class PublicReleaseCheck {
                 signal.cancel();
                 return openDocument(destination, mode);
             }));
-            check(Files.size(destination) == 0, "APK bytes were written after cancelling a write-only provider open");
-            Files.write(destination, previous);
+            check(Arrays.equals(previous, Files.readAllBytes(destination)),
+                    "Cancelling a write-only provider open damaged the previous document");
+            rejects(() -> ManualUpdatePackage.writeDocument(source, new CancellationSignal(), (mode, signal) -> {
+                if ("rw".equals(mode)) throw new UnsupportedOperationException("Write-only provider");
+                return openDocument(destination, mode);
+            }));
+            check(Arrays.equals(previous, Files.readAllBytes(destination)),
+                    "A write-only destination must not overwrite or append to an existing document");
+            CancellationSignal afterWrite = new CancellationSignal();
+            try (InputStream interrupted = new FilterInputStream(new ByteArrayInputStream(expected)) {
+                private boolean started;
+                @Override public int read(byte[] bytes) throws IOException {
+                    if (started) {
+                        check(Files.readAllBytes(destination)[0] == expected[0], "Save did not start before cancellation");
+                        afterWrite.cancel();
+                        Thread.currentThread().interrupt();
+                    }
+                    started = true;
+                    return super.read(bytes, 0, 1);
+                }
+            }) {
+                rejects(() -> ManualUpdatePackage.writeDocument(directory, interrupted, afterWrite,
+                        (mode, signal) -> openDocument(destination, mode)));
+            } finally {
+                Thread.interrupted();
+            }
+            check(afterWrite.isCanceled() && Arrays.equals(previous, Files.readAllBytes(destination)),
+                    "Cancellation after writing APK bytes did not restore the original document");
+            Files.delete(destination);
             opens.clear();
             ManualUpdatePackage.writeDocument(source, new CancellationSignal(), (mode, signal) -> {
                 opens.add(mode);
                 if ("rw".equals(mode)) throw new UnsupportedOperationException("Write-only provider");
                 return openDocument(destination, mode);
             });
-            check(opens.equals(Arrays.asList("rw", "wt")) && Arrays.equals(expected, Files.readAllBytes(destination)),
+            check(opens.equals(Arrays.asList("rw", "wa")) && Arrays.equals(expected, Files.readAllBytes(destination)),
                     "Could not save the complete APK to a write-only provider");
             ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createReliablePipe();
             try (DataInputStream reader = new DataInputStream(new ParcelFileDescriptor.AutoCloseInputStream(pipe[0]));
                     AssetFileDescriptor stream = new AssetFileDescriptor(pipe[1], 0, AssetFileDescriptor.UNKNOWN_LENGTH)) {
-                ManualUpdatePackage.writeDocument(source, new CancellationSignal(), (mode, signal) -> stream);
+                ManualUpdatePackage.writeDocument(source, new CancellationSignal(), (mode, signal) -> {
+                    if ("rw".equals(mode)) throw new UnsupportedOperationException("Pipe provider");
+                    return stream;
+                });
                 byte[] actual = new byte[expected.length];
                 reader.readFully(actual);
                 check(reader.read() == -1 && Arrays.equals(expected, actual), "Could not stream the APK to a provider pipe");

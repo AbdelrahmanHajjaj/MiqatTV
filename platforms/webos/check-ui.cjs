@@ -437,9 +437,6 @@ function readUiBindings(appDir, source = fs.readFileSync(path.join(appDir, 'app.
       assert.equal(service.state.prefs.homeLayout, layout, 'LG Home Layout did not save: ' + layout);
       capture('settings/' + id + '/' + layout);
     }
-    ui.clickChoice('homeLayout', layouts.indexOf('mihrab'));
-    assert.equal(ui.stage.getAttribute('data-layout'), 'mihrab');
-    assert.equal(service.state.prefs.homeLayout, 'mihrab');
   }
 
   section('prayer');

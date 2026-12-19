@@ -6,11 +6,12 @@ object PhoneSettingsFile {
     const val LIMIT = 65536
 
     fun portable(id: String): Boolean = id !in setOf(
-        "about.auto-updates", "prayer.background-location", "prayer.travel-refresh", "prayer.location",
+        "about.auto-updates", "prayer.background-location", "prayer.travel-refresh", "prayer.location", "prayer.zone",
     ) && !id.endsWith(".before-explicit")
 
     fun accepts(spec: SettingSpec, value: String): Boolean {
         if (!portable(spec.id) || value == "custom") return false
+        if (spec.id == "call.fajr.voice" && value == "inherit") return false
         if (spec.id.startsWith("call.") && spec.id.endsWith(".before") && value == "inherit") return true
         if (!spec.accepts(value)) return false
         if (spec.kind != "number") return true

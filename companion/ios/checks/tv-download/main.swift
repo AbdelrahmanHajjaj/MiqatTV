@@ -65,10 +65,26 @@ struct DownloadCheck {
         print("TV release channels, source restrictions, checksums, stream sizes and package integrity passed.")
         try await checkLocalPackage(at: CommandLine.arguments[1], platform: .lg, valid: ["valid.ipk": "0.2.28"])
         try await checkLocalPackage(at: CommandLine.arguments[2], platform: .android,
-                                    valid: ["valid.apk": "42", "stored-utf16.apk": "8589934634"])
+                                    valid: ["valid.apk": "42", "stored-utf16.apk": "8589934634", "release.apk": "8000001"])
         let lgFixture = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true).appending(path: "valid.ipk")
         try await LGInstallationCheck.run(lgFixture)
         let apkFixture = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true).appending(path: "valid.apk")
+        let apk = try Data(contentsOf: apkFixture.deletingLastPathComponent().appending(path: "release.apk"))
+        let apkDigest = SHA256.hash(data: apk).map { String(format: "%02x", $0) }.joined()
+        let cases: [(String, TVPackageChannel, String?)] = [
+            ("v0.8.0", .production, "8000001"),
+            ("v0.8.1", .production, nil),
+            ("v0.8.0-staging.1", .production, nil),
+            ("v0.8.0-staging.1", .staging, "8000001"),
+            ("v0.8.0-staging.2", .staging, nil)
+        ]
+        for (tag, channel, expectedVersion) in cases {
+            let package = asset("miqat.apk", tag, hash: apkDigest, size: apk.count)
+            let candidate = try select([listing(tag, [package], day: 1, prerelease: channel == .staging)], channel: channel)
+            let ready = try await TVPackageDownload.stage(stream(apk), release: candidate, digest: apkDigest) { _ in }
+            defer { ready.discard() }
+            precondition((try? candidate.androidVersion(of: ready.url)) == expectedVersion, tag)
+        }
         try await AndroidInstallationCheck.run(apkFixture)
         try await AndroidRecoveryCheck.run(exportTo: URL(fileURLWithPath: CommandLine.arguments[4]))
         try await AndroidCleanupCheck.run()

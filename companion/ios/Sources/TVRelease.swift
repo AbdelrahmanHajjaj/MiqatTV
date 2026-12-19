@@ -1,4 +1,5 @@
 import Foundation
+import MiqatKit
 
 enum TVPackagePlatform: String, CaseIterable {
     case android, lg
@@ -47,10 +48,21 @@ struct TVRelease {
 
     let name: String
     let tag: String
+    let channel: TVPackageChannel
     let size: Int
     let url: URL
     let digest: String?
     let checksums: URL?
+
+    func androidVersion(of file: URL) throws -> String {
+        let version = try AndroidTVPackage.manifestVersion(of: file)
+        guard TVPackagePlatform.android.accepts(name), let versionName = version.name,
+              PublicReleaseVersion.shared.matchesAndroidPackage(tag: tag, staging: channel == .staging,
+                                                                name: versionName, code: version.code) else {
+            throw TVReleaseError.invalidDownload
+        }
+        return String(version.code)
+    }
 
     private struct Listing: Decodable {
         let tagName: String
@@ -98,7 +110,7 @@ struct TVRelease {
             }
         }
         guard digest != nil || checksums != nil else { throw TVReleaseError.invalidMetadata }
-        return .init(name: package.name, tag: release.tagName, size: package.size, url: url,
+        return .init(name: package.name, tag: release.tagName, channel: channel, size: package.size, url: url,
                      digest: digest.map { String($0.dropFirst(7)).lowercased() }, checksums: checksums)
     }
 

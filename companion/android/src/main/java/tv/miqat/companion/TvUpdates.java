@@ -38,6 +38,7 @@ final class TvUpdates {
     private final Handler expiry = new Handler(Looper.getMainLooper());
     private final Runnable expire = () -> expireRetry(SystemClock.elapsedRealtime());
     private Retry retry;
+    private boolean retryExpired;
     private final AtomicReference<LgInstall> lgTransport = new AtomicReference<>();
     private String channel = "production";
     private String targetGrant;
@@ -109,7 +110,10 @@ final class TvUpdates {
     }
 
     void expireRetry(long now) {
-        if (retry != null && retry.download().staged().remainingMillis(now) == 0) discardRetry();
+        if (retry != null && retry.download().staged().remainingMillis(now) == 0) {
+            discardRetry();
+            retryExpired = true;
+        }
     }
 
     private boolean retryMatches(LanTv target) {
@@ -128,10 +132,12 @@ final class TvUpdates {
         retry = null;
         a.tvSetup.openPlatform(target.phone.profile, target.phone, channel, false);
         if (handoff != null) a.lgSetup.retryDownload(handoff.download(), handoff.hostKey());
+        else if (retryExpired) a.lgSetup.waitForDownload();
     }
 
     private void clearCheck() {
         discardRetry();
+        retryExpired = false;
         setupTarget = null;
         repairTarget = null;
         result = null;
@@ -347,8 +353,9 @@ final class TvUpdates {
             if (completed.retry() != null) {
                 discardRetry();
                 retry = new Retry(target, host, lgPin, grant, chosenChannel, completed.retry());
-                long remaining = retry.download().staged().remainingMillis(SystemClock.elapsedRealtime());
-                if (remaining == 0) discardRetry();
+                long now = SystemClock.elapsedRealtime();
+                long remaining = retry.download().staged().remainingMillis(now);
+                if (remaining == 0) expireRetry(now);
                 else expiry.postDelayed(expire, remaining);
                 setupTarget = target;
                 failed();
@@ -395,7 +402,7 @@ final class TvUpdates {
 
     private void verify(LanTv target, String host, String grant) throws Exception {
         requireActive();
-        LanTv.verifySetupTarget(a, a.phones, target.phone.pin, host, target.phone.profile, grant);
+        LgPublicDownload.verifyPeer(a, target.phone.pin, host, grant);
         requireActive();
     }
 

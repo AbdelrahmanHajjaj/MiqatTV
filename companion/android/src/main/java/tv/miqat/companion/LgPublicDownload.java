@@ -17,6 +17,16 @@ final class LgPublicDownload {
     interface Transfer { File download(File directory) throws IOException; }
     record Checked(String installed, LgGuidePackage value, boolean disconnected) {}
 
+    static void verifyPeer(MainActivity activity, String pin, String host, String grant) throws Exception {
+        try {
+            LanTv.verifySetupTarget(activity, activity.phones, pin, host, "lg", grant);
+        } catch (IOException failure) {
+            if (!Thread.currentThread().isInterrupted() && !LanTv.isPairingRejected(failure) && LgInstall.connectionLost(failure))
+                throw new LgInstall.VersionReadFailed(failure);
+            throw failure;
+        }
+    }
+
     static Checked stage(File cache, String tag, Callable<String> pairedVersion, Transfer transfer) throws Exception {
         String expected = null;
         String installed = null;

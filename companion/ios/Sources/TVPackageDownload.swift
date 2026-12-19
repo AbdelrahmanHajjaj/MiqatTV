@@ -12,6 +12,16 @@ enum TVPackageDownload {
 
     enum LGUpdateState { case expired, disconnected, noUpdate, ready }
 
+    static func interruptedLGCheck(_ error: Error) -> Bool {
+        if let failure = error as? LGInstallation.Failure { return failure == .disconnected }
+        guard let failure = error as? URLError else { return false }
+        switch failure.code {
+        case .timedOut, .cannotFindHost, .cannotConnectToHost, .networkConnectionLost, .notConnectedToInternet, .dnsLookupFailed:
+            return true
+        default: return false
+        }
+    }
+
     struct VerifiedUpdate: Sendable {
         let uptime: TimeInterval
         let sha256: String
@@ -50,9 +60,9 @@ enum TVPackageDownload {
                                                                          updateOnly: true) else {
                     throw TVReleaseError.noUpdate
                 }
-            } catch LGInstallation.Failure.disconnected where !Task.isCancelled && verifiedUpdate != nil && keepOnDisconnect()
+            } catch where TVPackageDownload.interruptedLGCheck(error) && !Task.isCancelled && verifiedUpdate != nil && keepOnDisconnect()
                 && lgUpdateState(connected: false, installed: nil, uptime: ProcessInfo.processInfo.systemUptime) == .disconnected {
-                TVPackageDownload.report(LGInstallation.Failure.disconnected, action: "Checking the staged LG update")
+                TVPackageDownload.report(error, action: "Checking the staged LG update")
             } catch {
                 discard()
                 throw error
@@ -130,7 +140,7 @@ enum TVPackageDownload {
                 version = try LgPackage.version(of: ready.url)
                 if let expectedLG, version != expectedLG { throw TVReleaseError.invalidDownload }
             } else {
-                version = try AndroidTVPackage.version(of: ready.url)
+                version = try release.androidVersion(of: ready.url)
             }
             let verified = expectedLG.map { _ in VerifiedUpdate(uptime: ProcessInfo.processInfo.systemUptime, sha256: digest) }
             return Package(url: ready.url, tag: ready.tag, version: version, verifiedUpdate: verified)

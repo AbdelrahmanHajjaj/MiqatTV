@@ -12,19 +12,26 @@ import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
 import android.system.StructPollfd;
+import android.system.StructStat;
 import android.util.Log;
 import java.io.FileDescriptor;
+import java.io.FileInputStream;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class ManualUpdatePackage {
     private static final int BUFFER_SIZE = 64 * 1024;
+    private record Document(long device, long inode) {}
+    private static final Set<Document> saving = ConcurrentHashMap.newKeySet();
     private final Path file;
     private final String digest;
     private final PairedAndroidUpdate.Version version;
@@ -119,22 +126,31 @@ public final class ManualUpdatePackage {
     }
 
     static void writeDocument(Path source, CancellationSignal cancellation, Destination destination) throws IOException {
+        try (InputStream input = Files.newInputStream(source)) {
+            writeDocument(source.getParent(), input, cancellation, destination);
+        }
+    }
+
+    static void writeDocument(Path directory, InputStream input, CancellationSignal cancellation, Destination destination)
+            throws IOException {
         checkCancelled(cancellation);
         AssetFileDescriptor opened;
+        boolean append = false;
         try {
             opened = destination.open("rw", cancellation);
         } catch (FileNotFoundException | UnsupportedOperationException | SecurityException unavailable) {
             Log.i("MiqatUpdateFiles", "The APK destination did not open for read/write access", unavailable);
             checkCancelled(cancellation);
-            opened = destination.open("wt", cancellation);
+            append = true;
+            opened = destination.open("wa", cancellation);
         }
         if (opened == null) throw new IOException("Cannot open the selected update destination");
         try (AssetFileDescriptor document = opened) {
-            try (InputStream input = Files.newInputStream(source)) {
+            try {
                 checkCancelled(cancellation);
                 if (document.getStartOffset() != 0 || document.getDeclaredLength() != AssetFileDescriptor.UNKNOWN_LENGTH)
                     throw new IOException("The provider did not offer a whole document");
-                copy(input, document.getFileDescriptor(), cancellation);
+                save(directory, input, document.getFileDescriptor(), append, cancellation);
             } catch (IOException failure) {
                 ParcelFileDescriptor descriptor = document.getParcelFileDescriptor();
                 if (descriptor.canDetectErrors()) {
@@ -150,9 +166,69 @@ public final class ManualUpdatePackage {
         }
     }
 
-    private static void copy(InputStream source, FileDescriptor target, CancellationSignal cancellation) throws IOException {
+    private static void save(Path directory, InputStream input, FileDescriptor target, boolean append,
+                             CancellationSignal cancellation) throws IOException {
         try {
-            boolean regular = OsConstants.S_ISREG(Os.fstat(target).st_mode);
+            StructStat stat = Os.fstat(target);
+            if (!OsConstants.S_ISREG(stat.st_mode)) {
+                copy(input, target, false, cancellation);
+                return;
+            }
+            Document document = new Document(stat.st_dev, stat.st_ino);
+            if (!saving.add(document)) throw new IOException("Another save is finishing on this document");
+            try {
+                long size = Os.fstat(target).st_size;
+                if (size < 0 || size > PackageImport.MAX_APK_BYTES || append && size != 0)
+                    throw new IOException("Cannot safely replace this document");
+                replace(directory, input, target, size, cancellation);
+            } finally {
+                saving.remove(document);
+            }
+        } catch (ErrnoException failure) {
+            throw new IOException("Cannot inspect APK destination", failure);
+        }
+    }
+
+    private static void replace(Path directory, InputStream input, FileDescriptor target, long size,
+                                CancellationSignal cancellation) throws IOException, ErrnoException {
+        Path backup = Files.createTempFile(directory, "previous-", ".tmp");
+        try {
+            try (FileOutputStream out = new FileOutputStream(backup.toFile())) {
+                byte[] buffer = new byte[BUFFER_SIZE];
+                for (long offset = 0; offset < size;) {
+                    checkCancelled(cancellation);
+                    int count = Os.pread(target, buffer, 0, (int) Math.min(buffer.length, size - offset), offset);
+                    if (count <= 0) throw new IOException("Could not preserve the previous document");
+                    out.write(buffer, 0, count);
+                    offset += count;
+                }
+            }
+            try (InputStream original = new FileInputStream(backup.toFile())) {
+                Files.delete(backup);
+                checkCancelled(cancellation);
+                try {
+                    copy(input, target, true, cancellation);
+                } catch (IOException failure) {
+                    boolean interrupted = Thread.interrupted();
+                    try {
+                        copy(original, target, true, null);
+                    } catch (IOException restore) {
+                        failure.addSuppressed(restore);
+                        Log.e("MiqatUpdateFiles", "Could not restore the previous document", restore);
+                    } finally {
+                        if (interrupted) Thread.currentThread().interrupt();
+                    }
+                    throw failure;
+                }
+            }
+        } finally {
+            Files.deleteIfExists(backup);
+        }
+    }
+
+    private static void copy(InputStream source, FileDescriptor target, boolean regular, CancellationSignal cancellation)
+            throws IOException {
+        try {
             if (regular) Os.lseek(target, 0, OsConstants.SEEK_SET);
             else if (android.os.Build.VERSION.SDK_INT >= 30) {
                 int flags = Os.fcntlInt(target, OsConstants.F_GETFL, 0);
@@ -188,6 +264,7 @@ public final class ManualUpdatePackage {
             if (regular) {
                 Os.ftruncate(target, size);
                 Os.fsync(target);
+                checkCancelled(cancellation);
             }
         } catch (ErrnoException failure) {
             throw new IOException("Could not write the TV APK", failure);
@@ -195,7 +272,7 @@ public final class ManualUpdatePackage {
     }
 
     private static void checkCancelled(CancellationSignal cancellation) throws InterruptedIOException {
-        if (cancellation.isCanceled() || Thread.currentThread().isInterrupted())
+        if (cancellation != null && (cancellation.isCanceled() || Thread.currentThread().isInterrupted()))
             throw new InterruptedIOException("Update APK operation cancelled");
     }
 

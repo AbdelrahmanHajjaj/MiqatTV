@@ -26,15 +26,19 @@ assert(packageVersion,'Choose an actual Miqat IPK');
 let installs=0,launches=0,authenticated=0,keyDownloads=0,version='0.2.0';
 let nextVersionFault=null,disconnectAction=null,launchesAtRevocation=null,silentReads=0,partialReads=0;
 const now=()=>Number(process.hrtime.bigint()/1000000n);
-let pairedListener,fixtureQr,issuedQr=0,grants=[],identityReads=0;
+let pairedListener,fixtureQr,issuedQr=0,grants=[],identityReads=0,stallIdentity=false,identityTimeouts=0;
 const pairing=new Pairing({read:()=>grants,write(value){grants=value;}},config);
 async function startPairing(){
   const identity=await new Promise((resolve,reject)=>identities.load({read:()=>null,write(){}},(error,value)=>error?reject(error):resolve(value)));
-  const settings={info(done){identityReads++;done(null,{protocol:config.version,profile:'lg',name:'LG install fixture',version:packageVersion,systemLanguage:''});}};
+  const settings={info(done){
+    identityReads++;
+    if(stallIdentity){stallIdentity=false;identityTimeouts++;return;}
+    done(null,{protocol:config.version,profile:'lg',name:'LG install fixture',version:packageVersion,systemLanguage:''});
+  }};
   pairedListener=await new Promise((resolve,reject)=>lan.listen(identity,pairing,settings,()=>{
     const state=pairing.state(now());
     if(state.pending&&state.pending.name==='LG install fixture'&&!state.approved)pairing.approve(state.pending.nonce,now());
-  },'127.0.0.1',config,(error,listener)=>error?reject(error):resolve(listener),true));
+  },'127.0.0.1',{...config,timeoutMillis:config.timeoutMillis*3},(error,listener)=>error?reject(error):resolve(listener),true));
   fixtureQr=()=>qr.encode({type:'miqat-tv-pair',version:config.qrVersion,protocolVersion:config.version,
     url:'https://10.0.2.2:'+config.port,pin:identity.pin,token:pairing.open(now())});
 }
@@ -42,6 +46,9 @@ const api=http.createServer((req,res)=>{
   if(req.url==='/webos_rsa'){keyDownloads++;res.writeHead(200);res.end(privateKey);}
   else if(req.url==='/fixture.ipk'){res.writeHead(200);res.end(content);}
   else if(req.url==='/fixture.qr'&&fixtureQr&&issuedQr<2){issuedQr++;res.writeHead(200);res.end(fixtureQr());}
+  else if(req.method==='POST'&&req.url==='/pairing/stall'){
+    assert.equal(stallIdentity,false);stallIdentity=true;res.writeHead(204);res.end();
+  }
   else if(req.method==='POST'&&req.url==='/pairing/revoke-last'){
     const paired=pairing.list();
     assert.equal(paired.length,2);assert.equal(launchesAtRevocation,null);
@@ -122,11 +129,12 @@ const listen=(server,port)=>new Promise((resolve,reject)=>{server.once('error',r
   assert.equal(nextVersionFault,null);assert.equal(disconnectAction,null);
   assert.equal(silentReads,2,'both update paths reached the final unanswered version read over SSH');
   assert.equal(partialReads,2,'both update paths received a partial final version reply over SSH');
-  assert.equal(authenticated,26,'the remembered Updates path authenticates each check and install and reconnects only when requested');
+  assert.equal(identityTimeouts,2,'both verified update paths lost the paired LAN service while SSH stayed connected');
+  assert.equal(authenticated,30,'the remembered Updates path authenticates each check and install and reconnects only when requested');
   assert.equal(installs,7,'the unconfirmed Install is never replayed');
   assert.equal(launches,2,'the unconfirmed Launch is never replayed');
   assert.equal(files.size,5,'only refused or unconfirmed installations leave fixture package files');
-  assert.equal(keyDownloads,14,'explicit Remember-off attempts request the temporary Developer Mode key');
+  assert.equal(keyDownloads,15,'explicit Remember-off attempts request the temporary Developer Mode key');
   assert.equal(launchesAtRevocation,launches,'Launch must never reach SSH after revocation');
   assert.equal(issuedQr,2);assert.equal(grants.length,1);assert.ok(identityReads>=7,'pairing completion, Install and guide connections recheck the paired TV');
   console.log('PASS: local SSH fixture observed only explicit Miqat operations; no arbitrary commands or automatic retry');

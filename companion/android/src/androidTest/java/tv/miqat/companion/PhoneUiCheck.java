@@ -1128,7 +1128,13 @@ final class PhoneUiCheck {
         var portable = PhoneSettingsDocument.exportable(a, original);
         check(portable.containsKey("display.language") && portable.containsKey("call.fajr.mode")
                 && !portable.containsKey("about.auto-updates") && !portable.containsKey("prayer.latitude")
+                && !portable.containsKey("prayer.zone")
                 && !portable.containsKey("audio.custom.default"), "Settings export boundary");
+        var inherited = original.changed(Map.of("call.fajr.voice", "inherit"));
+        check(inherited.value("reminders.voice").equals(PhoneSettingsDocument.exportable(a, inherited).get("call.fajr.voice")),
+                "A Fajr-only file must include the recording used on this phone");
+        check(PhoneSettingsDocument.compatible(original.data, Map.of("prayer.zone", "Asia/Riyadh", "fasting.ashura", "true"))
+                .equals(Map.of("fasting.ashura", "true")), "Import must preserve the receiving location's time zone");
         byte[] file = PhoneSettingsDocument.encode(Map.of("appearance.lighting", "42", "appearance.cycle", "15",
                 "reminders.volume", "25", "fasting.ashura", "true"));
         var parsed = PhoneSettingsDocument.read(new ByteArrayInputStream(file));

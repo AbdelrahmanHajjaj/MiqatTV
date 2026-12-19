@@ -3,6 +3,11 @@ import Foundation
 enum AndroidTVPackage {
     enum Invalid: Error { case archive }
 
+    struct Version {
+        let name: String?
+        let code: Int64
+    }
+
     static let packageID = "tv.miqat.home"
     static let maximumSize = 200 * 1024 * 1024
     private static let manifestLimit = 1024 * 1024
@@ -10,6 +15,10 @@ enum AndroidTVPackage {
     private static let androidNamespace = "http://schemas.android.com/apk/res/android"
 
     static func version(of url: URL) throws -> String {
+        String(try manifestVersion(of: url).code)
+    }
+
+    static func manifestVersion(of url: URL) throws -> Version {
         let file = try FileHandle(forReadingFrom: url)
         defer { try? file.close() }
         let length = Int(try file.seekToEnd())
@@ -85,7 +94,7 @@ enum AndroidTVPackage {
         return xml
     }
 
-    private static func version(in xml: Bytes) throws -> String {
+    private static func version(in xml: Bytes) throws -> Version {
         guard xml.count >= 8, xml.half(0) == 3, xml.word(4) == xml.count else { throw Invalid.archive }
         var offset = xml.half(2)
         guard offset >= 8, offset < xml.count else { throw Invalid.archive }
@@ -110,17 +119,17 @@ enum AndroidTVPackage {
         throw Invalid.archive
     }
 
-    private static func version(in xml: Bytes, element: Int, end: Int, strings: StringPool) throws -> String {
+    private static func version(in xml: Bytes, element: Int, end: Int, strings: StringPool) throws -> Version {
         guard end - element >= 20, xml.word(element) == 0xffffffff,
               try strings.string(at: xml.word(element + 4)) == "manifest" else { throw Invalid.archive }
         let start = xml.half(element + 8)
         let stride = xml.half(element + 10)
         let count = xml.half(element + 12)
-        // shortcut: cap root attributes while inspecting identity, revisit if Miqat's manifest outgrows it.
         guard count <= 256, start >= 20, stride >= 20,
               start + count * stride <= end - element else { throw Invalid.archive }
 
         var package: String?
+        var versionName: String?
         var versionCode: Int?
         var versionMajor: Int?
         for index in 0..<count {
@@ -133,6 +142,10 @@ enum AndroidTVPackage {
             if name == "package", namespace == 0xffffffff {
                 guard package == nil, type == 3 else { throw Invalid.archive }
                 package = try strings.string(at: value)
+            } else if name == "versionName", namespace != 0xffffffff,
+                      try strings.string(at: namespace) == androidNamespace {
+                guard versionName == nil else { throw Invalid.archive }
+                versionName = type == 3 ? try strings.string(at: value) : ""
             } else if (name == "versionCode" || name == "versionCodeMajor"), namespace != 0xffffffff,
                       try strings.string(at: namespace) == androidNamespace {
                 guard type == 0x10 || type == 0x11, value <= Int(Int32.max) else { throw Invalid.archive }
@@ -146,7 +159,7 @@ enum AndroidTVPackage {
             }
         }
         guard package == packageID, let versionCode, versionCode > 0 else { throw Invalid.archive }
-        return String((UInt64(versionMajor ?? 0) << 32) | UInt64(versionCode))
+        return Version(name: versionName, code: (Int64(versionMajor ?? 0) << 32) | Int64(versionCode))
     }
 
     private struct StringPool {
