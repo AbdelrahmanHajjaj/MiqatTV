@@ -666,6 +666,7 @@ struct TVPackageView: View {
         let readInstalled: TVPackageDownload.LGVersionReader?
         if updatingLG != nil {
             guard let connection else { return }
+            downloadOnConnect = false
             readInstalled = {
                 try Task.checkCancellation()
                 guard currentSelection() else { throw CancellationError() }
@@ -692,7 +693,6 @@ struct TVPackageView: View {
                 }
                 if Task.isCancelled { ready.discard(); return }
                 if let readInstalled {
-                    downloadOnConnect = false
                     let disconnectedGuide = { currentGuide() && lg.updateConnection == nil }
                     try await ready.confirmLGUpdate(keepOnDisconnect: disconnectedGuide, readInstalled: readInstalled)
                     guard !Task.isCancelled, currentSelection() || disconnectedGuide() else { ready.discard(); return }

@@ -339,6 +339,16 @@ final class LgInstallCheck {
                 guide.save(localPackage);
                 guide.source("production", false);
             });
+            LgInstall initial = activeSession(guide);
+            armFixture("version/disconnect");
+            PhoneUiCheck.on(test, () -> guide.startDownload(initial, "production", () ->
+                    LgSetup.stagePublicPackage(() -> guide.pairedVersion(initial), "v" + LgPackage.read(fixture).version,
+                            false, phone.getCacheDir(), directory -> {
+                                throw new AssertionError("The interrupted first version check must not transfer an IPK");
+                            })));
+            reconnectWithBlankPhrase(test, phone, credentials, host);
+            PhoneUiCheck.on(test, () -> CompanionCheck.check(phone.body.findViewWithTag("lg.download") != null
+                    && phone.body.findViewWithTag("lg.install") == null, "An interrupted first check must wait for Download"));
             File interrupted = stagePairedRelease(test, phone, target, fixture, "peer-timeout");
             PhoneUiCheck.on(test, () -> guide.expirePublicPackage(android.os.SystemClock.elapsedRealtime()
                     + tv.miqat.core.WebOsRelease.INSTANCE.getPackageRetryWindowMillis()));
@@ -573,7 +583,7 @@ final class LgInstallCheck {
         try {
             LiveUiCheck.click(test, phone, "lg.connect");
             awaitLgConnected(test, phone);
-            CompanionCheck.check(!publicLookup.get(), "Rechecking a retained package must not contact the release server");
+            CompanionCheck.check(!publicLookup.get(), "Reconnecting must not contact the release server");
         } finally {
             ProxySelector.setDefault(original);
         }

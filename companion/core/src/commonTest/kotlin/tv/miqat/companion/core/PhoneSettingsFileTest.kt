@@ -6,6 +6,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PhoneSettingsFileTest {
+    @Test fun importedPercentagesReplaceLegacyLimitsUnlessIncluded() {
+        val values = mapOf("reminders.length-percent" to "100", "call.fajr.length-percent" to "85",
+            "call.isha.duration" to "30", "call.isha.length-percent" to "50")
+        assertEquals(values + mapOf("reminders.duration" to "0", "call.fajr.duration" to "0"),
+            PhoneSettingsFile.changes(values))
+    }
+
     @Test fun selectedChangesPreserveInheritanceAndRejectNonportableValues() {
         val before = SettingSpec("call.fajr.before", "number", "", emptyList(), 0, 60, 1)
         val volume = SettingSpec("reminders.volume", "number", "", emptyList(), 0, 100, 5)

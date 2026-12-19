@@ -242,7 +242,7 @@ final class PhoneUiCheck {
                     check(a.body.getLayoutDirection()==(lang.equals("ar")?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR),"Phone prayer direction");
                 });
                 capture(test,a,lang+"-phone-home",capture);
-                settingsFiles(test, a, lang, capture);
+                settingsFiles(test, a, lang, capture, coverage);
                 radioControls(test, a);
                 boundAlertPresentation(test, a, coverage);
                 String installedVersion = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
@@ -1123,7 +1123,7 @@ final class PhoneUiCheck {
                 "Fajr offset track must only open its numeric editor");
     }
 
-    private static void settingsFiles(Instrumentation test, MainActivity a, String lang, boolean capture) throws Exception {
+    private static void settingsFiles(Instrumentation test, MainActivity a, String lang, boolean capture, PhoneUiCoverage coverage) throws Exception {
         PhoneStore original = PhoneStore.read(a);
         var portable = PhoneSettingsDocument.exportable(a, original);
         check(portable.containsKey("display.language") && portable.containsKey("call.fajr.mode")
@@ -1140,27 +1140,31 @@ final class PhoneUiCheck {
         var parsed = PhoneSettingsDocument.read(new ByteArrayInputStream(file));
         on(test, () -> {
             a.tab("phone-settings");
-            a.body.findViewWithTag("phone.section.settings_files").performClick();
-            a.body.findViewWithTag("files.export").performClick();
-            check(!a.body.findViewWithTag("files.apply").isEnabled(), "Export needs an explicit selection");
-            a.body.findViewWithTag("files.all").performClick();
-            check(a.body.findViewWithTag("files.share").isEnabled(), "Selected settings can be shared");
+            coverage.collect(a);
+            a.body.findViewWithTag("files.open").performClick();
+            coverage.fileAction(a, "files.import");
+            coverage.fileAction(a, "files.export").performClick();
+            check(!a.body.findViewWithTag("files.export").isEnabled(), "Export needs an explicit selection");
+            coverage.fileAction(a, "files.select-all").performClick();
+            coverage.fileAction(a, "files.share");
+            coverage.fileAction(a, "files.clear").performClick();
+            check(!a.body.findViewWithTag("files.share").isEnabled(), "Clear selection must disable sharing");
             a.back();
             try {
                 a.phoneUi.files.preview(parsed);
             } catch (org.json.JSONException invalid) {
                 throw new AssertionError(invalid);
             }
-            a.body.findViewWithTag("files.group.appearance.lighting").performClick();
-            a.body.findViewWithTag("files.group.fasting.ashura").performClick();
+            coverage.fileAction(a, "files.category.appearance.lighting").performClick();
+            coverage.fileAction(a, "files.category.fasting.ashura").performClick();
         });
         capture(test, a, lang + "-settings-categories", capture);
-        on(test, () -> a.body.findViewWithTag("files.apply").performClick());
+        on(test, () -> coverage.fileAction(a, "files.import").performClick());
         capture(test, a, lang + "-settings-overwrite", capture);
         on(test, () -> a.phoneUi.choiceDialog.getButton(-2).performClick());
         check(PhoneStore.read(a).values.equals(original.values), "Cancelled import wrote settings");
-        on(test, () -> a.body.findViewWithTag("files.apply").performClick());
-        on(test, () -> a.phoneUi.choiceDialog.getButton(-1).performClick());
+        on(test, () -> coverage.fileAction(a, "files.import").performClick());
+        on(test, () -> coverage.fileAction(a, "files.overwrite").performClick());
         check(PhoneStore.read(a).values.equals(original.changed(Map.of("appearance.lighting", "42",
                         "appearance.cycle", "15", "fasting.ashura", "true")).values),
                 "Settings import must change only the selected values");

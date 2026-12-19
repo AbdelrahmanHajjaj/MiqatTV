@@ -39,10 +39,8 @@ struct PhoneSettings: View {
                 } label: {
                     Label(preferences.text("phone_appearance"), systemImage: "paintbrush")
                 }
-                NavigationLink {
+                PhoneUi.bindFilesOpen().link(preferences, systemImage: "doc.badge.gearshape") {
                     PhoneSettingsFiles(preferences: $preferences, notifications: notifications)
-                } label: {
-                    Label(preferences.text("phone_settings_files"), systemImage: "doc.badge.gearshape")
                 }
             }
             Section(preferences.text("phone_settings_support")) {

@@ -111,5 +111,13 @@ internal object UiCatalog {
         UiControl("pairing.revoke", "pairing", "action", "revokePhone", "action", "", "button", "", emptyArray()),
         UiControl("adhan.quiet-input", "adhan", "action", "adhanMuteInput", "action", "", "button", "", emptyArray()),
         UiControl("apps.uninstall", "apps", "action", "uninstall", "action", "", "button", "", emptyArray()),
+        UiControl("files.open", "files", "action", "settingsFiles", "action", "", "button", "", emptyArray()),
+        UiControl("files.import", "files", "action", "settingsImport", "action", "", "button", "", emptyArray()),
+        UiControl("files.export", "files", "action", "settingsExport", "action", "", "button", "", emptyArray()),
+        UiControl("files.share", "files", "action", "settingsShare", "action", "", "button", "", emptyArray()),
+        UiControl("files.select-all", "files", "action", "settingsSelectAll", "action", "", "button", "", emptyArray()),
+        UiControl("files.clear", "files", "action", "settingsClear", "action", "", "button", "", emptyArray()),
+        UiControl("files.category", "files", "action", "settingsCategory", "action", "", "button", "", emptyArray()),
+        UiControl("files.overwrite", "files", "action", "settingsOverwrite", "action", "", "button", "", emptyArray()),
     )
 }

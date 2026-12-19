@@ -146,13 +146,13 @@ public final class ManualUpdatePackage {
         }
         if (opened == null) throw new IOException("Cannot open the selected update destination");
         try (AssetFileDescriptor document = opened) {
+            ParcelFileDescriptor descriptor = document.getParcelFileDescriptor();
             try {
                 checkCancelled(cancellation);
                 if (document.getStartOffset() != 0 || document.getDeclaredLength() != AssetFileDescriptor.UNKNOWN_LENGTH)
                     throw new IOException("The provider did not offer a whole document");
-                save(directory, input, document.getFileDescriptor(), append, cancellation);
+                save(directory, input, descriptor, append, cancellation);
             } catch (IOException failure) {
-                ParcelFileDescriptor descriptor = document.getParcelFileDescriptor();
                 if (descriptor.canDetectErrors()) {
                     try {
                         descriptor.closeWithError("Incomplete Miqat APK");
@@ -166,11 +166,13 @@ public final class ManualUpdatePackage {
         }
     }
 
-    private static void save(Path directory, InputStream input, FileDescriptor target, boolean append,
+    private static void save(Path directory, InputStream input, ParcelFileDescriptor descriptor, boolean append,
                              CancellationSignal cancellation) throws IOException {
+        FileDescriptor target = descriptor.getFileDescriptor();
         try {
             StructStat stat = Os.fstat(target);
             if (!OsConstants.S_ISREG(stat.st_mode)) {
+                if (!descriptor.canDetectErrors()) throw new IOException("Cannot abort an incomplete APK stream");
                 copy(input, target, false, cancellation);
                 return;
             }

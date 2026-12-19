@@ -216,7 +216,9 @@ final class PhoneUi {
                             app, "folder", a.t("phone_widgets"), "", () -> a.navigate("widgets"))
                     .setTag("phone.section.widgets");
             a.languageChoices(app);
-            settingsRow(app, "folder", "settings_files");
+            String filesId = PhoneControls.id("files.open", Widget.BUTTON);
+            a.views.navigationRow(app, "folder", a.t(data.actionLabel(filesId)), "", () -> open("settings_files"))
+                    .setTag(filesId);
 
             a.body.addView(a.views.heading(a.t("phone_settings_support")));
             LinearLayout support = a.views.navigationGroup(a.body);
@@ -547,6 +549,7 @@ final class PhoneUi {
     }
 
     String sectionTitle() {
+        if (a.section.equals("settings_files")) return a.t(data.actionLabel("files.open"));
         if (a.section.equals("clock")) return a.t("clockScreen");
         if (a.section.equals("tests")) return a.t(data.actionLabel("tests.open"));
         if (a.section.equals(PhoneOnlinePrayerUi.SECTION)) return onlinePrayer.title();

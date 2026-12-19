@@ -25,6 +25,10 @@ object PhoneSettingsFile {
             if (id.startsWith("call.") && id.endsWith(".before") && value == "inherit")
                 put("$id-explicit", "false")
             else put(id, value)
+            if (id.endsWith(".length-percent")) {
+                val cap = id.removeSuffix(".length-percent") + ".duration"
+                if (cap !in selected) put(cap, "0")
+            }
         }
     }
 }

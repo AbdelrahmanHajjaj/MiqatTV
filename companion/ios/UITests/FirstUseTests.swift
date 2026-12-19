@@ -318,20 +318,20 @@ final class FirstUseTests: XCTestCase {
     @MainActor
     private func checkSettingsFile(in app: XCUIApplication) {
         tap(app.tabBars.buttons["Settings"])
-        tap(app.buttons["Settings files"])
-        let save = app.buttons["Export settings"]
-        let share = app.buttons["Share settings"]
+        tap(app.buttons["files.open"])
+        let save = app.buttons["files.export"]
+        let share = app.buttons["files.share"]
         XCTAssertTrue(save.waitForExistence(timeout: 10) && !save.isEnabled && !share.isEnabled)
-        tap(app.buttons["Select all"])
+        tap(app.buttons["files.select-all"])
         XCTAssertTrue(save.isEnabled && share.isEnabled)
-        tap(app.buttons["Clear selection"])
-        let load = app.buttons["Import settings"]
+        tap(app.buttons["files.clear"])
+        let load = app.buttons["files.import"]
         tap(load)
-        let category = app.descendants(matching: .any)["file.category.phone_fasting"].firstMatch
+        let category = app.descendants(matching: .any)["files.category.phone_fasting"].firstMatch
         XCTAssertFalse(load.isEnabled)
         tap(category)
         XCTAssertTrue(load.isEnabled)
-        tap(app.buttons["file.category.phone_radio"])
+        tap(app.buttons["files.category.phone_radio"])
         XCTAssertTrue(category.isSelected)
         tap(load)
         let warning = app.staticTexts["Overwrite the selected settings on this phone?"]
@@ -340,7 +340,7 @@ final class FirstUseTests: XCTestCase {
         let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: warning)
         XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 10), .completed)
         tap(load)
-        tap(app.buttons["Overwrite"])
+        tap(app.buttons["files.overwrite"])
         XCTAssertTrue(app.staticTexts["Settings saved"].waitForExistence(timeout: 10))
         tap(app.navigationBars["Settings files"].buttons.firstMatch)
         tap(app.buttons["Fasting reminders"])

@@ -178,6 +178,12 @@ public final class PublicReleaseCheck {
             });
             check(opens.equals(Arrays.asList("rw", "wa")) && Arrays.equals(expected, Files.readAllBytes(destination)),
                     "Could not save the complete APK to a write-only provider");
+            ParcelFileDescriptor[] ordinary = ParcelFileDescriptor.createPipe();
+            try (InputStream reader = new ParcelFileDescriptor.AutoCloseInputStream(ordinary[0]);
+                    AssetFileDescriptor stream = new AssetFileDescriptor(ordinary[1], 0, AssetFileDescriptor.UNKNOWN_LENGTH)) {
+                rejects(() -> ManualUpdatePackage.writeDocument(source, new CancellationSignal(), (mode, signal) -> stream));
+                check(reader.read() == -1, "APK bytes reached a pipe that cannot report an interrupted save");
+            }
             ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createReliablePipe();
             try (DataInputStream reader = new DataInputStream(new ParcelFileDescriptor.AutoCloseInputStream(pipe[0]));
                     AssetFileDescriptor stream = new AssetFileDescriptor(pipe[1], 0, AssetFileDescriptor.UNKNOWN_LENGTH)) {

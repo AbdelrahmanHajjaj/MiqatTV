@@ -12,7 +12,7 @@ const modifiers = new Set([
   'safeAreaInset', 'sheet', 'tabItem', 'toolbar',
 ]);
 const renderers = {
-  action: new Set(['button', 'disclosure', 'link']),
+  action: new Set(['button', 'disclosure', 'link', 'identify']),
   choice: new Set(['identify', 'picker']),
   number: new Set(['minute', 'stepper']),
   toggle: new Set(['toggle']),
@@ -228,8 +228,8 @@ export function validateIOSRenderedUi(controls, phone, sources) {
       const item = locals.get(name);
       return expression(item.expression, type, item.locals, group);
     }
-    if (!renders && !containers.has(name) && !types.has(name) && name !== 'Button') return interactive;
-    interactive = interactive || name === 'Button' || name === 'NavigationLink';
+    if (!renders && !containers.has(name) && !types.has(name) && name !== 'Button' && name !== 'ShareLink') return interactive;
+    interactive = interactive || name === 'Button' || name === 'NavigationLink' || name === 'ShareLink';
     const direct = containers.has(name) || renders && ['disclosure', 'link', 'picker'].includes(method);
     const renderDot = renders ? items.length - tail.length : -1;
     const loop = name === 'ForEach' ? items[1]?.children : null;

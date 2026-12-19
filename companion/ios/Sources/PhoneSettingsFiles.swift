@@ -21,21 +21,22 @@ struct PhoneSettingsFiles: View {
         Form {
             Section {
                 if incoming != nil {
-                    Button(preferences.text("phone_settings_import")) { reviewing = true }
+                    PhoneUi.bindFilesImport().button(preferences) { reviewing = true }
                         .disabled(selected.isEmpty)
                     Button(preferences.text("cancel"), role: .cancel) { clear() }
                 } else {
-                    Button(preferences.text("phone_settings_import")) {
+                    PhoneUi.bindFilesImport().button(preferences) {
 #if MIQAT_FIXTURE
                         if let fixture = FixtureApp.settingsFile() { read(fixture); return }
 #endif
                         opening = true
                     }
-                    Button(preferences.text("phone_settings_export")) { saving = true }
+                    PhoneUi.bindFilesExport().button(preferences) { saving = true }
                         .disabled(outgoing.settings.isEmpty)
-                    ShareLink(item: outgoing, preview: SharePreview("miqat-settings.json")) {
-                        Label(preferences.text("phone_settings_share"), systemImage: "square.and.arrow.up")
-                    }.disabled(outgoing.settings.isEmpty)
+                    let share = PhoneUi.bindFilesShare()
+                    share.identify(ShareLink(item: outgoing, preview: SharePreview("miqat-settings.json")) {
+                        Label(share.title(preferences), systemImage: "square.and.arrow.up")
+                    }).disabled(outgoing.settings.isEmpty)
                 }
                 if let message { Text(preferences.text(message)) }
                 if reading != nil { ProgressView() }
@@ -44,13 +45,15 @@ struct PhoneSettingsFiles: View {
                 else if incoming == nil { Text(preferences.text("phone_settings_excluded")) }
             }
             let all = Set(values.keys)
-            Button(preferences.text(selected == all ? "phone_settings_none" : "phone_settings_all")) {
-                selected = selected == all ? [] : all
+            if selected == all {
+                PhoneUi.bindFilesClear().button(preferences) { selected = [] }
+            } else {
+                PhoneUi.bindFilesSelectAll().button(preferences) { selected = all }
             }
             groups(values, review: false)
         }
         .disabled(reading != nil)
-        .navigationTitle(preferences.text(incoming == nil ? "phone_settings_files" : "phone_settings_import"))
+        .navigationTitle((incoming == nil ? PhoneUi.bindFilesOpen() : PhoneUi.bindFilesImport()).title(preferences))
         .fileImporter(isPresented: $opening, allowedContentTypes: [.json]) { result in read(result) }
         .fileExporter(isPresented: $saving, item: outgoing, defaultFilename: "miqat-settings") { result in
             switch result {
@@ -69,14 +72,14 @@ struct PhoneSettingsFiles: View {
                     Text(preferences.text("phone_settings_overwrite")).font(.headline)
                     groups(values.filter { selected.contains($0.key) }, review: true)
                 }
-                .navigationTitle(preferences.text("phone_settings_import"))
+                .navigationTitle(PhoneUi.bindFilesImport().title(preferences))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(preferences.text("cancel")) { reviewing = false }
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(preferences.text("phone_settings_confirm"), role: .destructive) { apply() }
+                        PhoneUi.bindFilesOverwrite().button(preferences, role: .destructive) { apply() }
                             .tint(.red)
                     }
                 }
@@ -148,15 +151,14 @@ struct PhoneSettingsFiles: View {
                 }
             } else {
                 let checked = ids.isSubset(of: selected)
-                Button {
+                PhoneUi.bindFilesCategory().identify(Button {
                     if checked { selected.subtract(ids) } else { selected.formUnion(ids) }
                 } label: {
                     Label(title, systemImage: checked ? "checkmark.square.fill" : "square")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
-                }
+                }, option: key)
                 .accessibilityAddTraits(checked ? .isSelected : [])
-                .accessibilityIdentifier("file.category." + key)
             }
         }
     }

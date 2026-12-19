@@ -130,11 +130,11 @@ const listen=(server,port)=>new Promise((resolve,reject)=>{server.once('error',r
   assert.equal(silentReads,2,'both update paths reached the final unanswered version read over SSH');
   assert.equal(partialReads,2,'both update paths received a partial final version reply over SSH');
   assert.equal(identityTimeouts,2,'both verified update paths lost the paired LAN service while SSH stayed connected');
-  assert.equal(authenticated,30,'the remembered Updates path authenticates each check and install and reconnects only when requested');
+  assert.equal(authenticated,31,'the remembered Updates path authenticates each check and install and reconnects only when requested');
   assert.equal(installs,7,'the unconfirmed Install is never replayed');
   assert.equal(launches,2,'the unconfirmed Launch is never replayed');
   assert.equal(files.size,5,'only refused or unconfirmed installations leave fixture package files');
-  assert.equal(keyDownloads,15,'explicit Remember-off attempts request the temporary Developer Mode key');
+  assert.equal(keyDownloads,16,'explicit Remember-off attempts request the temporary Developer Mode key');
   assert.equal(launchesAtRevocation,launches,'Launch must never reach SSH after revocation');
   assert.equal(issuedQr,2);assert.equal(grants.length,1);assert.ok(identityReads>=7,'pairing completion, Install and guide connections recheck the paired TV');
   console.log('PASS: local SSH fixture observed only explicit Miqat operations; no arbitrary commands or automatic retry');

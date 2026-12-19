@@ -101,6 +101,7 @@ final class LgSetup {
 
     void save(android.os.Bundle state) {
         state.putString("lg-selected-version", !local || selected == null ? "" : selected.version);
+        state.putBoolean("lg-download-on-connect", downloadOnConnect);
         state.putBoolean("lg-preview", preview);
         state.putBoolean("lg-local", local);
         state.putString("lg-address", address);
@@ -108,6 +109,7 @@ final class LgSetup {
 
     void restore(android.os.Bundle state) {
         local = state.getBoolean("lg-local", local);
+        downloadOnConnect = state.getBoolean("lg-download-on-connect", true);
         if (a.tvSetup.targetHost == null) address = state.getString("lg-address", address);
         remember = credentials.has(address.trim());
         String version = state.getString("lg-selected-version", "");
@@ -486,17 +488,10 @@ final class LgSetup {
 
     private void download() {
         LgInstall session = client;
-        LanTv target = a.real();
-        if (a.networkBusy || !connected || session == null || updateOnly && target == null) return;
-        downloading = true;
-        discardPublicPackage();
-        selected = null;
-        preview = false;
         Callable<String> pairedVersion = updateOnly ? () -> pairedVersion(session) : null;
-        setStage("tv_public_lookup", -1);
         int generation = a.networkGeneration + 1;
         String selectedChannel = channel;
-        a.network(
+        startDownload(session, selectedChannel,
                 () -> {
                     try {
                         PublicRelease.Asset asset = PublicRelease.latest(true, selectedChannel);
@@ -517,7 +512,19 @@ final class LgSetup {
                         Log.w(TAG, "LG release unavailable", unavailable);
                         return new Download(null, false, "tv_public_unavailable", null, false);
                     }
-                },
+                });
+    }
+
+    void startDownload(LgInstall session, String selectedChannel, Callable<Download> work) {
+        LanTv target = a.real();
+        if (a.networkBusy || session == null || !currentDownload(session, target, selectedChannel)) return;
+        if (updateOnly) downloadOnConnect = false;
+        downloading = true;
+        discardPublicPackage();
+        selected = null;
+        preview = false;
+        setStage("tv_public_lookup", -1);
+        a.network(work,
                 result -> downloadCompleted(session, target, selectedChannel, result),
                 error -> downloadFailed(session, target, selectedChannel, error),
                 Download::discard);
@@ -586,7 +593,7 @@ final class LgSetup {
 
     private boolean currentDownload(LgInstall session, LanTv target, String selectedChannel) {
         return connected && client == session && a.lgSetup == this && a.page.equals("lg-setup")
-                && !local && selectedChannel.equals(channel) && (!updateOnly || a.real() == target);
+                && !local && selectedChannel.equals(channel) && (!updateOnly || target != null && a.real() == target);
     }
 
     void downloadFailed(LgInstall session, LanTv target, String selectedChannel, Exception error) {

@@ -14,6 +14,7 @@ import java.text.DateFormatSymbols;
 import java.util.*;
 import org.json.*;
 import tv.miqat.companion.core.PhoneSettingsFile;
+import tv.miqat.ui.AndroidUiBinding.Widget;
 
 final class PhoneSettingsFiles {
     static final int OPEN = 84, CREATE = 85;
@@ -73,9 +74,11 @@ final class PhoneSettingsFiles {
     }
 
     void render() throws JSONException {
+        String save = PhoneControls.id("files.export", Widget.BUTTON);
+        String load = PhoneControls.id("files.import", Widget.BUTTON);
         if (values.isEmpty()) {
-            a.views.button(a.body, a.t("phone_settings_export"), this::export).setTag("files.export");
-            a.views.button(a.body, a.t("phone_settings_import"), () -> pick(OPEN)).setTag("files.import");
+            a.views.button(a.body, a.t(ui.data.actionLabel(save)), this::export).setTag(save);
+            a.views.button(a.body, a.t(ui.data.actionLabel(load)), () -> pick(OPEN)).setTag(load);
             a.body.addView(a.views.text(a.t("phone_settings_excluded"), 14, a.muted));
             return;
         }
@@ -103,17 +106,18 @@ final class PhoneSettingsFiles {
         add(a.t("phone_radio"), "radio.station", a.t("phone_radio_station"));
         add(a.t("phone_radio"), "radio.resume", a.t("phone_radio_resume_after_adhan"));
         boolean all = selected.size() == values.size();
-        a.views.button(a.body, a.t(all ? "phone_settings_none" : "phone_settings_all"), () -> {
+        String selection = all ? PhoneControls.id("files.clear", Widget.BUTTON) : PhoneControls.id("files.select-all", Widget.BUTTON);
+        a.views.button(a.body, a.t(ui.data.actionLabel(selection)), () -> {
             selected.clear();
             if (!all) selected.addAll(values.keySet());
             a.render();
-        }).setTag("files.all");
+        }).setTag(selection);
         LinearLayout rows = a.views.navigationGroup(a.body);
         for (var group : groups.entrySet()) {
             var items = group.getValue();
             CheckBox check = new CheckBox(a);
             check.setText(group.getKey());
-            check.setTag("files.group." + items.keySet().iterator().next());
+            check.setTag(PhoneControls.id("files.category", Widget.BUTTON) + "." + items.keySet().iterator().next());
             check.setChecked(selected.containsAll(items.keySet()));
             check.setTextColor(a.ink);
             check.setTextSize(16);
@@ -124,19 +128,20 @@ final class PhoneSettingsFiles {
             LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, -2);
             size.setMarginStart(a.views.dp(12));
             rows.addView(check, size);
-            check.setOnCheckedChangeListener((button, checked) -> {
-                if (checked) selected.addAll(items.keySet());
+            check.setOnClickListener(button -> {
+                if (check.isChecked()) selected.addAll(items.keySet());
                 else selected.removeAll(items.keySet());
                 a.render();
             });
         }
-        Button action = a.views.button(a.body, a.t(importing ? "phone_settings_import" : "phone_settings_export"),
+        Button action = a.views.button(a.body, a.t(ui.data.actionLabel(importing ? load : save)),
                 () -> { if (importing) confirm(); else pick(CREATE); });
-        action.setTag("files.apply");
+        action.setTag(importing ? load : save);
         action.setEnabled(!selected.isEmpty());
         if (!importing) {
-            Button share = a.views.button(a.body, a.t("phone_settings_share"), this::share);
-            share.setTag("files.share");
+            String id = PhoneControls.id("files.share", Widget.BUTTON);
+            Button share = a.views.button(a.body, a.t(ui.data.actionLabel(id)), this::share);
+            share.setTag(id);
             share.setEnabled(!selected.isEmpty());
         }
     }
@@ -203,9 +208,11 @@ final class PhoneSettingsFiles {
             }
             if (!first) summary.append('\n');
         }
+        String overwrite = PhoneControls.id("files.overwrite", Widget.BUTTON);
         ui.showEditor(a.views.dialog().setTitle(a.t("phone_settings_overwrite")).setMessage(summary.toString().trim())
                 .setNegativeButton(a.t("cancel"), null)
-                .setPositiveButton(a.t("phone_settings_confirm"), (dialog, which) -> apply(changes)).create());
+                .setPositiveButton(a.t(ui.data.actionLabel(overwrite)), (dialog, which) -> apply(changes)).create());
+        ui.choiceDialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setTag(overwrite);
     }
 
     private void apply(Map<String, String> changes) {
@@ -296,7 +303,7 @@ final class PhoneSettingsFiles {
             Intent intent = new Intent(Intent.ACTION_SEND).setType(MIME).putExtra(Intent.EXTRA_STREAM, uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             intent.setClipData(ClipData.newRawUri(file.getName(), uri));
-            a.startActivity(Intent.createChooser(intent, a.t("phone_settings_share")));
+            a.startActivity(Intent.createChooser(intent, a.t(ui.data.actionLabel("files.share"))));
         } catch (IOException | JSONException | ActivityNotFoundException | IllegalArgumentException | SecurityException error) {
             Log.w(TAG, "Share settings", PhoneFailure.redact(error));
             a.notice("phone_settings_export_failed");

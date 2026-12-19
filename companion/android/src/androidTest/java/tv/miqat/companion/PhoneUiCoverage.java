@@ -42,7 +42,7 @@ final class PhoneUiCoverage {
             "navigation.group", "location.fields", "screen.actions", "calendar.selected-day",
             "navigation", "navigation.back", "nav.prayers", "nav.tvs", "nav.phone-settings",
             "section.calculation", "section.audio", "section.fasting", "section.permissions",
-            "section.appearance", "section.widgets", "section.settings_files",
+            "section.appearance", "section.widgets",
             "calendar.grid", "calendar.previous", "calendar.next",
             "calendar.selected.previous-day", "calendar.selected.next-day",
             "country", "location.advanced", "location.confirm", "location.detect", "coordinates.save",
@@ -50,6 +50,7 @@ final class PhoneUiCoverage {
             "health.location-settings", "health.notification-permission", "health.notification-settings",
             "theme.edit", "theme.import");
     private static final Map<String, Set<String>> SETTINGS_ROUTES = Map.ofEntries(
+            Map.entry("files.open", Set.of("phone-settings")),
             Map.entry("device.about", Set.of("phone-settings")),
             Map.entry("device.health", Set.of("phone-settings")),
             Map.entry("display.language", Set.of("phone-settings")),
@@ -178,6 +179,16 @@ final class PhoneUiCoverage {
         if (id.startsWith("tests.") && bindings.containsKey(id)) return screen.equals("tests");
         if (id.startsWith("quiet.")) return screen.equals("legacy-quiet");
         return screen.equals(sections.get(id));
+    }
+
+    View fileAction(MainActivity activity, String tag) {
+        String id = tag.startsWith("files.category.") ? "files.category" : tag;
+        View view = id.equals("files.overwrite") ? activity.phoneUi.choiceDialog.getButton(-1) : activity.body.findViewWithTag(tag);
+        check(activity.section.equals("settings_files") && "files".equals(sections.get(id))
+                && shown(view) && tag.equals(view.getTag()) && hasEnabledEditor(id, view), "Missing settings action " + tag);
+        if (id.equals("files.category")) check(view instanceof android.widget.CheckBox, "Expected a category checkbox");
+        found.add(id);
+        return view;
     }
 
     void verify() {

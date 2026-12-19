@@ -762,6 +762,10 @@ test('every canonical control has bilingual phone metadata and an explicit actio
     }
     for(const c of source) {
       const bound=profile.find(x=>x.id===c.id);
+      if (c.id.startsWith('files.')) {
+        assert.equal(bound, undefined, c.id);
+        continue;
+      }
       assert.ok(bound?.title.ar && bound.title.en,c.id);
       if(c.kind==='action') assert.ok(bound.route,c.id);
       if(!bound.available) assert.ok(bound.reason,c.id);

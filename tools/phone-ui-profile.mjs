@@ -2,7 +2,7 @@ import {uiBounds, uiChoices, validUiComponent, validateUiChoiceGaps, validateUiG
 
 const targets = {android: 'android-phone', ios: 'iphone'};
 const sections = ['calculation', 'prayers', 'audio', 'radio', 'display', 'appearance', 'support', 'about',
-  'fajr', 'offsets', 'dhuhr', 'asr', 'maghrib', 'isha', 'adhan-prayers', 'companion', 'fasting'];
+  'fajr', 'offsets', 'dhuhr', 'asr', 'maghrib', 'isha', 'adhan-prayers', 'companion', 'fasting', 'files'];
 const only = (entry, keys) => entry && typeof entry === 'object' && !Array.isArray(entry) &&
   Object.keys(entry).every(key => keys.includes(key));
 
