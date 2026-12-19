@@ -57,19 +57,34 @@ struct LGInstallation {
     }
 
     func installedVersion() async throws -> String? {
-        let data = try await execute(Self.luna("com.webos.applicationManager/dev/listApps", json: #"{"subscribe":false}"#))
+        try await snapshot().version
+    }
+
+    private static let list = luna("com.webos.applicationManager/dev/listApps", json: #"{"subscribe":false}"#)
+
+    private static func installGuard(_ reply: Data, cleanup: Command) -> String {
+        var bytes = reply
+        while bytes.last == 10 { bytes.removeLast() }
+        let expected = Insecure.MD5.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        return "apps=$(\(list.text)) && sum=$(printf '%s' \"$apps\" | md5sum) && [ \"${sum%% *}\" = \(expected) ] "
+            + "|| { \(cleanup.text); exit 1; }; exec "
+    }
+
+    private func snapshot() async throws -> (version: String?, reply: Data) {
+        let data = try await execute(Self.list)
         guard let apps = try Self.reply(data).apps else { throw Failure.invalidResponse }
         let matches = apps.filter { $0.id == LgPackage.packageID }
         guard matches.count <= 1 else { throw Failure.invalidResponse }
-        guard let match = matches.first else { return nil }
+        guard let match = matches.first else { return (nil, data) }
         guard let version = match.version else { throw Failure.invalidResponse }
         guard WebOsRelease.shared.validVersion(version: version) else { throw Failure.invalidResponse }
-        return version
+        return (version, data)
     }
 
     @discardableResult
-    private func requireEligible(_ version: String, updateOnly: Bool) async throws -> String {
-        let current = try await installedVersion() ?? ""
+    private func requireEligible(_ version: String, updateOnly: Bool) async throws -> (version: String, reply: Data) {
+        let installed = try await snapshot()
+        let current = installed.version ?? ""
         let versions = WebOsRelease.shared
         guard versions.canInstallPackage(installed: current, candidate: version, updateOnly: updateOnly) else {
             if let order = versions.compareVersions(left: version, right: current), order.intValue < 0 {
@@ -77,7 +92,7 @@ struct LGInstallation {
             }
             throw Failure.unconfirmed
         }
-        return current
+        return (current, installed.reply)
     }
 
     typealias UpdateCheck = @MainActor @Sendable () async throws -> String?
@@ -88,6 +103,7 @@ struct LGInstallation {
         try await requireEligible(version, updateOnly: verifyUpdate != nil)
         let digest = try Self.transferDigest(file, verifiedSHA256: verifiedSHA256)
         let remote = "\(Self.folder)/miqat-\(UUID().uuidString.lowercased()).ipk"
+        var prefix = ""
         let cleanup = Command("rm -f \(remote)")
         _ = try await execute(Command("mkdir -p \(Self.folder)"))
         do {
@@ -106,9 +122,10 @@ struct LGInstallation {
                 _ = try await verifyUpdate()
                 let installed = try await requireEligible(version, updateOnly: true)
                 guard let paired = try await verifyUpdate(),
-                      WebOsRelease.shared.compareVersions(left: installed, right: paired)?.intValue == 0 else {
+                      WebOsRelease.shared.compareVersions(left: installed.version, right: paired)?.intValue == 0 else {
                     throw Failure.unconfirmed
                 }
+                prefix = Self.installGuard(installed.reply, cleanup: cleanup)
             }
         } catch {
             if !Task.isCancelled { _ = try? await execute(cleanup) }
@@ -117,7 +134,7 @@ struct LGInstallation {
 
         let install = Self.luna("com.webos.appInstallService/dev/install",
                                 json: #"{"id":"\#(LgPackage.packageID)","ipkUrl":"\#(remote)","subscribe":true}"#,
-                                streaming: true)
+                                streaming: true, prefix: prefix)
         let response = try await execute(install)
         guard try Self.installCompleted(response) else { throw Failure.missingConfirmation }
 
@@ -141,9 +158,9 @@ struct LGInstallation {
         return response
     }
 
-    private static func luna(_ endpoint: String, json: String, streaming: Bool = false) -> Command {
+    private static func luna(_ endpoint: String, json: String, streaming: Bool = false, prefix: String = "") -> Command {
         let mode = streaming ? "-i" : "-n 1"
-        return Command("/usr/bin/luna-send-pub \(mode) luna://\(endpoint) '\(json)'", streamsInstallStatus: streaming)
+        return Command(prefix + "/usr/bin/luna-send-pub \(mode) luna://\(endpoint) '\(json)'", streamsInstallStatus: streaming)
     }
 
     private static func transferDigest(_ file: URL, verifiedSHA256: String?) throws -> String {

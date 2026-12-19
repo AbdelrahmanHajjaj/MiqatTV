@@ -126,12 +126,29 @@ final class LgInstall implements AutoCloseable {
     }
 
     String installedVersion() throws IOException, JSchException, JSONException, InterruptedException {
-        JSONObject result;
+        return snapshot().version();
+    }
+
+    private static final String LIST = "/usr/bin/luna-send-pub -n 1 luna://com.webos.applicationManager/dev/listApps '{\"subscribe\":false}'";
+
+    private record Installed(String version, String reply) {
+        String guard(String remote, MessageDigest digest) {
+            int end = reply.length();
+            while (end > 0 && reply.charAt(end - 1) == '\n') end--;
+            String expected = hex(digest.digest(reply.substring(0, end).getBytes(StandardCharsets.UTF_8)));
+            return "apps=$(" + LIST + ") && sum=$(printf '%s' \"$apps\" | md5sum) && [ \"${sum%% *}\" = " + expected
+                    + " ] || { rm -f " + remote + "; exit 1; }; exec ";
+        }
+    }
+
+    private Installed snapshot() throws IOException, JSchException, JSONException, InterruptedException {
+        String raw;
         try {
-            result = luna("com.webos.applicationManager/dev/listApps", new JSONObject().put("subscribe", false), false);
+            raw = command(LIST, null, false);
         } catch (OperationUnconfirmed | SocketTimeoutException error) {
             throw new VersionReadFailed(error);
         }
+        JSONObject result = reply(raw, false);
         JSONArray apps=result.optJSONArray("apps");if(apps==null)throw new IOException("LG did not return its app list");
         String installed = "";
         for (int i = 0; i < apps.length(); i++) {
@@ -143,12 +160,23 @@ final class LgInstall implements AutoCloseable {
                 installed = version;
             }
         }
-        return installed;
+        return new Installed(installed, raw);
     }
-    void launch()throws Exception {luna("com.webos.applicationManager/launch",new JSONObject().put("id",LgPackage.ID),false);}
-    private String requireEligible(LgPackage pkg, boolean updateOnly) throws IOException, JSchException, JSONException, InterruptedException {
-        String installed = installedVersion();
-        if (!WebOsRelease.INSTANCE.canInstallPackage(installed, pkg.version, updateOnly))
+
+    void launch() throws Exception {
+        String request = luna("com.webos.applicationManager/launch", new JSONObject().put("id", LgPackage.ID), false);
+        reply(command(request, null, false), false);
+    }
+
+    private static String hex(byte[] digest) {
+        StringBuilder hash = new StringBuilder();
+        for (byte b : digest) hash.append(String.format(Locale.ROOT, "%02x", b & 255));
+        return hash.toString();
+    }
+
+    private Installed requireEligible(LgPackage pkg, boolean updateOnly) throws IOException, JSchException, JSONException, InterruptedException {
+        Installed installed = snapshot();
+        if (!WebOsRelease.INSTANCE.canInstallPackage(installed.version(), pkg.version, updateOnly))
             throw new IOException("Selected IPK is ineligible for the installed LG version");
         return installed;
     }
@@ -186,17 +214,20 @@ final class LgInstall implements AutoCloseable {
             String md5=command("md5sum "+remote,null,false).trim().split("\\s+",2)[0];
             MessageDigest digest=MessageDigest.getInstance("MD5");
             try(InputStream in=new FileInputStream(pkg.file)){byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)digest.update(b,0,n);}
-            StringBuilder hash=new StringBuilder();for(byte b:digest.digest())hash.append(String.format(Locale.ROOT,"%02x",b&255));
-            if(!hash.toString().equals(md5))throw new IOException("LG package transfer did not match");
+            if(!hex(digest.digest()).equals(md5))throw new IOException("LG package transfer did not match");
+            String guard = "";
             if (paired != null) {
                 paired.verify();
-                String installed = requireEligible(pkg, true);
-                if (!Integer.valueOf(0).equals(WebOsRelease.INSTANCE.compareVersions(installed, paired.verify())))
+                Installed installed = requireEligible(pkg, true);
+                if (!Integer.valueOf(0).equals(WebOsRelease.INSTANCE.compareVersions(installed.version(), paired.verify())))
                     throw new IOException("Paired LG version changed before installation");
+                guard = installed.guard(remote, digest);
             }
             progress.on(Stage.INSTALL, -1);
             cleanup = false;
-            luna("com.webos.appInstallService/dev/install",new JSONObject().put("id",LgPackage.ID).put("ipkUrl",remote).put("subscribe",true),true);
+            String request = luna("com.webos.appInstallService/dev/install",
+                    new JSONObject().put("id", LgPackage.ID).put("ipkUrl", remote).put("subscribe", true), true);
+            reply(command(guard + request, null, true), true);
             progress.on(Stage.CHECK_VERSION, -1);
             if(!pkg.version.equals(installedVersion()))throw new IOException("LG has not confirmed the selected version; check status before retrying");
             cleanup = true;
@@ -213,8 +244,12 @@ final class LgInstall implements AutoCloseable {
             }
         }
     }
-    private JSONObject luna(String endpoint,JSONObject params,boolean installation)throws IOException,JSchException,JSONException,InterruptedException {
-        String raw=command("/usr/bin/luna-send-pub "+(installation?"-i ":"-n 1 ")+"luna://"+endpoint+" '"+params.toString().replace("'","'\\''")+"'",null,installation);
+    private static String luna(String endpoint, JSONObject params, boolean installation) {
+        return "/usr/bin/luna-send-pub " + (installation ? "-i " : "-n 1 ") + "luna://" + endpoint
+                + " '" + params.toString().replace("'", "'\\''") + "'";
+    }
+
+    private static JSONObject reply(String raw, boolean installation) throws IOException, JSONException {
         List<JSONObject> frames=frames(raw);if(frames.isEmpty() || !installation && frames.size() != 1)throw new IOException("Invalid LG response");
         JSONObject result=frames.get(frames.size()-1);if(!Boolean.TRUE.equals(result.opt("returnValue")))throw new IOException("LG refused the operation");return result;
     }

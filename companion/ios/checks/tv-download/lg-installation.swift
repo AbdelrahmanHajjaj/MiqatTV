@@ -17,6 +17,13 @@ enum LGInstallationCheck {
         let updated = await upgrade.commands
         precondition(updated == ["list", "prepare", "upload", "digest", "list", "install", "list", "clean"])
 
+        let concurrent = TV(digest: digest, before: "0.2.9", after: "0.2.28")
+        try await rejects(package, on: concurrent, with: .refused,
+                          after: ["list", "prepare", "upload", "digest", "list", "clean"], verifyUpdate: {
+            if await concurrent.commands.last == "list" { await concurrent.changeInstalled(to: "0.2.28") }
+            return "0.2.9"
+        })
+
         let mismatched = TV(digest: digest, before: "0.2.9", after: "0.2.28")
         try await rejects(package, on: mismatched, with: .unconfirmed,
                           after: ["list", "prepare", "upload", "digest", "list", "clean"], verifyUpdate: { "0.2.28" })
@@ -414,14 +421,18 @@ enum LGInstallationCheck {
         func changeInstalled(to version: String?) { before = version }
         func failVersionRead(_ action: @escaping @Sendable () async throws -> Void) { beforeVersionReply = action }
 
+        private func apps(_ version: String?) -> Data {
+            let app = version.map { #"{"id":"tv.miqat.webos","version":"\#($0)"}"# } ?? ""
+            return Data(#"{"returnValue":true,"apps":[\#(app)]}"#.utf8)
+        }
+
         func run(_ command: LGInstallation.Command, progress: @Sendable (Double) async -> Void) async throws -> Data {
             let text = command.text
-            if text.contains("/dev/listApps ") {
+            if !command.streamsInstallStatus && text.contains("/dev/listApps ") {
                 let version = commands.contains("install") ? after : before
                 commands.append("list")
                 try await beforeVersionReply?()
-                let app = version.map { #"{"id":"tv.miqat.webos","version":"\#($0)"}"# } ?? ""
-                return Data(#"{"returnValue":true,"apps":[\#(app)]}"#.utf8)
+                return apps(version)
             }
             if text == "mkdir -p /media/developer/temp" {
                 commands.append("prepare")
@@ -442,6 +453,14 @@ enum LGInstallationCheck {
             }
             if let path = uploadedPath, text.contains("/dev/install "), text.contains("\"ipkUrl\":\"\(path)\""),
                text.contains("\"id\":\"tv.miqat.webos\""), command.streamsInstallStatus {
+                if commands.last == "list" {
+                    let current = Insecure.MD5.hash(data: apps(before)).map { String(format: "%02x", $0) }.joined()
+                    precondition(text.contains("/dev/listApps ") && text.contains("rm -f \(path); exit 1; }; exec "))
+                    guard text.contains(" = \(current) ]") else {
+                        commands.append("clean")
+                        throw LGInstallation.Failure.refused
+                    }
+                }
                 commands.append("install")
                 if terminal == "disconnected" { throw LGInstallation.Failure.disconnected }
                 let started = #"{"returnValue":true,"details":{"state":"{} still working \"TV\""},"extra":[{"nested":true}]}"#
