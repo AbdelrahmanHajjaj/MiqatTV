@@ -29,19 +29,20 @@ public final class PublicReleaseCheck {
                 "https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/v0.9.0/miqat.apk");
         JSONObject production=release(new JSONArray().put(productionApk)).put("prerelease",false)
                 .put("tag_name","v0.9.0").put("published_at","2026-11-18T10:00:00Z");
+        rejects(() -> PublicRelease.parse(new JSONArray().put(production).toString(), false));
+        production.put("body", "[Verified Staging candidate](https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/tag/v0.9.0-staging.7).");
         JSONObject oldPreview=release(new JSONArray().put(apk)).put("tag_name","v1.0.0-preview.1")
                 .put("published_at","2026-11-20T10:00:00Z");
         String mixed=new JSONArray().put(production).put(r).put(oldPreview).toString();
         check(!PublicRelease.parse(mixed,false).staging,"Production must be the default");
         check(PublicRelease.parse(mixed,false,"staging").tag.equals("v1.0.0-staging.1"),"Staging must ignore old previews");
         PublicRelease.Asset staged = PublicRelease.parse(mixed, false, "staging");
-        staged.verifyAndroidPackage(new PairedAndroidUpdate.Version("1.0.0", 100000001), 0);
-        rejects(() -> staged.verifyAndroidPackage(new PairedAndroidUpdate.Version("1.0.0", 100000002), 0));
+        staged.verifyAndroidPackage(new PairedAndroidUpdate.Version("1.0.0", 100000001));
+        rejects(() -> staged.verifyAndroidPackage(new PairedAndroidUpdate.Version("1.0.0", 100000002)));
         PublicRelease.Asset published = PublicRelease.parse(mixed, false);
-        published.verifyAndroidPackage(new PairedAndroidUpdate.Version("0.9.0", 9000007), 9000007);
-        rejects(() -> published.verifyAndroidPackage(new PairedAndroidUpdate.Version("0.9.0", 9000006), 9000007));
-        rejects(() -> published.verifyAndroidPackage(new PairedAndroidUpdate.Version("0.9.0", 9000007), 0));
-        rejects(() -> published.verifyAndroidPackage(new PairedAndroidUpdate.Version("0.8.0", 9000007), 9000007));
+        published.verifyAndroidPackage(new PairedAndroidUpdate.Version("0.9.0", 9000007));
+        rejects(() -> published.verifyAndroidPackage(new PairedAndroidUpdate.Version("0.9.0", 9000006)));
+        rejects(() -> published.verifyAndroidPackage(new PairedAndroidUpdate.Version("0.8.0", 9000007)));
         rejects(() -> PairedAndroidUpdate.archiveVersion(context, new File(context.getApplicationInfo().sourceDir)));
         rejects(()->PublicRelease.parse(mixed,false,"other"));
         rejects(()->PublicRelease.parse("[]",false));rejects(()->PublicRelease.parse("broken",false));

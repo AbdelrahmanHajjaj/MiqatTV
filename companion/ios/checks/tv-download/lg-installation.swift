@@ -138,7 +138,7 @@ enum LGInstallationCheck {
 
     @MainActor private static func checkUpdateBeforeDownload(digest: String) async throws {
         let offline = TVRelease(name: "tv.miqat.webos_0.2.28_all.ipk", tag: "v0.2.28", channel: .production, size: 1024,
-                                url: TVRelease.list, digest: nil, checksums: nil)
+                                url: TVRelease.list, digest: nil, checksums: nil, productionCode: 0)
         for (previous, live, eligible) in [("0.2.1", "0.2.28", false), ("0.2.28", "0.2.1", true)] {
             let tv = TV(digest: digest, before: previous, after: "0.2.28")
             let guide = Guide(tv)
@@ -257,7 +257,7 @@ enum LGInstallationCheck {
         let sha = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
         let tag = "v0.2.28"
         let release = TVRelease(name: "tv.miqat.webos_0.2.28_all.ipk", tag: tag, channel: .production, size: bytes.count,
-                                url: TVRelease.list, digest: sha, checksums: nil)
+                                url: TVRelease.list, digest: sha, checksums: nil, productionCode: 0)
         let stream = AsyncStream<UInt8> { continuation in
             for byte in bytes { continuation.yield(byte) }
             continuation.finish()

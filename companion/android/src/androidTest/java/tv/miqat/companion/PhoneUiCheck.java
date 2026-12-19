@@ -1149,8 +1149,9 @@ final class PhoneUiCheck {
         boolean hadChoice = prefs.contains(setupChoice);
         boolean originalChoice = prefs.getBoolean(setupChoice, false);
         check(prefs.edit().putBoolean(setupChoice, true).commit(), "Prepare unfinished notification setup");
+        on(test, () -> check(a.phoneUi.save(Map.of("reminders.duration", "30"), false), "Prepare legacy limit"));
         byte[] file = PhoneSettingsDocument.encode(Map.of("appearance.lighting", "42", "appearance.cycle", "15",
-                "reminders.enabled", "false", "fasting.ashura", "true"));
+                "reminders.enabled", "false", "reminders.length-percent", "100", "fasting.ashura", "true"));
         var parsed = PhoneSettingsDocument.read(new ByteArrayInputStream(file));
         on(test, () -> {
             a.tab("phone-settings");
@@ -1170,23 +1171,31 @@ final class PhoneUiCheck {
                 throw new AssertionError(invalid);
             }
             coverage.fileAction(a, "files.category.appearance.lighting").performClick();
-            coverage.fileAction(a, "files.category.reminders.enabled").performClick();
+            coverage.fileAction(a, "files.category.reminders.length-percent").performClick();
         });
         capture(test, a, lang + "-settings-categories", capture);
         on(test, () -> coverage.fileAction(a, "files.import").performClick());
         capture(test, a, lang + "-settings-overwrite", capture);
-        on(test, () -> a.phoneUi.choiceDialog.getButton(-2).performClick());
-        check(PhoneStore.read(a).values.equals(original.values) && prefs.getBoolean(setupChoice, false),
+        on(test, () -> {
+            TextView message = a.phoneUi.choiceDialog.findViewById(android.R.id.message);
+            check(message.getText().toString().contains(a.phoneUi.digits("30")), "Import must disclose the removed duration limit");
+            a.phoneUi.choiceDialog.getButton(-2).performClick();
+        });
+        check(PhoneStore.read(a).values.equals(original.changed(Map.of("reminders.duration", "30")).values)
+                        && prefs.getBoolean(setupChoice, false),
                 "Cancelled import wrote settings");
         on(test, () -> coverage.fileAction(a, "files.import").performClick());
         on(test, () -> coverage.fileAction(a, "files.overwrite").performClick());
         check(PhoneStore.read(a).values.equals(original.changed(Map.of("appearance.lighting", "42",
-                        "appearance.cycle", "15", "reminders.enabled", "false")).values),
+                        "appearance.cycle", "15", "reminders.enabled", "false", "reminders.length-percent", "100",
+                        "reminders.duration", "0")).values),
                 "Settings import must change only the selected values");
         check(!prefs.getBoolean(setupChoice, true), "Finishing setup must respect imported alerts Off");
         on(test, () -> {
             a.phoneUi.save(Map.of("appearance.lighting", original.value("appearance.lighting"),
-                    "appearance.cycle", original.value("appearance.cycle"), "reminders.enabled", original.value("reminders.enabled")), false);
+                    "appearance.cycle", original.value("appearance.cycle"), "reminders.enabled", original.value("reminders.enabled"),
+                    "reminders.duration", original.value("reminders.duration"),
+                    "reminders.length-percent", original.value("reminders.length-percent")), false);
             var restore = prefs.edit();
             if (hadChoice) restore.putBoolean(setupChoice, originalChoice);
             else restore.remove(setupChoice);

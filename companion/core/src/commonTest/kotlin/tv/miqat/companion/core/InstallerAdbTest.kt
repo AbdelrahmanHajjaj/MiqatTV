@@ -22,9 +22,16 @@ class InstallerAdbTest {
     @Test
     fun androidPackagesMatchTheSelectedReleaseAndKeepItsPublishedCode() {
         val releases = PublicReleaseVersion
+        val link = "[Verified Staging candidate](https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/tag/v0.8.0-staging.2)."
+        val code = releases.productionCode("v0.8.0", "Miqat Phone, Android TV and LG webOS.\r\n\r\n$link\r\n")
+        assertEquals(8_000_002L, code)
+        for (invalid in listOf("", "$link\n$link", link.replace("0.8.0", "0.7.9"),
+            link.replace("MiqatTV", "other"), link.replace(".2)", ".0)"))) {
+            assertEquals(0L, releases.productionCode("v0.8.0", invalid))
+        }
         assertTrue(releases.matchesAndroidPackage("v0.7.20", false, "0.7.20", 40, 40))
-        assertTrue(releases.matchesAndroidPackage("v0.8.0", false, "0.8.0", 8_000_002, 8_000_002))
-        assertFalse(releases.matchesAndroidPackage("v0.8.0", false, "0.8.0", 8_000_001, 8_000_002))
+        assertTrue(releases.matchesAndroidPackage("v0.8.0", false, "0.8.0", 8_000_002, code))
+        assertFalse(releases.matchesAndroidPackage("v0.8.0", false, "0.8.0", 8_000_001, code))
         assertFalse(releases.matchesAndroidPackage("v0.8.0", false, "0.8.0", 8_000_001, 0))
         assertFalse(releases.matchesAndroidPackage("v1.0.0", false, "0.9.0", 100_000_007, 100_000_007))
         assertFalse(releases.matchesAndroidPackage("v1.0.0", false, "1.0.0", 0, 0))

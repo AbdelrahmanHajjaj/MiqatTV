@@ -195,22 +195,29 @@ final class PhoneSettingsFiles {
     }
 
     private void confirm() {
-        Map<String, String> changes = selection();
-        if (changes.isEmpty()) return;
+        Map<String, String> chosen = selection();
+        if (chosen.isEmpty()) return;
+        var changes = PhoneSettingsFile.INSTANCE.changes(chosen);
         StringBuilder summary = new StringBuilder();
         for (var group : groups.entrySet()) {
             boolean first = true;
-            for (var row : group.getValue().entrySet()) if (changes.containsKey(row.getKey())) {
+            for (var row : group.getValue().entrySet()) if (chosen.containsKey(row.getKey())) {
                 if (first) summary.append(group.getKey()).append('\n');
                 first = false;
                 summary.append(row.getValue()).append('\n');
+                if (row.getKey().endsWith(".length-percent")) {
+                    String limit = row.getKey().replace(".length-percent", ".duration");
+                    if (!chosen.containsKey(limit) && "0".equals(changes.get(limit)) && ui.settings.number(limit) > 0)
+                        summary.append(String.format(ui.locale(), a.t("phone_settings_remove_limit"),
+                                ui.digits(ui.settings.value(limit)))).append('\n');
+                }
             }
             if (!first) summary.append('\n');
         }
         String overwrite = PhoneControls.id("files.overwrite", Widget.BUTTON);
         ui.showEditor(a.views.dialog().setTitle(a.t("phone_settings_overwrite")).setMessage(summary.toString().trim())
                 .setNegativeButton(a.t("cancel"), null)
-                .setPositiveButton(a.t(ui.data.actionLabel(overwrite)), (dialog, which) -> apply(changes)).create());
+                .setPositiveButton(a.t(ui.data.actionLabel(overwrite)), (dialog, which) -> apply(new LinkedHashMap<>(changes))).create());
         ui.choiceDialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setTag(overwrite);
     }
 
@@ -218,7 +225,7 @@ final class PhoneSettingsFiles {
         String language = changes.remove("display.language");
         String station = changes.remove("radio.station");
         String resume = changes.remove("radio.resume");
-        if (!changes.isEmpty() && !ui.save(PhoneSettingsFile.INSTANCE.changes(changes), false)) return;
+        if (!changes.isEmpty() && !ui.save(changes, false)) return;
         if (language != null) a.prefs().edit().putString("language", language).apply();
         if (station != null && !station.equals(PhoneRadio.selected(a, ui.data))) {
             a.prefs().edit().putString(PhoneRadio.STATION_PREFERENCE, station).apply();

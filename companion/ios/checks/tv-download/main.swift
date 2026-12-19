@@ -31,7 +31,12 @@ struct DownloadCheck {
         }
 
         let stableAsset = asset("miqat.apk", stable, hash: digest.uppercased())
-        let production = listing(stable, [stableAsset], day: 2)
+        func promotion(_ candidate: String) -> String {
+            "[Verified Staging candidate](https://github.com/\(TVRelease.repository)/releases/tag/\(candidate))."
+        }
+        var production = listing(stable, [stableAsset], day: 2)
+        precondition((try? select([production])) == nil)
+        production["body"] = promotion(stable + "-staging.1")
         let beta = listing(staging, [asset("miqat.apk", staging, hash: digest)], day: 4, prerelease: true)
         let nightly = listing("latest-nightly", [asset("miqat.apk", "latest-nightly", hash: digest)], day: 5, prerelease: true)
         let release = try select([beta, production, nightly])
@@ -45,11 +50,13 @@ struct DownloadCheck {
         let expected = try TVRelease.checksum(sums, for: lg.name)
         precondition(lg.digest == nil && lg.checksums != nil && expected == digest)
         precondition((try? TVRelease.checksum(sums + "\n" + sums, for: lg.name)) == nil)
-        precondition((try? select([listing(stable, [stableAsset, stableAsset], day: 2)])) == nil)
-        precondition((try? select([listing(stable, [asset("miqat.apk", stable, hash: digest, size: 1023)], day: 2)])) == nil)
         var spoofed = stableAsset
         spoofed["browser_download_url"] = "https://github.com/another/project/releases/download/\(stable)/miqat.apk"
-        precondition((try? select([listing(stable, [spoofed], day: 2)])) == nil)
+        for assets in [[stableAsset, stableAsset], [asset("miqat.apk", stable, hash: digest, size: 1023)], [spoofed]] {
+            var invalid = production
+            invalid["assets"] = assets
+            precondition((try? select([invalid])) == nil)
+        }
         precondition(TVRelease.isTrustedDownload(URL(string: "https://release-assets.githubusercontent.com/example?signature=abc")!))
         precondition(!TVRelease.isTrustedDownload(URL(string: "https://github.com.example.test/package")!))
         precondition(!TVRelease.isTrustedDownload(URL(string: "http://github.com/package")!))
@@ -71,29 +78,27 @@ struct DownloadCheck {
         let apkFixture = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true).appending(path: "valid.apk")
         let apk = try Data(contentsOf: apkFixture.deletingLastPathComponent().appending(path: "release.apk"))
         let apkDigest = SHA256.hash(data: apk).map { String(format: "%02x", $0) }.joined()
-        func feed(_ code: Int, tag: String = "v0.8.0") -> Data {
-            Data("""
-            {"tag":"\(tag)","android":{"tv.miqat.home":{"versionCode":\(code),"versionName":"0.8.0"},
-            "tv.miqat.companion":{"versionCode":8000001,"versionName":"0.8.0"}}}
-            """.utf8)
-        }
-        let cases: [(String, TVPackageChannel, Data?, String?)] = [
-            ("v0.8.0", .production, feed(8000001), "8000001"),
-            ("v0.8.0", .production, feed(8000002), nil),
-            ("v0.8.0", .production, feed(8000001, tag: "v0.7.9"), nil),
+        let cases: [(String, TVPackageChannel, String?, String?)] = [
+            ("v0.8.0", .production, "v0.8.0-staging.1", "8000001"),
+            ("v0.8.0", .production, "v0.8.0-staging.2", nil),
+            ("v0.8.0", .production, "v0.7.9-staging.1", nil),
             ("v0.8.0", .production, nil, nil),
-            ("v0.8.1", .production, feed(8000001), nil),
-            ("v0.8.0-staging.1", .production, feed(8000001), nil),
+            ("v0.8.1", .production, "v0.8.1-staging.1", nil),
+            ("v0.8.0-staging.1", .production, "v0.8.0-staging.1", nil),
             ("v0.8.0-staging.1", .staging, nil, "8000001"),
             ("v0.8.0-staging.2", .staging, nil, nil)
         ]
-        for (tag, channel, metadata, expectedVersion) in cases {
+        for (tag, channel, promoted, expectedVersion) in cases {
             let package = asset("miqat.apk", tag, hash: apkDigest, size: apk.count)
-            let candidate = try select([listing(tag, [package], day: 1, prerelease: channel == .staging)], channel: channel)
+            var entry = listing(tag, [package], day: 1, prerelease: channel == .staging)
+            if let promoted { entry["body"] = promotion(promoted) }
+            guard let candidate = try? select([entry], channel: channel) else {
+                precondition(expectedVersion == nil, tag)
+                continue
+            }
             let ready = try await TVPackageDownload.stage(stream(apk), release: candidate, digest: apkDigest) { _ in }
             defer { ready.discard() }
-            let version = try? candidate.androidVersion(of: ready.url,
-                productionCode: metadata.map { try candidate.productionAndroidCode(from: $0) } ?? 0)
+            let version = try? candidate.androidVersion(of: ready.url)
             precondition(version == expectedVersion, tag)
         }
         try await AndroidInstallationCheck.run(apkFixture)

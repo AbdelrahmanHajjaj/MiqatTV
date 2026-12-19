@@ -130,9 +130,11 @@ palette stays on the phone when you sync settings with a TV.
 In **Settings → Settings files**, choose the categories to export or share as
 a JSON file. On the receiving phone, choose **Import settings**, open the file
 and check the categories you want. Review the values and tap **Overwrite**
-to apply them. Unchecked categories and settings absent from the file stay
-unchanged. Location, permissions, automatic updates, custom files and paired
-TVs stay on the original phone.
+to apply them. Unchecked categories stay unchanged. On Android, importing an
+Adhan length as a percentage replaces an older playback limit in seconds
+unless the file also specifies that limit. The confirmation shows any limit
+that will be removed. Location, permissions, automatic updates, custom files
+and paired TVs stay on the original phone.
 
 ## TV
 

@@ -213,10 +213,12 @@ final class LGSetup: ObservableObject {
                 approval = Candidate(address: host, hostKey: key)
             } catch LGSSH.Failure.changedHostKey {
                 guard !Task.isCancelled else { return }
+                TVConnectionError.report(LGSSH.Failure.changedHostKey, action: "Checking the LG SSH host key")
                 if case .paired = destination { clearPassphrase() }
                 status = "lg_changed_key"
             } catch LGSSH.Failure.authentication {
                 guard !Task.isCancelled else { return }
+                TVConnectionError.report(LGSSH.Failure.authentication, action: "Authenticating LG Developer Mode")
                 if case .paired = destination { clearPassphrase() }
                 resetConnection()
                 status = "lg_failed"

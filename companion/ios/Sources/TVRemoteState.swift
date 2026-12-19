@@ -58,8 +58,8 @@ struct WirelessPairingInput {
         let identity = try await read()
         try Task.checkCancellation()
         guard current(), identity.profile == profile else { throw TVPairingError.pairingChanged }
-        guard identity.protocolVersion == local else { throw TVPairingError.protocolMismatch(identity.protocolVersion) }
-        verifiedAt = ProcessInfo.processInfo.systemUptime
+        _ = try identity.pairedVersion(profile: profile, local: local, remote: profile == "lg")
+        if profile == "android" { verifiedAt = ProcessInfo.processInfo.systemUptime }
         return identity
     }
 

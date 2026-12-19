@@ -135,6 +135,7 @@
   "phone_home":{"en":"Prayer","ar":"الصلاة"},
   "phone_settings":{"en":"Settings","ar":"الإعدادات"},
   "phone_settings_overwrite":{"en":"Overwrite the selected settings on this phone?","ar":"هل تريد استبدال الإعدادات المحددة على هذا الهاتف؟"},
+  "phone_settings_remove_limit":{"en":"Removes the %s-second playback limit.","ar":"سيُلغى حدّ التشغيل البالغ %s ثانية."},
   "phone_settings_invalid":{"en":"Choose a valid Miqat settings file with compatible settings.","ar":"اختر ملف إعدادات ميقات صالحًا يحتوي على إعدادات متوافقة."},
   "phone_settings_saved":{"en":"Settings saved","ar":"تم حفظ الإعدادات"},
   "phone_settings_excluded":{"en":"Location, permissions, automatic updates, custom files and paired TVs stay on this phone.","ar":"يبقى الموقع والأذونات والتحديث التلقائي والملفات المخصصة وأجهزة التلفاز المقترنة على هذا الهاتف."},

@@ -44,7 +44,6 @@ enum TVReleaseError: Error {
 struct TVRelease {
     static let repository = "AbdelrahmanHajjaj/MiqatTV"
     static let list = URL(string: "https://api.github.com/repos/" + repository + "/releases?per_page=30")!
-    static let productionFeed = URL(string: "https://abdelrahmanhajjaj.github.io/MiqatTV/updates.json")!
     static let maximumSize = 100 * 1024 * 1024
 
     let name: String
@@ -54,24 +53,9 @@ struct TVRelease {
     let url: URL
     let digest: String?
     let checksums: URL?
+    let productionCode: Int64
 
-    private struct ProductionFeed: Decodable {
-        struct App: Decodable {
-            let versionName: String
-            let versionCode: Int64
-        }
-        let tag: String
-        let android: [String: App]
-    }
-
-    func productionAndroidCode(from data: Data) throws -> Int64 {
-        let feed = try JSONDecoder().decode(ProductionFeed.self, from: data)
-        guard channel == .production, feed.tag == tag, let tv = feed.android[AndroidTVPackage.packageID],
-              tag == "v" + tv.versionName, tv.versionCode > 0 else { throw TVReleaseError.invalidMetadata }
-        return tv.versionCode
-    }
-
-    func androidVersion(of file: URL, productionCode: Int64) throws -> String {
+    func androidVersion(of file: URL) throws -> String {
         let version = try AndroidTVPackage.manifestVersion(of: file)
         guard TVPackagePlatform.android.accepts(name), let versionName = version.name,
               PublicReleaseVersion.shared.matchesAndroidPackage(tag: tag, staging: channel == .staging,
@@ -84,6 +68,7 @@ struct TVRelease {
 
     private struct Listing: Decodable {
         let tagName: String
+        let body: String?
         let draft: Bool
         let prerelease: Bool
         let publishedAt: String?
@@ -128,8 +113,15 @@ struct TVRelease {
             }
         }
         guard digest != nil || checksums != nil else { throw TVReleaseError.invalidMetadata }
+        let code: Int64
+        if platform == .android && channel == .production {
+            code = PublicReleaseVersion.shared.productionCode(tag: release.tagName, notes: release.body ?? "")
+            guard code > 0 else { throw TVReleaseError.invalidMetadata }
+        } else {
+            code = 0
+        }
         return .init(name: package.name, tag: release.tagName, channel: channel, size: package.size, url: url,
-                     digest: digest.map { String($0.dropFirst(7)).lowercased() }, checksums: checksums)
+                     digest: digest.map { String($0.dropFirst(7)).lowercased() }, checksums: checksums, productionCode: code)
     }
 
     private static func assetURL(_ asset: Asset, tag: String) throws -> URL {

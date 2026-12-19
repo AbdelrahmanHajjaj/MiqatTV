@@ -23,14 +23,24 @@ public final class PublicRelease {
         public final boolean staging;
         final String url,digest,sums;
         final long size;
-        Asset(String name,String tag,boolean staging,String url,String digest,String sums,long size){this.name=name;this.tag=tag;this.staging=staging;this.url=url;this.digest=digest;this.sums=sums;this.size=size;}
+        private final long productionCode;
+        Asset(String name, String tag, boolean staging, String url, String digest, String sums, long size, long productionCode) {
+            this.name = name;
+            this.tag = tag;
+            this.staging = staging;
+            this.url = url;
+            this.digest = digest;
+            this.sums = sums;
+            this.size = size;
+            this.productionCode = productionCode;
+        }
         public String version() throws IOException {
             String version = PublicReleaseVersion.INSTANCE.fromTag(tag);
             if (version == null) throw new IOException("Invalid Miqat release version");
             return version;
         }
 
-        void verifyAndroidPackage(PairedAndroidUpdate.Version actual, long productionCode) throws IOException {
+        void verifyAndroidPackage(PairedAndroidUpdate.Version actual) throws IOException {
             if (!packageName(name, false) || !PublicReleaseVersion.INSTANCE.matchesAndroidPackage(
                     tag, staging, actual.name(), actual.code(), productionCode))
                 throw new IOException("Android TV package disagrees with the selected release");
@@ -81,7 +91,10 @@ public final class PublicRelease {
             String digest=pkg.optString("digest","");if(digest.equals("null"))digest="";
             if(!digest.isEmpty()){if(!digest.matches("sha256:[a-fA-F0-9]{64}"))throw new IOException("Invalid release digest");digest=digest.substring(7);}
             if(digest.isEmpty()&&sumUrl.isEmpty())throw new IOException("Release has no SHA-256 checksum");
-            return new Asset(name,tag,chosen.getBoolean("prerelease"),url,digest,sumUrl,size);
+            boolean staging = chosen.getBoolean("prerelease");
+            long code = lg || staging ? 0 : PublicReleaseVersion.INSTANCE.productionCode(tag, chosen.optString("body", ""));
+            if (!lg && !staging && code == 0) throw new IOException("Missing or invalid promoted Android TV build");
+            return new Asset(name, tag, staging, url, digest, sumUrl, size, code);
         }catch(JSONException invalid){throw new IOException("Invalid release metadata",invalid);}
     }
     private static boolean packageName(String name,boolean lg){return lg?name.equals("miqat-webos.ipk")||name.matches("tv[.]miqat[.]webos_[0-9]+(?:[.][0-9]+)*_all[.]ipk"):name.equals("miqat.apk");}
