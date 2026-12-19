@@ -14,7 +14,6 @@ import tv.miqat.companion.core.PhonePrayerRules;
 import tv.miqat.core.AppearanceRotation;
 import tv.miqat.core.RotationChoices;
 import tv.miqat.core.RotationState;
-import tv.miqat.core.ThemePalette;
 
 /** Daily prayer rendering and its foreground countdown; no preference or alarm ownership. */
 final class PhoneHome {
@@ -148,18 +147,16 @@ final class PhoneHome {
         PhoneSchedule.Day tomorrow = ui.settings.day(now, 1);
         PhonePrayerSelection selection = PhonePrayerRules.INSTANCE.selection(day.times, tomorrow.times, now);
         if (selection.getNext() != null) nextTime = (long) selection.getNext().getNextTime();
+        PhoneHomeLayout layout = new PhoneHomeLayout(ui.settings.value("appearance.countdown"), ui.settings.value("appearance.prayers"));
+        if (layout.getShowsCountdown()) nextPrayer(hero, now, true);
         eventLine(hero, now);
         playback=new PlaybackWave(a);
         LinearLayout.LayoutParams waveSize=new LinearLayout.LayoutParams(-1,a.views.dp(48));
         waveSize.setMargins(-a.views.dp(12),0,-a.views.dp(12),-a.views.dp(12));
         hero.addView(playback,waveSize);
         alertStatus();
-        PhoneHomeLayout layout = new PhoneHomeLayout(ui.settings.value("appearance.countdown"),
-                ui.settings.value("appearance.position"), ui.settings.value("appearance.prayers"));
         nextRowRefreshAt = layout.nextRowRefreshAt(selection);
-        if (layout.getShowsCountdown() && !layout.getAfterPrayers()) renderCountdown(layout, now);
         renderTimes(layout.prayerRows(selection));
-        if (layout.getShowsCountdown() && layout.getAfterPrayers()) renderCountdown(layout, now);
         destinations();
     }
 
@@ -183,42 +180,6 @@ final class PhoneHome {
         date.setGravity(Gravity.CENTER);
         face.addView(date, new LinearLayout.LayoutParams(-1, -2));
         nextPrayer(face, now, true);
-    }
-
-    private void renderCountdown(PhoneHomeLayout layout, long now) throws Exception {
-        LinearLayout lane = a.views.horizontal(a.body);
-        lane.setTag("phone.home.countdown");
-        lane.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        int side = layout.side(a.ar);
-        if (side > 0) lane.addView(new Space(a), new LinearLayout.LayoutParams(0, 1, 1));
-        LinearLayout panel = a.views.column();
-        panel.setLayoutDirection(a.ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        int padding = a.views.dp(layout.getShowsMihrab() ? 20 : 12);
-        panel.setPadding(padding, layout.getShowsMihrab() ? padding * 2 : padding, padding, padding);
-        LinearLayout content = panel;
-        if (layout.getShowsMihrab()) {
-            ShapeDrawable shape = new ShapeDrawable(new android.graphics.drawable.shapes.Shape() {
-                private final android.graphics.Path path = new android.graphics.Path();
-                @Override public void draw(android.graphics.Canvas canvas, android.graphics.Paint paint) {
-                    MiqatShape.set(path, getWidth(), getHeight(), false);
-                    canvas.drawPath(path, paint);
-                }
-            });
-            shape.getPaint().setColor(a.surface);
-            shape.getPaint().setAntiAlias(true);
-            int opacity = ui.settings.number("appearance.mihrab-opacity");
-            shape.setAlpha(opacity * 255 / 100);
-            panel.setBackground(shape);
-            if (ui.displayedAppearance.customTheme() && ThemePalette.INSTANCE.mihrabNeedsTextSurface(
-                    a.ground, a.surface, a.ink, a.muted, a.accent, 0xd2, opacity)) {
-                content = a.views.column();
-                content.setBackgroundColor(a.surface);
-                panel.addView(content);
-            }
-        } else panel.setBackground(a.views.background(a.surface, 16));
-        lane.addView(panel, new LinearLayout.LayoutParams(0, -2, 5));
-        if (side < 0) lane.addView(new Space(a), new LinearLayout.LayoutParams(0, 1, 1));
-        nextPrayer(content, now, true);
     }
 
     private void verse() throws Exception {

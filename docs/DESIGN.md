@@ -64,7 +64,7 @@ Surfaces are `classic`, `glass`, `cinema`, `outline`, `blocks`, `soft` and `fram
 with radii, strokes and glass opacity (0.86) under `surface` in the tokens. Prayer
 cards cap their radius at `surface.prayer-radius-max` (28 px).
 
-- Home mihrab fill opacity: 50–100% in steps of 5, default 85 (`UiContract.mihrabOpacity`).
+- The TV Home mihrab fill ranges from 50–100% opacity in steps of 5, default 85 (`UiContract.mihrabOpacity`).
   It applies to the opaque panel colour and does not compound glass opacity; text
   and outlines stay opaque.
 - The Home next-prayer card uses the surface's panel colour at an absolute

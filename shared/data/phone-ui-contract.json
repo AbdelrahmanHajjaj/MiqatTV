@@ -423,23 +423,10 @@
           "id": "appearance.countdown",
           "component": "segments",
           "choices": [
-            "mihrab",
             "compact",
             "hidden"
           ],
-          "defaultSource": "storage"
-        },
-        {
-          "id": "appearance.position",
-          "component": "segments",
-          "choices": [
-            "auto",
-            "left",
-            "right",
-            "top",
-            "bottom"
-          ],
-          "defaultSource": "storage"
+          "default": "compact"
         },
         {
           "id": "appearance.prayers",
@@ -483,11 +470,6 @@
           "id": "appearance.apply",
           "component": "button",
           "screen": "appearance"
-        },
-        {
-          "id": "appearance.mihrab-opacity",
-          "component": "stepper",
-          "defaultSource": "storage"
         },
         {
           "id": "appearance.lighting",
@@ -784,6 +766,14 @@
           {
             "id": "appearance.focus-lighting",
             "reason": "Miqat on Android reserves focus lighting on app tiles for TV remote navigation."
+          },
+          {
+            "id": "appearance.position",
+            "reason": "The phone countdown has a fixed place in the date and city card."
+          },
+          {
+            "id": "appearance.mihrab-opacity",
+            "reason": "Phone Home displays the countdown without a mihrab panel."
           }
         ],
         "gaps": []
@@ -877,6 +867,14 @@
           {
             "id": "appearance.focus-lighting",
             "reason": "Miqat on iPhone reserves app-tile focus lighting for the TV interface."
+          },
+          {
+            "id": "appearance.position",
+            "reason": "The phone countdown has a fixed place in the date and city card."
+          },
+          {
+            "id": "appearance.mihrab-opacity",
+            "reason": "Phone Home displays the countdown without a mihrab panel."
           }
         ],
         "gaps": [

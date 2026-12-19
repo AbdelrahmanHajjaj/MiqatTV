@@ -167,29 +167,31 @@ struct PhonePreferences: Codable, Equatable {
         get { savedRadioResume ?? PhoneRadioResume.companion.defaultEnabled }
         set { savedRadioResume = newValue }
     }
-    var homeCountdown: String {
-        get { savedHomeCountdown ?? PhoneData.defaults["appearance.countdown"] ?? "mihrab" }
-        set { savedHomeCountdown = newValue }
+    private var rawHomeCountdown: String {
+        savedHomeCountdown ?? PhoneData.defaults["appearance.countdown"] ?? "mihrab"
     }
-    var homePosition: String {
-        get { savedHomePosition ?? PhoneData.defaults["appearance.position"] ?? "auto" }
-        set { savedHomePosition = newValue }
+    var homeCountdown: String {
+        get { homeLayout.countdown }
+        set {
+            guard newValue != homeCountdown, SharedPhoneUiDefinition.appearanceCountdown.choices.contains(newValue) else { return }
+            savedHomeCountdown = newValue
+        }
+    }
+    private var homePosition: String {
+        savedHomePosition ?? PhoneData.defaults["appearance.position"] ?? "auto"
     }
     var homePrayers: String {
         get { savedHomePrayers ?? PhoneData.defaults[SharedPhoneUiDefinition.appearancePrayers.storageId] ?? "all" }
         set { savedHomePrayers = newValue }
     }
-    var mihrabOpacity: Int {
-        get { savedMihrabOpacity ?? Int(PhoneData.defaults["appearance.mihrab-opacity"] ?? "") ?? 85 }
-        set { savedMihrabOpacity = newValue }
+    private var mihrabOpacity: Int {
+        savedMihrabOpacity ?? Int(PhoneData.defaults["appearance.mihrab-opacity"] ?? "") ?? 85
     }
-    var homeLayout: PhoneHomeLayout { PhoneHomeLayout(countdown: homeCountdown, position: homePosition, prayers: homePrayers) }
+    var homeLayout: PhoneHomeLayout { PhoneHomeLayout(countdown: savedHomeCountdown, prayers: homePrayers) }
 
     mutating func resetHomeLayout() {
-        savedHomeCountdown = nil
-        savedHomePosition = nil
+        if homeCountdown == "hidden" { savedHomeCountdown = nil }
         savedHomePrayers = nil
-        savedMihrabOpacity = nil
     }
 
     static var defaultLighting: Int {
@@ -230,7 +232,7 @@ struct PhonePreferences: Codable, Equatable {
     var valid: Bool {
         coordinates.valid && offsets.count == 6 && offsets.allSatisfy { (-30...30).contains($0) }
             && (-2...2).contains(hijriOffset) && ["middle", "seventh", "angle"].contains(highLatitude)
-            && PhoneData.savedChoices["appearance.countdown"]?.contains(homeCountdown) == true
+            && PhoneData.savedChoices["appearance.countdown"]?.contains(rawHomeCountdown) == true
             && PhoneData.savedChoices["appearance.position"]?.contains(homePosition) == true
             && PhoneData.savedChoices["appearance.prayers"]?.contains(homePrayers) == true
             && Int(UiContract.shared.mihrabOpacity(value: Double(mihrabOpacity))) == mihrabOpacity
