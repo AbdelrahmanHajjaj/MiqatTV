@@ -3,6 +3,10 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## v0.8.0
+
 - On iPhone, Manage TV Apps lets you retry after reopening Miqat or scan again if the pairing has changed.
 - If Manage TV Apps loses contact, Android asks you to reopen Miqat on the selected TV before continuing.
 - On iPhone, Stop Radio and Cancel Test Adhan remain available during a temporary refresh failure if the paired TV had offered them.
