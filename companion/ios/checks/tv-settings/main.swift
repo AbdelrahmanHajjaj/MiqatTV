@@ -135,7 +135,7 @@ for version in [1, 2, 3] {
     let remote = try? peer.pairedVersion(profile: "android", local: 2, remote: true)
     precondition(settings == (version == 2 ? peer.protocolVersion : nil))
     precondition(remote == (version <= 2 ? peer.protocolVersion : nil))
-    expectError(TVConnectionError.unconfirmed, try peer.pairedVersion(profile: "lg", local: 2, remote: true))
+    expectError(TVPairingError.pairingChanged, try peer.pairedVersion(profile: "lg", local: 2, remote: true))
 }
 for (body, header, length) in [(identity(2), nil, nil), (identity(2), "02", nil), (identity(2), "2, 2", nil),
                                (identity(2), "3", nil), (identity(1), nil, 1000),
@@ -248,6 +248,150 @@ precondition(TVRemoteState(commands: ["future.command", "future.command"], input
 precondition(TVRemoteState(commands: allowed, inputs: inventory + inventory, media: nil).supported(allowed: allowed) == nil)
 precondition(remote.statusKey(for: "radio") == "loading_controls" && remote.statusKey(for: "adhan") == nil)
 print("TV Remote validates capabilities and inputs and keeps only offered Stop actions available after uncertainty.")
+
+func inventoryError(_ status: Int, length: Int? = 2, count: Int = 2, interrupted: Bool = false,
+                    header: String? = nil) async throws -> TVRemoteState {
+    var fields = ["Content-Type": "application/json"]
+    fields["Content-Length"] = length.map { String($0) }
+    fields["Miqat-Protocol"] = header
+    let response = HTTPURLResponse(url: URL(string: "https://192.168.1.10")!, statusCode: status,
+                                   httpVersion: "HTTP/1.1", headerFields: fields)!
+    let bytes = AsyncThrowingStream<UInt8, Error> { stream in
+        for _ in 0..<count { stream.yield(0) }
+        stream.finish(throwing: interrupted ? URLError(.networkConnectionLost) : nil)
+    }
+    let data = try await TVPeerResponse.read(bytes, http: response, path: "remote", limit: 2)
+    return try TVPeerResponse.decode(data, http: response, path: "remote", local: 2, expected: 2, as: TVRemoteState.self)
+}
+
+@MainActor func checkRemoteCommands() async throws {
+    let session = TVRemoteSession()
+    var requests = [String]()
+    var peer: Int32 = 2
+    var identityFailure: Error?
+    var read: @MainActor () async throws -> TVRemoteState = { remote }
+    var outcome = TVRemoteState.Result.Status.accepted
+    var lostReply = false
+    func client(_ grant: String = "original") -> TVRemoteClient {
+        TVRemoteClient(grant: grant, local: 2, allowed: allowed, identity: {
+            requests.append("info")
+            if let identityFailure { throw identityFailure }
+            return peer
+        }, inventory: { version in
+            precondition(version == peer)
+            requests.append("remote")
+            return try await read()
+        }, post: { version, id, value in
+            precondition(version == peer && value.isEmpty)
+            requests.append(id)
+            if lostReply { throw URLError(.networkConnectionLost) }
+            return .init(status: outcome)
+        })
+    }
+    let refresh = ["info", "remote"]
+    func advertise() async throws {
+        read = { remote }
+        try await session.refresh(client())
+        requests.removeAll()
+    }
+    func blocked(_ id: String, grant: String = "original") async throws -> Error {
+        requests.removeAll()
+        do {
+            _ = try await session.command(id, value: "", on: client(grant))
+            preconditionFailure("Unexpected success for \(id)")
+        } catch {
+            precondition(requests == (identityFailure == nil ? refresh : ["info"]))
+            return error
+        }
+    }
+    try await advertise()
+    for (id, code) in [("radio.stop", 500), ("tests.cancel", 503)] {
+        read = { try await inventoryError(code, length: code == 500 ? 2 : nil) }
+        let error = try await blocked("radio.play")
+        precondition(error as? TVConnectionError == .temporaryInventory)
+        precondition(session.state?.commands == ["radio.stop", "tests.cancel"])
+        requests.removeAll()
+        let result = try await session.command(id, value: "", on: client())
+        precondition(result.status == .accepted && result.readbackError as? TVConnectionError == .temporaryInventory)
+        precondition(requests == refresh + [id] + refresh)
+    }
+    let busy: @MainActor () async throws -> TVRemoteState = { try await inventoryError(503) }
+    for (length, count, interrupted) in [(3, 0, false), (nil, 3, false), (2, 1, false),
+                                          (2, 2, true), (nil, 1, true)] as [(Int?, Int, Bool)] {
+        try await advertise()
+        read = { try await inventoryError(503, length: length, count: count, interrupted: interrupted) }
+        let error = try await blocked("radio.stop")
+        precondition(error as? TVConnectionError != .temporaryInventory && session.state?.commands == allowed)
+        read = busy
+        _ = try await blocked("tests.cancel")
+    }
+    try await advertise()
+    identityFailure = URLError(.timedOut)
+    _ = try await blocked("radio.stop")
+    precondition(session.state?.commands == allowed)
+    identityFailure = nil
+    read = busy
+    _ = try await blocked("radio.stop")
+    for failure: Error in [TVPairingError.pairingChanged as Error, URLError(.serverCertificateUntrusted)] {
+        try await advertise()
+        read = { throw failure }
+        _ = try await blocked("tests.cancel")
+        precondition(session.state == nil)
+    }
+    try await advertise()
+    read = busy
+    _ = try await blocked("tests.cancel", grant: "replacement")
+    try await advertise()
+    peer = 1
+    read = busy
+    _ = try await blocked("radio.stop")
+    peer = 2
+    for status in [401, 403, 503] {
+        try await advertise()
+        read = { try await inventoryError(status, header: "1") }
+        _ = try await blocked("tests.cancel")
+        precondition(session.state == nil)
+    }
+    for missing in [false, true] {
+        try await advertise()
+        read = {
+            if missing { throw TVConnectionError.remoteUnavailable }
+            return mixed
+        }
+        let result = try await session.command("radio.stop", value: "", on: client())
+        precondition(result.status == .unavailable && requests == refresh + refresh)
+        read = busy
+        _ = try await blocked("radio.stop")
+    }
+    try await advertise()
+    outcome = .unavailable
+    let refused = try await session.command("tests.cancel", value: "", on: client())
+    precondition(refused.status == .unavailable && requests == refresh + ["tests.cancel"] + refresh)
+    try await advertise()
+    outcome = .uncertain
+    let unknown = try await session.command("radio.play", value: "", on: client())
+    precondition(unknown.status == .uncertain && requests == refresh + ["radio.play"])
+    try await session.refresh(client())
+    precondition(requests == refresh + ["radio.play"] + refresh)
+    try await advertise()
+    lostReply = true
+    read = busy
+    do {
+        _ = try await session.command("radio.stop", value: "", on: client())
+        preconditionFailure("Lost POST response was confirmed")
+    } catch let error as URLError {
+        precondition(error.code == .networkConnectionLost && requests == refresh + ["radio.stop"])
+    }
+    read = { remote }
+    try await session.refresh(client())
+    precondition(requests == refresh + ["radio.stop"] + refresh)
+    requests.removeAll()
+    let cancelled = Task { @MainActor in try await session.command("tests.cancel", value: "", on: client()) }
+    cancelled.cancel()
+    do { _ = try await cancelled.value; preconditionFailure("Cancelled command succeeded") }
+    catch is CancellationError { precondition(requests.isEmpty) }
+}
+try await checkRemoteCommands()
 
 let opening = ["appearance.theme": "mihrab", "appearance.lighting": "30", "prayer.method": "EGYPTIAN"]
 let requested = TVSettingEdit(baseline: opening, changes: ["appearance.theme": "forest"],

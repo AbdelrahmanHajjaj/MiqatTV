@@ -259,7 +259,8 @@ struct TVDetails: View {
     var demoName: Binding<String>?
     @State private var page = "settings"
     @State private var snapshot: TVSettingsState?
-    @State private var remote: TVRemoteState?
+    @StateObject private var session = TVRemoteSession()
+    private var remote: TVRemoteState? { demoTV?.remote ?? session.state }
     @State private var action: Task<Void, Never>?
     @State private var status: String?
     @State private var editable = false
@@ -486,7 +487,6 @@ struct TVDetails: View {
             guard let demoTV else { return }
             editable = demoTV.endpoint.online
             if editable { useRefreshedSettings(demoTV.read()) }
-            remote = demoTV.remote
             status = editable ? nil : "disconnected"
             return
         }
@@ -499,9 +499,7 @@ struct TVDetails: View {
                 try Task.checkCancellation()
                 useRefreshedSettings(state)
             } else {
-                let state = try await $0.remote(for: $1)
-                try Task.checkCancellation()
-                remote = state
+                try await session.refresh($0.remote(for: $1))
             }
             editable = true
         }
@@ -806,7 +804,7 @@ struct TVDetails: View {
                     TVConnectionError.report(error, action: "Paired TV request")
                     status = TVPairingError.message(for: error, fallback: failure)
                     editable = false
-                    if error is TVPairingError { remote = nil }
+                    session.failed(error)
                 }
             }
         }
@@ -881,11 +879,10 @@ struct TVDetails: View {
         guard canSend(id, value: value) else { return }
         if tv == nil {
             demoTV?.send(id, value: value)
-            remote = demoTV?.remote
             return
         }
         connect(failure: "remote_uncertain") {
-            let result = try await $0.command(id, value: value, on: $1)
+            let result = try await session.command(id, value: value, on: $0.remote(for: $1))
             try Task.checkCancellation()
             switch result.status {
             case .uncertain:
@@ -893,20 +890,13 @@ struct TVDetails: View {
                 self.editable = false
             case .busy: self.status = "tv_busy"
             case .accepted, .unavailable:
-                do {
-                    let state = try await $0.remote(for: $1)
-                    try Task.checkCancellation()
-                    self.remote = state
+                if let error = result.readbackError {
+                    let fallback = result.status == .accepted ? "remote_readback_failed" : "unavailable"
+                    self.status = TVPairingError.message(for: error, fallback: fallback)
+                    self.editable = false
+                } else {
                     self.status = result.status == .accepted ? "remote_accepted" : "unavailable"
                     self.editable = true
-                } catch {
-                    if !Task.isCancelled {
-                        TVConnectionError.report(error, action: "TV remote readback")
-                        let fallback = result.status == .accepted ? "remote_readback_failed" : "unavailable"
-                        self.status = TVPairingError.message(for: error, fallback: fallback)
-                        self.editable = false
-                        if error is TVPairingError { self.remote = nil }
-                    }
                 }
             }
         }

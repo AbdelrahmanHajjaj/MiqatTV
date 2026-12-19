@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import MiqatKit
 import OSLog
@@ -62,7 +63,7 @@ enum TVGrantRecovery: Error {
 }
 
 enum TVConnectionError: Error, Equatable {
-    case invalid, unconfirmed, credentialStorage, remoteUnavailable
+    case invalid, unconfirmed, credentialStorage, remoteUnavailable, temporaryInventory
 
     static func report(_ error: Error, action: String) {
         Logger(subsystem: "tv.miqat.ios", category: "Companion LAN").warning("\(action, privacy: .public) failed (\((error as NSError).code))")
@@ -86,7 +87,9 @@ struct TVIdentity: Decodable {
     }
 
     func pairedVersion(profile: String, local: Int32, remote: Bool) throws -> Int32 {
-        try verify(profile: profile)
+        if remote {
+            guard profile == self.profile else { throw TVPairingError.pairingChanged }
+        } else { try verify(profile: profile) }
         guard remote ? CompanionProtocol.shared.supportsPairedRemote(local: local, peer: protocolVersion) : local == protocolVersion
         else { throw TVPairingError.protocolMismatch(protocolVersion) }
         return protocolVersion
@@ -108,22 +111,46 @@ enum TVPeerResponse {
     static func validate(_ http: HTTPURLResponse, path: String, limit: Int) throws {
         let refused = [401, 403].contains(http.statusCode)
         if refused && path != "info" { throw TVPairingError.denied }
+        if path == "command" && http.statusCode == 404 { throw TVConnectionError.remoteUnavailable }
+        guard http.expectedContentLength <= Int64(limit) else { throw TVConnectionError.unconfirmed }
+        if path == "remote" {
+            if let length = http.value(forHTTPHeaderField: "Content-Length") {
+                guard length.utf8.allSatisfy({ (48...57).contains($0) }), Int64(length) == http.expectedContentLength,
+                      http.value(forHTTPHeaderField: "Transfer-Encoding") == nil else { throw TVConnectionError.invalid }
+            }
+            if (500..<600).contains(http.statusCode) { return }
+        }
         guard refused || [200, 409].contains(http.statusCode) || (http.statusCode == 404 && path == "remote") else { throw TVConnectionError.unconfirmed }
-        guard http.mimeType == "application/json", http.expectedContentLength <= Int64(limit)
-        else { throw TVConnectionError.unconfirmed }
+        guard http.mimeType == "application/json" else { throw TVConnectionError.unconfirmed }
+    }
+
+    static func read<Bytes: AsyncSequence>(_ bytes: Bytes, http: HTTPURLResponse, path: String, limit: Int) async throws -> Data
+        where Bytes.Element == UInt8 {
+        try validate(http, path: path, limit: limit)
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < limit else { throw TVConnectionError.invalid }
+            data.append(byte)
+        }
+        return data
     }
 
     static func decode<Result: Decodable>(_ data: Data, http: HTTPURLResponse, path: String, local: Int32,
                                           expected: Int32?, pending: Bool = false, as type: Result.Type) throws -> Result {
         let complete = http.expectedContentLength == Int64(data.count)
         guard complete || http.expectedContentLength < 0 else { throw TVConnectionError.unconfirmed }
+        let rules = CompanionProtocol.shared
+        let header = http.value(forHTTPHeaderField: rules.HEADER)
+        let peer = header == nil ? rules.LEGACY_VERSION : rules.advertisedVersion(header: header)
+        if path == "remote" && (500..<600).contains(http.statusCode) {
+            guard peer > 0 else { throw TVConnectionError.unconfirmed }
+            if header != nil && peer != expected { throw TVPairingError.protocolMismatch(peer) }
+            throw TVConnectionError.temporaryInventory
+        }
         guard !data.contains(0), let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               fieldCount(data) == fieldCount(try JSONSerialization.data(withJSONObject: object))
         else { throw TVConnectionError.unconfirmed }
         let decoder = JSONDecoder()
-        let rules = CompanionProtocol.shared
-        let header = http.value(forHTTPHeaderField: rules.HEADER)
-        let peer = header == nil ? rules.LEGACY_VERSION : rules.advertisedVersion(header: header)
         if http.statusCode == 409 {
             guard object as? [String: String] == ["error": "protocol-mismatch"], complete, header != nil,
                   peer > 0, peer != local, peer != expected else { throw TVConnectionError.unconfirmed }
@@ -144,9 +171,106 @@ enum TVPeerResponse {
             if let expected, expected != peer { throw TVPairingError.protocolMismatch(peer) }
             return result
         }
-        guard peer == expected else { throw TVConnectionError.unconfirmed }
+        guard peer == expected else {
+            if path == "remote" || path == "command" { throw TVPairingError.protocolMismatch(peer) }
+            throw TVConnectionError.unconfirmed
+        }
         if http.statusCode == 404 { throw TVConnectionError.remoteUnavailable }
         return try decoder.decode(type, from: data)
+    }
+}
+
+struct TVRemoteClient {
+    let grant: String
+    let local: Int32
+    let allowed: [String]
+    let identity: @MainActor () async throws -> Int32
+    let inventory: @MainActor (Int32) async throws -> TVRemoteState
+    let post: @MainActor (Int32, String, String) async throws -> TVRemoteState.Result
+}
+
+@MainActor final class TVRemoteSession: ObservableObject {
+    @Published private(set) var state: TVRemoteState?
+    private var offer: (grant: String, version: Int32)?
+
+    func failed(_ error: Error) {
+        if error as? TVConnectionError == .temporaryInventory { return }
+        offer = nil
+        if error is TVPairingError || error as? TVConnectionError == .remoteUnavailable {
+            state = nil
+        } else if let error = error as? URLError {
+            switch error.code {
+            case .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateHasUnknownRoot,
+                 .serverCertificateNotYetValid, .secureConnectionFailed, .userCancelledAuthentication,
+                 .clientCertificateRejected, .clientCertificateRequired:
+                state = nil
+            case .cancelled where !Task.isCancelled: state = nil
+            default: break
+            }
+        }
+    }
+
+    @discardableResult
+    func refresh(_ client: TVRemoteClient, stopping: Bool = false) async throws -> Int32 {
+        do {
+            try Task.checkCancellation()
+            if let offer, offer.grant != client.grant { failed(TVPairingError.pairingChanged) }
+            let version = try await client.identity()
+            try Task.checkCancellation()
+            let inventory: TVRemoteState
+            do {
+                inventory = try await client.inventory(version)
+            } catch TVConnectionError.temporaryInventory {
+                try Task.checkCancellation()
+                let stops = (state?.commands ?? []).filter {
+                    guard let offer, offer.grant == client.grant else { return false }
+                    return CompanionProtocol.shared.canUseAdvertisedStop(command: $0, local: client.local,
+                        authenticated: version, advertised: offer.version)
+                }
+                state = TVRemoteState(commands: stops, inputs: [], media: nil)
+                if stops.isEmpty { offer = nil }
+                guard stopping, !stops.isEmpty else { throw TVConnectionError.temporaryInventory }
+                TVConnectionError.report(TVConnectionError.temporaryInventory, action: "Refresh advertised TV stops")
+                return version
+            } catch TVConnectionError.remoteUnavailable {
+                TVConnectionError.report(TVConnectionError.remoteUnavailable, action: "Read remote inventory")
+                inventory = .unavailable
+            }
+            try Task.checkCancellation()
+            guard let supported = inventory.supported(allowed: client.allowed) else { throw TVConnectionError.invalid }
+            state = supported
+            offer = supported.commands.isEmpty ? nil : (client.grant, version)
+            return version
+        } catch {
+            failed(error)
+            throw error
+        }
+    }
+
+    func command(_ id: String, value: String, on client: TVRemoteClient) async throws
+        -> (status: TVRemoteState.Result.Status, readbackError: Error?) {
+        let version = try await refresh(client, stopping: CompanionProtocol.shared.isStopCommand(command: id))
+        try Task.checkCancellation()
+        let status: TVRemoteState.Result.Status
+        if state?.permits(id, value: value, fresh: true, allowed: client.allowed) == true {
+            do { status = try await client.post(version, id, value).status }
+            catch {
+                failed(error)
+                throw error
+            }
+            if status == .unavailable { offer = nil }
+        } else {
+            status = .unavailable
+        }
+        try Task.checkCancellation()
+        if CompanionProtocol.shared.refreshAfterCommand(status: status.rawValue) {
+            do { try await refresh(client) }
+            catch {
+                TVConnectionError.report(error, action: "TV remote readback")
+                return (status, error)
+            }
+        }
+        return (status, nil)
     }
 }
 
@@ -178,7 +302,7 @@ struct TVRemoteState: Decodable {
         if !value.isEmpty {
             guard command == "device.inputs", inputs.contains(where: { $0.value == value }) else { return false }
         }
-        return fresh || command == "radio.stop" || command == "tests.cancel"
+        return fresh || CompanionProtocol.shared.isStopCommand(command: command)
     }
 
     func statusKey(for kind: String) -> String? {
