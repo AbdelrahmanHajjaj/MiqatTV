@@ -68,6 +68,7 @@ android {
 dependencies {
     add(adhanSources.name, 'com.batoulapps.adhan:adhan:1.2.1:sources')
     implementation project(':installer-runtime')
+    implementation 'androidx.core:core:1.13.0'
     androidTestImplementation 'com.github.MuntashirAkon:libadb-android:3.1.1'
     implementation 'tv.miqat:companion-core'
     implementation 'tv.miqat:core'

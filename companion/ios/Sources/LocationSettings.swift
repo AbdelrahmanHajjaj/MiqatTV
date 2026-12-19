@@ -217,13 +217,15 @@ struct LocationSettings: View {
                         if let name = methodName(id) { Text(name).tag(id) }
                     }
                 }
-                .accessibilityValue(Text(methodName(preferences.method) ?? ""))
+                .accessibilityValue(Text(methodName(PhoneData.rows["prayer.method"]?.presented(preferences.method) ?? preferences.method) ?? ""))
                 let school = PhoneUi.bindPrayerAsr()
                 let schools = PhoneData.list("asrSchools", arabic: preferences.arabic)
                 VStack(alignment: .leading) {
                     Text(school.title(preferences)).accessibilityHidden(true)
-                    school.picker(preferences, selection: $preferences.hanafi, options: school.choices.map { choice in
-                        (value: choice == "hanafi", label: schools[choice == "hanafi" ? 1 : 0])
+                    let asr = Binding(get: { preferences.hanafi ? "hanafi" : "shafi" },
+                                      set: { preferences.hanafi = $0 == "hanafi" })
+                    school.picker(preferences, selection: asr, options: school.choices.map { choice in
+                        (value: choice, label: schools[choice == "hanafi" ? 1 : 0])
                     })
                 }
                 Picker(preferences.text("phone_high_latitude"), selection: $preferences.highLatitude) {

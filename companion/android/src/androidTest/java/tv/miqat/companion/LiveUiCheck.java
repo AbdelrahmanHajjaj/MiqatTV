@@ -34,6 +34,23 @@ final class LiveUiCheck {
     static void untilUi(Instrumentation test,Callable<Boolean> condition)throws Exception {
         until(()->{boolean[] value={false};Throwable[] failure={null};test.runOnMainSync(()->{try{value[0]=condition.call();}catch(Throwable error){failure[0]=error;}});if(failure[0]!=null)throw new AssertionError(failure[0]);return value[0];});
     }
+    static void returnFromSettings(Instrumentation test, MainActivity phone) throws Exception {
+        PhoneUiCheck.on(test, () -> phone.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)));
+        untilUi(test, () -> !phone.phoneForeground);
+        var automation = test.getUiAutomation();
+        until(() -> {
+            var window = automation.getRootInActiveWindow();
+            if (window == null) return false;
+            try {
+                return "com.android.settings".equals(String.valueOf(window.getPackageName()));
+            } finally {
+                window.recycle();
+            }
+        }, () -> "Android Settings did not take focus");
+        automation.waitForIdle(300, 5000);
+        key(test, android.view.KeyEvent.KEYCODE_BACK);
+        untilUi(test, () -> phone.phoneForeground && phone.hasWindowFocus());
+    }
     static void key(Instrumentation test, int code) {
         long down = SystemClock.uptimeMillis();
         android.app.UiAutomation input = test.getUiAutomation();
@@ -75,6 +92,29 @@ final class LiveUiCheck {
         } finally {
             test.removeMonitor(monitor);
         }
+    }
+
+    static void confirmDialog(Instrumentation test, String message, String label) throws Exception {
+        var automation = test.getUiAutomation();
+        var service = automation.getServiceInfo();
+        service.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
+        automation.setServiceInfo(service);
+        until(() -> {
+            var root = automation.getRootInActiveWindow();
+            if (root == null) return false;
+            var text = PhonePresentationCheck.find(root, message, false);
+            var button = PhonePresentationCheck.find(root, "android:id/button1", true);
+            try {
+                return test.getTargetContext().getPackageName().equals(String.valueOf(root.getPackageName()))
+                        && text != null && message.equals(String.valueOf(text.getText())) && button != null && button.isEnabled()
+                        && label.equalsIgnoreCase(String.valueOf(button.getText()))
+                        && button.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK);
+            } finally {
+                if (button != null) button.recycle();
+                if (text != null) text.recycle();
+                root.recycle();
+            }
+        }, () -> "Expected dialog was not confirmed. Active dialog: " + focusDialog(test));
     }
 
     private static String focusDialog(Instrumentation test) {

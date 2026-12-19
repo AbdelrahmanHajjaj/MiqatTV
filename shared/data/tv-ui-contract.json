@@ -545,6 +545,16 @@
           "section": "favourites"
         }
       ],
+      "files": [
+        {"id": "files.open"},
+        {"id": "files.import"},
+        {"id": "files.export"},
+        {"id": "files.share"},
+        {"id": "files.select-all"},
+        {"id": "files.clear"},
+        {"id": "files.category"},
+        {"id": "files.overwrite"}
+      ],
       "pairing": [
         {
           "id": "pairing.open"
@@ -588,7 +598,16 @@
           }
         ],
         "surfaceOrder": {},
-        "excluded": [],
+        "excluded": [
+          {"id": "files.open", "reason": "Settings files are managed on phones."},
+          {"id": "files.import", "reason": "Settings files are managed on phones."},
+          {"id": "files.export", "reason": "Settings files are managed on phones."},
+          {"id": "files.share", "reason": "Settings files are managed on phones."},
+          {"id": "files.select-all", "reason": "Settings files are managed on phones."},
+          {"id": "files.clear", "reason": "Settings files are managed on phones."},
+          {"id": "files.category", "reason": "Settings files are managed on phones."},
+          {"id": "files.overwrite", "reason": "Settings files are managed on phones."}
+        ],
         "choiceGapFile": "platforms/android-tv/src/androidTest/assets/ui-choice-gaps.json"
       },
       "webos": {
@@ -676,7 +695,16 @@
             "about.check-updates"
           ]
         },
-        "excluded": [],
+        "excluded": [
+          {"id": "files.open", "reason": "Settings files are managed on phones."},
+          {"id": "files.import", "reason": "Settings files are managed on phones."},
+          {"id": "files.export", "reason": "Settings files are managed on phones."},
+          {"id": "files.share", "reason": "Settings files are managed on phones."},
+          {"id": "files.select-all", "reason": "Settings files are managed on phones."},
+          {"id": "files.clear", "reason": "Settings files are managed on phones."},
+          {"id": "files.category", "reason": "Settings files are managed on phones."},
+          {"id": "files.overwrite", "reason": "Settings files are managed on phones."}
+        ],
         "choiceGapFile": "platforms/webos/ui-choice-gaps.json"
       },
       "preview": {
@@ -768,6 +796,14 @@
           ]
         },
         "excluded": [
+          {"id": "files.open", "reason": "Settings files are managed on phones."},
+          {"id": "files.import", "reason": "Settings files are managed on phones."},
+          {"id": "files.export", "reason": "Settings files are managed on phones."},
+          {"id": "files.share", "reason": "Settings files are managed on phones."},
+          {"id": "files.select-all", "reason": "Settings files are managed on phones."},
+          {"id": "files.clear", "reason": "Settings files are managed on phones."},
+          {"id": "files.category", "reason": "Settings files are managed on phones."},
+          {"id": "files.overwrite", "reason": "Settings files are managed on phones."},
           {
             "id": "prayer.zone",
             "reason": "The preview prayer settings and Prayer Day screen omit this editor."

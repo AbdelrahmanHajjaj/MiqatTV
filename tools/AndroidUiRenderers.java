@@ -24,7 +24,7 @@ class AndroidUiRenderers {
         }
         boolean tv = args[0].equals("tv");
         check.read(Path.of(args[1]), tv ? List.of("SettingsActivity", "AboutActivity", "AllAppsActivity", "PrayerDayActivity", "PairingActivity") :
-                List.of("PhoneUi", "PhoneStore", "PhoneAppearance", "PhoneCalendar", "PhoneRadioUi", "PhoneTestUi", "PhoneLocationUi", "MainActivity"));
+                List.of("PhoneUi", "PhoneSettingsFiles", "PhoneStore", "PhoneAppearance", "PhoneCalendar", "PhoneRadioUi", "PhoneTestUi", "PhoneLocationUi", "MainActivity"));
         if (tv) check.tv(); else check.phone();
         Set<String> missing = new TreeSet<>(check.storage.keySet());
         missing.removeAll(check.rendered);
@@ -234,7 +234,7 @@ class AndroidUiRenderers {
         Nodes scope = method(name);
         for (var call : scope.calls) {
             if (!(call.getMethodSelect() instanceof MemberSelectTree member)) continue;
-            if (factory(call)) {
+            if (factory(call) || member.getIdentifier().contentEquals("setPositiveButton")) {
                 for (var arg : call.getArguments()) {
                     boundIds(arg);
                     new TreeScanner<Void, Void>() {
@@ -250,7 +250,7 @@ class AndroidUiRenderers {
             if (member.getIdentifier().contentEquals("setTag")) {
                 ExpressionTree view = member.getExpression();
                 if (view instanceof IdentifierTree) view = scope.variables.get(view.toString());
-                if (!factory(view)) continue;
+                if (!factory(view) && !(view instanceof NewClassTree created && created.getIdentifier().toString().equals("CheckBox"))) continue;
                 for (var arg : call.getArguments()) {
                     boundIds(arg instanceof IdentifierTree ? scope.variables.get(arg.toString()) : arg);
                     String tag = string(arg);
@@ -279,6 +279,13 @@ class AndroidUiRenderers {
         }
         var settings = method("PhoneUi.preferences");
         nativePhone("PhoneUi.preferences");
+        if (settings.has("files.render")) {
+            nativePhone("PhoneSettingsFiles.render");
+            for (var call : method("PhoneSettingsFiles.render").calls("a.views.button"))
+                for (var arg : call.getArguments())
+                    if (arg instanceof LambdaExpressionTree lambda && nodes(lambda.getBody()).has("confirm"))
+                        nativePhone("PhoneSettingsFiles.confirm");
+        }
         if (settings.has("about")) nativePhone("PhoneUi.about");
         if (settings.has("appearance.editor")) nativePhone("PhoneAppearance.editor");
         if (settings.has("locationUi.locationEditor")) nativePhone("PhoneLocationUi.locationEditor");

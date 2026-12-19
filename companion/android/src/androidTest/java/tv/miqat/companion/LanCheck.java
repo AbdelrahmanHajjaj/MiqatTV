@@ -917,6 +917,9 @@ final class LanCheck {
                         });
                         Phones.Phone next = installed.read().stream().filter(p -> p.pin.equals(saved.pin)).findFirst().get();
                         check(pairing.authenticate(next.id, next.secret));
+                        PhoneUiCheck.on(test, () -> phone.pairingUi.paired(next));
+                        LiveUiCheck.untilUi(test, () -> !phone.networkBusy && !phone.remoteUi.remoteLoading);
+                        check(phone.page.equals("overview") && phone.real().phone.samePairing(next));
                     }
                 } finally {
                     preferences.edit().putString("language", language).apply();

@@ -37,6 +37,8 @@ final class PhoneDialogCheck {
                     Spanned text = (Spanned) message.getText();
                     String contents = text.toString();
                     boolean credits = page.equals("credits");
+                    if (!credits) PhoneUiCheck.check(!contents.contains("\n\n"),
+                            "The changelog must contain a single release");
                     String heading = credits ? a.ar ? "الخطوط" : "Fonts" : contents.split("\n", 2)[0];
                     String firstItem = credits ? a.ar ? "Amiri من خالد حسني" : "Amiri by Khaled Hosny" : "";
                     int start = contents.indexOf(heading + "\n• " + firstItem);

@@ -75,6 +75,10 @@ privacy manifest declares app-local UserDefaults use.
 
 ## TV setup from iPhone
 
+To update a paired Android TV by USB, open the TV and choose **Check for
+updates**. Download Production or Staging, or select a local TV APK from Files.
+Use Share to save the APK to USB, then open it on the TV.
+
 All under **TV → Set up my TV**:
 
 - **Download latest TV build**: Android/Google TV or LG, Production or Staging.

@@ -11,15 +11,23 @@ enum PhoneThemeFile {
     }
 
     static func read(_ url: URL) async throws -> Data {
-        let maximum = Int(ThemePalette.shared.importLimit())
+        try await PhoneDocument.read(url, maximum: Int(ThemePalette.shared.importLimit()))
+    }
+}
+
+enum PhoneDocument {
+    static func read(_ url: URL, maximum: Int) async throws -> Data {
         return try await Task.detached(priority: .userInitiated) {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                throw CocoaError(.fileReadUnsupportedScheme)
+            }
             let file = try FileHandle(forReadingFrom: url)
             defer {
                 do { try file.close() }
                 catch {
-                    logFailure("file close", error: error)
+                    Logger(subsystem: "tv.miqat.ios", category: "File").error("Close failed: \(error.localizedDescription, privacy: .private)")
                 }
             }
             var data = Data()

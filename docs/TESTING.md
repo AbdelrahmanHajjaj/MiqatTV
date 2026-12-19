@@ -116,7 +116,8 @@ prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line.
 | `phone-background-denied` | Background disclosure cancel and manual fallback. | — |
 | `phone-background-prepare`, then `phone-background-verify` | Closed-process periodic location update. | See below. |
 | `widget-small` | Every widget at minimum and larger bounds, both languages and text scales, circle ring refresh. | Exact alarms available; up to 11 minutes. |
-| `public-release` | Release selection, checksums and atomic downloads, without network. | — |
+| `public-release` | Release selection, checksums, atomic downloads and APK export, including cancellation under pipe backpressure. | — |
+| `manual-update-export` | Offline paired TV, Android document pickers, recreation, Cancel and explicit retry. | Disposable emulator with an empty TV vault and the same Android TV APK at `/sdcard/Download/miqat-offline-source.apk` and in the phone app's cache as `manual-update-fixture.apk`. |
 | `update-background` | Scheduling the next local midnight, calculating midnight across daylight-saving transitions, opt-in and opt-out, a manually accepted offer surviving Back and activity destruction, update progress and a single failure report on return. | Owned offline phone emulator with notifications enabled. |
 | `update-opt-out` | Saving an opt-out prevents lookup or commit even with a stale job. A time-zone change can defer a queued transfer to local midnight. An OS interruption keeps the transfer eligible for retry. | Owned phone emulator with notifications enabled, no pending installer sessions and a newer same-signed `update-fixture.apk` in the app cache. |
 | `update-install` | APK identity and commit after the activity finishes. Below API 31 the notification opens Android's confirmation. | Newer same-signed APK at the app cache's `update-fixture.apk`, notifications enabled. |

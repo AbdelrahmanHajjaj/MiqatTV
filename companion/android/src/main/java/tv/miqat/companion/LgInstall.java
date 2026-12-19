@@ -3,15 +3,25 @@ package tv.miqat.companion;
 import android.util.Log;
 import com.jcraft.jsch.*;
 import org.json.*;
+import tv.miqat.core.WebOsRelease;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 
 /** Foreground Developer Mode transport. No root, arbitrary commands or saved SSH private keys. */
 final class LgInstall implements AutoCloseable {
     private static final String TAG = "MiqatLgInstall";
+    private static final long COMMAND_TIMEOUT_NANOS = TimeUnit.MINUTES.toNanos(3);
+    private final LongSupplier nanoTime;
+
+    LgInstall() { this(System::nanoTime); }
+
+    LgInstall(LongSupplier nanoTime) { this.nanoTime = nanoTime; }
+
     enum Stage {
         SEND("lg_sending"), CHECK_TRANSFER("lg_checking_transfer"),
         INSTALL("lg_installing"), CHECK_VERSION("lg_verifying_install");
@@ -20,6 +30,7 @@ final class LgInstall implements AutoCloseable {
         Stage(String label) { this.label = label; }
     }
 
+    interface UpdateCheck { String verify() throws Exception; }
     interface Progress { void on(Stage stage, int percent); }
     private final JSch ssh=new JSch();
     private volatile Session session;
@@ -29,6 +40,17 @@ final class LgInstall implements AutoCloseable {
         final String key;
         private static final long serialVersionUID=1L;
         Trust(String key){super("Confirm the TV SSH identity");this.key=key;}
+    }
+    static boolean rejectedCredentials(Exception failure) {
+        if (failure instanceof JSchHostKeyException) return true;
+        return failure instanceof JSchException && !connectionLost(failure);
+    }
+    static boolean connectionLost(Exception failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SocketException || cause instanceof SocketTimeoutException
+                    || cause instanceof EOFException || cause instanceof UnknownHostException) return true;
+        }
+        return false;
     }
     static String host(String value)throws IOException {
         if(value==null||!value.matches("(?:0|[1-9][0-9]{0,2})(?:\\.(?:0|[1-9][0-9]{0,2})){3}"))throw new IOException("Use the TV's private IPv4 address");
@@ -92,20 +114,53 @@ final class LgInstall implements AutoCloseable {
             if(!text.startsWith("-----BEGIN ")||!text.contains("PRIVATE KEY-----"))throw new IOException("Invalid LG key server response");return key;
         } finally {c.disconnect();}
     }
-    String installedVersion()throws Exception {
-        JSONObject result=luna("com.webos.applicationManager/dev/listApps",new JSONObject().put("subscribe",false),false);
+    static final class VersionReadFailed extends IOException {
+        private static final long serialVersionUID = 1L;
+        VersionReadFailed(Exception cause) { super("Could not verify the LG TV or its installed version", cause); }
+    }
+
+    static final class OperationUnconfirmed extends IOException {
+        private static final long serialVersionUID = 1L;
+        OperationUnconfirmed(String message) { super(message); }
+        OperationUnconfirmed(String message, Exception cause) { super(message, cause); }
+    }
+
+    String installedVersion() throws IOException, JSchException, JSONException, InterruptedException {
+        JSONObject result;
+        try {
+            result = luna("com.webos.applicationManager/dev/listApps", new JSONObject().put("subscribe", false), false);
+        } catch (OperationUnconfirmed | SocketTimeoutException error) {
+            throw new VersionReadFailed(error);
+        }
         JSONArray apps=result.optJSONArray("apps");if(apps==null)throw new IOException("LG did not return its app list");
-        for(int i=0;i<apps.length();i++){JSONObject app=apps.getJSONObject(i);if(LgPackage.ID.equals(app.optString("id")))return app.getString("version");}return "";
+        String installed = "";
+        for (int i = 0; i < apps.length(); i++) {
+            JSONObject app = apps.getJSONObject(i);
+            if (LgPackage.ID.equals(app.optString("id"))) {
+                String version = app.getString("version");
+                if (!WebOsRelease.INSTANCE.validVersion(version)) throw new IOException("Invalid installed LG version");
+                if (!installed.isEmpty()) throw new IOException("Duplicate LG application");
+                installed = version;
+            }
+        }
+        return installed;
     }
     void launch()throws Exception {luna("com.webos.applicationManager/launch",new JSONObject().put("id",LgPackage.ID),false);}
-    void install(LgPackage pkg, Progress progress)throws Exception {
+    private String requireEligible(LgPackage pkg, boolean updateOnly) throws IOException, JSchException, JSONException, InterruptedException {
+        String installed = installedVersion();
+        if (!WebOsRelease.INSTANCE.canInstallPackage(installed, pkg.version, updateOnly))
+            throw new IOException("Selected IPK is ineligible for the installed LG version");
+        return installed;
+    }
+    void install(LgPackage pkg, UpdateCheck paired, Progress progress)throws Exception {
+        boolean updateOnly = paired != null;
         LgPackage checked=LgPackage.read(pkg.file);
         if(!checked.version.equals(pkg.version))throw new IOException("Selected IPK changed");
-        String current=installedVersion();
-        if(!current.isEmpty()&&LgPackage.compareVersions(pkg.version,current)<0)throw new IOException("Downgrade refused to protect TV settings");
-        String remote="/media/developer/temp/miqat-"+UUID.randomUUID()+".ipk";boolean finished=false;
-        command("mkdir -p /media/developer/temp",null,false);
+        requireEligible(pkg, updateOnly);
+        String remote="/media/developer/temp/miqat-"+UUID.randomUUID()+".ipk";
+        boolean cleanup = false;
         try {
+            command("mkdir -p /media/developer/temp",null,false);
             long size = pkg.file.length();
             progress.on(Stage.SEND, 0);
             try (InputStream file = new FileInputStream(pkg.file) {
@@ -125,6 +180,7 @@ final class LgInstall implements AutoCloseable {
             }) {
                 command("cat > "+remote,file,false);
             }
+            cleanup = updateOnly;
             progress.on(Stage.SEND, 100);
             progress.on(Stage.CHECK_TRANSFER, -1);
             String md5=command("md5sum "+remote,null,false).trim().split("\\s+",2)[0];
@@ -132,43 +188,86 @@ final class LgInstall implements AutoCloseable {
             try(InputStream in=new FileInputStream(pkg.file)){byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)digest.update(b,0,n);}
             StringBuilder hash=new StringBuilder();for(byte b:digest.digest())hash.append(String.format(Locale.ROOT,"%02x",b&255));
             if(!hash.toString().equals(md5))throw new IOException("LG package transfer did not match");
+            if (paired != null) {
+                paired.verify();
+                String installed = requireEligible(pkg, true);
+                if (!Integer.valueOf(0).equals(WebOsRelease.INSTANCE.compareVersions(installed, paired.verify())))
+                    throw new IOException("Paired LG version changed before installation");
+            }
             progress.on(Stage.INSTALL, -1);
+            cleanup = false;
             luna("com.webos.appInstallService/dev/install",new JSONObject().put("id",LgPackage.ID).put("ipkUrl",remote).put("subscribe",true),true);
             progress.on(Stage.CHECK_VERSION, -1);
             if(!pkg.version.equals(installedVersion()))throw new IOException("LG has not confirmed the selected version; check status before retrying");
-            finished=true;
-        } finally {if(finished)try{command("rm -f "+remote,null,false);}catch(Exception ignored){Log.w(TAG,"Temporary package cleanup failed",ignored); }}
+            cleanup = true;
+        } finally {
+            if (cleanup) {
+                try {
+                    command("rm -f "+remote,null,false);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    Log.w(TAG, "Temporary LG package cleanup interrupted", interrupted);
+                } catch (IOException | JSchException | JSONException failure) {
+                    Log.w(TAG, "Temporary LG package cleanup failed", failure);
+                }
+            }
+        }
     }
-    private JSONObject luna(String endpoint,JSONObject params,boolean installation)throws Exception {
+    private JSONObject luna(String endpoint,JSONObject params,boolean installation)throws IOException,JSchException,JSONException,InterruptedException {
         String raw=command("/usr/bin/luna-send-pub "+(installation?"-i ":"-n 1 ")+"luna://"+endpoint+" '"+params.toString().replace("'","'\\''")+"'",null,installation);
-        List<JSONObject> frames=frames(raw);if(frames.isEmpty())throw new IOException("LG returned no complete response");
-        JSONObject result=frames.get(frames.size()-1);if(!result.optBoolean("returnValue",false))throw new IOException("LG refused the operation");return result;
+        List<JSONObject> frames=frames(raw);if(frames.isEmpty() || !installation && frames.size() != 1)throw new IOException("Invalid LG response");
+        JSONObject result=frames.get(frames.size()-1);if(!Boolean.TRUE.equals(result.opt("returnValue")))throw new IOException("LG refused the operation");return result;
     }
-    private String command(String command,InputStream input,boolean installation)throws Exception {
-        Session s=session;if(closed||s==null||!s.isConnected())throw new IOException("Reconnect to LG Developer Mode");
-        ChannelExec channel=(ChannelExec)s.openChannel("exec");
+    private String command(String command,InputStream input,boolean installation)throws IOException,JSchException,JSONException,InterruptedException {
+        Session s=session;
+        if (closed || s == null || !s.isConnected()) throw new OperationUnconfirmed("Reconnect to LG Developer Mode");
+        ChannelExec channel = null;
         try {
+            channel = (ChannelExec)s.openChannel("exec");
             channel.setCommand(command);channel.setInputStream(input);
             InputStream in=channel.getInputStream();InputStream errors=channel.getErrStream();
             channel.connect(15000);ByteArrayOutputStream out=new ByteArrayOutputStream(),err=new ByteArrayOutputStream();
-            long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(180);
+            long started = nanoTime.getAsLong();
             byte[] b=new byte[4096];
             while(true) {
                 for(InputStream stream:new InputStream[]{in,errors})while(stream.available()>0){int n=stream.read(b);if(n<0)break;ByteArrayOutputStream dest=stream==in?out:err;if(dest.size()+n>1048576)throw new IOException("LG response too large");dest.write(b,0,n);}
                 String raw=new String(out.toByteArray(),StandardCharsets.UTF_8);
+                boolean acknowledged = false;
                 if(installation)for(JSONObject frame:frames(raw)) {
-                    if(frame.has("returnValue")&&!frame.optBoolean("returnValue"))throw new IOException("LG refused package installation");
+                    if (!Boolean.TRUE.equals(frame.opt("returnValue"))) throw new IOException("LG refused package installation");
                     String state=frame.optJSONObject("details")==null?"":frame.getJSONObject("details").optString("state");
+                    if (state.equalsIgnoreCase("STARTING")) acknowledged = true;
                     if(state.toUpperCase(Locale.ROOT).contains("FAILED"))throw new IOException("LG package installation failed");
                     if(state.equalsIgnoreCase("installed")||state.toUpperCase(Locale.ROOT).startsWith("SUCCESS"))return raw;
                 }
-                if(channel.isClosed()&&in.available()==0){if(channel.getExitStatus()!=0||installation)throw new IOException("LG command was not confirmed; check Developer Mode and installed status");return raw;}
-                if(closed||Thread.currentThread().isInterrupted()||System.nanoTime()>deadline)throw new IOException("LG operation interrupted; check installed status before retrying");
+                if (Thread.currentThread().isInterrupted()) throw new InterruptedException("LG operation cancelled");
+                if (closed || !s.isConnected()) throw new OperationUnconfirmed("LG connection lost before confirmation");
+                if (channel.isClosed() && in.available() == 0) {
+                    int exit = channel.getExitStatus();
+                    if (exit < 0) throw new OperationUnconfirmed("LG channel closed before confirmation");
+                    if (exit != 0) throw new IOException("LG command failed");
+                    if (installation) {
+                        if (acknowledged) throw new OperationUnconfirmed("LG installation ended before confirmation");
+                        throw new IOException("LG installation ended without a valid result");
+                    }
+                    return raw;
+                }
+                if (nanoTime.getAsLong() - started >= COMMAND_TIMEOUT_NANOS)
+                    throw new OperationUnconfirmed("LG command timed out before the reply completed");
                 Thread.sleep(20);
             }
-        } finally {channel.disconnect();}
+        } catch (JSchException failure) {
+            // JSch gives a silent open and SSH_MSG_CHANNEL_OPEN_FAILURE the same exception, but only a refusal sets the exit status.
+            if (channel != null && channel.getExitStatus() != -1) throw failure;
+            if (closed || !s.isConnected() || connectionLost(failure)
+                    || "channel is not opened.".equals(failure.getMessage()) || "channel request: timeout".equals(failure.getMessage()))
+                throw new OperationUnconfirmed("LG channel was not confirmed", failure);
+            throw failure;
+        } finally {
+            if (channel != null) channel.disconnect();
+        }
     }
-    static List<JSONObject> frames(String value)throws Exception {
+    static List<JSONObject> frames(String value)throws IOException,JSONException {
         List<JSONObject> out=new ArrayList<>();int start=-1,depth=0;boolean quoted=false,escape=false;
         for(int i=0;i<value.length();i++) {
             char c=value.charAt(i);

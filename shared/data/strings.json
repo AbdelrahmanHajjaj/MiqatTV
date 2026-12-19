@@ -1,4 +1,12 @@
 {
+  "settingsFiles": {"en": "Settings files", "ar": "ملفات الإعدادات"},
+  "settingsImport": {"en": "Import settings", "ar": "استيراد الإعدادات"},
+  "settingsExport": {"en": "Export settings", "ar": "تصدير الإعدادات"},
+  "settingsShare": {"en": "Share settings", "ar": "مشاركة الإعدادات"},
+  "settingsSelectAll": {"en": "Select all", "ar": "تحديد الكل"},
+  "settingsClear": {"en": "Clear selection", "ar": "إلغاء التحديد"},
+  "settingsCategory": {"en": "Category", "ar": "الفئة"},
+  "settingsOverwrite": {"en": "Overwrite", "ar": "استبدال"},
   "aboutMiqat": {"ar": "عن ميقات", "en": "About Miqat"},
   "aboutVersion": {"ar": "الإصدار", "en": "Version"},
   "aboutDeveloper": {"ar": "تطوير عبد الرحمن حجاج", "en": "Developed by Abdelrahman Hajjaj"},

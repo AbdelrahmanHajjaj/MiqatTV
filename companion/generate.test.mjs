@@ -762,6 +762,10 @@ test('every canonical control has bilingual phone metadata and an explicit actio
     }
     for(const c of source) {
       const bound=profile.find(x=>x.id===c.id);
+      if (c.id.startsWith('files.')) {
+        assert.equal(bound, undefined, c.id);
+        continue;
+      }
       assert.ok(bound?.title.ar && bound.title.en,c.id);
       if(c.kind==='action') assert.ok(bound.route,c.id);
       if(!bound.available) assert.ok(bound.reason,c.id);
@@ -965,6 +969,7 @@ test('phone Home narrows the menu and retains its storage domain',()=>{
    const {contract}=generatePhone(platform);
    const get=id=>contract.storage.find(control=>control.id===id);
    const countdown=contract.controls.find(control=>control.id==='appearance.countdown');
+   assert.deepEqual(countdown.choiceLabels, {compact: 'phone_countdown_card'});
    assert.deepEqual([countdown.choices,countdown.default],[['compact','hidden'],'compact']);
    for (const id of ['appearance.position','appearance.mihrab-opacity'])
      assert.ok(!contract.presentedIds.includes(id) && !contract.controls.some(control=>control.id===id));

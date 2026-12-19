@@ -13,6 +13,14 @@ final class PhoneControls implements SharedUiBindings {
         return INSTANCE.binding(id).require(widget).getId();
     }
 
+    @Override public AndroidUiBinding bindFilesOpen(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindFilesImport(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindFilesExport(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindFilesShare(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindFilesSelectAll(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindFilesClear(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindFilesCategory(Action control) { return control.button(); }
+    @Override public AndroidUiBinding bindFilesOverwrite(Action control) { return control.button(); }
     @Override public AndroidUiBinding bindPrayerLocation(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindPrayerMethod(Choice control) { return control.list(); }
     @Override public AndroidUiBinding bindPrayerAsr(Choice control) { return control.segments(); }

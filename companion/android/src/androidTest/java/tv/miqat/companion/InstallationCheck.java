@@ -10,6 +10,10 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import java.io.File;
+import java.io.InputStream;
+import java.nio.file.Files;
+import android.net.Uri;
+import tv.miqat.companion.lan.TlsIdentity;
 import java.util.Collections;
 
 @SuppressWarnings("deprecation")
@@ -177,6 +181,178 @@ final class InstallationCheck {
             else restore.putString("settings", original);
             CompanionCheck.check(restore.commit(), "Cannot restore installer palette fixture");
         }
+    }
+
+    static void recreatedManualExport(Instrumentation test) throws Exception {
+        android.content.Context context = test.getTargetContext();
+        TlsIdentity identity = new TlsIdentity();
+        Phones vault = new Phones(context);
+        CompanionCheck.check(vault.read().isEmpty(), "Offline export requires an unused phone vault");
+        Phones.Phone saved = new Phones.Phone("https://192.0.2.127:45761", identity.pin, identity.encodedCertificate(),
+                "i".repeat(43), "s".repeat(43), "Offline TV", "android", false);
+        vault.put(saved);
+        try {
+            exportFromOfflineTV(test, saved);
+        } finally {
+            vault.remove(saved);
+        }
+    }
+
+    private static void exportFromOfflineTV(Instrumentation test, Phones.Phone saved) throws Exception {
+        MainActivity phone = LiveUiCheck.launch(test);
+        File candidate = new File(phone.getCacheDir(), "manual-update-fixture.apk");
+        String sourceName = "miqat-offline-source.apk";
+        String name = "Miqat-fixture-" + java.util.UUID.randomUUID() + ".apk";
+        String provider = "com.android.externalstorage.documents";
+        Uri folder = android.provider.DocumentsContract.buildDocumentUri(provider, "primary:Download");
+        Uri output = android.provider.DocumentsContract.buildDocumentUri(provider, "primary:Download/" + name);
+        Instrumentation.ActivityMonitor picker = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (Intent.ACTION_OPEN_DOCUMENT.equals(intent.getAction()) || Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())) {
+                    CompanionCheck.check(intent.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY, false),
+                            "Offline APK selection must use local storage");
+                    intent.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, folder);
+                    if (Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())) intent.putExtra(Intent.EXTRA_TITLE, name);
+                }
+                return null;
+            }
+        };
+        Instrumentation.ActivityMonitor recreated = null;
+        MainActivity restored = null;
+        android.app.UiAutomation automation = test.getUiAutomation();
+        android.accessibilityservice.AccessibilityServiceInfo service = automation.getServiceInfo();
+        int originalFlags = service.flags;
+        service.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
+        automation.setServiceInfo(service);
+        boolean deleted = false;
+        test.addMonitor(picker);
+        try {
+            PhoneUiCheck.on(test, () -> {
+                phone.selected = 2;
+                CompanionCheck.check(phone.real() != null && saved.pin.equals(phone.real().phone.pin), "Offline TV missing");
+                phone.navigate("overview");
+            });
+            LiveUiCheck.click(test, phone, "tv.updates");
+            LiveUiCheck.click(test, phone, "tv.update.local");
+            LiveUiCheck.until(() -> {
+                var root = automation.getRootInActiveWindow();
+                if (root == null || !String.valueOf(root.getPackageName()).endsWith(".documentsui")) return false;
+                for (var label : root.findAccessibilityNodeInfosByText(sourceName)) {
+                    if (!sourceName.equals(String.valueOf(label.getText()))) continue;
+                    for (var row = label; row != null; row = row.getParent())
+                        if (row.isClickable() && row.isEnabled()
+                                && row.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) return true;
+                }
+                return false;
+            }, () -> "The source APK could not be selected in Downloads");
+            LiveUiCheck.untilUi(test, () -> phone.hasWindowFocus() && phone.body.findViewWithTag("tv.update.save") != null
+                    && phone.body.findViewWithTag("tv.update.save").isEnabled());
+            LiveUiCheck.click(test, phone, "tv.update.save");
+            LiveUiCheck.until(() -> {
+                var root = automation.getRootInActiveWindow();
+                return root != null && String.valueOf(root.getPackageName()).endsWith(".documentsui")
+                        && !root.findAccessibilityNodeInfosByText(name).isEmpty();
+            }, () -> "The destination picker did not open");
+            recreated = test.addMonitor(MainActivity.class.getName(), null, false);
+            test.runOnMainSync(phone::recreate);
+            LiveUiCheck.untilUi(test, phone::isDestroyed);
+            LiveUiCheck.until(() -> {
+                var root = automation.getRootInActiveWindow();
+                if (root == null || !String.valueOf(root.getPackageName()).endsWith(".documentsui")) return false;
+                for (var save : root.findAccessibilityNodeInfosByViewId("android:id/button1"))
+                    if (save.isVisibleToUser() && save.isEnabled()
+                            && save.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) return true;
+                return false;
+            }, () -> "Could not save the APK in the destination picker");
+            restored = (MainActivity) recreated.waitForActivityWithTimeout(10000);
+            CompanionCheck.check(restored != null && restored != phone, "Save did not return to the recreated phone");
+            MainActivity current = restored;
+            LiveUiCheck.untilUi(test, () -> find(current.body, current.t("tv_manual_update_saved")) != null);
+            checkSavedApk(current, output, candidate);
+            cancelAndRetry(test, current, output, candidate);
+            CompanionCheck.check(android.provider.DocumentsContract.deleteDocument(current.getContentResolver(), output),
+                    "Could not remove the export fixture document");
+            deleted = true;
+        } finally {
+            service.flags = originalFlags;
+            automation.setServiceInfo(service);
+            if (recreated != null) test.removeMonitor(recreated);
+            test.removeMonitor(picker);
+            if (!deleted && phone.checkUriPermission(output, android.os.Process.myPid(), android.os.Process.myUid(),
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+                CompanionCheck.check(android.provider.DocumentsContract.deleteDocument(phone.getContentResolver(), output),
+                        "Could not remove the export fixture document");
+            if (restored != null) test.runOnMainSync(restored::finish);
+            if (!phone.isDestroyed()) test.runOnMainSync(phone::finish);
+        }
+    }
+
+    private static void cancelAndRetry(Instrumentation test, MainActivity phone, Uri output, File candidate) throws Exception {
+        byte[] original = {4, 5, 6};
+        try (var document = phone.getContentResolver().openOutputStream(output, "wt")) {
+            CompanionCheck.check(document != null, "Could not prepare the existing export destination");
+            document.write(original);
+        }
+        Intent destination = new Intent().setData(output);
+        Instrumentation.ActivityMonitor choose = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (!Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())) return null;
+                int result = getHits() == 0 ? Activity.RESULT_CANCELED : Activity.RESULT_OK;
+                return new Instrumentation.ActivityResult(result, destination);
+            }
+        };
+        test.addMonitor(choose);
+        try {
+            LiveUiCheck.click(test, phone, "tv.update.save");
+            LiveUiCheck.untilUi(test, () -> choose.getHits() == 1 && !phone.networkBusy
+                    && find(phone.body, phone.t("tv_manual_update_saved")) == null);
+            PhoneUiCheck.on(test, () -> phone.tvUpdates.fileResult(AndroidTvUpdateFiles.SAVE_APK, Activity.RESULT_OK, destination));
+            CompanionCheck.check(!phone.networkBusy, "Repeated picker result restarted an export");
+            var release = new java.util.concurrent.CountDownLatch(1);
+            var waiting = new java.util.concurrent.CountDownLatch(2);
+            for (int worker = 0; worker < 2; worker++) phone.io.submit(() -> {
+                waiting.countDown();
+                return release.await(30, java.util.concurrent.TimeUnit.SECONDS);
+            });
+            try {
+                CompanionCheck.check(waiting.await(10, java.util.concurrent.TimeUnit.SECONDS), "Could not pause export");
+                LiveUiCheck.click(test, phone, "tv.update.save");
+                LiveUiCheck.untilUi(test, () -> phone.networkBusy && "tv_manual_update_save".equals(phone.networkMessage));
+                LiveUiCheck.returnFromSettings(test, phone);
+                CompanionCheck.check(!phone.networkBusy && phone.body.findViewWithTag("tv.update.save").isEnabled(),
+                        "Returning to Updates must preserve the APK and wait for an explicit retry");
+            } finally {
+                release.countDown();
+            }
+            try (InputStream document = phone.getContentResolver().openInputStream(output)) {
+                CompanionCheck.check(document != null && java.util.Arrays.equals(digest(document),
+                                java.security.MessageDigest.getInstance("SHA-256").digest(original)),
+                        "Cancelling the picker changed the existing file");
+            }
+            LiveUiCheck.click(test, phone, "tv.update.save");
+            LiveUiCheck.untilUi(test, () -> find(phone.body, phone.t("tv_manual_update_saved")) != null);
+            CompanionCheck.check(choose.getHits() == 3, "Retry must ask for a new destination");
+            checkSavedApk(phone, output, candidate);
+        } finally {
+            test.removeMonitor(choose);
+        }
+    }
+
+    private static void checkSavedApk(MainActivity current, Uri output, File candidate) throws Exception {
+        try (InputStream actual = current.getContentResolver().openInputStream(output);
+                InputStream expected = Files.newInputStream(candidate.toPath())) {
+            CompanionCheck.check(actual != null && java.util.Arrays.equals(digest(actual), digest(expected)),
+                    "The saved document differs from the selected Android TV APK");
+        }
+    }
+
+    private static byte[] digest(InputStream input) throws java.io.IOException, java.security.NoSuchAlgorithmException {
+        java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+        try (var stream = new java.security.DigestInputStream(input, digest)) {
+            byte[] buffer = new byte[8192];
+            while (stream.read(buffer) != -1) {}
+        }
+        return digest.digest();
     }
 
     private static void offlineManagement(Instrumentation test, MainActivity phone) throws Exception {

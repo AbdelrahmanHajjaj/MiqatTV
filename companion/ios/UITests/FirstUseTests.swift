@@ -316,6 +316,52 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
+    private func checkSettingsFile(in app: XCUIApplication) {
+        tap(app.buttons["phone.radio.open"])
+        tap(app.buttons["radio.play"])
+        let status = app.staticTexts["radio.status"]
+        waitForRadioStatus(status, "On air", owner: .radio)
+        tap(app.buttons["radio.pause"])
+        waitForRadioStatus(status, "Paused", owner: .radio)
+        tap(app.tabBars.buttons["Settings"])
+        tap(app.buttons["files.open"])
+        let save = app.buttons["files.export"]
+        let share = app.buttons["files.share"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10) && !save.isEnabled && !share.isEnabled)
+        tap(app.buttons["files.select-all"])
+        XCTAssertTrue(save.isEnabled && share.isEnabled)
+        tap(app.buttons["files.clear"])
+        let load = app.buttons["files.import"]
+        tap(load)
+        let category = app.descendants(matching: .any)["files.category.phone_fasting"].firstMatch
+        XCTAssertFalse(load.isEnabled)
+        tap(category)
+        XCTAssertTrue(load.isEnabled)
+        tap(app.buttons["files.category.phone_radio"])
+        XCTAssertTrue(category.isSelected)
+        tap(load)
+        let warning = app.staticTexts["Overwrite the selected settings on this phone?"]
+        XCTAssertTrue(warning.waitForExistence(timeout: 10))
+        tap(app.navigationBars["Import settings"].buttons["Cancel"].firstMatch)
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: warning)
+        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 10), .completed)
+        tap(load)
+        tap(app.buttons["files.overwrite"])
+        XCTAssertTrue(app.staticTexts["Settings saved"].waitForExistence(timeout: 10))
+        tap(app.tabBars.buttons["Prayer"])
+        XCTAssertTrue(app.switches["radio.resume"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.switches["radio.resume"].value as? String, "1")
+        XCTAssertFalse(status.exists, "Importing a new station must close the paused stream")
+        tap(app.tabBars.buttons["Settings"])
+        tap(app.navigationBars["Settings files"].buttons.firstMatch)
+        tap(app.buttons["Fasting reminders"])
+        let mondays = app.switches["Mondays and Thursdays"]
+        reveal(mondays, in: app)
+        XCTAssertEqual(mondays.value as? String, "1")
+        XCTAssertEqual(app.switches["White Days · 13–15 Hijri"].value as? String, "1")
+    }
+
+    @MainActor
     func testOfflinePhoneSettingsAndTVDemo() {
         let fixture = launch(fixture: true, manageApps: true)
         tap(fixture.buttons["Get started"])
@@ -323,6 +369,34 @@ final class FirstUseTests: XCTestCase {
         finishSetup(in: fixture)
         tap(fixture.tabBars.buttons["TV"])
         checkUnverifiedManageTVApps(in: fixture, arabic: false)
+        fixture.terminate()
+        fixture.launchEnvironment.removeValue(forKey: "MIQAT_MANAGE_APPS")
+        fixture.launchEnvironment["MIQAT_MANUAL_APK"] = "1"
+        fixture.launchEnvironment["MIQAT_LG_UPDATE"] = "1"
+        fixture.launchEnvironment["MIQAT_PHONE_SETTINGS"] = """
+        {"format":"tv.miqat.phone.settings","version":1,"settings":{"fasting.white-days":"true","fasting.monday-thursday":"true","radio.resume":"true","radio.station":"nablus","display.size":"120"}}
+        """
+        fixture.launch()
+        checkSettingsFile(in: fixture)
+        tap(fixture.tabBars.buttons["TV"])
+        tap(fixture.buttons["Set up my TV"])
+        tap(fixture.buttons["Install Miqat on Android TV"])
+        let localAPK = fixture.buttons["Choose a local package"]
+        let download = fixture.buttons["Download latest TV build"]
+        let connect = fixture.buttons["Connect to TV"]
+        XCTAssertTrue(localAPK.waitForExistence(timeout: 10) && localAPK.isEnabled && download.isEnabled)
+        XCTAssertTrue(fixture.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "APK to USB")).firstMatch.exists)
+        XCTAssertFalse(connect.exists)
+        tap(fixture.navigationBars["Check for updates"].buttons.firstMatch)
+        tap(fixture.buttons["Install Miqat on LG webOS"])
+        let address = fixture.textFields["TV IP address"]
+        XCTAssertTrue(address.waitForExistence(timeout: 10) && !address.isEnabled)
+        XCTAssertEqual(address.value as? String, "192.168.1.70")
+        XCTAssertFalse(localAPK.exists || download.exists)
+        reveal(connect, in: fixture)
+        tap(connect)
+        XCTAssertTrue(fixture.staticTexts["Reopen Miqat on the selected TV to continue."].waitForExistence(timeout: 10))
+        XCTAssertFalse(localAPK.exists || download.exists)
         fixture.terminate()
 
         let app = launch()
@@ -1308,7 +1382,7 @@ final class FirstUseTests: XCTestCase {
         XCTAssertTrue(app.navigationBars[arabic ? "المظهر والعرض" : "Appearance & display"].waitForExistence(timeout: 10))
         let countdown = app.descendants(matching: .any)["appearance.countdown"].firstMatch
         let hidden = countdown.buttons[arabic ? "مخفي" : "Hidden"]
-        let compact = countdown.buttons[arabic ? "شريط مدمج" : "Compact bar"]
+        let compact = countdown.buttons[arabic ? "في بطاقة التاريخ" : "In date card"]
         reveal(compact, in: app)
         XCTAssertEqual(countdown.buttons.count, 2)
         XCTAssertTrue(compact.isSelected)

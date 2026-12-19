@@ -394,6 +394,14 @@ func inventoryError(_ status: Int, length: Int? = 2, count: Int = 2, interrupted
 try await checkRemoteCommands()
 
 @MainActor func checkManagedApps() async throws {
+    var platform = "lg"
+    let lg = TVAppGrant(local: 2, profile: "lg", current: { true }) {
+        TVIdentity(protocolVersion: 2, profile: platform, name: "LG")
+    }
+    try await lg.verify()
+    platform = "android"
+    do { try await lg.verify(); preconditionFailure("A changed platform authorized LG setup") }
+    catch TVPairingError.pairingChanged { precondition(lg.needsScan(TVPairingError.pairingChanged)) }
     var saved = "original"
     var response: () throws -> TVIdentity = { TVIdentity(protocolVersion: 2, profile: "android", name: "TV") }
     var reads = 0

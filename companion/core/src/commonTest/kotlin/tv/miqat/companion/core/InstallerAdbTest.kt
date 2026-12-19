@@ -3,10 +3,38 @@ package tv.miqat.companion.core
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class InstallerAdbTest {
+    @Test
+    fun publicPackageVersionsUseTheStableOrStagingTag() {
+        assertEquals("0.7.20", PublicReleaseVersion.fromTag("v0.7.20"))
+        assertEquals("0.8.0", PublicReleaseVersion.fromTag("v0.8.0-staging.12"))
+        for (invalid in listOf("0.8.0", "v0.8", "v0.8.0-staging.0", "v0.8.0-preview.1",
+            "v0.8.0-staging.01", "v0.8.0-staging.1234", "v1000000.0.0")) {
+            assertNull(PublicReleaseVersion.fromTag(invalid), invalid)
+        }
+    }
+
+    @Test
+    fun androidPackagesMatchTheSelectedReleaseAndKeepItsPublishedCode() {
+        val releases = PublicReleaseVersion
+        assertTrue(releases.matchesAndroidPackage("v0.7.20", false, "0.7.20", 40, 40))
+        assertTrue(releases.matchesAndroidPackage("v0.8.0", false, "0.8.0", 8_000_002, 8_000_002))
+        assertFalse(releases.matchesAndroidPackage("v0.8.0", false, "0.8.0", 8_000_001, 8_000_002))
+        assertFalse(releases.matchesAndroidPackage("v0.8.0", false, "0.8.0", 8_000_001, 0))
+        assertFalse(releases.matchesAndroidPackage("v1.0.0", false, "0.9.0", 100_000_007, 100_000_007))
+        assertFalse(releases.matchesAndroidPackage("v1.0.0", false, "1.0.0", 0, 0))
+        assertFalse(releases.matchesAndroidPackage("v1.0.0", false, "1.0.0", 2_100_000_001, 2_100_000_001))
+        assertTrue(releases.matchesAndroidPackage("v1.0.0-staging.7", true, "1.0.0", 100_000_007, 0))
+        assertFalse(releases.matchesAndroidPackage("v1.0.0-staging.7", true, "1.0.0", 100_000_006, 0))
+        assertFalse(releases.matchesAndroidPackage("v1.0.0-staging.7", false, "1.0.0", 100_000_007, 100_000_007))
+        assertFalse(releases.matchesAndroidPackage("v1.0.0", true, "1.0.0", 100_000_007, 100_000_007))
+    }
+
     @Test
     fun oldPeerUsesUnsignedByteSumAndRejectsChangedPayload() {
         val bytes = byteArrayOf(0xff.toByte(), 0x80.toByte(), 0)

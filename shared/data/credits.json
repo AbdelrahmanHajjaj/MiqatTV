@@ -24,6 +24,7 @@
     ]},
     {"title": {"en": "Libraries", "ar": "المكتبات"}, "items": [
       {"en": "ZXing (Apache 2.0)", "ar": "ZXing (رخصة Apache 2.0)"},
+      {"en": "AndroidX Core (Apache 2.0)", "ar": "AndroidX Core (رخصة Apache 2.0)"},
       {"en": "Conscrypt (Apache 2.0)", "ar": "Conscrypt (رخصة Apache 2.0)"},
       {"en": "OpenSSL (Apache 2.0)", "ar": "OpenSSL (رخصة Apache 2.0)"},
       {"en": "Kotlin standard library by JetBrains (Apache 2.0)", "ar": "مكتبة Kotlin القياسية من JetBrains (رخصة Apache 2.0)"},

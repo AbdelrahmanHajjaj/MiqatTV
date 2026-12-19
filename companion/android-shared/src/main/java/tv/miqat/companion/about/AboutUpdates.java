@@ -44,9 +44,9 @@ public final class AboutUpdates {
     private AboutUpdates() {}
 
     public static long androidTvCode(String tag) throws IOException, JSONException {
-        Result result = read(stableMetadata(), "tv.miqat.home");
-        if (!result.url().equals(DOWNLOAD + tag + "/miqat.apk"))
-            throw new IOException("Stable package and version metadata disagree");
+        Result result = latest("tv.miqat.home");
+        if (!result.url().equals(DOWNLOAD + tag + "/miqat.apk") || !tag.equals("v" + result.version()))
+            throw new IOException("Stable TV package and version metadata disagree");
         return result.code();
     }
 

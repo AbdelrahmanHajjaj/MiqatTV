@@ -75,12 +75,19 @@ struct YourTVs: View {
 
     private var setupOptions: some View {
         List {
-            NavigationLink(preferences.text("tv_adb_setup")) { TVPackageView(preferences: preferences, setup: .android) }
-            NavigationLink(preferences.text("lg_intro")) { TVPackageView(preferences: preferences, setup: .lg) }
+            NavigationLink(preferences.text("tv_adb_setup")) { setupView(.android) }
+            NavigationLink(preferences.text("lg_intro")) { setupView(.lg) }
             NavigationLink(preferences.text("tv_find_search")) { TVSetupDiscoveryView(preferences: preferences) }
             NavigationLink(preferences.text("tv_public_download")) { TVPackageView(preferences: preferences) }
         }
         .navigationTitle(preferences.text("tv_setup"))
+    }
+
+    private func setupView(_ platform: TVPackagePlatform) -> TVPackageView {
+#if MIQAT_FIXTURE
+        if let fixture = FixtureApp.tvGuide(preferences, platform) { return fixture }
+#endif
+        return TVPackageView(preferences: preferences, setup: platform)
     }
 
     private var showsDemo: Bool {
@@ -327,6 +334,13 @@ struct TVDetails: View {
             .pickerStyle(.segmented)
             if let status { Text(preferences.text(status)).foregroundStyle(.secondary) }
             if action != nil { ProgressView() }
+            if page == "settings", let tv, !tv.pending, tv.endpoint.valid, profile == "android" || profile == "lg" {
+                NavigationLink(preferences.text("aboutCheckUpdates")) {
+                    TVPackageView(preferences: preferences, manualAPK: profile == "android",
+                                  updatingLG: profile == "lg" ? tv : nil).id(tv.grantID + tv.endpoint.url.absoluteString)
+                }
+                .disabled(action != nil || pendingEdit != nil)
+            }
             if page == "settings", profile == "android", let tv {
                 NavigationLink(preferences.text("tv_adb_cleanup_manage")) {
                     TVPackageView(preferences: preferences, managedTV: tv)

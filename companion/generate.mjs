@@ -152,6 +152,8 @@ function phoneCatalog(platform, profile) {
     if (item.save !== undefined && (item.save !== 'apply' || item.section !== 'appearance' || item.kind !== 'choice'))
       throw Error('Invalid phone save rule: ' + item.id);
     if (item.semanticId && item.kind === 'choice') {
+      for (const key of Object.values(item.choiceLabels ?? {}))
+        if (!text[key]?.en || !text[key]?.ar) throw Error('Invalid phone choice label: ' + item.id);
       const saved = optionsFor(contract.storage.find(setting => setting.id === item.id));
       if (!optionsFor(item).includes(item.default) || optionsFor(item).some(value => !saved.includes(value)))
         throw Error('Invalid phone choices: ' + item.id);
@@ -189,7 +191,7 @@ function phoneCatalog(platform, profile) {
     } else if(control.kind!=='toggle'||!['true','false'].includes(control.default))throw Error('Invalid phone control kind: '+id);
   }
   for(const action of contract.actions??[]) {
-    if(typeof action.id!=='string'||ids.has(action.id)||!['about','audio','radio','appearance','calculation','offsets','display','prayers','companion','support'].includes(action.section)||!text[action.label]?.en||!text[action.label]?.ar)throw Error('Invalid phone action: '+action.id);
+    if(typeof action.id!=='string'||ids.has(action.id)||!['about','audio','radio','appearance','calculation','offsets','display','prayers','companion','support','files'].includes(action.section)||!text[action.label]?.en||!text[action.label]?.ar)throw Error('Invalid phone action: '+action.id);
     ids.add(action.id);
   }
   const hijriEvents=read('shared/data/hijri-events.json'),eventIds=new Set();
@@ -445,7 +447,7 @@ export function generate(platforms = ['android','lg'], {wireOnly = false} = {}) 
     }
     throw new Error('Unlabelled option: ' + c.id);
   }
-  const all = controls.map(c => ({...c, shared:true, title:label(c.label), options:uiChoices(c).map((value,i) => ({value,...option(c,value,i)})), route:contract.actionRoutes[c.id] || ''}));
+  const all = controls.filter(c => c.section !== 'files').map(c => ({...c, shared:true, title:label(c.label), options:uiChoices(c).map((value,i) => ({value,...option(c,value,i)})), route:contract.actionRoutes[c.id] || ''}));
   const defaults = {'prayer.location':'cairo','prayer.method':'EGYPTIAN','prayer.asr':'shafi','prayer.zone':'system',
     'reminders.before':'15','reminders.close':'0','reminders.voice':'almalki','reminders.fajr-voice':'chebae_fajr','reminders.volume':'60',
     'radio.station':'cairo','radio.screen-off':'0','display.language':'system','display.digits':'western','display.clock':'12',

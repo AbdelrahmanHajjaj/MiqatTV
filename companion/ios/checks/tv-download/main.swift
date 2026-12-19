@@ -65,10 +65,37 @@ struct DownloadCheck {
         print("TV release channels, source restrictions, checksums, stream sizes and package integrity passed.")
         try await checkLocalPackage(at: CommandLine.arguments[1], platform: .lg, valid: ["valid.ipk": "0.2.28"])
         try await checkLocalPackage(at: CommandLine.arguments[2], platform: .android,
-                                    valid: ["valid.apk": "42", "stored-utf16.apk": "8589934634"])
+                                    valid: ["valid.apk": "42", "stored-utf16.apk": "8589934634", "release.apk": "8000001"])
         let lgFixture = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true).appending(path: "valid.ipk")
         try await LGInstallationCheck.run(lgFixture)
         let apkFixture = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true).appending(path: "valid.apk")
+        let apk = try Data(contentsOf: apkFixture.deletingLastPathComponent().appending(path: "release.apk"))
+        let apkDigest = SHA256.hash(data: apk).map { String(format: "%02x", $0) }.joined()
+        func feed(_ code: Int, tag: String = "v0.8.0") -> Data {
+            Data("""
+            {"tag":"\(tag)","android":{"tv.miqat.home":{"versionCode":\(code),"versionName":"0.8.0"},
+            "tv.miqat.companion":{"versionCode":8000001,"versionName":"0.8.0"}}}
+            """.utf8)
+        }
+        let cases: [(String, TVPackageChannel, Data?, String?)] = [
+            ("v0.8.0", .production, feed(8000001), "8000001"),
+            ("v0.8.0", .production, feed(8000002), nil),
+            ("v0.8.0", .production, feed(8000001, tag: "v0.7.9"), nil),
+            ("v0.8.0", .production, nil, nil),
+            ("v0.8.1", .production, feed(8000001), nil),
+            ("v0.8.0-staging.1", .production, feed(8000001), nil),
+            ("v0.8.0-staging.1", .staging, nil, "8000001"),
+            ("v0.8.0-staging.2", .staging, nil, nil)
+        ]
+        for (tag, channel, metadata, expectedVersion) in cases {
+            let package = asset("miqat.apk", tag, hash: apkDigest, size: apk.count)
+            let candidate = try select([listing(tag, [package], day: 1, prerelease: channel == .staging)], channel: channel)
+            let ready = try await TVPackageDownload.stage(stream(apk), release: candidate, digest: apkDigest) { _ in }
+            defer { ready.discard() }
+            let version = try? candidate.androidVersion(of: ready.url,
+                productionCode: metadata.map { try candidate.productionAndroidCode(from: $0) } ?? 0)
+            precondition(version == expectedVersion, tag)
+        }
         try await AndroidInstallationCheck.run(apkFixture)
         try await AndroidRecoveryCheck.run(exportTo: URL(fileURLWithPath: CommandLine.arguments[4]))
         try await AndroidCleanupCheck.run()

@@ -50,6 +50,18 @@ enum PhoneData {
         let items: [Localized<String>]
     }
     private struct Credits: Decodable { let sections: [CreditSection] }
+    struct Row: Decodable {
+        let kind: String
+        let label: String
+        let `default`: String?
+        let choices: [String]?
+        let bounds: [Int32]?
+
+        func presented(_ saved: String) -> String {
+            guard let choices, !choices.contains(saved) else { return saved }
+            return `default` ?? saved
+        }
+    }
     private struct PhoneContract: Decodable {
         struct Control: Decodable {
             let id: String
@@ -59,6 +71,8 @@ enum PhoneData {
         let defaultCity: String
         let defaultFajrVoice: String
         let storage: [Control]
+        let rows: [String: Row]
+        let choiceLabels: [String: [String: String]]
     }
 
     static let cities: [City] = load("cities")
@@ -74,6 +88,8 @@ enum PhoneData {
     static let credits = load("credits", as: Credits.self).sections
     private static let contract: PhoneContract = load("phone-ui-contract")
     static let defaultCity = cities.first(where: { $0.id == contract.defaultCity })!
+    static let choiceLabels = contract.choiceLabels
+    static let rows = contract.rows
     static let defaultFajrVoice = contract.defaultFajrVoice
     static let defaults = Dictionary(uniqueKeysWithValues: contract.storage.map { ($0.id, $0.default) })
     static let savedChoices: [String: [String]] = Dictionary(uniqueKeysWithValues: contract.storage.compactMap { control in
@@ -111,18 +127,18 @@ struct PhonePreferences: Codable, Equatable {
     var cityID = PhoneData.defaultCity.id
     var custom: Coordinates?
     var locationConfirmed = false
-    var method = PhoneData.defaults[SharedPhoneUiDefinition.prayerMethod.storageId] ?? PhoneData.defaultCity.method
+    var method = PhoneData.defaults["prayer.method"] ?? PhoneData.defaultCity.method
     var hanafi = PhoneData.defaultCity.hanafi
     var highLatitude = PhoneData.defaults["prayer.high-latitude"] ?? "middle"
     var zoneID = ""
     var offsets = [0, 0, 0, 0, 0, 0]
     var hijriOffset = 0
     var language = "system"
-    var digits = PhoneData.defaults[SharedPhoneUiDefinition.displayDigits.storageId] ?? "auto"
-    var clock = PhoneData.defaults[SharedPhoneUiDefinition.displayClock.storageId] ?? "12"
-    var theme = PhoneData.defaults[SharedPhoneUiDefinition.appearanceTheme.storageId] ?? "mihrab"
+    var digits = PhoneData.defaults["display.digits"] ?? "auto"
+    var clock = PhoneData.defaults["display.clock"] ?? "12"
+    var theme = PhoneData.defaults["appearance.theme"] ?? "mihrab"
     var customTheme: PhoneCustomTheme?
-    var background = PhoneData.defaults[SharedPhoneUiDefinition.appearanceBackground.storageId] ?? "miqat_signature"
+    var background = PhoneData.defaults["appearance.background"] ?? "miqat_signature"
     var appearancePreset: String?
     var displaySize = 100
     var reduceMotion = false
@@ -171,58 +187,63 @@ struct PhonePreferences: Codable, Equatable {
         savedHomeCountdown ?? PhoneData.defaults["appearance.countdown"] ?? "mihrab"
     }
     var homeCountdown: String {
-        get { homeLayout.countdown }
+        get { PhoneData.rows["appearance.countdown"]?.presented(rawHomeCountdown) ?? rawHomeCountdown }
         set {
-            guard newValue != homeCountdown, SharedPhoneUiDefinition.appearanceCountdown.choices.contains(newValue) else { return }
+            guard newValue != homeCountdown, PhoneData.rows["appearance.countdown"]?.choices?.contains(newValue) == true else { return }
             savedHomeCountdown = newValue
         }
     }
     private var homePosition: String {
         savedHomePosition ?? PhoneData.defaults["appearance.position"] ?? "auto"
     }
+    private var rawHomePrayers: String { savedHomePrayers ?? PhoneData.defaults["appearance.prayers"] ?? "all" }
     var homePrayers: String {
-        get { savedHomePrayers ?? PhoneData.defaults[SharedPhoneUiDefinition.appearancePrayers.storageId] ?? "all" }
-        set { savedHomePrayers = newValue }
+        get { PhoneData.rows["appearance.prayers"]?.presented(rawHomePrayers) ?? rawHomePrayers }
+        set { if newValue != homePrayers { savedHomePrayers = newValue } }
     }
     private var mihrabOpacity: Int {
         savedMihrabOpacity ?? Int(PhoneData.defaults["appearance.mihrab-opacity"] ?? "") ?? 85
     }
-    var homeLayout: PhoneHomeLayout { PhoneHomeLayout(countdown: savedHomeCountdown, prayers: homePrayers) }
+    var homeLayout: PhoneHomeLayout { PhoneHomeLayout(countdown: homeCountdown, prayers: homePrayers) }
 
     mutating func resetHomeLayout() {
-        if homeCountdown == "hidden" { savedHomeCountdown = nil }
-        savedHomePrayers = nil
+        if rawHomeCountdown == homeCountdown, let value = PhoneData.rows["appearance.countdown"]?.default {
+            savedHomeCountdown = value
+        }
+        if rawHomePrayers == homePrayers, let value = PhoneData.rows["appearance.prayers"]?.default {
+            savedHomePrayers = value
+        }
     }
 
     static var defaultLighting: Int {
-        Int(PhoneData.defaults[SharedPhoneUiDefinition.appearanceLighting.storageId] ?? "") ?? 35
+        Int(PhoneData.defaults["appearance.lighting"] ?? "") ?? 35
     }
     var lighting: Int {
         get { savedLighting ?? Self.defaultLighting }
         set { savedLighting = newValue }
     }
     var appearanceCycle: Int {
-        get { savedAppearanceCycle ?? Int(PhoneData.defaults[SharedPhoneUiDefinition.appearanceCycle.storageId] ?? "0") ?? 0 }
+        get { savedAppearanceCycle ?? Int(PhoneData.defaults["appearance.cycle"] ?? "0") ?? 0 }
         set { savedAppearanceCycle = newValue }
     }
     var beforeReminder: Int {
-        get { savedBeforeReminder ?? Int(PhoneData.defaults[SharedPhoneUiDefinition.remindersBefore.storageId] ?? "0") ?? 0 }
+        get { savedBeforeReminder ?? Int(PhoneData.defaults["reminders.before"] ?? "0") ?? 0 }
         set { savedBeforeReminder = newValue }
     }
     var spokenReminder: Bool {
-        get { savedSpokenReminder ?? (PhoneData.defaults[SharedPhoneUiDefinition.remindersSpoken.storageId] == "true") }
+        get { savedSpokenReminder ?? (PhoneData.defaults["reminders.spoken"] == "true") }
         set { savedSpokenReminder = newValue }
     }
     var adhanEnabled: Bool {
-        get { savedAdhanEnabled ?? (PhoneData.defaults[SharedPhoneUiDefinition.remindersAdhan.storageId] != "false") }
+        get { savedAdhanEnabled ?? (PhoneData.defaults["reminders.adhan"] != "false") }
         set { savedAdhanEnabled = newValue }
     }
     var timeAnnouncement: Bool {
-        get { savedTimeAnnouncement ?? (PhoneData.defaults[SharedPhoneUiDefinition.remindersAnnounce.storageId] == "true") }
+        get { savedTimeAnnouncement ?? (PhoneData.defaults["reminders.announce"] == "true") }
         set { savedTimeAnnouncement = newValue }
     }
     var callClose: Int {
-        get { savedCallClose ?? Int(PhoneData.defaults[SharedPhoneUiDefinition.remindersClose.storageId] ?? "0") ?? 0 }
+        get { savedCallClose ?? Int(PhoneData.defaults["reminders.close"] ?? "0") ?? 0 }
         set { savedCallClose = newValue }
     }
     var arabic: Bool {
@@ -234,7 +255,7 @@ struct PhonePreferences: Codable, Equatable {
             && (-2...2).contains(hijriOffset) && ["middle", "seventh", "angle"].contains(highLatitude)
             && PhoneData.savedChoices["appearance.countdown"]?.contains(rawHomeCountdown) == true
             && PhoneData.savedChoices["appearance.position"]?.contains(homePosition) == true
-            && PhoneData.savedChoices["appearance.prayers"]?.contains(homePrayers) == true
+            && PhoneData.savedChoices["appearance.prayers"]?.contains(rawHomePrayers) == true
             && Int(UiContract.shared.mihrabOpacity(value: Double(mihrabOpacity))) == mihrabOpacity
             && Int(AppearanceLighting.shared.resolve(saved: Int32(clamping: lighting), preset: -1)) == lighting
             && lighting >= 0 && PhoneData.savedChoices["appearance.cycle"]?.contains(String(appearanceCycle)) == true
@@ -260,7 +281,7 @@ struct PhonePreferences: Codable, Equatable {
             next.customTheme = nil
         }
         if next.theme == "custom" ? next.customTheme == nil : PhoneAppearance.catalog.themes[next.theme] == nil {
-            next.theme = PhoneData.defaults[SharedPhoneUiDefinition.appearanceTheme.storageId] ?? "mihrab"
+            next.theme = PhoneData.defaults["appearance.theme"] ?? "mihrab"
         }
         return next
     }

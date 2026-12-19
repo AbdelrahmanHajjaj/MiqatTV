@@ -129,6 +129,7 @@ jobs:
           python3 -S -B companion/ios/checks/tv-download/ipk-fixtures.py "$RUNNER_TEMP/ipk-fixtures"
           python3 -S -B companion/ios/checks/tv-download/apk-fixtures.py "$RUNNER_TEMP/apk-fixtures"
           swiftc -parse-as-library -import-objc-header companion/ios/Miqat-Bridging-Header.h -lz \
+            -F companion/core/build/bin/macosArm64/debugFramework -framework MiqatKit -lc++ \
             companion/ios/Sources/AndroidTVPackage.swift companion/ios/Sources/AndroidTVInstallation.swift \
             companion/ios/Sources/AndroidTVRecovery.swift companion/ios/Sources/AndroidTVCleanup.swift \
             companion/ios/Sources/AndroidTVOptions.swift \

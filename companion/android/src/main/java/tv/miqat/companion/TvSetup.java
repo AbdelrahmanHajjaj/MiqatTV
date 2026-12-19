@@ -5,12 +5,18 @@ import android.os.Bundle;
 import android.widget.*;
 
 import org.json.*;
+import tv.miqat.companion.lan.LanClient;
+import tv.miqat.companion.lan.Pairing;
 
 /** One entry journey for installation and pairing; transports keep their own guards. */
 final class TvSetup {
     static final int REQUEST_SETUP = 72;
+    static final int REQUEST_MANAGE_APPS = 83;
     private final MainActivity a;
     private String platform = "";
+    String targetHost;
+    String targetPin;
+    String targetGrant;
     String channel = "production";
     private int step;
     private boolean local;
@@ -21,6 +27,9 @@ final class TvSetup {
 
     void restore(Bundle state) {
         platform = state.getString("setup-platform", "");
+        targetHost = state.getString("setup-target-host");
+        targetPin = state.getString("setup-target-pin");
+        targetGrant = state.getString("setup-target-grant");
         channel = "staging".equals(state.getString("setup-channel")) ? "staging" : "production";
         step = Math.max(0, Math.min(1, state.getInt("setup-step")));
         if (!(platform.equals("android") || platform.equals("lg"))) {
@@ -32,6 +41,9 @@ final class TvSetup {
 
     void save(Bundle state) {
         state.putString("setup-platform", platform);
+        state.putString("setup-target-host", targetHost);
+        state.putString("setup-target-pin", targetPin);
+        state.putString("setup-target-grant", targetGrant);
         state.putString("setup-channel", channel);
         state.putInt("setup-step", step);
         state.putBoolean("setup-local", local);
@@ -40,14 +52,21 @@ final class TvSetup {
     void open() {
         step = 0;
         platform = "";
+        targetHost = null;
+        targetPin = null;
+        targetGrant = null;
         channel = "production";
         local = false;
         a.navigate("tv-setup");
     }
 
     void back() {
-        if (a.lgSetup != null) a.lgSetup.close();
-        if (step == 0) a.navigate("tvs");
+        if (targetPin != null) {
+            LanTv selected = a.real();
+            if (selected == null || !targetPin.equals(selected.phone.pin)) a.navigate("tvs");
+            else if (!Pairing.equal(targetGrant, selected.grantKey)) a.navigate("pair");
+            else a.tvUpdates.backFromGuide(channel, targetGrant);
+        } else if (step == 0) a.navigate("tvs");
         else {
             step = 0;
             a.navigate("tv-setup");
@@ -67,6 +86,65 @@ final class TvSetup {
         source();
     }
 
+    void openPlatform(String id, Phones.Phone paired, String sourceChannel, boolean localSource) {
+        if (paired != null && "android".equals(id)) {
+            a.tvUpdates.open();
+            return;
+        }
+        String host = paired == null ? null : java.net.URI.create(paired.url).getHost();
+        String pin = paired == null ? null : paired.pin;
+        boolean targetChanged = !platform.equals(id) || !java.util.Objects.equals(targetHost, host)
+                || !java.util.Objects.equals(targetPin, pin);
+        if (targetChanged || paired != null) {
+            local = localSource;
+            channel = sourceChannel;
+        }
+        platform = id;
+        targetHost = host;
+        targetPin = pin;
+        targetGrant = paired == null ? null : paired.grantKey();
+        step = 1;
+        if (id.equals("lg")) {
+            if (a.lgSetup != null) a.lgSetup.close();
+            a.lgSetup = new LgSetup(a, channel, local);
+            a.navigate("lg-setup");
+        } else a.navigate("tv-setup");
+    }
+
+    void withVerifiedTarget(String host, Runnable next) {
+        withVerifiedTarget(host, verified -> next.run());
+    }
+
+    void withVerifiedTarget(String host, java.util.function.Consumer<String> next) {
+        if (targetHost == null) {
+            next.accept(null);
+            return;
+        }
+        String page = a.page;
+        String pin = targetPin;
+        String profile = platform;
+        String selectedHost = targetHost;
+        String selectedGrant = targetGrant;
+        a.network(() -> {
+            if (!selectedHost.equals(host)) throw new LanClient.PairingRejected("TV setup address changed");
+            LanTv.verifySetupTarget(a, a.phones, pin, host, profile, selectedGrant);
+            return selectedGrant;
+        }, verified -> {
+            if (a.page.equals(page) && selectedHost.equals(targetHost) && java.util.Objects.equals(pin, targetPin)
+                    && java.util.Objects.equals(selectedGrant, targetGrant)) {
+                next.accept(verified);
+            }
+        }, failure -> {
+            if (!a.page.equals(page) || !selectedHost.equals(targetHost) || !java.util.Objects.equals(pin, targetPin)
+                    || !java.util.Objects.equals(selectedGrant, targetGrant)) return;
+            if (LanTv.isPairingRejected(failure)) a.navigate("pair");
+            else {
+                a.render();
+                a.notice("disconnected");
+            }
+        });
+    }
+
     private void platforms() {
         JSONArray platforms = a.catalog.data.optJSONArray("setupPlatforms");
         for (int i = 0; i < platforms.length(); i++) {
@@ -79,18 +157,7 @@ final class TvSetup {
                             "tv",
                             a.catalog.label(item, a.ar),
                             "",
-                            () -> {
-                                if (!platform.equals(id)) {
-                                    channel = "production";
-                                    local = false;
-                                }
-                                platform = id;
-                                step = 1;
-                                if (id.equals("lg")) {
-                                    a.lgSetup = new LgSetup(a, channel, local);
-                                    a.navigate("lg-setup");
-                                } else a.render();
-                            });
+                            () -> openPlatform(id, null, "production", false));
             row.setTag("setup.platform." + id);
             row.setContentDescription(a.catalog.label(item, a.ar));
         }
@@ -104,11 +171,12 @@ final class TvSetup {
     }
 
     private void guide() {
-        a.views.button(a.body, a.t("tv_already"), () -> a.navigate("pair")).setTag("setup.pair");
-        a.views.numberedSteps(
-                a.body,
-                a.t(platform.equals("android") ? "tv_android_steps" : "tv_lg_steps"),
-                "setup.instruction");
+        if (targetHost == null) a.views.button(a.body, a.t("tv_already"), () -> a.navigate("pair")).setTag("setup.pair");
+        boolean paired = targetHost != null;
+        String steps = platform.equals("android")
+                ? "tv_android_steps"
+                : (paired ? "tv_lg_paired_steps" : "tv_lg_steps");
+        a.views.numberedSteps(a.body, a.t(steps), "setup.instruction");
     }
 
     void footer(LinearLayout shell) {

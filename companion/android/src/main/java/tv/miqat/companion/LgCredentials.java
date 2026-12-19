@@ -72,17 +72,21 @@ final class LgCredentials {
     void connectSaved(LgInstall transport, String host, String pin) throws Exception {
         if (pin.isEmpty() || !has(host)) throw new java.io.IOException("No remembered LG installation identity");
         byte[] passphrase = read(host, pin);
+        try { connectSaved(transport, host, pin, passphrase, true); }
+        finally { Arrays.fill(passphrase, (byte) 0); }
+    }
+
+    void connectSaved(LgInstall transport, String host, String pin, byte[] passphrase, boolean remember) throws Exception {
         byte[] privateKey = new byte[0];
         try {
             privateKey = read("lg-private-", host, "private:" + pin);
             if (privateKey.length == 0) {
                 privateKey = LgInstall.downloadKey(host);
                 transport.connect(host, pin, passphrase, privateKey);
-                if (!prefs.edit().putString("lg-private-" + host, encrypt(host, "private:" + pin, privateKey)).commit())
+                if (remember && !prefs.edit().putString("lg-private-" + host, encrypt(host, "private:" + pin, privateKey)).commit())
                     throw new IllegalStateException("Could not save LG installation key");
             } else transport.connect(host, pin, passphrase, privateKey);
         } finally {
-            Arrays.fill(passphrase, (byte) 0);
             Arrays.fill(privateKey, (byte) 0);
         }
     }

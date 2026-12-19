@@ -1,6 +1,7 @@
 package tv.miqat.installer;
 
 import org.json.*;
+import tv.miqat.companion.core.PublicReleaseVersion;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -11,6 +12,7 @@ import java.util.Locale;
 /** Anonymous downloads from this project's published GitHub releases only. */
 public final class PublicRelease {
     private PublicRelease() {}
+    private static final int BUFFER_SIZE = 64 * 1024;
     private static final String REPO="AbdelrahmanHajjaj/MiqatTV";
     private static final String PREFIX="/"+REPO+"/releases/download/";
     private static final long MAX_BYTES=100L*1024*1024;
@@ -23,20 +25,15 @@ public final class PublicRelease {
         final long size;
         Asset(String name,String tag,boolean staging,String url,String digest,String sums,long size){this.name=name;this.tag=tag;this.staging=staging;this.url=url;this.digest=digest;this.sums=sums;this.size=size;}
         public String version() throws IOException {
-            if (!tag.matches("v[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6}(?:-staging\\.[1-9][0-9]{0,2})?"))
-                throw new IOException("Invalid Miqat release version");
-            return tag.substring(1).split("-", 2)[0];
+            String version = PublicReleaseVersion.INSTANCE.fromTag(tag);
+            if (version == null) throw new IOException("Invalid Miqat release version");
+            return version;
         }
 
-        public long stagingAndroidCode() throws IOException {
-            String[] parts = version().split("\\.");
-            if (!staging) throw new IOException("Expected a staging release");
-            int major = Integer.parseInt(parts[0]), minor = Integer.parseInt(parts[1]), patch = Integer.parseInt(parts[2]);
-            long code = ((major * 100L + minor) * 1000 + patch) * 1000
-                    + Integer.parseInt(tag.substring(tag.lastIndexOf('.') + 1));
-            if (minor >= 100 || patch >= 1000 || code <= 40 || code > 2_100_000_000L)
-                throw new IOException("Invalid staging Android version code");
-            return code;
+        void verifyAndroidPackage(PairedAndroidUpdate.Version actual, long productionCode) throws IOException {
+            if (!packageName(name, false) || !PublicReleaseVersion.INSTANCE.matchesAndroidPackage(
+                    tag, staging, actual.name(), actual.code(), productionCode))
+                throw new IOException("Android TV package disagrees with the selected release");
         }
         public File download(File directory,Progress progress)throws IOException {
             String expected=digest;
@@ -108,18 +105,44 @@ public final class PublicRelease {
         if(!name.matches("[a-zA-Z0-9_.-]+")||size<1024||size>MAX_BYTES||!expected.matches("[a-fA-F0-9]{64}"))throw new IOException("Invalid download bounds");
         File part=File.createTempFile("miqat-download-",".part",directory),target=new File(directory,name);
         try {
-            MessageDigest digest;try{digest=MessageDigest.getInstance("SHA-256");}catch(NoSuchAlgorithmException impossible){throw new IOException(impossible);}
+            MessageDigest digest = sha256();
             long count=0;
             try(FileOutputStream out=new FileOutputStream(part)){
-                byte[] buffer=new byte[65536];int n;
+                byte[] buffer=new byte[BUFFER_SIZE];int n;
                 while((n=in.read(buffer))!=-1){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Download cancelled");count+=n;if(count>size)throw new IOException("Package exceeds release size");digest.update(buffer,0,n);out.write(buffer,0,n);progress.on(count,size);}
                 out.getFD().sync();
             }
-            StringBuilder actual=new StringBuilder();for(byte b:digest.digest())actual.append(String.format(Locale.US,"%02x",b&255));
-            if(count!=size||!actual.toString().equalsIgnoreCase(expected))throw new IOException("Incomplete download or SHA-256 mismatch");
+            if(count!=size||!hex(digest.digest()).equalsIgnoreCase(expected))throw new IOException("Incomplete download or SHA-256 mismatch");
             Files.move(part.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);return target;
         }finally{Files.deleteIfExists(part.toPath());}
     }
+    public static String fileDigest(Path path) throws IOException {
+        MessageDigest hash = sha256();
+        try (InputStream input = Files.newInputStream(path)) {
+            byte[] buffer = new byte[BUFFER_SIZE];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Package verification cancelled");
+                hash.update(buffer, 0, count);
+            }
+        }
+        return hex(hash.digest());
+    }
+
+    static MessageDigest sha256() throws IOException {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException unavailable) {
+            throw new IOException("Package digest unavailable", unavailable);
+        }
+    }
+
+    static String hex(byte[] bytes) {
+        StringBuilder result = new StringBuilder(bytes.length * 2);
+        for (byte value : bytes) result.append(String.format(Locale.US, "%02x", value & 255));
+        return result.toString();
+    }
+
     private static String text(String url,int limit)throws IOException {
         HttpURLConnection c=open(url,url.startsWith("https://api.github.com/"));
         try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){

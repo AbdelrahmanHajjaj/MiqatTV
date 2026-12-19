@@ -5,6 +5,8 @@ import java.nio.file.*;
 
 /** A failed local package selection must leave the previous valid package intact. */
 public final class PackageImport {
+    static final long MAX_APK_BYTES = 200L * 1024 * 1024;
+
     private PackageImport() {}
 
     public interface Validation {

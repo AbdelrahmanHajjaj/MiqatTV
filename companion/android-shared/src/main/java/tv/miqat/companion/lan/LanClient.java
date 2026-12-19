@@ -44,10 +44,16 @@ public final class LanClient {
     }
 
     public int pairedVersion(String credential, String profile) throws Exception {
+        return pairedIdentity(credential, profile).protocol();
+    }
+
+    public record Peer(int protocol, String version) {}
+
+    public Peer pairedIdentity(String credential, String profile) throws Exception {
         Result info = identity(credential).paired();
         if (info.status != 200) throw new IOException("TV identity unavailable");
         if (!profile.equals(info.body.opt("profile"))) throw new PairingRejected("TV platform changed");
-        return info.body.getInt("protocol");
+        return new Peer(info.body.getInt("protocol"), info.body.optString("version", ""));
     }
 
     public static final class InventoryUnavailable extends IOException {

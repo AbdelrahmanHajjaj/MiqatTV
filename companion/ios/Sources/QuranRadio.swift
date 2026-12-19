@@ -57,7 +57,15 @@ final class QuranRadio: ObservableObject {
         connect("phone_radio_connecting")
     }
 
-    func refreshMetadata(_ preferences: PhonePreferences) {
+    func updatePreferences(_ preferences: PhonePreferences, adhanPlaying: Bool) {
+        if let station, station.id != preferences.radioStation {
+            if wantsPlay && !adhanPlaying, let next = RadioStation.catalog.first(where: { $0.id == preferences.radioStation }) {
+                play(station: next, preferences: preferences)
+            } else {
+                stop()
+            }
+            return
+        }
         self.preferences = preferences
         if !preferences.radioResume { adhanResume.cancel() }
         if station != nil { metadata() }
@@ -268,11 +276,7 @@ struct RadioSettings: View {
                 ForEach(stations.filter(matches)) { option in
                     stationPicker.identify(Button {
                         guard option.id != station.id else { return }
-                        let playing = radio.wantsPlay
                         preferences.radioStation = option.id
-                        guard preferences.radioStation == option.id else { return }
-                        if playing && audio.prayer == nil { radio.play(station: option, preferences: preferences) }
-                        else if radio.hasSession { radio.stop() }
                     } label: {
                         HStack {
                             VStack(alignment: .leading) {

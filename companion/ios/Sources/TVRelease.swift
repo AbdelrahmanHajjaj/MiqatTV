@@ -1,4 +1,5 @@
 import Foundation
+import MiqatKit
 
 enum TVPackagePlatform: String, CaseIterable {
     case android, lg
@@ -11,25 +12,75 @@ enum TVPackagePlatform: String, CaseIterable {
     }
 }
 
+enum TVSetupAddress {
+    case editable(String)
+    case paired(String)
+
+    var value: String {
+        get {
+            switch self {
+            case let .editable(host), let .paired(host): host
+            }
+        }
+        set {
+            if case .editable = self { self = .editable(newValue) }
+        }
+    }
+
+    func restoring(_ remembered: @autoclosure () -> String?) -> Self {
+        guard case .editable("") = self, let host = remembered() else { return self }
+        return .editable(host)
+    }
+}
+
 enum TVPackageChannel: String, CaseIterable {
     case production, staging
 }
 
 enum TVReleaseError: Error {
-    case unavailable, invalidMetadata, untrustedSource, invalidDownload
+    case unavailable, noUpdate, invalidMetadata, untrustedSource, invalidDownload
 }
 
 struct TVRelease {
     static let repository = "AbdelrahmanHajjaj/MiqatTV"
     static let list = URL(string: "https://api.github.com/repos/" + repository + "/releases?per_page=30")!
+    static let productionFeed = URL(string: "https://abdelrahmanhajjaj.github.io/MiqatTV/updates.json")!
     static let maximumSize = 100 * 1024 * 1024
 
     let name: String
     let tag: String
+    let channel: TVPackageChannel
     let size: Int
     let url: URL
     let digest: String?
     let checksums: URL?
+
+    private struct ProductionFeed: Decodable {
+        struct App: Decodable {
+            let versionName: String
+            let versionCode: Int64
+        }
+        let tag: String
+        let android: [String: App]
+    }
+
+    func productionAndroidCode(from data: Data) throws -> Int64 {
+        let feed = try JSONDecoder().decode(ProductionFeed.self, from: data)
+        guard channel == .production, feed.tag == tag, let tv = feed.android[AndroidTVPackage.packageID],
+              tag == "v" + tv.versionName, tv.versionCode > 0 else { throw TVReleaseError.invalidMetadata }
+        return tv.versionCode
+    }
+
+    func androidVersion(of file: URL, productionCode: Int64) throws -> String {
+        let version = try AndroidTVPackage.manifestVersion(of: file)
+        guard TVPackagePlatform.android.accepts(name), let versionName = version.name,
+              PublicReleaseVersion.shared.matchesAndroidPackage(tag: tag, staging: channel == .staging,
+                                                                name: versionName, code: version.code,
+                                                                productionCode: productionCode) else {
+            throw TVReleaseError.invalidDownload
+        }
+        return String(version.code)
+    }
 
     private struct Listing: Decodable {
         let tagName: String
@@ -77,7 +128,7 @@ struct TVRelease {
             }
         }
         guard digest != nil || checksums != nil else { throw TVReleaseError.invalidMetadata }
-        return .init(name: package.name, tag: release.tagName, size: package.size, url: url,
+        return .init(name: package.name, tag: release.tagName, channel: channel, size: package.size, url: url,
                      digest: digest.map { String($0.dropFirst(7)).lowercased() }, checksums: checksums)
     }
 
