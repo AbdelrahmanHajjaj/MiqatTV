@@ -95,7 +95,18 @@ final class LgInstallCheck {
             LanCheck.rejects(() -> tv.install(pkg, () -> pkg.version, (stage, percent) ->
                     CompanionCheck.check(stage != LgInstall.Stage.INSTALL, "The paired app and SSH versions disagree")));
             List<LgInstall.Stage> failedStages = Collections.synchronizedList(new ArrayList<>());
-            LanCheck.rejects(()->tv.install(pkg, () -> "0.2.0", (stage, percent) -> failedStages.add(stage)));
+            AtomicBoolean verified = new AtomicBoolean();
+            LanCheck.rejects(() -> tv.install(pkg, () -> {
+                if (verified.getAndSet(true)) {
+                    try {
+                        tv.install(pkg, () -> "0.2.0", (stage, percent) -> { });
+                        throw new AssertionError("A competing update installed during the last pairing check");
+                    } catch (LgInstall.OperationUnconfirmed busy) {
+                        android.util.Log.i("LgInstallCheck", "Competing update stopped", busy);
+                    }
+                }
+                return "0.2.0";
+            }, (stage, percent) -> failedStages.add(stage)));
             CompanionCheck.check(!failedStages.contains(LgInstall.Stage.CHECK_VERSION),
                     "Refused install reached version confirmation");
             CompanionCheck.check(tv.installedVersion().equals("0.2.0"),"Failed install changed version");

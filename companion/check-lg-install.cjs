@@ -23,6 +23,7 @@ for(let offset=8;offset+60<=content.length;){
   offset+=60+size+(size%2);
 }
 assert(packageVersion,'Choose an actual Miqat IPK');
+let reservation=null,contended=0;
 let installs=0,launches=0,authenticated=0,keyDownloads=0,version='0.2.0';
 let nextVersionFault=null,disconnectAction=null,launchesAtRevocation=null,silentReads=0,partialReads=0;
 const now=()=>Number(process.hrtime.bigint()/1000000n);
@@ -33,9 +34,7 @@ async function startPairing(){
   const settings={info(done){
     identityReads++;
     if(stallIdentity){stallIdentity=false;identityTimeouts++;return;}
-    const reply={protocol:config.version,profile:'lg',name:'LG install fixture',version,systemLanguage:''};
-    if(disconnectAction==='pairing/current'){disconnectAction=null;version=packageVersion;}
-    done(null,reply);
+    done(null,{protocol:config.version,profile:'lg',name:'LG install fixture',version,systemLanguage:''});
   }};
   pairedListener=await new Promise((resolve,reject)=>lan.listen(identity,pairing,settings,()=>{
     const state=pairing.state(now());
@@ -93,15 +92,24 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
       uploadIdentityReads=identityReads;
       if(disconnectAction==='transfer/revoke')disconnectAction='version/revoke';
       if(disconnectAction==='transfer/stall'){disconnectAction=null;return;}
-      if(disconnectAction==='transfer/current')disconnectAction='version/current';
       return done(createHash('md5').update(content).digest('hex')+'  '+match[1]+'\n');
+    }
+    match=command.match(/; mine=(\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)\.claim-\$now;/);
+    if(match){
+      assert(files.has(match[1]));
+      if(disconnectAction==='transfer/current'){disconnectAction=null;version=packageVersion;}
+      if(reservation){contended++;return done('busy');}
+      reservation=match[1];return done('ready');
+    }
+    match=command.match(/^for d in (\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)\.claim-\*;/);
+    if(match){
+      if(reservation===match[1])reservation=null;
+      if(command.endsWith('; rm -f '+match[1]))assert(files.delete(match[1]));
+      return done();
     }
     match=command.match(/^rm -f (\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)$/);
     if(match){assert(files.delete(match[1]));return done();}
-    const list = "/usr/bin/luna-send-pub -n 1 luna://com.webos.applicationManager/dev/listApps '{\"subscribe\":false}'";
-    const apps = installed => ({returnValue:true,apps:[{id:'tv.miqat.webos',version:installed}]});
-    if(command===list){
-      if(disconnectAction==='version/current')disconnectAction='pairing/current';
+    if(command.includes('luna://com.webos.applicationManager/dev/listApps')){
       if(disconnectAction==='version/revoke'){disconnectAction=null;pairing.revoke(pairing.list()[0].id);}
       const fault=nextVersionFault;nextVersionFault=null;
       if(fault==='disconnect')return client.end();
@@ -111,29 +119,22 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
       if(fault==='oversized')return stream.write(Buffer.alloc(1024*1024+1,32),()=>{stream.exit(0);stream.end();});
       if(fault==='refuse')return json({returnValue:false});
       const installed=fault==='newer'?(Number(packageVersion.split('.')[0])+1)+'.0.0':version;
-      return json(apps(fault==='older'?'0.2.0':installed));
+      return json({returnValue:true,apps:[{id:'tv.miqat.webos',version:fault==='older'?'0.2.0':installed}]});
     }
     if(command.includes('luna://com.webos.appInstallService/dev/install')){
-      const payload=JSON.parse(command.slice(command.lastIndexOf(" '{")+2,-1));assert.equal(payload.id,'tv.miqat.webos');assert.deepEqual(files.get(payload.ipkUrl),content);
+      const payload=JSON.parse(command.slice(command.indexOf(" '{")+2,-1));assert.equal(payload.id,'tv.miqat.webos');assert.deepEqual(files.get(payload.ipkUrl),content);
       if(issuedQr)assert(identityReads>=uploadIdentityReads+2,'Paired Install must check the grant around the final version read');
-      if(issuedQr || command.startsWith('apps=')){
-        const expected=command.match(/ = ([a-f0-9]{32}) \]/)?.[1];
-        assert.ok(expected,'A paired update must recheck the app list on the TV');
-        const guard='apps=$('+list+') && sum=$(printf \'%s\' "$apps" | md5sum) && [ "${sum%% *}" = '+expected
-          +' ] || { rm -f '+payload.ipkUrl+'; exit 1; }; exec ';
-        assert(command.startsWith(guard+'/usr/bin/luna-send-pub -i '));
-        if(createHash('md5').update(JSON.stringify(apps(version))).digest('hex')!==expected){
-          assert(files.delete(payload.ipkUrl));stream.exit(1);stream.end();return;
-        }
-      }
+      assert.equal(reservation,payload.ipkUrl);
+      assert(command.includes('set -- '+reservation+'.claim-*;'));
+      assert(!command.includes('dev/listApps'));
       installs++;
       if(disconnectAction!=='install/disconnect')stream.write(JSON.stringify({returnValue:true,details:{state:'STARTING'}})+'\n');
-      if(disconnectAction==='install/starting'){disconnectAction=null;return done();}
+      if(disconnectAction==='install/starting'){disconnectAction=null;reservation=null;return done();}
       if(installs===1||disconnectAction==='install/refuse'){
         disconnectAction=null;return json({returnValue:true,details:{state:'FAILED',reason:'fixture refusal'}});
       }
       version=packageVersion;
-      if(disconnectAction==='install/disconnect'){disconnectAction=null;return client.end();}
+      if(disconnectAction==='install/disconnect'){disconnectAction=null;reservation=null;return client.end();}
       stream.write(JSON.stringify({returnValue:true,details:{state:'INSTALLED'}})+'\n');return;
     }
     if(command.includes('luna://com.webos.applicationManager/launch')){
@@ -160,6 +161,8 @@ const listen=(server,port)=>new Promise((resolve,reject)=>{server.once('error',r
   assert.equal(partialReads,2,'both update paths received a partial final version reply over SSH');
   assert.equal(identityTimeouts,2,'both verified update paths lost the paired LAN service while SSH stayed connected');
   assert.equal(authenticated,44,'the remembered Updates path authenticates each check and install and reconnects only when requested');
+  assert.equal(contended,1,'Another update must stop before sending Install');
+  assert.equal(reservation,null);
   assert.equal(installs,8,'the unconfirmed Install is never replayed');
   assert.equal(launches,2,'the unconfirmed Launch is never replayed');
   assert.equal(files.size,6,'only refused or unconfirmed installations leave fixture package files');

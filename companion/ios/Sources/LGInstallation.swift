@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import MiqatKit
+import OSLog
 
 struct LGInstallation {
     static let responseLimit = 1024 * 1024
@@ -57,34 +58,19 @@ struct LGInstallation {
     }
 
     func installedVersion() async throws -> String? {
-        try await snapshot().version
-    }
-
-    private static let list = luna("com.webos.applicationManager/dev/listApps", json: #"{"subscribe":false}"#)
-
-    private static func installGuard(_ reply: Data, cleanup: Command) -> String {
-        var bytes = reply
-        while bytes.last == 10 { bytes.removeLast() }
-        let expected = Insecure.MD5.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-        return "apps=$(\(list.text)) && sum=$(printf '%s' \"$apps\" | md5sum) && [ \"${sum%% *}\" = \(expected) ] "
-            + "|| { \(cleanup.text); exit 1; }; exec "
-    }
-
-    private func snapshot() async throws -> (version: String?, reply: Data) {
-        let data = try await execute(Self.list)
+        let data = try await execute(Self.luna("com.webos.applicationManager/dev/listApps", json: #"{"subscribe":false}"#))
         guard let apps = try Self.reply(data).apps else { throw Failure.invalidResponse }
         let matches = apps.filter { $0.id == LgPackage.packageID }
         guard matches.count <= 1 else { throw Failure.invalidResponse }
-        guard let match = matches.first else { return (nil, data) }
+        guard let match = matches.first else { return nil }
         guard let version = match.version else { throw Failure.invalidResponse }
         guard WebOsRelease.shared.validVersion(version: version) else { throw Failure.invalidResponse }
-        return (version, data)
+        return version
     }
 
     @discardableResult
-    private func requireEligible(_ version: String, updateOnly: Bool) async throws -> (version: String, reply: Data) {
-        let installed = try await snapshot()
-        let current = installed.version ?? ""
+    private func requireEligible(_ version: String, updateOnly: Bool) async throws -> String {
+        let current = try await installedVersion() ?? ""
         let versions = WebOsRelease.shared
         guard versions.canInstallPackage(installed: current, candidate: version, updateOnly: updateOnly) else {
             if let order = versions.compareVersions(left: version, right: current), order.intValue < 0 {
@@ -92,7 +78,7 @@ struct LGInstallation {
             }
             throw Failure.unconfirmed
         }
-        return (current, installed.reply)
+        return current
     }
 
     typealias UpdateCheck = @MainActor @Sendable () async throws -> String?
@@ -102,9 +88,9 @@ struct LGInstallation {
         guard try LgPackage.version(of: file) == version else { throw Failure.changedPackage }
         try await requireEligible(version, updateOnly: verifyUpdate != nil)
         let digest = try Self.transferDigest(file, verifiedSHA256: verifiedSHA256)
-        let remote = "\(Self.folder)/miqat-\(UUID().uuidString.lowercased()).ipk"
-        var prefix = ""
-        let cleanup = Command("rm -f \(remote)")
+        let slot = LgInstallSlot(id: UUID().uuidString.lowercased())
+        let remote = slot.packagePath
+        let cleanup = Command(slot.release + "; rm -f \(remote)")
         _ = try await execute(Command("mkdir -p \(Self.folder)"))
         do {
             await report(.sending(0))
@@ -118,29 +104,48 @@ struct LGInstallation {
             let remoteHash = String(data: hashReply, encoding: .ascii)?.split(whereSeparator: \.isWhitespace).first
             guard remoteHash == digest[...] else { throw Failure.transferMismatch }
             await report(.installing)
+            _ = try await verifyUpdate?()
+            let reservation = try await execute(Command(slot.reserve))
+            guard reservation == Data("ready".utf8) else { throw Failure.disconnected }
+            let installed = try await requireEligible(version, updateOnly: verifyUpdate != nil)
             if let verifyUpdate {
-                _ = try await verifyUpdate()
-                let installed = try await requireEligible(version, updateOnly: true)
                 guard let paired = try await verifyUpdate(),
-                      WebOsRelease.shared.compareVersions(left: installed.version, right: paired)?.intValue == 0 else {
+                      WebOsRelease.shared.compareVersions(left: installed, right: paired)?.intValue == 0 else {
                     throw Failure.unconfirmed
                 }
-                prefix = Self.installGuard(installed.reply, cleanup: cleanup)
             }
         } catch {
-            if !Task.isCancelled { _ = try? await execute(cleanup) }
+            await clean(cleanup)
             throw error
         }
 
         let install = Self.luna("com.webos.appInstallService/dev/install",
                                 json: #"{"id":"\#(LgPackage.packageID)","ipkUrl":"\#(remote)","subscribe":true}"#,
-                                streaming: true, prefix: prefix)
-        let response = try await execute(install)
-        guard try Self.installCompleted(response) else { throw Failure.missingConfirmation }
+                                streaming: true, prefix: slot.begin)
+        var confirmed = false
+        do {
+            let response = try await execute(install)
+            guard try Self.installCompleted(response) else { throw Failure.missingConfirmation }
+            confirmed = true
+            await report(.verifyingVersion)
+            guard try await installedVersion() == version else { throw Failure.unconfirmed }
+        } catch {
+            if confirmed || (error as? Failure) == .refused {
+                await clean(Command(slot.release))
+            }
+            throw error
+        }
+        await clean(cleanup)
+    }
 
-        await report(.verifyingVersion)
-        guard try await installedVersion() == version else { throw Failure.unconfirmed }
-        if !Task.isCancelled { _ = try? await execute(cleanup) }
+    private func clean(_ command: Command) async {
+        guard !Task.isCancelled else { return }
+        do {
+            _ = try await execute(command)
+        } catch {
+            Logger(subsystem: "tv.miqat.ios", category: "TV packages")
+                .error("LG installation cleanup failed (\((error as NSError).code))")
+        }
     }
 
     func launch(ifAuthorized authorize: @MainActor () async -> Bool) async throws -> Bool {

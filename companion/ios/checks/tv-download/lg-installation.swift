@@ -10,7 +10,7 @@ enum LGInstallationCheck {
         try await LGInstallation(transport: valid).install(package, version: "0.2.28") { _ in }
         try await checkLaunch(valid)
         let journey = await valid.commands
-        precondition(journey == ["list", "prepare", "upload", "digest", "install", "list", "clean", "launch"])
+        precondition(journey == ["list", "prepare", "upload", "digest", "list", "install", "list", "clean", "launch"])
 
         let upgrade = TV(digest: digest, before: "0.2.9", after: "0.2.28")
         try await LGInstallation(transport: upgrade).install(package, version: "0.2.28", verifyUpdate: { "0.2.9" }) { _ in }
@@ -18,11 +18,9 @@ enum LGInstallationCheck {
         precondition(updated == ["list", "prepare", "upload", "digest", "list", "install", "list", "clean"])
 
         let concurrent = TV(digest: digest, before: "0.2.9", after: "0.2.28")
-        try await rejects(package, on: concurrent, with: .refused,
-                          after: ["list", "prepare", "upload", "digest", "list", "clean"], verifyUpdate: {
-            if await concurrent.commands.last == "list" { await concurrent.changeInstalled(to: "0.2.28") }
-            return "0.2.9"
-        })
+        await concurrent.reserveForOtherPhone()
+        try await rejects(package, on: concurrent, with: .disconnected,
+                          after: ["list", "prepare", "upload", "digest", "clean"], verifyUpdate: { "0.2.9" })
 
         let mismatched = TV(digest: digest, before: "0.2.9", after: "0.2.28")
         try await rejects(package, on: mismatched, with: .unconfirmed,
@@ -37,7 +35,7 @@ enum LGInstallationCheck {
         let fresh = TV(digest: digest, after: "0.2.28")
         try await LGInstallation(transport: fresh).install(package, version: "0.2.28") { _ in }
         let installed = await fresh.commands
-        precondition(installed == ["list", "prepare", "upload", "digest", "install", "list", "clean"])
+        precondition(installed == ["list", "prepare", "upload", "digest", "list", "install", "list", "clean"])
 
         for installedVersion in [nil, "0.2.28", "0.2.28.0", "0.2.100"] as [String?] {
             let paired = TV(digest: digest, before: installedVersion, after: "0.2.28")
@@ -62,15 +60,15 @@ enum LGInstallationCheck {
         let refused = TV(digest: digest, after: "0.2.28",
                          terminal: #"{"returnValue":true,"details":{"state":"FAILED"}} "#)
         try await rejects(package, on: refused, with: .refused,
-                          after: ["list", "prepare", "upload", "digest", "install"])
+                          after: ["list", "prepare", "upload", "digest", "list", "install"])
 
         let stalled = TV(digest: digest, after: "0.2.28", terminal: "")
         try await rejects(package, on: stalled, with: .missingConfirmation,
-                          after: ["list", "prepare", "upload", "digest", "install"])
+                          after: ["list", "prepare", "upload", "digest", "list", "install"])
 
         let stale = TV(digest: digest, after: "0.2.27")
         try await rejects(package, on: stale, with: .unconfirmed,
-                          after: ["list", "prepare", "upload", "digest", "install", "list"])
+                          after: ["list", "prepare", "upload", "digest", "list", "install", "list"])
 
         let partial = try LGInstallation.installCompleted(Data(#"{"returnValue":true,"details":{"state":"INSTALLED"}"#.utf8))
         precondition(!partial)
@@ -406,6 +404,9 @@ enum LGInstallationCheck {
         let uploadFailure: LGInstallation.Failure?
         var commands: [String] = []
         var uploadedPath: String?
+        private var reserved: String?
+
+        func reserveForOtherPhone() { reserved = "other" }
         private var beforeVersionReply: (@Sendable () async throws -> Void)?
 
         init(digest: String, before: String? = nil, after: String,
@@ -421,18 +422,14 @@ enum LGInstallationCheck {
         func changeInstalled(to version: String?) { before = version }
         func failVersionRead(_ action: @escaping @Sendable () async throws -> Void) { beforeVersionReply = action }
 
-        private func apps(_ version: String?) -> Data {
-            let app = version.map { #"{"id":"tv.miqat.webos","version":"\#($0)"}"# } ?? ""
-            return Data(#"{"returnValue":true,"apps":[\#(app)]}"#.utf8)
-        }
-
         func run(_ command: LGInstallation.Command, progress: @Sendable (Double) async -> Void) async throws -> Data {
             let text = command.text
-            if !command.streamsInstallStatus && text.contains("/dev/listApps ") {
+            if text.contains("/dev/listApps ") {
                 let version = commands.contains("install") ? after : before
                 commands.append("list")
                 try await beforeVersionReply?()
-                return apps(version)
+                let app = version.map { #"{"id":"tv.miqat.webos","version":"\#($0)"}"# } ?? ""
+                return Data(#"{"returnValue":true,"apps":[\#(app)]}"#.utf8)
             }
             if text == "mkdir -p /media/developer/temp" {
                 commands.append("prepare")
@@ -451,23 +448,22 @@ enum LGInstallationCheck {
                 commands.append("digest")
                 return Data("\(digest)  \(path)\n".utf8)
             }
+            if let path = uploadedPath, text.contains("mine=\(path).claim-$now;") {
+                guard reserved == nil else { return Data("busy".utf8) }
+                reserved = path
+                return Data("ready".utf8)
+            }
             if let path = uploadedPath, text.contains("/dev/install "), text.contains("\"ipkUrl\":\"\(path)\""),
                text.contains("\"id\":\"tv.miqat.webos\""), command.streamsInstallStatus {
-                if commands.last == "list" {
-                    let current = Insecure.MD5.hash(data: apps(before)).map { String(format: "%02x", $0) }.joined()
-                    precondition(text.contains("/dev/listApps ") && text.contains("rm -f \(path); exit 1; }; exec "))
-                    guard text.contains(" = \(current) ]") else {
-                        commands.append("clean")
-                        throw LGInstallation.Failure.refused
-                    }
-                }
+                precondition(reserved == path && text.contains("set -- \(path).claim-*;"))
                 commands.append("install")
                 if terminal == "disconnected" { throw LGInstallation.Failure.disconnected }
                 let started = #"{"returnValue":true,"details":{"state":"{} still working \"TV\""},"extra":[{"nested":true}]}"#
                 return Data((started + "\n" + terminal).utf8)
             }
-            if let path = uploadedPath, text == "rm -f \(path)" {
-                commands.append("clean")
+            if let path = uploadedPath, text.hasPrefix("for d in \(path).claim-*;") {
+                if reserved == path { reserved = nil }
+                if text.hasSuffix("; rm -f \(path)") { commands.append("clean") }
                 return Data()
             }
             if text.contains("applicationManager/launch "), text.contains("\"id\":\"tv.miqat.webos\"") {
