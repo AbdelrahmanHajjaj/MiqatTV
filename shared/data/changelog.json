@@ -1,6 +1,10 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "On iPhone, Stop Radio and Cancel Test Adhan remain available during a temporary refresh failure if the paired TV had offered them.",
+     "ar": "على آيفون، يظل إيقاف الراديو وإلغاء الأذان التجريبي متاحين عند تعذّر تحديث أدوات التحكّم مؤقتًا إذا كان التلفاز المقترن قد أتاحهما."},
+    {"en": "On Android, you can still stop TV radio or cancel a test Adhan if the paired TV previously offered that action and its controls temporarily fail to refresh.",
+     "ar": "على أندرويد، يمكنك إيقاف راديو التلفاز أو إلغاء الأذان التجريبي إذا سبق أن أتاح التلفاز المقترن هذا الخيار وتعذّر تحديث أدوات التحكّم مؤقتًا."},
     {"en": "On LG, a paired phone can select the TV’s saved Custom palette, more backgrounds, and its system language and clock format.",
      "ar": "على تلفاز LG، يمكنك من الهاتف المقترن اختيار لوحة الألوان المخصّصة المحفوظة وخلفيات إضافية ولغة النظام وتنسيق ساعته."},
     {"en": "A paired phone can select City default for the calculation method and Automatic for digits on Android TV.",

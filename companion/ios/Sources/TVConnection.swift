@@ -245,29 +245,16 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
                                   recording: recording, progress: progress)
     }
 
-    @MainActor func remote(for tv: PairedTV) async throws -> TVRemoteState {
-        let version = try await pairedVersion(tv, remote: true)
-        return try await inventory(tv, version: version)
-    }
-
-    @MainActor private func inventory(_ tv: PairedTV, version: Int32) async throws -> TVRemoteState {
-        do {
-            let state = try await exchange("remote", as: TVRemoteState.self, credential: tv.credential, expected: version)
-            guard let supported = state.supported(allowed: TVProtocol.current.commands) else { throw TVConnectionError.invalid }
-            return supported
-        } catch TVConnectionError.remoteUnavailable {
-            TVConnectionError.report(TVConnectionError.remoteUnavailable, action: "Read remote inventory")
-            return .unavailable
-        }
-    }
-
-    @MainActor func command(_ id: String, value: String, on tv: PairedTV) async throws -> TVRemoteState.Result {
-        let version = try await pairedVersion(tv, remote: true)
-        let state = try await inventory(tv, version: version)
-        guard state.permits(id, value: value, fresh: true, allowed: TVProtocol.current.commands)
-        else { return .init(status: .unavailable) }
-        return try await exchange("command", as: TVRemoteState.Result.self, body: ["id": id, "value": value],
-                                  credential: tv.credential, expected: version)
+    @MainActor func remote(for tv: PairedTV) -> TVRemoteClient {
+        TVRemoteClient(grant: tv.grantID, local: TVProtocol.current.version, allowed: TVProtocol.current.commands,
+            identity: { try await self.pairedVersion(tv, remote: true) },
+            inventory: { version in
+                try await self.exchange("remote", as: TVRemoteState.self, credential: tv.credential, expected: version)
+            },
+            post: { version, id, value in
+                try await self.exchange("command", as: TVRemoteState.Result.self, body: ["id": id, "value": value],
+                                        credential: tv.credential, expected: version)
+            })
     }
 
     @MainActor func request<Result: Decodable>(_ path: String, as type: Result.Type, body: [String: Any]? = nil,
@@ -323,12 +310,7 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
         }
         let (bytes, response) = try await connection.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw TVConnectionError.unconfirmed }
-        try TVPeerResponse.validate(http, path: path, limit: TVProtocol.current.maxResponseBytes)
-        var result = Data()
-        for try await byte in bytes {
-            guard result.count < TVProtocol.current.maxResponseBytes else { throw TVConnectionError.invalid }
-            result.append(byte)
-        }
+        let result = try await TVPeerResponse.read(bytes, http: http, path: path, limit: TVProtocol.current.maxResponseBytes)
         try Task.checkCancellation()
         try checkAccess()
         return try TVPeerResponse.decode(result, http: http, path: path, local: TVProtocol.current.version, expected: expected, pending: pending, as: type)

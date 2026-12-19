@@ -8,6 +8,7 @@ import android.view.*;
 import android.widget.*;
 
 import org.json.*;
+import tv.miqat.core.CompanionProtocol;
 
 /** Foreground remote commands and readback; no cached command is replayed automatically. */
 final class TvRemoteUi {
@@ -164,7 +165,7 @@ final class TvRemoteUi {
                             new JSONObject()
                                     .put("kind", id.equals("radio.play") ? "radio" : "adhan")
                                     .put("state", "playing"));
-                if (id.equals("radio.stop") || id.equals("tests.cancel"))
+                if (CompanionProtocol.INSTANCE.isStopCommand(id))
                     data.put("media", new JSONObject().put("kind", "").put("state", "idle"));
                 if (id.equals("device.inputs")) data.put("input", value);
             } catch (Exception error) {
@@ -178,11 +179,8 @@ final class TvRemoteUi {
         a.networkMessage = "sending_command";
         a.network(
                 () -> {
-                    boolean stopping = id.equals("radio.stop") || id.equals("tests.cancel");
-                    if (stopping && !target.online && !target.connect())
-                        throw new java.io.IOException();
                     JSONObject result = target.command(id, value);
-                    if (result.optString("status").equals("accepted"))
+                    if (CompanionProtocol.INSTANCE.refreshAfterCommand(result.getString("status")))
                         try {
                             target.readRemote();
                         } catch (Exception disconnected) {
@@ -213,7 +211,7 @@ final class TvRemoteUi {
     Button commandButton(LinearLayout parent, String id, String icon, String label) {
         Button button = a.views.iconButton(parent, icon, label, () -> sendCommand(id, ""));
         button.setTag(id);
-        boolean stopping = id.equals("radio.stop") || id.equals("tests.cancel");
+        boolean stopping = CompanionProtocol.INSTANCE.isStopCommand(id);
         button.setEnabled(
                 !a.networkBusy
                         && commandOffered(id)
