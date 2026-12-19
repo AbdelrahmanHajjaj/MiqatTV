@@ -1077,7 +1077,7 @@ final class FirstUseTests: XCTestCase {
         reveal(changelog, in: app)
         tap(changelog)
         XCTAssertTrue(app.navigationBars[arabic ? "سجل التغييرات" : "Changelog"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "0.7.20")).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "0.8.0")).firstMatch.waitForExistence(timeout: 10))
         tap(app.navigationBars.buttons.firstMatch)
         let credits = app.buttons[arabic ? "شكر وتقدير" : "Credits"]
         reveal(credits, in: app)
