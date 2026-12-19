@@ -3,81 +3,15 @@
 
 ## Unreleased
 
-- The in-app changelog shows only the latest release in your language. On TV, scroll with the remote.
-- Save or share a settings file between Android and iPhone. Choose which categories to include and review what will be overwritten before importing.
-- Save an Android TV installation file on your phone for a manual update by USB, even when the paired TV is offline.
-- Miqat checks the installed version before updating a paired LG TV. If the connection drops, you can retry with the verified file for up to ten minutes while setup stays open.
-- LG setup keeps the passphrase while you stay in the guide. Turn on Remember to keep it for later.
-- The phone countdown option now names the date card. On Android, ambient lighting follows your digit preference and pairing again from Manage TV Apps returns to the TV overview.
+- Share settings by category. Confirm what to overwrite before importing.
+- Save Android TV updates for USB or retry an interrupted LG update.
 
 ## v0.8.0
 
-- On iPhone, Manage TV Apps lets you retry after reopening Miqat or scan again if the pairing has changed.
-- If Manage TV Apps loses contact, Android asks you to reopen Miqat on the selected TV before continuing.
-- On iPhone, Stop Radio and Cancel Test Adhan remain available during a temporary refresh failure if the paired TV had offered them.
-- On Android, you can still stop TV radio or cancel a test Adhan if the paired TV previously offered that action and its controls temporarily fail to refresh.
-- On LG, a paired phone can select the TV’s saved Custom palette, more backgrounds, and its system language and clock format.
-- A paired phone can select City default for the calculation method and Automatic for digits on Android TV.
-- After a phone update, you can still use the remote controls offered by a previously paired TV. Miqat tells you when settings sync needs an update.
-- On iPhone, rescanning a paired TV can recover its new address or confirm an interrupted pairing.
-- The phone calendar’s Today button returns to today. Settings choices stack when their labels need more room.
-- Android TV tells you when a paired device needs a Miqat update to sync.
-- On Android, rescan a moved TV or finish an interrupted pairing without losing your other saved TVs.
-- LG TVs show which paired device needs a Miqat update before settings can sync.
-- Rotating your Android phone while pairing a TV keeps the same verification code, including when you opened Miqat from a prayer notification.
-- iPhone checks the paired TV before syncing settings or sending a remote command.
-- Android phones check which paired TV is responding and tell you which device needs an update.
-- Turn on “Install updates automatically” in About to install updates in the background at local midnight on Miqat Phone and Android TV. Pressing Back keeps an update running. If it fails, Miqat lets you know the next time you open it.
-- After an Android phone restarts, newly scheduled test alerts still arrive and results from before the restart are cleared.
-- GitHub preview builds now include pending changes in the in-app changelog.
-- Android TV rejects theme files with repeated fields.
-- Phones confirm a saved Custom TV theme after reconnecting when the save reply is lost.
-- On Android 12 and later, updates from About on Miqat Phone and Android TV install without Android’s confirmation screen.
-- On Android TV, Arabic Changelog and Credits paragraphs read from right to left.
-- Miqat opens again on older LG TVs running webOS 2.2.
-- LG About adds Changelog and Credits pages; the remote's Up and Down scroll them.
-- LG adds eight Background choices, including the theme’s own artwork and Daylight, which follows the TV’s clock.
-- Android TV shows Changelog and Credits in a Miqat-themed popup that the remote scrolls and that follows Interface size, including the changelog after an update.
-- Check online in phone location settings compares the six calculated prayer times with AlAdhan.
-- iPhone About adds Changelog and Credits pages.
-- Credits in About are grouped into sections such as Fonts and Libraries, each a list, on every Miqat app; changelog releases are headed in bold on Android.
-- Start or stop the selected station with the Radio switch in Android TV settings.
-- On LG webOS, open TV network settings from Miqat’s new Network section.
-- On Android phones, turn on Reduce motion in Appearance & display to limit animations in Miqat.
-- Check for a newer stable version from About on LG. Install updates through Miqat Phone.
-- Device health in Settings shows whether your prayer location is confirmed, plus alert status and notification permissions.
-- On Android TV, choose City default under Calculation method to follow the recommendation for your selected city.
-- LG Appearance adds ambient lighting and can rotate the Home theme and background every 15 or 30 minutes.
-- LG adds App focus lighting on Home and a Reduce motion switch for the lighting transition.
-- On Android and iPhone, choose City default under Calculation method to use the method recommended for your city.
-- On Android TV, choose Automatic under Digits to use Eastern Arabic digits in Arabic and Western digits in English.
-- Language and Clock on LG can follow the TV's settings. The clock uses 12-hour time when the TV and browser provide no hour format.
-- On Android TV, turn off Scheduled alerts to pause reminders, spoken announcements and the Adhan. Turn it back on to resume with your saved settings.
-- On Android TV, open Home directly from Home & appearance.
-- Set the room direction on LG webOS to see where the Qibla is when you face the TV.
-- LG Radio settings add a switch to start or stop the selected station. If the stream ends or fails, the switch turns off and Settings stays open.
-- Android TV can use the TV’s time zone or a fixed UTC offset for prayer times, dates and reminders.
-- On Android TV, the online prayer-time comparison fits larger Interface sizes and scrolls with the remote.
-- On LG webOS, hold OK in All apps to arrange your favourites. In Appearance, choose one or two rows of favourites on Home.
-- On Android TV, the prayer bar can close after 10, 20 or 30 seconds without a remote key press. Manual closing remains the default.
-- On Android TV, choose a prayer to preview its reminder banner, card, spoken reminders or Adhan. You can also schedule a test for 30 seconds later and cancel it. Stop on a paired phone ends only the Adhan preview started from the phone. A scheduled Adhan closes any active Adhan preview.
-- Open a full-screen clock with the next prayer from Display & controls on Android TV.
-- Choose System under Clock to follow your Android phone or iPhone’s 12- or 24-hour time setting.
-- On Android TV and phones, Reset adjustments clears all six prayer time offsets and keeps your Hijri adjustment and alert settings.
-- Appearance settings on Android phone and iPhone include a shortcut back to Prayer Home.
-- Android and iPhone prayer alerts add a default reminder time, optional spoken notices, and Adhan switches for all prayers or each prayer. On Android, new spoken notices inherit the vibration settings of their prayer or reminder notification channel.
-- Android phone and iPhone add ambient lighting and can rotate the Prayer Home theme and background every 15 or 30 minutes.
-- Android phone and iPhone can close the Adhan screen after the Adhan or after 1, 5 or 10 minutes.
-- On Android and iPhone, choose from 16 more backgrounds, including geometric patterns, the current theme’s artwork and Daylight, which follows your phone’s clock.
-- On Android and iPhone, choose a prayer to preview the short or full Adhan, spoken reminders, and announcements, or schedule a background test. On iPhone, you can cancel a pending test after reopening Miqat.
-- Android phone and iPhone let you show or hide the next-prayer countdown in the date and city card, and choose which prayer times appear. Reset layout restores the default layout.
-- On Android and iPhone, the Quran Radio switch starts or stops the selected station. Turn on Resume after Adhan to continue listening after Miqat’s Adhan.
-- On Android phones, the Quran Radio notification shows when playback is paused and clears when you stop it.
-- On iPhone, you can start another Test Adhan when the previous countdown ends.
-- Create or import a custom theme on Android phone and iPhone, then preview and apply it in Appearance settings. Background shading adapts to keep text readable. Android Radio artwork follows the saved theme and background.
-- On LG TVs, choose Custom in Appearance to edit palette colours with the remote. Apply theme saves the colours and background while keeping text readable.
-- Android phone and iPhone add a Clock screen with the local time, Hijri date and next prayer.
-- Fixed an intermittent failure when pairing a phone with an LG TV for the first time.
+- Set reminders and preview the Adhan for each prayer.
+- See the next prayer on the new clock or add a countdown to Home.
+- Choose your own colors and rotate backgrounds automatically.
+- Let Quran Radio resume automatically after the Adhan.
 
 ## v0.7.21
 

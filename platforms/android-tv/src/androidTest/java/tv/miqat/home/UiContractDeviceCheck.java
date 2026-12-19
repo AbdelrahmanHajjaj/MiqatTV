@@ -1381,6 +1381,7 @@ final class UiContractDeviceCheck {
                 Spanned text = (Spanned) body.getText();
                 String contents = text.toString();
                 boolean credits = id.equals("credits");
+                if (!credits) check(!contents.contains("\n\n"), "TV changelog shows a single release");
                 String heading = credits ? about.rtl ? "الخطوط" : "Fonts" : contents.split("\n", 2)[0];
                 String firstItem = credits ? about.rtl ? "Amiri من خالد حسني" : "Amiri by Khaled Hosny" : "";
                 int start = contents.indexOf(heading + "\n• " + firstItem);
@@ -1402,7 +1403,7 @@ final class UiContractDeviceCheck {
             });
             test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
             onMain(test, () -> check("about.text".equals(about.getCurrentFocus().getTag()), "Up keeps focus in the TV " + id + " popup"));
-            if (id.equals("changelog")) check(more[0], "The TV changelog is longer than the page at " + scale + "%");
+            if (id.equals("credits")) check(more[0], "TV credits exercise remote scrolling at " + scale + "%");
             for (int i = 0; i < 300 && more[0]; i++) {
                 test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
                 SystemClock.sleep(40);

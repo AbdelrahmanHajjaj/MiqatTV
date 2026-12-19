@@ -1579,16 +1579,20 @@ const server = http.createServer((req, res) => {
           const headings = (await text.innerText()).replace(/[\u2066\u2069]/g, '').split('\n')
             .filter(line => /^(ميقات|Miqat) \d+\.\d+\.\d+$/.test(line));
           assert.deepEqual(headings, [releaseNotes.title[lang].replace('{version}', latest.version)]);
-          assert.ok(await text.evaluate(el => el.scrollHeight > el.clientHeight), 'the changelog is taller than the page');
-          for (let i = 0; i < 200 && await text.evaluate(el => el.scrollTop + el.clientHeight < el.scrollHeight - 1); i++) await page.keyboard.press('ArrowDown');
-          assert.ok(await text.evaluate(el => el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1), 'Down reaches the end of the changelog');
-          await page.keyboard.press('ArrowUp');
-          assert.ok(await text.evaluate(el => el.scrollTop + el.clientHeight < el.scrollHeight - 1), 'Up scrolls back');
+          const [bundled] = require('../../companion/android-shared/src/main/assets/changelog.json').releases;
+          assert.deepEqual(await text.locator('li').allTextContents(), bundled.changes.map(change => change[lang]));
         } else {
           assert.match(await text.innerText(), /Batoul Apps/, 'credits name the prayer-time library');
           assert.ok(await text.locator('h2').count() >= 5, 'credits are grouped into sections');
           assert.ok(await text.locator('li').evaluateAll(items => items.length >= 5 && items.every(el => !/^•|\n/.test(el.textContent))), 'credits keep one line per item');
         }
+        const overflow = await text.evaluate(el => el.scrollHeight > el.clientHeight);
+        if (action === 'about-credits') assert.ok(overflow, 'credits exercise scrolling with the remote');
+        for (let i = 0; i < 200 && await text.evaluate(el => el.scrollTop + el.clientHeight < el.scrollHeight - 1); i++) await page.keyboard.press('ArrowDown');
+        assert.ok(await text.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1), 'the last line is reachable');
+        await page.keyboard.press('ArrowUp');
+        assert.ok(await text.evaluate(el => el.scrollHeight <= el.clientHeight ? el.scrollTop === 0 :
+          el.scrollTop + el.clientHeight < el.scrollHeight - 1), 'Up scrolls back or keeps a short page in place');
         if (capture && uiScale === 150) await page.screenshot({path:path.join(shots,action+'-'+lang+'.png')});
         await page.keyboard.press('Escape');
         assert.equal(await page.locator(':focus').getAttribute('data-action'), action, 'Back returns to the opener');
