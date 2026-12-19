@@ -91,7 +91,6 @@ final class LgSetup {
     void source(String channel, boolean local) {
         if (this.local != local || !this.channel.equals(channel)) {
             discardPublicPackage();
-            downloadOnConnect = true;
             selected = null;
             preview = false;
         }

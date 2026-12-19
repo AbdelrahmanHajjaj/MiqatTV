@@ -158,7 +158,7 @@ final class LgInstall implements AutoCloseable {
         LgPackage checked=LgPackage.read(pkg.file);
         if(!checked.version.equals(pkg.version))throw new IOException("Selected IPK changed");
         requireEligible(pkg, updateOnly);
-        LgInstallSlot slot = new LgInstallSlot(UUID.randomUUID().toString());
+        LgInstallSlot slot = new LgInstallSlot(UUID.randomUUID().toString(), pkg.reservationOwner);
         String remote = slot.getPackagePath();
         boolean cleanup = false;
         boolean release = false;

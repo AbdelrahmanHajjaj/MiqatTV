@@ -178,9 +178,16 @@ final class PhoneStore {
     }
 
     void save(Context context) throws Exception {
+        save(context, false);
+    }
+
+    void save(Context context, boolean saveAlertChoice) throws Exception {
         String stored = serialize();
         synchronized (LOCK) {
-            if (!preferences(context).edit().putString("settings", stored).commit())
+            SharedPreferences.Editor edit = preferences(context).edit().putString("settings", stored);
+            if (saveAlertChoice)
+                edit.putBoolean("onboarding-enable-with-permission", Boolean.parseBoolean(value("reminders.enabled")));
+            if (!edit.commit())
                 throw new IOException("Phone settings could not be saved");
         }
     }

@@ -99,7 +99,7 @@ final class LgInstallCheck {
             LanCheck.rejects(() -> tv.install(pkg, () -> {
                 if (verified.getAndSet(true)) {
                     try {
-                        tv.install(pkg, () -> "0.2.0", (stage, percent) -> { });
+                        tv.install(LgPackage.read(fixture), () -> "0.2.0", (stage, percent) -> { });
                         throw new AssertionError("A competing update installed during the last pairing check");
                     } catch (LgInstall.OperationUnconfirmed busy) {
                         android.util.Log.i("LgInstallCheck", "Competing update stopped", busy);
@@ -559,19 +559,26 @@ final class LgInstallCheck {
                         LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.getWindow().getDecorView().findViewWithTag("lg.connect") != null);
                         PhoneUiCheck.on(test, () -> CompanionCheck.check(staged.isFile() == !expired && phone.body.findViewWithTag("lg.install") == null,
                                 "Switching from Updates to the guide must keep only an unexpired package until explicit reconnect"));
+                        if (expired)
+                            PhoneUiCheck.on(test, () -> phone.lgSetup.source("staging", false));
                         reconnectOffline(test, phone);
-                        boolean older = scenario == DirectCase.FINAL_READ || scenario == DirectCase.STARTING;
+                        if (scenario == DirectCase.STARTING) {
+                            LiveUiCheck.click(test, phone, "lg.install");
+                            LiveUiCheck.confirmDialog(test, phone.t("lg_install_confirm") + "\nMiqat " + version, phone.t("lg_install"));
+                            LiveUiCheck.untilUi(test, () -> !phone.networkBusy && !staged.exists());
+                        }
                         PhoneUiCheck.on(test, () -> {
-                            if (expired) CompanionCheck.check(phone.body.findViewWithTag("lg.download") != null,
-                                    "An expired handoff must require an explicit Download");
-                            CompanionCheck.check(staged.exists() == older && (phone.body.findViewWithTag("lg.install") != null) == older,
-                                    "Reconnect must use the current LG version before offering manual Install");
-                            if (older) {
+                            if (expired)
+                                CompanionCheck.check(phone.body.findViewWithTag("lg.download") != null,
+                                        "Changing channels after expiry must require explicit Download");
+                            if (scenario == DirectCase.FINAL_READ) {
+                                CompanionCheck.check(staged.exists() && phone.body.findViewWithTag("lg.install") != null,
+                                        "Reconnect to the older TV must offer manual Install");
                                 phone.lgSetup.expirePublicPackage(android.os.SystemClock.elapsedRealtime()
                                         + tv.miqat.core.WebOsRelease.INSTANCE.getPackageRetryWindowMillis());
-                                CompanionCheck.check(!staged.exists() && phone.body.findViewWithTag("lg.install") == null,
-                                        "An expired direct LG package cannot be installed");
                             }
+                            CompanionCheck.check(!staged.exists() && phone.body.findViewWithTag("lg.install") == null,
+                                    "Reconnect must remove superseded or installed packages");
                             phone.lgSetup.close();
                         });
                     }

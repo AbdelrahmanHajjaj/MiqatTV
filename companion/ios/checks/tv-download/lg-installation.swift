@@ -448,20 +448,20 @@ enum LGInstallationCheck {
                 commands.append("digest")
                 return Data("\(digest)  \(path)\n".utf8)
             }
-            if let path = uploadedPath, text.contains("mine=\(path).claim-$now;") {
+            if let path = uploadedPath, text.contains("mine=\(path).claim-") {
                 guard reserved == nil else { return Data("busy".utf8) }
                 reserved = path
                 return Data("ready".utf8)
             }
             if let path = uploadedPath, text.contains("/dev/install "), text.contains("\"ipkUrl\":\"\(path)\""),
                text.contains("\"id\":\"tv.miqat.webos\""), command.streamsInstallStatus {
-                precondition(reserved == path && text.contains("set -- \(path).claim-*;"))
+                precondition(reserved == path && text.contains("set -- \(path).claim-"))
                 commands.append("install")
                 if terminal == "disconnected" { throw LGInstallation.Failure.disconnected }
                 let started = #"{"returnValue":true,"details":{"state":"{} still working \"TV\""},"extra":[{"nested":true}]}"#
                 return Data((started + "\n" + terminal).utf8)
             }
-            if let path = uploadedPath, text.hasPrefix("for d in \(path).claim-*;") {
+            if let path = uploadedPath, text.hasPrefix("for d in \(path).claim-") {
                 if reserved == path { reserved = nil }
                 if text.hasSuffix("; rm -f \(path)") { commands.append("clean") }
                 return Data()

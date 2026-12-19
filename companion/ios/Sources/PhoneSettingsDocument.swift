@@ -51,6 +51,7 @@ struct PhoneSettingsDocument: Codable, Transferable {
             }
         }
         guard remaining.isEmpty, next.valid else { throw CocoaError(.fileReadCorruptFile) }
+        if selected.contains("reminders.enabled") { next.setupAlerts = next.alertsEnabled }
         return next
     }
 }

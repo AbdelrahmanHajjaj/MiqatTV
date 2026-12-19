@@ -1144,8 +1144,13 @@ final class PhoneUiCheck {
                 "iPhone imports must use the resolved Fajr recording");
         check(PhoneSettingsDocument.compatible(original.data, Map.of("prayer.zone", "Asia/Riyadh", "fasting.ashura", "true"))
                 .equals(Map.of("fasting.ashura", "true")), "Import must preserve the receiving location's time zone");
+        var prefs = PhoneStore.preferences(a);
+        String setupChoice = "onboarding-enable-with-permission";
+        boolean hadChoice = prefs.contains(setupChoice);
+        boolean originalChoice = prefs.getBoolean(setupChoice, false);
+        check(prefs.edit().putBoolean(setupChoice, true).commit(), "Prepare unfinished notification setup");
         byte[] file = PhoneSettingsDocument.encode(Map.of("appearance.lighting", "42", "appearance.cycle", "15",
-                "reminders.volume", "25", "fasting.ashura", "true"));
+                "reminders.enabled", "false", "fasting.ashura", "true"));
         var parsed = PhoneSettingsDocument.read(new ByteArrayInputStream(file));
         on(test, () -> {
             a.tab("phone-settings");
@@ -1165,21 +1170,27 @@ final class PhoneUiCheck {
                 throw new AssertionError(invalid);
             }
             coverage.fileAction(a, "files.category.appearance.lighting").performClick();
-            coverage.fileAction(a, "files.category.fasting.ashura").performClick();
+            coverage.fileAction(a, "files.category.reminders.enabled").performClick();
         });
         capture(test, a, lang + "-settings-categories", capture);
         on(test, () -> coverage.fileAction(a, "files.import").performClick());
         capture(test, a, lang + "-settings-overwrite", capture);
         on(test, () -> a.phoneUi.choiceDialog.getButton(-2).performClick());
-        check(PhoneStore.read(a).values.equals(original.values), "Cancelled import wrote settings");
+        check(PhoneStore.read(a).values.equals(original.values) && prefs.getBoolean(setupChoice, false),
+                "Cancelled import wrote settings");
         on(test, () -> coverage.fileAction(a, "files.import").performClick());
         on(test, () -> coverage.fileAction(a, "files.overwrite").performClick());
         check(PhoneStore.read(a).values.equals(original.changed(Map.of("appearance.lighting", "42",
-                        "appearance.cycle", "15", "fasting.ashura", "true")).values),
+                        "appearance.cycle", "15", "reminders.enabled", "false")).values),
                 "Settings import must change only the selected values");
+        check(!prefs.getBoolean(setupChoice, true), "Finishing setup must respect imported alerts Off");
         on(test, () -> {
             a.phoneUi.save(Map.of("appearance.lighting", original.value("appearance.lighting"),
-                    "appearance.cycle", original.value("appearance.cycle"), "fasting.ashura", original.value("fasting.ashura")), false);
+                    "appearance.cycle", original.value("appearance.cycle"), "reminders.enabled", original.value("reminders.enabled")), false);
+            var restore = prefs.edit();
+            if (hadChoice) restore.putBoolean(setupChoice, originalChoice);
+            else restore.remove(setupChoice);
+            check(restore.commit(), "Restore setup alert preference");
             a.tab("prayers");
         });
     }

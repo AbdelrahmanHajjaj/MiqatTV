@@ -11,6 +11,7 @@ final class LgPackage {
     static final String ID = "tv.miqat.webos";
     static final long MAX_BYTES = 200L * 1024 * 1024;
     final String version;
+    final String reservationOwner = UUID.randomUUID().toString();
     final File file;
     private LgPackage(File file, String version) { this.file=file;this.version=version; }
 

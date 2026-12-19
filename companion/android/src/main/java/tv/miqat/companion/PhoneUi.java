@@ -1135,12 +1135,6 @@ final class PhoneUi {
         if (id.equals("about.auto-updates") && value.equals("true") && Build.VERSION.SDK_INT >= 33
                 && a.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                         != android.content.pm.PackageManager.PERMISSION_GRANTED) requestNotifications();
-        if (id.equals("reminders.enabled")
-                && !PhoneStore.preferences(a)
-                        .edit()
-                        .putBoolean(
-                                "onboarding-enable-with-permission", Boolean.parseBoolean(value))
-                        .commit()) a.notice("phone_save_failed");
         if (!id.equals("display.size")) editorFocus(id);
         if (id.equals("prayer.travel-refresh")) {
             if (value.equals("true")) {
@@ -1165,7 +1159,7 @@ final class PhoneUi {
                         && !PhoneBackgroundLocation.cancel(a))
                     throw new java.io.IOException("Could not cancel earlier location request");
                 PhoneStore next = PhoneStore.read(a).changed(changes);
-                next.save(a);
+                next.save(a, changes.containsKey("reminders.enabled") && !changes.containsKey("prayer.location-ready"));
                 settings = next;
             }
             if (redraw) pending = "";

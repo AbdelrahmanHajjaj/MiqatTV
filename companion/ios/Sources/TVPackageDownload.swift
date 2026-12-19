@@ -28,6 +28,7 @@ enum TVPackageDownload {
     }
 
     struct Package: Sendable {
+        private let reservationOwner = UUID()
         let url: URL
         let tag: String
         let version: String?
@@ -73,7 +74,8 @@ enum TVPackageDownload {
                      report: @Sendable (LGInstallation.Stage) async -> Void) async throws {
             do {
                 guard let version else { throw LGInstallation.Failure.changedPackage }
-                try await tv.install(url, version: version, verifyUpdate: verifyUpdate, verifiedSHA256: verifiedUpdate?.sha256, report: report)
+                try await tv.install(url, version: version, verifyUpdate: verifyUpdate, verifiedSHA256: verifiedUpdate?.sha256,
+                                     reservationOwner: reservationOwner, report: report)
             } catch {
                 let failed = error as? LGInstallation.Failure
                 let interrupted = failed == .missingConfirmation || TVPackageDownload.interruptedLGCheck(error) || error is CancellationError

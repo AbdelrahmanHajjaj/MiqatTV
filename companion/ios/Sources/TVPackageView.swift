@@ -203,7 +203,7 @@ struct TVPackageView: View {
             if !Task.isCancelled && self.package?.url == package.url && !lg.busy { clearPackage() }
         }
         .onChange(of: platform) { _, _ in clearPackage() }
-        .onChange(of: channel) { _, _ in clearPackage(); downloadOnConnect = true }
+        .onChange(of: channel) { _, _ in clearPackage() }
         .onAppear { if setup == .lg { lg.refreshIdentity() } }
         .onDisappear {
             stopSetup()

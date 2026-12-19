@@ -23,7 +23,7 @@ for(let offset=8;offset+60<=content.length;){
   offset+=60+size+(size%2);
 }
 assert(packageVersion,'Choose an actual Miqat IPK');
-let reservation=null,contended=0;
+let reservation=null,contended=0,reclaimed=0;
 let installs=0,launches=0,authenticated=0,keyDownloads=0,version='0.2.0';
 let nextVersionFault=null,disconnectAction=null,launchesAtRevocation=null,silentReads=0,partialReads=0;
 const now=()=>Number(process.hrtime.bigint()/1000000n);
@@ -94,16 +94,21 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
       if(disconnectAction==='transfer/stall'){disconnectAction=null;return;}
       return done(createHash('md5').update(content).digest('hex')+'  '+match[1]+'\n');
     }
-    match=command.match(/; mine=(\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)\.claim-\$now;/);
+    match=command.match(/; mine=(\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)\.claim-([a-f0-9-]{36})-\$now;/);
     if(match){
       assert(files.has(match[1]));
       if(disconnectAction==='transfer/current'){disconnectAction=null;version=packageVersion;}
-      if(reservation){contended++;return done('busy');}
-      reservation=match[1];return done('ready');
+      if(reservation){
+        if(reservation.owner!==match[2]){contended++;return done('busy');}
+        assert(command.includes('*.ipk.claim-'+reservation.owner+'-*)'));
+        assert.notEqual(reservation.path,match[1]);
+        reclaimed++;
+      }
+      reservation={path:match[1],owner:match[2]};return done('ready');
     }
-    match=command.match(/^for d in (\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)\.claim-\*;/);
+    match=command.match(/^for d in (\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)\.claim-[a-f0-9-]{36}-\*;/);
     if(match){
-      if(reservation===match[1])reservation=null;
+      if(reservation?.path===match[1])reservation=null;
       if(command.endsWith('; rm -f '+match[1]))assert(files.delete(match[1]));
       return done();
     }
@@ -124,12 +129,12 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
     if(command.includes('luna://com.webos.appInstallService/dev/install')){
       const payload=JSON.parse(command.slice(command.indexOf(" '{")+2,-1));assert.equal(payload.id,'tv.miqat.webos');assert.deepEqual(files.get(payload.ipkUrl),content);
       if(issuedQr)assert(identityReads>=uploadIdentityReads+2,'Paired Install must check the grant around the final version read');
-      assert.equal(reservation,payload.ipkUrl);
-      assert(command.includes('set -- '+reservation+'.claim-*;'));
+      assert.equal(reservation.path,payload.ipkUrl);
+      assert(command.includes('set -- '+reservation.path+'.claim-'+reservation.owner+'-*;'));
       assert(!command.includes('dev/listApps'));
       installs++;
       if(disconnectAction!=='install/disconnect')stream.write(JSON.stringify({returnValue:true,details:{state:'STARTING'}})+'\n');
-      if(disconnectAction==='install/starting'){disconnectAction=null;reservation=null;return done();}
+      if(disconnectAction==='install/starting'){disconnectAction=null;return done();}
       if(installs===1||disconnectAction==='install/refuse'){
         disconnectAction=null;return json({returnValue:true,details:{state:'FAILED',reason:'fixture refusal'}});
       }
@@ -163,7 +168,8 @@ const listen=(server,port)=>new Promise((resolve,reject)=>{server.once('error',r
   assert.equal(authenticated,44,'the remembered Updates path authenticates each check and install and reconnects only when requested');
   assert.equal(contended,1,'Another update must stop before sending Install');
   assert.equal(reservation,null);
-  assert.equal(installs,8,'the unconfirmed Install is never replayed');
+  assert.equal(reclaimed,1,'Explicit retry must reclaim only its previous reservation');
+  assert.equal(installs,9,'Only the explicit retry can repeat an unconfirmed install');
   assert.equal(launches,2,'the unconfirmed Launch is never replayed');
   assert.equal(files.size,6,'only refused or unconfirmed installations leave fixture package files');
   assert.equal(keyDownloads,16,'explicit Remember-off attempts request the temporary Developer Mode key');

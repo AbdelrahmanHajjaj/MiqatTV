@@ -84,11 +84,11 @@ struct LGInstallation {
     typealias UpdateCheck = @MainActor @Sendable () async throws -> String?
 
     func install(_ file: URL, version: String, verifyUpdate: UpdateCheck? = nil, verifiedSHA256: String? = nil,
-                 report: @Sendable (Stage) async -> Void) async throws {
+                 reservationOwner: UUID = UUID(), report: @Sendable (Stage) async -> Void) async throws {
         guard try LgPackage.version(of: file) == version else { throw Failure.changedPackage }
         try await requireEligible(version, updateOnly: verifyUpdate != nil)
         let digest = try Self.transferDigest(file, verifiedSHA256: verifiedSHA256)
-        let slot = LgInstallSlot(id: UUID().uuidString.lowercased())
+        let slot = LgInstallSlot(id: UUID().uuidString.lowercased(), owner: reservationOwner.uuidString.lowercased())
         let remote = slot.packagePath
         let cleanup = Command(slot.release + "; rm -f \(remote)")
         _ = try await execute(Command("mkdir -p \(Self.folder)"))

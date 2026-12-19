@@ -1,13 +1,14 @@
 package tv.miqat.companion.core
 
-class LgInstallSlot(id: String) {
+class LgInstallSlot(id: String, owner: String) {
     init {
-        require(Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}").matches(id))
+        val uuid = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+        require(uuid.matches(id) && uuid.matches(owner))
     }
 
     private val folder = "/media/developer/temp"
     val packagePath = "$folder/miqat-$id.ipk"
-    private val ticket = "$packagePath.claim-"
+    private val ticket = "$packagePath.claim-$owner-"
     private val clock = "now=\$(date +%s) || exit 1; "
 
     // Publish before enumerating so two contenders cannot both observe themselves alone.
@@ -16,7 +17,8 @@ class LgInstallSlot(id: String) {
         "for d in $folder/miqat-*.ipk.claim-*; do " +
         "[ \"\$d\" != \"\$mine\" ] && [ -d \"\$d\" ] || continue; " +
         "start=\${d##*-}; case \$start in ''|*[!0-9]*) continue;; esac; " +
-        "if [ \"\$start\" -gt \$((now-300)) ]; then printf busy; exit 0; fi; " +
+        "case \$d in *.ipk.claim-$owner-*) ;; " +
+        "*) if [ \"\$start\" -gt \$((now-300)) ]; then printf busy; exit 0; fi;; esac; " +
         "rmdir \"\$d\" || [ ! -d \"\$d\" ] || exit 1; done; printf ready"
 
     val begin = clock + "set -- $ticket*; start=\${1##*-}; " +
