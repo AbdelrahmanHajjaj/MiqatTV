@@ -318,18 +318,18 @@ struct PrayerHome: View {
                                 NavigationLink(value: Destination.calendar(event.date)) { label }
                             }
                         }
-                    }
-                    if !layout.afterPrayers {
                         countdown(layout, next: next, date: nextDate, now: context.date, tomorrow: tomorrow)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+                    .background(PhoneAppearance.color("lapis-800", preferences: appearance), in: .rect(cornerRadius: 16))
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("phone.home.date-city")
                     if let rows {
                         if !rows.isEmpty { PrayerTimesList(preferences: appearance, rows: rows, editable: !preview) }
                     } else {
                         Text(preferences.text("phone_unavailable")).foregroundStyle(secondaryText)
                             .accessibilityIdentifier("phone.prayers.unavailable")
-                    }
-                    if layout.afterPrayers {
-                        countdown(layout, next: next, date: nextDate, now: context.date, tomorrow: tomorrow)
                     }
                     if !preview && preferences.locationConfirmed {
                         if notifications.permissionMissing && (preferences.alertsEnabled || preferences.fastingAlerts.enabled) {
@@ -418,14 +418,10 @@ struct PrayerHome: View {
     @ViewBuilder
     private func countdown(_ layout: PhoneHomeLayout, next: PrayerSelection?, date: Date?, now: Date, tomorrow: Bool) -> some View {
         if layout.showsCountdown, let next, let date, preferences.prayerNames().indices.contains(Int(next.next)) {
-            let physicalSide = layout.side(rightToLeft: preferences.arabic)
-            let side = preferences.arabic ? -physicalSide : physicalSide
-            let surface = PhoneAppearance.color("lapis-800", preferences: appearance)
-            HStack {
-                if side > 0 { Spacer(minLength: 24).frame(maxWidth: 42) }
+            VStack(alignment: .leading) {
+                PhoneNextPrayerHeading(preferences: preferences, tomorrow: tomorrow)
                 HStack {
                     VStack(alignment: .leading) {
-                        PhoneNextPrayerHeading(preferences: preferences, tomorrow: tomorrow)
                         Text(preferences.prayerNames()[Int(next.next)]).font(.title2.bold()).foregroundStyle(accent)
                         Text(preferences.time(date))
                     }
@@ -436,24 +432,9 @@ struct PrayerHome: View {
                         .font(.title2.monospacedDigit())
                         .foregroundStyle(accent)
                 }
-                .background {
-                    if layout.showsMihrab && PhoneAppearance.mihrabNeedsTextSurface(appearance) { surface }
-                }
-                .padding()
-                .padding(.top, layout.showsMihrab ? 22 : 0)
-                .background {
-                    if layout.showsMihrab {
-                        GeometryReader { geometry in
-                            TVMihrab.design.path(in: CGRect(origin: .zero, size: geometry.size))
-                                .fill(surface.opacity(Double(preferences.mihrabOpacity) / 100))
-                        }
-                    } else {
-                        RoundedRectangle(cornerRadius: 16).fill(surface)
-                    }
-                }
-                .accessibilityIdentifier("phone.home.countdown")
-                if side < 0 { Spacer(minLength: 24).frame(maxWidth: 42) }
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("phone.home.countdown")
         }
     }
 

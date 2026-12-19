@@ -533,23 +533,19 @@ private struct HomeLayoutSettings: View {
 
     var body: some View {
         layoutChoice(PhoneUi.bindAppearanceCountdown(), $preferences.homeCountdown, labels("homeCountdowns"))
-        layoutChoice(PhoneUi.bindAppearancePosition(), $preferences.homePosition, labels("homeSides") + labels("homeBars"))
         layoutChoice(PhoneUi.bindAppearancePrayers(), $preferences.homePrayers, labels("homePrayerModes"))
-        let opacity = PhoneUi.bindAppearanceMihrabOpacity()
-        opacity.stepper(value: $preferences.mihrabOpacity) {
-            LabeledContent(opacity.definition.title(preferences),
-                           value: preferences.displayDigits("\(preferences.mihrabOpacity)%"))
-        }
         PhoneUi.bindAppearanceReset().button(preferences) { preferences.resetHomeLayout() }
     }
 
     private func labels(_ id: String) -> [String] { PhoneData.list(id, arabic: preferences.arabic) }
 
     private func layoutChoice(_ control: PhoneChoiceBinding, _ value: Binding<String>, _ names: [String]) -> some View {
-        VStack(alignment: .leading) {
+        let domain = UiContract.shared.choices(id: control.definition.id)
+        let choices = (0..<Int(domain.size)).map { domain.get(index: Int32($0)) as String? }
+        return VStack(alignment: .leading) {
             Text(control.title(preferences)).accessibilityHidden(true)
-            control.picker(preferences, selection: value, options: zip(control.choices, names).map { choice, name in
-                (value: choice, label: name)
+            control.picker(preferences, selection: value, options: control.choices.compactMap { choice in
+                choices.firstIndex(of: choice).map { (value: choice, label: names[$0]) }
             })
             .accessibilityLabel(control.title(preferences))
         }
