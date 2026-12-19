@@ -7,6 +7,7 @@ struct TVPackageView: View {
         let id: String
         let en: String
         let ar: String
+        let manageAppsReopen: Localized<String>?
     }
 
     private static let platforms: [Platform] = PhoneData.load("tv-platforms")
@@ -35,17 +36,43 @@ struct TVPackageView: View {
     @State private var finishCleanupSetup = false
     @State private var showOtherApps = false
     @State private var showOtherStatus = false
-    @State private var manageVerified = false
-    @State private var manageRetry = 0
+    @State private var preparingWireless = false
     @State private var cleanupPackage: String?
 
     init(preferences: PhonePreferences, setup: TVPackagePlatform? = nil, host: String = "", port: Int = 5555,
          wireless: Bool = false, pairingPort: Int? = nil, managedTV: PairedTV? = nil) {
         self.preferences = preferences
+        let store = PairedTVs.shared
+        let savedGrant = managedTV.map { tv in
+            TVAppGrant(local: TVProtocol.current.version, current: {
+                tv.profile == "android" && !tv.pending && store.contains(tv)
+            }, read: {
+                let link = try store.connection(to: tv)
+                defer { link.close() }
+                return try await link.identity(tv, scanned: nil)
+            })
+        }
+#if DEBUG && targetEnvironment(simulator)
+        var managedTV = managedTV
+        var grant = savedGrant
+        if setup == .android, Bundle.main.bundleIdentifier == "tv.miqat.ios.fixture",
+           ProcessInfo.processInfo.environment["MIQAT_MANAGE_APPS"] == "1" {
+            let endpoint = TVEndpoint(url: URL(string: "https://192.0.2.1")!, pin: "")
+            managedTV = PairedTV(endpoint: endpoint, clientID: "", secret: "", name: "TV", profile: "android", pending: false)
+            var retry = false
+            grant = TVAppGrant(local: TVProtocol.current.version, current: { true }) {
+                if retry { throw TVPairingError.denied }
+                retry = true
+                throw URLError(.networkConnectionLost)
+            }
+        }
+#else
+        let grant = savedGrant
+#endif
         self.setup = managedTV == nil ? setup : .android
         self.managedTV = managedTV
         _android = StateObject(wrappedValue: AndroidTVSetup(address: managedTV?.endpoint.url.host ?? host,
-                                                           port: port, wireless: wireless, pairingPort: pairingPort))
+                                                           port: port, wireless: wireless, pairingPort: pairingPort, grant: grant))
         _platform = State(initialValue: managedTV == nil ? setup ?? .android : .android)
     }
 
@@ -76,10 +103,15 @@ struct TVPackageView: View {
                 }
                 .disabled(task != nil)
             }
-            if managedTV != nil, let status {
-                Text(preferences.text(status)).foregroundStyle(.secondary)
-                if !manageVerified {
-                    Button(preferences.text("refresh")) { manageRetry += 1 }
+            if managedTV != nil, !android.busy, !android.verified {
+                if android.verificationFailure == "pairing_rejected" {
+                    NavigationLink(preferences.text("scan_qr")) { TVPairing(preferences: preferences) }
+                } else {
+                    if let failure = android.verificationFailure {
+                        if failure == "disconnected" { reopenMiqat }
+                        else { Text(preferences.text(failure)) }
+                    }
+                    Button(preferences.text("refresh")) { android.prepareCleanup(reconnect: !preparingWireless) }
                 }
             }
             if managedTV == nil {
@@ -124,22 +156,14 @@ struct TVPackageView: View {
         }
         .navigationTitle(preferences.text(title))
         .navigationDestination(isPresented: $finishCleanupSetup) { TVPairing(preferences: preferences) }
-        .task(id: scenePhase == .active ? manageRetry : -1) {
-            guard let managedTV else { return }
-            manageVerified = false
-            guard scenePhase == .active else { return }
-            do {
-                let link = try pairedTVs.connection(to: managedTV)
-                defer { link.close() }
-                _ = try await link.pairedRequest("settings", as: TVSettingsState.self, tv: managedTV)
-                try Task.checkCancellation()
-                guard pairedTVs.contains(managedTV) else { throw TVPairingError.pairingChanged }
-                status = nil
-                manageVerified = true
-                android.reconnectCleanup()
-            } catch {
-                TVConnectionError.report(error, action: "Verify TV before managing apps")
-                if !Task.isCancelled { status = TVPairingError.message(for: error, fallback: "tv_adb_cleanup_reconnect") }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if managedTV != nil, phase == .active { android.prepareCleanup(reconnect: !preparingWireless) }
+        }
+        .onChange(of: managedTV.map { pairedTVs.contains($0) }) { _, current in
+            if current == false {
+                confirmingCleanup = false
+                cleanupRestore = []
+                android.grantChanged()
             }
         }
         .onChange(of: platform) { _, _ in clearPackage() }
@@ -150,7 +174,7 @@ struct TVPackageView: View {
             clearPackage()
         }
         .onChange(of: scenePhase) { _, phase in
-            guard setup != nil, phase == .background else { return }
+            guard setup != nil, phase == .background || (managedTV != nil && phase != .active) else { return }
             confirmingInstall = false
             confirmingForget = false
             confirmingSetup = false
@@ -192,10 +216,20 @@ struct TVPackageView: View {
         }
     }
 
+    @ViewBuilder private var reopenMiqat: some View {
+        if let instruction = Self.platforms.first(where: { $0.id == "android" })?.manageAppsReopen {
+            Text(instruction.value(preferences.arabic))
+        }
+    }
+
     private var androidConnection: some View {
         Section {
             if !android.connected {
-                Picker(preferences.text("tv_adb_connection_type"), selection: $android.wireless) {
+                Picker(preferences.text("tv_adb_connection_type"), selection: Binding(get: { android.wireless }, set: {
+                    android.wireless = $0
+                    preparingWireless = $0 && !android.paired
+                    if preparingWireless { android.prepareCleanup(reconnect: false) }
+                })) {
                     Text(preferences.text("tv_find_classic")).tag(false)
                     Text(preferences.text("tv_find_wireless")).tag(true)
                 }
@@ -216,9 +250,13 @@ struct TVPackageView: View {
                     .keyboardType(.numberPad)
                     .environment(\.layoutDirection, .leftToRight)
                     .disabled(android.busy || android.wirelessApproval != nil)
-                if android.wireless && android.paired {
-                    Button(preferences.text("tv_adb_pair_wireless")) { android.pairAgain() }
-                        .disabled(android.busy)
+                if android.wireless && android.paired && (managedTV == nil || android.verified) {
+                    Button(preferences.text("tv_adb_pair_wireless")) {
+                        android.pairAgain()
+                        preparingWireless = true
+                        android.prepareCleanup(reconnect: false)
+                    }
+                    .disabled(android.busy)
                 }
                 if android.wireless && !android.paired {
                     TextField(preferences.text("tv_adb_pairing_port"), text: $android.pairingPort)
@@ -267,12 +305,15 @@ struct TVPackageView: View {
                     .disabled(task != nil)
                 }
                 Button(preferences.text("lg_disconnect")) { stopSetup() }
-            } else if android.wireless && !android.paired {
-                Button(preferences.text("tv_adb_pair_wireless")) { android.pair() }
-                    .disabled(task != nil || importing || android.pairingCode.isEmpty || (managedTV != nil && !manageVerified))
-            } else {
-                Button(preferences.text("lg_connect")) { android.connect() }
-                    .disabled(task != nil || importing || (managedTV != nil && !manageVerified))
+            } else if managedTV == nil || android.verified {
+                if android.wireless && !android.paired {
+                    Button(preferences.text("tv_adb_pair_wireless")) { android.pair() }
+                        .disabled(task != nil || importing || android.pairingCode.isEmpty)
+                } else {
+                    if managedTV != nil { reopenMiqat }
+                    Button(preferences.text("lg_connect")) { android.connect() }
+                        .disabled(task != nil || importing)
+                }
             }
             if let status = android.status { Text(preferences.text(status)).foregroundStyle(.secondary) }
             if managedTV == nil && ["lg_installed", "lg_launched", "tv_adb_configured", "tv_adb_personal_saved"].contains(android.status ?? "") {

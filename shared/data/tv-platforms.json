@@ -1,5 +1,6 @@
 [
-  {"id":"android","en":"Android / Google TV","ar":"أندرويد / جوجل تي في","setup":"adb"},
+  {"id":"android","en":"Android / Google TV","ar":"أندرويد / جوجل تي في","setup":"adb",
+   "manageAppsReopen":{"en":"Reopen Miqat on the selected TV, then try again.","ar":"افتح ميقات مجددًا على التلفاز المحدد، ثم أعد المحاولة."}},
   {"id":"lg","en":"LG webOS","ar":"إل جي webOS","setup":"ssh"},
   {"id":"tizen","en":"Samsung Tizen","ar":"سامسونج تايزن","setup":null},
   {"id":"roku","en":"Roku TV","ar":"روكو تي في","setup":null},

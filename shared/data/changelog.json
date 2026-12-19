@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "On iPhone, Manage TV Apps lets you retry after reopening Miqat or scan again if the pairing has changed.",
+     "ar": "على آيفون، يمكنك عند إدارة تطبيقات التلفاز إعادة المحاولة بعد فتح ميقات أو مسح الرمز مجددًا إذا تغيّر الاقتران."},
     {"en": "On iPhone, Stop Radio and Cancel Test Adhan remain available during a temporary refresh failure if the paired TV had offered them.",
      "ar": "على آيفون، يظل إيقاف الراديو وإلغاء الأذان التجريبي متاحين عند تعذّر تحديث أدوات التحكّم مؤقتًا إذا كان التلفاز المقترن قد أتاحهما."},
     {"en": "On Android, you can still stop TV radio or cancel a test Adhan if the paired TV previously offered that action and its controls temporarily fail to refresh.",

@@ -1091,11 +1091,42 @@ final class FirstUseTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(language: String = "en", region: String = "US", fixture: Bool = false,
+    func testUnverifiedManageTVApps() {
+        for arabic in [false, true] {
+            let app = launch(language: arabic ? "ar" : "en", region: arabic ? "EG" : "US", fixture: true, manageApps: true)
+            if !arabic {
+                tap(app.buttons["Get started"])
+                tap(app.buttons["Set up later"])
+                finishSetup(in: app)
+            }
+            tap(app.tabBars.buttons[arabic ? "التلفاز" : "TV"])
+            tap(app.buttons[arabic ? "إعداد تلفازي" : "Set up my TV"])
+            tap(app.buttons[arabic ? "تثبيت ميقات على تلفاز Android" : "Install Miqat on Android TV"])
+            let refresh = app.buttons[arabic ? "تحديث من التلفاز" : "Refresh from TV"]
+            let scan = app.buttons[arabic ? "مسح رمز التلفاز" : "Scan TV QR code"]
+            let connect = app.buttons[arabic ? "الاتصال بالتلفاز" : "Connect to TV"]
+            let reopen = app.staticTexts[arabic ? "افتح ميقات مجددًا على التلفاز المحدد، ثم أعد المحاولة."
+                : "Reopen Miqat on the selected TV, then try again."]
+            XCTAssertTrue(reopen.waitForExistence(timeout: 10))
+            reveal(refresh, in: app)
+            XCTAssertTrue(reopen.isHittable)
+            XCTAssertFalse(connect.exists || scan.exists)
+            tap(app.buttons[arabic ? "تفعيل تصحيح الأخطاء عبر الشبكة" : "Enable network debugging"])
+            reveal(refresh, in: app)
+            tap(refresh)
+            reveal(scan, in: app)
+            XCTAssertFalse(reopen.exists || connect.exists || refresh.exists)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    private func launch(language: String = "en", region: String = "US", fixture: Bool = false, manageApps: Bool = false,
                         comparisonCity: String? = nil, scheduledVoice: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
         let app = fixture ? XCUIApplication(bundleIdentifier: "tv.miqat.ios.fixture") : XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", "\(language)_\(region)"]
+        if manageApps { app.launchEnvironment["MIQAT_MANAGE_APPS"] = "1" }
         if let scheduledVoice { app.launchEnvironment["MIQAT_SCHEDULED_VOICE"] = scheduledVoice }
         if let comparisonCity { app.launchEnvironment["MIQAT_REFERENCE_CITY"] = comparisonCity }
         app.launch()
