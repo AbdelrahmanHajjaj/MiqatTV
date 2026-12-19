@@ -563,6 +563,18 @@ final class LgInstallCheck {
                             PhoneUiCheck.on(test, () -> phone.lgSetup.source("staging", false));
                         reconnectOffline(test, phone);
                         if (scenario == DirectCase.STARTING) {
+                            for (String state : List.of("pending", "expired")) {
+                                if (state.equals("expired")) {
+                                    armFixture("reservation/expire");
+                                    armFixture("install/expired");
+                                }
+                                LiveUiCheck.click(test, phone, "lg.install");
+                                LiveUiCheck.confirmDialog(test, phone.t("lg_install_confirm") + "\nMiqat " + version, phone.t("lg_install"));
+                                LiveUiCheck.untilUi(test, () -> !phone.networkBusy
+                                        && phone.getWindow().getDecorView().findViewWithTag("lg.connect") != null);
+                                CompanionCheck.check(staged.isFile(), "Lost verified package after " + state + " reservation");
+                                reconnectOffline(test, phone);
+                            }
                             LiveUiCheck.click(test, phone, "lg.install");
                             LiveUiCheck.confirmDialog(test, phone.t("lg_install_confirm") + "\nMiqat " + version, phone.t("lg_install"));
                             LiveUiCheck.untilUi(test, () -> !phone.networkBusy && !staged.exists());

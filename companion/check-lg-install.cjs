@@ -23,7 +23,7 @@ for(let offset=8;offset+60<=content.length;){
   offset+=60+size+(size%2);
 }
 assert(packageVersion,'Choose an actual Miqat IPK');
-let reservation=null,contended=0,reclaimed=0;
+let reservation=null,contended=0,expired=0;
 let installs=0,launches=0,authenticated=0,keyDownloads=0,version='0.2.0';
 let nextVersionFault=null,disconnectAction=null,launchesAtRevocation=null,silentReads=0,partialReads=0;
 const now=()=>Number(process.hrtime.bigint()/1000000n);
@@ -62,7 +62,10 @@ const api=http.createServer((req,res)=>{
   else if(req.method==='POST'&&['/version/refuse','/version/disconnect','/version/older','/version/newer','/version/silent','/version/partial','/version/malformed','/version/oversized'].includes(req.url)){
     assert.equal(nextVersionFault,null);nextVersionFault=req.url.split('/').pop();res.writeHead(204);res.end();
   }
-  else if(req.method==='POST'&&['/install/disconnect','/install/starting','/install/refuse','/transfer/revoke','/launch/disconnect','/transfer/stall','/transfer/current','/channel/stall','/channel/refuse'].includes(req.url)){
+  else if(req.method==='POST'&&req.url==='/reservation/expire'){
+    assert(reservation?.pending);assert.equal(contended,2);reservation=null;res.writeHead(204);res.end();
+  }
+  else if(req.method==='POST'&&['/install/disconnect','/install/starting','/install/expired','/install/refuse','/transfer/revoke','/launch/disconnect','/transfer/stall','/transfer/current','/channel/stall','/channel/refuse'].includes(req.url)){
     assert.equal(disconnectAction,null);disconnectAction=req.url.slice(1);res.writeHead(204);res.end();
   }
   else {res.writeHead(404);res.end();}
@@ -83,7 +86,10 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
     const stream=accept(),command=info.command;
     const done=value=>{if(value)stream.write(value);stream.exit(0);stream.end();};
     const json=value=>done(JSON.stringify(value)+'\n');
-    if(command==='mkdir -p /media/developer/temp')return done();
+    if(command.startsWith('mkdir -p /media/developer/temp ')&&command.includes('mine=; for d in ')){
+      if(reservation){contended++;return done('busy');}
+      return done('ready');
+    }
     let match=command.match(/^cat > (\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)$/);
     if(match){const chunks=[];let count=0;stream.on('data',b=>{count+=b.length;assert(count<=content.length);chunks.push(b);});stream.on('end',()=>{files.set(match[1],Buffer.concat(chunks));done();});return;}
     match=command.match(/^md5sum (\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)$/);
@@ -94,19 +100,14 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
       if(disconnectAction==='transfer/stall'){disconnectAction=null;return;}
       return done(createHash('md5').update(content).digest('hex')+'  '+match[1]+'\n');
     }
-    match=command.match(/; mine=(\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)\.claim-([a-f0-9-]{36})-\$now;/);
+    match=command.match(/; mine=(\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)\.claim-\$now;/);
     if(match){
       assert(files.has(match[1]));
       if(disconnectAction==='transfer/current'){disconnectAction=null;version=packageVersion;}
-      if(reservation){
-        if(reservation.owner!==match[2]){contended++;return done('busy');}
-        assert(command.includes('*.ipk.claim-'+reservation.owner+'-*)'));
-        assert.notEqual(reservation.path,match[1]);
-        reclaimed++;
-      }
-      reservation={path:match[1],owner:match[2]};return done('ready');
+      if(reservation)return done('busy');
+      reservation={path:match[1]};return done('ready');
     }
-    match=command.match(/^for d in (\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)\.claim-[a-f0-9-]{36}-\*;/);
+    match=command.match(/^for d in (\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)\.claim-\*;/);
     if(match){
       if(reservation?.path===match[1])reservation=null;
       if(command.endsWith('; rm -f '+match[1]))assert(files.delete(match[1]));
@@ -130,11 +131,15 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
       const payload=JSON.parse(command.slice(command.indexOf(" '{")+2,-1));assert.equal(payload.id,'tv.miqat.webos');assert.deepEqual(files.get(payload.ipkUrl),content);
       if(issuedQr)assert(identityReads>=uploadIdentityReads+2,'Paired Install must check the grant around the final version read');
       assert.equal(reservation.path,payload.ipkUrl);
-      assert(command.includes('set -- '+reservation.path+'.claim-'+reservation.owner+'-*;'));
+      assert(command.includes('set -- '+reservation.path+'.claim-*;'));
       assert(!command.includes('dev/listApps'));
+      if(disconnectAction==='install/expired'){
+        assert(command.includes('|| exit 75; exec '));
+        disconnectAction=null;expired++;stream.exit(75);stream.end();return;
+      }
       installs++;
       if(disconnectAction!=='install/disconnect')stream.write(JSON.stringify({returnValue:true,details:{state:'STARTING'}})+'\n');
-      if(disconnectAction==='install/starting'){disconnectAction=null;return done();}
+      if(disconnectAction==='install/starting'){disconnectAction=null;reservation.pending=true;return done();}
       if(installs===1||disconnectAction==='install/refuse'){
         disconnectAction=null;return json({returnValue:true,details:{state:'FAILED',reason:'fixture refusal'}});
       }
@@ -165,10 +170,10 @@ const listen=(server,port)=>new Promise((resolve,reject)=>{server.once('error',r
   assert.equal(silentReads,2,'both update paths reached the final unanswered version read over SSH');
   assert.equal(partialReads,2,'both update paths received a partial final version reply over SSH');
   assert.equal(identityTimeouts,2,'both verified update paths lost the paired LAN service while SSH stayed connected');
-  assert.equal(authenticated,44,'the remembered Updates path authenticates each check and install and reconnects only when requested');
-  assert.equal(contended,1,'Another update must stop before sending Install');
+  assert.equal(authenticated,46,'the remembered Updates path authenticates each check and install and reconnects only when requested');
+  assert.equal(contended,2,'A competing update and a retry during STARTING must stop before upload');
   assert.equal(reservation,null);
-  assert.equal(reclaimed,1,'Explicit retry must reclaim only its previous reservation');
+  assert.equal(expired,1,'A slow final check must allow a new attempt with the same verified file');
   assert.equal(installs,9,'Only the explicit retry can repeat an unconfirmed install');
   assert.equal(launches,2,'the unconfirmed Launch is never replayed');
   assert.equal(files.size,6,'only refused or unconfirmed installations leave fixture package files');

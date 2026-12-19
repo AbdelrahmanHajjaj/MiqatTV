@@ -256,6 +256,7 @@
   "lg_trust_info":{"en":"Check that this address matches the TV on your trusted home network. Compare the fingerprint with a known SSH record if available. A changed identity is rejected until you explicitly forget the saved installation identity.","ar":"تأكّد أن العنوان يطابق تلفازك على الشبكة المنزلية الموثوقة. قارن البصمة بسجل SSH موثوق إن وُجد. تُرفض الهوية المتغيّرة حتى تنسى هوية التثبيت المحفوظة صراحةً."},
   "lg_connected":{"en":"Connected to LG Developer Mode","ar":"متصل بوضع المطوّر في LG"},
   "lg_reconnect":{"en":"Setup connection closed. Reconnect to read the TV status before continuing.","ar":"أُغلق اتصال الإعداد. أعد الاتصال لقراءة حالة التلفاز قبل المتابعة."},
+  "lg_install_pending":{"en":"An installation may still be running. Wait up to five minutes, then reconnect.","ar":"قد يكون التثبيت مستمرًا. انتظر حتى خمس دقائق ثم أعد الاتصال."},
   "lg_failed":{"en":"Setup was not confirmed. Check Developer Mode, Key Server, address and passphrase. Reconnect to read the installed version before retrying. No app was uninstalled. If the TV identity changed, verify it before forgetting the saved identity.","ar":"لم يُؤكَّد الإعداد. افحص وضع المطوّر وخادم المفاتيح والعنوان وعبارة المرور. أعد الاتصال لقراءة الإصدار المثبّت قبل المحاولة مجددًا. لم يُحذف أي تطبيق. إذا تغيّرت هوية التلفاز، فتحقّق منها قبل نسيان الهوية المحفوظة."},
   "lg_not_installed":{"en":"Miqat is not installed on this TV yet.","ar":"ميقات غير مثبّت على هذا التلفاز بعد."},
   "lg_install":{"en":"Install / update Miqat","ar":"تثبيت ميقات أو تحديثه"},

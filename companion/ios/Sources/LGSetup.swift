@@ -231,7 +231,7 @@ final class LGSetup: ObservableObject {
                     rejectedConnection = (error as? LGInstallation.Failure).map { $0 != .disconnected } ?? (error is DecodingError)
                 }
                 resetConnection()
-                status = "lg_failed"
+                status = (error as? LGInstallation.Failure) == .installBusy ? "lg_install_pending" : "lg_failed"
             }
         }
     }

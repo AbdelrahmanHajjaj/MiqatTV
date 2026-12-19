@@ -120,10 +120,20 @@ final class LgInstall implements AutoCloseable {
         VersionReadFailed(Exception cause) { super("Could not verify the LG TV or its installed version", cause); }
     }
 
-    static final class OperationUnconfirmed extends IOException {
+    static class OperationUnconfirmed extends IOException {
         private static final long serialVersionUID = 1L;
         OperationUnconfirmed(String message) { super(message); }
         OperationUnconfirmed(String message, Exception cause) { super(message, cause); }
+    }
+
+    static final class InstallBusy extends OperationUnconfirmed {
+        private static final long serialVersionUID = 1L;
+        InstallBusy() { super("An LG installation is still pending"); }
+    }
+
+    private static final class ReservationExpired extends OperationUnconfirmed {
+        private static final long serialVersionUID = 1L;
+        ReservationExpired() { super("LG reservation expired before installation"); }
     }
 
     String installedVersion() throws IOException, JSchException, JSONException, InterruptedException {
@@ -158,12 +168,12 @@ final class LgInstall implements AutoCloseable {
         LgPackage checked=LgPackage.read(pkg.file);
         if(!checked.version.equals(pkg.version))throw new IOException("Selected IPK changed");
         requireEligible(pkg, updateOnly);
-        LgInstallSlot slot = new LgInstallSlot(UUID.randomUUID().toString(), pkg.reservationOwner);
+        LgInstallSlot slot = new LgInstallSlot(UUID.randomUUID().toString());
         String remote = slot.getPackagePath();
         boolean cleanup = false;
         boolean release = false;
         try {
-            command("mkdir -p /media/developer/temp",null,false);
+            if (!command(slot.getPrepare(), null, false).equals("ready")) throw new InstallBusy();
             long size = pkg.file.length();
             progress.on(Stage.SEND, 0);
             try (InputStream file = new FileInputStream(pkg.file) {
@@ -194,8 +204,7 @@ final class LgInstall implements AutoCloseable {
             if (paired != null) paired.verify();
             cleanup = true;
             release = true;
-            if (!command(slot.getReserve(), null, false).equals("ready"))
-                throw new OperationUnconfirmed("Another Miqat installation is in progress");
+            if (!command(slot.getReserve(), null, false).equals("ready")) throw new InstallBusy();
             String installed = requireEligible(pkg, updateOnly);
             if (paired != null && !Integer.valueOf(0).equals(WebOsRelease.INSTANCE.compareVersions(installed, paired.verify())))
                 throw new IOException("Paired LG version changed before installation");
@@ -206,6 +215,10 @@ final class LgInstall implements AutoCloseable {
                 luna("com.webos.appInstallService/dev/install",
                         new JSONObject().put("id", LgPackage.ID).put("ipkUrl", remote).put("subscribe", true), slot.getBegin());
                 release = true;
+            } catch (ReservationExpired expired) {
+                cleanup = true;
+                release = true;
+                throw expired;
             } catch (InstallRefused refused) {
                 release = true;
                 throw refused;
@@ -266,6 +279,7 @@ final class LgInstall implements AutoCloseable {
                 if (channel.isClosed() && in.available() == 0) {
                     int exit = channel.getExitStatus();
                     if (exit < 0) throw new OperationUnconfirmed("LG channel closed before confirmation");
+                    if (installation && exit == LgInstallSlot.expiredExit && raw.isEmpty()) throw new ReservationExpired();
                     if (exit != 0) throw new IOException("LG command failed");
                     if (installation) {
                         if (acknowledged) throw new OperationUnconfirmed("LG installation ended before confirmation");

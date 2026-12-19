@@ -19,8 +19,8 @@ enum LGInstallationCheck {
 
         let concurrent = TV(digest: digest, before: "0.2.9", after: "0.2.28")
         await concurrent.reserveForOtherPhone()
-        try await rejects(package, on: concurrent, with: .disconnected,
-                          after: ["list", "prepare", "upload", "digest", "clean"], verifyUpdate: { "0.2.9" })
+        try await rejects(package, on: concurrent, with: .installBusy,
+                          after: ["list", "prepare"], verifyUpdate: { "0.2.9" })
 
         let mismatched = TV(digest: digest, before: "0.2.9", after: "0.2.28")
         try await rejects(package, on: mismatched, with: .unconfirmed,
@@ -313,6 +313,16 @@ enum LGInstallationCheck {
             let commands = await tv.commands
             precondition(commands == ["list", "prepare", "upload", "digest", "list", "clean"])
         }
+        let slow = TV(digest: digest, before: "0.2.8", after: "0.2.8", terminal: "expired")
+        do {
+            try await retry.install(on: LGInstallation(transport: slow), verifyUpdate: { "0.2.8" },
+                                    invalidated: { preconditionFailure("Expired slot discarded the package") }) { _ in }
+            preconditionFailure("Expired slot allowed installation")
+        } catch LGInstallation.Failure.reservationExpired {
+            let commands = await slow.commands
+            precondition(commands == ["list", "prepare", "upload", "digest", "list", "clean"])
+            precondition(FileManager.default.fileExists(atPath: retry.url.path))
+        }
         let starting = #"{"returnValue":true,"details":{"state":"STARTING"}}"#
         for terminal in [#"{"returnValue":false}"#, #"{"returnValue":true,"details":{"state":"FAILED"}}"#,
                          "{}", "invalid", String(repeating: " ", count: LGInstallation.responseLimit), "disconnected", starting] {
@@ -336,6 +346,17 @@ enum LGInstallationCheck {
             precondition(commands == ["list", "prepare", "upload", "digest", "list", "install", "list"])
             let state = package.lgUpdateState(connected: true, installed: current, uptime: ProcessInfo.processInfo.systemUptime)
             precondition(state == (lost ? .noUpdate : retained ? .ready : .expired))
+            if terminal == starting {
+                do {
+                    try await package.install(on: LGInstallation(transport: tv), verifyUpdate: { "0.2.8" },
+                                              invalidated: { selected = false }) { _ in }
+                    preconditionFailure("A pending installation was repeated")
+                } catch LGInstallation.Failure.installBusy {
+                    let retried = await tv.commands
+                    precondition(retried == commands + ["list", "prepare"])
+                    precondition(selected && FileManager.default.fileExists(atPath: package.url.path))
+                }
+            }
         }
     }
 
@@ -431,9 +452,9 @@ enum LGInstallationCheck {
                 let app = version.map { #"{"id":"tv.miqat.webos","version":"\#($0)"}"# } ?? ""
                 return Data(#"{"returnValue":true,"apps":[\#(app)]}"#.utf8)
             }
-            if text == "mkdir -p /media/developer/temp" {
+            if text.hasPrefix("mkdir -p /media/developer/temp "), text.contains("mine=; for d in ") {
                 commands.append("prepare")
-                return Data()
+                return Data((reserved == nil ? "ready" : "busy").utf8)
             }
             if text.hasPrefix("cat > /media/developer/temp/miqat-"), let input = command.input {
                 let path = String(text.dropFirst("cat > ".count))
@@ -456,6 +477,10 @@ enum LGInstallationCheck {
             if let path = uploadedPath, text.contains("/dev/install "), text.contains("\"ipkUrl\":\"\(path)\""),
                text.contains("\"id\":\"tv.miqat.webos\""), command.streamsInstallStatus {
                 precondition(reserved == path && text.contains("set -- \(path).claim-"))
+                if terminal == "expired" {
+                    precondition(text.contains("|| exit 75; exec "))
+                    try command.checkExit(75, response: Data())
+                }
                 commands.append("install")
                 if terminal == "disconnected" { throw LGInstallation.Failure.disconnected }
                 let started = #"{"returnValue":true,"details":{"state":"{} still working \"TV\""},"extra":[{"nested":true}]}"#

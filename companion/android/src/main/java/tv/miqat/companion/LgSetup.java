@@ -703,7 +703,7 @@ final class LgSetup {
                         passphrase = "";
                     }
                     disconnect();
-                    message = "lg_failed";
+                    message = failure instanceof LgInstall.InstallBusy ? "lg_install_pending" : "lg_failed";
                     expirePublicPackage(SystemClock.elapsedRealtime());
                     a.render();
                 });

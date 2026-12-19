@@ -191,7 +191,7 @@ final class LGSSH: LGInstallation.Transport, @unchecked Sendable {
             }
         }
         guard libssh2_channel_close(channel) == 0 else { throw LGInstallation.Failure.disconnected }
-        guard libssh2_channel_get_exit_status(channel) == 0 else { throw LGInstallation.Failure.refused }
+        try command.checkExit(libssh2_channel_get_exit_status(channel), response: response)
         return response
     }
 

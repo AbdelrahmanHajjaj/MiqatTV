@@ -28,7 +28,6 @@ enum TVPackageDownload {
     }
 
     struct Package: Sendable {
-        private let reservationOwner = UUID()
         let url: URL
         let tag: String
         let version: String?
@@ -75,10 +74,11 @@ enum TVPackageDownload {
             do {
                 guard let version else { throw LGInstallation.Failure.changedPackage }
                 try await tv.install(url, version: version, verifyUpdate: verifyUpdate, verifiedSHA256: verifiedUpdate?.sha256,
-                                     reservationOwner: reservationOwner, report: report)
+                                     report: report)
             } catch {
                 let failed = error as? LGInstallation.Failure
-                let interrupted = failed == .missingConfirmation || TVPackageDownload.interruptedLGCheck(error) || error is CancellationError
+                let interrupted = failed == .missingConfirmation || failed == .installBusy || failed == .reservationExpired
+                    || TVPackageDownload.interruptedLGCheck(error) || error is CancellationError
                 let retry = interrupted && verifiedUpdate != nil &&
                     lgUpdateState(connected: false, installed: nil, uptime: ProcessInfo.processInfo.systemUptime) == .disconnected
                 if !retry && (verifyUpdate != nil || failed == .changedPackage || error is LgPackage.Invalid) {

@@ -5,10 +5,10 @@ import OSLog
 
 struct LGInstallation {
     static let responseLimit = 1024 * 1024
-    private static let folder = "/media/developer/temp"
 
     enum Failure: Error, Equatable {
         case changedPackage, downgrade, transferMismatch, invalidResponse, refused, unconfirmed, missingConfirmation, disconnected
+        case installBusy, reservationExpired
     }
 
     enum Stage: Sendable {
@@ -19,6 +19,13 @@ struct LGInstallation {
         let text: String
         let input: URL?
         let streamsInstallStatus: Bool
+
+        func checkExit(_ status: Int32, response: Data) throws {
+            if streamsInstallStatus && status == LgInstallSlot.companion.expiredExit && response.isEmpty {
+                throw Failure.reservationExpired
+            }
+            guard status == 0 else { throw Failure.refused }
+        }
 
         fileprivate init(_ text: String, input: URL? = nil, streamsInstallStatus: Bool = false) {
             self.text = text
@@ -84,14 +91,14 @@ struct LGInstallation {
     typealias UpdateCheck = @MainActor @Sendable () async throws -> String?
 
     func install(_ file: URL, version: String, verifyUpdate: UpdateCheck? = nil, verifiedSHA256: String? = nil,
-                 reservationOwner: UUID = UUID(), report: @Sendable (Stage) async -> Void) async throws {
+                 report: @Sendable (Stage) async -> Void) async throws {
         guard try LgPackage.version(of: file) == version else { throw Failure.changedPackage }
         try await requireEligible(version, updateOnly: verifyUpdate != nil)
         let digest = try Self.transferDigest(file, verifiedSHA256: verifiedSHA256)
-        let slot = LgInstallSlot(id: UUID().uuidString.lowercased(), owner: reservationOwner.uuidString.lowercased())
+        let slot = LgInstallSlot(id: UUID().uuidString.lowercased())
         let remote = slot.packagePath
         let cleanup = Command(slot.release + "; rm -f \(remote)")
-        _ = try await execute(Command("mkdir -p \(Self.folder)"))
+        guard try await execute(Command(slot.prepare)) == Data("ready".utf8) else { throw Failure.installBusy }
         do {
             await report(.sending(0))
             try Task.checkCancellation()
@@ -106,7 +113,7 @@ struct LGInstallation {
             await report(.installing)
             _ = try await verifyUpdate?()
             let reservation = try await execute(Command(slot.reserve))
-            guard reservation == Data("ready".utf8) else { throw Failure.disconnected }
+            guard reservation == Data("ready".utf8) else { throw Failure.installBusy }
             let installed = try await requireEligible(version, updateOnly: verifyUpdate != nil)
             if let verifyUpdate {
                 guard let paired = try await verifyUpdate(),
@@ -130,7 +137,9 @@ struct LGInstallation {
             await report(.verifyingVersion)
             guard try await installedVersion() == version else { throw Failure.unconfirmed }
         } catch {
-            if confirmed || (error as? Failure) == .refused {
+            if (error as? Failure) == .reservationExpired {
+                await clean(cleanup)
+            } else if confirmed || (error as? Failure) == .refused {
                 await clean(Command(slot.release))
             }
             throw error
