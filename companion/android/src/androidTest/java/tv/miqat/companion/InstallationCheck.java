@@ -201,7 +201,7 @@ final class InstallationCheck {
                 Activity setup = manage(test, phone);
                 View root = setup.getWindow().getDecorView();
                 for (int attempt = 0; attempt < 2; attempt++) {
-                    await(test, () -> find(root, phone.t("reopenMiqatTv")) != null, "Missing reopen instruction");
+                    await(test, () -> find(root, phone.t("tv_reopen_miqat")) != null, "Missing reopen instruction");
                     if (!remembered && attempt == 0)
                         ((CompanionCheck) test).capture(phone, (phone.ar ? "ar" : "en") + "-manage-retry.png");
                     if (attempt == 0) PhoneUiCheck.on(test, () ->

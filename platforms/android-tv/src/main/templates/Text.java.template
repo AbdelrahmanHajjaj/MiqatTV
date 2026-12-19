@@ -435,7 +435,6 @@ final class Text {
     String pairingWaiting() { {{STRINGS:pairingWaiting}} }
     String pairingExpired() { {{STRINGS:pairingExpired}} }
     String pairingEmpty() { {{STRINGS:pairingEmpty}} }
-    String reopenMiqatTv() { {{STRINGS:reopenMiqatTv}} }
     String pairProtocolUpdate() { {{STRINGS:pairProtocolUpdate}} }
     String pairPhoneProtocolUpdate() { {{STRINGS:pairPhoneProtocolUpdate}} }
     String pairingForeground() { {{STRINGS:pairingForeground}} }

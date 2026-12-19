@@ -220,7 +220,7 @@ public abstract class MainActivity extends Activity {
         post(g, () -> {
             boolean repair = grant == Grant.REJECTED;
             frame(CONNECT, Hero.Mode.PROBLEM, getString(R.string.cleanup_manage),
-                    managementText(repair ? "pairing_rejected" : "reopenMiqatTv"));
+                    managementText(repair ? "pairing_rejected" : "tv_reopen_miqat"));
             if (repair) {
                 foot(Ui.primary(this, managementText("scan_qr"), v -> {
                     setResult(RESULT_OK);
@@ -607,7 +607,7 @@ public abstract class MainActivity extends Activity {
                 if (manageHost != null) {
                     post(g, () -> {
                         frame(CONNECT, Hero.Mode.PAIR, getString(R.string.badge_wireless),
-                                managementText("reopenMiqatTv"));
+                                managementText("tv_reopen_miqat"));
                         foot(Ui.primary(this, getString(R.string.stage_connect), v -> go(() -> connect(host, tlsPort, 0))));
                         managementBack();
                     });
