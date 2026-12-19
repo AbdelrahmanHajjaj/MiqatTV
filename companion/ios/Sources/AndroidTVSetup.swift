@@ -21,6 +21,9 @@ final class AndroidTVSetup: ObservableObject {
     @Published private(set) var connected = false
     @Published private(set) var installed: UInt64?
     @Published private(set) var status: String?
+    @Published private(set) var verificationFailure: String?
+    @Published private(set) var verified = false
+    private let grant: TVAppGrant?
     @Published private(set) var stage: String?
     @Published private(set) var fraction: Double?
     @Published private(set) var optionStatus: [AndroidTVOptions.ID: Bool] = [:]
@@ -53,7 +56,9 @@ final class AndroidTVSetup: ObservableObject {
     var paired: Bool { pairedHost == host }
     private var host: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    init(address: String = "", port: Int = 5555, wireless: Bool = false, pairingPort: Int? = nil) {
+    init(address: String = "", port: Int = 5555, wireless: Bool = false, pairingPort: Int? = nil,
+         grant: TVAppGrant? = nil) {
+        self.grant = grant
         self.address = address
         self.port = wireless ? "5555" : String(port)
         self.wireless = wireless
@@ -61,8 +66,14 @@ final class AndroidTVSetup: ObservableObject {
         self.pairingPort = pairingPort.map { String($0) } ?? ""
     }
 
-    func reconnectCleanup() {
-        guard let saved = remembered, !connected, !busy else { return }
+    func prepareCleanup(reconnect: Bool) {
+        guard grant != nil, !connected, !busy else { return }
+        verified = false
+        verificationFailure = nil
+        guard reconnect, let saved = remembered else {
+            run("pair_connecting") { try await self.verify() }
+            return
+        }
         wireless = saved.wireless
         rememberedPin = saved.pin
         if saved.wireless {
@@ -75,6 +86,32 @@ final class AndroidTVSetup: ObservableObject {
         connect()
     }
 
+    private func verify() async throws {
+        guard let grant else { return }
+        do {
+            try await grant.verify()
+            verified = true
+        } catch {
+            if !Task.isCancelled { reject(error) }
+            throw error
+        }
+    }
+
+    private func reject(_ error: Error) {
+        TVConnectionError.report(error, action: "Verify TV before managing apps")
+        resetConnection()
+        pairingCode = ""
+        verified = false
+        status = nil
+        verificationFailure = grant?.needsScan(error) == true ? "pairing_rejected"
+            : TVPairingError.message(for: error, fallback: "disconnected")
+    }
+
+    func grantChanged() {
+        disconnect()
+        reject(TVPairingError.pairingChanged)
+    }
+
     func pairAgain() {
         pairedHost = nil
         pairedGUID = nil
@@ -85,24 +122,45 @@ final class AndroidTVSetup: ObservableObject {
     func pair() {
         guard wireless, !connected, !busy, wirelessApproval == nil else { return }
         let host = self.host
-        guard TVEndpoint.isPrivateIPv4(host), let port = Int(pairingPort), (1...65535).contains(port) else {
+        guard TVEndpoint.isPrivateIPv4(host) else {
             status = "tv_adb_invalid_address"
             return
         }
-        let code = pairingCode
+        let input: WirelessPairingInput
+        do {
+            if let grant {
+                guard verified else { return }
+                input = try grant.submit(port: pairingPort, code: pairingCode,
+                                         window: Double(TVProtocol.current.pairWindowMillis) / 1000)
+            } else {
+                input = try WirelessPairingInput(port: pairingPort, code: pairingCode)
+            }
+        } catch let failure as WirelessPairingInput.Failure {
+            TVConnectionError.report(failure, action: "Validate wireless pairing fields")
+            status = failure == .port ? "tv_adb_invalid_address" : "tv_adb_pairing_failed"
+            return
+        } catch {
+            reject(error)
+            return
+        }
         pairingCode = ""
         pairedHost = nil
         pairedGUID = nil
         rememberedPin = nil
         run("tv_adb_pairing") {
             do {
-                let guid = try await AndroidADBPairing.pair(host: host, port: port, code: code)
+                try Task.checkCancellation()
+                guard self.grant?.current() != false else { throw TVPairingError.pairingChanged }
+                let guid = try await AndroidADBPairing.pair(host: host, input: input)
                 try Task.checkCancellation()
                 self.pairedGUID = guid
                 self.pairedHost = host
                 self.status = "tv_adb_paired"
             } catch {
-                if !Task.isCancelled { self.status = "tv_adb_pairing_failed" }
+                guard !Task.isCancelled else { return }
+                if self.grant != nil { self.reject(error) }
+                else { TVConnectionError.report(error, action: "Pair wireless debugging") }
+                self.status = "tv_adb_pairing_failed"
             }
         }
     }
@@ -122,6 +180,7 @@ final class AndroidTVSetup: ObservableObject {
             return
         }
         run("tv_adb_connecting") {
+            try await self.verify()
             if wireless, let guid {
                 let candidate = try await AndroidADB.openWireless(host: host, port: number)
                 do {
@@ -158,11 +217,16 @@ final class AndroidTVSetup: ObservableObject {
 
     private func finishConnect(_ opened: AndroidADB, pin: String? = nil) async throws {
         do {
+            try await verify()
             let installer = Self.installer(opened)
             let version = try await installer.installedVersion()
             let device = try? await Self.recovery(opened).deviceID()
             if let saved = remembered, device != saved.device { throw AndroidADB.Failure.authorization }
             try Task.checkCancellation()
+            guard grant?.current() != false else {
+                reject(TVPairingError.pairingChanged)
+                throw TVPairingError.pairingChanged
+            }
             if let device,
                let number = Int(wireless ? wirelessPort : port),
                let encoded = try? JSONEncoder().encode(DebuggingConnection(
@@ -221,6 +285,7 @@ final class AndroidTVSetup: ObservableObject {
         guard let client, installed != nil, !busy else { return }
         resetCleanup()
         run("tv_adb_cleanup_loading") {
+            try await self.verify()
             let review = try await Self.recovery(client).cleanupReview(catalog: AndroidTVCleanup.bundled)
             try Task.checkCancellation()
             self.cleanupReview = review
@@ -231,6 +296,7 @@ final class AndroidTVSetup: ObservableObject {
     func undoCleanup(_ names: [String]) {
         guard let client, !busy, !names.isEmpty else { return }
         run("tv_adb_restoring") {
+            try await self.verify()
             self.cleanupResult = [:]
             for name in names {
                 try Task.checkCancellation()
@@ -246,6 +312,7 @@ final class AndroidTVSetup: ObservableObject {
         guard let client, installed != nil, !busy, !cleanupSelection.isEmpty else { return }
         let selection = cleanupSelection
         run("tv_adb_cleanup_working") {
+            try await self.verify()
             let outcomes = try await Self.recovery(client).clean(selection, catalog: AndroidTVCleanup.bundled)
             try Task.checkCancellation()
             self.cleanupResult = outcomes
@@ -300,13 +367,14 @@ final class AndroidTVSetup: ObservableObject {
     }
 
     func disconnect() {
+        verified = false
         task?.cancel()
         task = nil
         resetConnection()
         pairingCode = ""
         stage = nil
         fraction = nil
-        status = "lg_reconnect"
+        status = grant == nil ? "lg_reconnect" : nil
     }
 
     private static func installer(_ client: AndroidADB) -> AndroidTVInstallation {
@@ -380,9 +448,10 @@ final class AndroidTVSetup: ObservableObject {
                 personalization = nil
                 status = "tv_adb_personal_unconfirmed"
             } catch {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, verificationFailure == nil else { return }
+                TVConnectionError.report(error, action: "Android TV setup")
                 resetConnection()
-                status = "tv_adb_failed"
+                status = grant == nil ? "tv_adb_failed" : "tv_adb_cleanup_reconnect"
             }
         }
     }
