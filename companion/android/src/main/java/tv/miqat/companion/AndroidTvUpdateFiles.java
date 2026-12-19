@@ -10,6 +10,7 @@ import android.util.Log;
 import android.widget.TextView;
 import java.io.IOException;
 import java.util.concurrent.Callable;
+import tv.miqat.companion.about.AboutUpdates;
 import tv.miqat.installer.ManualUpdatePackage;
 import tv.miqat.installer.PublicRelease;
 
@@ -90,8 +91,11 @@ final class AndroidTvUpdateFiles {
     private void download(String channel) {
         if (a.networkBusy || a.real() == null) return;
         targetPin = a.real().phone.pin;
-        load("tv_public_downloading", "tv_public_failed", () ->
-                ManualUpdatePackage.fromRelease(a, PublicRelease.latest(false, channel)));
+        load("tv_public_downloading", "tv_public_failed", () -> {
+            PublicRelease.Asset release = PublicRelease.latest(false, channel);
+            long productionCode = release.staging ? 0 : AboutUpdates.androidTvCode(release.tag);
+            return ManualUpdatePackage.fromRelease(a, release, productionCode);
+        });
     }
 
     private void choose(int request) {

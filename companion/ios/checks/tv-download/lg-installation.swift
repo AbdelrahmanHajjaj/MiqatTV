@@ -15,7 +15,7 @@ enum LGInstallationCheck {
         let upgrade = TV(digest: digest, before: "0.2.9", after: "0.2.28")
         try await LGInstallation(transport: upgrade).install(package, version: "0.2.28", updateOnly: true) { _ in }
         let updated = await upgrade.commands
-        precondition(updated == ["list", "prepare", "upload", "digest", "install", "list", "clean"])
+        precondition(updated == ["list", "prepare", "upload", "digest", "list", "install", "list", "clean"])
 
         try await checkUpdateBeforeDownload(digest: digest)
         try await checkUpdateDuringDownload(bytes, digest: digest)
@@ -26,7 +26,7 @@ enum LGInstallationCheck {
         let fresh = TV(digest: digest, after: "0.2.28")
         try await LGInstallation(transport: fresh).install(package, version: "0.2.28") { _ in }
         let installed = await fresh.commands
-        precondition(installed == updated)
+        precondition(installed == ["list", "prepare", "upload", "digest", "install", "list", "clean"])
 
         for installedVersion in [nil, "0.2.28", "0.2.28.0", "0.2.100"] as [String?] {
             let paired = TV(digest: digest, before: installedVersion, after: "0.2.28")
@@ -259,6 +259,23 @@ enum LGInstallationCheck {
     }
 
     @MainActor private static func checkInstallationOutcome(bytes: Data, digest: String) async throws {
+        for version in ["0.2.28", "0.2.29"] {
+            let tv = TV(digest: digest, before: "0.2.8", after: "0.2.28")
+            let package = try await stageUpdate(bytes, uptime: ProcessInfo.processInfo.systemUptime)
+            var selected = true
+            do {
+                try await package.install(on: LGInstallation(transport: tv), updateOnly: true,
+                                          invalidated: { selected = false }) { stage in
+                    if case .checkingTransfer = stage { await tv.changeInstalled(to: version) }
+                }
+                preconditionFailure("The TV already had this version or newer when the upload completed")
+            } catch let failure as LGInstallation.Failure {
+                precondition(failure == (version == "0.2.28" ? .unconfirmed : .downgrade))
+                precondition(!selected && !FileManager.default.fileExists(atPath: package.url.path))
+            }
+            let commands = await tv.commands
+            precondition(commands == ["list", "prepare", "upload", "digest", "list", "clean"])
+        }
         for terminal in [#"{"returnValue":false}"#, #"{"returnValue":true,"details":{"state":"FAILED"}}"#,
                          "{}", "invalid", String(repeating: " ", count: LGInstallation.responseLimit), "disconnected"] {
             let lost = terminal == "disconnected"
@@ -276,7 +293,7 @@ enum LGInstallationCheck {
             }
             let current = try await Guide(tv).read(tv)
             let commands = await tv.commands
-            precondition(commands == ["list", "prepare", "upload", "digest", "install", "list"])
+            precondition(commands == ["list", "prepare", "upload", "digest", "list", "install", "list"])
             let state = package.lgUpdateState(connected: true, installed: current, uptime: ProcessInfo.processInfo.systemUptime)
             precondition(state == (lost ? .noUpdate : .expired))
         }

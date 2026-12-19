@@ -67,9 +67,7 @@ struct LGInstallation {
         return version
     }
 
-    func install(_ file: URL, version: String, updateOnly: Bool = false, verifiedSHA256: String? = nil,
-                 report: @Sendable (Stage) async -> Void) async throws {
-        guard try LgPackage.version(of: file) == version else { throw Failure.changedPackage }
+    private func requireEligible(_ version: String, updateOnly: Bool) async throws {
         let current = try await installedVersion() ?? ""
         let versions = WebOsRelease.shared
         guard versions.canInstallPackage(installed: current, candidate: version, updateOnly: updateOnly) else {
@@ -78,7 +76,12 @@ struct LGInstallation {
             }
             throw Failure.unconfirmed
         }
+    }
 
+    func install(_ file: URL, version: String, updateOnly: Bool = false, verifiedSHA256: String? = nil,
+                 report: @Sendable (Stage) async -> Void) async throws {
+        guard try LgPackage.version(of: file) == version else { throw Failure.changedPackage }
+        try await requireEligible(version, updateOnly: updateOnly)
         let digest = try Self.transferDigest(file, verifiedSHA256: verifiedSHA256)
         let remote = "\(Self.folder)/miqat-\(UUID().uuidString.lowercased()).ipk"
         let cleanup = Command("rm -f \(remote)")
@@ -94,6 +97,7 @@ struct LGInstallation {
             let hashReply = try await execute(Command("md5sum \(remote)"))
             let remoteHash = String(data: hashReply, encoding: .ascii)?.split(whereSeparator: \.isWhitespace).first
             guard remoteHash == digest[...] else { throw Failure.transferMismatch }
+            if updateOnly { try await requireEligible(version, updateOnly: true) }
         } catch {
             if !Task.isCancelled { _ = try? await execute(cleanup) }
             throw error

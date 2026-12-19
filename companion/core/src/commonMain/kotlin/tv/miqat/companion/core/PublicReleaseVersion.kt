@@ -7,11 +7,11 @@ object PublicReleaseVersion {
 
     fun fromTag(tag: String): String? = tagPattern.matchEntire(tag)?.groupValues?.get(1)
 
-    fun matchesAndroidPackage(tag: String, staging: Boolean, name: String, code: Long): Boolean {
+    fun matchesAndroidPackage(tag: String, staging: Boolean, name: String, code: Long, productionCode: Long): Boolean {
         val match = tagPattern.matchEntire(tag) ?: return false
         if (name != match.groupValues[1] || code !in 1L..MAX_ANDROID_VERSION_CODE) return false
         val attempt = match.groups[2]?.value?.toInt()
-        if (attempt == null) return !staging
+        if (attempt == null) return !staging && code == productionCode
         if (!staging) return false
         val (major, minor, patch) = name.split('.').map { it.toLong() }
         val expected = ((major * 100 + minor) * 1000 + patch) * 1000 + attempt

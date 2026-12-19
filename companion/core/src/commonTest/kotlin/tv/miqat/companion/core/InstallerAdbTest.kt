@@ -22,15 +22,17 @@ class InstallerAdbTest {
     @Test
     fun androidPackagesMatchTheSelectedReleaseAndKeepItsPublishedCode() {
         val releases = PublicReleaseVersion
-        assertTrue(releases.matchesAndroidPackage("v0.7.20", false, "0.7.20", 40))
-        assertTrue(releases.matchesAndroidPackage("v1.0.0", false, "1.0.0", 100_000_007))
-        assertFalse(releases.matchesAndroidPackage("v1.0.0", false, "0.9.0", 100_000_007))
-        assertFalse(releases.matchesAndroidPackage("v1.0.0", false, "1.0.0", 0))
-        assertFalse(releases.matchesAndroidPackage("v1.0.0", false, "1.0.0", 2_100_000_001))
-        assertTrue(releases.matchesAndroidPackage("v1.0.0-staging.7", true, "1.0.0", 100_000_007))
-        assertFalse(releases.matchesAndroidPackage("v1.0.0-staging.7", true, "1.0.0", 100_000_006))
-        assertFalse(releases.matchesAndroidPackage("v1.0.0-staging.7", false, "1.0.0", 100_000_007))
-        assertFalse(releases.matchesAndroidPackage("v1.0.0", true, "1.0.0", 100_000_007))
+        assertTrue(releases.matchesAndroidPackage("v0.7.20", false, "0.7.20", 40, 40))
+        assertTrue(releases.matchesAndroidPackage("v0.8.0", false, "0.8.0", 8_000_002, 8_000_002))
+        assertFalse(releases.matchesAndroidPackage("v0.8.0", false, "0.8.0", 8_000_001, 8_000_002))
+        assertFalse(releases.matchesAndroidPackage("v0.8.0", false, "0.8.0", 8_000_001, 0))
+        assertFalse(releases.matchesAndroidPackage("v1.0.0", false, "0.9.0", 100_000_007, 100_000_007))
+        assertFalse(releases.matchesAndroidPackage("v1.0.0", false, "1.0.0", 0, 0))
+        assertFalse(releases.matchesAndroidPackage("v1.0.0", false, "1.0.0", 2_100_000_001, 2_100_000_001))
+        assertTrue(releases.matchesAndroidPackage("v1.0.0-staging.7", true, "1.0.0", 100_000_007, 0))
+        assertFalse(releases.matchesAndroidPackage("v1.0.0-staging.7", true, "1.0.0", 100_000_006, 0))
+        assertFalse(releases.matchesAndroidPackage("v1.0.0-staging.7", false, "1.0.0", 100_000_007, 100_000_007))
+        assertFalse(releases.matchesAndroidPackage("v1.0.0", true, "1.0.0", 100_000_007, 100_000_007))
     }
 
     @Test

@@ -64,7 +64,7 @@ public final class ManualUpdatePackage {
         }
     }
 
-    public static ManualUpdatePackage fromRelease(Activity activity, PublicRelease.Asset release) throws IOException {
+    public static ManualUpdatePackage fromRelease(Activity activity, PublicRelease.Asset release, long productionCode) throws IOException {
         if (release == null) throw new IOException("Choose a Miqat TV release");
         Path directory = Files.createDirectories(directory(activity));
         Path transfer = Files.createTempDirectory(directory, "download-");
@@ -72,7 +72,7 @@ public final class ManualUpdatePackage {
             Path archive = release.download(transfer.toFile(), (done, total) -> {}).toPath();
             try {
                 ManualUpdatePackage candidate = checked(activity, archive);
-                release.verifyAndroidPackage(candidate.version);
+                release.verifyAndroidPackage(candidate.version, productionCode);
                 Path selected = directory.resolve(UUID.randomUUID() + ".apk");
                 Files.move(archive, selected, StandardCopyOption.ATOMIC_MOVE);
                 return new ManualUpdatePackage(selected, candidate.digest, candidate.version);

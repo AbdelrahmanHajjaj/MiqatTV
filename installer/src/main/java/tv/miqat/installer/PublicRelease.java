@@ -30,8 +30,9 @@ public final class PublicRelease {
             return version;
         }
 
-        void verifyAndroidPackage(PairedAndroidUpdate.Version actual) throws IOException {
-            if (!packageName(name, false) || !PublicReleaseVersion.INSTANCE.matchesAndroidPackage(tag, staging, actual.name(), actual.code()))
+        void verifyAndroidPackage(PairedAndroidUpdate.Version actual, long productionCode) throws IOException {
+            if (!packageName(name, false) || !PublicReleaseVersion.INSTANCE.matchesAndroidPackage(
+                    tag, staging, actual.name(), actual.code(), productionCode))
                 throw new IOException("Android TV package disagrees with the selected release");
         }
         public File download(File directory,Progress progress)throws IOException {

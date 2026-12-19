@@ -61,7 +61,7 @@ const api=http.createServer((req,res)=>{
   else if(req.method==='POST'&&['/version/refuse','/version/disconnect','/version/older','/version/newer','/version/silent','/version/partial','/version/malformed','/version/oversized'].includes(req.url)){
     assert.equal(nextVersionFault,null);nextVersionFault=req.url.split('/').pop();res.writeHead(204);res.end();
   }
-  else if(req.method==='POST'&&['/install/disconnect','/install/refuse','/launch/disconnect'].includes(req.url)){
+  else if(req.method==='POST'&&['/install/disconnect','/install/refuse','/launch/disconnect','/transfer/stall','/transfer/current'].includes(req.url)){
     assert.equal(disconnectAction,null);disconnectAction=req.url.slice(1);res.writeHead(204);res.end();
   }
   else {res.writeHead(404);res.end();}
@@ -83,7 +83,12 @@ const ssh=new Server({hostKeys:[hostKey]},client=>{
     let match=command.match(/^cat > (\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)$/);
     if(match){const chunks=[];let count=0;stream.on('data',b=>{count+=b.length;assert(count<=content.length);chunks.push(b);});stream.on('end',()=>{files.set(match[1],Buffer.concat(chunks));done();});return;}
     match=command.match(/^md5sum (\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)$/);
-    if(match){assert.deepEqual(files.get(match[1]),content);return done(createHash('md5').update(content).digest('hex')+'  '+match[1]+'\n');}
+    if(match){
+      assert.deepEqual(files.get(match[1]),content);
+      if(disconnectAction==='transfer/stall'){disconnectAction=null;return;}
+      if(disconnectAction==='transfer/current'){disconnectAction=null;version=packageVersion;}
+      return done(createHash('md5').update(content).digest('hex')+'  '+match[1]+'\n');
+    }
     match=command.match(/^rm -f (\/media\/developer\/temp\/miqat-[a-f0-9-]+\.ipk)$/);
     if(match){assert(files.delete(match[1]));return done();}
     if(command.includes('luna://com.webos.applicationManager/dev/listApps')){
@@ -130,7 +135,7 @@ const listen=(server,port)=>new Promise((resolve,reject)=>{server.once('error',r
   assert.equal(silentReads,2,'both update paths reached the final unanswered version read over SSH');
   assert.equal(partialReads,2,'both update paths received a partial final version reply over SSH');
   assert.equal(identityTimeouts,2,'both verified update paths lost the paired LAN service while SSH stayed connected');
-  assert.equal(authenticated,31,'the remembered Updates path authenticates each check and install and reconnects only when requested');
+  assert.equal(authenticated,39,'the remembered Updates path authenticates each check and install and reconnects only when requested');
   assert.equal(installs,7,'the unconfirmed Install is never replayed');
   assert.equal(launches,2,'the unconfirmed Launch is never replayed');
   assert.equal(files.size,5,'only refused or unconfirmed installations leave fixture package files');

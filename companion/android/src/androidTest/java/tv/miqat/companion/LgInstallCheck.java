@@ -77,6 +77,21 @@ final class LgInstallCheck {
             LgPackage pkg=LgPackage.read(fixture);
             checkReleaseTransfer(fixture, pkg.version);
             checkVersionReplies(tv, clock, fixture, pkg.version);
+            armFixture("transfer/stall");
+            TvUpdates.Installation stalled = TvUpdates.installConfirmedLg(fixture.getParentFile(), "v" + pkg.version, false,
+                    tv::installedVersion, directory -> Files.copy(fixture.toPath(), directory.toPath().resolve("update.ipk")).toFile(),
+                    candidate -> {
+                        tv.install(candidate, true, (stage, percent) -> {
+                            if (stage == LgInstall.Stage.CHECK_TRANSFER) clock.expireAfterProbe = tv;
+                        });
+                        throw new AssertionError("An unanswered checksum must block installation");
+                    });
+            try {
+                CompanionCheck.check(!stalled.updated() && stalled.retry() != null && stalled.retry().staged().matches()
+                        && tv.installedVersion().equals("0.2.0"), "A checksum timeout on live SSH must retain the verified IPK");
+            } finally {
+                stalled.discard();
+            }
             List<LgInstall.Stage> failedStages = Collections.synchronizedList(new ArrayList<>());
             LanCheck.rejects(()->tv.install(pkg, true, (stage, percent) -> failedStages.add(stage)));
             CompanionCheck.check(!failedStages.contains(LgInstall.Stage.CHECK_VERSION),
@@ -369,7 +384,7 @@ final class LgInstallCheck {
             PhoneUiCheck.on(test, () -> CompanionCheck.check(publicPackage.isFile()
                     && phone.body.findViewWithTag("lg.install") != null,
                     "An older TV must offer the retained public package for manual installation"));
-            armFixture("version/older");
+            armFixture("installed/older");
             armFixture("install/disconnect");
             LiveUiCheck.click(test, phone, "lg.install");
             LiveUiCheck.confirmDialog(test, phone.t("lg_install_confirm") + "\nMiqat " + LgPackage.read(fixture).version,
@@ -450,7 +465,7 @@ final class LgInstallCheck {
                 && phone.getWindow().getDecorView().findViewWithTag("pair.scan") != null);
     }
 
-    private enum DirectCase { FINAL_READ, PEER_TIMEOUT, INSTALL_REPLY, CLOSE, SUCCESS, READ_REFUSAL, REFUSAL }
+    private enum DirectCase { FINAL_READ, FIRST_READ, PEER_TIMEOUT, INSTALL_REPLY, BACKGROUND, CLOSE, CHANGED, SUCCESS, READ_REFUSAL, REFUSAL }
 
     private static void verifyRememberedUpdates(Instrumentation test, MainActivity phone, LanTv target, File fixture,
             LgCredentials credentials, String host) throws Exception {
@@ -469,7 +484,9 @@ final class LgInstallCheck {
                         return new TvUpdates.Update(version, "v" + version, (directory, progress) -> {
                             CompanionCheck.check(downloads.incrementAndGet() == 1, "The same LG package downloaded twice");
                             File copy = Files.copy(fixture.toPath(), directory.toPath().resolve("fixture.ipk")).toFile();
-                            if (scenario == DirectCase.FINAL_READ || scenario == DirectCase.CLOSE) armFixture("version/disconnect");
+                            if (scenario == DirectCase.FINAL_READ || scenario == DirectCase.CLOSE || scenario == DirectCase.BACKGROUND)
+                                armFixture("version/disconnect");
+                            if (scenario == DirectCase.CHANGED) armFixture("transfer/current");
                             if (scenario == DirectCase.PEER_TIMEOUT) armFixture("pairing/stall");
                             if (scenario == DirectCase.INSTALL_REPLY) armFixture("install/disconnect");
                             if (scenario == DirectCase.READ_REFUSAL) armFixture("version/refuse");
@@ -481,14 +498,25 @@ final class LgInstallCheck {
                 });
                 LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.body.findViewWithTag("tv.update.install") != null);
                 LiveUiCheck.click(test, phone, "tv.update.install");
+                if (scenario == DirectCase.FIRST_READ) armFixture("version/disconnect");
                 LiveUiCheck.confirmDialog(test, target.phone.name + "\nMiqat " + version, phone.t("aboutInstallUpdate"));
                 LiveUiCheck.untilUi(test, () -> !phone.networkBusy && (phone.body.findViewWithTag("tv.update.setup") != null
                         || phone.body.findViewWithTag("tv.update.status") instanceof android.widget.TextView status && status.getText().toString().equals(phone.t("tv_update_installed"))));
                 File[] retained = LgGuidePackage.directory(phone.getCacheDir()).toFile().listFiles((dir, name) -> name.endsWith(".ipk"));
                 boolean retry = scenario == DirectCase.FINAL_READ || scenario == DirectCase.PEER_TIMEOUT
-                        || scenario == DirectCase.INSTALL_REPLY || scenario == DirectCase.CLOSE;
+                        || scenario == DirectCase.INSTALL_REPLY || scenario == DirectCase.CLOSE || scenario == DirectCase.BACKGROUND;
                 CompanionCheck.check(retained != null && retained.length == (retry ? 1 : 0), "Direct LG package ownership: " + scenario);
-                if (retry) {
+                if (scenario == DirectCase.FIRST_READ || scenario == DirectCase.BACKGROUND) {
+                    if (scenario == DirectCase.BACKGROUND) {
+                        LiveUiCheck.returnFromSettings(test, phone);
+                        CompanionCheck.check(!retained[0].exists(), "Backgrounding Updates must discard its pending package");
+                    }
+                    LiveUiCheck.click(test, phone, "tv.update.setup");
+                    LiveUiCheck.untilUi(test, () -> !phone.networkBusy && phone.getWindow().getDecorView().findViewWithTag("lg.connect") != null);
+                    reconnectOffline(test, phone);
+                    PhoneUiCheck.on(test, () -> CompanionCheck.check(phone.body.findViewWithTag("lg.download") != null
+                            && phone.body.findViewWithTag("lg.install") == null, "An interrupted direct install must wait for Download"));
+                } else if (retry) {
                     File staged = retained[0];
                     CompanionCheck.check(LgPackage.read(staged).version.equals(version), "Direct Updates retained an invalid package");
                     if (scenario == DirectCase.CLOSE) {
@@ -523,7 +551,8 @@ final class LgInstallCheck {
                     PhoneUiCheck.on(test, () -> CompanionCheck.check(phone.body.findViewWithTag("tv.update.status") instanceof android.widget.TextView status && status.getText().toString().equals(phone.t(expected)),
                             "Direct Updates reported the wrong terminal result: " + scenario));
                 }
-                CompanionCheck.check(lookups.get() == 1 && downloads.get() == 1, "Direct LG recovery repeated a release request");
+                CompanionCheck.check(lookups.get() == 1 && downloads.get() == (scenario == DirectCase.FIRST_READ ? 0 : 1),
+                        "Direct LG recovery repeated a release request");
             }
         } finally {
             PhoneUiCheck.on(test, () -> { phone.tvUpdates.leave(); phone.tvUpdates = original; });

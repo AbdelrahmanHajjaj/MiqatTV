@@ -38,7 +38,7 @@ final class TvUpdates {
     private final Handler expiry = new Handler(Looper.getMainLooper());
     private final Runnable expire = () -> expireRetry(SystemClock.elapsedRealtime());
     private Retry retry;
-    private boolean retryExpired;
+    private boolean installAttempted;
     private final AtomicReference<LgInstall> lgTransport = new AtomicReference<>();
     private String channel = "production";
     private String targetGrant;
@@ -110,10 +110,7 @@ final class TvUpdates {
     }
 
     void expireRetry(long now) {
-        if (retry != null && retry.download().staged().remainingMillis(now) == 0) {
-            discardRetry();
-            retryExpired = true;
-        }
+        if (retry != null && retry.download().staged().remainingMillis(now) == 0) discardRetry();
     }
 
     private boolean retryMatches(LanTv target) {
@@ -132,12 +129,12 @@ final class TvUpdates {
         retry = null;
         a.tvSetup.openPlatform(target.phone.profile, target.phone, channel, false);
         if (handoff != null) a.lgSetup.retryDownload(handoff.download(), handoff.hostKey());
-        else if (retryExpired) a.lgSetup.waitForDownload();
+        else if (installAttempted) a.lgSetup.waitForDownload();
     }
 
     private void clearCheck() {
         discardRetry();
-        retryExpired = false;
+        installAttempted = false;
         setupTarget = null;
         repairTarget = null;
         result = null;
@@ -317,6 +314,7 @@ final class TvUpdates {
     private void install(LanTv target, Check checked, String chosenChannel) {
         if (a.real() != target || checked != result || !chosenChannel.equals(channel) || a.networkBusy) return;
         if (!"lg".equals(target.phone.profile)) return;
+        installAttempted = true;
         String host = URI.create(target.phone.url).getHost();
         String lgPin = savedLgPin(host);
         String grant = targetGrant;

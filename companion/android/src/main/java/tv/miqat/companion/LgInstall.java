@@ -145,13 +145,16 @@ final class LgInstall implements AutoCloseable {
         return installed;
     }
     void launch()throws Exception {luna("com.webos.applicationManager/launch",new JSONObject().put("id",LgPackage.ID),false);}
+    private void requireEligible(LgPackage pkg, boolean updateOnly) throws IOException, JSchException, JSONException, InterruptedException {
+        if (!WebOsRelease.INSTANCE.canInstallPackage(installedVersion(), pkg.version, updateOnly))
+            throw new IOException("Selected IPK is ineligible for the installed LG version");
+    }
     void install(LgPackage pkg, boolean updateOnly, Progress progress)throws Exception {
         LgPackage checked=LgPackage.read(pkg.file);
         if(!checked.version.equals(pkg.version))throw new IOException("Selected IPK changed");
-        String current=installedVersion();
-        if (!WebOsRelease.INSTANCE.canInstallPackage(current, pkg.version, updateOnly))
-            throw new IOException("Selected IPK is ineligible for the installed LG version");
-        String remote="/media/developer/temp/miqat-"+UUID.randomUUID()+".ipk";boolean finished=false;
+        requireEligible(pkg, updateOnly);
+        String remote="/media/developer/temp/miqat-"+UUID.randomUUID()+".ipk";
+        boolean cleanup = false;
         try {
             command("mkdir -p /media/developer/temp",null,false);
             long size = pkg.file.length();
@@ -173,6 +176,7 @@ final class LgInstall implements AutoCloseable {
             }) {
                 command("cat > "+remote,file,false);
             }
+            cleanup = updateOnly;
             progress.on(Stage.SEND, 100);
             progress.on(Stage.CHECK_TRANSFER, -1);
             String md5=command("md5sum "+remote,null,false).trim().split("\\s+",2)[0];
@@ -180,13 +184,15 @@ final class LgInstall implements AutoCloseable {
             try(InputStream in=new FileInputStream(pkg.file)){byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)digest.update(b,0,n);}
             StringBuilder hash=new StringBuilder();for(byte b:digest.digest())hash.append(String.format(Locale.ROOT,"%02x",b&255));
             if(!hash.toString().equals(md5))throw new IOException("LG package transfer did not match");
+            if (updateOnly) requireEligible(pkg, true);
             progress.on(Stage.INSTALL, -1);
+            cleanup = false;
             luna("com.webos.appInstallService/dev/install",new JSONObject().put("id",LgPackage.ID).put("ipkUrl",remote).put("subscribe",true),true);
             progress.on(Stage.CHECK_VERSION, -1);
             if(!pkg.version.equals(installedVersion()))throw new IOException("LG has not confirmed the selected version; check status before retrying");
-            finished=true;
+            cleanup = true;
         } finally {
-            if (finished) {
+            if (cleanup) {
                 try {
                     command("rm -f "+remote,null,false);
                 } catch (InterruptedException interrupted) {
@@ -234,10 +240,8 @@ final class LgInstall implements AutoCloseable {
                     }
                     return raw;
                 }
-                if (nanoTime.getAsLong() - started >= COMMAND_TIMEOUT_NANOS) {
-                    if (installation) throw new OperationUnconfirmed("LG installation confirmation timed out");
-                    throw new SocketTimeoutException("LG command timed out before the reply completed");
-                }
+                if (nanoTime.getAsLong() - started >= COMMAND_TIMEOUT_NANOS)
+                    throw new OperationUnconfirmed("LG command timed out before the reply completed");
                 Thread.sleep(20);
             }
         } catch (JSchException failure) {

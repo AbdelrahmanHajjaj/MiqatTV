@@ -119,6 +119,13 @@ enum TVPackageDownload {
         } else {
             expectedLG = nil
         }
+        let productionCode: Int64
+        if platform == .android && release.channel == .production {
+            let feed = try await metadata(TVRelease.productionFeed, limit: 4096)
+            productionCode = try release.productionAndroidCode(from: feed)
+        } else {
+            productionCode = 0
+        }
         let digest: String
         if let expected = release.digest {
             digest = expected
@@ -140,7 +147,7 @@ enum TVPackageDownload {
                 version = try LgPackage.version(of: ready.url)
                 if let expectedLG, version != expectedLG { throw TVReleaseError.invalidDownload }
             } else {
-                version = try release.androidVersion(of: ready.url)
+                version = try release.androidVersion(of: ready.url, productionCode: productionCode)
             }
             let verified = expectedLG.map { _ in VerifiedUpdate(uptime: ProcessInfo.processInfo.systemUptime, sha256: digest) }
             return Package(url: ready.url, tag: ready.tag, version: version, verifiedUpdate: verified)
@@ -289,7 +296,7 @@ enum TVPackageDownload {
     }
 
     private static func source(_ url: URL, session: URLSession, limit: Int) async throws -> URLSession.AsyncBytes {
-        guard TVRelease.isTrustedDownload(url) else { throw TVReleaseError.untrustedSource }
+        guard url == TVRelease.productionFeed || TVRelease.isTrustedDownload(url) else { throw TVReleaseError.untrustedSource }
         var request = URLRequest(url: url)
         request.setValue("Miqat-installer", forHTTPHeaderField: "User-Agent")
         if url.host == "api.github.com" {
@@ -316,7 +323,8 @@ enum TVPackageDownload {
         func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                         newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
             count += 1
-            guard count <= 5, let url = request.url, TVRelease.isTrustedDownload(url) else {
+            guard response.url != TVRelease.productionFeed, count <= 5,
+                  let url = request.url, TVRelease.isTrustedDownload(url) else {
                 completionHandler(nil)
                 return
             }
