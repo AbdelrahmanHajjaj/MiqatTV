@@ -17,7 +17,10 @@ of the current head, or of an earlier head with the same patch, decides. GitHub 
 be retargeted. No head approved this way may have been pushed by the reviewer.
 
 A pull request that changes a path listed in .agents/owner-approval on its base or default branch also needs an owner's
-approval: the latest native review of an owner that approves the current head, or an earlier head with the same patch.
+approval, and so does a risky one: it changes a workflow, the gate's copy in .github/review-gate or .agents, or one of
+the reviewer's sensitive paths, or it deletes 50 or more files or 20% or more of the files at its base (only the first
+when GitHub cuts the base tree short). The status names the rule that fired. The approval is the latest native review
+of an owner that approves the current head, or an earlier head with the same patch.
 An owner's OK confirmed at the kit's checkpoint counts as that owner's approving review: the post workflow checks that an
 owner sent it, and the reviewer posts it as a review comment on the head.
 Owners are the owning user of a user's repository, and for an organization's repository the logins in the
@@ -48,8 +51,11 @@ LABELS_VARIABLE = "REVIEW_GATE_LABELS"
 CONTEXT = "review-gate"
 DECISIONS = ("APPROVED", "CHANGES_REQUESTED")
 SUBMITTED = (*DECISIONS, "DISMISSED")
+HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@", re.MULTILINE)
 COMPARE_FILE_LIMIT = 300
 PULL_FILE_LIMIT = 3000
+DELETED_FILES = 50
+DELETED_SHARE = 20
 OWNER_LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")
 SHA = re.compile(r"[0-9a-f]{40}")
 PUSH_LOOKUPS = 3
@@ -173,6 +179,11 @@ def changed_lines(patch):
     return "\n".join(line for line in patch.splitlines() if line[:1] in ("+", "-", "\\"))
 
 
+def with_context(patch):
+    """A file patch with its context, without the hunk headers' line numbers, which a change elsewhere shifts."""
+    return HUNK_HEADER.sub("@@", patch)
+
+
 def same_login(first, second):
     return bool(first) and bool(second) and first.lower() == second.lower()
 
@@ -254,7 +265,7 @@ class Gate:
         self.api, self.repository, self.reviewer = api, repository, (reviewer or "").strip()
         self.owners, self.label_source = owners, labels
         self.log, self._activity, self._reviews, self._labels = [], None, None, None
-        self._patches, self._events = {}, {}
+        self._compares, self._events = {}, {}
 
     @property
     def labels(self):
@@ -406,26 +417,42 @@ class Gate:
                     return entry["actor"]["login"]
         return pull["user"]["login"]
 
-    def patch(self, base, head):
-        if (base, head) not in self._patches:
-            self._patches[base, head] = self.compared_patch(base, head)
-        return self._patches[base, head]
+    def compared(self, base, head):
+        if (base, head) not in self._compares:
+            try:
+                self._compares[base, head] = self.api.compare(base, head)
+            except ApiError as error:
+                self.note(f"could not compare {head}: {error}")
+                self._compares[base, head] = None
+        return self._compares[base, head]
 
-    def compared_patch(self, base, head):
-        try:
-            files = self.api.compare(base, head).get("files")
-        except ApiError as error:
-            self.note(f"could not compare {head}: {error}")
-            return None
+    def patch(self, base, head, shown):
+        files = (self.compared(base, head) or {}).get("files")
         if files is None or len(files) >= COMPARE_FILE_LIMIT:
             return None
         return sorted((entry["filename"], entry.get("previous_filename") or "", entry["status"],
-                       changed_lines(entry["patch"]) if "patch" in entry else "blob " + entry.get("sha", ""))
+                       shown(entry["patch"]) if "patch" in entry else "blob " + entry.get("sha", ""))
                       for entry in files)
 
+    def only_merged(self, base, before, after):
+        """Whether every commit `after` gained since `before` that the base lacks is a merge, so the pull request's own
+        change can differ from the approved one only in context the base changed."""
+        since, own = self.compared(before, after), self.compared(base, after)
+        if not since or not own or any(len(found.get("commits") or []) != found.get("total_commits")
+                                       for found in (since, own)):
+            return False
+        mine = {commit["sha"] for commit in own["commits"]}
+        return all(len(commit.get("parents") or []) > 1 for commit in since["commits"] if commit["sha"] in mine)
+
     def same_patch(self, base, before, after):
-        old = self.patch(base, before)
-        return old is not None and old == self.patch(base, after)
+        """Whether the two heads change the same lines against the base. Context counts unless the later head only
+        merged the base, as a commit of the pull request's own could move a line among the same context."""
+        old = self.patch(base, before, with_context)
+        if old is not None and old == self.patch(base, after, with_context):
+            return True
+        old = self.patch(base, before, changed_lines)
+        return (old is not None and old == self.patch(base, after, changed_lines)
+                and self.only_merged(base, before, after))
 
     def reviews(self, number):
         """Each submitted review that approves, requests changes or was dismissed, in order, with an owner's confirmed
@@ -506,15 +533,40 @@ class Gate:
         return globs
 
     def protected_changes(self, pull):
-        """The changed paths that need an owner's approval. Raises ApiError or owner_approval.FormatError when that is
+        """What needs an owner's approval, one phrase per rule that fires: a change of owner-approval paths, of risky
+        paths (workflows, the gate's copy, .agents) or of the reviewer's sensitive paths, each path named under the
+        first that matches it, or a wide deletion. Raises ApiError or owner_approval.FormatError when that is
         unclear."""
         globs = self.owner_globs(pull)
         files = self.api.files(pull["number"])
-        paths = [path for entry in files for path in (entry["filename"], entry.get("previous_filename")) if path]
-        found = [path for path in paths if owner_approval.protected(path, globs)]
+        paths = list(dict.fromkeys(path for entry in files
+                                   for path in (entry["filename"], entry.get("previous_filename")) if path))
+        found, named = [], set()
+        for kind, patterns in (("owner-approval", globs), ("risky", owner_approval.RISKY_PATHS),
+                               ("sensitive", owner_approval.SENSITIVE_PATHS)):
+            matched = [path for path in paths if path not in named and owner_approval.protected(path, patterns)]
+            named.update(matched)
+            if matched:
+                found.append(f"changes {kind} paths ({', '.join(matched[:3])}{' and more' if len(matched) > 3 else ''})")
         if len(files) >= PULL_FILE_LIMIT:
-            found.append(f"more than {PULL_FILE_LIMIT - 1} files, not all listed by GitHub")
+            found.append(f"changes more than {PULL_FILE_LIMIT - 1} files, not all listed by GitHub")
+        if deleted := self.wide_deletion(pull, files):
+            found.append(deleted)
         return found
+
+    def wide_deletion(self, pull, files):
+        """The phrase for a deletion of 50 or more files, or of 20% or more of the files at the base, or None. A base
+        tree GitHub cuts short counts for the first rule only."""
+        removed = sum(entry.get("status") == "removed" for entry in files)
+        if removed >= DELETED_FILES:
+            return f"deletes {removed} files ({DELETED_FILES} or more)"
+        if not removed:
+            return None
+        tree = self.api.request("GET", f"git/trees/{quote(pull['base']['ref'], safe='')}?recursive=1")
+        total = sum(entry.get("type") == "blob" for entry in tree.get("tree") or [])
+        if tree.get("truncated") or removed * 100 < DELETED_SHARE * total:
+            return None
+        return f"deletes {removed} of the {total} files at its base ({DELETED_SHARE}% or more)"
 
     def owner_logins(self, pull):
         """The owners whose approval counts: REVIEW_GATE_OWNERS, and for a user's repository the user too, since an
@@ -550,12 +602,12 @@ class Gate:
             self.note(f"could not check the owner-approval paths: {error}")
             return f"the owner-approval paths could not be checked ({error})", False
         sha = pull["head"]["sha"]
-        listed = ", ".join(changed[:3]) + (" and more" if len(changed) > 3 else "")
+        rules = "it " + " and ".join(changed)
         if not owners:
-            return f"it changes owner-approval paths ({listed}) and REVIEW_GATE_OWNERS names no owner", False
+            return f"{rules} and REVIEW_GATE_OWNERS names no owner", False
         if any(self.approved_commit(pull, owner, users_only=True) for owner in owners):
             return None, False
-        return f"it changes owner-approval paths ({listed}) without an owner's approval of head {sha[:12]}", True
+        return f"{rules} without an owner's approval of head {sha[:12]}", True
 
     def publish(self, pull):
         problem = self.problem(pull, self.reviewer_labels(pull))
@@ -626,8 +678,9 @@ class Gate:
         self.api.alert(f"Pull request #{pull['number']} merged without a valid approval",
                        f"#{pull['number']} was merged by {merged_by} at head {pull['head']['sha']}: {problem}.\n\n"
                        f"A merge needs the {' or '.join(self.approval_labels)} label and the reviewer's approval of the merged "
-                       "head: a native approving pull request review from the reviewer. A change to an owner-approval path also "
-                       "needs an owner's native approving review, or their OK confirmed at the kit's checkpoint.",
+                       "head: a native approving pull request review from the reviewer. A change to an owner-approval, risky or "
+                       "sensitive path, or a wide deletion, also needs an owner's native approving review, or their OK "
+                       "confirmed at the kit's checkpoint.",
                        pull["merge_commit_sha"])
         self.note(f"raised an alert: {problem}")
 
