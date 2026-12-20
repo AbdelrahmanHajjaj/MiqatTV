@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import tv.miqat.companion.SetupActivity;
+import tv.miqat.companion.core.TvServiceUse;
 
 /** Uses a disposable TV AVD with the optional and input fixtures installed. */
 public final class AndroidTVCleanupCheck {
@@ -65,10 +66,10 @@ public final class AndroidTVCleanupCheck {
     private static void reviewManualChoices(Instrumentation test, Tv tv, Setup.Catalogue catalogue) throws Exception {
         Tv.Inventory inventory = tv.inventory();
         Set<String> protectedApps = tv.wantedApps();
-        String screensaver = tv.screensaverPackage();
+        TvServiceUse services = tv.serviceUse();
         Setup.Bloat sample = catalogue.apps.stream()
             .filter(app -> app.guidance != null && inventory.state(app.pkg) == Tv.AppState.ON
-                && !protectedApps.contains(app.pkg) && !app.pkg.equals(screensaver))
+                && !protectedApps.contains(app.pkg) && !services.protectedApp(app.pkg))
             .findFirst().orElseThrow(() -> new AssertionError("Expected an enabled app with reviewed guidance"));
         Intent intent = new Intent(test.getTargetContext(), SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         MainActivity activity = (MainActivity) test.startActivitySync(intent);

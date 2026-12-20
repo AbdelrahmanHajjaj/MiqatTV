@@ -247,21 +247,21 @@ public final class UpdateMetadataCheck {
         var labels = new UpdateNotifications.Labels("Updates", "Install", "Downloading", "Verifying");
         try {
             UpdateNotifications.progress(context, labels, 50);
-            awaitProgress(context, "Downloading", 50, false);
+            awaitProgress(context, Notification.EXTRA_TEXT, "Downloading", 50, false);
             UpdateNotifications.progress(context, labels, UpdatePackage.VERIFYING);
-            awaitProgress(context, "Verifying", 0, true);
+            awaitProgress(context, Notification.EXTRA_TEXT, "Verifying", 0, true);
         } finally {
             UpdateNotifications.clear(context);
         }
     }
 
-    private static void awaitProgress(Context context, String text, int percent, boolean indeterminate) {
+    static void awaitProgress(Context context, String field, String text, int percent, boolean indeterminate) {
         long deadline = SystemClock.elapsedRealtime() + 5_000;
         while (SystemClock.elapsedRealtime() < deadline) {
             for (var notice : context.getSystemService(NotificationManager.class).getActiveNotifications()) {
                 Notification notification = notice.getNotification();
                 if (!"tv.miqat.updates".equals(notification.getChannelId())) continue;
-                if (text.contentEquals(notification.extras.getCharSequence(Notification.EXTRA_TEXT, ""))
+                if (text.contentEquals(notification.extras.getCharSequence(field, ""))
                         && notification.extras.getInt(Notification.EXTRA_PROGRESS) == percent
                         && notification.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE) == indeterminate) return;
             }
@@ -292,7 +292,7 @@ public final class UpdateMetadataCheck {
         UpdateConfirmation.failedOffer(context, previousRelease(context));
         UpdateNotifications.failed(context);
         UpdatePackage.confirm(context, session, UpdateApprovalCheck.fixtureOffer(context, fixture),
-                new UpdateNotifications.Labels("Updates", "Install", "Downloading", "Verifying"));
+                new UpdateNotifications.Labels("Updates", "Install", "Downloading", "Verifying"), true);
         if (Build.VERSION.SDK_INT >= 31) return false;
         long deadline = SystemClock.elapsedRealtime() + 15_000;
         boolean tapped = false;
@@ -319,6 +319,8 @@ public final class UpdateMetadataCheck {
         if (candidate == null || AboutUpdates.code(AboutMiqat.packageInfo(context)) != AboutUpdates.code(candidate)) {
             throw new AssertionError("The committed update is not installed");
         }
+        UpdateJob.AutomaticNotifications labels = (UpdateJob.AutomaticNotifications) context.getApplicationContext();
+        awaitProgress(context, Notification.EXTRA_TITLE, labels.updateStatus(candidate.versionName, true), 0, false);
     }
 
     public static void approval(Instrumentation test, Activity activity, java.util.concurrent.Callable<Void> returnToApp)
@@ -652,6 +654,31 @@ public final class UpdateMetadataCheck {
         try {
             var installed = AboutMiqat.packageInfo(context);
             var current = new AboutUpdates.Result(AboutUpdates.code(installed), installed.versionName, candidate.url());
+            UpdateConfirmation.recordCommit(context, id, current, true);
+            if (UpdateConfirmation.quietUpgrade(context, current.code()))
+                throw new AssertionError("An abandoned session claimed the externally installed version");
+            new UpdateConfirmation().onReceive(context, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+            if (UpdateConfirmation.quietUpgrade(context, current.code()))
+                throw new AssertionError("An external replacement was recorded as a quiet upgrade");
+            if (Build.VERSION.SDK_INT < 30) {
+                UpdateConfirmation.pending(context);
+                UpdateConfirmation.startVisit();
+                UpdateConfirmation.pending(context);
+                if (!UpdateConfirmation.waitForQuietResult(context, current.code()) || ReleaseNotes.claimAfterUpdate(context))
+                    throw new AssertionError("Release notes did not wait for the pending installer result");
+            } else {
+                UpdateConfirmation.recordCommit(context, id, current, true);
+            }
+            new UpdateConfirmation().onReceive(context, new Intent().putExtra(PackageInstaller.EXTRA_SESSION_ID, id)
+                    .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_SUCCESS));
+            UpdateNotifications.clear(context);
+            UpdateConfirmation.recordCommit(context, id, candidate, true);
+            if (!UpdateConfirmation.quietUpgrade(context, current.code()))
+                throw new AssertionError("A later attempt lost the previous quiet install");
+            new UpdateConfirmation().onReceive(context, new Intent().putExtra(PackageInstaller.EXTRA_SESSION_ID, id)
+                    .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_ABORTED));
+            if (!UpdateConfirmation.quietUpgrade(context, current.code()))
+                throw new AssertionError("A cancellation lost the previous quiet install");
             UpdateConfirmation.recordCommit(context, id, current);
             UpdateNotifications.failed(context);
             if (!context.getSharedPreferences("tv.miqat.updates", 0).edit().putLong("installed", current.code() - 1).commit())
@@ -682,6 +709,9 @@ public final class UpdateMetadataCheck {
         } finally {
             token.cancel();
             cancelManual(context);
+            if (!context.getSharedPreferences("tv.miqat.update.approval", 0).edit()
+                    .remove("quiet-version").remove("quiet-installed-at").commit())
+                throw new AssertionError("Could not clear the test install marker");
         }
     }
 

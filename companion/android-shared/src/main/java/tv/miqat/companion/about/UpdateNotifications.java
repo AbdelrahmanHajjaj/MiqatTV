@@ -21,6 +21,13 @@ final class UpdateNotifications {
 
     private UpdateNotifications() {}
 
+    static void automatic(Context context, String version, boolean installed) {
+        if (!(context.getApplicationContext() instanceof UpdateJob.AutomaticNotifications labels)) return;
+        Notification.Builder notice = builder(context, labels.updateStatus(version, installed), null);
+        if (!installed) notice.setOngoing(true).setProgress(0, 0, true);
+        post(context, labels.updateChannelName(), notice);
+    }
+
     static void progress(Context context, Labels labels, int percent) {
         long now = SystemClock.elapsedRealtime();
         if (percent > 0 && percent < 100 && now - lastProgress < 1000) return;
@@ -56,8 +63,13 @@ final class UpdateNotifications {
         return true;
     }
 
-    static void approval(Context context, String title, String install, PendingIntent open) {
-        post(context, title, builder(context, title, install).setContentIntent(open).setAutoCancel(true));
+    static void approval(Context context, String title, String install, PendingIntent open, String version) {
+        if (version != null && context.getApplicationContext() instanceof UpdateJob.AutomaticNotifications labels) {
+            post(context, labels.updateChannelName(), builder(context, labels.updateStatus(version, false), install)
+                    .setContentIntent(open).setOngoing(true));
+        } else {
+            post(context, title, builder(context, title, install).setContentIntent(open).setAutoCancel(true));
+        }
     }
 
     static void clear(Context context) {

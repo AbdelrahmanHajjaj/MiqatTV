@@ -214,6 +214,24 @@ final class CompanionDeviceCheck {
             phase(test,"Authenticated Remote capabilities");
             JSONObject remote=client.call("GET","/v1/remote",null,credential).body;
             check(remote.getJSONArray("commands").toString().contains("device.home")&&remote.has("inputs"),"Real shell command/input discovery");
+            String queue="about.check-updates";
+            check(remote.getJSONArray("commands").toString().contains(queue),"Sideloaded TV offers paired updates");
+            JSONObject request=Json.object("id",queue).put("value","");
+            android.app.job.JobScheduler jobs=host.getSystemService(android.app.job.JobScheduler.class);
+            int updateJob=tv.miqat.companion.about.UpdateJob.MANUAL;
+            check(jobs.getPendingJob(updateJob)==null,"Expected an empty update queue");
+            try {
+                check(client.call("POST","/v1/command",request,null).status==403,"TV updates require pairing");
+                check(client.call("POST","/v1/command",Json.object("id",queue).put("value","custom.apk"),credential).status==400,
+                        "A paired phone cannot choose an update source");
+                check(jobs.getPendingJob(updateJob)==null,"Rejected update queued work");
+                check(client.call("POST","/v1/command",request,credential).body.getString("status").equals("accepted"),"Queue stable TV update");
+                android.app.job.JobInfo queued=jobs.getPendingJob(updateJob);
+                check(queued!=null && queued.isPersisted() && queued.getExtras().getBoolean("paired")
+                        && host.activity()==activity && activity.hasWindowFocus(),"Queued TV update interrupted the current screen");
+            } finally {
+                jobs.cancel(updateJob);
+            }
             check(client.call("POST","/v1/command",Json.object("id","pairing.approve").put("value",""),credential).status==400,"Remote cannot approve pairing");
             check(client.call("POST","/v1/command",Json.object("id","device.inputs").put("value","not-a-discovered-input"),credential).body.getString("status").equals("unavailable"),"Only discovered inputs may launch");
             phase(test,"Home command");
@@ -488,7 +506,11 @@ final class CompanionDeviceCheck {
         Bundle result=new Bundle();int code=0;PairingActivity activity=null;CompanionApplication app=null;
         SharedPreferences prefs=Prefs.of(test.getTargetContext());Map<String,?> saved=prefs.getAll();
         java.io.File qr=new java.io.File(test.getTargetContext().getFilesDir(),"companion-host-qr.json"),stop=new java.io.File(test.getTargetContext().getFilesDir(),"companion-host-stop");
+        android.app.job.JobScheduler jobs=test.getTargetContext().getSystemService(android.app.job.JobScheduler.class);
+        int updateJob=tv.miqat.companion.about.UpdateJob.MANUAL;
+        boolean empty=jobs.getPendingJob(updateJob)==null;
         try {
+            check(empty,"Host requires an empty update queue");
             check(android.os.Build.HARDWARE.contains("ranchu") || android.os.Build.FINGERPRINT.contains("generic"),"Emulator host only");
             check(!qr.exists()&&!stop.exists(),"No stale host fixture may be replaced");
             check(prefs.edit().putString("locale","en").putInt("ui_scale",100).putInt("home_side",0).putString("theme","mihrab")
@@ -506,11 +528,13 @@ final class CompanionDeviceCheck {
                 SystemClock.sleep(150);
             }
             check(stop.exists(),"Phone bridge check did not finish within the bounded host window");
+            check(app.activity()==activity && activity.hasWindowFocus(),"TV pairing screen lost focus during the paired update");
             result.putString("stream","PASS: owned-emulator TV host completed; fixture approval was injected, not physical remote acceptance\n");code=-1;
         }catch(Throwable failure){result.putString("stream",android.util.Log.getStackTraceString(failure));}
         finally {
             if(app!=null&&app.pairing!=null)try{for(Pairing.Client client:app.pairing.clients())if(client.name.equals("Companion integration fixture"))app.pairing.revoke(client.id);app.cancel();}catch(Exception cleanup){code=0;result.putString("stream","Host credential cleanup failed\n");}
             if(activity!=null){PairingActivity close=activity;test.runOnMainSync(close::finish);}
+            if(empty)jobs.cancel(updateJob);
             qr.delete();stop.delete();SharedPreferences.Editor restore=prefs.edit().clear();
             for(Map.Entry<String,?> entry:saved.entrySet()){Object v=entry.getValue();String k=entry.getKey();if(v instanceof String)restore.putString(k,(String)v);else if(v instanceof Integer)restore.putInt(k,(Integer)v);else if(v instanceof Boolean)restore.putBoolean(k,(Boolean)v);else if(v instanceof Long)restore.putLong(k,(Long)v);else if(v instanceof Float)restore.putFloat(k,(Float)v);}
             if(!restore.commit()){code=0;result.putString("stream","Host preferences could not be restored\n");}

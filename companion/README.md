@@ -33,7 +33,11 @@ phones** on the TV. [Pairing protocol](../docs/COMPANION-LAN.md)
 
 ## Update a paired TV
 
-On Android TV, use the TV's store or **About → Check for updates** in Miqat.
+On a compatible sideloaded Android TV, open Miqat. On the phone, choose
+**Check for updates → Production → Queue stable update on TV**. The TV accepts
+a one-time check and waits until you leave Miqat and playback stops. It needs
+internet access. If Android requires approval, open **About → Check for updates**
+on the TV. Older builds can update from About or USB. Use the store for store builds.
 For a USB install, open the paired TV on your phone and choose **Check for
 updates**. Download **Production** or **Staging**, or choose a local TV APK.
 Save the APK to USB and open it on the TV to confirm installation. Preparing

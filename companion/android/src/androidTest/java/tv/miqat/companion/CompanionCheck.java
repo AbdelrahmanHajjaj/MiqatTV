@@ -151,7 +151,9 @@ public final class CompanionCheck extends Instrumentation {
             }
             if (updateApproval) {
                 PhoneUiCheck.updateApproval(this);
-                result.putString("stream", "PASS: foreground Android installer approval without notifications, cancellation without retry\n");
+                result.putString("stream", getTargetContext().getSystemService(android.app.NotificationManager.class).areNotificationsEnabled()
+                        ? "PASS: version stays visible through approval and cancellation clears the quiet upgrade\n"
+                        : "PASS: foreground Android installer approval without notifications, cancellation without retry\n");
                 finish(-1, result);
                 return;
             }

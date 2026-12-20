@@ -63,6 +63,12 @@ final class AndroidTvUpdateFiles {
 
     void instructions(String channel) {
         if ("production".equals(channel)) {
+            a.views.button(a.body, a.t("tv_queue_update"), this::queueUpdate).setTag("tv.update.queue");
+            if (!status.isEmpty()) {
+                TextView result = a.views.text(a.t(status), 15, a.accent);
+                result.setTag("tv.update.status");
+                a.body.addView(result);
+            }
             TextView text = a.views.text(a.t("tv_manual_update_on_tv"), 16, a.ink);
             text.setTag("tv.update.on-tv");
             a.body.addView(text);
@@ -72,6 +78,30 @@ final class AndroidTvUpdateFiles {
         a.body.addView(usb);
     }
 
+    private void queueUpdate() {
+        LanTv target = a.real();
+        if (a.networkBusy || target == null || !target.phone.profile.equals("android")) return;
+        String grant = target.grantKey;
+        status = "";
+        a.networkMessage = "tv_queue_update";
+        a.network(() -> {
+            if (!grant.equals(target.grantKey)) throw new IOException("TV pairing changed");
+            return target.command("about.check-updates", "").getString("status");
+        }, result -> {
+            if (target != a.real() || !grant.equals(target.grantKey)) return;
+            status = switch (result) {
+                case "accepted" -> "tv_update_queued";
+                case "unavailable" -> "tv_queue_unavailable";
+                default -> "tv_update_interrupted";
+            };
+            a.render();
+        }, () -> {
+            if (target != a.real() || !grant.equals(target.grantKey)) return;
+            status = "tv_reopen_miqat";
+            a.render();
+        });
+    }
+
     void render(String channel) {
         a.views.button(a.body, a.t("tv_public_download"), () -> download(channel)).setTag("tv.update.download");
         a.views.button(a.body, a.t("tv_local"), () -> choose(PICK_APK)).setTag("tv.update.local");
@@ -79,7 +109,8 @@ final class AndroidTvUpdateFiles {
             a.body.addView(a.views.text("Miqat " + selection.getString("name"), 16, a.ink));
             a.views.button(a.body, a.t("tv_manual_update_save"), () -> choose(SAVE_APK)).setTag("tv.update.save");
         }
-        if (a.networkBusy || !status.isEmpty()) a.body.addView(a.views.text(a.t(a.networkBusy ? a.networkMessage : status), 15, a.accent));
+        if (a.networkBusy || !status.isEmpty() && !"production".equals(channel))
+            a.body.addView(a.views.text(a.t(a.networkBusy ? a.networkMessage : status), 15, a.accent));
     }
 
     private boolean current() {
@@ -178,6 +209,7 @@ final class AndroidTvUpdateFiles {
     }
 
     void interrupted() {
+        if ("tv_queue_update".equals(a.networkMessage)) status = "tv_update_interrupted";
         if (exportCancellation != null) status = "tv_manual_update_save_failed";
         cancelExport();
         if ("tv_public_downloading".equals(a.networkMessage)) status = "tv_public_cancelled";

@@ -164,7 +164,10 @@ in the background after you select **Download and install**.
 Enable **Install updates automatically** to check at local midnight and install
 newer releases. If you previously enabled automatic checks, turn this setting
 on to allow installation. Android can defer the check until the phone is awake
-and online. Pressing Back keeps an update running. If an update fails, Miqat
-tells you on your next visit. If Android needs approval while you are using
-Miqat, its install request opens. When Miqat is in the background, open the
-update notification or return to Miqat.
+and online. Automatic installation waits until Miqat is off screen and radio
+and prayer audio are idle. With notifications enabled, one quiet notification
+shows the target version during the update and confirms the installed version
+when it finishes. The changelog stays in About. If Android needs
+approval, open the update notification or **Check for updates** in About.
+Manual downloads continue after Back. A manual update can open Android's
+approval screen or offer a retry when you return.

@@ -1,6 +1,12 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "Automatic Android updates wait until Miqat is off screen and idle. On your phone, a quiet notification shows the version during and after the update.",
+     "ar": "تنتظر تحديثات أندرويد التلقائية حتى تغادر ميقات ويتوقف التشغيل. على هاتفك، يعرض إشعار صامت رقم الإصدار أثناء التحديث وبعد اكتماله."},
+    {"en": "Queue a stable update from your phone on a paired Android TV running a compatible version of Miqat.",
+     "ar": "يمكنك جدولة تحديث مستقر من هاتفك على تلفاز أندرويد مقترن يعمل بإصدار متوافق من ميقات."},
+    {"en": "TV cleanup shows which processes use background services and protects screensavers and services in use.",
+     "ar": "يعرض تنظيف التلفاز العمليات التي تستخدم خدمات الخلفية ويحمي شاشات التوقف والخدمات قيد الاستخدام."},
     {"en": "On your phone, per-prayer alerts come first. Display size and clock format are just below the themes.",
      "ar": "على الهاتف، تظهر تنبيهات كل صلاة أولًا، ويأتي حجم العرض وتنسيق الساعة بعد السمات مباشرةً."},
     {"en": "The in-app changelog shows only the latest release in your language. On TV, scroll with the remote.",

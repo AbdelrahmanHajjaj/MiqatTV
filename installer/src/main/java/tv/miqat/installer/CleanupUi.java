@@ -24,15 +24,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import tv.miqat.companion.core.TvServiceUse;
+
 /** Review and recovery, shared by the setup and paired TV entry points. */
 final class CleanupUi {
-    private record Row(String id, String name, Setup.Bloat app, Tv.AppState state, boolean owned, boolean protectedApp) {
+    private record Row(String id, String name, Setup.Bloat app, Tv.AppState state, boolean owned, boolean protectedApp,
+                       String use) {
         boolean selectable() { return state == Tv.AppState.ON && !protectedApp && app != null; }
         boolean recommended() { return selectable() && app.suggested; }
         boolean restorable() { return state == Tv.AppState.OFF && owned; }
     }
 
-    private record Review(List<Row> rows, Set<String> last, boolean matched, boolean available) {}
+    private record Review(List<Row> rows, Set<String> last, boolean matched, boolean available, boolean checkedServices) {}
 
     private final MainActivity a;
     private final Tv tv;
@@ -95,13 +98,12 @@ final class CleanupUi {
         reviewedFirmware = firmware;
         Map<String, String> names = new HashMap<>();
         Set<String> protectedApps = new LinkedHashSet<>(source.keepEnabled);
+        TvServiceUse services = null;
         boolean applyAvailable;
         try {
+            services = tv.serviceUse();
             boolean miqatHome = Safety.sameHome(tv.home(), "tv.miqat.home/.MainActivity");
-            Set<String> wanted = tv.wantedApps();
-            String screensaver = tv.screensaverPackage();
-            protectedApps.addAll(wanted);
-            protectedApps.add(screensaver);
+            protectedApps.addAll(tv.wantedApps());
             applyAvailable = miqatHome && inventory.installed().stream().noneMatch(pkg -> pkg.startsWith("com.cvte."));
         } catch (Exception unavailable) {
             Log.w("MiqatInstaller", "Could not inspect the TV for cleanup", unavailable);
@@ -126,11 +128,21 @@ final class CleanupUi {
         List<Row> rows = new ArrayList<>();
         for (Map.Entry<String, Setup.Bloat> item : relevant.entrySet()) {
             String pkg = item.getKey();
+            String use = services == null ? "" : serviceUse(services, pkg);
             rows.add(new Row(pkg, names.getOrDefault(pkg, fallbackName(pkg)), item.getValue(), inventory.state(pkg),
-                    inventory.history().contains(pkg), !applyAvailable || protectedApps.contains(pkg) || Safety.protectedPackage(pkg)));
+                    inventory.history().contains(pkg), !applyAvailable || protectedApps.contains(pkg) || Safety.protectedPackage(pkg)
+                            || services.protectedApp(pkg), use));
         }
         Set<String> last = tv.recovery == null ? Collections.emptySet() : tv.recovery.lastCleanup();
-        return new Review(rows, last, source.matched, source.available);
+        return new Review(rows, last, source.matched, source.available, services != null);
+    }
+
+    private String serviceUse(TvServiceUse services, String pkg) {
+        List<String> lines = new ArrayList<>();
+        if (services.screensaver(pkg)) lines.add(a.getString(R.string.cleanup_screensaver));
+        for (String process : services.clientProcesses(pkg))
+            lines.add(a.getString(R.string.cleanup_used_by) + " " + process);
+        return String.join("\n", lines);
     }
 
     static Setup.Catalogue catalogue(Context context, String firmware) {
@@ -152,7 +164,8 @@ final class CleanupUi {
             else if (row.state() != Tv.AppState.ON) off.add(row);
             else optional.add(row);
         }
-        frame(!review.available() ? R.string.clean_offline : !review.matched() ? R.string.cleanup_no_profile
+        frame(!review.checkedServices() ? R.string.cleanup_services_unavailable
+                : !review.available() ? R.string.clean_offline : !review.matched() ? R.string.cleanup_no_profile
                 : recommended.isEmpty() ? R.string.cleanup_no_recommendations : R.string.cleanup_exact);
         if (!recommended.isEmpty()) section(R.string.clean_recommended, recommended);
         List<Row> owned = new ArrayList<>(), previous = new ArrayList<>();
@@ -223,13 +236,10 @@ final class CleanupUi {
             });
             box.addView(choice);
         } else box.addView(Ui.label(a, row.name()));
-        box.addView(Ui.small(a, a.getString(status(row))));
-        if (row.app() != null && row.app().guidance != null) {
-            box.addView(Ui.small(a, row.app().guidance.text(Ui.arabic(a))), Ui.wide(a, 2));
-        } else if (row.selectable()) {
-            int explanation = row.recommended() ? impact(row.app().kind) : R.string.cleanup_impact_optional;
-            box.addView(Ui.small(a, a.getString(explanation)), Ui.wide(a, 2));
-        }
+        if (row.use().isEmpty() || row.state() != Tv.AppState.ON) box.addView(Ui.small(a, a.getString(status(row))));
+        if (!row.use().isEmpty()) box.addView(Ui.small(a, row.use()));
+        if (row.selectable() || row.app() != null && row.app().guidance != null)
+            box.addView(Ui.small(a, explanation(row)), Ui.wide(a, 2));
         box.addView(Ui.secondary(a, a.getString(R.string.clean_package_details), v -> {
             new AlertDialog.Builder(a).setTitle(row.name()).setMessage(row.id())
                     .setPositiveButton(android.R.string.ok, null).show();
@@ -237,6 +247,11 @@ final class CleanupUi {
         if (row.restorable()) box.addView(Ui.secondary(a, a.getString(R.string.cleanup_restore_one),
                 v -> confirm(R.string.cleanup_restore_one, Collections.singletonList(row), true)), Ui.wide(a, 4));
         return box;
+    }
+
+    private String explanation(Row row) {
+        if (row.app().guidance != null) return row.app().guidance.text(Ui.arabic(a));
+        return a.getString(row.recommended() ? impact(row.app().kind) : R.string.cleanup_impact_optional);
     }
 
     private int status(Row row) {
@@ -265,8 +280,8 @@ final class CleanupUi {
 
     private void confirm(int title, List<Row> rows, boolean restoring) {
         List<String> names = new ArrayList<>();
-        for (Row row : rows) names.add(row.name());
-        new AlertDialog.Builder(a).setTitle(title).setItems(names.toArray(new String[0]), null)
+        for (Row row : rows) names.add(restoring ? row.name() : row.name() + "\n" + explanation(row));
+        new AlertDialog.Builder(a).setTitle(title).setMessage(String.join("\n\n", names))
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(restoring ? R.string.cleanup_restore_one : R.string.cleanup_confirm_turn_off,
                         (dialog, which) -> a.go(() -> change(rows, restoring))).show();

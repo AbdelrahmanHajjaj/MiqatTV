@@ -42,7 +42,11 @@ New pairing, sync and uploads require matching versions. Only a matching 403 can
 
 Endpoints: `/v1/info`, `/v1/pair`, `/v1/pair-status`, `/v1/pair-complete`,
 `/v1/settings`, `/v1/remote`, `/v1/command`, and on Android TV only
-`/v1/adhan-default` and `/v1/adhan-fajr`. There is no update-install endpoint.
+`/v1/adhan-default` and `/v1/adhan-fajr`. A sideloaded Android TV advertises
+`about.check-updates` through the authenticated remote. It accepts an empty
+value only and queues one stable check using the TV's own release source,
+version and signature checks. The phone cannot supply an APK or URL.
+Acceptance confirms scheduling only. The automatic update setting is unchanged.
 
 Both TVs report their version in authenticated identity JSON and send `Miqat-Protocol` on success, 403 and 409.
 Headerless v1 means version 1. Writes use the declared version in their route. An authenticated upload while a recording is in progress returns `busy`.

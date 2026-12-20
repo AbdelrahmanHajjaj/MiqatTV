@@ -11,7 +11,11 @@ public final class UpdateVisits implements Application.ActivityLifecycleCallback
     }
 
     private static WeakReference<Activity> returning = new WeakReference<>(null);
-    private int started;
+    private static int started;
+
+    static boolean visible() {
+        return started > 0;
+    }
 
     public static boolean takeFocus(Activity activity) {
         if (returning.get() != activity || !activity.hasWindowFocus()) return false;

@@ -31,6 +31,12 @@ public final class UpdateJob extends JobService {
 
     public interface Preferences {
         boolean automaticUpdatesEnabled();
+        boolean updatePlaybackActive();
+    }
+
+    public interface AutomaticNotifications {
+        String updateChannelName();
+        String updateStatus(String version, boolean installed);
     }
 
     private static boolean optedIn(Context context) {
@@ -56,7 +62,21 @@ public final class UpdateJob extends JobService {
     private static void cancelAutomatic(JobScheduler scheduler) {
         if (scheduler.getPendingJob(DAILY) != null) scheduler.cancel(DAILY);
         JobInfo transfer = scheduler.getPendingJob(MANUAL);
-        if (transfer != null && !transfer.getExtras().containsKey("code")) scheduler.cancel(MANUAL);
+        if (transfer != null && automatic(transfer.getExtras())) scheduler.cancel(MANUAL);
+    }
+
+    private static boolean automatic(PersistableBundle extras) {
+        return !extras.containsKey("code") && !extras.getBoolean("paired");
+    }
+
+    public static boolean queueFromPhone(Context context, AboutUpdates.Labels labels) {
+        if (!AboutUpdates.available(context) || committed(context)) return false;
+        JobScheduler scheduler = context.getSystemService(JobScheduler.class);
+        JobInfo queued = scheduler.getPendingJob(MANUAL);
+        if (queued != null && !automatic(queued.getExtras())) return queued.getExtras().getBoolean("paired");
+        PersistableBundle extras = pack(labels.notification());
+        extras.putBoolean("paired", true);
+        return schedule(scheduler, builder(context, MANUAL, extras).setMinimumLatency(30_000).build());
     }
 
     private static LocalDate date(long time, TimeZone zone) {
@@ -99,7 +119,7 @@ public final class UpdateJob extends JobService {
             long now = System.currentTimeMillis();
             TimeZone zone = TimeZone.getDefault();
             JobInfo transfer = scheduler.getPendingJob(MANUAL);
-            if (transfer != null && !transfer.getExtras().containsKey("code")) {
+            if (transfer != null && automatic(transfer.getExtras())) {
                 PersistableBundle extras = transfer.getExtras();
                 if (waitingForSlot(extras, now, zone) || extras.getBoolean("delayed"))
                     scheduleTransferAtSlot(context, extras, now, zone);
@@ -107,7 +127,7 @@ public final class UpdateJob extends JobService {
             JobInfo job = scheduler.getPendingJob(DAILY);
             if (job == null) return;
             PersistableBundle extras = new PersistableBundle(job.getExtras());
-            if (!scheduleDaily(context, extras, now, slot(extras, now, zone), zone)) UpdateNotifications.failed(context);
+            scheduleDaily(context, extras, now, slot(extras, now, zone), zone);
         }
     }
 
@@ -164,11 +184,12 @@ public final class UpdateJob extends JobService {
         long delay = Math.max(0, midnight(pending, zone) - now);
         extras.putLong("slot", pending.toEpochDay());
         extras.putBoolean("delayed", delay > 0);
-        if (!schedule(context.getSystemService(JobScheduler.class), builder(context, MANUAL, extras)
-                .setMinimumLatency(delay).build())) UpdateNotifications.failed(context);
+        schedule(context.getSystemService(JobScheduler.class), builder(context, MANUAL, extras)
+                .setMinimumLatency(delay).build());
     }
 
     private static boolean sameCandidate(PersistableBundle first, PersistableBundle second) {
+        if (first.getBoolean("paired") != second.getBoolean("paired")) return false;
         if (!first.containsKey("code") && !second.containsKey("code")) return first.getLong("slot") == second.getLong("slot");
         return first.getLong("code") == second.getLong("code")
                 && java.util.Objects.equals(first.getString("version"), second.getString("version"))
@@ -183,7 +204,7 @@ public final class UpdateJob extends JobService {
     private boolean requested(JobParameters params) {
         JobInfo queued = getSystemService(JobScheduler.class).getPendingJob(MANUAL);
         return queued != null && sameCandidate(queued.getExtras(), params.getExtras())
-                && (params.getExtras().containsKey("code") || optedIn(this)
+                && (!automatic(params.getExtras()) || optedIn(this)
                     && !waitingForSlot(params.getExtras(), System.currentTimeMillis(), TimeZone.getDefault()));
     }
 
@@ -232,6 +253,11 @@ public final class UpdateJob extends JobService {
             deferPremature(params);
             return false;
         }
+        boolean quiet = !extras.containsKey("code");
+        if (quiet && (extras.getBoolean("paired") || extras.getBoolean("deferred")) && busy()) {
+            jobFinished(params, true);
+            return true;
+        }
         UpdateNotifications.Labels labels = new UpdateNotifications.Labels(extras.getString("title"),
                 extras.getString("install"), extras.getString("downloading"), extras.getString("verifying"));
         Thread thread = new Thread(() -> {
@@ -259,13 +285,9 @@ public final class UpdateJob extends JobService {
                 Log.w(TAG, "Update job failed", failure);
                 AboutUpdates.Result failed = update;
                 main.post(() -> {
-                    if (running == worker && requested(params)) {
-                        if (failed == null) UpdateNotifications.failed(this);
-                        else {
-                            UpdateNotifications.clear(this);
-                            UpdateConfirmation.failedOffer(this, failed);
-                        }
-                    }
+                    if (running != worker) return;
+                    if (failed != null) UpdateNotifications.clear(this);
+                    if (!quiet && requested(params)) UpdateConfirmation.failedOffer(this, failed);
                 });
             }
             main.post(() -> finish(params, worker));
@@ -289,22 +311,30 @@ public final class UpdateJob extends JobService {
             if (!today.toString().equals(state.getString("last-check", ""))) {
                 PersistableBundle transfer = new PersistableBundle(extras);
                 transfer.putLong("slot", today.toEpochDay());
-                if (!startWork(this, transfer)) UpdateNotifications.failed(this);
-                state.edit().putString("last-check", today.toString()).apply();
+                if (startWork(this, transfer)) state.edit().putString("last-check", today.toString()).apply();
             }
             pending = today.plusDays(1);
         }
-        if (!scheduleDaily(this, new PersistableBundle(extras), now, pending, zone)) UpdateNotifications.failed(this);
+        scheduleDaily(this, new PersistableBundle(extras), now, pending, zone);
+    }
+
+    private boolean busy() {
+        return UpdateVisits.visible() || ((Preferences) getApplication()).updatePlaybackActive();
     }
 
     private void stage(JobParameters params, Thread worker, AboutUpdates.Result update, UpdateNotifications.Labels labels)
             throws IOException, PackageManager.NameNotFoundException {
+        boolean quiet = !params.getExtras().containsKey("code");
         main.post(() -> {
-            if (running == worker) UpdateNotifications.progress(this, labels, UpdatePackage.INDETERMINATE);
+            if (running != worker || !requested(params)) return;
+            if (quiet) UpdateNotifications.automatic(this, update.version(), false);
+            else UpdateNotifications.progress(this, labels, UpdatePackage.INDETERMINATE);
         });
-        int session = UpdatePackage.stage(this, update, percent -> main.post(() -> {
-            if (running == worker) UpdateNotifications.progress(this, labels, percent);
-        }));
+        int session = UpdatePackage.stage(this, update, percent -> {
+            if (!quiet) main.post(() -> {
+                if (running == worker) UpdateNotifications.progress(this, labels, percent);
+            });
+        });
         main.post(() -> {
             PackageInstaller installer = getPackageManager().getPackageInstaller();
             if (running != worker || !requested(params)) {
@@ -313,11 +343,21 @@ public final class UpdateJob extends JobService {
                 finish(params, worker);
                 return;
             }
+            if (quiet && busy()) {
+                installer.abandonSession(session);
+                UpdateNotifications.clear(this);
+                PersistableBundle retry = new PersistableBundle(params.getExtras());
+                retry.putBoolean("deferred", true);
+                running = null;
+                if (!schedule(getSystemService(JobScheduler.class), builder(this, MANUAL, retry).setMinimumLatency(60_000).build()))
+                    jobFinished(params, true);
+                return;
+            }
             try {
-                UpdatePackage.confirm(this, session, update, labels);
+                UpdatePackage.confirm(this, session, update, labels, quiet);
             } catch (IOException | RuntimeException failure) {
                 Log.w(TAG, "Could not commit Miqat update", failure);
-                UpdateConfirmation.commitFailed(this, session, update);
+                UpdateConfirmation.commitFailed(this, session, update, quiet);
                 installer.abandonSession(session);
             }
             finish(params, worker);
@@ -347,6 +387,6 @@ public final class UpdateJob extends JobService {
         running.interrupt();
         running = null;
         UpdateNotifications.clear(this);
-        return !superseded(params) && (params.getExtras().containsKey("code") || optedIn(this));
+        return !superseded(params) && (!automatic(params.getExtras()) || optedIn(this));
     }
 }

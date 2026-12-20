@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import MiqatKit
 
 struct AndroidTVRecovery {
     enum Failure: Error {
@@ -135,10 +136,11 @@ struct AndroidTVRecovery {
         let favorites = Set((apps ?? []).filter { $0.fav >= 0 }.map(\.p))
         let labels = Dictionary((apps ?? []).map { ($0.p, $0) }, uniquingKeysWith: { first, _ in first })
         let redirects = Set((keys ?? []).map(\.p))
-        let screensaver = try? await shell("settings get secure screensaver_components")
+        let serviceOutput = try? await shell(AndroidTVCleanup.serviceQuery)
+        let services = TvServiceScan.shared.parse(output: serviceOutput ?? "")
         let home = try? await currentHome()
         let canChange = home.map { Self.sameHome($0, Self.miqat) } == true
-            && enabled.contains(AndroidTVPackage.packageID) && apps != nil && keys != nil && screensaver != nil
+            && enabled.contains(AndroidTVPackage.packageID) && apps != nil && keys != nil && services != nil
             && !installed.contains(where: { $0.hasPrefix("com.cvte.") })
         let firmware = (try? await shell(AndroidTVCleanup.firmwareQuery)) ?? ""
         let catalogReview = AndroidTVCleanup.catalog(catalog, firmware: firmware.replacingOccurrences(of: "\r\n", with: "\n"))
@@ -155,19 +157,23 @@ struct AndroidTVRecovery {
             var row = app
             row.en = labels[name]?.en
             row.ar = labels[name]?.ar
+            if let services {
+                row.screensaver = services.screensaver(app: name)
+                row.clientProcesses = services.clientProcesses(app: name)
+            }
             if !installed.contains(name) || enabled.contains(name) == disabled.contains(name) {
                 row.state = .unknown
             } else if disabled.contains(name) {
                 row.state = history.contains(name) ? .miqatOff : .alreadyOff
             } else if !canChange || !AndroidTVCleanup.safePackage(name) || favorites.contains(name)
-                        || redirects.contains(name) || (screensaver ?? "").contains(name + "/")
+                        || redirects.contains(name) || services?.protectedApp(app: name) != false
                         || catalogReview.keepEnabled.contains(name) || (entries[name] == nil && !history.contains(name)) {
                 row.state = .protected
             }
             if row.state == .on { candidates.append(row) } else { other.append(row) }
         }
         return .init(candidates: candidates, other: other, lastCleanup: last, matched: catalogReview.matched,
-                     canChange: canChange)
+                     canChange: canChange, checkedServices: services != nil)
     }
 
     func undoCleanup(_ reviewed: [String]) async throws {
@@ -233,8 +239,6 @@ struct AndroidTVRecovery {
                     results[name] = .unchanged
                     continue
                 }
-                let currentScreensaver = try await setting("screensaver_components") ?? ""
-                guard !currentScreensaver.contains(name + "/") else { results[name] = .protected; continue }
                 if name == "com.google.android.tungsten.setupwraith" {
                     let wifi = try await shell("dumpsys wifi | grep -F 'cname='")
                     if wifi.isEmpty || wifi.contains("cname=" + name) { results[name] = .protected; continue }
@@ -244,6 +248,11 @@ struct AndroidTVRecovery {
                 guard services == "No services found", details.contains("Package [\(name)]"),
                       !["TV_INPUT_HARDWARE", "BIND_TV_INPUT", "android.media.tv.TvInputService"]
                         .contains(where: { details.contains($0) }) else { results[name] = .protected; continue }
+                let output = try await shell(AndroidTVCleanup.serviceQuery)
+                guard let connections = TvServiceScan.shared.parse(output: output), !connections.protectedApp(app: name) else {
+                    results[name] = .protected
+                    continue
+                }
                 guard try await packages("-e").contains(name) else { results[name] = .unchanged; continue }
                 let owned = try await cleanupHistory().contains(name)
                 let disabled = Set(journal.disabledBySetup ?? []).union([name])

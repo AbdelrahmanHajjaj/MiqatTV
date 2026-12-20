@@ -336,7 +336,7 @@ struct TVDetails: View {
             if action != nil { ProgressView() }
             if page == "settings", let tv, !tv.pending, tv.endpoint.valid, profile == "android" || profile == "lg" {
                 NavigationLink(preferences.text("aboutCheckUpdates")) {
-                    TVPackageView(preferences: preferences, manualAPK: profile == "android",
+                    TVPackageView(preferences: preferences, updatingAndroid: profile == "android" ? tv : nil,
                                   updatingLG: profile == "lg" ? tv : nil).id(tv.grantID + tv.endpoint.url.absoluteString)
                 }
                 .disabled(action != nil || pendingEdit != nil)

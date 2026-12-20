@@ -269,7 +269,8 @@ final class LanTv implements TvSettings {
 
     synchronized JSONObject command(String id, String value) throws Exception {
         boolean stopping = CompanionProtocol.INSTANCE.isStopCommand(id);
-        if (!stopping && (!online || remoteUncertain))
+        boolean update = id.equals("about.check-updates") && phone.profile.equals("android");
+        if (!stopping && !update && (!online || remoteUncertain))
             throw new IllegalStateException("Refresh remote first");
         LanClient.Remote verified = refreshRemote(stopping);
         boolean offered = false;
@@ -277,6 +278,7 @@ final class LanTv implements TvSettings {
         if (commands != null)
             for (int i = 0; i < commands.length(); i++)
                 if (id.equals(commands.getString(i))) offered = true;
+        if (update && !offered) return Json.object("status", "unavailable");
         if (!offered || !config.acceptsCommand(id, value))
             throw new IllegalArgumentException("Unsupported command");
         if (!value.isEmpty()) {

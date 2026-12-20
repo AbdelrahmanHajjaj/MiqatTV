@@ -9,7 +9,6 @@ import android.view.ViewParent;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** One automatic presentation per installed upgrade. The About action is always available. */
 public final class ReleaseNotes {
     private ReleaseNotes() {}
 
@@ -20,7 +19,10 @@ public final class ReleaseNotes {
 
     public static boolean claimAfterUpdate(Context context) {
         SharedPreferences prefs = context.getSharedPreferences("miqat-release-notes", Context.MODE_PRIVATE);
-        return claim(prefs, AboutMiqat.packageInfo(context));
+        PackageInfo installed = AboutMiqat.packageInfo(context);
+        long code = AboutUpdates.code(installed);
+        return !UpdateConfirmation.waitForQuietResult(context, code)
+                && claim(prefs, installed) && !UpdateConfirmation.quietUpgrade(context, code);
     }
 
     static synchronized boolean claim(SharedPreferences prefs, PackageInfo installed) {

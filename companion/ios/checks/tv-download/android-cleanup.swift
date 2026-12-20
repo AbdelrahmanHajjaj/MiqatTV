@@ -10,7 +10,7 @@ enum AndroidCleanupCheck {
             "com.example.optional", "com.example.favorite", "com.example.remote",
             "com.example.screen", "com.example.hardware", "com.google.android.tungsten.setupwraith",
             "com.android.systemui", "tv.miqat.home", "com.example;reboot", "com.mediatek.tv.service",
-            "com.example.unknown", "com.example.keep",
+            "com.example.unknown", "com.example.keep", "com.example.images",
         ]
         let entries = rows.map { $0 + "\t10\t0\tads\tnote" }
         let profiles = [
@@ -46,6 +46,8 @@ enum AndroidCleanupCheck {
         precondition(review.other.first(where: { $0.id == "com.example.external" })?.state == .alreadyOff)
         precondition(review.other.first(where: { $0.id == "com.example.removed" })?.state == .unknown)
         precondition(review.other.first(where: { $0.id == "com.example.favorite" })?.state == .protected)
+        let images = review.other.first(where: { $0.id == "com.example.images" })
+        precondition(images?.state == .protected && images?.clientProcesses == ["com.example.screen"])
         precondition(offered.first(where: { $0.id == "com.example.backon" })?.suggested == false)
         precondition(offered.first(where: { $0.id == "com.example.optional" })?.suggested == true)
         try await service.undoCleanup(review.disabledEarlier)
@@ -99,7 +101,7 @@ enum AndroidCleanupCheck {
         var enabled: Set<String> = [
             "tv.miqat.home", "com.example.optional", "com.example.favorite", "com.example.remote",
             "com.example.screen", "com.example.hardware", "com.google.android.tungsten.setupwraith", "com.example.backon",
-            "com.mediatek.tv.service", "com.example.unknown", "com.example.keep",
+            "com.mediatek.tv.service", "com.example.unknown", "com.example.keep", "com.example.images",
         ]
         var disabled: Set<String> = ["com.example.earlier", "com.android.systemui", "com.example.external"]
         var history: Set<String> = ["com.example.earlier", "com.example.backon", "com.android.systemui",
@@ -121,7 +123,8 @@ enum AndroidCleanupCheck {
             case "pm list packages --user 0": return list(enabled.union(disabled))
             case "pm list packages -e --user 0": return list(enabled)
             case "pm list packages -d --user 0": return list(disabled)
-            case "settings get secure screensaver_components": return "com.example.screen/.Dream"
+            case AndroidTVCleanup.serviceQuery:
+                return "com.example.screen/.Dream\nnull\nACTIVITY MANAGER SERVICES (dumpsys activity services)\nbinding=AppBindRecord{abc com.example.images/.Cache:com.example.screen}\nMIQAT_SERVICES_COMPLETE"
             case "settings get secure enabled_accessibility_services": return "null"
             case "content query --uri content://tv.miqat.home.setup/apps":
                 return #"Row: 0 json=[{"p":"com.example.favorite","fav":0}]"#
