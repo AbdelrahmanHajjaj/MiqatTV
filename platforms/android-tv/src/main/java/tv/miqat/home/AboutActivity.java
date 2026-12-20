@@ -124,8 +124,8 @@ public final class AboutActivity extends Screen implements tv.miqat.companion.ab
         if (sideloaded) addAutoUpdates(footer);
         root.addView(page, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
         setContentView(root);
-        back.requestFocus();
-        if (this.page != null) showPage();
+        if (this.page == null) back.requestFocus();
+        else showPage();
     }
 
     private LinearLayout scaledPage(float scale, float reach, float inline) {
@@ -149,6 +149,7 @@ public final class AboutActivity extends Screen implements tv.miqat.companion.ab
         popup = new FrameLayout(this);
         popup.setBackgroundColor(Palette.SCRIM_MENU);
         popup.setClickable(true);
+        popup.setFocusable(false);
 
         LinearLayout card = column();
         card.setClipChildren(false);
@@ -169,6 +170,7 @@ public final class AboutActivity extends Screen implements tv.miqat.companion.ab
         ScrollView scroll = new ScrollView(this);
         scroll.setTag("about.text");
         scroll.setFocusable(true);
+        scroll.setFocusedByDefault(true);
         scroll.setVerticalScrollBarEnabled(true);
         TextView body = text(ui400, 30, Palette.PLASTER_100);
         body.setText(credits ? AboutText.credits(this, rtl) : AboutText.changelog(this, rtl));
@@ -195,7 +197,7 @@ public final class AboutActivity extends Screen implements tv.miqat.companion.ab
         fullOverlay(popup);
         body.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         body.setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
-        scroll.requestFocus();
+        scroll.post(scroll::requestFocus);
     }
 
     private void openPage(String id) {

@@ -28,6 +28,7 @@ final class PhoneDialogCheck {
         for (String page : new String[] {"changelog", "credits"}) {
             LiveUiCheck.click(test, a, "phone.about." + page);
             AlertDialog dialog = (AlertDialog) active.get(a.phoneUi);
+            LiveUiCheck.untilUi(test, () -> dialog != null && dialog.getWindow().getDecorView().hasWindowFocus());
             try {
                 PhoneUiCheck.on(test, () -> {
                     PhoneUiCheck.check(dialog != null && dialog.isShowing(), "About must open " + page);

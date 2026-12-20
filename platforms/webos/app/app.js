@@ -529,7 +529,9 @@
   }
   function backgroundImage(theme, mode, now, complete, colors, home) {
     var image = '';
-    if (D.scenes.indexOf(mode) >= 0) { image = 'url("backgrounds/' + mode + '.jpg")'; }
+    if (mode === 'miqat_signature' && colors['lapis-900'] !== D.palettes.mihrab['lapis-900']) {
+      image = 'url("signature-relief.png")';
+    } else if (D.scenes.indexOf(mode) >= 0) { image = 'url("backgrounds/' + mode + '.jpg")'; }
     else if (D.patterns.indexOf(mode) >= 0) { image = 'url("' + patternImage(theme, colors, mode) + '")'; }
     else if (mode !== 'plain') {
       var art = window.MiqatBackgroundArt;
@@ -975,7 +977,8 @@
       } else if (view === 'home') {
         var favourites = favouriteLayout(prefs);
         var customHome = look.theme === 'custom', homeColors = colorsFor(look.theme, prefs.customPalette);
-        var backgroundStyle = (customHome || D.proceduralBackgrounds.indexOf(background) >= 0) ? backgroundAttributes(look.theme, background, now, true, homeColors, true) : '';
+        var backgroundStyle = (customHome || background === 'miqat_signature' || D.proceduralBackgrounds.indexOf(background) >= 0) ?
+          backgroundAttributes(look.theme, background, now, true, homeColors, true) : '';
         var light = ambientLighting(prefs, look.theme, background, homeColors);
         var archFill = surfaceFor(look.theme, homeColors).archFill, opacity = prefs.mihrabOpacity / 100;
         if (customHome) { opacity = customSurfaceOpacity(homeColors, archFill, opacity); }

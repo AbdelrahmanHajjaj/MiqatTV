@@ -1335,8 +1335,9 @@ final class UiContractDeviceCheck {
             onMain(test, () -> settings.startActivity(new Intent(settings, AboutActivity.class).putExtra(AboutActivity.PAGE, AboutActivity.CHANGELOG)));
             AboutActivity about = (AboutActivity) test.waitForMonitorWithTimeout(monitor, 5000);
             check(about != null, "The changelog after an update opens About");
+            waitFocus(about);
             for (String when : new String[] {"opens", "rebuilds"}) {
-                test.waitForIdleSync();
+                waitForAboutText(test, about, "changelog after update (" + when + ")");
                 onMain(test, () -> {
                     View focused = about.getCurrentFocus();
                     check(focused != null && "about.text".equals(focused.getTag()), "The changelog after an update " + when + " on its text");
@@ -1355,21 +1356,25 @@ final class UiContractDeviceCheck {
         }
     }
 
+    private static void waitForAboutText(Instrumentation test, AboutActivity about, String page) {
+        boolean[] laidOut = new boolean[1];
+        long deadline = SystemClock.uptimeMillis() + 5000;
+        do {
+            onMain(test, () -> {
+                View focus = about.getCurrentFocus();
+                laidOut[0] = focus instanceof ScrollView scroll && scroll.getChildAt(0) instanceof TextView body
+                        && body.isLaidOut() && body.getLayout() != null;
+            });
+            if (!laidOut[0]) SystemClock.sleep(25);
+        } while (!laidOut[0] && SystemClock.uptimeMillis() < deadline);
+        check(laidOut[0], "TV " + page + " text lays out with focus");
+    }
+
     private static void aboutPages(Instrumentation test, AboutActivity about, int scale) {
         for (String id : new String[] {"changelog", "credits"}) {
             onMain(test, () -> about.root.findViewWithTag("about." + id).requestFocus());
             test.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
-            boolean[] laidOut = new boolean[1];
-            long deadline = SystemClock.uptimeMillis() + 5000;
-            do {
-                onMain(test, () -> {
-                    View focus = about.getCurrentFocus();
-                    laidOut[0] = focus instanceof ScrollView scroll && scroll.getChildAt(0) instanceof TextView body
-                            && body.isLaidOut() && body.getLayout() != null;
-                });
-                if (!laidOut[0]) SystemClock.sleep(25);
-            } while (!laidOut[0] && SystemClock.uptimeMillis() < deadline);
-            check(laidOut[0], "TV " + id + " text lays out before measuring its direction at " + scale + "%");
+            waitForAboutText(test, about, id + " at " + scale + "%");
             boolean[] more = new boolean[1];
             onMain(test, () -> {
                 View focused = about.getCurrentFocus();

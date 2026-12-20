@@ -10,7 +10,7 @@ const strings = require('../../shared/data/strings.json');
 const appearance = require('../../shared/design/appearance.json');
 const tileDesign = require('../../shared/design/background-tile.json');
 const validateUi = require('./ui-validator');
-const contract = require('../../shared/core').tv.miqat.core.UiContract;
+const contract = require('./build/app/Miqat-core.js').tv.miqat.core.UiContract;
 const appVersion = require('./build/app/appinfo.json').version;
 const shots = path.resolve(__dirname, '../../state/webos-port');
 const capture=process.argv.includes('--capture');
@@ -1687,6 +1687,22 @@ const server = http.createServer((req, res) => {
         await page.locator('[data-action=home]').click();
         await page.locator('.home-quick [data-action=settings]').click();
         await settingsCoverage();
+        for (const theme of ['ember', 'custom']) {
+          const expected = await page.evaluate(theme => {
+            const customPalette = {...window.MiqatData.palettes.mihrab, 'lapis-900':'#381E52'};
+            const prefs = window.Miqat.prefs({theme, customPalette, background:'miqat_signature'});
+            localStorage.setItem('fixture', JSON.stringify({prefs, input:'HDMI_1'}));
+            const ground = (theme === 'custom' ? customPalette : window.MiqatData.palettes[theme])['lapis-900'];
+            return 'rgb(' + ground.slice(1).match(/../g).map(hex => parseInt(hex, 16)).join(', ') + ')';
+          }, theme);
+          await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
+          await page.locator('[data-action=home]').click();
+          const signature = await page.locator('.home').evaluate(el => {
+            const style = getComputedStyle(el);
+            return [style.backgroundImage.includes('signature-relief.png'), style.backgroundColor];
+          });
+          assert.deepEqual(signature, [true, expected], 'Signature on Home follows the saved ' + theme + ' ground');
+        }
       }
       assert.deepEqual(errors, []);
       if (smoke) console.log('PASS: bilingual Paired phones and Adhan remote controls, including the pairing code, approval focus and HDMI mute.');
@@ -3137,7 +3153,7 @@ const server = http.createServer((req, res) => {
     for (const lang of ['en', 'ar']) {
       await page.evaluate(lang => {
         const fixture = JSON.parse(localStorage.getItem('fixture'));
-        fixture.prefs = window.Miqat.prefs({...fixture.prefs, lang, background:'plain'});
+        fixture.prefs = window.Miqat.prefs({...fixture.prefs, lang, theme:lang === 'en' ? 'ember' : 'mihrab', background:'plain'});
         localStorage.setItem('fixture', JSON.stringify(fixture));
       }, lang);
       await page.reload(); await page.waitForSelector('#input-video source', {state:'attached'});
@@ -3154,11 +3170,15 @@ const server = http.createServer((req, res) => {
         await choice.focus(); for(let i=0;i<values.length;i++) await page.keyboard.press(back);
         for(let i=0;i<values.indexOf(scene);i++) await page.keyboard.press(forward);
         const image = await page.locator('.appearance-model svg').evaluate(el => getComputedStyle(el).backgroundImage);
-        assert.ok(image.includes('backgrounds/' + scene + '.jpg'), 'scenic selection follows its ID: ' + lang + ' ' + scene);
-        assert.ok(await page.evaluate(id => new Promise(resolve => {
+        const tinted = scene === 'miqat_signature' && lang === 'en';
+        const asset = tinted ? 'signature-relief.png' : 'backgrounds/' + scene + '.jpg';
+        assert.ok(image.includes(asset), 'scenic selection follows its ID: ' + lang + ' ' + scene);
+        if (tinted) assert.equal(await page.locator('.appearance-model svg').evaluate(el => getComputedStyle(el).backgroundColor),
+          'rgb(52, 29, 23)', 'Signature shows the Ember ground through the relief');
+        assert.ok(await page.evaluate(asset => new Promise(resolve => {
           const image = new Image(); image.onload = () => resolve(image.naturalWidth === 1920 && image.naturalHeight === 1080);
-          image.onerror = () => resolve(false); image.src = 'backgrounds/' + id + '.jpg';
-        }), scene), 'full landscape decodes');
+          image.onerror = () => resolve(false); image.src = asset;
+        }), asset), 'full landscape decodes');
       }
       assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs.background), 'plain');
       await page.locator('[data-action=appearance-apply]').click();

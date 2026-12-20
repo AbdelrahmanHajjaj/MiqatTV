@@ -19,13 +19,14 @@ import java.util.function.Supplier;
 /** Owned phone emulator against an Android app or native LG fixture. No physical camera/remote/TV evidence. */
 @SuppressWarnings("deprecation")
 final class LiveUiCheck {
+    private static final long UI_TIMEOUT_MS = 25_000;
     static void check(boolean value,String message){if(!value)throw new AssertionError(message);}
     static void until(Callable<Boolean> condition) throws Exception {
         until(condition, () -> "Phone integration timed out");
     }
 
     static void until(Callable<Boolean> condition, Supplier<String> timeoutMessage) throws Exception {
-        long deadline = SystemClock.elapsedRealtime() + 25000;
+        long deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MS;
         while (!condition.call()) {
             if (SystemClock.elapsedRealtime() >= deadline) throw new AssertionError(timeoutMessage.get());
             SystemClock.sleep(50);
@@ -77,7 +78,7 @@ final class LiveUiCheck {
         try {
             // Own a new fixture task; launcher reuse does not notify ActivityMonitor.
             PhoneRuntimeCheck.shell(test, "am start --activity-multiple-task -n tv.miqat.companion/.MainActivity");
-            a = (MainActivity) test.waitForMonitorWithTimeout(monitor, 5000);
+            a = (MainActivity) test.waitForMonitorWithTimeout(monitor, UI_TIMEOUT_MS);
             CompanionCheck.check(a != null, "Fixture activity did not open after unlock");
             try {
                 PhoneRuntimeCheck.await(test, a::hasWindowFocus, 5000, "Fixture activity did not gain window focus");

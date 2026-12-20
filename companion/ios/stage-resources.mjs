@@ -73,6 +73,8 @@ for (const id of backgroundArt.patterns) {
   copyFileSync(join(root, 'shared/design/mihrab/patterns', id + '.png'), join(destination, 'masks', id + '.png'));
 }
 copyFileSync(join(root, 'shared/design/phone/portrait/miqat_signature.png'), join(destination, 'miqat_signature.png'));
+copyFileSync(join(root, 'shared/design/assets/signature-relief.png'), join(destination, 'signature-relief.png'));
+copyFileSync(join(root, 'shared/design/phone/portrait/signature-relief.png'), join(destination, 'signature-portrait-relief.png'));
 writeFileSync(join(destination, 'miqat_short_tone.wav'), shortTone());
 mkdirSync(join(destination, 'Adhan'), { recursive: true });
 const checksums = new Map(readFileSync(join(root, 'shared/media/SHA256SUMS'), 'utf8').trim().split(/\r?\n/)

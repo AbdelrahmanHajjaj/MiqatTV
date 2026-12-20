@@ -146,6 +146,7 @@ data.defaultBackground = appearance.defaultBackground;
 for (const id of data.scenes) {
   write(path.join(out, 'app/backgrounds', id + '.jpg'), fs.readFileSync(path.join(root, 'shared/design/assets/backgrounds', id + '.jpg')));
 }
+fs.copyFileSync(path.join(root, 'shared/design/assets/signature-relief.png'), path.join(out, 'app/signature-relief.png'));
 write(path.join(out, 'app/data.js'), 'var MiqatData = ' + JSON.stringify(data) + ';\n');
 write(path.join(out, 'service/data.json'), JSON.stringify(data));
 for (const part of ['app', 'service']) fs.copyFileSync(path.join(__dirname, 'core.js'), path.join(out, part, 'core.js'));

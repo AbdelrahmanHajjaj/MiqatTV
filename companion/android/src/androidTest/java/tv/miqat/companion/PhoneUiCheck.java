@@ -222,6 +222,9 @@ final class PhoneUiCheck {
         tv.miqat.companion.about.UpdateMetadataCheck.run();
         Context context=test.getTargetContext();SharedPreferences prefs=PhoneStore.preferences(context);
         tv.miqat.companion.about.UpdateMetadataCheck.releaseNotes(context);
+        // A reinstalled debug APK can open upgrade notes on first focus, underneath
+        // the About dialogs exercised below. Start this fixture after that visit.
+        tv.miqat.companion.about.ReleaseNotes.claimAfterUpdate(context);
         Map<String,?> original=new LinkedHashMap<>(prefs.getAll());String language=context.getSharedPreferences("companion",0).getString("language","system");
         SharedPreferences companion = context.getSharedPreferences("companion", 0);
         Boolean originalDemo = companion.contains("show-demo") ? companion.getBoolean("show-demo", false) : null;
