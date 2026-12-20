@@ -654,6 +654,12 @@ public final class UpdateMetadataCheck {
         try {
             var installed = AboutMiqat.packageInfo(context);
             var current = new AboutUpdates.Result(AboutUpdates.code(installed), installed.versionName, candidate.url());
+            UpdateConfirmation.recordCommit(context, id, current, true);
+            if (UpdateConfirmation.quietUpgrade(context, current.code()))
+                throw new AssertionError("An abandoned session claimed the externally installed version");
+            new UpdateConfirmation().onReceive(context, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+            if (UpdateConfirmation.quietUpgrade(context, current.code()))
+                throw new AssertionError("An external replacement was recorded as a quiet upgrade");
             UpdateConfirmation.recordCommit(context, id, current);
             UpdateNotifications.failed(context);
             if (!context.getSharedPreferences("tv.miqat.updates", 0).edit().putLong("installed", current.code() - 1).commit())

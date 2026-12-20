@@ -25,7 +25,7 @@ enum AndroidTVCleanup {
         var ar: String? = nil
         var state: State = .on
         var screensaver = false
-        var clients: [(en: String, ar: String, screensaver: Bool)] = []
+        var clientProcesses: [String] = []
 
         func label(arabic: Bool) -> String {
             if let name = arabic ? ar : en, !name.isEmpty, name != id { return name }
@@ -53,8 +53,8 @@ enum AndroidTVCleanup {
 
     static let firmwareQuery = "getprop ro.product.device && getprop ro.build.id && getprop ro.build.version.incremental && getprop ro.build.fingerprint"
     static let serviceQuery = "settings get secure screensaver_components && settings get secure screensaver_default_component"
-        + " && dump=$(dumpsys activity -a services 2>&1) && printf '%s\\n' \"$dump\""
-        + " | grep -E '^ACTIVITY MANAGER SERVICES|^ *binding=AppBindRecord|DUMP TIMEOUT|DUMP FAILED'"
+        + " && { dumpsys activity -a services && echo MIQAT_SERVICES_COMPLETE; }"
+        + " | grep -Ei '^ACTIVITY MANAGER SERVICES|^ *binding=AppBindRecord|DUMP TIMEOUT|DUMP FAILED|failed to .*dumping service|^MIQAT_SERVICES_COMPLETE$'"
 
     static let bundled: String = {
         guard let file = Bundle.main.url(forResource: "android-clean-catalog", withExtension: "tsv"),

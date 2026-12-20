@@ -494,7 +494,7 @@
   "tv_adb_cleanup_impact_demo":{"en":"Supports store demonstrations. Leave it on if you use demo mode.","ar":"يدعم عروض المتجر. اتركه مفعّلًا إذا كنت تستخدم وضع العرض."},
   "tv_adb_cleanup_impact_optional":{"en":"Unknown impact. The screensaver or other apps may need this when they start. Leave it on if unsure.","ar":"الأثر غير معروف. قد تحتاج إليه شاشة التوقف أو تطبيقات أخرى عند تشغيلها. اتركه مفعّلًا إن لم تكن متأكدًا."},
   "tv_adb_cleanup_screensaver":{"en":"TV screensaver","ar":"شاشة توقف التلفاز"},
-  "tv_adb_cleanup_used_by":{"en":"Currently used by","ar":"يستخدمه حاليًا"},
+  "tv_adb_cleanup_used_by":{"en":"App unknown · Client process","ar":"التطبيق غير معروف · العملية المتصلة"},
   "tv_adb_cleanup_services_unavailable":{"en":"Couldn’t check service connections. You can still turn apps back on.","ar":"تعذّر التحقّق من اتصالات الخدمات. لا يزال بإمكانك إعادة تفعيل التطبيقات."},
   "tv_adb_cleanup_confirm_turn_off":{"en":"Turn off selected apps","ar":"إيقاف التطبيقات المحدّدة"},
   "tv_adb_cleanup_results":{"en":"Cleanup results","ar":"نتائج التنظيف"},

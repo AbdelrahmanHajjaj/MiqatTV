@@ -22,7 +22,7 @@ turn it on in the TV's Developer options and reconnect to the same TV.
 - **Choose apps manually** lists other apps with what turning each off may
   affect. Unverified effects are marked. **Package details** shows the package ID.
 - Miqat protects core services, Home, the selected and default screensavers,
-  input hardware and TV inputs. It lists apps using a bound service and checks
+  input hardware and TV inputs. It shows the connected process when Android cannot identify the app and checks
   again before disabling it. If connections cannot be checked, only recovery
   is available. Android may hide dependencies when apps are idle. Keep services
   for features the household uses, including casting and voice search.

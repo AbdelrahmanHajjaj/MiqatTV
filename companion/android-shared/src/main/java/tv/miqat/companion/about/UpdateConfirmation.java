@@ -77,8 +77,21 @@ public final class UpdateConfirmation extends BroadcastReceiver {
         return session == presentedSession || store(context).getBoolean("quiet", false) ? -1 : session;
     }
 
+    @SuppressWarnings("deprecation")
     static boolean quietUpgrade(Context context, long code) {
-        return store(context).getLong("quiet-version", -1) == code;
+        SharedPreferences state = store(context);
+        if (state.getLong("quiet-version", -1) != code
+                && !(state.getBoolean("quiet", false) && state.getLong("code", -1) == code)) return false;
+        String name = context.getPackageName();
+        var packages = context.getPackageManager();
+        try {
+            return name.equals(Build.VERSION.SDK_INT >= 30
+                    ? packages.getInstallSourceInfo(name).getInitiatingPackageName()
+                    : packages.getInstallerPackageName(name));
+        } catch (android.content.pm.PackageManager.NameNotFoundException | IllegalArgumentException unavailable) {
+            Log.w("MiqatUpdate", "Could not verify the source of the installed update", unavailable);
+            return false;
+        }
     }
 
     private static SharedPreferences store(Context context) {
@@ -103,7 +116,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
         }
         if (state.getBoolean("failed", false)) saveFailure(edit, candidate(context));
         if (!clearSession(edit).putInt("session", id).putLong("observed", SystemClock.elapsedRealtime())
-                .putBoolean("quiet", quiet).putLong("quiet-version", quiet ? update.code() : -1)
+                .putBoolean("quiet", quiet)
                 .putLong("code", update.code())
                 .putString("version", update.version()).putString("url", update.url()).commit())
             throw new java.io.IOException("Could not save the self-update before committing session " + id);
@@ -232,11 +245,12 @@ public final class UpdateConfirmation extends BroadcastReceiver {
     private static boolean finish(Context context, int id, boolean failed) {
         SharedPreferences state = store(context);
         if (id == -1 || state.getInt("session", -1) != id) return false;
+        long code = state.getLong("code", -1);
         boolean updated = !failed && state.getBoolean("quiet", false)
-                && state.getLong("code", -1) == AboutUpdates.code(AboutMiqat.packageInfo(context));
+                && code == AboutUpdates.code(AboutMiqat.packageInfo(context)) && quietUpgrade(context, code);
         SharedPreferences.Editor change = clearSession(state.edit());
         if (failed && !state.getBoolean("quiet", false)) saveFailure(change, candidate(context));
-        if (updated) change.putLong("quiet-version", state.getLong("code", -1));
+        if (updated) change.putLong("quiet-version", code);
         if (!change.commit()) Log.w("MiqatUpdate", "Could not save the result for installer session " + id);
         if (deadline != null) {
             main.removeCallbacks(deadline);

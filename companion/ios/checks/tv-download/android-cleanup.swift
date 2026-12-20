@@ -47,7 +47,7 @@ enum AndroidCleanupCheck {
         precondition(review.other.first(where: { $0.id == "com.example.removed" })?.state == .unknown)
         precondition(review.other.first(where: { $0.id == "com.example.favorite" })?.state == .protected)
         let images = review.other.first(where: { $0.id == "com.example.images" })
-        precondition(images?.state == .protected && images?.clients.first?.screensaver == true)
+        precondition(images?.state == .protected && images?.clientProcesses == ["com.example.screen"])
         precondition(offered.first(where: { $0.id == "com.example.backon" })?.suggested == false)
         precondition(offered.first(where: { $0.id == "com.example.optional" })?.suggested == true)
         try await service.undoCleanup(review.disabledEarlier)
@@ -124,7 +124,7 @@ enum AndroidCleanupCheck {
             case "pm list packages -e --user 0": return list(enabled)
             case "pm list packages -d --user 0": return list(disabled)
             case AndroidTVCleanup.serviceQuery:
-                return "com.example.screen/.Dream\nnull\nACTIVITY MANAGER SERVICES (dumpsys activity services)\nbinding=AppBindRecord{abc com.example.images/.Cache:com.example.screen}"
+                return "com.example.screen/.Dream\nnull\nACTIVITY MANAGER SERVICES (dumpsys activity services)\nbinding=AppBindRecord{abc com.example.images/.Cache:com.example.screen}\nMIQAT_SERVICES_COMPLETE"
             case "settings get secure enabled_accessibility_services": return "null"
             case "content query --uri content://tv.miqat.home.setup/apps":
                 return #"Row: 0 json=[{"p":"com.example.favorite","fav":0}]"#

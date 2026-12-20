@@ -221,8 +221,8 @@ final class Tv {
 
     TvServiceUse serviceUse() throws IOException, InterruptedException {
         Adb.Result result = adb.shell("settings get secure screensaver_components && settings get secure screensaver_default_component"
-                + " && dump=$(dumpsys activity -a services 2>&1) && printf '%s\\n' \"$dump\""
-                + " | grep -E '^ACTIVITY MANAGER SERVICES|^ *binding=AppBindRecord|DUMP TIMEOUT|DUMP FAILED'");
+                + " && { dumpsys activity -a services && echo MIQAT_SERVICES_COMPLETE; }"
+                + " | grep -Ei '^ACTIVITY MANAGER SERVICES|^ *binding=AppBindRecord|DUMP TIMEOUT|DUMP FAILED|failed to .*dumping service|^MIQAT_SERVICES_COMPLETE$'");
         TvServiceUse use = result.ok() ? TvServiceScan.INSTANCE.parse(result.out) : null;
         if (use == null) throw new IOException("Could not verify TV service connections");
         return use;

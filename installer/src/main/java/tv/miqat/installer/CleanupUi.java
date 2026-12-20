@@ -128,7 +128,7 @@ final class CleanupUi {
         List<Row> rows = new ArrayList<>();
         for (Map.Entry<String, Setup.Bloat> item : relevant.entrySet()) {
             String pkg = item.getKey();
-            String use = services == null ? "" : serviceUse(services, pkg, names);
+            String use = services == null ? "" : serviceUse(services, pkg);
             rows.add(new Row(pkg, names.getOrDefault(pkg, fallbackName(pkg)), item.getValue(), inventory.state(pkg),
                     inventory.history().contains(pkg), !applyAvailable || protectedApps.contains(pkg) || Safety.protectedPackage(pkg)
                             || services.protectedApp(pkg), use));
@@ -137,14 +137,11 @@ final class CleanupUi {
         return new Review(rows, last, source.matched, source.available, services != null);
     }
 
-    private String serviceUse(TvServiceUse services, String pkg, Map<String, String> names) {
+    private String serviceUse(TvServiceUse services, String pkg) {
         List<String> lines = new ArrayList<>();
         if (services.screensaver(pkg)) lines.add(a.getString(R.string.cleanup_screensaver));
-        for (String client : services.usedBy(pkg)) {
-            String label = names.getOrDefault(client, client);
-            if (services.screensaver(client)) label = a.getString(R.string.cleanup_screensaver) + " · " + label;
-            lines.add(a.getString(R.string.cleanup_used_by) + " " + label);
-        }
+        for (String process : services.clientProcesses(pkg))
+            lines.add(a.getString(R.string.cleanup_used_by) + " " + process);
         return String.join("\n", lines);
     }
 

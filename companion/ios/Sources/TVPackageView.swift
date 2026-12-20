@@ -486,9 +486,8 @@ struct TVPackageView: View {
     private func cleanupUse(_ app: AndroidTVCleanup.Candidate) -> String {
         let saver = preferences.text("tv_adb_cleanup_screensaver")
         var lines = app.screensaver ? [saver] : []
-        for client in app.clients {
-            let name = preferences.arabic ? client.ar : client.en
-            lines.append(preferences.text("tv_adb_cleanup_used_by") + " " + (client.screensaver ? saver + " · " : "") + name)
+        for process in app.clientProcesses {
+            lines.append(preferences.text("tv_adb_cleanup_used_by") + " " + process)
         }
         return lines.joined(separator: "\n")
     }

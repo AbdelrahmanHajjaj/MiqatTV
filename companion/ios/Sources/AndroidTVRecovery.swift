@@ -159,9 +159,7 @@ struct AndroidTVRecovery {
             row.ar = labels[name]?.ar
             if let services {
                 row.screensaver = services.screensaver(app: name)
-                row.clients = services.usedBy(app: name).map { client in
-                    (labels[client]?.en ?? client, labels[client]?.ar ?? client, services.screensaver(app: client))
-                }
+                row.clientProcesses = services.clientProcesses(app: name)
             }
             if !installed.contains(name) || enabled.contains(name) == disabled.contains(name) {
                 row.state = .unknown

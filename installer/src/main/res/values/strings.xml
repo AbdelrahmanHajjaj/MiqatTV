@@ -146,7 +146,7 @@
     <string name="cleanup_impact_demo">Supports store demonstrations. Leave it on if you use demo mode.</string>
     <string name="cleanup_impact_optional">Unknown impact. The screensaver or other apps may need this when they start. Leave it on if unsure.</string>
     <string name="cleanup_screensaver">TV screensaver</string>
-    <string name="cleanup_used_by">Currently used by</string>
+    <string name="cleanup_used_by">App unknown · Client process</string>
     <string name="cleanup_services_unavailable">Couldn’t check service connections. You can still turn apps back on.</string>
     <string name="cleanup_confirm_turn_off">Turn off selected apps</string>
     <string name="cleanup_results">Cleanup results</string>
