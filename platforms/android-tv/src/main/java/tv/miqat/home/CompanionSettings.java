@@ -9,6 +9,8 @@ import android.view.KeyEvent;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import tv.miqat.companion.ThemeJson;
+import tv.miqat.companion.about.AboutUpdates;
+import tv.miqat.companion.about.UpdateJob;
 import tv.miqat.companion.lan.Json;
 import tv.miqat.companion.lan.PairingRoutes;
 import tv.miqat.core.PrayerRules;
@@ -99,7 +101,10 @@ final class CompanionSettings implements PairingRoutes.Settings {
     @Override public JSONObject remote()throws Exception{return onMain(()->{
         if(!app.foreground)throw new IllegalStateException("Launcher inactive");
         JSONArray commands=new JSONArray(),inputs=new JSONArray();
-        for(String id:app.config.commands)if(!id.equals("device.exit-input"))commands.put(id);
+        for(String id:app.config.commands) {
+            if(id.equals("device.exit-input") || id.equals("about.check-updates") && !AboutUpdates.available(app))continue;
+            commands.put(id);
+        }
         for(InputSources.Source source:InputSources.list(app))inputs.put(new JSONObject().put("value",source.intent.toUri(0)).put("label",source.label));
         Activity activity=app.activity();boolean preview=isCompanionPreview(activity);
         String radio=Radio.state()==Radio.PLAYING?"playing":Radio.state()==Radio.CONNECTING||Radio.state()==Radio.RETRYING?"loading":Radio.state()==Radio.PAUSED?"paused":"idle";
@@ -110,6 +115,10 @@ final class CompanionSettings implements PairingRoutes.Settings {
     @Override public JSONObject command(String id,String value)throws Exception{return onMain(()->{
         if(!app.foreground)throw new IllegalStateException("Launcher inactive");
         if(!app.config.acceptsCommand(id,value))throw new IllegalArgumentException("Unsupported command");
+        if(id.equals("about.check-updates")) {
+            boolean queued=UpdateJob.queueFromPhone(app,AboutActivity.updateLabels(Screen.loadText(app)));
+            return Json.object("status",queued?"accepted":"unavailable");
+        }
         boolean stopping=id.equals("radio.stop")||id.equals("tests.cancel");
         if(!stopping&&app.busy())return Json.object("status","busy");
         Activity activity=app.activity();

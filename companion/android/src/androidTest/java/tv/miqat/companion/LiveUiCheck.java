@@ -171,6 +171,17 @@ final class LiveUiCheck {
             LanConfig config=new LanConfig(context);LanClient verifier=new LanClient(new Endpoint(phone.url,phone.pin,config.port,true),config,phone.certificate);
             JSONObject initial=verifier.call("GET","/v1/settings",null,phone.credential()).body.getJSONObject("values");
             check(initial.getString("display.size").equals("100"),"Actual TV host prerequisites");
+            if (expectedProfile.equals("android")) {
+                click(test, a, "tv.updates");
+                click(test, a, "tv.update.queue");
+                untilUi(test, () -> !a.networkBusy);
+                test.runOnMainSync(() -> {
+                    android.widget.TextView status = a.body.findViewWithTag("tv.update.status");
+                    check(status != null && a.t("tv_update_queued").contentEquals(status.getText()), "TV did not accept the queued update");
+                });
+                key(test, android.view.KeyEvent.KEYCODE_BACK);
+                untilUi(test, () -> a.page.equals("overview"));
+            }
             test.runOnMainSync(()->{a.settingsUi.readSettings();a.page="settings";a.render();});untilUi(test,()->!a.networkBusy&&a.settingsUi.editable());
             check(a.backend().getSpecs().size()==a.settingsUi.snapshot.getValues().size(),"Full actual settings inventory");
             if(expectedProfile.equals("android"))check(!a.settingsUi.spec("favourites.order").getOptions().contains("quran"),"Actual app IDs replace demo apps");

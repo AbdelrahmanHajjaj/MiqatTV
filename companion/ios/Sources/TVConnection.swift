@@ -24,6 +24,7 @@ struct TVProtocol: Decodable {
     let maxBodyBytes: Int
     let maxResponseBytes: Int
     let commands: [String]
+    let androidCommands: [String]
     static let current: Self = PhoneData.load("lan")
 }
 
@@ -246,7 +247,8 @@ final class TVConnection: NSObject, URLSessionTaskDelegate {
     }
 
     @MainActor func remote(for tv: PairedTV) -> TVRemoteClient {
-        TVRemoteClient(grant: tv.grantID, local: TVProtocol.current.version, allowed: TVProtocol.current.commands,
+        TVRemoteClient(grant: tv.grantID, local: TVProtocol.current.version,
+            allowed: TVProtocol.current.commands + (tv.profile == "android" ? TVProtocol.current.androidCommands : []),
             identity: { try await self.pairedVersion(tv, remote: true) },
             inventory: { version in
                 try await self.exchange("remote", as: TVRemoteState.self, credential: tv.credential, expected: version)

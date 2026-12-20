@@ -42,6 +42,10 @@ public final class CompanionApplication extends Application implements Applicati
         if(notice!=null && noticeRevision!=pairing.revision(SystemClock.elapsedRealtime()))clearNotice();
     };
 
+    @Override public boolean updatePlaybackActive() {
+        return Radio.on() || MiqatDream.running || Announce.playing();
+    }
+
     @Override public boolean automaticUpdatesEnabled() {
         return Prefs.of(this).getBoolean(AboutActivity.AUTO_UPDATES, false);
     }

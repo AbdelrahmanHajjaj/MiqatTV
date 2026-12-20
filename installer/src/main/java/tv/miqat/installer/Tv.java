@@ -14,6 +14,8 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import tv.miqat.companion.core.TvServiceScan;
+import tv.miqat.companion.core.TvServiceUse;
 
 /**
  * What the installer asks of the TV once connected: Miqat’s setup provider (its cities, apps and buttons, so the
@@ -175,8 +177,6 @@ final class Tv {
         if (recovery == null) throw new IOException("Create the phone backup first");
         requireHome();
         if (pkg.equals(home().split("/")[0]) || wantedApps().contains(pkg)) return Outcome.PROTECTED;
-        Adb.Result dreams = adb.shell("settings get secure screensaver_components");
-        if (!dreams.ok() || dreams.out.contains(pkg + "/")) return Outcome.PROTECTED;
         if (pkg.equals("com.google.android.tungsten.setupwraith")) {
             Adb.Result wifi = adb.shell("dumpsys wifi");
             if (!wifi.ok() || !wifi.out.contains("cname=") || wifi.out.contains("cname=" + pkg)) return Outcome.PROTECTED;
@@ -184,6 +184,7 @@ final class Tv {
         Adb.Result details = adb.shell("dumpsys package " + pkg);
         Adb.Result inputs = adb.shell(Safety.TV_INPUT_QUERY + pkg);
         if (!details.ok() || !inputs.ok() || !Safety.checkedNoTvInput(pkg, details.out, inputs.out)) return Outcome.PROTECTED;
+        if (serviceUse().protectedApp(pkg)) return Outcome.PROTECTED;
         if (!enabledPackages().contains(pkg)) return Outcome.NOT_CHANGED;
         try { recovery.beforeDisable(pkg); } catch (Exception e) { throw new IOException("Backup failed", e); }
         boolean recorded = history().contains(pkg);
@@ -218,10 +219,12 @@ final class Tv {
         return new JSONArray(result.out.substring(marker + 5).trim());
     }
 
-    String screensaverPackage() throws IOException, InterruptedException {
-        Adb.Result result = adb.shell("settings get secure screensaver_components");
-        if (!result.ok()) throw new IOException("Could not read TV screensaver");
-        return result.out.split("/", 2)[0];
+    TvServiceUse serviceUse() throws IOException, InterruptedException {
+        Adb.Result result = adb.shell("settings get secure screensaver_components && settings get secure screensaver_default_component"
+                + " && dumpsys activity -a services | grep -E '^ *binding=AppBindRecord'");
+        TvServiceUse use = result.ok() ? TvServiceScan.INSTANCE.parse(result.out) : null;
+        if (use == null) throw new IOException("Could not verify TV service connections");
+        return use;
     }
 
     private void rememberDisable(String pkg) throws IOException, InterruptedException {

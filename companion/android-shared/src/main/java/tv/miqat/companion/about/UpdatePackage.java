@@ -96,11 +96,15 @@ final class UpdatePackage {
     }
 
     static void confirm(Context context, int id, AboutUpdates.Result update, UpdateNotifications.Labels labels) throws IOException {
+        confirm(context, id, update, labels, false);
+    }
+
+    static void confirm(Context context, int id, AboutUpdates.Result update, UpdateNotifications.Labels labels, boolean quiet) throws IOException {
         PackageInstaller installer = context.getPackageManager().getPackageInstaller();
         PendingIntent status = statusReceiver(context, id, labels);
         try (PackageInstaller.Session session = installer.openSession(id)) {
             synchronized (UpdateConfirmation.class) {
-                UpdateConfirmation.recordCommit(context, id, update);
+                UpdateConfirmation.recordCommit(context, id, update, quiet);
                 session.commit(status.getIntentSender());
             }
         } catch (IOException | RuntimeException failure) {

@@ -74,14 +74,22 @@ public final class UpdateConfirmation extends BroadcastReceiver {
 
     static int unpresentedSession(Context context) {
         int session = pendingSession(context);
-        return session == presentedSession ? -1 : session;
+        return session == presentedSession || store(context).getBoolean("quiet", false) ? -1 : session;
+    }
+
+    static boolean quietUpgrade(Context context, long code) {
+        return store(context).getLong("quiet-version", -1) == code;
     }
 
     private static SharedPreferences store(Context context) {
         return context.getSharedPreferences(APPROVAL, Context.MODE_PRIVATE);
     }
 
-    static synchronized void recordCommit(Context context, int id, AboutUpdates.Result update) throws java.io.IOException {
+    static void recordCommit(Context context, int id, AboutUpdates.Result update) throws java.io.IOException {
+        recordCommit(context, id, update, false);
+    }
+
+    static synchronized void recordCommit(Context context, int id, AboutUpdates.Result update, boolean quiet) throws java.io.IOException {
         SharedPreferences state = store(context);
         SharedPreferences.Editor edit = state.edit();
         int previous = state.getInt("session", -1);
@@ -95,6 +103,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
         }
         if (state.getBoolean("failed", false)) saveFailure(edit, candidate(context));
         if (!clearSession(edit).putInt("session", id).putLong("observed", SystemClock.elapsedRealtime())
+                .putBoolean("quiet", quiet).putLong("quiet-version", quiet ? update.code() : -1)
                 .putLong("code", update.code())
                 .putString("version", update.version()).putString("url", update.url()).commit())
             throw new java.io.IOException("Could not save the self-update before committing session " + id);
@@ -102,7 +111,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
     }
 
     private static SharedPreferences.Editor clearSession(SharedPreferences.Editor edit) {
-        return edit.remove("session").remove("intent").remove("code").remove("version").remove("url")
+        return edit.remove("session").remove("intent").remove("code").remove("version").remove("url").remove("quiet")
                 .remove("waiting").remove("presented").remove("returned").remove("failed").remove("observed").remove("progress");
     }
 
@@ -223,14 +232,19 @@ public final class UpdateConfirmation extends BroadcastReceiver {
     private static boolean finish(Context context, int id, boolean failed) {
         SharedPreferences state = store(context);
         if (id == -1 || state.getInt("session", -1) != id) return false;
+        boolean updated = !failed && state.getBoolean("quiet", false)
+                && context.getApplicationContext() instanceof UpdateJob.AutomaticNotifications
+                && state.getLong("code", -1) == AboutUpdates.code(AboutMiqat.packageInfo(context));
         SharedPreferences.Editor change = clearSession(state.edit());
-        if (failed) saveFailure(change, candidate(context));
+        if (failed && !state.getBoolean("quiet", false)) saveFailure(change, candidate(context));
+        if (failed) change.remove("quiet-version");
         if (!change.commit()) Log.w("MiqatUpdate", "Could not save the result for installer session " + id);
         if (deadline != null) {
             main.removeCallbacks(deadline);
             deadline = null;
         }
-        UpdateNotifications.clear(context);
+        if (updated) UpdateNotifications.automatic(context, AboutMiqat.version(context), true);
+        else UpdateNotifications.clear(context);
         return true;
     }
 
@@ -245,6 +259,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
     }
 
     private static void retainTerminal(SharedPreferences.Editor edit, SharedPreferences state, int id, AboutUpdates.Result update, long since) {
+        if (state.getBoolean("quiet", false)) return;
         edit.putLong(TERMINAL + id, update.code()).putString("terminal-version/" + id, update.version())
                 .putString("terminal-url/" + id, update.url()).putLong("terminal-time/" + id, since)
                 .putBoolean("terminal-presented/" + id, state.getBoolean("presented", false));
@@ -394,7 +409,11 @@ public final class UpdateConfirmation extends BroadcastReceiver {
         }
     }
 
-    static synchronized void commitFailed(Context context, int id, AboutUpdates.Result update) {
+    static synchronized void commitFailed(Context context, int id, AboutUpdates.Result update, boolean quiet) {
+        if (quiet) {
+            if (!finish(context, id, true) && !store(context).contains("session")) UpdateNotifications.clear(context);
+            return;
+        }
         if (finish(context, id, true)) {
             presentFailure(context, update);
         } else if (update != null) {
@@ -405,7 +424,17 @@ public final class UpdateConfirmation extends BroadcastReceiver {
     }
 
     @Override public void onReceive(Context context, Intent result) {
-        receive(context, result);
+        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(result.getAction())) replaced(context);
+        else if (result.getAction() == null) receive(context, result);
+    }
+
+    private static synchronized void replaced(Context context) {
+        SharedPreferences pending = store(context);
+        long installed = AboutUpdates.code(AboutMiqat.packageInfo(context));
+        if (pending.getBoolean("quiet", false) && pending.getLong("code", -1) == installed) {
+            resolveSuccess(context, pending, installed);
+            finish(context, pending.getInt("session", -1), false);
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -420,6 +449,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
             return;
         }
         AboutUpdates.Result update = candidate(context);
+        boolean quiet = pending.getBoolean("quiet", false);
         int status = result.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
         String title = result.getStringExtra(TITLE);
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
@@ -429,7 +459,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
                 confirm.setFlags(confirm.getFlags() & ~Intent.FLAG_ACTIVITY_NEW_TASK);
                 if (!pending.edit().putString("intent", confirm.toUri(Intent.URI_INTENT_SCHEME)).commit()) {
                     Log.w("MiqatUpdate", "Could not save the installer approval for session " + id);
-                    commitFailed(context, id, update);
+                    commitFailed(context, id, update, quiet);
                     abandon(context.getPackageManager().getPackageInstaller(), id);
                     return;
                 }
@@ -439,14 +469,14 @@ public final class UpdateConfirmation extends BroadcastReceiver {
                         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
                 UpdateNotifications.approval(context, title, result.getStringExtra(INSTALL), open);
                 Activity host = foreground.get();
-                if (host != null && !host.isFinishing() && !host.isDestroyed() && !resume(host, id)) {
+                if (!quiet && host != null && !host.isFinishing() && !host.isDestroyed() && !resume(host, id)) {
                     presentFailure(context, update);
                     return;
                 }
                 AboutUpdates.dismissProgress();
                 return;
             }
-            commitFailed(context, id, update);
+            commitFailed(context, id, update, quiet);
             abandon(context.getPackageManager().getPackageInstaller(), id);
             return;
         }
@@ -464,7 +494,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
             AboutUpdates.dismissProgress();
         } else {
             Log.w("MiqatUpdate", "Installer returned status " + status + " for update session " + id);
-            commitFailed(context, id, update);
+            commitFailed(context, id, update, quiet);
         }
     }
 }

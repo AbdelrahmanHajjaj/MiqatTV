@@ -133,11 +133,11 @@ prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line.
 | `update-recovery-aborted` | After `update-recovery-approved-prepare`, abort the pending install before presenting approval. Opening Miqat offers the original release again. | Same setup as `update-recovery-approved-prepare`. |
 | `update-recovery-approved-prepare`, then `update-recovery-notification` | Between checks, tap the posted notification in the system shade and cancel Android’s approval. Verify the request ends. | Same fixture, notifications enabled and no pending sessions before preparation. |
 | `update-recovery-terminal` | Check the installed version and return to Miqat while a final installer status is delayed or lost. | Same fixture on an owned offline phone emulator. |
-| `update-installed` | On API 31+, after `update-install`, the fixture version is installed. | Wait for the update to finish; watch that no Android confirmation opens. |
+| `update-installed` | On eligible API 31+ devices, after `update-install`, the notification confirms the installed fixture version without opening the changelog. | Build the newer fixture from this checkout with notifications enabled. Wait for the update to finish and watch that no Android confirmation opens. |
 | `update-foreground` | Manual progress, offline failure and retry in the open popup. Back leaves the job queued and reopening Check for updates follows it. | Owned offline emulator with notifications disabled. |
 | `lan` | Pinned TLS, approval/revocation, credential recovery, QR decoding, no replay. | — |
 | `camera` | Scanner opens and releases the virtual camera. | — |
-| `guided-tv-cleanup` | Android TV cleanup and app recovery from the phone. | Disposable TV AVD with fixtures. |
+| `guided-tv-cleanup` | Android TV cleanup and app recovery from the phone. | Disposable API 26 TV AVD with input and optional fixtures, plus an enabled catalog app without reviewed guidance such as a no-code `com.tcl.messagebox` fixture. |
 | `lg-install` | LG SSH install against a local fixture. | Run through `node companion/check-lg-install.cjs emulator-SERIAL AVD WEBOS_CLI_DIR Miqat.ipk [adb]`. |
 | `live` | Phone paired with the real TV app on a second emulator. | Run through `pwsh companion/check-live.ps1`. |
 | `live-lg` | Phone paired with the native LG service fixture. | Run through `node companion/check-lg.cjs`. |

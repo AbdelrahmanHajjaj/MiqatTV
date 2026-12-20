@@ -26,6 +26,10 @@ final class Announce {
     private static AudioFocusRequest focus;
     private static boolean previewing;
 
+    static boolean playing() {
+        return player != null;
+    }
+
     /** «اقترب موعد صلاة …»: before_&lt;prayer&gt;.mp3. */
     static void before(Context c, int prayer, boolean friday) {
         play(c, "before_", prayer, friday, false);

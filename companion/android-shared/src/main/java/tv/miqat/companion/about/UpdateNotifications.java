@@ -21,6 +21,13 @@ final class UpdateNotifications {
 
     private UpdateNotifications() {}
 
+    static void automatic(Context context, String version, boolean installed) {
+        if (!(context.getApplicationContext() instanceof UpdateJob.AutomaticNotifications labels)) return;
+        Notification.Builder notice = builder(context, labels.updateStatus(version, installed), null);
+        if (!installed) notice.setOngoing(true).setProgress(0, 0, true);
+        post(context, labels.updateChannelName(), notice);
+    }
+
     static void progress(Context context, Labels labels, int percent) {
         long now = SystemClock.elapsedRealtime();
         if (percent > 0 && percent < 100 && now - lastProgress < 1000) return;

@@ -16,7 +16,7 @@ struct TVPackageView: View {
     private let managedTV: PairedTV?
     @EnvironmentObject private var pairedTVs: PairedTVs
     @Environment(\.scenePhase) private var scenePhase
-    private let manualAPK: Bool
+    private let updatingAndroid: PairedTV?
     private let updatingLG: PairedTV?
     private let lgGrant: TVAppGrant?
     @State private var lgVerification: Task<Void, Never>?
@@ -47,7 +47,7 @@ struct TVPackageView: View {
 
     init(preferences: PhonePreferences, setup: TVPackagePlatform? = nil, host: String = "", port: Int = 5555,
          wireless: Bool = false, pairingPort: Int? = nil, managedTV: PairedTV? = nil,
-         manualAPK: Bool = false, updatingLG: PairedTV? = nil, grant: TVAppGrant? = nil) {
+         updatingAndroid: PairedTV? = nil, updatingLG: PairedTV? = nil, grant: TVAppGrant? = nil) {
         self.preferences = preferences
         let store = PairedTVs.shared
         let paired = managedTV ?? updatingLG
@@ -61,7 +61,7 @@ struct TVPackageView: View {
                 return try await link.identity(tv, scanned: nil)
             })
         }
-        self.manualAPK = manualAPK
+        self.updatingAndroid = updatingAndroid
         self.updatingLG = updatingLG
         self.lgGrant = updatingLG == nil ? nil : authorization
         self.setup = selected
@@ -75,7 +75,7 @@ struct TVPackageView: View {
     private var connected: Bool { setup == .lg ? lg.connected : android.connected }
     private var setupBusy: Bool { setup == .lg ? lg.busy || lgVerification != nil : android.busy }
     private var title: String {
-        if manualAPK || updatingLG != nil { return "aboutCheckUpdates" }
+        if updatingAndroid != nil || updatingLG != nil { return "aboutCheckUpdates" }
         if managedTV != nil { return "tv_adb_cleanup_manage" }
         return switch setup {
         case .lg: "lg_intro"
@@ -86,8 +86,12 @@ struct TVPackageView: View {
 
     var body: some View {
         Form {
-            if manualAPK {
-                if channel == .production { Text(preferences.text("tv_manual_update_on_tv")) }
+            if let updatingAndroid {
+                if channel == .production {
+                    Button(preferences.text("tv_queue_update")) { queueUpdate(updatingAndroid) }
+                        .disabled(task != nil || !pairedTVs.contains(updatingAndroid))
+                    Text(preferences.text("tv_manual_update_on_tv"))
+                }
                 Text(preferences.text("tv_manual_update_usb"))
             } else if setup == .lg {
                 lgConnection.disabled(lgVerification != nil)
@@ -372,10 +376,11 @@ struct TVPackageView: View {
             cleanupOutcomes
             if let review = android.cleanupReview {
                 let recommended = review.candidates.filter(\.suggested)
-                let optional = review.candidates.filter { !$0.suggested }
+                let optional = review.candidates.filter { !$0.suggested } + review.other.filter { $0.state == .protected }
                 let previouslyOff = review.other.filter { $0.state == .miqatOff }
-                let otherStatus = review.other.filter { $0.state != .miqatOff }
-                Text(preferences.text(!review.matched ? "tv_adb_cleanup_no_profile"
+                let otherStatus = review.other.filter { $0.state != .miqatOff && $0.state != .protected }
+                Text(preferences.text(!review.checkedServices ? "tv_adb_cleanup_services_unavailable"
+                    : !review.matched ? "tv_adb_cleanup_no_profile"
                     : recommended.isEmpty ? "tv_adb_cleanup_no_recommendations" : "tv_adb_cleanup_exact"))
                     .foregroundStyle(.secondary)
                     .accessibilityAddTraits(.updatesFrequently)
@@ -422,7 +427,10 @@ struct TVPackageView: View {
             Button(preferences.text("tv_adb_cleanup_confirm_turn_off")) { android.applyCleanup() }
             Button(preferences.text("cancel"), role: .cancel) {}
         } message: {
-            Text(android.cleanupSelection.sorted().map(cleanupName).joined(separator: "\n"))
+            Text(android.cleanupSelection.sorted().map { id in
+                guard let row = android.cleanupReview?.candidates.first(where: { $0.id == id }) else { return cleanupName(id) }
+                return cleanupName(id) + "\n" + cleanupImpact(row)
+            }.joined(separator: "\n\n"))
         }
         .confirmationDialog(preferences.text(cleanupRestore.count > 1 ? "tv_adb_cleanup_undo_last" : "tv_adb_cleanup_restore_one"),
                             isPresented: Binding(get: { !cleanupRestore.isEmpty }, set: { if !$0 { cleanupRestore = [] } }),
@@ -470,6 +478,21 @@ struct TVPackageView: View {
         return row?.label(arabic: preferences.arabic) ?? AndroidTVCleanup.packageLabel(package)
     }
 
+    private func cleanupImpact(_ app: AndroidTVCleanup.Candidate) -> String {
+        app.guidance?.text(arabic: preferences.arabic)
+            ?? preferences.text("tv_adb_cleanup_impact_" + (app.suggested ? app.kind : "optional"))
+    }
+
+    private func cleanupUse(_ app: AndroidTVCleanup.Candidate) -> String {
+        let saver = preferences.text("tv_adb_cleanup_screensaver")
+        var lines = app.screensaver ? [saver] : []
+        for client in app.clients {
+            let name = preferences.arabic ? client.ar : client.en
+            lines.append(preferences.text("tv_adb_cleanup_used_by") + " " + (client.screensaver ? saver + " · " : "") + name)
+        }
+        return lines.joined(separator: "\n")
+    }
+
     private func cleanupRow(_ app: AndroidTVCleanup.Candidate) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             if app.state == .on {
@@ -484,13 +507,14 @@ struct TVPackageView: View {
                 }
             } else {
                 Text(app.label(arabic: preferences.arabic))
-                Text(preferences.text("tv_adb_cleanup_" + app.state.rawValue)).foregroundStyle(.secondary)
+                let use = cleanupUse(app)
+                if use.isEmpty || app.state != .protected {
+                    Text(preferences.text("tv_adb_cleanup_" + app.state.rawValue)).foregroundStyle(.secondary)
+                }
+                if !use.isEmpty { Text(use).foregroundStyle(.secondary) }
             }
-            if let guidance = app.guidance {
-                Text(guidance.text(arabic: preferences.arabic)).font(.footnote).foregroundStyle(.secondary)
-            } else if app.state == .on {
-                let kind = app.suggested ? app.kind : "optional"
-                Text(preferences.text("tv_adb_cleanup_impact_" + kind)).font(.footnote).foregroundStyle(.secondary)
+            if app.guidance != nil || app.state == .on {
+                Text(cleanupImpact(app)).font(.footnote).foregroundStyle(.secondary)
             }
             Button(preferences.text("tv_adb_cleanup_package_details")) { cleanupPackage = app.id }
                 .buttonStyle(.borderless)
@@ -650,6 +674,28 @@ struct TVPackageView: View {
             clearPackage()
             status = "aboutNoUpdate"
         case .disconnected, .ready: break
+        }
+    }
+
+    private func queueUpdate(_ tv: PairedTV) {
+        guard task == nil, tv.profile == "android", !tv.pending, pairedTVs.contains(tv) else { return }
+        status = nil
+        task = Task {
+            defer { task = nil }
+            do {
+                let link = try pairedTVs.connection(to: tv)
+                defer { link.close() }
+                let result = try await TVRemoteSession().command("about.check-updates", value: "", on: link.remote(for: tv))
+                guard !Task.isCancelled, pairedTVs.contains(tv) else { return }
+                switch result.status {
+                case .accepted: status = "tv_update_queued"
+                case .unavailable: status = "tv_queue_unavailable"
+                case .busy, .uncertain: status = "tv_update_interrupted"
+                }
+            } catch {
+                TVConnectionError.report(error, action: "Queue Android TV update")
+                if !Task.isCancelled { status = TVPairingError.message(for: error, fallback: "tv_reopen_miqat") }
+            }
         }
     }
 

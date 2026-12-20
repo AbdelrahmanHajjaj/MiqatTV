@@ -16,6 +16,12 @@ public final class UpdateApprovalCheck {
     public static void run(Instrumentation test, Activity activity, Path apk, AboutUpdates.Labels labels,
                            java.util.concurrent.Callable<Void> returnToApp)
             throws Exception {
+        if (returnToApp == null) exercise(test, activity, apk, labels, null, true);
+        exercise(test, activity, apk, labels, returnToApp, false);
+    }
+
+    private static void exercise(Instrumentation test, Activity activity, Path apk, AboutUpdates.Labels labels,
+                                 java.util.concurrent.Callable<Void> returnToApp, boolean quiet) throws Exception {
         if (activity.getSystemService(NotificationManager.class).areNotificationsEnabled())
             throw new AssertionError("Disable notifications for the foreground approval case");
         PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
@@ -29,14 +35,21 @@ public final class UpdateApprovalCheck {
                 java.nio.file.Files.copy(apk, output);
                 session.fsync(output);
             }
-            UpdatePackage.confirm(activity, id, fixtureOffer(activity, apk), labels.notification());
-            if (returnToApp != null) {
+            UpdatePackage.confirm(activity, id, fixtureOffer(activity, apk), labels.notification(), quiet);
+            if (quiet || returnToApp != null) {
                 long pendingDeadline = SystemClock.elapsedRealtime() + 30_000;
                 while (!UpdateConfirmation.pending(activity) && SystemClock.elapsedRealtime() < pendingDeadline)
                     SystemClock.sleep(50);
                 if (!UpdateConfirmation.pending(activity))
                     throw new AssertionError("Android did not request approval while Miqat was in the background");
-                returnToApp.call();
+                if (quiet) {
+                    test.runOnMainSync(() -> {
+                        if (!activity.hasWindowFocus() || AboutUpdates.onVisit(activity,
+                                new android.app.AlertDialog.Builder(activity), false, labels) != null)
+                            throw new AssertionError("Automatic approval interrupted Miqat");
+                        AboutUpdates.show(activity, new android.app.AlertDialog.Builder(activity), false, labels);
+                    });
+                } else returnToApp.call();
             }
             long deadline = SystemClock.elapsedRealtime() + 30_000;
             boolean cancelled = false;

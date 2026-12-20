@@ -40,7 +40,11 @@
         </activity>
         <activity android:name=".PhoneAdhanScreen" android:exported="false" android:directBootAware="true" android:excludeFromRecents="true" />
         <activity android:name=".ScanActivity" android:exported="false" />
-        <receiver android:name="tv.miqat.companion.about.UpdateConfirmation" android:exported="false" />
+        <receiver android:name="tv.miqat.companion.about.UpdateConfirmation" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <activity android:name="tv.miqat.companion.about.UpdateConfirmation$OpenApproval" android:exported="false"
             android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
         <receiver android:name="tv.miqat.companion.about.UpdateJob$ClockChanged" android:exported="false">

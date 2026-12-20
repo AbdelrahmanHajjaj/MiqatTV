@@ -92,14 +92,41 @@ public final class UpdateOptOutCheck extends URLStreamHandler {
             if (jobs.getPendingJob(UpdateJob.MANUAL) != null || !installer.getMySessions().isEmpty()
                     || release.downloads - previousDownloads != (staging ? 1 : 0) || UpdateNotifications.takeFailure(context))
                 throw new AssertionError("Disabling automatic updates left work, an installer session, or a failure");
+            awaitCleared(context);
             if (savedOnly) {
                 onMain.accept(reconcileOff);
                 UpdateMetadataCheck.daily(context, false);
             }
         }
         onMain.accept(toggle);
+        release.gate = new Gate(true);
+        UpdateMetadataCheck.startDailyLookup(context);
+        if (!release.gate.entered.await(30, TimeUnit.SECONDS)) throw new AssertionError("Missing foreground update download");
+        UpdateJob.AutomaticNotifications labels = (UpdateJob.AutomaticNotifications) context.getApplicationContext();
+        String version = UpdateApprovalCheck.fixtureOffer(context, release.apk).version();
+        UpdateMetadataCheck.awaitProgress(context, android.app.Notification.EXTRA_TITLE, labels.updateStatus(version, false), 0, true);
+        release.gate.finishWorker();
+        test.waitForIdleSync();
+        JobScheduler scheduler = context.getSystemService(JobScheduler.class);
+        JobInfo deferred = scheduler.getPendingJob(UpdateJob.MANUAL);
+        if (deferred == null || !deferred.getExtras().getBoolean("deferred") || !deferred.isPersisted()
+                || !installer.getMySessions().isEmpty() || !activity.hasWindowFocus())
+            throw new AssertionError("A scheduled update must defer installation while Miqat is visible");
+        awaitCleared(context);
+        scheduler.cancel(UpdateJob.MANUAL);
         release.checkScheduling(test, onMain, saveOff);
         onMain.accept(reconcileOff);
+    }
+
+    private static void awaitCleared(Context context) {
+        var manager = context.getSystemService(android.app.NotificationManager.class);
+        long deadline = SystemClock.elapsedRealtime() + 5_000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (java.util.Arrays.stream(manager.getActiveNotifications())
+                    .noneMatch(item -> "tv.miqat.updates".equals(item.getNotification().getChannelId()))) return;
+            SystemClock.sleep(50);
+        }
+        throw new AssertionError("A stopped update left a notification");
     }
 
     private void checkStagingRecovery(Instrumentation test, PackageInstaller installer) throws Exception {

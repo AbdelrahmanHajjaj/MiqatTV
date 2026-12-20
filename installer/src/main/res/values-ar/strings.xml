@@ -142,7 +142,10 @@
     <string name="cleanup_impact_tracking">يرسل بيانات الاستخدام أو التشخيص. قد يؤدي إيقافه إلى إيقاف هذه التقارير.</string>
     <string name="cleanup_impact_ads">يدعم الإعلانات أو العروض. قد يؤدي إيقافه إلى إخفاء بعض العروض.</string>
     <string name="cleanup_impact_demo">يدعم عروض المتجر. اتركه مفعّلًا إذا كنت تستخدم وضع العرض.</string>
-    <string name="cleanup_impact_optional">لم يتحقّق ميقات مما قد يتأثر عند إيقاف هذا التطبيق. اتركه مفعّلًا إن لم تكن متأكدًا.</string>
+    <string name="cleanup_impact_optional">الأثر غير معروف. قد تحتاج إليه شاشة التوقف أو تطبيقات أخرى عند تشغيلها. اتركه مفعّلًا إن لم تكن متأكدًا.</string>
+    <string name="cleanup_screensaver">شاشة توقف التلفاز</string>
+    <string name="cleanup_used_by">يستخدمه حاليًا</string>
+    <string name="cleanup_services_unavailable">تعذّر التحقّق من اتصالات الخدمات. لا يزال بإمكانك إعادة تفعيل التطبيقات.</string>
     <string name="cleanup_confirm_turn_off">إيقاف التطبيقات المحدّدة</string>
     <string name="cleanup_results">نتائج التنظيف</string>
     <string name="cleanup_unchanged">لم يحدث تغيير. راجع الحالة الحالية للتطبيق.</string>

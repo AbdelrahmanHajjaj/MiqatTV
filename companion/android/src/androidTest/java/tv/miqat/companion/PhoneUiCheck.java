@@ -90,9 +90,8 @@ final class PhoneUiCheck {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
         try {
             LiveUiCheck.until(() -> {
-                if (activeText(test, activity.t("aboutChangelog"))) {
-                    LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_BACK);
-                }
+                if (activeText(test, activity.t("aboutChangelog")))
+                    throw new AssertionError("Silent upgrade opened the changelog");
                 boolean[] focused = new boolean[1];
                 on(test, () -> focused[0] = activity.hasWindowFocus());
                 return focused[0];

@@ -3,6 +3,9 @@
 
 ## Unreleased
 
+- Automatic Android updates wait until Miqat is off screen and idle. On your phone, a quiet notification shows the version during and after the update.
+- Queue a stable update from your phone on a paired Android TV running a compatible version of Miqat.
+- TV cleanup shows which apps are using background services and protects screensavers and services in use.
 - On your phone, per-prayer alerts come first. Display size and clock format are just below the themes.
 - The in-app changelog shows only the latest release in your language. On TV, scroll with the remote.
 - Save or share a settings file between Android and iPhone. Choose which categories to include and review what will be overwritten before importing.

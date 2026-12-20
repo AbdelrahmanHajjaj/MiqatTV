@@ -41,12 +41,12 @@ struct FixtureApp: App {
 
     static func tvGuide(_ preferences: PhonePreferences, _ platform: TVPackagePlatform) -> TVPackageView? {
         let launch = ProcessInfo.processInfo.environment
-        if platform == .android && launch["MIQAT_MANUAL_APK"] == "1" {
-            return TVPackageView(preferences: preferences, manualAPK: true)
-        }
-        guard launch[platform == .android ? "MIQAT_MANAGE_APPS" : "MIQAT_LG_UPDATE"] == "1" else { return nil }
         let endpoint = TVEndpoint(url: URL(string: "https://192.168.1.70")!, pin: "")
         let tv = PairedTV(endpoint: endpoint, clientID: "", secret: "", name: "TV", profile: platform.rawValue, pending: false)
+        if platform == .android && launch["MIQAT_MANUAL_APK"] == "1" {
+            return TVPackageView(preferences: preferences, updatingAndroid: tv)
+        }
+        guard launch[platform == .android ? "MIQAT_MANAGE_APPS" : "MIQAT_LG_UPDATE"] == "1" else { return nil }
         var retry = false
         let grant = TVAppGrant(local: TVProtocol.current.version, profile: tv.profile, current: { true }) {
             if retry { throw TVPairingError.denied }

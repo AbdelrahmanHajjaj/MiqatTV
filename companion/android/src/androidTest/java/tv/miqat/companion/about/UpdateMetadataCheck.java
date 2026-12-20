@@ -247,21 +247,21 @@ public final class UpdateMetadataCheck {
         var labels = new UpdateNotifications.Labels("Updates", "Install", "Downloading", "Verifying");
         try {
             UpdateNotifications.progress(context, labels, 50);
-            awaitProgress(context, "Downloading", 50, false);
+            awaitProgress(context, Notification.EXTRA_TEXT, "Downloading", 50, false);
             UpdateNotifications.progress(context, labels, UpdatePackage.VERIFYING);
-            awaitProgress(context, "Verifying", 0, true);
+            awaitProgress(context, Notification.EXTRA_TEXT, "Verifying", 0, true);
         } finally {
             UpdateNotifications.clear(context);
         }
     }
 
-    private static void awaitProgress(Context context, String text, int percent, boolean indeterminate) {
+    static void awaitProgress(Context context, String field, String text, int percent, boolean indeterminate) {
         long deadline = SystemClock.elapsedRealtime() + 5_000;
         while (SystemClock.elapsedRealtime() < deadline) {
             for (var notice : context.getSystemService(NotificationManager.class).getActiveNotifications()) {
                 Notification notification = notice.getNotification();
                 if (!"tv.miqat.updates".equals(notification.getChannelId())) continue;
-                if (text.contentEquals(notification.extras.getCharSequence(Notification.EXTRA_TEXT, ""))
+                if (text.contentEquals(notification.extras.getCharSequence(field, ""))
                         && notification.extras.getInt(Notification.EXTRA_PROGRESS) == percent
                         && notification.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE) == indeterminate) return;
             }
@@ -292,7 +292,7 @@ public final class UpdateMetadataCheck {
         UpdateConfirmation.failedOffer(context, previousRelease(context));
         UpdateNotifications.failed(context);
         UpdatePackage.confirm(context, session, UpdateApprovalCheck.fixtureOffer(context, fixture),
-                new UpdateNotifications.Labels("Updates", "Install", "Downloading", "Verifying"));
+                new UpdateNotifications.Labels("Updates", "Install", "Downloading", "Verifying"), true);
         if (Build.VERSION.SDK_INT >= 31) return false;
         long deadline = SystemClock.elapsedRealtime() + 15_000;
         boolean tapped = false;
@@ -319,6 +319,8 @@ public final class UpdateMetadataCheck {
         if (candidate == null || AboutUpdates.code(AboutMiqat.packageInfo(context)) != AboutUpdates.code(candidate)) {
             throw new AssertionError("The committed update is not installed");
         }
+        UpdateJob.AutomaticNotifications labels = (UpdateJob.AutomaticNotifications) context.getApplicationContext();
+        awaitProgress(context, Notification.EXTRA_TITLE, labels.updateStatus(candidate.versionName, true), 0, false);
     }
 
     public static void approval(Instrumentation test, Activity activity, java.util.concurrent.Callable<Void> returnToApp)
