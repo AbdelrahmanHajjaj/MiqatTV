@@ -154,7 +154,7 @@ final class PhoneAppearance {
                 data.options(data.controls.get(id)).toArray(new String[0]), data.controls.get(id).getString("default"));
     }
 
-    void editor(LinearLayout parent, boolean guided) throws Exception {
+    void editor(LinearLayout parent) throws Exception {
         PhoneStore saved = a.phoneUi.settings;
         AppearanceDraft current = selection(saved);
         PhoneStore preview = saved.changed(values(current));
@@ -219,28 +219,33 @@ final class PhoneAppearance {
                 default: throw new IllegalArgumentException("Missing appearance row: " + id);
             }
         }
-        if (!guided) {
-            parent.addView(a.views.text(a.t("homeLayout"), 18, a.ink));
-            a.phoneUi.control(a.phoneUi.data.controls.get("appearance.lighting"));
-            a.phoneUi.control(a.phoneUi.data.controls.get("appearance.cycle"));
-            java.util.Map<String, String> defaults = new java.util.LinkedHashMap<>();
-            for (String id : new String[] {"appearance.countdown", "appearance.prayers"}) {
-                a.phoneUi.control(a.phoneUi.data.controls.get(id));
-                JSONObject row = a.phoneUi.data.controls.get(id);
-                if (row != null && saved.value(id).equals(saved.data.presentedValue(row, saved.value(id))))
-                    defaults.put(id, row.getString("default"));
-            }
-            a.phoneUi.control(a.phoneUi.data.controls.get("appearance.home-background"));
-            String reset = PhoneControls.id("appearance.reset", Widget.BUTTON);
-            a.views.button(parent, a.t(a.phoneUi.data.actionLabel(reset)), () -> a.phoneUi.save(defaults, false))
-                    .setTag("phone." + reset);
-            String clock = PhoneControls.id("display.open-clock", Widget.BUTTON);
-            a.views.navigationRow(parent, "clock", a.t(a.phoneUi.data.actionLabel(clock)), "",
-                    () -> a.phoneUi.open("clock")).setTag("phone." + clock);
-            String home = PhoneControls.id("appearance.home", Widget.BUTTON);
-            a.views.button(parent, a.t(a.phoneUi.data.actionLabel(home)), () -> a.tab("prayers"))
-                    .setTag("phone." + home);
+    }
+
+    void layout(LinearLayout parent) throws Exception {
+        PhoneStore saved = a.phoneUi.settings;
+        String clock = PhoneControls.id("display.open-clock", Widget.BUTTON);
+        a.views.navigationRow(parent, "clock", a.t(a.phoneUi.data.actionLabel(clock)), "",
+                () -> a.phoneUi.open("clock")).setTag("phone." + clock);
+
+        parent.addView(a.views.heading(a.t("homeLayout")));
+        Map<String, String> defaults = new LinkedHashMap<>();
+        for (String id : new String[] {"appearance.countdown", "appearance.prayers"}) {
+            a.phoneUi.control(a.phoneUi.data.controls.get(id));
+            JSONObject row = a.phoneUi.data.controls.get(id);
+            if (row != null && saved.value(id).equals(saved.data.presentedValue(row, saved.value(id))))
+                defaults.put(id, row.getString("default"));
         }
+        a.phoneUi.control(a.phoneUi.data.controls.get("appearance.home-background"));
+        String home = PhoneControls.id("appearance.home", Widget.BUTTON);
+        a.views.button(parent, a.t(a.phoneUi.data.actionLabel(home)), () -> a.tab("prayers"))
+                .setTag("phone." + home);
+        String reset = PhoneControls.id("appearance.reset", Widget.BUTTON);
+        a.views.button(parent, a.t(a.phoneUi.data.actionLabel(reset)), () -> a.phoneUi.save(defaults, false))
+                .setTag("phone." + reset);
+
+        parent.addView(a.views.heading(a.t("phone_advanced")));
+        a.phoneUi.control(a.phoneUi.data.controls.get("appearance.lighting"));
+        a.phoneUi.control(a.phoneUi.data.controls.get("appearance.cycle"));
     }
 
     private void stage(AppearanceDraft next) {

@@ -19,11 +19,22 @@ struct AlertSettings: View {
                 if notifications.scheduleFailed {
                     Text(preferences.text("phone_alert_schedule_failed")).foregroundStyle(.secondary)
                 }
-                PhoneUi.bindPrayerOffsets().link(preferences, systemImage: "clock") {
-                    PrayerOffsets(preferences: $preferences, schedule: schedule)
+            }
+            Section(preferences.text("phone_prayer_settings")) {
+                ForEach([0, 2, 3, 4, 5], id: \.self) { index in
+                    NavigationLink(preferences.prayerNames()[index]) {
+                        PrayerAlertSettings(preferences: $preferences, schedule: schedule, index: index)
+                    }
                 }
             }
-            Section {
+            Section(preferences.text("phone_alert_defaults")) {
+                NavigationLink(preferences.text("phone_default_audio_title")) {
+                    AdhanSettings(preferences: $preferences)
+                }
+                PhoneUi.bindRemindersAdhan().toggle($preferences)
+                PhoneUi.bindRemindersPerPrayer().link(preferences, systemImage: "bell") {
+                    AdhanPrayerSettings(preferences: $preferences)
+                }
                 let before = PhoneUi.bindRemindersBefore()
                 let labels = PhoneData.list("remindChoices", arabic: preferences.arabic)
                 before.picker(preferences, selection: $preferences.beforeReminder) {
@@ -35,12 +46,13 @@ struct AlertSettings: View {
                 }
                 PhoneUi.bindRemindersSpoken().toggle($preferences)
                 Text(preferences.text("phone_spoken_help")).foregroundStyle(.secondary)
-                PhoneUi.bindRemindersAdhan().toggle($preferences)
-                PhoneUi.bindRemindersPerPrayer().link(preferences, systemImage: "bell") {
-                    AdhanPrayerSettings(preferences: $preferences)
-                }
                 PhoneUi.bindRemindersAnnounce().toggle($preferences)
                 Text(preferences.text("phone_announce_help")).foregroundStyle(.secondary)
+            }
+            Section(preferences.text("phone_advanced")) {
+                PhoneUi.bindPrayerOffsets().link(preferences, systemImage: "clock") {
+                    PrayerOffsets(preferences: $preferences, schedule: schedule)
+                }
                 let close = PhoneUi.bindRemindersClose()
                 let closeLabels = PhoneData.list("callCloseChoices", arabic: preferences.arabic)
                 close.picker(preferences, selection: $preferences.callClose) {
@@ -49,16 +61,6 @@ struct AlertSettings: View {
                             Text(preferences.displayDigits(closeLabels[index])).tag(minutes)
                         }
                     }
-                }
-            }
-            Section(preferences.text("phone_prayer_settings")) {
-                ForEach([0, 2, 3, 4, 5], id: \.self) { index in
-                    NavigationLink(preferences.prayerNames()[index]) {
-                        PrayerAlertSettings(preferences: $preferences, schedule: schedule, index: index)
-                    }
-                }
-                NavigationLink(preferences.text("phone_default_audio_title")) {
-                    AdhanSettings(preferences: $preferences)
                 }
             }
             Section(preferences.text("phone_quiet_title")) {
