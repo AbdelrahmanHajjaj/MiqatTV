@@ -1,0 +1,9 @@
+{
+  "reviewer": "ah-agent-reviewer[bot]",
+  "owners": "AbdelrahmanHajjaj",
+  "labels": {
+    "approved": "Approved",
+    "approved_with_comments": "Approved with Comments",
+    "changes_requested": "Changes Requested"
+  }
+}

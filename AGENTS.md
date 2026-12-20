@@ -157,6 +157,6 @@ passes on a broken version of the pull request's own change. Process machinery (
 validators of the repository's own process) is a scope finding unless the intent says an owner asked for it.
 
 ### Running things
-Reviewers do not run tests or builds: the checks in `AGENTS.md` pass before a review and CI runs them. Judge the
+Authors run the checks in `AGENTS.md` before review. Reviewers do not run tests or builds. Judge the
 Verified and Not verified sections against `VERIFY.md` when the repository has one.
 <!-- agent-governance:review-rules:end -->
