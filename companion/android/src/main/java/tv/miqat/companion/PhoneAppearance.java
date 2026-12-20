@@ -34,6 +34,10 @@ final class PhoneAppearance {
     }
 
     LinearLayout hero(LinearLayout parent, PhoneStore settings) throws Exception {
+        return hero(parent, settings, PhoneBackdrop.Size.SCREEN);
+    }
+
+    private LinearLayout hero(LinearLayout parent, PhoneStore settings, PhoneBackdrop.Size artworkSize) throws Exception {
         FrameLayout frame = new FrameLayout(a);
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, -2);
         size.bottomMargin = a.views.dp(16);
@@ -62,7 +66,8 @@ final class PhoneAppearance {
         frame.setBackground(
                 id.equals("plain")
                         ? shape
-                        : new LayerDrawable(new Drawable[] {shape, PhoneBackdrop.selected(a, settings, id, settings.value("appearance.theme"))}));
+                        : new LayerDrawable(new Drawable[] {shape, PhoneBackdrop.selected(a, settings, id,
+                                settings.value("appearance.theme"), artworkSize)}));
         frame.setClipToOutline(true);
         return content;
     }
@@ -406,7 +411,7 @@ final class PhoneAppearance {
             LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(a.views.dp(100), -2);
             size.setMarginEnd(a.views.dp(8));
             track.addView(tile, size);
-            LinearLayout art = hero(tile, candidate);
+            LinearLayout art = hero(tile, candidate, PhoneBackdrop.Size.TILE);
             art.setMinimumHeight(a.views.dp(id.equals("appearance.theme") ? 42 : 60));
             art.setPadding(a.views.dp(6), a.views.dp(6), a.views.dp(6), a.views.dp(6));
             if (id.equals("appearance.theme")) {

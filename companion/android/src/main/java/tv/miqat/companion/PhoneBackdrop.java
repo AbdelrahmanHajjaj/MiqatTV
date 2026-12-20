@@ -5,6 +5,16 @@ import android.graphics.drawable.Drawable;
 
 /** A background must not give a wrap-content card the bitmap's intrinsic height. */
 final class PhoneBackdrop extends Drawable {
+    enum Size {
+        SCREEN(2, 1), TILE(8, 8);
+
+        final int landscapeSample, portraitSample;
+        Size(int landscapeSample, int portraitSample) {
+            this.landscapeSample = landscapeSample;
+            this.portraitSample = portraitSample;
+        }
+    }
+
     static final class Artwork {
         final Bitmap landscape, portrait;
 
@@ -28,12 +38,17 @@ final class PhoneBackdrop extends Drawable {
 
     static Drawable selected(android.content.Context context, PhoneStore settings, String scene, String theme)
             throws Exception {
+        return selected(context, settings, scene, theme, Size.SCREEN);
+    }
+
+    static Drawable selected(android.content.Context context, PhoneStore settings, String scene, String theme, Size size)
+            throws Exception {
         org.json.JSONObject colors = settings.colors(theme);
         if ("miqat_signature".equals(scene)) {
             int ground = Color.parseColor(colors.getString("lapis-900"));
             if (ground != Color.parseColor(settings.colors("mihrab").getString("lapis-900"))) {
-                Artwork relief = new Artwork(decode(context, "signature-relief.png", 2),
-                        decode(context, "portrait/signature-relief.png", 1));
+                Artwork relief = new Artwork(decode(context, "signature-relief.png", size.landscapeSample),
+                        decode(context, "portrait/signature-relief.png", size.portraitSample));
                 return new android.graphics.drawable.LayerDrawable(new Drawable[] {
                     new android.graphics.drawable.ColorDrawable(ground), new PhoneBackdrop(relief)
                 });
@@ -43,8 +58,9 @@ final class PhoneBackdrop extends Drawable {
             return new android.graphics.drawable.ColorDrawable(Color.parseColor(colors.getString("lapis-900")));
         org.json.JSONObject art = settings.data.source.getJSONObject("backgroundArt");
         org.json.JSONArray layers = art.getJSONObject("recipes").getJSONObject(settings.recipeTheme(theme)).optJSONArray(scene);
-        if (layers == null) return new PhoneBackdrop(read(context, scene));
-        return new Generated(context, colors, scene, art.getJSONObject("groundRoles").getString(scene), layers, art.getJSONArray("daylight"));
+        if (layers == null) return new PhoneBackdrop(read(context, scene, size));
+        return new Generated(context, colors, scene, art.getJSONObject("groundRoles").getString(scene), layers,
+                art.getJSONArray("daylight"), size);
     }
 
     private static final class Generated extends Drawable {
@@ -60,7 +76,7 @@ final class PhoneBackdrop extends Drawable {
         private final Paint composite = new Paint();
 
         Generated(android.content.Context context, org.json.JSONObject palette, String scene, String groundRole,
-                  org.json.JSONArray layers, org.json.JSONArray daylightByMinute)
+                  org.json.JSONArray layers, org.json.JSONArray daylightByMinute, Size size)
                 throws org.json.JSONException, java.io.IOException {
             this.daylightByMinute = daylightByMinute;
             base = Color.parseColor(palette.getString(groundRole));
@@ -71,7 +87,7 @@ final class PhoneBackdrop extends Drawable {
                 org.json.JSONObject layer = layers.getJSONObject(i);
                 String mask = layer.getString("mask");
                 if (scene.equals("daylight") && mask.equals("glow")) daylightLayer = i;
-                masks[i] = decode(context, "masks/" + mask + ".png", 2);
+                masks[i] = decode(context, "masks/" + mask + ".png", size.landscapeSample);
                 colors[i] = new PorterDuffColorFilter(Color.parseColor(palette.getString(layer.getString("role"))),
                         PorterDuff.Mode.SRC_IN);
                 opacity[i] = (float) layer.getDouble("opacity");
@@ -111,25 +127,30 @@ final class PhoneBackdrop extends Drawable {
     }
 
     static Artwork read(android.content.Context context, String id) throws java.io.IOException {
+        return read(context, id, Size.SCREEN);
+    }
+
+    private static Artwork read(android.content.Context context, String id, Size size) throws java.io.IOException {
         if (id.equals("plain")) return null;
-        Bitmap landscape = decode(context, "backgrounds/" + id + ".jpg", 2);
+        Bitmap landscape = decode(context, "backgrounds/" + id + ".jpg", size.landscapeSample);
         Bitmap portrait =
                 id.equals("miqat_signature")
-                        ? decode(context, "portrait/miqat_signature.png", 1)
+                        ? decode(context, "portrait/miqat_signature.png", size.portraitSample)
                         : null;
         return new Artwork(landscape, portrait);
     }
 
     private static Bitmap decode(android.content.Context context, String path, int sample)
             throws java.io.IOException {
-        Bitmap existing = images.get(path);
+        String key = sample + ":" + path;
+        Bitmap existing = images.get(key);
         if (existing != null) return existing;
         try (java.io.InputStream input = context.getAssets().open(path)) {
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inSampleSize = sample;
             Bitmap bitmap = BitmapFactory.decodeStream(input, null, options);
             if (bitmap == null) throw new java.io.IOException("Invalid background artwork");
-            images.put(path, bitmap);
+            images.put(key, bitmap);
             return bitmap;
         }
     }

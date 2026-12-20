@@ -1487,7 +1487,8 @@ final class PhoneUiCheck {
         View emberPreview = a.body.findViewWithTag("phone.appearance.preview");
         check(ember.isSelected() && a.phoneUi.settings.value("appearance.background").equals("dunes")
                         && a.catalog.value("android", "appearance.theme", "ember", a.ar).contentEquals(ember.getContentDescription())
-                        && Arrays.equals(artworkRaster(ember.getChildAt(0)), artworkRaster((View) emberPreview.getParent())),
+                        && matchesEmber(a, ember.getChildAt(0), PhoneBackdrop.Size.TILE)
+                        && matchesEmber(a, (View) emberPreview.getParent(), PhoneBackdrop.Size.SCREEN),
                 "The selected Ember preset must show its localized name and Dunes artwork");
         a.body.findViewWithTag("phone.appearance.preset.option.aurora").performClick();
         a.body.findViewWithTag("phone.appearance.apply").performClick();
@@ -1602,21 +1603,40 @@ final class PhoneUiCheck {
                 .put("choiceMigrationDefaults", new JSONArray());
     }
 
-    private static int backgroundPixels(LinearLayout tile) {
-        return Arrays.hashCode(artworkRaster(tile.getChildAt(0)));
+    private static boolean matchesEmber(MainActivity a, View frame, PhoneBackdrop.Size size) {
+        // Sampling changes edge pixels. Compare both views to Dunes at their own resolution.
+        try {
+            var expected = PhoneBackdrop.selected(a, a.phoneUi.settings, "dunes", "ember", size);
+            return Arrays.equals(artworkRaster(frame.getBackground(), size), artworkRaster(expected, size));
+        } catch (Exception failure) {
+            throw new AssertionError("Could not render Ember reference", failure);
+        }
     }
 
-    private static int[] artworkRaster(View frame) {
-        android.graphics.drawable.Drawable swatch = frame.getBackground();
-        android.graphics.Rect previous = new android.graphics.Rect(swatch.getBounds());
-        Bitmap bitmap = Bitmap.createBitmap(240, 135, Bitmap.Config.ARGB_8888);
-        swatch.setBounds(0, 0, 240, 135);
-        swatch.draw(new android.graphics.Canvas(bitmap));
-        swatch.setBounds(previous);
-        int[] pixels = new int[240 * 135];
-        bitmap.getPixels(pixels, 0, 240, 0, 0, 240, 135);
-        bitmap.recycle();
-        return pixels;
+    private static int backgroundPixels(LinearLayout tile) {
+        return Arrays.hashCode(artworkRaster(tile.getChildAt(0).getBackground(), PhoneBackdrop.Size.TILE));
+    }
+
+    private static int[] artworkRaster(android.graphics.drawable.Drawable art, PhoneBackdrop.Size size) {
+        android.graphics.Rect original = new android.graphics.Rect(art.getBounds());
+        Bitmap target = Bitmap.createBitmap(240, 135, Bitmap.Config.ARGB_8888);
+        try {
+            art.setBounds(0, 0, 240, 135);
+            art.draw(new android.graphics.Canvas(target) {
+                @Override public void drawBitmap(Bitmap bitmap, android.graphics.Rect src, android.graphics.Rect dst,
+                                                  android.graphics.Paint paint) {
+                    if (size == PhoneBackdrop.Size.TILE)
+                        check(bitmap.getWidth() <= 240 && bitmap.getHeight() <= 135, "Oversized appearance tile bitmap");
+                    super.drawBitmap(bitmap, src, dst, paint);
+                }
+            });
+            int[] pixels = new int[240 * 135];
+            target.getPixels(pixels, 0, 240, 0, 0, 240, 135);
+            return pixels;
+        } finally {
+            art.setBounds(original);
+            target.recycle();
+        }
     }
 
     private static void backgroundChoices(MainActivity a, List<String> backgrounds) {
@@ -1629,12 +1649,13 @@ final class PhoneUiCheck {
         for (String id : backgrounds) {
             LinearLayout tile = a.body.findViewWithTag(prefix + id);
             check(tile != null, "Missing background tile " + id);
+            int pixels = backgroundPixels(tile);
             if (!id.equals(original) && (candidate == null || id.equals("daylight"))) candidate = id;
             if (!id.equals("plain"))
                 check(tile.getContentDescription().equals(labels.optJSONObject(id).optString(a.ar ? "ar" : "en")),
                         "Missing localized background " + id);
             if (art.optJSONObject("recipes").optJSONObject("mihrab").has(id) && !id.equals("daylight")) {
-                check(images.add(backgroundPixels(tile)), "Duplicate rendered background " + id);
+                check(images.add(pixels), "Duplicate rendered background " + id);
             }
         }
         check(candidate != null, "The carousel needs a second background choice");
