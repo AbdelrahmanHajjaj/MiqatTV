@@ -661,12 +661,22 @@ public final class UpdateMetadataCheck {
             if (UpdateConfirmation.quietUpgrade(context, current.code()))
                 throw new AssertionError("An external replacement was recorded as a quiet upgrade");
             if (Build.VERSION.SDK_INT < 30) {
-                new UpdateConfirmation().onReceive(context, new Intent().putExtra(PackageInstaller.EXTRA_SESSION_ID, id)
-                        .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_SUCCESS));
-                if (!UpdateConfirmation.quietUpgrade(context, current.code()))
-                    throw new AssertionError("A confirmed quiet session lost its changelog suppression");
-                UpdateNotifications.clear(context);
+                UpdateConfirmation.pending(context);
+                if (!UpdateConfirmation.awaitingQuietResult(context, current.code()) || ReleaseNotes.claimAfterUpdate(context))
+                    throw new AssertionError("Release notes did not wait for the pending installer result");
+            } else {
+                UpdateConfirmation.recordCommit(context, id, current, true);
             }
+            new UpdateConfirmation().onReceive(context, new Intent().putExtra(PackageInstaller.EXTRA_SESSION_ID, id)
+                    .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_SUCCESS));
+            UpdateNotifications.clear(context);
+            UpdateConfirmation.recordCommit(context, id, candidate, true);
+            if (!UpdateConfirmation.quietUpgrade(context, current.code()))
+                throw new AssertionError("A later attempt lost the previous quiet install");
+            new UpdateConfirmation().onReceive(context, new Intent().putExtra(PackageInstaller.EXTRA_SESSION_ID, id)
+                    .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_ABORTED));
+            if (!UpdateConfirmation.quietUpgrade(context, current.code()))
+                throw new AssertionError("A cancellation lost the previous quiet install");
             UpdateConfirmation.recordCommit(context, id, current);
             UpdateNotifications.failed(context);
             if (!context.getSharedPreferences("tv.miqat.updates", 0).edit().putLong("installed", current.code() - 1).commit())
@@ -697,6 +707,9 @@ public final class UpdateMetadataCheck {
         } finally {
             token.cancel();
             cancelManual(context);
+            if (!context.getSharedPreferences("tv.miqat.update.approval", 0).edit()
+                    .remove("quiet-version").remove("quiet-installed-at").commit())
+                throw new AssertionError("Could not clear the test install marker");
         }
     }
 

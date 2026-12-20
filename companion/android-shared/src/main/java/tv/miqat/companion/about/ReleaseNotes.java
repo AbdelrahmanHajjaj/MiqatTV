@@ -20,7 +20,9 @@ public final class ReleaseNotes {
     public static boolean claimAfterUpdate(Context context) {
         SharedPreferences prefs = context.getSharedPreferences("miqat-release-notes", Context.MODE_PRIVATE);
         PackageInfo installed = AboutMiqat.packageInfo(context);
-        return claim(prefs, installed) && !UpdateConfirmation.quietUpgrade(context, AboutUpdates.code(installed));
+        long code = AboutUpdates.code(installed);
+        return !UpdateConfirmation.awaitingQuietResult(context, code)
+                && claim(prefs, installed) && !UpdateConfirmation.quietUpgrade(context, code);
     }
 
     static synchronized boolean claim(SharedPreferences prefs, PackageInfo installed) {

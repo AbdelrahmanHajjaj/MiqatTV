@@ -54,7 +54,7 @@ enum AndroidTVCleanup {
     static let firmwareQuery = "getprop ro.product.device && getprop ro.build.id && getprop ro.build.version.incremental && getprop ro.build.fingerprint"
     static let serviceQuery = "settings get secure screensaver_components && settings get secure screensaver_default_component"
         + " && { dumpsys activity -a services && echo MIQAT_SERVICES_COMPLETE; }"
-        + " | grep -Ei '^ACTIVITY MANAGER SERVICES|^ *binding=AppBindRecord|DUMP TIMEOUT|DUMP FAILED|failed to .*dumping service|^MIQAT_SERVICES_COMPLETE$'"
+        + " | grep -Ei '^ACTIVITY MANAGER SERVICES|^[[:space:]]*binding[[:space:]]*=|DUMP TIMEOUT|DUMP FAILED|failed to .*dumping service|^MIQAT_SERVICES_COMPLETE$'"
 
     static let bundled: String = {
         guard let file = Bundle.main.url(forResource: "android-clean-catalog", withExtension: "tsv"),

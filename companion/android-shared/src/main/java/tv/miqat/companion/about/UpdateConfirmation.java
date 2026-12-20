@@ -77,6 +77,13 @@ public final class UpdateConfirmation extends BroadcastReceiver {
         return session == presentedSession || store(context).getBoolean("quiet", false) ? -1 : session;
     }
 
+    static boolean awaitingQuietResult(Context context, long code) {
+        if (Build.VERSION.SDK_INT >= 30) return false;
+        SharedPreferences state = store(context);
+        return state.getBoolean("quiet", false) && state.getLong("code", -1) == code
+                && UpdatePackage.hasCallback(context, state.getInt("session", -1));
+    }
+
     static boolean quietUpgrade(Context context, long code) {
         SharedPreferences state = store(context);
         if (state.getLong("quiet-version", -1) == code)
@@ -122,7 +129,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
     }
 
     private static SharedPreferences.Editor clearSession(SharedPreferences.Editor edit) {
-        return edit.remove("session").remove("intent").remove("code").remove("version").remove("url").remove("quiet").remove("quiet-version").remove("quiet-installed-at")
+        return edit.remove("session").remove("intent").remove("code").remove("version").remove("url").remove("quiet")
                 .remove("waiting").remove("presented").remove("returned").remove("failed").remove("observed").remove("progress");
     }
 
@@ -177,7 +184,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
             return reusable(context, installer, session) && pending.contains("intent") && !pending.getBoolean("presented", false) ? id : -1;
         AboutUpdates.Result update = candidate(context);
         long installed = AboutUpdates.code(AboutMiqat.packageInfo(context));
-        if (session == null && update != null && update.code() <= installed) {
+        if (session == null && update != null && update.code() <= installed && !awaitingQuietResult(context, installed)) {
             resolveSuccess(context, pending, installed);
             finish(context, id, false);
             return -1;
@@ -247,6 +254,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
     private static boolean finish(Context context, int id, boolean failed, boolean confirmed) {
         SharedPreferences state = store(context);
         if (id == -1 || state.getInt("session", -1) != id) return false;
+        if (awaitingTerminal == id) awaitingTerminal = -1;
         long code = state.getLong("code", -1);
         var installed = AboutMiqat.packageInfo(context);
         boolean updated = !failed && state.getBoolean("quiet", false)
