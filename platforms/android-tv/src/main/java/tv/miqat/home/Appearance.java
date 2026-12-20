@@ -171,9 +171,12 @@ final class Appearance {
             options.inSampleSize = 1;
             while (1920 / (options.inSampleSize * 2) >= width
                     && 1080 / (options.inSampleSize * 2) >= height) options.inSampleSize *= 2;
-            try (java.io.InputStream in = c.getAssets().open("backgrounds/" + style.mode + ".jpg")) {
+            boolean relief = "miqat_signature".equals(style.mode) && style.colors[1] != BASE[1];
+            String asset = relief ? "signature-relief.png" : "backgrounds/" + style.mode + ".jpg";
+            try (java.io.InputStream in = c.getAssets().open(asset)) {
                 Bitmap landscape = BitmapFactory.decodeStream(in, null, options);
                 if (landscape != null) {
+                    if (relief) canvas.drawColor(style.colors[1]);
                     p.setFilterBitmap(true);
                     canvas.drawBitmap(landscape, null, new RectF(0, 0, 480, 270), p);
                     landscape.recycle();

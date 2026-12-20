@@ -29,6 +29,16 @@ final class PhoneBackdrop extends Drawable {
     static Drawable selected(android.content.Context context, PhoneStore settings, String scene, String theme)
             throws Exception {
         org.json.JSONObject colors = settings.colors(theme);
+        if ("miqat_signature".equals(scene)) {
+            int ground = Color.parseColor(colors.getString("lapis-900"));
+            if (ground != Color.parseColor(settings.colors("mihrab").getString("lapis-900"))) {
+                Artwork relief = new Artwork(decode(context, "signature-relief.png", 2),
+                        decode(context, "portrait/signature-relief.png", 1));
+                return new android.graphics.drawable.LayerDrawable(new Drawable[] {
+                    new android.graphics.drawable.ColorDrawable(ground), new PhoneBackdrop(relief)
+                });
+            }
+        }
         if (scene.equals("plain"))
             return new android.graphics.drawable.ColorDrawable(Color.parseColor(colors.getString("lapis-900")));
         org.json.JSONObject art = settings.data.source.getJSONObject("backgroundArt");

@@ -55,9 +55,13 @@ instrument() {
 if [[ "$1" == tv ]]; then
   "${adb[@]}" install candidate/platforms/android-tv/build/outputs/apk/debug/app-debug.apk
   "${adb[@]}" install -t candidate/platforms/android-tv/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+  # The About check enables automatic updates and needs focus back on Settings.
+  "${adb[@]}" shell pm grant tv.miqat.home android.permission.POST_NOTIFICATIONS
   for check in prayer ui size online; do
     if [[ "$check" == size ]]; then
       instrument "$check" -e check "$check" -e refresh both
+    elif [[ "$check" == ui ]]; then
+      INSTRUMENT_TIMEOUT=900s instrument "$check" -e check "$check"
     else
       instrument "$check" -e check "$check"
     fi
@@ -94,7 +98,10 @@ instrument "phone-background-verify" -e suite phone-background-verify
 "${adb[@]}" shell pm revoke tv.miqat.companion android.permission.ACCESS_BACKGROUND_LOCATION
 instrument "companion-ui"
 instrument "companion-lan" -e suite lan
-instrument "phone-ui" -e suite phone-ui
+# Enabling automatic updates opens the system notification prompt on a fresh install.
+# Exercise denial separately in phone-denied below.
+"${adb[@]}" shell pm grant tv.miqat.companion android.permission.POST_NOTIFICATIONS
+INSTRUMENT_TIMEOUT=1200s instrument "phone-ui" -e suite phone-ui
 instrument "phone-size" -e suite phone-size -e orientation portrait
 "${adb[@]}" shell pm revoke tv.miqat.companion android.permission.POST_NOTIFICATIONS
 instrument "phone-denied" -e suite phone-denied

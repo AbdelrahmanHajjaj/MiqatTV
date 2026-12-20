@@ -90,7 +90,7 @@ prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line.
 | `-e suite` (extra args) | Checks | Prerequisites |
 | --- | --- | --- |
 | *(none)* | Phone storage boundary and bilingual TV list, setup entry and companion UI. | — |
-| `phone-ui` | Bilingual prayer UI, location confirmation, immediate saves, per-prayer persistence, themes, calendar and verse. | — |
+| `phone-ui` | Bilingual prayer UI, location confirmation, immediate saves, per-prayer persistence, themes, calendar and verse. | Grant notification permission on API 33+ before testing automatic updates. |
 | `phone-ui -e map-network true` | Adds Qibla Map tab and live tiles. | Fine location, mock-location app-op, internet. |
 | `phone-size` (`-e orientation portrait\|landscape`) | Every 80–150% size in both languages, navigation geometry, digits. | Run per orientation and with enlarged OS text. |
 | `phone-journey` | First use, appearance, hosted widget bind/update and TV setup flow. | API 29+. |
@@ -180,6 +180,9 @@ See [Android TV](ANDROID-TV.md#native-runtime-check).
 API 34 emulators against a Staging candidate: the TV `prayer`, `ui`, `size` and
 `online` checks, and the phone suites listed in
 [tools/device-simulation.sh](../tools/device-simulation.sh).
+On API 33+, grant notification permission before the TV `ui` and phone `phone-ui`
+checks so the system prompt does not intercept About navigation. The phone
+`phone-denied` check runs with permission revoked.
 
 ## Device acceptance
 

@@ -211,7 +211,13 @@ extension PhoneBackgroundImage {
     static func artwork(_ scene: String, preferences: PhonePreferences, portrait: Bool, maxPixelSize: Int,
                         date: Date = .now) -> UIImage? {
         let recipe = PhoneAppearance.catalog.recipeTheme(preferences)
-        if let image = composite(scene, theme: recipe, colors: PhoneAppearance.colors(preferences), maxPixelSize: maxPixelSize,
+        let palette = PhoneAppearance.colors(preferences)
+        if scene == "miqat_signature", let ground = palette["lapis-900"],
+           ground != PhoneAppearance.catalog.themes["mihrab"]?.colors["lapis-900"],
+           let image = signature(ground: ground, portrait: portrait, maxPixelSize: maxPixelSize) {
+            return image
+        }
+        if let image = composite(scene, theme: recipe, colors: palette, maxPixelSize: maxPixelSize,
                                  minute: scene == "daylight" ? PhoneClock.localMinute(at: date) : 0) {
             return image
         }

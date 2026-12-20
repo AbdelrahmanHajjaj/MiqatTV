@@ -114,8 +114,14 @@ final class PrayerSchedule {
         }
         let recipe = appearance.recipeTheme(preferences)
         let phoneScene = appearance.resolved(preferences.background, preferences: preferences)
-        let phoneArtwork = phoneScene == "daylight" ? nil : PhoneBackgroundImage.composite(phoneScene,
-            theme: recipe, colors: colors, maxPixelSize: 480, minute: 0)?.pngData()
+        let phoneArtwork: Data?
+        if phoneScene == "miqat_signature", colors["lapis-900"] != appearance.themes["mihrab"]?.colors["lapis-900"] {
+            phoneArtwork = PhoneBackgroundImage.artwork(phoneScene, preferences: preferences,
+                portrait: false, maxPixelSize: 480)?.pngData()
+        } else {
+            phoneArtwork = phoneScene == "daylight" ? nil : PhoneBackgroundImage.composite(phoneScene,
+                theme: recipe, colors: colors, maxPixelSize: 480, minute: 0)?.pngData()
+        }
         let snapshot = WidgetSnapshot(days: days, names: preferences.prayerNames(), arabic: preferences.arabic,
             eastern: preferences.digits == "eastern" || (preferences.digits == "auto" && preferences.arabic),
             clock: preferences.clock, timezone: preferences.zone.identifier, colors: colors, palettes: palettes,

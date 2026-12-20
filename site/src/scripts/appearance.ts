@@ -30,6 +30,7 @@ import aurora_sky from '../../../shared/design/assets/backgrounds/aurora_sky.jpg
 import tea_hills from '../../../shared/design/assets/backgrounds/tea_hills.jpg?url';
 import monsoon from '../../../shared/design/assets/backgrounds/monsoon.jpg?url';
 import miqat_signature from '../../../shared/design/assets/backgrounds/miqat_signature.jpg?url';
+import signatureRelief from '../../../shared/design/assets/signature-relief.png?url';
 import miqat_quiet from '../../../shared/design/assets/backgrounds/miqat_quiet.jpg?url';
 const scenes: Record<string, string> = {dusk_peaks, golden_coast, moon_lake, aurora_sky, tea_hills, monsoon, miqat_signature, miqat_quiet};
 import type { Prefs } from '../lib/data';
@@ -92,7 +93,10 @@ export function appearance(stage: HTMLElement, prefs: Prefs) {
   const pattern = patterns[mode as keyof typeof patterns];
   const svg = sceneSvg(mode, palette, lighting, now.getHours() + now.getMinutes() / 60,
     pattern ? {...pattern, opacity: (Math.round(255 * tokens.background['pattern-opacity'].$value) + Math.floor(lighting / 6)) / 255} : null);
-  stage.style.setProperty('--scene-image', scenes[mode] ? `linear-gradient(#0003,#0003),url("${scenes[mode]}")` : mode === 'solid' ? 'none' : `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+  const relief = mode === 'miqat_signature' && palette['lapis-900'] !== tokens.color['lapis-900'].$value;
+  const scene = relief ? signatureRelief : scenes[mode];
+  const ground = relief ? ',linear-gradient(var(--color-lapis-900),var(--color-lapis-900))' : '';
+  stage.style.setProperty('--scene-image', scene ? `linear-gradient(#0003,#0003),url("${scene}")${ground}` : mode === 'solid' ? 'none' : `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
   stage.dataset.reduced = String(!!prefs.reduceMotion);
   stage.style.setProperty('--ambient-light', `${Math.round((prefs.lighting ?? portable.tv.miqat.core.AppearanceLighting.DEFAULT) * .3)}%`);
 }

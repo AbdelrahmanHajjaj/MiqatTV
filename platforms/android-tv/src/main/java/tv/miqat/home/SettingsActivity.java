@@ -1500,6 +1500,9 @@ public class SettingsActivity extends Screen {
         testCard = new android.app.AlertDialog.Builder(Ui.dialogContext(this)).setView(Ui.sizedPanel(card)).setPositiveButton(t.apOk(), null).create();
         testCard.setOnDismissListener(dialog -> testCard = null);
         testCard.show();
+        View close = testCard.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+        close.setFocusableInTouchMode(true);
+        close.requestFocus();
     }
 
     private void previewSpeech(boolean before) {

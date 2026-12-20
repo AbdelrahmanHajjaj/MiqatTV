@@ -6,6 +6,11 @@ Canonical asset: `../assets/backgrounds/miqat_signature.jpg`, a 1920×1080
 quality-87 JPEG exported from the generated 1672×941 image. It is the default
 background.
 
+The Mihrab ground keeps the original artwork. Other ground colors show through
+transparent shadow and highlight layers, with the warm metal inlays retained.
+Run `node site/scripts/signature-relief.mjs` after installing site dependencies
+to rebuild the landscape and portrait layers from the original files.
+
 ## Generation prompt
 
 Create one original flagship background for Miqat TV, landscape 16:9. The icon is

@@ -55,6 +55,27 @@ enum PhoneBackgroundImage {
         return cache
     }()
 
+    static func signature(ground: String, portrait: Bool, maxPixelSize: Int) -> UIImage? {
+        let name = portrait ? "signature-portrait-relief" : "signature-relief"
+        let key = "\(name):\(ground):\(maxPixelSize)" as NSString
+        if let cached = images.object(forKey: key) { return cached }
+        guard let color = Color(phoneHex: ground),
+              let relief = thumbnail(name, ext: "png", maxPixelSize: maxPixelSize) else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: relief.size, format: format).image { renderer in
+            let rect = CGRect(origin: .zero, size: relief.size)
+            UIColor(color).setFill()
+            renderer.fill(rect)
+            relief.draw(in: rect)
+        }
+        if let bitmap = image.cgImage {
+            images.setObject(image, forKey: key, cost: bitmap.bytesPerRow * bitmap.height)
+        }
+        return image
+    }
+
     static func composite(_ scene: String, theme: String, colors palette: [String: String],
                           maxPixelSize: Int, minute: Int) -> UIImage? {
         guard let catalog, let layers = catalog.recipes[theme]?[scene], let ground = catalog.groundRoles[scene] else { return nil }
