@@ -662,7 +662,9 @@ public final class UpdateMetadataCheck {
                 throw new AssertionError("An external replacement was recorded as a quiet upgrade");
             if (Build.VERSION.SDK_INT < 30) {
                 UpdateConfirmation.pending(context);
-                if (!UpdateConfirmation.awaitingQuietResult(context, current.code()) || ReleaseNotes.claimAfterUpdate(context))
+                UpdateConfirmation.startVisit();
+                UpdateConfirmation.pending(context);
+                if (!UpdateConfirmation.waitForQuietResult(context, current.code()) || ReleaseNotes.claimAfterUpdate(context))
                     throw new AssertionError("Release notes did not wait for the pending installer result");
             } else {
                 UpdateConfirmation.recordCommit(context, id, current, true);

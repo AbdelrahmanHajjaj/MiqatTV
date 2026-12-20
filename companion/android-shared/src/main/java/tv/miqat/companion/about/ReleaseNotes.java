@@ -21,7 +21,7 @@ public final class ReleaseNotes {
         SharedPreferences prefs = context.getSharedPreferences("miqat-release-notes", Context.MODE_PRIVATE);
         PackageInfo installed = AboutMiqat.packageInfo(context);
         long code = AboutUpdates.code(installed);
-        return !UpdateConfirmation.awaitingQuietResult(context, code)
+        return !UpdateConfirmation.waitForQuietResult(context, code)
                 && claim(prefs, installed) && !UpdateConfirmation.quietUpgrade(context, code);
     }
 
