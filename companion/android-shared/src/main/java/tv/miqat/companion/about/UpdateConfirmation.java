@@ -77,17 +77,15 @@ public final class UpdateConfirmation extends BroadcastReceiver {
         return session == presentedSession || store(context).getBoolean("quiet", false) ? -1 : session;
     }
 
-    @SuppressWarnings("deprecation")
     static boolean quietUpgrade(Context context, long code) {
         SharedPreferences state = store(context);
-        if (state.getLong("quiet-version", -1) != code
-                && !(state.getBoolean("quiet", false) && state.getLong("code", -1) == code)) return false;
+        if (state.getLong("quiet-version", -1) == code)
+            return state.getLong("quiet-installed-at", -1) == AboutMiqat.packageInfo(context).lastUpdateTime;
+        if (Build.VERSION.SDK_INT < 30 || !state.getBoolean("quiet", false) || state.getLong("code", -1) != code)
+            return false;
         String name = context.getPackageName();
-        var packages = context.getPackageManager();
         try {
-            return name.equals(Build.VERSION.SDK_INT >= 30
-                    ? packages.getInstallSourceInfo(name).getInitiatingPackageName()
-                    : packages.getInstallerPackageName(name));
+            return name.equals(context.getPackageManager().getInstallSourceInfo(name).getInitiatingPackageName());
         } catch (android.content.pm.PackageManager.NameNotFoundException | IllegalArgumentException unavailable) {
             Log.w("MiqatUpdate", "Could not verify the source of the installed update", unavailable);
             return false;
@@ -124,7 +122,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
     }
 
     private static SharedPreferences.Editor clearSession(SharedPreferences.Editor edit) {
-        return edit.remove("session").remove("intent").remove("code").remove("version").remove("url").remove("quiet").remove("quiet-version")
+        return edit.remove("session").remove("intent").remove("code").remove("version").remove("url").remove("quiet").remove("quiet-version").remove("quiet-installed-at")
                 .remove("waiting").remove("presented").remove("returned").remove("failed").remove("observed").remove("progress");
     }
 
@@ -243,14 +241,19 @@ public final class UpdateConfirmation extends BroadcastReceiver {
     }
 
     private static boolean finish(Context context, int id, boolean failed) {
+        return finish(context, id, failed, false);
+    }
+
+    private static boolean finish(Context context, int id, boolean failed, boolean confirmed) {
         SharedPreferences state = store(context);
         if (id == -1 || state.getInt("session", -1) != id) return false;
         long code = state.getLong("code", -1);
+        var installed = AboutMiqat.packageInfo(context);
         boolean updated = !failed && state.getBoolean("quiet", false)
-                && code == AboutUpdates.code(AboutMiqat.packageInfo(context)) && quietUpgrade(context, code);
+                && code == AboutUpdates.code(installed) && (confirmed || quietUpgrade(context, code));
         SharedPreferences.Editor change = clearSession(state.edit());
         if (failed && !state.getBoolean("quiet", false)) saveFailure(change, candidate(context));
-        if (updated) change.putLong("quiet-version", code);
+        if (updated) change.putLong("quiet-version", code).putLong("quiet-installed-at", installed.lastUpdateTime);
         if (!change.commit()) Log.w("MiqatUpdate", "Could not save the result for installer session " + id);
         if (deadline != null) {
             main.removeCallbacks(deadline);
@@ -445,6 +448,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
     }
 
     private static synchronized void replaced(Context context) {
+        if (Build.VERSION.SDK_INT < 30) return;
         SharedPreferences pending = store(context);
         long installed = AboutUpdates.code(AboutMiqat.packageInfo(context));
         if (pending.getBoolean("quiet", false) && pending.getLong("code", -1) == installed) {
@@ -507,7 +511,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
             if (status == PackageInstaller.STATUS_SUCCESS) {
                 resolveSuccess(context, pending, update != null ? update.code() : AboutUpdates.code(AboutMiqat.packageInfo(context)));
             }
-            finish(context, id, false);
+            finish(context, id, false, status == PackageInstaller.STATUS_SUCCESS);
             AboutUpdates.dismissProgress();
         } else {
             Log.w("MiqatUpdate", "Installer returned status " + status + " for update session " + id);

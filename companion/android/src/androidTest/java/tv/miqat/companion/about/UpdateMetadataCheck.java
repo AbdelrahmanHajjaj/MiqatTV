@@ -660,6 +660,13 @@ public final class UpdateMetadataCheck {
             new UpdateConfirmation().onReceive(context, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
             if (UpdateConfirmation.quietUpgrade(context, current.code()))
                 throw new AssertionError("An external replacement was recorded as a quiet upgrade");
+            if (Build.VERSION.SDK_INT < 30) {
+                new UpdateConfirmation().onReceive(context, new Intent().putExtra(PackageInstaller.EXTRA_SESSION_ID, id)
+                        .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_SUCCESS));
+                if (!UpdateConfirmation.quietUpgrade(context, current.code()))
+                    throw new AssertionError("A confirmed quiet session lost its changelog suppression");
+                UpdateNotifications.clear(context);
+            }
             UpdateConfirmation.recordCommit(context, id, current);
             UpdateNotifications.failed(context);
             if (!context.getSharedPreferences("tv.miqat.updates", 0).edit().putLong("installed", current.code() - 1).commit())
