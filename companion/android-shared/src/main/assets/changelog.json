@@ -2,33 +2,13 @@
  "releases": [
   {
    "title": {
-    "ar": "ميقات ⁦0.8.0⁩",
-    "en": "Miqat ⁦0.8.0⁩"
+    "ar": "ميقات ⁦0.8.1⁩",
+    "en": "Miqat ⁦0.8.1⁩"
    },
    "changes": [
     {
-     "en": "Share settings by category. Confirm what to overwrite before importing.",
-     "ar": "شارك الإعدادات حسب الفئة، وأكّد ما تريد استبداله قبل الاستيراد."
-    },
-    {
-     "en": "Save Android TV updates for USB or retry an interrupted LG update.",
-     "ar": "احفظ تحديث تلفاز أندرويد لنقله عبر USB، أو أعد محاولة تحديث تلفاز LG بعد انقطاع الاتصال."
-    },
-    {
-     "en": "Set reminders and preview the Adhan for each prayer.",
-     "ar": "اضبط التذكيرات وجرّب الأذان لكل صلاة."
-    },
-    {
-     "en": "See the next prayer on the new clock or add a countdown to Home.",
-     "ar": "اعرض الصلاة القادمة على شاشة الساعة الجديدة أو أضف العد التنازلي إلى الرئيسية."
-    },
-    {
-     "en": "Choose your own colors and rotate backgrounds automatically.",
-     "ar": "اختر ألوانك وبدّل الخلفيات تلقائيًا."
-    },
-    {
-     "en": "Let Quran Radio resume automatically after the Adhan.",
-     "ar": "يمكنك استئناف إذاعة القرآن تلقائيًا بعد الأذان."
+     "en": "Fixed a blank TV tab on Android phones when only one TV was paired. A TV alone in the last row now appears too.",
+     "ar": "أصلحنا مشكلة ظهور علامة التبويب «التلفاز» فارغة على هواتف أندرويد عند اقتران تلفاز واحد. ويظهر التلفاز الآن أيضًا عندما يكون وحده في الصف الأخير."
     }
    ]
   }

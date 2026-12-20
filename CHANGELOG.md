@@ -5,6 +5,10 @@
 
 Nothing yet.
 
+## v0.8.1
+
+- Fixed a blank TV tab on Android phones when only one TV was paired. A TV alone in the last row now appears too.
+
 ## v0.8.0
 
 - On Android phones, the appearance picker uses less memory when previewing themes and backgrounds.

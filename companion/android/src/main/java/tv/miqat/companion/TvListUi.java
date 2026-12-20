@@ -80,6 +80,9 @@ final class TvListUi {
             Space empty = new Space(a);
             row.addView(empty);
             a.views.flex(empty);
+            // Match the tiles so LinearLayout measures the row from their content,
+            // not from the zero-height spacer in the last column.
+            empty.getLayoutParams().height = ViewGroup.LayoutParams.MATCH_PARENT;
         }
     }
 
