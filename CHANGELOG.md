@@ -7,6 +7,7 @@ Nothing yet.
 
 ## v0.8.0
 
+- On Android phones, the appearance picker uses less memory when previewing themes and backgrounds.
 - Miqat Signature follows your theme’s background color, including custom colors, and keeps its gold details.
 - On Android TV, the remote starts on OK in the reminder preview and on the changelog text after an update.
 - Automatic Android updates wait until Miqat is off screen and idle. On your phone, a quiet notification shows the version during and after the update.

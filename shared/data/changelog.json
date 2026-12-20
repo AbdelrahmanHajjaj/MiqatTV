@@ -10,6 +10,8 @@
       {"en": "Choose your own colors and rotate backgrounds automatically.", "ar": "اختر ألوانك وبدّل الخلفيات تلقائيًا."},
       {"en": "Let Quran Radio resume automatically after the Adhan.", "ar": "يمكنك استئناف إذاعة القرآن تلقائيًا بعد الأذان."}
     ], "changes": [
+      {"en": "On Android phones, the appearance picker uses less memory when previewing themes and backgrounds.",
+       "ar": "على هواتف أندرويد، تستهلك معاينة السمات والخلفيات في إعدادات المظهر ذاكرة أقل."},
       {"en": "Miqat Signature follows your theme’s background color, including custom colors, and keeps its gold details.",
        "ar": "تتبع خلفية بصمة ميقات لون خلفية السمة، بما في ذلك الألوان المخصصة، مع الحفاظ على تفاصيلها الذهبية."},
       {"en": "On Android TV, the remote starts on OK in the reminder preview and on the changelog text after an update.",
