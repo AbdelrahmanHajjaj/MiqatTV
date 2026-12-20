@@ -241,7 +241,30 @@
           "defaultSource": "storage"
         },
         {
-          "id": "prayer.offsets",
+          "id": "reminders.voice",
+          "component": "list",
+          "choices": "definition",
+          "choiceSource": "voices",
+          "defaultSource": "storage"
+        },
+        {
+          "id": "reminders.fajr-voice",
+          "component": "list",
+          "choices": "definition",
+          "native": true
+        },
+        {
+          "id": "reminders.volume",
+          "component": "stepper",
+          "defaultSource": "storage"
+        },
+        {
+          "id": "reminders.adhan",
+          "component": "toggle",
+          "defaultSource": "storage"
+        },
+        {
+          "id": "reminders.per-prayer",
           "component": "button"
         },
         {
@@ -263,36 +286,17 @@
           "defaultSource": "storage"
         },
         {
-          "id": "reminders.adhan",
-          "component": "toggle",
-          "defaultSource": "storage"
-        },
-        {
-          "id": "reminders.pause-media",
-          "component": "toggle",
-          "defaultSource": "storage"
-        },
-        {
           "id": "reminders.announce",
           "component": "toggle",
           "defaultSource": "storage"
         },
         {
-          "id": "reminders.voice",
-          "component": "list",
-          "choices": "definition",
-          "choiceSource": "voices",
-          "defaultSource": "storage"
+          "id": "prayer.offsets",
+          "component": "button"
         },
         {
-          "id": "reminders.fajr-voice",
-          "component": "list",
-          "choices": "definition",
-          "native": true
-        },
-        {
-          "id": "reminders.volume",
-          "component": "stepper",
+          "id": "reminders.pause-media",
+          "component": "toggle",
           "defaultSource": "storage"
         },
         {
@@ -305,10 +309,6 @@
             "10"
           ],
           "defaultSource": "storage"
-        },
-        {
-          "id": "reminders.per-prayer",
-          "component": "button"
         },
         {
           "id": "tests.open",
@@ -391,57 +391,6 @@
       ],
       "appearance": [
         {
-          "id": "display.digits",
-          "component": "segments",
-          "choices": [
-            "auto",
-            "western",
-            "eastern"
-          ],
-          "defaultSource": "storage"
-        },
-        {
-          "id": "display.clock",
-          "component": "segments",
-          "choices": [
-            "system",
-            "12",
-            "24"
-          ],
-          "defaultSource": "storage"
-        },
-        {
-          "id": "display.size",
-          "component": "stepper",
-          "defaultSource": "storage"
-        },
-        {
-          "id": "display.open-clock",
-          "component": "button"
-        },
-        {
-          "id": "appearance.countdown",
-          "choiceLabels": {"compact": "phone_countdown_card"},
-          "component": "segments",
-          "choices": [
-            "compact",
-            "hidden"
-          ],
-          "default": "compact"
-        },
-        {
-          "id": "appearance.prayers",
-          "component": "segments",
-          "choices": [
-            "all",
-            "current",
-            "next",
-            "both",
-            "none"
-          ],
-          "defaultSource": "storage"
-        },
-        {
           "id": "appearance.presets",
           "component": "carousel",
           "screen": "appearance",
@@ -473,6 +422,70 @@
           "screen": "appearance"
         },
         {
+          "id": "display.size",
+          "component": "stepper",
+          "defaultSource": "storage"
+        },
+        {
+          "id": "display.clock",
+          "component": "segments",
+          "choices": [
+            "system",
+            "12",
+            "24"
+          ],
+          "defaultSource": "storage"
+        },
+        {
+          "id": "display.digits",
+          "component": "segments",
+          "choices": [
+            "auto",
+            "western",
+            "eastern"
+          ],
+          "defaultSource": "storage"
+        },
+        {
+          "id": "appearance.reduce-motion",
+          "component": "toggle",
+          "defaultSource": "storage"
+        },
+        {
+          "id": "display.open-clock",
+          "component": "button"
+        },
+        {
+          "id": "appearance.countdown",
+          "choiceLabels": {"compact": "phone_countdown_card"},
+          "component": "segments",
+          "choices": [
+            "compact",
+            "hidden"
+          ],
+          "default": "compact"
+        },
+        {
+          "id": "appearance.prayers",
+          "component": "segments",
+          "choices": [
+            "all",
+            "current",
+            "next",
+            "both",
+            "none"
+          ],
+          "defaultSource": "storage"
+        },
+        {
+          "id": "appearance.home",
+          "component": "button"
+        },
+        {
+          "id": "appearance.reset",
+          "component": "button"
+        },
+        {
           "id": "appearance.lighting",
           "component": "stepper",
           "defaultSource": "storage"
@@ -486,19 +499,6 @@
             "30"
           ],
           "defaultSource": "storage"
-        },
-        {
-          "id": "appearance.reduce-motion",
-          "component": "toggle",
-          "defaultSource": "storage"
-        },
-        {
-          "id": "appearance.reset",
-          "component": "button"
-        },
-        {
-          "id": "appearance.home",
-          "component": "button"
         }
       ],
       "files": [

@@ -288,6 +288,7 @@ class AndroidUiRenderers {
         }
         if (settings.has("about")) nativePhone("PhoneUi.about");
         if (settings.has("appearance.editor")) nativePhone("PhoneAppearance.editor");
+        if (settings.has("appearance.layout")) nativePhone("PhoneAppearance.layout");
         if (settings.has("locationUi.locationEditor")) nativePhone("PhoneLocationUi.locationEditor");
         if (settings.has("locationUi.advancedRow")) nativePhone("PhoneLocationUi.advanced");
         nativePhone("PhoneCalendar.show");
@@ -366,16 +367,19 @@ class AndroidUiRenderers {
         }
         if (settings.has("appearance.editor")) {
             var appearance = method("PhoneAppearance.editor");
-            for (var call : appearance.calls("a.phoneUi.control"))
-                if (call.getArguments().get(0) instanceof MethodInvocationTree get
-                        && get.getMethodSelect().toString().equals("a.phoneUi.data.controls.get"))
-                    storageRow(string(get.getArguments().get(0)));
             for (var branch : appearance.cases) {
                 if (branch.getExpressions().isEmpty()) continue;
                 Nodes body = nodes(branch);
                 if (body.has("rail") || body.has("a.views.button")) rendered.add(string(branch.getExpressions().get(0)));
             }
-            for (var loop : appearance.loops) {
+        }
+        if (settings.has("appearance.layout")) {
+            var layout = method("PhoneAppearance.layout");
+            for (var call : layout.calls("a.phoneUi.control"))
+                if (call.getArguments().get(0) instanceof MethodInvocationTree get
+                        && get.getMethodSelect().toString().equals("a.phoneUi.data.controls.get"))
+                    storageRow(string(get.getArguments().get(0)));
+            for (var loop : layout.loops) {
                 if (loop.getVariable().getName().contentEquals("id") && loop.getStatement() instanceof BlockTree block
                         && !block.getStatements().isEmpty() && block.getStatements().get(0).toString()
                         .equals("a.phoneUi.control(a.phoneUi.data.controls.get(id));"))

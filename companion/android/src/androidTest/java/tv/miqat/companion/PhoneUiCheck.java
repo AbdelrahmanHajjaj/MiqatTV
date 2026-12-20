@@ -419,6 +419,9 @@ final class PhoneUiCheck {
                 PhoneHomeCheck.run(test,a);
                 on(test,()->a.tab("phone-settings"));
                 capture(test,a,lang+"-phone-settings",capture);
+                on(test, () -> a.phoneUi.open("appearance"));
+                capture(test, a, lang + "-phone-appearance", capture);
+                on(test, () -> a.phoneUi.back());
                 on(test,()->a.phoneUi.open("audio"));capture(test,a,lang+"-phone-audio",capture);
                 testControls(test, a, lang, capture, coverage);
                 on(test,()->{a.phoneUi.open("default-audio");a.body.findViewWithTag("phone.reminders.voice.edit").performClick();});capture(test,a,lang+"-phone-voice-sheet",capture);
@@ -1204,8 +1207,21 @@ final class PhoneUiCheck {
         });
     }
 
+    private static void checkRowOrder(ViewGroup body, String... tags) {
+        int previous = -1;
+        for (String tag : tags) {
+            View row = body.findViewWithTag("phone." + tag);
+            check(row != null, "Missing setting " + tag);
+            while (row.getParent() != body) row = (View) row.getParent();
+            int index = body.indexOfChild(row);
+            check(index > previous, "Unexpected position for " + tag);
+            previous = index;
+        }
+    }
+
     private static void boundControls(MainActivity a, PhoneUiCoverage coverage, List<String> backgrounds) {
         a.phoneUi.open("audio");
+        checkRowOrder(a.body, "prayer-settings.isha", "reminders.adhan", "reminders.before", "section.offsets");
         check(a.phoneUi.settings.number("reminders.close") == 0, "Older phone settings use After adhan");
         a.body.findViewWithTag("phone.reminders.close.choices.5").performClick();
         check(a.phoneUi.settings.number("reminders.close") == 5, "Call screen timer saves from the real row");
@@ -1229,6 +1245,8 @@ final class PhoneUiCheck {
             check(a.body.findViewWithTag("phone."+id)!=null,"Missing default audio control "+id);
         coverage.collect(a);
         a.phoneUi.open("appearance");
+        checkRowOrder(a.body, "appearance.apply", "display.size", "display.clock", "display.digits",
+                "appearance.countdown", "appearance.lighting", "appearance.cycle");
         a.body.findViewWithTag("phone.appearance.advanced").performClick();
         check(a.phoneUi.save(Map.of("appearance.countdown", "mihrab", "appearance.position", "bottom",
                         "appearance.mihrab-opacity", "70"), false), "Could not load a legacy Home layout");

@@ -147,6 +147,8 @@
   "phone_audio":{"en":"Prayer alerts","ar":"تنبيهات الصلاة"},
   "phone_appearance":{"en":"Appearance & display","ar":"المظهر والعرض"},
   "phone_prayer_settings":{"en":"Per-prayer alerts","ar":"تنبيهات كل صلاة"},
+  "phone_alert_defaults":{"en":"Alert defaults","ar":"إعدادات التنبيهات الافتراضية"},
+  "phone_display":{"en":"Display","ar":"العرض"},
   "phone_location":{"en":"Prayer location","ar":"موقع حساب الصلاة"},
   "phone_choose_location":{"en":"Choose your location","ar":"اختيار موقعك"},
   "phone_custom_location":{"en":"Custom coordinates","ar":"إحداثيات مخصّصة"},

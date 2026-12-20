@@ -203,8 +203,8 @@ final class PhoneUi {
         if (a.section.isEmpty()) {
             a.body.addView(a.views.heading(a.t("phone_settings_prayer")));
             LinearLayout prayer = a.views.navigationGroup(a.body);
-            settingsRow(prayer, "compass", "calculation");
             settingsRow(prayer, "bell", "audio");
+            settingsRow(prayer, "compass", "calculation");
             settingsRow(prayer, "moon", "fasting");
             settingsRow(prayer, "lock", "permissions");
 
@@ -298,10 +298,14 @@ final class PhoneUi {
             home.renderClock(System.currentTimeMillis());
             return;
         }
-        if (a.section.equals("appearance")) appearance.editor(a.body, false);
+        if (a.section.equals("appearance")) {
+            appearance.editor(a.body);
+            a.body.addView(a.views.heading(a.t("phone_display")));
+        }
         org.json.JSONArray rows = data.source.getJSONObject("contract").getJSONObject("settingsRows").optJSONArray(a.section);
         if (rows != null)
             for (int i = 0; i < rows.length(); i++) control(data.controls.get(rows.getString(i)));
+        if (a.section.equals("appearance")) appearance.layout(a.body);
         if (a.section.equals("calculation")) {
             locationUi.advancedRow();
             locationUi.confirmLocation();
@@ -430,26 +434,27 @@ final class PhoneUi {
     }
 
     private void audio() throws Exception {
-        settingsRow(a.body, "clock", "offsets");
-        control(data.controls.get("reminders.before"));
-        control(data.controls.get("reminders.spoken"));
-        a.body.addView(a.views.text(a.t("phone_spoken_help"), 13, a.muted));
+        prayerRows();
+        a.body.addView(a.views.heading(a.t("phone_alert_defaults")));
+        a.views.navigationRow(
+                a.body, "bell", a.t("phone_default_audio_title"), "", () -> open("default-audio"));
         control(data.controls.get("reminders.adhan"));
         a.body.addView(a.views.text(a.t("phone_full_adhan_help"), 13, a.muted));
         String perPrayer = PhoneControls.id("reminders.per-prayer", Widget.BUTTON);
         a.views.navigationRow(a.body, "bell", a.t(data.actionLabel(perPrayer)), "", () -> open("adhan-prayers"))
                 .setTag("phone." + perPrayer);
+        control(data.controls.get("reminders.before"));
+        control(data.controls.get("reminders.spoken"));
+        a.body.addView(a.views.text(a.t("phone_spoken_help"), 13, a.muted));
         control(data.controls.get("reminders.announce"));
         a.body.addView(a.views.text(a.t("phone_announce_help"), 13, a.muted));
-        prayerRows();
-        a.views.navigationRow(
-                a.body, "bell", a.t("phone_default_audio_title"), "", () -> open("default-audio"));
+        a.body.addView(a.views.heading(a.t("phone_advanced")));
+        settingsRow(a.body, "clock", "offsets");
         control(data.controls.get("reminders.alarm-mode"));
         a.body.addView(a.views.text(a.t("phone_alarm_sound_hint"), 12, a.muted));
         control(data.controls.get("reminders.pause-media"));
-        control(data.controls.get("reminders.full-screen"));
-        control(data.controls.get("reminders.close"));
         control(data.controls.get("reminders.volume-keys"));
+        control(data.controls.get("reminders.full-screen"));
         if (settings.value("reminders.full-screen").equals("true")
                 && !PhoneAlarms.fullScreenAllowed(a))
             a.views.navigationRow(
@@ -463,6 +468,7 @@ final class PhoneUi {
                                             Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
                                             android.net.Uri.parse(
                                                     "package:" + a.getPackageName()))));
+        control(data.controls.get("reminders.close"));
         a.views.navigationRow(
                 a.body,
                 "gear",

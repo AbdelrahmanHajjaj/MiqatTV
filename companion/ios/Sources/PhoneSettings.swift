@@ -18,14 +18,14 @@ struct PhoneSettings: View {
         Form {
             Section(preferences.text("phone_settings_prayer")) {
                 NavigationLink {
-                    LocationSettings(preferences: $preferences, schedule: schedule)
-                } label: {
-                    Label(preferences.text("phone_calculation"), systemImage: "location")
-                }
-                NavigationLink {
                     AlertSettings(preferences: $preferences, schedule: schedule, notifications: notifications)
                 } label: {
                     Label(preferences.text("phone_audio"), systemImage: "bell")
+                }
+                NavigationLink {
+                    LocationSettings(preferences: $preferences, schedule: schedule)
+                } label: {
+                    Label(preferences.text("phone_calculation"), systemImage: "location")
                 }
                 NavigationLink {
                     FastingSettings(preferences: $preferences, notifications: notifications)
@@ -151,14 +151,10 @@ struct DisplaySettings: View {
                 (value: choice, label: choice == "system" ? preferences.text("system") : choice == "ar" ? "العربية" : "English")
             })
         }
-        let digits = PhoneUi.bindDisplayDigits()
-        let followLanguage = PhoneData.list("homeSides", arabic: preferences.arabic).first ?? "auto"
-        let digitLabels = ["auto": followLanguage, "western": "123", "eastern": "١٢٣"]
-        VStack(alignment: .leading) {
-            Text(digits.title(preferences)).accessibilityHidden(true)
-            digits.picker(preferences, selection: $preferences.digits, options: digits.choices.map { choice in
-                (value: choice, label: digitLabels[choice] ?? choice)
-            })
+        let size = PhoneUi.bindDisplaySize()
+        size.stepper(value: $preferences.displaySize) {
+            LabeledContent(size.definition.title(preferences),
+                           value: preferences.displayDigits("\(preferences.displaySize)%"))
         }
         let clock = PhoneUi.bindDisplayClock()
         VStack(alignment: .leading) {
@@ -167,11 +163,14 @@ struct DisplaySettings: View {
                 (value: choice, label: choice == "system" ? preferences.text("phone_clock_system") : preferences.displayDigits(choice))
             })
         }
-        Toggle(preferences.text("phone_home_background"), isOn: $preferences.showArtwork)
-        let size = PhoneUi.bindDisplaySize()
-        size.stepper(value: $preferences.displaySize) {
-            LabeledContent(size.definition.title(preferences),
-                           value: preferences.displayDigits("\(preferences.displaySize)%"))
+        let digits = PhoneUi.bindDisplayDigits()
+        let followLanguage = PhoneData.list("homeSides", arabic: preferences.arabic).first ?? "auto"
+        let digitLabels = ["auto": followLanguage, "western": "123", "eastern": "١٢٣"]
+        VStack(alignment: .leading) {
+            Text(digits.title(preferences)).accessibilityHidden(true)
+            digits.picker(preferences, selection: $preferences.digits, options: digits.choices.map { choice in
+                (value: choice, label: digitLabels[choice] ?? choice)
+            })
         }
         PhoneUi.bindAppearanceReduceMotion().toggle($preferences)
     }
@@ -258,8 +257,37 @@ struct PhoneAppearanceEditor: View {
                     }
                 }
             }
+            Section(preferences.text("phone_display")) {
+                DisplaySettings(preferences: $preferences)
+                if finish == nil {
+                    PhoneUi.bindDisplayOpenClock().link(preferences, systemImage: "clock") {
+                        PhoneClockScreen(preferences: preferences, schedule: schedule)
+                    }
+                }
+            }
             Section(preferences.text("homeLayout")) {
                 if finish == nil {
+                    HomeLayoutSettings(preferences: $preferences)
+                }
+                Toggle(preferences.text("phone_home_background"), isOn: $preferences.showArtwork)
+                if let openHome {
+                    PhoneUi.bindAppearanceHome().button(preferences) {
+                        importTask?.cancel()
+                        importTask = nil
+                        importingPalette = false
+                        importFailed = false
+                        draft = nil
+                        paletteDraft = nil
+                        advanced = false
+                        openHome()
+                    }
+                }
+                if finish == nil {
+                    PhoneUi.bindAppearanceReset().button(preferences) { preferences.resetHomeLayout() }
+                }
+            }
+            if finish == nil {
+                Section(preferences.text("phone_advanced")) {
                     let light = PhoneUi.bindAppearanceLighting()
                     light.stepper(value: $preferences.lighting) {
                         LabeledContent(light.definition.title(preferences),
@@ -273,25 +301,6 @@ struct PhoneAppearanceEditor: View {
                             Int(choice).map { (value: $0, label: preferences.displayDigits(label)) }
                         })
                         .accessibilityLabel(cycle.title(preferences))
-                    }
-                    HomeLayoutSettings(preferences: $preferences)
-                }
-                DisplaySettings(preferences: $preferences)
-                if finish == nil {
-                    PhoneUi.bindDisplayOpenClock().link(preferences, systemImage: "clock") {
-                        PhoneClockScreen(preferences: preferences, schedule: schedule)
-                    }
-                }
-                if let openHome {
-                    PhoneUi.bindAppearanceHome().button(preferences) {
-                        importTask?.cancel()
-                        importTask = nil
-                        importingPalette = false
-                        importFailed = false
-                        draft = nil
-                        paletteDraft = nil
-                        advanced = false
-                        openHome()
                     }
                 }
             }
@@ -539,7 +548,6 @@ private struct HomeLayoutSettings: View {
     var body: some View {
         layoutChoice(PhoneUi.bindAppearanceCountdown(), $preferences.homeCountdown, labels("homeCountdowns"))
         layoutChoice(PhoneUi.bindAppearancePrayers(), $preferences.homePrayers, labels("homePrayerModes"))
-        PhoneUi.bindAppearanceReset().button(preferences) { preferences.resetHomeLayout() }
     }
 
     private func labels(_ id: String) -> [String] { PhoneData.list(id, arabic: preferences.arabic) }

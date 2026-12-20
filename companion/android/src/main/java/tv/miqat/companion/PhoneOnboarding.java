@@ -111,7 +111,7 @@ final class PhoneOnboarding {
         }
         a.body.addView(a.views.heading(a.t(style() ? "setup_appearance" : "setup_essentials")));
         try {
-            if (style()) a.phoneUi.appearance.editor(a.body, true);
+            if (style()) a.phoneUi.appearance.editor(a.body);
             else {
                 a.body.addView(a.views.text(a.t("phone_location_intro"), 15, a.ink));
                 a.phoneUi.locationUi.locationEditor();

@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- On your phone, per-prayer alerts come first. Display size and clock format are just below the themes.
 - The in-app changelog shows only the latest release in your language. On TV, scroll with the remote.
 - Save or share a settings file between Android and iPhone. Choose which categories to include and review what will be overwritten before importing.
 - Save an Android TV installation file on your phone for a manual update by USB, even when the paired TV is offline.
