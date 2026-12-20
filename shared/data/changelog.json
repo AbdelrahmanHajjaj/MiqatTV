@@ -2,6 +2,10 @@
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [],
   "releases": [
+    {"version": "0.8.1", "changes": [
+      {"en": "Fixed a blank TV tab on Android phones when only one TV was paired. A TV alone in the last row now appears too.",
+       "ar": "أصلحنا مشكلة ظهور علامة التبويب «التلفاز» فارغة على هواتف أندرويد عند اقتران تلفاز واحد. ويظهر التلفاز الآن أيضًا عندما يكون وحده في الصف الأخير."}
+    ]},
     {"version": "0.8.0", "highlights": [
       {"en": "Share settings by category. Confirm what to overwrite before importing.", "ar": "شارك الإعدادات حسب الفئة، وأكّد ما تريد استبداله قبل الاستيراد."},
       {"en": "Save Android TV updates for USB or retry an interrupted LG update.", "ar": "احفظ تحديث تلفاز أندرويد لنقله عبر USB، أو أعد محاولة تحديث تلفاز LG بعد انقطاع الاتصال."},

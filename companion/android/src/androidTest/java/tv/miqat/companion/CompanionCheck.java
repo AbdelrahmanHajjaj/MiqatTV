@@ -393,6 +393,7 @@ public final class CompanionCheck extends Instrumentation {
                 return;
             }
             PhoneStoreCheck.run(this);
+            verifyPairedTvRetention();
             for (String lang : new String[] {"en", "ar"}) {
                 getTargetContext()
                         .getSharedPreferences("companion", 0)
@@ -931,11 +932,16 @@ public final class CompanionCheck extends Instrumentation {
             throws Exception {
         MainActivity activity = launchTvTab();
         try {
+            PhoneUiCheck.on(this, () -> activity.tab("tvs"));
+            waitForIdleSync();
             PhoneUiCheck.on(this, () -> {
-                activity.tab("tvs");
                 View savedTile = activity.body.findViewWithTag("tv.tv-" + saved.pin);
                 check(savedTile != null && savedTile.getContentDescription().toString().contains(saved.name),
                         "A saved TV must have a tile after reopening even if another TV cannot connect");
+                android.graphics.Rect visible = new android.graphics.Rect();
+                check(savedTile.getGlobalVisibleRect(visible) && visible.height() >= activity.views.dp(150),
+                        "Saved TV must be visible below the actions, height=" + savedTile.getHeight()
+                                + ", visible=" + visible + ", hasStale=" + hasStale);
                 View staleTile = activity.body.findViewWithTag("tv.tv-" + stale.pin);
                 if (hasStale) {
                     check(staleTile != null && staleTile.getContentDescription().toString()
