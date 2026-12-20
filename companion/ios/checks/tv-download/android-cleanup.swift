@@ -124,7 +124,7 @@ enum AndroidCleanupCheck {
             case "pm list packages -e --user 0": return list(enabled)
             case "pm list packages -d --user 0": return list(disabled)
             case AndroidTVCleanup.serviceQuery:
-                return "com.example.screen/.Dream\nnull\nbinding=AppBindRecord{abc com.example.images/.Cache:com.example.screen}"
+                return "com.example.screen/.Dream\nnull\nACTIVITY MANAGER SERVICES (dumpsys activity services)\nbinding=AppBindRecord{abc com.example.images/.Cache:com.example.screen}"
             case "settings get secure enabled_accessibility_services": return "null"
             case "content query --uri content://tv.miqat.home.setup/apps":
                 return #"Row: 0 json=[{"p":"com.example.favorite","fav":0}]"#

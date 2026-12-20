@@ -26,12 +26,12 @@ object TvServiceScan {
                 }
             }
         }
-        if (!lines.hasNext()) return null
+        if (!lines.hasNext() || !lines.next().startsWith("ACTIVITY MANAGER SERVICES (")) return null
         val clients = mutableMapOf<String, MutableSet<String>>()
         for (line in lines) {
             val match = binding.matchEntire(line) ?: return null
             val (service, client) = match.destructured
-            if (service != client) clients.getOrPut(service) { mutableSetOf() }.add(client)
+            clients.getOrPut(service) { mutableSetOf() }.add(client)
         }
         return TvServiceUse(screensavers, clients)
     }

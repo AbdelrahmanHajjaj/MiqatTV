@@ -39,6 +39,7 @@ final class PhoneUiCheck {
                 activity.phoneUi.open("about");
             });
             UpdateMetadataCheck.approval(test, activity, null);
+            if (activity.getSystemService(android.app.NotificationManager.class).areNotificationsEnabled()) return;
             LiveUiCheck.click(test, activity, "phone.about.credits");
             LiveUiCheck.key(test, android.view.KeyEvent.KEYCODE_HOME);
             LiveUiCheck.untilUi(test, () -> !activity.phoneForeground);

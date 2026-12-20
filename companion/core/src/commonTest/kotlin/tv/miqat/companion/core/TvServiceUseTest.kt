@@ -10,7 +10,8 @@ import kotlin.test.assertTrue
 class TvServiceUseTest {
     @Test fun cleanupProtectsScreensaverServicesAndOtherLiveDependencies() {
         val settings = "tv.photos/.Dream,tv.art/.Dream\r\ntv.default/.Clock\r\n"
-        val use = assertNotNull(TvServiceScan.parse(settings + """
+        val scan = settings + "ACTIVITY MANAGER SERVICES (dumpsys activity services)"
+        val use = assertNotNull(TvServiceScan.parse(scan + "\n" + """
             binding=AppBindRecord{abc tv.images/.Cache:tv.art:worker}
             binding=AppBindRecord{123 tv.images/.Cache:tv.art}
             binding=AppBindRecord{004 tv.images/.Store:tv.player}
@@ -18,8 +19,10 @@ class TvServiceUseTest {
         """.trimIndent()))
         for (name in listOf("tv.photos", "tv.art", "tv.default", "tv.images")) assertTrue(use.protectedApp(name))
         assertEquals(listOf("tv.art", "tv.player"), use.usedBy("tv.images"))
-        assertFalse(use.protectedApp("tv.player"))
+        assertTrue(use.protectedApp("tv.player"))
+        assertFalse(assertNotNull(TvServiceScan.parse(scan)).protectedApp("tv.images"))
+        assertNull(TvServiceScan.parse(scan + "\nbinding=AppBindRecord{abc tv.images/.Cache:tv.art}\n*** SERVICE 'activity' DUMP TIMEOUT ***"))
         assertNull(TvServiceScan.parse(settings))
-        assertNull(TvServiceScan.parse(settings + "binding=AppBindRecord{unknown}"))
+        assertNull(TvServiceScan.parse(scan + "\nbinding=AppBindRecord{unknown}"))
     }
 }

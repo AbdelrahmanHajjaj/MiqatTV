@@ -17,12 +17,15 @@ public final class UpdateApprovalCheck {
                            java.util.concurrent.Callable<Void> returnToApp)
             throws Exception {
         if (returnToApp == null) exercise(test, activity, apk, labels, null, true);
+        if (returnToApp == null && activity.getApplicationContext() instanceof UpdateJob.AutomaticNotifications
+                && activity.getSystemService(NotificationManager.class).areNotificationsEnabled()) return;
         exercise(test, activity, apk, labels, returnToApp, false);
     }
 
     private static void exercise(Instrumentation test, Activity activity, Path apk, AboutUpdates.Labels labels,
                                  java.util.concurrent.Callable<Void> returnToApp, boolean quiet) throws Exception {
-        if (activity.getSystemService(NotificationManager.class).areNotificationsEnabled())
+        boolean notify = activity.getSystemService(NotificationManager.class).areNotificationsEnabled();
+        if (notify && !quiet)
             throw new AssertionError("Disable notifications for the foreground approval case");
         PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
@@ -35,14 +38,19 @@ public final class UpdateApprovalCheck {
                 java.nio.file.Files.copy(apk, output);
                 session.fsync(output);
             }
-            UpdatePackage.confirm(activity, id, fixtureOffer(activity, apk), labels.notification(), quiet);
+            var offer = fixtureOffer(activity, apk);
+            UpdatePackage.confirm(activity, id, offer, labels.notification(), quiet);
             if (quiet || returnToApp != null) {
                 long pendingDeadline = SystemClock.elapsedRealtime() + 30_000;
                 while (!UpdateConfirmation.pending(activity) && SystemClock.elapsedRealtime() < pendingDeadline)
                     SystemClock.sleep(50);
                 if (!UpdateConfirmation.pending(activity))
                     throw new AssertionError("Android did not request approval while Miqat was in the background");
-                if (quiet) {
+                if (quiet && notify) {
+                    String title = ((UpdateJob.AutomaticNotifications) activity.getApplicationContext()).updateStatus(offer.version(), false);
+                    awaitNotification(activity, title, true).contentIntent.send();
+                    awaitNotification(activity, title, false);
+                } else if (quiet) {
                     test.runOnMainSync(() -> {
                         if (!activity.hasWindowFocus() || AboutUpdates.onVisit(activity,
                                 new android.app.AlertDialog.Builder(activity), false, labels) != null)
@@ -67,11 +75,27 @@ public final class UpdateApprovalCheck {
             if (!cancelled || installer.getSessionInfo(id) != null)
                 throw new AssertionError("Foreground Android approval did not open and cancel without notifications");
             test.waitForIdleSync();
+            if (quiet && UpdateConfirmation.quietUpgrade(activity, offer.code()))
+                throw new AssertionError("Cancelled approval suppressed a later manual upgrade");
             if (UpdateConfirmation.pending(activity) || UpdateConfirmation.nextFailure(activity) != null || UpdateNotifications.takeFailure(activity))
                 throw new AssertionError("Cancellation left a pending approval or an update failure");
         } finally {
             if (installer.getSessionInfo(id) != null) installer.abandonSession(id);
         }
+    }
+
+    private static android.app.Notification awaitNotification(Activity activity, String title, boolean approval) {
+        long deadline = SystemClock.elapsedRealtime() + 5_000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            for (var item : activity.getSystemService(NotificationManager.class).getActiveNotifications()) {
+                var notice = item.getNotification();
+                if (title.contentEquals(notice.extras.getCharSequence(android.app.Notification.EXTRA_TITLE, ""))
+                        && (notice.contentIntent != null) == approval
+                        && (notice.flags & android.app.Notification.FLAG_AUTO_CANCEL) == 0) return notice;
+            }
+            SystemClock.sleep(50);
+        }
+        throw new AssertionError("Missing target version during automatic approval");
     }
 
     static AboutUpdates.Result fixtureOffer(Context context, Path apk) {

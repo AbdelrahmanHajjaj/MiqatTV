@@ -63,8 +63,13 @@ final class UpdateNotifications {
         return true;
     }
 
-    static void approval(Context context, String title, String install, PendingIntent open) {
-        post(context, title, builder(context, title, install).setContentIntent(open).setAutoCancel(true));
+    static void approval(Context context, String title, String install, PendingIntent open, String version) {
+        if (version != null && context.getApplicationContext() instanceof UpdateJob.AutomaticNotifications labels) {
+            post(context, labels.updateChannelName(), builder(context, labels.updateStatus(version, false), install)
+                    .setContentIntent(open).setOngoing(true));
+        } else {
+            post(context, title, builder(context, title, install).setContentIntent(open).setAutoCancel(true));
+        }
     }
 
     static void clear(Context context) {

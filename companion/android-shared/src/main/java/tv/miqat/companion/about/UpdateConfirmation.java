@@ -111,7 +111,7 @@ public final class UpdateConfirmation extends BroadcastReceiver {
     }
 
     private static SharedPreferences.Editor clearSession(SharedPreferences.Editor edit) {
-        return edit.remove("session").remove("intent").remove("code").remove("version").remove("url").remove("quiet")
+        return edit.remove("session").remove("intent").remove("code").remove("version").remove("url").remove("quiet").remove("quiet-version")
                 .remove("waiting").remove("presented").remove("returned").remove("failed").remove("observed").remove("progress");
     }
 
@@ -233,17 +233,17 @@ public final class UpdateConfirmation extends BroadcastReceiver {
         SharedPreferences state = store(context);
         if (id == -1 || state.getInt("session", -1) != id) return false;
         boolean updated = !failed && state.getBoolean("quiet", false)
-                && context.getApplicationContext() instanceof UpdateJob.AutomaticNotifications
                 && state.getLong("code", -1) == AboutUpdates.code(AboutMiqat.packageInfo(context));
         SharedPreferences.Editor change = clearSession(state.edit());
         if (failed && !state.getBoolean("quiet", false)) saveFailure(change, candidate(context));
-        if (failed) change.remove("quiet-version");
+        if (updated) change.putLong("quiet-version", state.getLong("code", -1));
         if (!change.commit()) Log.w("MiqatUpdate", "Could not save the result for installer session " + id);
         if (deadline != null) {
             main.removeCallbacks(deadline);
             deadline = null;
         }
-        if (updated) UpdateNotifications.automatic(context, AboutMiqat.version(context), true);
+        if (updated && context.getApplicationContext() instanceof UpdateJob.AutomaticNotifications)
+            UpdateNotifications.automatic(context, AboutMiqat.version(context), true);
         else UpdateNotifications.clear(context);
         return true;
     }
@@ -387,6 +387,8 @@ public final class UpdateConfirmation extends BroadcastReceiver {
             Intent confirm = Intent.parseUri(pending.getString("intent", ""), Intent.URI_INTENT_SCHEME);
             confirm.setFlags(confirm.getFlags() & ~Intent.FLAG_ACTIVITY_NEW_TASK);
             activity.startActivity(confirm);
+            if (pending.getBoolean("quiet", false))
+                UpdateNotifications.automatic(activity, pending.getString("version", ""), false);
             if (!pending.edit().putBoolean("presented", true).remove("returned").putLong("observed", SystemClock.elapsedRealtime()).commit())
                 Log.w("MiqatUpdate", "Could not save the presented installer approval for session " + id);
             watch(activity, id, CALLBACK_GRACE);
@@ -467,7 +469,8 @@ public final class UpdateConfirmation extends BroadcastReceiver {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 PendingIntent open = PendingIntent.getActivity(context, id, action,
                         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-                UpdateNotifications.approval(context, title, result.getStringExtra(INSTALL), open);
+                UpdateNotifications.approval(context, title, result.getStringExtra(INSTALL), open,
+                        quiet && update != null ? update.version() : null);
                 Activity host = foreground.get();
                 if (!quiet && host != null && !host.isFinishing() && !host.isDestroyed() && !resume(host, id)) {
                     presentFailure(context, update);
