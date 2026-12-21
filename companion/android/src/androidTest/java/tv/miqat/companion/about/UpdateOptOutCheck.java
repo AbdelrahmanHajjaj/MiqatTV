@@ -19,7 +19,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.cert.Certificate;
-import java.time.LocalDate;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -181,21 +180,23 @@ public final class UpdateOptOutCheck extends URLStreamHandler {
 
         PersistableBundle legacy = new PersistableBundle(extras);
         legacy.remove("slot");
-        long today = LocalDate.now().toEpochDay();
-        legacy.putLong("due", UpdateJob.midnight(LocalDate.ofEpochDay(today), java.util.TimeZone.getDefault()) + 60_000);
+        legacy.remove("interval");
+        long now = System.currentTimeMillis();
+        legacy.putLong("due", now + 86_400_000L);
         if (jobs.schedule(new JobInfo.Builder(UpdateJob.DAILY, nightly.getService()).setExtras(legacy)
                 .setMinimumLatency(86_400_000).build()) != JobScheduler.RESULT_SUCCESS)
             throw new AssertionError("Could not restore a legacy daily job");
         new UpdateJob.ClockChanged().onReceive(context, new android.content.Intent(android.content.Intent.ACTION_TIME_CHANGED));
-        if (jobs.getPendingJob(UpdateJob.DAILY).getExtras().getLong("slot") != today + 1)
-            throw new AssertionError("A legacy deadline must recover at the next local midnight");
+        long migrated = jobs.getPendingJob(UpdateJob.DAILY).getExtras().getLong("slot");
+        if (Math.abs(migrated - now - 21_600_000L) > 10_000L)
+            throw new AssertionError("A legacy deadline must migrate to six hours");
 
         if (jobs.schedule(new JobInfo.Builder(UpdateJob.DAILY, nightly.getService()).setExtras(extras)
                 .setOverrideDeadline(0).build()) != JobScheduler.RESULT_SUCCESS)
             throw new AssertionError("Could not deliver a premature nightly callback");
         awaitDaily(jobs);
         if (jobs.getPendingJob(UpdateJob.MANUAL) != null)
-            throw new AssertionError("A stale daily callback dispatched before the local date");
+            throw new AssertionError("A stale daily callback dispatched before its six-hour deadline");
         if (jobs.schedule(new JobInfo.Builder(UpdateJob.MANUAL, nightly.getService()).setExtras(extras)
                 .setOverrideDeadline(0).build()) != JobScheduler.RESULT_SUCCESS)
             throw new AssertionError("Could not deliver a premature automatic transfer");
@@ -209,7 +210,7 @@ public final class UpdateOptOutCheck extends URLStreamHandler {
         if (delayed == null || delayed.getMinLatencyMillis() <= 0 || !delayed.isPersisted())
             throw new AssertionError("A dispatched automatic transfer lost its future slot after a clock change");
         jobs.cancel(UpdateJob.MANUAL);
-        extras.putLong("slot", LocalDate.now().toEpochDay());
+        extras.putLong("slot", System.currentTimeMillis() - 1);
         gate = new Gate(false);
         var state = context.getSharedPreferences("update-offer", Context.MODE_PRIVATE);
         String last = state.getString("last-check", null);

@@ -134,14 +134,14 @@ final class PhoneSizeCheck {
                                 }
                                 View tomorrow = a.body.findViewWithTag("phone.tomorrow");
                                 View tools =
-                                        (View) a.body.findViewWithTag("qibla.open").getParent();
+                                        (View) a.getWindow().getDecorView().findViewWithTag("qibla.open").getParent();
                                 PhoneUiCheck.check(
                                         tomorrow == null
                                                 && a.body.findViewWithTag("phone.today") != null,
                                         "Home must expose calendar without a duplicate tomorrow"
                                                 + " Fajr row");
-                                View qibla = a.body.findViewWithTag("qibla.open");
-                                View widgets = a.body.findViewWithTag("widgets.open");
+                                View qibla = a.getWindow().getDecorView().findViewWithTag("qibla.open");
+                                View widgets = a.getWindow().getDecorView().findViewWithTag("widgets.open");
                                 PhoneUiCheck.check(
                                         (widgets.getLeft() - qibla.getRight() >= a.views.dp(8)
                                                 || qibla.getLeft() - widgets.getRight() >= a.views.dp(8))
@@ -150,9 +150,8 @@ final class PhoneSizeCheck {
                                                 && widgets.getHeight() >= a.views.dp(48),
                                         "Home tools must have separate equal-width touch targets");
                                 PhoneUiCheck.check(
-                                        a.body.findViewWithTag("phone.coming-soon").getTop()
-                                                >= tools.getBottom(),
-                                        "Locked features must follow prayer tools");
+                                        tools == widgets.getParent() && "navigation".equals(tools.getTag()),
+                                        "Both prayer tools belong in the persistent navigation bar");
                                 ViewGroup hero = a.body.findViewWithTag("phone.hero");
                                 ViewGroup location = a.body.findViewWithTag("phone.location.row");
                                 View date = a.body.findViewWithTag("phone.today");
@@ -174,11 +173,11 @@ final class PhoneSizeCheck {
                                         "Prayer card lost its theme highlights");
                                 PhoneUiCheck.check(
                                         name.getWidth() > 0
-                                                && Math.max(name.getLeft(), time.getLeft())
+                                                && (time.getTop() >= name.getBottom() || Math.max(name.getLeft(), time.getLeft())
                                                                 - Math.min(
                                                                         name.getRight(),
                                                                         time.getRight())
-                                                        >= a.views.dp(12),
+                                                        >= a.views.dp(12)),
                                         "Prayer name and time overlap");
                                 a.phoneUi.open("default-audio");
                                 a.body.findViewWithTag("phone.reminders.volume.edit")
@@ -328,7 +327,7 @@ final class PhoneSizeCheck {
                     test,
                     () -> {
                         a.tab("prayers");
-                        a.body.findViewWithTag("widgets.open").performClick();
+                        a.getWindow().getDecorView().findViewWithTag("widgets.open").performClick();
                     });
             PhoneUiCheck.on(test, () -> WidgetHostCheck.timetable(a.body, a.phoneUi.data));
             PhoneUiCheck.on(

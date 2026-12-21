@@ -35,7 +35,8 @@ onScreen('home', (stage, signal) => {
       }
       $('.water-ring [data-progress]').setAttribute('stroke-dasharray', Math.round(1298 * c.day.progress) + ' 1800');
     } else delete stage.dataset.water;
-    stage.toggleAttribute('data-night-sky', !!stage.dataset.water && [0, 5].includes(c.day.nextIndex));
+    stage.toggleAttribute('data-glow', c.prefs.prayerGlow !== false);
+    stage.toggleAttribute('data-night-sky', c.prefs.skyMotion !== false && !!stage.dataset.water && [0, 5].includes(c.day.nextIndex));
     $('.pills').classList.toggle('icons-only', !c.prefs.quickLabels);
     stage.dataset.homeLayout = c.prefs.homeLayout === 'classic' ? 'classic' : 'two_rows';
     const h = homeLayout(c.prefs, stage.querySelectorAll('.fav').length, c.t.ar);
@@ -73,6 +74,25 @@ onScreen('home', (stage, signal) => {
     });
     rect($('.more-label'), h.x, h.recentLabelY);
     stage.querySelectorAll<HTMLElement>('.more').forEach((tile, i) => rect(tile, h.x + i * (h.width + 20) / 6, h.recentY, (h.width - 100) / 6));
+    const centered = !!stage.dataset.water && h.mode === 0 && !large && !c.prefs.homeSide && c.prefs.homeLayout !== 'classic';
+    stage.toggleAttribute('data-centered', centered);
+    if (centered) {
+      rect(panel, 686, 58, 548, 548);
+      rect($('.when'), 1280, 45, 332);
+      rect($('[data-open-inputs]'), 1624, 46, 88, 76);
+      rect($('[data-open-wifi]'), 1736, 46, 88, 76);
+      const strip = Math.min(1728, 380 * slots);
+      rect(cells, 960 - strip / 2, 680, strip);
+      const row = [$('[data-qibla]'), ...Array.from(stage.querySelectorAll<HTMLElement>('.fav:not([hidden])')),
+        $('[data-open-radio]'), $('.all'), $('.gear')];
+      const step = Math.min(192, 1696 / row.length);
+      row.forEach((tile, i) => rect(tile, 960 + (i - row.length / 2) * step + 11, 887, step - 22, 132));
+    } else {
+      stage.querySelectorAll<HTMLElement>('.pill').forEach(tile => tile.removeAttribute('style'));
+      $('.gear').style.removeProperty('width');
+      $('.gear').style.removeProperty('height');
+      $('.all').style.removeProperty('height');
+    }
     const left = Math.ceil((c.day.nextTime.getTime() - c.now.getTime()) / 1000);
     const remind = c.prefs.remind * 60;
     const due = (forced || (remind > 0 && left > 0 && left <= remind)) && card.dataset.for !== dismissedFor;

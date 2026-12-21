@@ -835,6 +835,16 @@ public class SettingsActivity extends Screen {
                     boolean on() { return focusChoice; }
                     void set(boolean on) { focusChoice = on; prefs().edit().putBoolean("focus_lighting", on).apply(); }
                 },
+                new Row("appearance.sky-motion") {
+                    String label() { return t.skyMotion(); }
+                    boolean on() { return prefs().getBoolean("sky_motion", true); }
+                    void set(boolean on) { prefs().edit().putBoolean("sky_motion", on).apply(); }
+                },
+                new Row("appearance.prayer-glow") {
+                    String label() { return t.prayerGlow(); }
+                    boolean on() { return prefs().getBoolean("prayer_glow", true); }
+                    void set(boolean on) { prefs().edit().putBoolean("prayer_glow", on).apply(); }
+                },
                 new Row("appearance.reduce-motion") {
                     String label() { return t.reduceMotion(); }
                     boolean on() { return motionChoice; }

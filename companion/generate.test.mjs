@@ -18,7 +18,7 @@ const phoneProfile = JSON.parse(readFileSync(new URL('../shared/data/phone-ui-co
 const sharedUiControls = JSON.parse(readFileSync(new URL('../shared/data/ui-contract.json', import.meta.url), 'utf8'));
 
 const archived = androidSavedChoices.find(row => row.version === 18);
-test('narrowing both phone layouts preserves the entire schema 18 storage snapshot', () => {
+test('narrowing both phone layouts preserves the entire current storage snapshot', () => {
   const profile = structuredClone(phoneProfile);
   const countdown = profile.layout.sections.appearance.find(row => row.id === 'appearance.countdown');
   countdown.choices = ['compact'];
@@ -26,7 +26,7 @@ test('narrowing both phone layouts preserves the entire schema 18 storage snapsh
     target.excluded = target.excluded.filter(row => row.id !== 'appearance.mihrab-opacity');
     target.gaps.push({id: 'appearance.mihrab-opacity', state: 'unimplemented', reason: 'Gapped in the fixture.'});
   }
-  assert.deepEqual(captureAndroidPhoneSavedChoices(profile), archived);
+  assert.deepEqual(captureAndroidPhoneSavedChoices(profile), androidSavedChoices.find(row => row.version === profile.version));
   for (const platform of ['android', 'ios']) {
     const {contract} = generatePhone(platform, profile);
     const row = contract.controls.find(control => control.id === countdown.id);

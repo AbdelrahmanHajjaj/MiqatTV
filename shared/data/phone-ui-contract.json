@@ -1,5 +1,5 @@
 {
-  "version": 18,
+  "version": 19,
   "defaultCity": "cairo",
   "defaultFajrVoice": "chebae_fajr",
   "storage": [
@@ -120,6 +120,16 @@
       "id": "appearance.cycle",
       "default": "0",
       "since": 15
+    },
+    {
+      "id": "appearance.sky-motion",
+      "default": "true",
+      "since": 19
+    },
+    {
+      "id": "appearance.prayer-glow",
+      "default": "true",
+      "since": 19
     },
     {
       "id": "appearance.reduce-motion",
@@ -444,6 +454,16 @@
             "western",
             "eastern"
           ],
+          "defaultSource": "storage"
+        },
+        {
+          "id": "appearance.sky-motion",
+          "component": "toggle",
+          "defaultSource": "storage"
+        },
+        {
+          "id": "appearance.prayer-glow",
+          "component": "toggle",
           "defaultSource": "storage"
         },
         {

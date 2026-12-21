@@ -52,6 +52,8 @@ protocol SharedPhoneUiContract {
     static func bindAppearanceLighting() -> PhoneNumberBinding
     static func bindAppearanceCycle() -> PhoneChoiceBinding
     static func bindAppearanceFocusLighting() -> HiddenPhoneUiBinding<PhoneToggleBinding>
+    static func bindAppearanceSkyMotion() -> PhoneToggleBinding
+    static func bindAppearancePrayerGlow() -> PhoneToggleBinding
     static func bindAppearanceReduceMotion() -> PhoneToggleBinding
     static func bindAppearanceReset() -> PhoneActionBinding
     static func bindAppearanceHome() -> PhoneActionBinding
@@ -355,6 +357,8 @@ enum SharedPhoneUiDefinition {
     static let appearanceLighting = PhoneUiDefinition(id: "appearance.lighting", label: "lightingRow")
     static let appearanceCycle = PhoneUiDefinition(id: "appearance.cycle", label: "appearanceCycle",
         choices: ["0", "15", "30"])
+    static let appearanceSkyMotion = PhoneUiDefinition(id: "appearance.sky-motion", label: "skyMotion")
+    static let appearancePrayerGlow = PhoneUiDefinition(id: "appearance.prayer-glow", label: "prayerGlow")
     static let appearanceReduceMotion = PhoneUiDefinition(id: "appearance.reduce-motion", label: "reduceMotion", storageId: "display.reduce-motion")
     static let appearanceReset = PhoneUiDefinition(id: "appearance.reset", label: "homeReset")
     static let appearanceHome = PhoneUiDefinition(id: "appearance.home", label: "home")

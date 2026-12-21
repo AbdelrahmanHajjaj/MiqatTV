@@ -230,7 +230,7 @@ final class PhoneJourneyCheck {
                 PhoneUiCheck.on(
                         test,
                         () -> {
-                            resumed.body.findViewWithTag("widgets.open").performClick();
+                            resumed.getWindow().getDecorView().findViewWithTag("widgets.open").performClick();
                             android.widget.Button add =
                                     resumed.getWindow()
                                             .getDecorView()
@@ -257,7 +257,7 @@ final class PhoneJourneyCheck {
                             check(
                                     resumed.page.equals("prayers"),
                                     "Widget Back did not leave the editor");
-                            resumed.body.findViewWithTag("widgets.open").performClick();
+                            resumed.getWindow().getDecorView().findViewWithTag("widgets.open").performClick();
                             check(
                                     resumed.body.findViewWithTag("widget.layout.strip").isSelected(),
                                     "Widget Back discarded the saved layout");
@@ -327,7 +327,7 @@ final class PhoneJourneyCheck {
                                                     == null,
                                     "Advanced must switch to local package UI");
                             resumed.tab("prayers");
-                            resumed.body.findViewWithTag("qibla.open").performClick();
+                            resumed.getWindow().getDecorView().findViewWithTag("qibla.open").performClick();
                             check(
                                     resumed.page.equals("qibla")
                                             && resumed.body.findViewWithTag("qibla.mode.map") != null,

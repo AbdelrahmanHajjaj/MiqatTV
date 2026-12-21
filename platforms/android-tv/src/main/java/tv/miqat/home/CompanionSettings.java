@@ -49,7 +49,7 @@ final class CompanionSettings implements PairingRoutes.Settings {
             "radio.screen-off","radio_dark","display.size","ui_scale","appearance.mihrab-opacity","mihrab_opacity","appearance.lighting","lighting","appearance.cycle","appearance_cycle");
         map(toggles,"reminders.enabled",Prefs.SCHEDULED_ALERTS,"reminders.large-card","large_reminder_card","reminders.spoken","remind_voice","reminders.adhan","adhan","reminders.announce","announce","radio.resume","radio_resume",
             "display.hide-system-apps","hide_system_apps","display.quick-labels","quick_labels","appearance.focus-lighting","focus_lighting",
-            "appearance.reduce-motion","reduce_motion","device.repair","repair_service","device.remote-enabled","remote_enabled");
+            "appearance.sky-motion","sky_motion","appearance.prayer-glow","prayer_glow","appearance.reduce-motion","reduce_motion","device.repair","repair_service","device.remote-enabled","remote_enabled");
         for(int i=0;i<PRAYERS.length;i++) {
             numbers.put("offsets."+PRAYERS[i],"prayer_offset_"+i);
             if(i!=1)toggles.put("prayer.adhan-"+PRAYERS[i],"bell_"+i);
@@ -205,6 +205,8 @@ final class CompanionSettings implements PairingRoutes.Settings {
         if(id.equals("display.bar-position"))return p.getString("dock_position","bottom");
         if(id.equals("display.bar-timeout"))return String.valueOf(Prefs.dockTimeout(app));
         if(id.equals("display.size"))return String.valueOf(Prefs.uiScale(app));
+        if(id.equals("appearance.sky-motion"))return String.valueOf(Prefs.of(app).getBoolean("sky_motion",true));
+        if(id.equals("appearance.prayer-glow"))return String.valueOf(Prefs.of(app).getBoolean("prayer_glow",true));
         if(id.equals("reminders.spoken"))return String.valueOf(Prefs.remindVoice(app));
         if(id.equals("reminders.close"))return String.valueOf(Prefs.callCloseMinutes(app));
         if(id.equals("reminders.volume"))return String.valueOf(Prefs.adhanVolume(app));

@@ -48,6 +48,17 @@ final class WidgetBackground {
         else outline.addRoundRect(0, 0, width, height, radius, radius, Path.Direction.CW);
         canvas.clipPath(outline);
         canvas.drawColor(Color.parseColor(colors.getString("lapis-800")));
+        if ("dial".equals(options.treatment) && !options.layout.equals("circle")) {
+            android.graphics.Paint line = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            line.setStyle(android.graphics.Paint.Style.STROKE);
+            line.setColor(Color.parseColor(colors.getString("gold-400")));
+            line.setAlpha(56);
+            line.setStrokeWidth(Math.max(1, width / 300f));
+            float r = Math.min(width, height) * .46f;
+            canvas.drawCircle(width / 2f, height / 2f, r, line);
+            line.setAlpha(24);
+            canvas.drawCircle(width / 2f, height / 2f, r * .91f, line);
+        }
         if (!scene.equals("plain")) {
             int ground = Color.parseColor(colors.getString("lapis-900"));
             int artworkShade = contrast == null ? 153 : contrast.getShade();

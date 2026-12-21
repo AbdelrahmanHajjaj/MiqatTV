@@ -7,7 +7,7 @@
   var reminders = portable.tv.miqat.core.ReminderRules;
   var displayText = portable.tv.miqat.core.DisplayText;
   var uiContract = portable.tv.miqat.core.UiContract;
-  var appearanceKeys = ['preset', 'theme', 'customPalette', 'background', 'mihrabOpacity', 'lighting', 'appearanceCycle', 'focusLighting', 'reduceMotion',
+  var appearanceKeys = ['preset', 'theme', 'customPalette', 'background', 'mihrabOpacity', 'lighting', 'appearanceCycle', 'skyMotion', 'prayerGlow', 'focusLighting', 'reduceMotion',
     'homeLayout', 'archSide', 'homeBar', 'prayerMode', 'favouriteRows'];
   var favouriteRules = portable.tv.miqat.core.FavouriteRules;
   var appIds = data.apps.map(function (item) { return item.id; });
@@ -17,7 +17,7 @@
     voice: 'almalki', fajrVoice: 'chebae_fajr', volume: 60, bells: [true, false, true, true, true, true],
     offsets: [0, 0, 0, 0, 0, 0], hijriOffset: 0, facing: -1, digits: 'auto', clock: '12', uiScale: portable.tv.miqat.core.UiScale.DEFAULT_PERCENT,
     dockPosition: 'top', dockAutoHide: 20, preset: null, theme: 'mihrab', customPalette: null, mihrabOpacity: portable.tv.miqat.core.UiContract.MIHRAB_OPACITY_DEFAULT, background: data.defaultBackground,
-    lighting: -1, appearanceCycle: 0, focusLighting: false, reduceMotion: false,
+    lighting: -1, appearanceCycle: 0, skyMotion: true, prayerGlow: true, focusLighting: false, reduceMotion: false,
     homeLayout: 'mihrab', archSide: 'auto', homeBar: 'top', prayerMode: 'all', favouriteRows: 'two_rows', favourites: appIds.slice(0, 6), quickLabels: false,
     station: 'cairo', radioResume: true, bootToInput: false, bootInput: 'DTV'};
   var methods = {EGYPTIAN: 'Egyptian', UMM_AL_QURA: 'UmmAlQura', MUSLIM_WORLD_LEAGUE: 'MuslimWorldLeague',
@@ -48,7 +48,7 @@
     function invalid(test) { if (test) { throw new Error('Invalid preferences'); } }
     function integer(n, min, max) { return typeof n === 'number' && isFinite(n) && n % 1 === 0 && n >= min && n <= max; }
     ['automatic', 'adhan', 'largeCard', 'remindVoice', 'announce', 'radioResume', 'quickLabels', 'bootToInput'].forEach(function (k) { invalid(typeof result[k] !== 'boolean'); });
-    invalid(typeof result.focusLighting !== 'boolean' || typeof result.reduceMotion !== 'boolean');
+    invalid(typeof result.focusLighting !== 'boolean' || typeof result.skyMotion !== 'boolean' || typeof result.prayerGlow !== 'boolean' || typeof result.reduceMotion !== 'boolean');
     invalid(typeof result.bootInput !== 'string' || !input(result.bootInput));
     invalid([0, 5, 10, 15, 20, 30].indexOf(result.remind) < 0 || [0, 1, 5, 10].indexOf(result.callClose) < 0);
     invalid(!integer(result.volume, 0, 100) || !integer(result.hijriOffset, -rules.MAX_HIJRI_OFFSET_DAYS, rules.MAX_HIJRI_OFFSET_DAYS));

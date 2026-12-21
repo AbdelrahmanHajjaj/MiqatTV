@@ -414,32 +414,27 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setPadding(views.dp(6), views.dp(6), views.dp(6), views.dp(6));
         nav.setTag("navigation");
-        nav.setElevation(views.dp(8));
-        GradientDrawable material = views.background(surface, 40);
+        nav.setElevation(views.dp(2));
+        GradientDrawable material = views.background(surface, 20);
         material.setStroke(views.dp(1), (muted & 0x00ffffff) | 0x33000000);
         nav.setBackground(material);
         FrameLayout.LayoutParams bar =
                 new FrameLayout.LayoutParams(
                         Math.min(
-                                getResources().getDisplayMetrics().widthPixels - views.dp(32),
+                                getResources().getDisplayMetrics().widthPixels - views.dp(12),
                                 views.dp(480)),
                         -2,
                         Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        bar.bottomMargin = views.dp(12);
+        bar.bottomMargin = views.dp(4);
         contentRoot.addView(nav, bar);
         scroll.setClipToPadding(false);
         nav.addOnLayoutChangeListener(
                 (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
                         scroll.setPadding(0, 0, 0, bottom - top + views.dp(28)));
-        String active =
-                Arrays.asList("prayers", "qibla", "widgets").contains(page)
-                        ? "prayers"
-                        : page.equals("phone-settings")
-                                ? "phone-settings"
-                                : "tvs";
-        String[] targets = {"prayers", "tvs", "phone-settings"};
-        String[] icons = {"mihrab", "tv", "gear"};
-        String[] labels = {t("phone_home"), t("tvs"), t("phone_settings")};
+        String active = page;
+        String[] targets = {"prayers", "qibla", "tvs", "widgets"};
+        String[] icons = {"mihrab", "compass", "tv", "folder"};
+        String[] labels = {t("phone_home"), t("phone_qibla"), t("tvs"), t("phone_widgets_short")};
         for (int i = 0; i < targets.length; i++) {
             final String target = targets[i];
             boolean selected = target.equals(active);
@@ -451,14 +446,14 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
             item.setPadding(views.dp(4), views.dp(4), views.dp(4), views.dp(4));
             item.setCompoundDrawablesRelative(null, Icons.get(this, icons[i], tint), null, null);
             item.setCompoundDrawablePadding(views.dp(4));
-            item.setTag("nav." + target);
+            item.setTag(target.equals("widgets") || target.equals("qibla") ? target + ".open" : "nav." + target);
             item.setContentDescription(labels[i]);
             item.setSelected(selected);
             item.setTypeface(regular, selected ? Typeface.BOLD : Typeface.NORMAL);
             item.setBackground(
                     new RippleDrawable(
                             ColorStateList.valueOf((accent & 0x00ffffff) | 0x33000000),
-                            views.background(selected ? color("lapis-700") : Color.TRANSPARENT, 32),
+                            views.background(selected ? color("lapis-700") : Color.TRANSPARENT, 16),
                             null));
             item.setTextColor(tint);
             if (target.equals("settings")) views.bindAction(item, "open-settings");
@@ -650,7 +645,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         if (!page.equals("prayers")
                 && !(page.equals("onboarding") && onboarding.step() == 0)) titles.addView(title);
         if (page.equals("prayers")) {
-            TextView greeting = views.text(t("phone_greeting"), 20, ink);
+            TextView greeting = views.text(t("phone_greeting"), 17, ink);
             greeting.setTypeface(heading);
             greeting.setTag("phone.greeting");
             greeting.setPadding(0, 0, 0, 0);
@@ -663,7 +658,10 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         }
         if (page.equals("prayers")) {
             radio.addHomeControls(toolbar);
-            views.iconButton(toolbar, "bell", t("phone_audio"), () -> phoneUi.open("audio"));
+        }
+        if (page.equals("prayers") || page.equals("tvs")) {
+            views.iconButton(toolbar, "gear", t("phone_settings"), () -> tab("phone-settings"))
+                    .setTag("nav.phone-settings");
         }
         String subtitle =
                 Arrays.asList("overview", "settings", "updates").contains(page)

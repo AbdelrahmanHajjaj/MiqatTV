@@ -121,6 +121,8 @@ struct PhoneSetting: Identifiable {
             .init("phone_appearance", "display.digits", \.digits),
             .init("phone_appearance", "display.clock", \.clock),
             .init("phone_appearance", "display.size", \.displaySize),
+            .init("phone_appearance", "appearance.sky-motion", \.skyMotion),
+            .init("phone_appearance", "appearance.prayer-glow", \.prayerGlow),
             .init("phone_appearance", "display.reduce-motion", \.reduceMotion),
             .init("phone_appearance", "appearance.home-background", \.showArtwork),
             .init("phone_appearance", "appearance.countdown", \.homeCountdown),

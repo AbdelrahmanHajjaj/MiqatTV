@@ -585,6 +585,7 @@ struct TVDetails: View {
             "reminders.voice": preferences.adhan.selection.voice, "reminders.volume": String(preferences.adhan.selection.level),
             "reminders.fajr-voice": preferences.adhan.forPrayer(0, settings: preferences.prayerAlerts[0]).voice,
             "appearance.theme": preferences.theme,
+            "appearance.sky-motion": String(preferences.skyMotion), "appearance.prayer-glow": String(preferences.prayerGlow),
             "appearance.reduce-motion": String(preferences.reduceMotion), "display.language": preferences.language,
             "display.clock": preferences.clock, "display.digits": preferences.digits,
             "display.size": String(preferences.displaySize), "radio.station": preferences.radioStation

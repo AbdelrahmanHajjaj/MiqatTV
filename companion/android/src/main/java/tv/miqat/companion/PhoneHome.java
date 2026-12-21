@@ -43,7 +43,7 @@ final class PhoneHome {
             return;
         }
         countdown.setText(dialTime(nextTime, now));
-        dial.tick(now, a.views.motionEnabled());
+        dial.tick(now, a.views.motionEnabled() && "true".equals(ui.settings.value("appearance.prayer-glow")));
         if (Double.isFinite(intervalStart))
             dial.progress(tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(intervalStart, nextTime, now));
     }
@@ -95,7 +95,7 @@ final class PhoneHome {
                             a.render();
                             return;
                         }
-                        if (prayerHome && stars != null) stars.tick(now, a.views.motionEnabled(), skyPrayer);
+                        if (prayerHome && stars != null) stars.tick(now, a.views.motionEnabled() && "true".equals(ui.settings.value("appearance.sky-motion")), skyPrayer);
                         if (countdown != null && nextTime > 0) {
                             updateTimer(now);
                         }
@@ -161,13 +161,11 @@ final class PhoneHome {
         renderedDay = civilDay(now);
         renderedZone = ui.settings.zone().getID();
         lastTick = now;
-        verse();
         PhoneSchedule.Day day = ui.settings.day(now, 0);
         LinearLayout hero = ui.appearance.hero(a.body, ui.displayedAppearance);
         hero.setPadding(a.views.dp(12), a.views.dp(4), a.views.dp(12), a.views.dp(12));
         hero.setTag("phone.hero");
         hero.setClipToPadding(false);
-        cardMetadata(hero, day);
         PhoneSchedule.Day tomorrow = ui.settings.day(now, 1);
         PhonePrayerSelection selection = PhonePrayerRules.INSTANCE.selection(day.times, tomorrow.times, now);
         if (selection.getNext() != null) nextTime = (long) selection.getNext().getNextTime();
@@ -190,6 +188,8 @@ final class PhoneHome {
                 renderDial(hero, selection.getNext(), day, tomorrow, now);
             } else nextPrayer(hero, now, true);
         }
+        verse(hero);
+        cardMetadata(hero, day);
         eventLine(hero, now);
         playback=new PlaybackWave(a);
         LinearLayout.LayoutParams waveSize=new LinearLayout.LayoutParams(-1,a.views.dp(48));
@@ -198,7 +198,7 @@ final class PhoneHome {
         alertStatus();
         nextRowRefreshAt = layout.nextRowRefreshAt(selection);
         renderTimes(layout.prayerRows(selection));
-        destinations();
+
     }
 
     private void renderDial(LinearLayout hero, tv.miqat.core.PrayerSelection next,
@@ -215,7 +215,13 @@ final class PhoneHome {
         hero.addView(group, size);
         String upcoming = a.t("phone_next") + (nextTime >= tomorrow.start ? " · " + a.t("phone_tomorrow") : "");
         dialLine(group, upcoming, 12, a.muted, "phone.next.label");
-        dialLine(group, ui.settings.prayerName(index, nextTime, a.ar), 21, a.accent, "phone.next.name");
+        TextView prayer = dialLine(group, ui.settings.prayerName(index, nextTime, a.ar), 21, a.accent, "phone.next.name");
+        Drawable glyph = Icons.get(a, PhoneStore.PRAYERS[index], a.accent);
+        glyph.setBounds(0, 0, a.views.dp(20), a.views.dp(20));
+        prayer.setCompoundDrawablesRelative(glyph, null, null, null);
+        prayer.setCompoundDrawablePadding(a.views.dp(6));
+        prayer.getLayoutParams().width = -2;
+        prayer.setMaxWidth(a.views.dp(176));
         countdown = dialLine(group, "", 38, a.ink, "phone.countdown");
         countdown.setTextDirection(View.TEXT_DIRECTION_LTR);
         countdown.setFontFeatureSettings("tnum");
@@ -258,14 +264,14 @@ final class PhoneHome {
         nextPrayer(face, now, true);
     }
 
-    private void verse() throws Exception {
+    private void verse(LinearLayout hero) throws Exception {
         org.json.JSONArray lines = ui.data.source.getJSONArray("prayerVerse");
         StringBuilder sacred = new StringBuilder();
         for (int i = 0; i < lines.length(); i++) {
             if (i != 0) sacred.append(' ');
             sacred.append(lines.getString(i));
         }
-        TextView text = a.views.text(sacred.toString(), 19, a.ink);
+        TextView text = a.views.text(sacred.toString(), 19, a.accent);
         text.setTag("phone.verse");
         text.setTypeface(a.getResources().getFont(R.font.amiri_bold));
         text.setTextLocale(new Locale("ar"));
@@ -273,8 +279,8 @@ final class PhoneHome {
         text.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         text.setGravity(Gravity.CENTER);
         text.setIncludeFontPadding(false);
-        text.setPadding(0, 0, 0, a.views.dp(12));
-        a.body.addView(text);
+        text.setPadding(0, 0, 0, a.views.dp(4));
+        hero.addView(text);
     }
 
     private void eventLine(LinearLayout hero, long now) throws Exception {
@@ -402,7 +408,7 @@ final class PhoneHome {
             GradientDrawable shape = a.views.background(android.graphics.Color.TRANSPARENT, 18);
             if (row.isSelected()) {
                 shape.setColor(ui.displayedAppearance.customTheme() ? a.ground : (a.accent & 0xffffff) | 0x16000000);
-                shape.setStroke(a.views.dp(1), a.accent);
+                if (ui.displayedAppearance.customTheme()) shape.setStroke(a.views.dp(1), a.accent);
             }
             row.setBackground(
                     editable
@@ -430,14 +436,16 @@ final class PhoneHome {
             stamp.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             row.addView(stamp, new LinearLayout.LayoutParams(-2, -2));
             if (editable) {
-                ImageView chevron = new ImageView(a);
-                chevron.setImageDrawable(Icons.get(a, "back", a.muted));
-                chevron.setRotation(180);
-                chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                ImageView indicator = new ImageView(a);
+                String alert = ui.settings.prayerEnabled(i)
+                        ? ui.settings.value("call." + PhoneStore.PRAYERS[i] + ".mode") : "off";
+                String statusIcon = alert.equals("adhan") ? "speaker" : alert.equals("off") ? "bell_off" : "bell";
+                indicator.setImageDrawable(Icons.get(a, statusIcon, row.isSelected() ? a.accent : a.muted));
+                indicator.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                 LinearLayout.LayoutParams arrowSize =
                         new LinearLayout.LayoutParams(a.views.dp(18), a.views.dp(18));
                 arrowSize.setMarginStart(a.views.dp(10));
-                row.addView(chevron, arrowSize);
+                row.addView(indicator, arrowSize);
                 row.setOnClickListener(v -> ui.open(PhoneStore.PRAYERS[i]));
             }
             String mode =
@@ -461,40 +469,6 @@ final class PhoneHome {
                 size.setMarginEnd(a.views.dp(14));
                 prayers.addView(separator, size);
             }
-        }
-    }
-
-    private void destinations() {
-        LinearLayout tools = a.views.horizontal(a.body);
-        tools.setPadding(0, a.views.dp(8), 0, 0);
-        tools.setTag("phone.tools");
-        for (String destination : new String[] {"qibla", "widgets"}) {
-            Button action = a.views.button(tools,
-                    a.t(destination.equals("qibla") ? "phone_qibla" : "phone_widgets_short"),
-                    () -> a.navigate(destination));
-            action.setTag(destination + ".open");
-            action.setContentDescription(a.t(destination.equals("qibla") ? "phone_qibla" : "phone_widgets"));
-            action.setTextSize(12);
-            a.views.leadingIcon(action, destination.equals("qibla") ? "compass" : "mihrab");
-            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(0, -2, 1);
-            if (destination.equals("qibla")) size.setMarginEnd(a.views.dp(8));
-            action.setLayoutParams(size);
-        }
-        LinearLayout more = a.views.column();
-        more.setTag("phone.coming-soon");
-        more.setPadding(0, a.views.dp(24), 0, 0);
-        a.body.addView(more);
-        more.addView(a.views.text(a.t("coming_soon"), 13, a.muted));
-        for (String module : new String[] {"phone_quran", "phone_adhkar", "phone_tasbih"}) {
-            LinearLayout locked =
-                    a.views.navigationRow(
-                            more,
-                            "lock",
-                            a.t(module),
-                            "",
-                            () -> a.info(a.t("coming_soon"), a.t(module)));
-            ((LinearLayout.LayoutParams) locked.getLayoutParams()).bottomMargin = a.views.dp(8);
-            locked.setContentDescription(a.t(module) + ", " + a.t("coming_soon"));
         }
     }
 

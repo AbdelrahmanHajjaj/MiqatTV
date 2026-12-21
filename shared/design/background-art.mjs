@@ -93,7 +93,7 @@ export function stillwaterSvg(palette, prayer) {
     <path opacity=".74" d="M0 330Q180 273 395 364T829 374T1280 310V720H0Z"/></g>
     <g fill="${dark}">${tower(983)}${tower(1116)}
     <path d="M995 390v-55h20q-4-24 37-44l2-15 2 15q41 20 37 44h17v55z"/>
-    <path d="M0 349Q129 315 402 405T831 410T1280 327V720H0Z"/></g>
+    <path d="M0 349Q129 315 402 378T831 378T1280 327V720H0Z"/></g>
     <g fill="${gold}">${lamps}</g><rect width="1280" height="720" fill="${dark}" opacity=".38"/>
   </svg>`;
 }

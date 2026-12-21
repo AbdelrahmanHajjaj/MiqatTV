@@ -158,6 +158,8 @@ export function rowsFor(c: Ctx, section: number, radioOn = false, offsetsPage = 
       { id: 'mihrabOpacity', kind:'step', label:t.s('mihrabOpacity'), help:t.d(t.s('mihrabOpacityHelp')), value:t.d(mihrabOpacity(p.mihrabOpacity)+'%') },
       { id: 'lighting', kind: 'step', label: t.s('lightingRow'), help: '', value: t.d(`${p.lighting ?? portable.tv.miqat.core.AppearanceLighting.DEFAULT}%`) },
       { id: 'appearanceCycle', kind: 'seg', label: t.s('appearanceCycle'), help: t.s('appearanceCycleHelp'), segs: t.list('appearanceCycleChoices'), selected: CYCLE_MINUTES.indexOf(cycleMinutes(p.appearanceCycle)) },
+      { id: 'skyMotion', kind: 'toggle', label: t.s('skyMotion'), help: '', on: p.skyMotion ?? true },
+      { id: 'prayerGlow', kind: 'toggle', label: t.s('prayerGlow'), help: '', on: p.prayerGlow ?? true },
       { id: 'reduceMotion', kind: 'toggle', label: t.s('reduceMotion'), help: '', on: p.reduceMotion ?? false },
       { id: 'homeReset', kind: 'value', label: t.s('homeReset'), help: '' },
       ];

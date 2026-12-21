@@ -769,6 +769,8 @@
         row('appearance.lighting', 'lighting', '', 'number') +
         row('appearance.cycle', 'appearanceCycle', '', 'choice') +
         row('appearance.focus-lighting', 'focusLighting', '', 'toggle') +
+        row('appearance.sky-motion', 'skyMotion', onOff(prefs.skyMotion), 'toggle') +
+        row('appearance.prayer-glow', 'prayerGlow', onOff(prefs.prayerGlow), 'toggle') +
         row('appearance.reduce-motion', 'reduceMotion', '', 'toggle') +
         row('appearance.reset', 'reset-layout', '') +
         row('appearance.home', 'home', '');
@@ -877,6 +879,10 @@
       ['lapis-900', 'lapis-800', 'gold-400', 'plaster-100'].map(function (key) { return '<span style="background:' + c[key] + '"></span>'; }).join('') +
       '</div>' + (p.theme === 'custom' && paletteEditor ? '<p class="palette-sample" dir="ltr"><span style="background:' + c[D.paletteRoles[paletteRole]] + '"></span>' + c[D.paletteRoles[paletteRole]] + '</p>' : '') + '</div>';
   }
+  function centeredHome() {
+    return view === 'home' && prefs.homeLayout === 'mihrab' && prefs.archSide === 'auto' &&
+      prefs.favouriteRows !== 'classic' && prefs.uiScale <= 110 && !!screen.querySelector('.water-sky');
+  }
   function bindHomeFocus() {
     homeNodes = [];
     homeNodes[homeNavigation.TODAY] = screen.querySelector('.home-quick [data-action=prayer-day]');
@@ -889,6 +895,17 @@
     var apps = screen.querySelectorAll('.home-apps button');
     homeAppCount = apps.length;
     for (var i = 0; i < apps.length; i++) { homeNodes[homeNavigation.FIRST_APP + i] = apps[i]; }
+    document.getElementById('stage').setAttribute('data-centered', String(centeredHome()));
+    if (centeredHome()) {
+      var row = homeNavigation.dock(homeAppCount, 0, !!homeNodes[homeNavigation.WATCH_INPUT], false);
+      var step = Math.min(192, 1696 / row.length);
+      for (var j = 0; j < row.length; j++) {
+        var tile = homeNodes[row[j]];
+        tile.setAttribute('data-dock', 'true');
+        tile.style[language() === 'ar' ? 'right' : 'left'] = (960 + (j - row.length / 2) * step + 11) + 'px';
+        tile.style.width = (step - 22) + 'px';
+      }
+    }
     homeNodes.forEach(function (node, id) { if (node) { node.setAttribute('data-home-focus', String(id)); } });
   }
   function bindAppsFocus() {
@@ -965,6 +982,8 @@
       appliedPaletteKey = paletteKey;
     }
     stage.setAttribute('data-layout', prefs.homeLayout); stage.setAttribute('data-side', prefs.archSide);
+    stage.setAttribute('data-sky-motion', String(prefs.skyMotion));
+    stage.setAttribute('data-prayer-glow', String(prefs.prayerGlow));
     stage.setAttribute('data-reduce-motion', String(prefs.reduceMotion));
     var background = backgroundMode(look.theme, look.background, prefs.preset);
     stage.setAttribute('data-pattern', background); stage.setAttribute('data-prayers', prefs.prayerMode);
@@ -989,10 +1008,11 @@
           ';opacity:' + light.opacity + '"></div>' : '') +
           (prefs.focusLighting ? '<div class="home-focus-light" aria-hidden="true"></div>' : '') +
           (customHome ? '<div class="home-shade" aria-hidden="true" style="background-color:' + customShade(homeColors) + '"></div>' : '') +
+          '<div class="signature-title">' + t('ميقات', 'Miqat') + '</div>' +
           '<div class="arch">' + (water ? '<svg class="water-ring" viewBox="0 0 600 600" aria-hidden="true"><g transform="rotate(140 300 300)" stroke-width="3"><circle cx="300" cy="300" r="286" fill="none" stroke="currentColor" opacity=".36" stroke-dasharray="1298 1800"/><circle data-progress="true" cx="300" cy="300" r="286" fill="none" stroke="currentColor" stroke-linecap="round" stroke-dasharray="0 1800"/></g></svg>' : '') + '<svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
           '<path class="outer" style="fill:' + archFill + ';fill-opacity:' + opacity + '" d="' + D.mihrab.outer + '"/>' +
           '<path class="inner" d="' + D.mihrab.inner + '"/></svg>' +
-          '<div class="verse" lang="ar" dir="rtl">' + D.sacred.prayerVerse.map(escape).join('<br>') + '</div>' +
+          '<div class="verse" lang="ar" dir="rtl">' + D.sacred.prayerVerse.map(escape).join(' <br>') + '</div>' +
           '<div class="arch-info"><div class="card-metadata"><div class="card-hijri" data-hijri></div><p class="city-name">' + escape(city[language()]) + '</p></div><p class="eyebrow">' + s('nextPrayer') +
           '</p><div class="prayer-name" dir="' + (language() === 'ar' ? 'rtl' : 'ltr') + '" data-next-label></div>' +
           '<p class="prayer-time" data-next-time></p><div class="countdown" data-countdown></div></div></div>' +
@@ -1688,13 +1708,14 @@
       else { file = 'audio/announce/' + (alert.mode === 'spoken' ? 'before_' : 'now_') + (isFriday && alert.prayer === 2 ? 'jumuah' : ['fajr', '', 'dhuhr', 'asr', 'maghrib', 'isha'][alert.prayer]) + '.mp3'; }
       startAudio(alert.mode, file, alert.test && !alert.full ? 12 : 0);
     }
-    var largeReminder = alert.mode === 'card' || (!alert.test && prefs.largeCard && alert.mode === 'banner');
-    overlay.className = audible ? 'audio-overlay' : largeReminder ? 'card-overlay' : 'banner-overlay';
+    var reminder = alert.mode === 'banner' || (!alert.test && alert.mode === 'spoken');
+    var largeReminder = alert.mode === 'card' || (!alert.test && prefs.largeCard && reminder);
+    overlay.className = audible && !reminder ? 'audio-overlay' : largeReminder ? 'card-overlay' : 'banner-overlay';
     if (alert.mode === 'adhan') {
       overlay.className += ' adhan-overlay'; screen.style.visibility = 'hidden';
       overlay.innerHTML = adhanMarkup(alert, label);
     } else {
-      overlay.innerHTML = '<div class="alert-content"><section class="alert-box' + (alert.mode === 'banner' && !largeReminder ? ' banner-box' : '') + '"><p class="eyebrow">' + (alert.test ? t('اختبار · ميقات', 'Test · Miqat') : t('تذكير بالصلاة', 'Prayer reminder')) +
+      overlay.innerHTML = '<div class="alert-content"><section class="alert-box' + (reminder && !largeReminder ? ' banner-box' : '') + '"><p class="eyebrow">' + (alert.test ? t('اختبار · ميقات', 'Test · Miqat') : t('تذكير بالصلاة', 'Prayer reminder')) +
       '</p><h1>' + title + prayerLabel(alert.prayer, label) + '</h1><p>' + escape(A.city(prefs.city)[language()]) + ' · ' + digits(clock(alert.prayerTime || new Date())) +
       '</p>' + (audible ? '<p data-audio-status>' + t('جارٍ تحميل الصوت…', 'Loading audio…') + '</p>' : '') +
       button('dismiss-alert', audible ? t('إيقاف والعودة', 'Stop & return') : t('إغلاق', 'Dismiss')) + '</section></div>';
@@ -1816,7 +1837,7 @@
     if (action === 'offsets') { section = 'offsets'; render(); return; }
     if (action === 'reset-offsets') { next.offsets = [0, 0, 0, 0, 0, 0]; savePrefs(next, action); return; }
     if (action === 'bell') { if (!prayerRules.isPrayer(Number(value))) { return; } next.bells[Number(value)] = !next.bells[Number(value)]; savePrefs(next, '[data-action=bell][data-value="' + value + '"]', 'prayer-day'); return; }
-    if (['automatic', 'adhan', 'largeCard', 'remindVoice', 'announce', 'radioResume', 'quickLabels', 'bootToInput', 'focusLighting', 'reduceMotion'].indexOf(action) >= 0) {
+    if (['automatic', 'adhan', 'largeCard', 'remindVoice', 'announce', 'radioResume', 'quickLabels', 'bootToInput', 'skyMotion', 'prayerGlow', 'focusLighting', 'reduceMotion'].indexOf(action) >= 0) {
       next[action] = !next[action]; savePrefs(next, action); return;
     }
     if (action === 'hanafi') { next.hanafi = !next.hanafi; savePrefs(next, action); }
@@ -1999,7 +2020,8 @@
         if (appNodes[appTarget]) { focusControl(appNodes[appTarget]); }
         return;
       }
-      var target = homeNavigation.move(homeNodes.indexOf(current), homeAppCount, 0, favouriteLayout(prefs).columns,
+      var target = centeredHome() ? homeNavigation.dockMove(homeNodes.indexOf(current), homeAppCount,
+        0, !!homeNodes[homeNavigation.WATCH_INPUT], lastHomeApp, logicalHorizontal, vertical) : homeNavigation.move(homeNodes.indexOf(current), homeAppCount, 0, favouriteLayout(prefs).columns,
         lastHomeApp, logicalHorizontal, vertical, !!homeNodes[homeNavigation.WATCH_INPUT]);
       if (homeNodes[target] && !homeNodes[target].disabled) { focusControl(homeNodes[target]); }
       return;

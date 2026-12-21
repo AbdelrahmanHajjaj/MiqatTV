@@ -49,7 +49,8 @@ final class WidgetRenderer {
         return create(context, options, width, height, null, now);
     }
 
-    private static boolean twoPrayers(String layout, int width, int height) {
+    private static boolean twoPrayers(WidgetOptions options, String layout, int width, int height) {
+        if ("next".equals(options.layout) && ("wide".equals(options.format) || "one".equals(options.format))) return false;
         return "next".equals(layout) && width >= 300 && height >= 80 && width >= height * 1.5f;
     }
 
@@ -61,7 +62,7 @@ final class WidgetRenderer {
                         ? (options.size == 120 ? R.layout.widget_circle_large : R.layout.widget_circle)
                         : R.layout.prayer_widget);
         if (presentation.equals("next")) {
-            int content = twoPrayers(presentation, width, height) ? R.layout.widget_two_prayers
+            int content = twoPrayers(options, presentation, width, height) ? R.layout.widget_two_prayers
                     : PhoneAlarms.arabic(context) ? R.layout.widget_next_card_ar : R.layout.widget_next_card;
             view.setContentDescription(R.id.widget_next_host, null);
             view.removeAllViews(R.id.widget_next_host);
@@ -107,21 +108,28 @@ final class WidgetRenderer {
         this.view = view;
         this.options = options;
         layout = initialLayout == null ? options.layoutFor(width, height, context.getResources().getConfiguration().fontScale) : initialLayout;
-        twin = twoPrayers(layout, width, height);
+        twin = twoPrayers(options, layout, width, height);
         this.width = width > 0 ? width : options.layout.equals("strip") ? 400
                 : options.layout.equals("next") ? 80 : options.layout.equals("circle") ? options.height() : 280;
         this.height = height > 0 ? height : options.height();
         float scale = Math.max(1f, context.getResources().getConfiguration().fontScale) * options.size / 100f;
-        wide = !layout.equals("strip") && (this.width >= 260 * scale
+        wide = !("next".equals(options.layout) && "one".equals(options.format)) && !layout.equals("strip") && (this.width >= 260 * scale
                 || layout.equals("next") && this.width >= 240 && this.width >= this.height * 1.5f);
-        minimal = layout.equals("next") && !wide && this.width < 180 * scale && this.height < 140 * scale;
+        minimal = layout.equals("next") && !wide && ("one".equals(options.format)
+                || this.width < 180 * scale && this.height < 140 * scale);
         settings = PhoneStore.read(context);
         data = PhoneData.get(context);
         ar = PhoneAlarms.arabic(context);
         locale = new Locale(ar ? "ar" : "en");
         String digits = settings.value("display.digits");
         eastern = digits.equals("eastern") || digits.equals("auto") && ar;
-        colors = options.theme.equals("app") ? settings.colors() : settings.colors(options.theme);
+        JSONObject palette = options.theme.equals("app") ? settings.colors() : settings.colors(options.theme);
+        colors = "paper".equals(options.treatment) ? new JSONObject(palette.toString()) : palette;
+        if ("paper".equals(options.treatment)) {
+            colors.put("lapis-800", "#F5F6F0").put("lapis-900", "#E3EEE9")
+                    .put("plaster-100", "#102E32").put("mist-400", "#44625F")
+                    .put("gold-400", "#11645E").put("gold-200", "#11645E");
+        }
         ink = Color.parseColor(colors.getString("plaster-100"));
         accent = Color.parseColor(colors.getString("gold-400"));
         boolean custom = options.theme.equals("app") && settings.customTheme();

@@ -331,6 +331,8 @@ final class Text {
     String appearanceCycle() { {{STRINGS:appearanceCycle}} }
     String appearanceCycleHelp() { {{STRINGS:appearanceCycleHelp}} }
     String[] appearanceCycleChoices() { {{STRINGS:appearanceCycleChoices}} }
+    String skyMotion() { {{STRINGS:skyMotion}} }
+    String prayerGlow() { {{STRINGS:prayerGlow}} }
     String reduceMotion() { {{STRINGS:reduceMotion}} }
     String screensaver() { {{STRINGS:screensaver}} }
     String saverSystem() { {{STRINGS:saverSystem}} }

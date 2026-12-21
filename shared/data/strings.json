@@ -653,6 +653,8 @@
       {"value": "30", "ar": "كل ٣٠ دقيقة", "en": "Every 30 minutes"}
     ]
   },
+  "skyMotion": {"en": "Twinkling stars", "ar": "تلألؤ النجوم"},
+  "prayerGlow": {"en": "Prayer indicator glow", "ar": "توهج مؤشر الصلاة"},
   "reduceMotion": {
     "ar": "تقليل الحركة",
     "en": "Reduce motion"

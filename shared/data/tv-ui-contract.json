@@ -334,6 +334,14 @@
           "default": "false"
         },
         {
+          "id": "appearance.sky-motion",
+          "default": "true"
+        },
+        {
+          "id": "appearance.prayer-glow",
+          "default": "true"
+        },
+        {
           "id": "appearance.reduce-motion",
           "default": "false"
         },

@@ -13,7 +13,8 @@ object TvSync {
         "offsets" to prayers.map { "offsets.$it" },
         "adhan" to listOf("reminders.adhan") + prayers.filterNot { it == "sunrise" }.map { "prayer.adhan-$it" },
         "recordings" to listOf("reminders.voice", "reminders.fajr-voice", "reminders.volume"),
-        "appearance" to listOf("appearance.theme", "appearance.background", "appearance.reduce-motion"),
+        "appearance" to listOf("appearance.theme", "appearance.background", "appearance.reduce-motion",
+            "appearance.sky-motion", "appearance.prayer-glow"),
         "display" to listOf("display.language", "display.clock", "display.digits", "display.size"),
         "radio" to listOf("radio.station"),
     )
