@@ -96,10 +96,11 @@ final class Ui {
         return g;
     }
 
-    /** A lapis-800 card with a soft line, radius 18. */
+    /** Match the phone setup and recovery panels. */
     static LinearLayout card(Context c) {
         LinearLayout l = column(c);
-        GradientDrawable bg = round(palette(c).surface, 24, c);
+        GradientDrawable bg = round(palette(c).surface, 22, c);
+        bg.setStroke(dp(c, 1), alpha(palette(c).muted, 0x26));
         l.setBackground(bg);
         int p = dp(c, 16);
         l.setPadding(p, p, p, p);

@@ -4,6 +4,7 @@
 import type { Ctx } from '../lib/ctx';
 import { href } from '../lib/site';
 import { AUTO_DISMISS_MS, callModel } from './call';
+import { callMosque } from '../../../shared/design/background-art.mjs';
 import mihrab from '../../../shared/design/mihrab.json';
 import sacred from '../../../shared/data/sacred-text.json';
 
@@ -19,6 +20,7 @@ const note = t.ar ? 'المعاينة على الويب لا تشغّل صوت �
 <!-- ArchView APPROACHING at (600, 110), 720 wide: the 600×900 path scaled by 1.2, so it runs off the bottom. -->
 <svg class="frame" aria-hidden="true" width="720" height="1080" viewBox="0 0 600 900">
   <path class="outer" d={mihrab.outer} />
+  <g set:html={callMosque()} />
   <path class="inner" d={mihrab.inner} />
 </svg>
 

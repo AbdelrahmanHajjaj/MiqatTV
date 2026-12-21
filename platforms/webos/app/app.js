@@ -1009,9 +1009,10 @@
           (prefs.focusLighting ? '<div class="home-focus-light" aria-hidden="true"></div>' : '') +
           (customHome ? '<div class="home-shade" aria-hidden="true" style="background-color:' + customShade(homeColors) + '"></div>' : '') +
           '<div class="signature-title">' + t('ميقات', 'Miqat') + '</div>' +
-          '<div class="arch">' + (water ? '<svg class="water-ring" viewBox="0 0 600 600" aria-hidden="true"><g transform="rotate(140 300 300)" stroke-width="3"><circle cx="300" cy="300" r="286" fill="none" stroke="currentColor" opacity=".36" stroke-dasharray="1298 1800"/><circle data-progress="true" cx="300" cy="300" r="286" fill="none" stroke="currentColor" stroke-linecap="round" stroke-dasharray="0 1800"/></g></svg>' : '') + '<svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
+          '<div class="arch">' + (water ? '<svg class="water-ring" viewBox="0 0 600 600" aria-hidden="true"><g transform="rotate(140 300 300)" stroke-width="3"><circle cx="300" cy="300" r="286" fill="none" stroke="currentColor" opacity=".36" stroke-dasharray="1298 1800"/><circle data-progress="true" cx="300" cy="300" r="286" fill="none" stroke="currentColor" stroke-linecap="round" stroke-dasharray="0 1800"/><g data-marker="true" fill="currentColor"><circle cx="586" cy="300" r="24" opacity=".2"/><circle cx="586" cy="300" r="12"/></g></g></svg>' : '') + '<svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
           '<path class="outer" style="fill:' + archFill + ';fill-opacity:' + opacity + '" d="' + D.mihrab.outer + '"/>' +
-          '<path class="inner" d="' + D.mihrab.inner + '"/></svg>' +
+          window.MiqatBackgroundArt.callMosque() +
+      '<path class="inner" d="' + D.mihrab.inner + '"/></svg>' +
           '<div class="verse" lang="ar" dir="rtl">' + D.sacred.prayerVerse.map(escape).join(' <br>') + '</div>' +
           '<div class="arch-info"><div class="card-metadata"><div class="card-hijri" data-hijri></div><p class="city-name">' + escape(city[language()]) + '</p></div><p class="eyebrow">' + s('nextPrayer') +
           '</p><div class="prayer-name" dir="' + (language() === 'ar' ? 'rtl' : 'ltr') + '" data-next-label></div>' +
@@ -1040,7 +1041,7 @@
         html = onlineMarkup();
       } else if (view === 'radio') {
         var station = A.station(prefs.station);
-        html = '<section class="page">' + header(t('إذاعة القرآن', 'Quran radio')) + '<div class="media-page"><h1>' + escape(station[language()]) +
+        html = '<section class="page">' + header(t('إذاعة القرآن', 'Quran radio')) + '<div class="media-page radio-player">' + icon('radio') + '<h1>' + escape(station[language()]) +
           '</h1><p>' + escape(station[language() === 'ar' ? 'whereAr' : 'whereEn'] || '') + '</p><p data-radio-status>' +
           playbackStatus(radioPlaying()) + '</p><div class="actions">' +
           button('radio-play', t('تشغيل', 'Play')) + button('radio-stop', t('إيقاف', 'Stop')) + button('radio-settings', t('اختيار المحطة', 'Choose station')) +
@@ -1055,7 +1056,7 @@
       } else if (view === 'favourites') {
         html = favouriteMarkup();
       } else if (view === 'clock') {
-        html = '<section class="page clock-page"><div data-clock></div><p data-date></p>' + button('input', t('العودة للمشاهدة', 'Back to input')) + '</section>';
+        html = '<section class="page clock-page"><div class="clock-face"><div data-clock></div><p data-date></p><span data-next-label></span> · <span data-next-time></span></div>' + button('input', t('العودة للمشاهدة', 'Back to input')) + '</section>';
       } else if (view === 'inputs') {
         html = '<section class="page">' + header(t('المداخل', 'Inputs')) + '<div class="picker">' + inputs.map(function (item) {
           return button('select-input', escape(item.id === 'DTV' ? t('البث التلفزيوني', 'Live TV') : item.label) + (input && item.id === input.id ? ' ✓' : ''), item.id, 'item');
@@ -1303,7 +1304,11 @@
         sky.setAttribute('data-prayer', String(next.index));
       }
       var arc = screen.querySelector('.water-ring [data-progress]');
-      if (arc) { arc.setAttribute('stroke-dasharray', Math.round(1298 * A.progress(cachedDay, next, now)) + ' 1800'); }
+      if (arc) {
+        var fraction = A.progress(cachedDay, next, now);
+        arc.setAttribute('stroke-dasharray', Math.round(1298 * fraction) + ' 1800');
+        screen.querySelector('.water-ring [data-marker]').setAttribute('transform', 'rotate(' + (260 * fraction) + ' 300 300)');
+      }
       putPrayer('[data-next-label]', next.index, (view === 'bar' ? ' · ' : '') + s('prayerNames')[next.index]);
       put('[data-countdown]', digits(A.duration(next.time - +now)));
       put('[data-next-time]', (next.time === cachedDay.tomorrowFajr ? t('غدًا · ', 'Tomorrow · ') : '') + digits(clock(next.time)));

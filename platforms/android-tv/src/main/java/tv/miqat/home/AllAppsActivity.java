@@ -161,15 +161,15 @@ public class AllAppsActivity extends Screen {
     }
 
     private FocusTile appTile(String pkg) {
-        FocusTile tile = new FocusTile(this, Tokens.RADIUS_TILE);
+        FocusTile tile = new FocusTile(this, 30).outlined(false);
         ImageView icon = new ImageView(this);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         icons.put(pkg, icon);
         GradientDrawable iconBackground = new GradientDrawable();
         iconBackground.setCornerRadius(Ui.px(14));
         icon.setBackground(iconBackground);
-        FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(Ui.ipx(Tokens.LAYOUT_ALL_APPS_ICON_SIZE), Ui.ipx(Tokens.LAYOUT_ALL_APPS_ICON_SIZE), Gravity.START | Gravity.TOP);
-        ip.setMarginStart(Ui.ipx(24)); ip.topMargin = Ui.ipx(22);
+        FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(Ui.ipx(Tokens.LAYOUT_ALL_APPS_ICON_SIZE), Ui.ipx(Tokens.LAYOUT_ALL_APPS_ICON_SIZE), Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+        ip.topMargin = Ui.ipx(22);
         tile.addView(icon, ip);
 
         Icon star = favs.contains(pkg) ? new Icon(this, Icon.STAR, 2f) : null;
@@ -182,8 +182,8 @@ public class AllAppsActivity extends Screen {
         String name = labels.get(pkg);
         TextView label = text(ui500, 26, Palette.PLASTER_100);
         label.setText(name);
-        label.setGravity(Gravity.START);
-        label.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        label.setGravity(Gravity.CENTER);
+        label.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         label.setTextDirection(Apps.isLatin(name) ? View.TEXT_DIRECTION_LTR : View.TEXT_DIRECTION_RTL);
         label.setSingleLine(true);
         label.setEllipsize(TextUtils.TruncateAt.END);
@@ -193,7 +193,7 @@ public class AllAppsActivity extends Screen {
         tile.setLook(f -> {
             label.setTextColor(f ? Palette.LAPIS_900 : Palette.PLASTER_100);
             if (star != null) star.setColor(f ? Palette.LAPIS_900 : Palette.GOLD_400);
-            iconBackground.setColor(f ? Palette.LAPIS_900 : Palette.LAPIS_700);
+            iconBackground.setColor(f ? Palette.LAPIS_800 : Palette.LAPIS_950);
         });
         tile.setOnClickListener(v -> Apps.launch(this, pkg));
         return tile;

@@ -84,6 +84,10 @@ final class PhoneAppearance {
         try {
             boolean showArt = !home || settings.value("appearance.home-background").equals("true");
             String id = showArt ? settings.background() : "plain";
+            if (home && id.equals("miqat_signature") && !settings.customTheme()) {
+                shell.setBackgroundColor(a.ground);
+                return;
+            }
             boolean artwork = !id.equals("plain");
             boolean custom = settings.customTheme();
             Drawable scene = new ColorDrawable(a.ground);

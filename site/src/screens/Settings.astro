@@ -215,4 +215,7 @@ feedbackQr.make();
 
   .settings .toast { position: absolute; inset-inline-end: var(--space-safe-inline); bottom: var(--space-safe-block); max-width: var(--layout-toast-width); padding: 24px 32px; border-radius: var(--radius-panel); background: var(--color-plaster-100); color: var(--color-lapis-900); font-size: var(--font-size-body); }
   .settings .toast[hidden] { display: none; }
+  .side { background:linear-gradient(var(--color-lapis-950),var(--color-lapis-900)); }
+  .rows :global(.ft), .side :global(.ft) { border-radius:22px; }
+  .rows :global(.ft:focus), .side :global(.ft:focus) { background:var(--color-plaster-100); color:var(--color-lapis-900); }
 </style>

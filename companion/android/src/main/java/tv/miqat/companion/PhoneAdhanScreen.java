@@ -128,7 +128,7 @@ public final class PhoneAdhanScreen extends Activity {
             accent = Color.parseColor(colors.getString("gold-400"));
             LinearLayout shell = new LinearLayout(this);
             shell.setOrientation(LinearLayout.VERTICAL);
-            shell.setBackground(PhoneMediaArtwork.adhanScreen(this, settings));
+            shell.setBackground(PhoneMediaArtwork.adhanScreen(this, settings, prayer));
             ScrollView scroll = new ScrollView(this);
             scroll.setFillViewport(true);
             shell.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));

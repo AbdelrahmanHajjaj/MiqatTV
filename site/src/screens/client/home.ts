@@ -33,6 +33,7 @@ onScreen('home', (stage, signal) => {
         stage.style.setProperty('--scene-image', 'url("data:image/svg+xml,' + encodeURIComponent(scene) + '")');
         stage.dataset.water = key;
       }
+      $('.water-ring [data-marker]').setAttribute('transform', `rotate(${260 * c.day.progress} 300 300)`);
       $('.water-ring [data-progress]').setAttribute('stroke-dasharray', Math.round(1298 * c.day.progress) + ' 1800');
     } else delete stage.dataset.water;
     stage.toggleAttribute('data-glow', c.prefs.prayerGlow !== false);
@@ -86,7 +87,7 @@ onScreen('home', (stage, signal) => {
       const row = [$('[data-qibla]'), ...Array.from(stage.querySelectorAll<HTMLElement>('.fav:not([hidden])')),
         $('[data-open-radio]'), $('.all'), $('.gear')];
       const step = Math.min(192, 1696 / row.length);
-      row.forEach((tile, i) => rect(tile, 960 + (i - row.length / 2) * step + 11, 887, step - 22, 132));
+      row.forEach((tile, i) => rect(tile, 960 + (i - row.length / 2) * step + 6, 878, step - 12, 166));
     } else {
       stage.querySelectorAll<HTMLElement>('.pill').forEach(tile => tile.removeAttribute('style'));
       $('.gear').style.removeProperty('width');

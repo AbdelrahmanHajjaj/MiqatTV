@@ -398,11 +398,14 @@ final class QiblaUi implements SensorEventListener {
             paint.setStrokeWidth(a.views.dp(1));
             paint.setColor((a.accent & 0xffffff) | 0x55000000);
             canvas.drawCircle(cx, cy, r * .98f, paint);
-            canvas.drawCircle(cx, cy, r * .73f, paint);
+            paint.setColor((a.muted & 0xffffff) | 0x44000000);
+            canvas.drawCircle(cx, cy, r * .76f, paint);
+            paint.setColor((a.accent & 0xffffff) | 0x77000000);
+            canvas.drawCircle(cx, cy, r * .39f, paint);
             for (int angle = 0; angle < 360; angle += 5) {
                 int tick = canvas.save();
                 canvas.rotate(angle, cx, cy);
-                paint.setColor(angle % 30 == 0 ? a.accent : (a.muted & 0xffffff) | 0x55000000);
+                paint.setColor(angle % 30 == 0 ? a.accent : (a.muted & 0xffffff) | 0x77000000);
                 canvas.drawLine(
                         cx, cy - r * .89f, cx, cy - r * (angle % 30 == 0 ? .8f : .85f), paint);
                 canvas.restoreToCount(tick);

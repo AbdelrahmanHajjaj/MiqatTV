@@ -34,6 +34,15 @@ class FocusTile extends FrameLayout {
     private float restBorderWidth;
     private Look look;
     private float focusScale = Tokens.FOCUS_SCALE;
+    private boolean shortcut, paperFocus;
+
+    FocusTile outlined(boolean iconOnly) {
+        shortcut = iconOnly;
+        paperFocus = true;
+        focusScale = 1.025f;
+        return this;
+    }
+
     private boolean focusDecoration = true;
 
     FocusTile(Context c, float radiusDesignPx) {
@@ -103,8 +112,13 @@ class FocusTile extends FrameLayout {
     protected void onDraw(Canvas c) {
         float reach = Ui.px(REACH);
         box.set(reach, reach, getWidth() - reach, getHeight() - reach);
+        if (shortcut) {
+            float side = Math.min(box.width(), Ui.px(94));
+            float middle = box.centerX();
+            box.set(middle - side / 2, reach, middle + side / 2, reach + side);
+        }
         boolean focused = focusDecoration && isFocused();
-        int f = focused ? Palette.GOLD_400 : restFill;
+        int f = focused ? (paperFocus ? Palette.PLASTER_100 : Palette.GOLD_400) : restFill;
         if (f != 0) {
             fill.setColor(f);
             c.drawRoundRect(box, radius, radius, fill);

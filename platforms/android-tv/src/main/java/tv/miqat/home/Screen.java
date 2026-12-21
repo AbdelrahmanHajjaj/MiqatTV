@@ -75,9 +75,9 @@ abstract class Screen extends Activity {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(Ui.ipx(36), Ui.ipx(32), Ui.ipx(36), Ui.ipx(32));
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(Palette.LAPIS_900);
-        bg.setCornerRadius(Ui.px(24));
-        bg.setStroke(Ui.ipx(2), Palette.GOLD_400);
+        bg.setColors(new int[]{Palette.LAPIS_800, Palette.LAPIS_950});
+        bg.setCornerRadius(Ui.px(34));
+        bg.setStroke(Ui.ipx(2), Palette.GOLD_400_60);
         card.setBackground(bg);
         card.setClipChildren(false);
         card.setClipToPadding(false);

@@ -251,7 +251,7 @@ final class TvRemoteUi {
         home.setBackground(
                 new RippleDrawable(
                         ColorStateList.valueOf((a.accent & 0x00ffffff) | 0x22000000),
-                        a.views.background(a.surface, 24),
+                        a.views.panel(24),
                         null));
         home.setText(a.t("tv_home"));
         home.setMinHeight(a.views.dp(88));
@@ -264,7 +264,7 @@ final class TvRemoteUi {
         inputs.setBackground(
                 new RippleDrawable(
                         ColorStateList.valueOf((a.accent & 0x00ffffff) | 0x22000000),
-                        a.views.background(a.surface, 24),
+                        a.views.panel(24),
                         null));
         inputs.setText(a.t("tv_inputs"));
         inputs.setMinHeight(a.views.dp(88));
@@ -343,7 +343,7 @@ final class TvRemoteUi {
                 spacing.setMarginEnd(a.views.dp(5));
                 button.setBackground(new RippleDrawable(
                         ColorStateList.valueOf((a.accent & 0xffffff) | 0x33000000),
-                        a.views.background(a.ground, 24), null));
+                        a.views.background(a.ground, 18), null));
             }
         }
     }

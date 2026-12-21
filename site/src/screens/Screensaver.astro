@@ -1,7 +1,6 @@
 ---
 // Screensaver (MiqatDream): on black, a dim arch outline holding the clock, the Hijri date, the next prayer and the
 // time left. It drifts every motion.screensaver-drift-interval with a fade. Any key or click wakes it (Home).
-import mihrab from '../../../shared/design/mihrab.json';
 import type { Ctx } from '../lib/ctx';
 import { href } from '../lib/site';
 import { DRIFT_MS, screensaverModel } from './screensaver';
@@ -14,8 +13,8 @@ const m = screensaverModel(ctx);
 <a class="wake" href={href('', lang) + '#tv'} data-focus-start data-home aria-label={t.s('home')}></a>
 <!-- 440×640, pinned to the physical top-left so a translation means the same in Arabic and English. -->
 <div class="group" data-group data-drift={DRIFT_MS} aria-live="off">
-  <svg class="outline" aria-hidden="true" width="440" height="640" viewBox="0 0 600 990" preserveAspectRatio="none">
-    <path d={mihrab.inner} />
+  <svg class="outline" aria-hidden="true" width="440" height="640" viewBox="0 0 440 640">
+    <path d="M56 424A214 214 0 1 1 384 424" />
   </svg>
   <div class="col">
     <div class="clock display num" data-k="clock" set:html={m.html.clock} />
@@ -31,8 +30,8 @@ const m = screensaverModel(ctx);
   .group { position: absolute; left: 0; top: 0; width: 440px; height: 640px; translate:1140px 250px; scale:var(--ui-size, 1); transform-origin:0 0; transition: opacity var(--motion-screensaver-fade) linear; }
   .outline { position: absolute; inset: 0; overflow: visible; }
   .outline path { fill: none; stroke: var(--color-screensaver-arch-line); stroke-width: 2; }
-  .col { position: absolute; left: 20px; right: 20px; top: 190px; display: flex; flex-direction: column; align-items: center; text-align: center; }
-  .clock { font-size: 128px; line-height: 1; color: var(--color-screensaver-text); word-spacing: -0.15em; }
+  .col { position: absolute; left: 20px; right: 20px; top: 156px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .clock { font-size: 110px; line-height: 1; color: var(--color-screensaver-text); word-spacing: -0.15em; }
   .date { margin-top: 10px; font-size: 24px; color: var(--color-screensaver-text-dim); }
   .rule { width: 80px; height: 1px; margin: 28px 0 18px; background: var(--color-screensaver-arch-line); }
   .next { margin-top: 10px; font-size: 28px; color: var(--color-screensaver-next); }

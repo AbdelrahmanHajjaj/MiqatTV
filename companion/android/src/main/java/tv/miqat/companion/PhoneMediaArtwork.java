@@ -9,29 +9,38 @@ import org.json.JSONObject;
 /** Selected phone scene and canonical arch for the Adhan screen and media sessions. */
 final class PhoneMediaArtwork extends LayerDrawable {
     PhoneMediaArtwork(Context context, PhoneStore settings) throws Exception {
-        this(context, settings, false, false);
+        this(context, settings, false, false, -1);
     }
 
-    private PhoneMediaArtwork(Context context, PhoneStore settings, boolean systemShade, boolean screen) throws Exception {
-        super(layers(context, settings, systemShade, screen));
+    private PhoneMediaArtwork(Context context, PhoneStore settings, boolean systemShade, boolean screen, int prayer) throws Exception {
+        super(layers(context, settings, systemShade, screen, prayer));
     }
 
     static Bitmap radioCover(Context context, PhoneStore settings) throws Exception {
-        return new PhoneMediaArtwork(context, settings, true, false).cover();
+        return new PhoneMediaArtwork(context, settings, true, false, -1).cover();
     }
 
     static PhoneMediaArtwork adhanScreen(Context context, PhoneStore settings) throws Exception {
-        return new PhoneMediaArtwork(context, settings, false, true);
+        return adhanScreen(context, settings, -1);
     }
 
-    private static Drawable[] layers(Context context, PhoneStore settings, boolean systemShade, boolean screen)
+    static PhoneMediaArtwork adhanScreen(Context context, PhoneStore settings, int prayer) throws Exception {
+        return new PhoneMediaArtwork(context, settings, false, true, prayer);
+    }
+
+    private static Drawable[] layers(Context context, PhoneStore settings, boolean systemShade, boolean screen, int prayer)
             throws Exception {
         JSONObject colors = settings.colors();
         int ground = Color.parseColor(colors.getString("lapis-900"));
         int accent = Color.parseColor(colors.getString("gold-400"));
         Drawable scene = new ColorDrawable(ground);
         try {
-            scene = PhoneBackdrop.selected(context, settings, settings.background(), settings.value("appearance.theme"));
+            if (!settings.customTheme() && settings.background().equals("miqat_signature")
+                    && prayer >= 0 && prayer < 6 && prayer != 1) {
+                scene = new tv.miqat.ui.Stillwater(ground, Color.parseColor(colors.getString("lapis-700")), accent, prayer);
+            } else {
+                scene = PhoneBackdrop.selected(context, settings, settings.background(), settings.value("appearance.theme"));
+            }
         } catch (java.io.IOException unavailable) {
             // Artwork failure must not prevent an otherwise valid adhan.
             android.util.Log.w("MiqatArtwork", "Selected background unavailable", unavailable);

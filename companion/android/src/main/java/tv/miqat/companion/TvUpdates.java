@@ -176,11 +176,13 @@ final class TvUpdates {
         if (!status.isEmpty()) {
             TextView message = a.views.text(a.t(status), 15, a.accent);
             message.setTag("tv.update.status");
+            message.setBackground(a.views.panel(18));
+            message.setPadding(a.views.dp(14), a.views.dp(12), a.views.dp(14), a.views.dp(12));
             a.body.addView(message);
         }
         progress = a.views.text(a.networkBusy ? a.t(a.networkMessage) : "", 14, a.muted);
         progress.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        if (a.networkBusy) a.body.addView(progress);
+        if (a.networkBusy) a.views.card(a.body).addView(progress);
         a.views.button(a.body, a.t("aboutCheckUpdates"), this::check).setTag("tv.update.check");
         if (target == setupTarget) {
             a.views.button(a.body, a.t("tv_setup"), () -> authenticate(target,

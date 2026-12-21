@@ -285,13 +285,17 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         TextView title = text(ui600, 37, ink);
         title.setText(rtl ? "ميقات" : "Miqat");
         title.setGravity(Gravity.CENTER_VERTICAL);
-        place(title, margin, 48, 136, 70);
+        ImageView mark = new ImageView(this);
+        mark.setImageResource(R.drawable.miqat_icon);
+        place(mark, margin, 51, 62, 62);
+        place(title, margin + 76, 48, 124, 70);
+        divider(margin + 196, 64, 1, 36);
         hdate = text(ui400, 25, ink);
         hdate.setTag("home.hijri");
         hdate.setGravity(Gravity.CENTER_VERTICAL);
         hdate.setMaxLines(2);
         hdate.setEllipsize(TextUtils.TruncateAt.END);
-        place(hdate, margin + 144, 42, 408, 82);
+        place(hdate, margin + 218, 42, 348, 82);
         clock = text(ui400, 48, ink);
         clock.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         clock.setSingleLine(true);
@@ -314,7 +318,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         countdownPanel = panel;
         archLabel = text(ui400, 21, ink);
         archName = text(ui600, 43, gold);
-        archCount = text(ui400, 92, ink);
+        archCount = text(rtl ? ui400 : display, 92, ink);
         archCount.setFontFeatureSettings("tnum");
         archCount.setTextDirection(View.TEXT_DIRECTION_LTR);
         homePrayerTime = text(ui500, 33, ink);
@@ -327,12 +331,12 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
             panel.addView(line, new LinearLayout.LayoutParams(-1, -2));
         }
         panel.setPadding(Ui.ipx(30), 0, Ui.ipx(30), 0);
-        place(panel, 686, 58, 548, 548);
+        place(panel, 690, 60, 540, 540);
         TextView verse = text(sacred, 46, Palette.GOLD_400);
         verse.setText(SacredText.PRAYER_VERSE.replace('\n', ' '));
         verse.setTextDirection(View.TEXT_DIRECTION_RTL);
         verse.setGravity(Gravity.CENTER);
-        place(verse, margin, 585, width, 98);
+        place(verse, margin, 570, width, 98);
 
         java.util.Arrays.fill(cell, null);
         int count = HomeLayout.prayers(home.table, -1, 0).length;
@@ -352,7 +356,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
                 item.addView(line, new LinearLayout.LayoutParams(-1, 0, 1));
             }
             float x = 960 + (i - count / 2f) * step;
-            place(item, x, 676, step, 134);
+            place(item, x, 680, step, 132);
             if (i > 0) divider(x, 710, 1, 70);
             indicators[i] = divider(x + step * .2f, 842, step * .6f, 4);
             indicators[i].setBackgroundColor(gold);
@@ -387,11 +391,12 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
     }
 
     private FocusTile dockItem(String name, int kind, Drawable app, Runnable open) {
-        FocusTile tile = new FocusTile(this, 28);
+        FocusTile tile = new FocusTile(this, 25).outlined(true);
         tile.setContentDescription(name);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setGravity(Gravity.CENTER);
+        content.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        content.setPadding(0, Ui.ipx(app == null ? 26 : 21), 0, 0);
         Icon glyph = new Icon(this, kind, 1.8f);
         if (app == null) content.addView(glyph, new LinearLayout.LayoutParams(Ui.ipx(42), Ui.ipx(42)));
         else {
@@ -404,13 +409,13 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         caption.setGravity(Gravity.CENTER);
         caption.setMaxLines(2);
         caption.setEllipsize(TextUtils.TruncateAt.END);
-        caption.setPadding(Ui.ipx(6), Ui.ipx(9), Ui.ipx(6), 0);
+        caption.setPadding(0, Ui.ipx(app == null ? 40 : 35), 0, 0);
         content.addView(caption, new LinearLayout.LayoutParams(-1, -2));
         tile.addView(content, new FrameLayout.LayoutParams(-1, -1));
         tile.setLook(focused -> {
             int ink = focused ? Palette.LAPIS_900 : Palette.PLASTER_100;
             glyph.setColor(ink);
-            caption.setTextColor(ink);
+            caption.setTextColor(focused ? Palette.PLASTER_100 : Palette.MIST_400);
         });
         tile.setOnClickListener(v -> open.run());
         return tile;
@@ -424,7 +429,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
             FocusTile tile = (FocusTile) nodes[row[i]];
             if (tile.getParent() != null) root.removeView(tile);
             tile.setVisibility(View.VISIBLE);
-            placeTile(tile, 960 + (i - row.length / 2f) * step + 11, 887, step - 22, 132);
+            placeTile(tile, 960 + (i - row.length / 2f) * step + 6, 878, step - 12, 168);
         }
     }
 
@@ -1049,16 +1054,18 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         row.addView(radioLabel, lp);
         b.addView(row, new FrameLayout.LayoutParams(-2, -1));
         if (centered) {
+            b.outlined(true);
             row.setOrientation(LinearLayout.VERTICAL);
-            row.setGravity(Gravity.CENTER);
-            row.setPadding(0, 0, 0, 0);
+            row.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            row.setPadding(0, Ui.ipx(26), 0, 0);
+            glyph.getLayoutParams().width = glyph.getLayoutParams().height = Ui.ipx(42);
             row.getLayoutParams().width = -1;
             ((LinearLayout.LayoutParams) glyph.getLayoutParams()).gravity = Gravity.CENTER_HORIZONTAL;
             radioLabel.setVisibility(View.VISIBLE);
             radioLabel.setGravity(Gravity.CENTER);
             radioLabel.setEllipsize(TextUtils.TruncateAt.END);
             lp.setMarginStart(0);
-            lp.topMargin = Ui.ipx(10);
+            lp.topMargin = Ui.ipx(40);
             lp.width = -1;
         }
         nodes[RADIO] = b;
@@ -1080,7 +1087,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         pillBars.setVisibility(on ? View.VISIBLE : View.GONE);
         pillBars.setLive(playing);
         int fg = focused ? Palette.LAPIS_900 : Palette.PLASTER_100;
-        radioLabel.setTextColor(fg);
+        radioLabel.setTextColor(centered ? (on ? Palette.GOLD_200 : Palette.PLASTER_100) : fg);
         radioIcon.setColor(fg);
         pillBars.setColor(focused ? Palette.LAPIS_900 : Palette.GOLD_400);
         ((FocusTile) nodes[RADIO]).setRest(Palette.LAPIS_800, on ? Palette.GOLD_400_60 : Palette.LINE_SOFT, 2);
@@ -1102,8 +1109,8 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         radioCard.setOrientation(LinearLayout.VERTICAL);
         radioCard.setPadding(Ui.ipx(36), Ui.ipx(30), Ui.ipx(36), Ui.ipx(30));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Palette.LAPIS_700);
-        bg.setCornerRadius(Ui.px(24));
+        bg.setColors(new int[]{Palette.LAPIS_800, Palette.LAPIS_950});
+        bg.setCornerRadius(Ui.px(36));
         bg.setStroke(Ui.ipx(2), Palette.GOLD_400_60);
         radioCard.setBackground(bg);
         radioCard.setClipChildren(false);
@@ -1113,7 +1120,10 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         top.setGravity(Gravity.CENTER_VERTICAL);
         cardBars = new RadioBars(this, 5);
         cardBars.setColor(Palette.GOLD_400);
-        top.addView(cardBars, new LinearLayout.LayoutParams(Ui.ipx(72), Ui.ipx(64)));
+        Icon station = new Icon(this, Icon.RADIO, 1.6f);
+        station.setColor(Palette.GOLD_200);
+        top.addView(station, new LinearLayout.LayoutParams(Ui.ipx(82), Ui.ipx(82)));
+        top.addView(cardBars, new LinearLayout.LayoutParams(Ui.ipx(46), Ui.ipx(34)));
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
         TextView label = caps(text(ui400, 20, Palette.MIST_400));

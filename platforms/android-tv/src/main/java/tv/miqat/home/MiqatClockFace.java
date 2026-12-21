@@ -3,7 +3,7 @@ package tv.miqat.home;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -23,6 +23,7 @@ final class MiqatClockFace extends FrameLayout {
     private static final int NEXT = Tokens.SCREENSAVER_NEXT;
     private static final int LINE = Tokens.SCREENSAVER_ARCH_LINE;
 
+    private final Outline outline;
     private final Text t;
     private final TextView clock, date, next, left, radioText;
     private final LinearLayout radioRow;
@@ -36,11 +37,12 @@ final class MiqatClockFace extends FrameLayout {
         Typeface ui = getResources().getFont(R.font.alexandria_regular);
         Typeface display = getResources().getFont(t.ar ? R.font.amiri_regular : R.font.marcellus_regular);
 
-        addView(new Outline(context), new FrameLayout.LayoutParams(-1, -1));
+        outline = new Outline(context);
+        addView(outline, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout col = new LinearLayout(context);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
-        clock = label(display, 128, INK);
+        clock = label(display, 110, INK);
         clock.setTextDirection(t.ar ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
         date = label(ui, 24, DIM);
         View rule = new View(context);
@@ -73,7 +75,7 @@ final class MiqatClockFace extends FrameLayout {
         FrameLayout.LayoutParams contentSize = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
         contentSize.leftMargin = Ui.ipx(20);
         contentSize.rightMargin = Ui.ipx(20);
-        contentSize.topMargin = Ui.ipx(190);
+        contentSize.topMargin = Ui.ipx(156);
         addView(col, contentSize);
         setClipChildren(false);
     }
@@ -96,6 +98,8 @@ final class MiqatClockFace extends FrameLayout {
             String[] names = t.prayerNamesFor(day.friday);
             PrayerIcon.set(next, day.nextIndex, names[day.nextIndex] + " " + Screen.clock(t, day.nextTime, h24, 1f, day.zone));
         }
+        if (Double.isFinite(day.intervalStart)) outline.setProgress(
+                tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(day.intervalStart, day.nextTime.getTime(), now.getTime()));
         long seconds = Screen.secondsUntil(day.nextTime, now);
         left.setText(t.inMinutes((seconds + 59) / 60, Screen.duration(seconds, false)));
         boolean on = Radio.on();
@@ -123,7 +127,15 @@ final class MiqatClockFace extends FrameLayout {
 
     private static final class Outline extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path path = new Path();
+        private final RectF arc = new RectF();
+        private int sweep;
+        void setProgress(double progress) {
+            int value = (int) Math.round(progress * 260);
+            if (value != sweep) {
+                sweep = value;
+                invalidate();
+            }
+        }
 
         Outline(Context context) {
             super(context);
@@ -134,8 +146,11 @@ final class MiqatClockFace extends FrameLayout {
         @Override protected void onDraw(Canvas canvas) {
             float scale = getWidth() / WIDTH;
             p.setStrokeWidth(2 * scale);
-            MiqatShape.set(path, getWidth(), 580 * scale, true);
-            canvas.drawPath(path, p);
+            arc.set(6 * scale, 72 * scale, (WIDTH - 6) * scale, (WIDTH + 60) * scale);
+            p.setColor(LINE);
+            canvas.drawArc(arc, 140, 260, false, p);
+            p.setColor(NEXT);
+            canvas.drawArc(arc, 140, sweep, false, p);
         }
     }
 }

@@ -42,7 +42,9 @@ final class PhoneOnboarding {
                 shell.setBackground(
                         new android.graphics.drawable.LayerDrawable(
                                 new android.graphics.drawable.Drawable[] {
-                                    new PhoneBackdrop(PhoneBackdrop.read(a, "miqat_signature")),
+                                    settings != null && !settings.customTheme()
+                                            ? new tv.miqat.ui.Stillwater(a.ground, a.surface, a.accent, 2)
+                                            : new PhoneBackdrop(PhoneBackdrop.read(a, "miqat_signature")),
                                     new android.graphics.drawable.ColorDrawable(shade)
                                 }));
             } catch (java.io.IOException | org.json.JSONException unavailable) {

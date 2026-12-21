@@ -7,6 +7,8 @@ Nothing yet.
 
 ## v0.9.0
 
+- The Signature landscape now shares one four-minaret mosque across Home and widgets. TV shortcuts have smaller icons and a clear focus ring.
+- Updated the clock, prayer alerts, Radio, Qibla, calendar, settings, TV setup, remote and recovery screens.
 - With automatic updates enabled, Android phones and TVs check every six hours when online.
 - Control star twinkle and the countdown glow separately, or reduce all motion.
 - On Android phones, open Qibla and widgets from the bottom bar and choose a landscape, paper or dial widget.

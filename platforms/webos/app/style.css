@@ -498,8 +498,18 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 #stage[data-centered=true] .home .home-quick, #stage[data-centered=true] .home .home-actions,
 #stage[data-centered=true] .home .home-apps, #stage[data-centered=true] .home .home-links { position:static; height:1px; overflow:visible; }
 #stage[data-centered=true] .home button[data-home-focus] { position:absolute; margin:0; padding:6px; font-size:21px; text-align:center; border-radius:27px; }
-#stage[data-centered=true] .home button[data-dock] { top:887px; height:132px; }
-#stage[data-centered=true] .home button[data-dock] svg { display:block; width:43px; height:43px; margin:0 auto 9px; float:none; }
+#stage[data-centered=true] .home button[data-dock] {
+  top:878px; height:166px; padding:0; vertical-align:top; background:transparent;
+  border:0; color:{{color.plaster-100}}; outline:0; box-shadow:none;
+}
+#stage[data-centered=true] .home button[data-dock] svg {
+  display:block; width:94px; height:94px; padding:25px; margin:0 auto 14px;
+  float:none; background:{{color.lapis-800}}; border-radius:25px;
+}
+#stage[data-centered=true] .home button[data-dock]:focus svg {
+  background:{{color.plaster-100}}; color:{{color.lapis-950}};
+  box-shadow:0 0 0 5px {{color.lapis-950}},0 0 0 9px {{color.plaster-100}};
+}
 #stage[data-centered=true] .home button[data-dock] span { display:block; width:100%; font-size:21px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #stage[data-centered=true] .home .quick-button:not([data-dock]) { top:46px; right:96px; width:88px; height:76px; }
 #stage[data-centered=true] .home .quick-button[data-action=inputs] { right:200px; }
@@ -510,4 +520,29 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 
 #stage[data-centered=true] .home-prayers .prayer-head .prayer-icon { float:none; width:26px; height:26px; margin:0 10px; vertical-align:middle; }
 #stage[data-centered=true] .home button[data-dock] span { font-size:20px; white-space:normal; line-height:1.24; max-height:50px; }
-#stage[data-centered=true] .home button[data-dock] svg { margin-bottom:6px; }
+
+/* One focus treatment across launcher, library and device settings. */
+.app-grid .app-tile { text-align:center; border-radius:30px; }
+.app-grid .app-tile svg { display:block; margin:0 auto 18px; float:none; }
+.settings-sidebar { background:-webkit-linear-gradient(top,{{color.lapis-950}},{{color.lapis-900}}); }
+.settings-nav .selected { color:{{color.gold-200}}; }
+.settings-nav button:focus, .settings-rows button:focus, .app-grid .app-tile:focus {
+  background:{{color.plaster-100}}; color:{{color.lapis-900}};
+}
+.bar, .alert-box, .about-update-status, .radio-player {
+  background:-webkit-linear-gradient(top,{{color.lapis-800}},{{color.lapis-950}});
+  border-radius:32px; border:2px solid {{color.lapis-700}};
+}
+.bar .prayer:not(.current):not(.next) { background:transparent; }
+.bar .prayer.next { border-color:{{color.gold-400}}; }
+.radio-player { padding:44px; margin:42px auto; }
+.radio-player > svg { width:118px; height:118px; color:{{color.gold-200}}; }
+.radio-player [data-radio-status] { color:{{color.gold-200}}; }
+.clock-page { padding-top:170px; }
+.clock-face { display:inline-block; min-width:680px; padding:64px; border-radius:80px; border:2px solid {{color.lapis-700}}; }
+.clock-face [data-next-label], .clock-face [data-next-time] { color:{{color.gold-200}}; }
+.clock-page button { display:block; margin:52px auto 0; }
+.day-row, .settings-rows button { border-radius:22px; }
+.day-details { background:{{color.lapis-800}}; border-radius:32px; padding:18px; }
+.about-update-status { padding:24px; }
+.call-frame .outer { fill:{{color.lapis-900}}; }

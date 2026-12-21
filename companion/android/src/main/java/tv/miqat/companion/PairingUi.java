@@ -116,7 +116,7 @@ final class PairingUi {
         name.setTextColor(a.ink);
         name.setHintTextColor(a.muted);
         name.setPadding(a.views.dp(16), a.views.dp(12), a.views.dp(16), a.views.dp(12));
-        name.setBackground(a.views.background(a.surface, 14));
+        name.setBackground(a.views.panel(20));
         a.body.addView(name);
         Button scan =
                 a.views.bindAction(
