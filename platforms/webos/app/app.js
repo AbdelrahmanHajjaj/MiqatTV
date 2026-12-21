@@ -869,6 +869,10 @@
       svg += '<circle cx="960" cy="320" r="284" fill="' + c['lapis-950'] + '" fill-opacity=".44" stroke="' + c['gold-400'] + '" stroke-width="6" stroke-dasharray="1289 496" transform="rotate(140 960 320)"/>' +
         '<text x="960" y="268" text-anchor="middle" font-size="64" fill="' + c['gold-400'] + '">' + escape(s('prayerNames')[3]) + '</text>' +
         '<text x="960" y="423" direction="ltr" text-anchor="middle" font-size="132" fill="' + c['plaster-100'] + '">' + digits('45:00') + '</text>';
+    } else if (mihrab && mode === 'miqat_signature' && p.theme !== 'custom') {
+      var cx = archX + archWidth / 2;
+      svg += '<circle cx="' + cx + '" cy="626" r="' + (archWidth / 2 - 10) + '" fill="' + c['lapis-950'] + '" fill-opacity=".44" stroke="' + c['gold-400'] + '" stroke-width="6"/>' +
+        '<text x="' + cx + '" y="660" direction="ltr" text-anchor="middle" font-size="98" fill="' + c['plaster-100'] + '">' + digits('45:00') + '</text>';
     } else if (mihrab) {
       var archOpacity = p.theme === 'custom' ? customSurfaceOpacity(c, surface.archFill, p.mihrabOpacity / 100) : p.mihrabOpacity / 100;
       svg += '<path transform="translate(' + archX + ' 124) scale(' + archWidth / D.homeMihrab.width + ' 1)" d="' + D.mihrab.outer + '" fill="' + surface.archFill + '" fill-opacity="' + archOpacity + '" stroke="' + surface.archEdge + '" stroke-width="' + surface.archStroke + '"/>' +

@@ -300,8 +300,12 @@ const server = http.createServer((req, res) => {
       for (const uiScale of [80,100,110,120,150]) {
         cases.push({theme:'mihrab', background:'miqat_signature', ...variants[0], uiScale, prayerMode:'all'});
       }
+      for (const variant of variants.slice(1, 3)) {
+        cases.push({theme:'mihrab', background:'miqat_signature', ...variant, uiScale:100, prayerMode:'all'});
+      }
       for (const lang of ['ar','en']) for (const variant of cases) {
         const label = [lang, variant.theme, variant.background, variant.uiScale, variant.homeLayout].join('-');
+        const suffix = variant.archSide && variant.archSide !== 'auto' ? '-' + variant.archSide : '';
         await page.evaluate(({lang, variant}) => {
           const prefs = window.Miqat.prefs({...variant, lang, reduceMotion:true});
           localStorage.setItem('fixture', JSON.stringify({input:'HDMI_1', prefs}));
@@ -324,12 +328,18 @@ const server = http.createServer((req, res) => {
         if (variant.background !== 'theme') assert.equal(await page.locator('#stage').getAttribute('data-centered'), String(centered), label);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1920, label);
         if (variant.homeLayout !== 'hidden') assert.ok(await page.locator('.home .countdown').isVisible(), label);
-        if (capture) await page.screenshot({path:path.join(shots,'matrix-' + label + '.png')});
+        if (capture) await page.screenshot({path:path.join(shots,'matrix-' + label + suffix + '.png')});
         if (variant.background === 'miqat_signature') {
           await page.locator('[data-action=settings]').click();
           await page.locator('.settings-nav [data-value=appearance]').click();
-          assert.equal(await page.locator('.appearance-model svg circle').count(), centered ? 1 : 0, label + ' preview matches Home');
-          if (capture) await page.screenshot({path:path.join(shots,'preview-' + label + '.png')});
+          const circle = page.locator('.appearance-model svg circle');
+          assert.equal(await circle.count(), variant.homeLayout === 'mihrab' ? 1 : 0, label + ' preview matches Home');
+          if (await circle.count()) {
+            const x = Number(await circle.getAttribute('cx'));
+            const right = variant.archSide === 'right' || variant.archSide === 'auto' && lang === 'ar';
+            assert.ok(centered ? x === 960 : right ? x > 960 : x < 960, label + suffix + ' dial position');
+          }
+          if (capture) await page.screenshot({path:path.join(shots,'preview-' + label + suffix + '.png')});
         }
         console.log('PASS: ' + label);
       }
@@ -3260,7 +3270,7 @@ const server = http.createServer((req, res) => {
       assert.equal(await page.locator('.home-prayers .prayer.next').evaluate(el=>getComputedStyle(el).opacity), '1', 'label and outline retain full opacity');
     }
     for (const lang of ['en','ar']) {
-      await page.evaluate(lang => { const f=JSON.parse(localStorage.getItem('fixture')); f.prefs=window.Miqat.prefs({...f.prefs,lang,theme:'mihrab',homeLayout:'mihrab',mihrabOpacity:85});localStorage.setItem('fixture',JSON.stringify(f)); },lang);
+      await page.evaluate(lang => { const f=JSON.parse(localStorage.getItem('fixture')); f.prefs=window.Miqat.prefs({...f.prefs,lang,theme:'mihrab',background:'plain',homeLayout:'mihrab',mihrabOpacity:85});localStorage.setItem('fixture',JSON.stringify(f)); },lang);
       await page.reload();await page.waitForSelector('#input-video source',{state:'attached'});await page.keyboard.press('Enter');
       await page.locator('[data-action=settings]').click();await page.locator('[data-action=section][data-value=appearance]').click();
       const opacity=page.locator('[data-ui="appearance.mihrab-opacity"]');
