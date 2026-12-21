@@ -77,8 +77,13 @@ final class UiScaleDeviceCheck {
                 scene(test, settings, language, size, false);
                 key(test, settings, KeyEvent.KEYCODE_BACK);
                 for (int i = 0; i < 3; i++) key(test, settings, KeyEvent.KEYCODE_DPAD_UP);
+                // Center on Network launches Android Wi-Fi settings. Move into Miqat's rows instead.
+                int enterRows = language.equals("ar") ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT;
                 for (int section = 0; section < 7; section++) {
-                    key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
+                    key(test, settings, enterRows);
+                    check((int) UiContractDeviceCheck.field(settings, "section") == section
+                                    && !(boolean) UiContractDeviceCheck.field(settings, "onNav"),
+                            "Enter Settings section " + section + " in " + language + " at " + size + "%");
                     if (section == 0) {
                         key(test, settings, KeyEvent.KEYCODE_DPAD_CENTER);
                         modal(test, settings, "chooser"); key(test, settings, KeyEvent.KEYCODE_BACK);
