@@ -537,7 +537,9 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
         body.setLayoutDirection(ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
-        scroll.setFillViewport(true);
+        // The prayer artwork fills its card. Stretching a short Home page to the viewport
+        // would let that layer take the timetable's space during the second measurement.
+        scroll.setFillViewport(!page.equals("prayers"));
         scroll.addView(body);
         shell.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         boolean attachRoot = contentRoot == null;
