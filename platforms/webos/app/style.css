@@ -503,14 +503,17 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
   border:0; color:{{color.plaster-100}}; outline:0; box-shadow:none;
 }
 #stage[data-centered=true] .home button[data-dock] svg {
-  display:block; width:94px; height:94px; padding:25px; margin:0 auto 14px;
+  position:absolute; top:8px; left:50%; display:block; width:94px; height:94px; padding:25px; margin:0 0 0 -47px;
   float:none; background:{{color.lapis-800}}; border-radius:25px;
 }
 #stage[data-centered=true] .home button[data-dock]:focus svg {
   background:{{color.plaster-100}}; color:{{color.lapis-950}};
   box-shadow:0 0 0 5px {{color.lapis-950}},0 0 0 9px {{color.plaster-100}};
 }
-#stage[data-centered=true] .home button[data-dock] span { display:block; width:100%; font-size:21px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#stage[data-centered=true] .home button[data-dock] span {
+  position:absolute; top:116px; left:0; right:0; margin:0; width:100%; display:block;
+  font-size:20px; line-height:1.24; max-height:50px; white-space:normal; overflow:hidden; color:inherit;
+}
 #stage[data-centered=true] .home .quick-button:not([data-dock]) { top:46px; right:96px; width:88px; height:76px; }
 #stage[data-centered=true] .home .quick-button[data-action=inputs] { right:200px; }
 #stage[data-centered=true] .home .quick-button:not([data-dock]) span { display:none; }
@@ -519,7 +522,6 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 [dir=rtl] #stage[data-centered=true] .home .quick-button[data-action=inputs], #stage[dir=rtl][data-centered=true] .home .quick-button[data-action=inputs] { left:200px; }
 
 #stage[data-centered=true] .home-prayers .prayer-head .prayer-icon { float:none; width:26px; height:26px; margin:0 10px; vertical-align:middle; }
-#stage[data-centered=true] .home button[data-dock] span { font-size:20px; white-space:normal; line-height:1.24; max-height:50px; }
 
 /* One focus treatment across launcher, library and device settings. */
 .app-grid .app-tile { text-align:center; border-radius:30px; }
