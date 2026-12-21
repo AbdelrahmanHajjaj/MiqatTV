@@ -3,7 +3,7 @@
 
 ## Unreleased
 
-Nothing yet.
+- Miqat’s new icon combines the prayer niche with a crescent countdown dial.
 
 ## v0.9.0
 

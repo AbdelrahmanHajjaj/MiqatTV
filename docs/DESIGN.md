@@ -8,7 +8,7 @@ theme behaviour is in [themes](THEMES.md).
 
 | Source | Owns | Generator / consumers |
 | --- | --- | --- |
-| `branding/miqat-tv-v1/` | Owner-selected raster wordmark, icon and splash masters ([provenance](../shared/design/branding/miqat-tv-v1/README.md)) | `node site/scripts/splash.mjs` |
+| [C2 vector](../shared/design/branding/c2.svg) | Approved launcher tile, mihrab, crescent and countdown marker | `node site/scripts/splash.mjs` |
 | `mihrab.json`, `background-tile.json` | Mihrab crown/shoulder outline and default tile | `tools/catalogs.mjs` writes `MiqatShape.java` for Android TV, installer and phone; LG and preview read the JSON |
 | `mihrab/tokens.json` | Colours, type, spacing, radii, focus, surfaces and background treatment | `npm --prefix site run tokens` writes Android `Tokens.java`, `Palette.java`, `colors.xml` and preview `tokens.css`; `tokens:check` checks them |
 | `mihrab/patterns/*.svg` | Eight white alpha-mask patterns | `npm --prefix site run patterns` ([details](../shared/design/mihrab/patterns/README.md)) |
@@ -30,12 +30,10 @@ external references.
 
 ## Identity
 
-The identity uses the owner-selected Arabic calligraphy inside the mihrab, with
-Miqat in the base and TV below. `node site/scripts/splash.mjs` (after
-`npm --prefix site ci`) exports every runtime icon, splash and banner together:
-LG 80/130 px icons, Android TV 512 px icon, 1280×720 splash and 320×180 banner,
-the iOS 1024 px app icon, preview icon/splash and `artwork/{icon,splash}.png`.
-Never redraw the lettering.
+The C2 master keeps the original mihrab and shortens the crescent by 20%.
+After installing the website dependencies, run `node site/scripts/splash.mjs`
+to export the app icons, TV banner and splash, website artwork and transparent
+pairing mark. The historical v1 masters are retained for provenance.
 
 The pairing QR mark is a transparent derivative of the icon. Renderers tint its
 alpha with the active accent over the QR's theme fill; `qr-style.json` owns error

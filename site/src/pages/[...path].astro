@@ -1,14 +1,6 @@
 ---
-// Every page, generated: each entry of PAGES in Arabic (at the root) and English (under /en/).
+// Retain old preview bookmarks without shipping the demo.
 import Layout from '../layouts/Layout.astro';
-import Tv from '../components/Tv.astro';
-import Home from '../screens/Home.astro';
-import PrayerDay from '../screens/PrayerDay.astro';
-import Apps from '../screens/Apps.astro';
-import Settings from '../screens/Settings.astro';
-import Call from '../screens/Call.astro';
-import Screensaver from '../screens/Screensaver.astro';
-import { buildCtx } from '../lib/ctx';
 import { PAGES, href, type Page } from '../lib/site';
 import type { Lang } from '../lib/text';
 
@@ -23,26 +15,15 @@ export function getStaticPaths() {
 
 interface Props { page: Page; lang: Lang }
 const { page, lang } = Astro.props;
-const ctx = buildCtx(lang, page.mode);
-const SCREENS = { home: Home, 'prayer-day': PrayerDay, apps: Apps, settings: Settings, call: Call, screensaver: Screensaver } as Record<string, any>;
-const Screen = SCREENS[page.screen];
+const destination = href('', lang) + '#tv';
 ---
-<Layout lang={lang} page={page}>
-  <div id="preview-host" data-preview-host data-preview-path={href(page.slug, lang)}>
-    <Tv screen={page.screen} mode={page.mode} ground={page.screen === 'screensaver' ? 'black' : 'lattice'}>
-      <Screen ctx={ctx} />
-    </Tv>
-  </div>
-  {PAGES.map(p => {
-    const Panel = SCREENS[p.screen];
-    return <template data-preview-path={href(p.slug, lang)} data-preview-name={p.nav[lang]} data-other-path={href(p.slug, lang === 'ar' ? 'en' : 'ar')}>
-      <Tv screen={p.screen} mode={p.mode} ground={p.screen === 'screensaver' ? 'black' : 'lattice'}>
-        <Panel ctx={buildCtx(lang, p.mode)} />
-      </Tv>
-      <div data-preview-copy>
-        <p class="lede">{p.description[lang]}</p>
-        {p.body[lang].map(para => <p>{para}</p>)}
-      </div>
-    </template>;
-  })}
-</Layout>
+{page.slug ? <html lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta http-equiv="refresh" content={'0;url=' + destination} />
+    <link rel="canonical" href={new URL(href('', lang), Astro.site)} />
+    <title>{page.title[lang]}</title>
+  </head>
+  <body><a href={destination}>{lang === 'ar' ? 'ميقات على التلفاز' : 'Miqat on TV'}</a></body>
+</html> : <Layout lang={lang} page={page} />}

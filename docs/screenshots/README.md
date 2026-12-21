@@ -22,13 +22,13 @@ releases use this set; see [releasing](../RELEASING.md).
 | `phone-style` | PhoneJourneyCheck: setup style screens |
 | `companion-tvs` | CompanionCheck `phone-tv-tab` journey |
 | `companion-remote`, `companion-appearance` | CompanionCheck demo-TV interfaces |
-| `android-home` | Native Android TV Home, app 0.7.2 |
-| `lg-home` | LG browser test, app 0.2.30, with mocked Luna, media and device APIs |
+| `android-home` | Android TV Home, 0.9 C2 debug build on a landscape API 37 phone emulator |
+| `lg-home` | LG browser test, 0.9 C2 build, with mocked Luna, media and device APIs |
 
-Phone and companion captures come from an Android API 37 emulator at 1080×2400,
+Phone Home and calendar were refreshed with the 0.9 C2 Android debug build using the ordinary day and Arafah fixtures. Remaining phone and companion captures come from an Android API 37 emulator at 1080×2400,
 density 420, using Miqat 0.7.9 (code 7009001) except `companion-tvs` and
 `phone-voices` (debug 0.5.24, code 40). Android TV captures come from a landscape
-API 34 Google APIs emulator at 1920×1080, density 160; the PNGs include the system
+API 37 emulator at 1920×1080, density 160; the PNGs include the system
 navigation area, which the website frames crop. LG images are 1920×1080 browser
 renders. Widget images on the website are the native picker renders in
 `companion/android/src/main/res/drawable{,-ar}-nodpi/`.

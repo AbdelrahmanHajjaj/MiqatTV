@@ -79,7 +79,7 @@ are limited to the publishing jobs.
 ## Website
 
 The [Miqat website](https://abdelrahmanhajjaj.github.io/MiqatTV/) publishes the
-Arabic and English product pages and the interactive TV preview. Promote builds
+Arabic and English screenshot galleries and device downloads. Promote builds
 it from the candidate's source and screenshots, derives the download URLs and
 `/updates.json` from the Production tag and verified APK versions, and deploys
 after publishing. A Pages retry reuses the artifact and checks that the release

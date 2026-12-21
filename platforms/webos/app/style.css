@@ -470,6 +470,7 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 @keyframes water-stars { 0%,100% { opacity:.23; } 50% { opacity:.64; } }
 
 .signature-title { display:none; }
+.signature-title img { vertical-align:middle; margin:0 12px 6px; border-radius:12px; }
 [data-centered=true] .home .signature-title { display:block; position:absolute; top:58px; left:96px; font-size:38px; }
 [dir=rtl] [data-centered=true] .home .signature-title, [dir=rtl][data-centered=true] .home .signature-title { right:96px; left:auto; }
 #stage[data-centered=true] .home .arch { width:548px !important; height:610px; top:58px !important; left:686px !important; right:auto !important; }
@@ -481,9 +482,9 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 #stage[data-centered=true] .home .prayer-name { font-size:44px; line-height:1.5; }
 #stage[data-centered=true] .home .countdown { margin:0; font-size:94px; line-height:1.5; }
 #stage[data-centered=true] .home .prayer-time { position:absolute; top:230px; width:100%; text-align:center; font-size:32px; }
-#stage[data-centered=true] .home .card-metadata { position:absolute; top:-115px; left:-505px; width:455px; font-size:24px; }
+#stage[data-centered=true] .home .card-metadata { position:absolute; top:-96px; left:-408px; width:378px; font-size:24px; }
 #stage[data-centered=true] .home .card-metadata > div, #stage[data-centered=true] .home .card-metadata p { margin:0; font-size:23px; text-align:center; }
-[dir=rtl] #stage[data-centered=true] .home .card-metadata, #stage[dir=rtl][data-centered=true] .home .card-metadata { left:550px; }
+[dir=rtl] #stage[data-centered=true] .home .card-metadata, #stage[dir=rtl][data-centered=true] .home .card-metadata { left:530px; }
 #stage[data-centered=true] .home-clock { top:45px; left:1290px !important; right:auto !important; width:320px; text-align:center; }
 #stage[data-centered=true] .home-clock .clock { width:100%; font-size:48px; line-height:1.45; }
 #stage[data-centered=true] .home-clock .muted { font-size:20px; }
