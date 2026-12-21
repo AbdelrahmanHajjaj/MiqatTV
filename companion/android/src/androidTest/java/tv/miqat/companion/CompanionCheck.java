@@ -165,7 +165,7 @@ public final class CompanionCheck extends Instrumentation {
             }
             if (updateBackground) {
                 PhoneUiCheck.backgroundUpdate(this);
-                result.putString("stream", "PASS: daily update schedule, manual install after Back and activity finish, progress notification\n");
+                result.putString("stream", "PASS: six-hour update schedule, manual install after Back and activity finish, progress notification\n");
                 finish(-1, result);
                 return;
             }

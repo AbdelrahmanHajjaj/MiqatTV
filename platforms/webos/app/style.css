@@ -473,10 +473,10 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 [data-centered=true] .home .signature-title { display:block; position:absolute; top:58px; left:96px; font-size:38px; }
 [dir=rtl] [data-centered=true] .home .signature-title, [dir=rtl][data-centered=true] .home .signature-title { right:96px; left:auto; }
 #stage[data-centered=true] .home .arch { width:548px !important; height:610px; top:58px !important; left:686px !important; right:auto !important; }
-#stage[data-centered=true] .home .arch .water-ring { top:0; width:548px; height:548px; }
+#stage[data-centered=true] .home .arch .water-ring { top:0; left:20px; width:508px; height:508px; background:rgba(12,32,40,.42); }
 #stage[data-centered=true] .home .arch .verse { position:absolute; top:539px; left:-456px; width:1460px !important; font-size:46px; line-height:1.65; text-align:center; }
 #stage[data-centered=true] .home .verse br { display:none; }
-#stage[data-centered=true] .home .arch-info { width:500px !important; left:24px; top:117px; }
+#stage[data-centered=true] .home .arch-info { width:500px !important; left:24px; top:103px; }
 #stage[data-centered=true] .home .arch-info .eyebrow, #stage[data-centered=true] .home-actions > .eyebrow { display:none; }
 #stage[data-centered=true] .home .prayer-name { font-size:44px; line-height:1.5; }
 #stage[data-centered=true] .home .countdown { margin:0; font-size:94px; line-height:1.5; }

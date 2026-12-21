@@ -1279,38 +1279,36 @@ final class UiContractDeviceCheck {
             onMain(test, () -> {
                 Switch toggle = about.root.findViewWithTag("about.auto-updates");
                 check(toggle != null && toggle.isFocusable() && toggle.isChecked() == wasEnabled,
-                        "About shows the current daily update setting");
+                        "About shows the current automatic update setting");
                 if (toggle.isChecked()) toggle.performClick();
-                java.time.ZonedDateTime now = java.time.ZonedDateTime.now();
-                long untilMidnight = java.time.Duration.between(now, now.toLocalDate().plusDays(1)
-                        .atStartOfDay(now.getZone())).toMillis();
                 toggle.performClick();
                 JobInfo scheduled = scheduler.getPendingJob(UpdateJob.DAILY);
                 check(scheduled != null && !scheduled.isPeriodic() && scheduled.isPersisted()
-                                && Math.abs(scheduled.getMinLatencyMillis() - untilMidnight) < 5000,
-                        "Automatic updates schedule one check at the next local midnight");
+                                && scheduled.getMinLatencyMillis() == 21_600_000L
+                                && scheduled.getExtras().getLong("interval") == 21_600_000L,
+                        "Automatic updates schedule one check six hours after enabling");
             });
             key(test, about, KeyEvent.KEYCODE_BACK);
             check(about.isFinishing() && scheduler.getPendingJob(UpdateJob.DAILY) != null,
-                    "Daily updates stay scheduled after Back");
+                    "Automatic updates stay scheduled after Back");
             reopened = (AboutActivity) test.startActivitySync(new Intent(test.getTargetContext(), AboutActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             AboutActivity visible = reopened;
             onMain(test, () -> {
                 Switch toggle = visible.root.findViewWithTag("about.auto-updates");
-                check(toggle.isChecked(), "Reopening About keeps daily updates enabled");
+                check(toggle.isChecked(), "Reopening About keeps automatic updates enabled");
                 toggle.performClick();
                 check(!toggle.isChecked() && scheduler.getPendingJob(UpdateJob.DAILY) == null,
-                        "Turning off daily updates cancels the scheduled check");
+                        "Turning off automatic updates cancels the scheduled check");
             });
         } finally {
             if (reopened != null) onMain(test, reopened::finish);
             if (previous == null) scheduler.cancel(UpdateJob.DAILY);
-            else check(scheduler.schedule(previous) == JobScheduler.RESULT_SUCCESS, "Restore daily update schedule");
+            else check(scheduler.schedule(previous) == JobScheduler.RESULT_SUCCESS, "Restore automatic update schedule");
             SharedPreferences.Editor restore = prefs.edit();
             if (hadSetting) restore.putBoolean(AboutActivity.AUTO_UPDATES, wasEnabled);
             else restore.remove(AboutActivity.AUTO_UPDATES);
-            check(restore.commit(), "Restore daily update setting");
+            check(restore.commit(), "Restore automatic update setting");
         }
     }
 

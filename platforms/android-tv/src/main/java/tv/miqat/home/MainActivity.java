@@ -95,7 +95,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (!tv.miqat.companion.about.UpdateJob.reconcileDaily(this, AboutActivity.updateLabels(t)))
-            android.util.Log.w("MiqatUpdate", "Could not schedule daily updates");
+            android.util.Log.w("MiqatUpdate", "Could not schedule automatic updates");
         if (readReplacement(getIntent())) build();
         runTest(getIntent());
     }

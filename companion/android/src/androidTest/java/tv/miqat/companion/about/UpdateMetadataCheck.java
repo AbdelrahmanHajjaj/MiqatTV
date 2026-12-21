@@ -98,7 +98,7 @@ public final class UpdateMetadataCheck {
         List<JobInfo> jobs = context.getSystemService(JobScheduler.class).getAllPendingJobs();
         long daily = jobs.stream().filter(job -> job.getId() != UpdateJob.MANUAL
                 && job.getService().getClassName().equals(UpdateJob.class.getName())).count();
-        if (daily != (enabled ? 1 : 0)) throw new AssertionError("Unexpected number of daily update jobs: " + daily);
+        if (daily != (enabled ? 1 : 0)) throw new AssertionError("Unexpected number of automatic update jobs: " + daily);
         if (enabled) {
             JobInfo job = context.getSystemService(JobScheduler.class).getPendingJob(UpdateJob.DAILY);
             long now = System.currentTimeMillis();
@@ -177,7 +177,7 @@ public final class UpdateMetadataCheck {
     public static void queueDailyDownload(Context context) {
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
         JobInfo daily = scheduler.getPendingJob(UpdateJob.DAILY);
-        if (daily == null) throw new AssertionError("Enable daily updates before queuing the daily download");
+        if (daily == null) throw new AssertionError("Enable automatic updates before queuing the automatic download");
         JobInfo request = new JobInfo.Builder(UpdateJob.MANUAL, daily.getService())
                 .setExtras(daily.getExtras()).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build();
         if (scheduler.schedule(request) != JobScheduler.RESULT_SUCCESS)
@@ -214,7 +214,7 @@ public final class UpdateMetadataCheck {
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
         JobInfo daily = scheduler.getPendingJob(UpdateJob.DAILY);
         var extras = new android.os.PersistableBundle(daily.getExtras());
-        extras.putLong("slot", java.time.LocalDate.now().toEpochDay());
+        extras.putLong("slot", System.currentTimeMillis() - 1);
         JobInfo lookup = new JobInfo.Builder(UpdateJob.MANUAL, daily.getService())
                 .setExtras(extras).setOverrideDeadline(0).build();
         if (scheduler.schedule(lookup) != JobScheduler.RESULT_SUCCESS)
