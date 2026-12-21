@@ -81,7 +81,16 @@ final class LiveUiCheck {
             a = (MainActivity) test.waitForMonitorWithTimeout(monitor, UI_TIMEOUT_MS);
             CompanionCheck.check(a != null, "Fixture activity did not open after unlock");
             try {
-                PhoneRuntimeCheck.await(test, a::hasWindowFocus, 5000, "Fixture activity did not gain window focus");
+                MainActivity first = a;
+                PhoneRuntimeCheck.await(test, () -> first.hasWindowFocus() || first.isDestroyed(),
+                        5000, "Fixture activity did not gain window focus");
+                // A configuration change can replace the first activity during a language switch.
+                if (first.isDestroyed()) {
+                    MainActivity replacement = (MainActivity) test.waitForMonitorWithTimeout(monitor, UI_TIMEOUT_MS);
+                    CompanionCheck.check(replacement != null, "Fixture activity was destroyed without replacement");
+                    a = replacement;
+                    PhoneRuntimeCheck.await(test, a::hasWindowFocus, 5000, "Replacement did not gain window focus");
+                }
             } catch (AssertionError failure) {
                 throw new AssertionError("Fixture focus: active=" + PhoneRuntimeCheck.activePackage(test)
                         + ", dialog=" + focusDialog(test)

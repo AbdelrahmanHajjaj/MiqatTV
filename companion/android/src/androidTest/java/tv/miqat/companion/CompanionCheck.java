@@ -513,13 +513,14 @@ public final class CompanionCheck extends Instrumentation {
             check(
                     a.getWindow().getDecorView().findViewWithTag("navigation") != null,
                     "Floating navigation missing on main destination " + destination);
-            for (String root : new String[] {"prayers", "tvs", "phone-settings"})
-                check(
-                        a.getWindow().getDecorView().findViewWithTag("nav." + root) != null,
-                        "Main destination unavailable");
-            check(
-                    a.getWindow().getDecorView().findViewWithTag("nav." + destination).isSelected(),
-                    "Wrong active main destination");
+            View decor = a.getWindow().getDecorView();
+            for (String tag : new String[] {"nav.prayers", "qibla.open", "nav.tvs", "widgets.open"}) {
+                View entry = decor.findViewWithTag(tag);
+                check(entry != null && entry.isEnabled(), "Main destination unavailable " + tag);
+                check(entry.isSelected() == tag.equals("nav." + destination), "Wrong active destination " + tag);
+            }
+            String action = destination.equals("phone-settings") ? "navigation.back" : "nav.phone-settings";
+            check(decor.findViewWithTag(action) != null, "Missing settings toolbar action " + action);
         }
         for (String destination : new String[] {"overview", "settings", "pair"}) {
             a.page = destination;

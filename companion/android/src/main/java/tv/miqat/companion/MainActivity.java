@@ -601,7 +601,7 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                 || page.equals("updates")
                 || page.equals("overview")
                 || page.equals("settings")
-                || page.equals("phone-settings") && !section.isEmpty())
+                || page.equals("phone-settings"))
             views.iconButton(toolbar, "back", t("back"), this::back).setTag("navigation.back");
         View backButton = toolbar.findViewWithTag("navigation.back");
         if (backButton != null) backButton.setEnabled(canNavigate() || page.equals("pair"));

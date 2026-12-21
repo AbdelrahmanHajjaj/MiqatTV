@@ -22,6 +22,11 @@ final class PhoneSizeCheck {
             for (String lang : new String[] {"en", "ar"})
                 for (int size = 80; size <= 150; size += 10) {
                     Map<String, String> display = new LinkedHashMap<>();
+                    display.put("prayer.location-ready", "true");
+                    display.put("prayer.location", "cairo");
+                    display.put("prayer.latitude", "30.0444");
+                    display.put("prayer.longitude", "31.2357");
+                    display.put("appearance.prayers", "all");
                     display.put("display.size", Integer.toString(size));
                     display.put("display.clock", "12");
                     original.changed(display).save(c);
@@ -33,6 +38,10 @@ final class PhoneSizeCheck {
                     active[0] = a;
                     final int expected = size;
                     PhoneUiCheck.on(test, () -> a.tab("prayers"));
+                    LiveUiCheck.untilUi(test, () -> {
+                        View first = a.body.findViewWithTag("phone.prayer.fajr");
+                        return first != null && first.isLaidOut() && !a.body.isLayoutRequested();
+                    });
                     PhoneUiCheck.on(
                             test,
                             () -> {
@@ -65,11 +74,11 @@ final class PhoneSizeCheck {
                                                 && visible.height() == nav.getHeight(),
                                         "Navigation clipped at " + expected);
                                 for (String destination :
-                                        new String[] {"prayers", "tvs", "phone-settings"}) {
+                                        new String[] {"nav.prayers", "qibla.open", "nav.tvs", "widgets.open"}) {
                                     TextView button =
                                             a.getWindow()
                                                     .getDecorView()
-                                                    .findViewWithTag("nav." + destination);
+                                                    .findViewWithTag(destination);
                                     PhoneUiCheck.check(
                                             button != null && button.getHeight() >= a.views.dp(48),
                                             "Small navigation touch target");
@@ -86,7 +95,7 @@ final class PhoneSizeCheck {
                                             a.body.findViewWithTag("phone.prayer." + prayer);
                                     PhoneUiCheck.check(
                                             cell != null && cell.getHeight() >= a.views.dp(48),
-                                            "Prayer card touch target");
+                                            "Prayer card touch target " + prayer + " at " + expected + ": " + (cell == null ? "missing" : cell.getHeight()));
                                     PhoneUiCheck.check(
                                             cell.getTop() >= 0
                                                     && cell.getBottom()
