@@ -223,7 +223,14 @@ final class WidgetRenderer {
             if (options.date) title += (title.isEmpty() ? "" : "\n") + date.format(new Date(now));
             view.setInt(R.id.widget_title, "setMaxLines", narrow ? 4 : options.hijri && options.date ? 2 : 1);
             int dateHeight = narrow ? 96 : options.hijri && options.date ? 56 : 28;
-            view.setInt(R.id.widget_title, "setHeight", dp(Math.min(dateHeight, Math.round(height * (narrow ? .4f : .27f)))));
+            int dateSpace = Math.min(dateHeight, Math.round(height * (narrow ? .4f : .27f)));
+            view.setInt(R.id.widget_title, "setHeight", dp(dateSpace));
+            if (twin) {
+                int column = (width - 2 * inset) / 3;
+                int dial = Math.min(column, height - 2 * verticalInset - (title.isEmpty() ? 0 : dateSpace));
+                int clearance = dp(Math.max(3, (column - Math.round(dial * .79f)) / 2));
+                view.setViewPadding(R.id.widget_next_remaining, clearance, 0, clearance, 0);
+            }
             if (!twin) view.setInt(R.id.widget_next_remaining, "setHeight", dp(Math.max(9, Math.min(24, height / 5))));
             view.setTextColor(R.id.widget_title, ink);
             if (narrow) {

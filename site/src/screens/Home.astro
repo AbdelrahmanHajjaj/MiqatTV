@@ -32,6 +32,7 @@ const more = ar ? ['يوتيوب ميوزك', 'متجر Play', 'مشغل الو�
 const allCount = 14;
 const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this opens' };
 ---
+<div class="water-stars" aria-hidden="true"></div>
 <div class="home-scroll"><div class="home-canvas" dir={ar ? 'rtl' : 'ltr'}>
 <div class="home-header"><div class="when">
   <div class="clock display num" data-k="clock" set:html={m.html.clock} />
@@ -184,6 +185,13 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
     color:var(--color-gold-400); pointer-events:none;
   }
   :global(.tv[data-water][data-countdown="0"]) .home-countdown :global(.arch) { opacity:0; }
+  @keyframes glimmer { 0%,100% { opacity:.23; } 50% { opacity:.64; } }
+  @media (prefers-reduced-motion:no-preference) {
+    :global(.tv[data-reduced="false"][data-night-sky]) .water-stars {
+      position:absolute; top:8.5%; left:13%; width:4px; height:4px; border-radius:50%; pointer-events:none;
+      background:#ffefd1; box-shadow:1133px 92px #ffefd1; animation:glimmer 16s ease-in-out infinite;
+    }
+  }
   @keyframes water-pulse { 50% { opacity:.68; } }
   @media (prefers-reduced-motion:no-preference) {
     :global(.tv[data-reduced="false"]) .water-ring [data-progress] { animation:water-pulse 10s ease-in-out infinite; }

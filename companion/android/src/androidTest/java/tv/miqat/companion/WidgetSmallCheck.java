@@ -236,7 +236,7 @@ final class WidgetSmallCheck {
         for(float font:new float[]{1f,2f}) for(String shape:WidgetOptions.SHAPES) {
             Configuration config=new Configuration(c.getResources().getConfiguration());config.fontScale=font;
             Context context=c.createConfigurationContext(config);
-            WidgetOptions options=new WidgetOptions();options.layout="next";options.shape=shape;
+            WidgetOptions options=new WidgetOptions();options.layout="next";options.shape=shape;options.scene="miqat_signature";
             for(int[] dimensions:new int[][]{{340,80},{340,100},{340,180},{80,320},{80,80}}) {
                 int width=dimensions[0],height=dimensions[1];
                 View view=WidgetRenderer.create(context,options,width,height,now).apply(context,new FrameLayout(context));measure(view,a,width,height);

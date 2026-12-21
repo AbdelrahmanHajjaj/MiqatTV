@@ -28,6 +28,8 @@ final class PhoneHome {
     private TextView countdown, status, clockTime;
     private PlaybackWave playback;
     private tv.miqat.ui.Stillwater.Dial dial;
+    private tv.miqat.ui.Stillwater.Stars stars;
+    private int skyPrayer;
     private double intervalStart;
     private String dialTime(long target, long now) {
         long seconds = Math.max(0, (target - now + 999) / 1000);
@@ -93,6 +95,7 @@ final class PhoneHome {
                             a.render();
                             return;
                         }
+                        if (prayerHome && stars != null) stars.tick(now, a.views.motionEnabled(), skyPrayer);
                         if (countdown != null && nextTime > 0) {
                             updateTimer(now);
                         }
@@ -138,6 +141,7 @@ final class PhoneHome {
 
     void render(long now) throws Exception {
         clockTime = null;
+        stars = null;
         dial = null;
         countdown = null;
         status = null;
@@ -176,6 +180,8 @@ final class PhoneHome {
             View sky = new View(a);
             sky.setBackground(new tv.miqat.ui.Stillwater(a.ground, a.surface, a.accent, selection.getNext().getNext()));
             frame.addView(sky, 0, new FrameLayout.LayoutParams(-1, -1));
+            skyPrayer = selection.getNext().getNext();
+            stars = new tv.miqat.ui.Stillwater.Stars(frame, a.views.dp(2));
             hero.setBackgroundColor((a.ground & 0xffffff) | 0x45000000);
         }
         if (layout.getShowsCountdown()) {

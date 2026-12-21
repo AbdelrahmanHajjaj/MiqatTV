@@ -68,6 +68,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
     private HomeLayout home;
     private View countdownPanel;
     private tv.miqat.ui.Stillwater landscape;
+    private tv.miqat.ui.Stillwater.Stars stars;
     private tv.miqat.ui.Stillwater.Dial dial;
     private PrayerDay day;
     private long lastMinute = -1;
@@ -224,6 +225,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         landscape = signature ? new tv.miqat.ui.Stillwater(Palette.LAPIS_950, Palette.LAPIS_700,
                 Palette.GOLD_200, day == null ? 3 : day.nextIndex) : null;
         if (landscape != null) root.setBackground(landscape);
+        stars = landscape == null ? null : new tv.miqat.ui.Stillwater.Stars(root, Math.max(2, Ui.ipx(4)));
         if (Appearance.surface().modern()) { display = ui400; displayBold = ui600; }
         java.util.Arrays.fill(nodePackage, null);
         java.util.Arrays.fill(nodes, null);
@@ -737,7 +739,9 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
             renderMinute(now);
         }
         if (landscape != null) landscape.setPrayer(day.nextIndex);
-        if (dial != null) dial.tick(now.getTime(), Appearance.motion(1) > 0);
+        boolean motion = Appearance.motion(1) > 0 && android.animation.ValueAnimator.areAnimatorsEnabled();
+        if (stars != null) stars.tick(now.getTime(), motion, day.nextIndex);
+        if (dial != null) dial.tick(now.getTime(), motion);
         if (dial != null && Double.isFinite(day.intervalStart))
             dial.progress(tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(
                     day.intervalStart, day.nextTime.getTime(), now.getTime()));

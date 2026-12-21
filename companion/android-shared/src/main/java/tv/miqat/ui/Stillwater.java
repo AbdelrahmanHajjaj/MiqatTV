@@ -11,6 +11,9 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.view.View;
+import android.widget.FrameLayout;
 
 /** Theme-tinted vector scene. Geometry and gradients change only at prayer or size boundaries. */
 public final class Stillwater extends Drawable {
@@ -108,6 +111,38 @@ public final class Stillwater extends Drawable {
     @Override public void setColorFilter(ColorFilter filter) { brush.setColorFilter(filter); }
     @SuppressWarnings("deprecation")
     @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+
+    /** Two tiny alpha layers on the visible host clock, outside the wallpaper display list. */
+    public static final class Stars {
+        private final View[] dots = new View[2];
+        public Stars(FrameLayout host, int diameter) {
+            for (int i = 0; i < dots.length; i++) {
+                View star = new View(host.getContext());
+                GradientDrawable dot = new GradientDrawable();
+                dot.setShape(GradientDrawable.OVAL);
+                dot.setColor(0xffffefd1);
+                star.setBackground(dot);
+                star.setAlpha(0);
+                star.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                host.addView(star, new FrameLayout.LayoutParams(diameter, diameter));
+                dots[i] = star;
+            }
+            host.addOnLayoutChangeListener((v, left, top, right, bottom, oldL, oldT, oldR, oldB) -> {
+                for (int i = 0; i < dots.length; i++) {
+                    dots[i].setX(v.getWidth() * (i == 0 ? .13f : .72f));
+                    dots[i].setY(v.getHeight() * (i == 0 ? .085f : .17f));
+                }
+            });
+        }
+
+        public void tick(long now, boolean motion, int prayer) {
+            boolean night = motion && (prayer == 0 || prayer == 5);
+            for (int i = 0; i < dots.length; i++) {
+                long period = i == 0 ? 14000L : 19000L;
+                dots[i].setAlpha(night ? .43f + .21f * (float) Math.cos((now % period) * 2 * Math.PI / period) : 0);
+            }
+        }
+    }
 
     /** Draw separately from the static scene so only this area needs a progress update. */
     public static final class Dial extends Drawable {

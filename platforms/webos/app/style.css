@@ -459,3 +459,12 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 [data-layout=mihrab] .water-ring ~ .arch-info .card-metadata > div { text-align:center; }
 [data-layout=mihrab] .water-ring ~ .arch-info { top:360px; }
 [data-layout=mihrab] .water-ring ~ .arch-info .countdown { font-size:86px; margin-top:20px; }
+
+[data-reduce-motion=false] .water-sky[data-prayer="0"]:after,
+[data-reduce-motion=false] .water-sky[data-prayer="5"]:after {
+  content:""; position:absolute; top:8.5%; left:13%; width:4px; height:4px; border-radius:50%;
+  background:#ffefd1; box-shadow:1133px 92px #ffefd1;
+  -webkit-animation:water-stars 16s ease-in-out infinite; animation:water-stars 16s ease-in-out infinite;
+}
+@-webkit-keyframes water-stars { 0%,100% { opacity:.23; } 50% { opacity:.64; } }
+@keyframes water-stars { 0%,100% { opacity:.23; } 50% { opacity:.64; } }

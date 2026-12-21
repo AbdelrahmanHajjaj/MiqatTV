@@ -35,6 +35,7 @@ onScreen('home', (stage, signal) => {
       }
       $('.water-ring [data-progress]').setAttribute('stroke-dasharray', Math.round(1298 * c.day.progress) + ' 1800');
     } else delete stage.dataset.water;
+    stage.toggleAttribute('data-night-sky', !!stage.dataset.water && [0, 5].includes(c.day.nextIndex));
     $('.pills').classList.toggle('icons-only', !c.prefs.quickLabels);
     stage.dataset.homeLayout = c.prefs.homeLayout === 'classic' ? 'classic' : 'two_rows';
     const h = homeLayout(c.prefs, stage.querySelectorAll('.fav').length, c.t.ar);
