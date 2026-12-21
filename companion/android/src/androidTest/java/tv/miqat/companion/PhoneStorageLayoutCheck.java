@@ -21,10 +21,11 @@ final class PhoneStorageLayoutCheck {
         String edited = saved.changed(Map.of("reminders.volume", "35")).serialize();
         JSONObject output = new JSONObject(edited);
         JSONObject raw = output.getJSONObject("values");
-        if (!Integer.valueOf(data.version).equals(output.get("version")) || raw.length() != fields.size())
-            throw new AssertionError("Unrelated volume edit changed stored phone fields");
-        for (Map.Entry<String, String> field : fields.entrySet())
-            if (!field.getValue().equals(raw.get(field.getKey()))) throw new AssertionError("Changed phone field: " + field.getKey());
+        if (output.getInt("version") != 18 || raw.length() != data.idsAt(18).size()
+                || !PhoneStore.parse(data, edited).values.equals(fields))
+            throw new AssertionError("Unrelated volume edit changed stored phone fields or broke rollback");
+        for (String key : data.idsAt(18))
+            if (!fields.get(key).equals(raw.get(key))) throw new AssertionError("Changed phone field: " + key);
         raw.put("appearance.mihrab-opacity", "71");
         try {
             PhoneStore.parse(data, output.toString());
