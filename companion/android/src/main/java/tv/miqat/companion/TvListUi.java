@@ -122,7 +122,7 @@ final class TvListUi {
         tile.setTag(tag);
         tile.setBackground(new RippleDrawable(
                 ColorStateList.valueOf((a.accent & 0x00ffffff) | 0x33000000),
-                a.views.background(a.surface, 20), null));
+                a.views.panel(24), null));
         tile.setPadding(a.views.dp(8), a.views.dp(8), a.views.dp(8), a.views.dp(8));
         tile.setFocusable(true);
         tile.setContentDescription(name + ", " + platform + ", " + status);
@@ -132,7 +132,10 @@ final class TvListUi {
         tile.getLayoutParams().height = ViewGroup.LayoutParams.MATCH_PARENT;
 
         FrameLayout thumbnail = new FrameLayout(a);
-        thumbnail.setBackground(a.views.background(a.color("lapis-700"), 14));
+        thumbnail.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{a.color("lapis-700"), a.ground}));
+        ((android.graphics.drawable.GradientDrawable) thumbnail.getBackground()).setCornerRadius(a.views.dp(18));
         tile.addView(thumbnail, new LinearLayout.LayoutParams(-1, a.views.dp(96)));
         ImageView image = new ImageView(a);
         image.setImageDrawable(Icons.get(a, "tv", a.accent));

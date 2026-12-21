@@ -177,7 +177,8 @@ public class SettingsActivity extends Screen {
         rowsTop = largeUi ? headerTop + 104 : ROWS_TOP;
 
         View side = new View(this);
-        side.setBackgroundColor(Palette.LAPIS_950);
+        side.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Palette.LAPIS_950, Palette.LAPIS_900}));
         place(side, 0, 0, largeUi ? sideStart + 464 : Tokens.LAYOUT_SETTINGS_SIDEBAR_WIDTH, 1080);
 
         LinearLayout head = new LinearLayout(this);
@@ -252,7 +253,7 @@ public class SettingsActivity extends Screen {
         v.setSingleLine(true);
         b.addView(v, new FrameLayout.LayoutParams(-1, -1));
         navLabel[i] = v;
-        b.setLook(f -> styleNav(i));
+        b.outlined(false).setLook(f -> styleNav(i));
         b.setOnFocusChangeListener((view, focused) -> {
             if (!focused) return;
             // Rebuilding rows can briefly focus the sidebar before restoring the row.
@@ -271,7 +272,7 @@ public class SettingsActivity extends Screen {
         boolean focused = nav[i] != null && nav[i].isFocused();
         boolean open = i == section;
         if (nav[i] != null) nav[i].setRest(open ? Palette.LAPIS_800 : 0, Palette.GOLD_400, open ? 2 : 0);
-        navLabel[i].setTextColor(focused ? Palette.LAPIS_900 : (open ? Palette.PLASTER_100 : Palette.MIST_400));
+        navLabel[i].setTextColor(focused ? Palette.LAPIS_900 : (open ? Palette.GOLD_200 : Palette.MIST_400));
     }
 
     private void showSection() {
@@ -1048,7 +1049,7 @@ public class SettingsActivity extends Screen {
         r.tile = new FocusTile(this, 16);
         r.tile.setTag(r);
         r.tile.setFocusScale(Tokens.FOCUS_SCALE_SETTINGS_ROW);
-        r.tile.setRest(Palette.LAPIS_800, 0, 0);
+        r.tile.outlined(false).setRest(Palette.LAPIS_800, Palette.LINE_SOFT, 1);
         if (r.kind == CAROUSEL) {
             r.tile.setFocusDecoration(false);
             r.tile.setFocusScale(1f);

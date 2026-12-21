@@ -167,9 +167,15 @@ final class CompanionViews {
         return g;
     }
 
+    GradientDrawable panel(int radius) {
+        GradientDrawable panel = background(a.surface, radius);
+        panel.setStroke(dp(1), (a.muted & 0xffffff) | 0x26000000);
+        return panel;
+    }
+
     LinearLayout card(LinearLayout parent) {
         LinearLayout c = column();
-        c.setBackground(background(a.surface, 24));
+        c.setBackground(panel(22));
         c.setPadding(dp(18), dp(16), dp(18), dp(16));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = dp(12);
@@ -180,7 +186,7 @@ final class CompanionViews {
     LinearLayout navigationGroup(LinearLayout parent) {
         LinearLayout group = column();
         group.setTag("navigation.group");
-        group.setBackground(background(a.surface, 20));
+        group.setBackground(panel(22));
         group.setClipToOutline(true);
         group.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
         group.setDividerDrawable(new android.graphics.drawable.ColorDrawable((a.muted & 0xffffff) | 0x22000000) {
@@ -320,19 +326,22 @@ final class CompanionViews {
     LinearLayout navigationRow(
             LinearLayout parent, String icon, String title, String subtitle, Runnable action) {
         LinearLayout row = horizontal(parent);
-        row.setMinimumHeight(dp(56));
-        row.setPadding(dp(12), dp(5), dp(12), dp(5));
+        boolean grouped = "navigation.group".equals(parent.getTag());
+        row.setMinimumHeight(dp(60));
+        row.setPadding(dp(14), dp(6), dp(14), dp(6));
         row.setBackground(
                 new RippleDrawable(
                         ColorStateList.valueOf((a.accent & 0x00ffffff) | 0x22000000),
-                        background(a.surface, 20),
+                        grouped ? background(0, 16) : panel(20),
                         null));
         LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) row.getLayoutParams();
         lp.bottomMargin = "navigation.group".equals(parent.getTag()) ? 0 : dp(4);
         ImageView glyph = new ImageView(a);
         glyph.setImageDrawable(Icons.get(a, icon, a.accent));
         glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams image = new LinearLayout.LayoutParams(dp(26), dp(26));
+        glyph.setPadding(dp(7), dp(7), dp(7), dp(7));
+        glyph.setBackground(background((a.accent & 0xffffff) | 0x19000000, 12));
+        LinearLayout.LayoutParams image = new LinearLayout.LayoutParams(dp(36), dp(36));
         image.setMarginEnd(dp(12));
         row.addView(glyph, image);
         TextView label = text(title, 14, a.ink);

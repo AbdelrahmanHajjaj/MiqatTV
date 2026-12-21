@@ -129,6 +129,11 @@ final class PrayerDock {
     private View content() {
         Text t = Screen.loadText(service);
         LinearLayout panel = QuickMenus.panel(service, null);
+        GradientDrawable bar = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Palette.LAPIS_800, Palette.LAPIS_950});
+        bar.setCornerRadius(Ui.px(32));
+        bar.setStroke(Ui.ipx(1), Palette.LINE_SOFT);
+        panel.setBackground(bar);
         panel.setPadding(Ui.ipx(Tokens.SPACE_4), Ui.ipx(Tokens.LAYOUT_PRAYER_DOCK_PADDING_BLOCK), Ui.ipx(Tokens.SPACE_4), Ui.ipx(Tokens.LAYOUT_PRAYER_DOCK_PADDING_BLOCK));
         panel.setOrientation(LinearLayout.HORIZONTAL); panel.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout prayers = new LinearLayout(service);
@@ -200,8 +205,8 @@ final class PrayerDock {
             boolean past = !upcoming && !day.times[i].after(now);
             int color = current ? Palette.LAPIS_900 : upcoming ? Palette.GOLD_400 : past ? Palette.MIST_400 : Palette.PLASTER_100;
             GradientDrawable cell = new GradientDrawable(); cell.setCornerRadius(Ui.px(Tokens.RADIUS_CELL));
-            cell.setColor(current ? Palette.PLASTER_100 : past ? Palette.LAPIS_800_60 : Palette.LAPIS_800);
-            cell.setStroke(Ui.ipx(upcoming ? Tokens.BORDER_CHIP_WIDTH : Tokens.BORDER_THIN), upcoming ? Palette.GOLD_400 : Palette.LINE_SOFT);
+            cell.setColor(current ? Palette.PLASTER_100 : upcoming ? Palette.LAPIS_700 : 0);
+            cell.setStroke(Ui.ipx(upcoming ? Tokens.BORDER_CHIP_WIDTH : Tokens.BORDER_THIN), upcoming ? Palette.GOLD_400 : 0);
             cells[i].setBackground(cell);
             tags[i].setText(current ? t.nowTag() : upcoming ? t.nextTag() : "");
             tags[i].setTextColor(color); this.names[i].setTextColor(color); times[i].setTextColor(color);

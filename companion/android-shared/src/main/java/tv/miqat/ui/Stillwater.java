@@ -20,6 +20,11 @@ public final class Stillwater extends Drawable {
     private static final int[] SKY = {0xff4a577d, 0, 0xfff9ce61, 0xff33737b, 0xff874862, 0xff182953};
     private static final int[] LIGHT = {0xffffb897, 0, 0xfffff2a0, 0xffedc28c, 0xffff995a, 0xff645687};
     private final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final Path DOME = new Path(), TOWER = new Path();
+    static {
+        SignatureShape.dome(DOME);
+        SignatureShape.tower(TOWER);
+    }
     private final Path[] hills = new Path[4];
     private final int[] colors = new int[4];
     private final int ground, hill, gold;
@@ -33,12 +38,8 @@ public final class Stillwater extends Drawable {
         for (int layer = 0; layer < hills.length; layer++) {
             Path path = hills[layer] = new Path();
             path.moveTo(0, 720);
-            for (int x = 0; x <= 1280; x += 8) {
-                double edge = Math.pow(Math.abs(x - 640) / 640.0, 1.55);
-                double ripple = 20 * Math.sin(x / 85.0 + layer * 2) + 9 * Math.cos(x / 41.0 - layer)
-                        + 3 * Math.cos(x / 16.0);
-                path.lineTo(x, (float) (370 + layer * 32 - edge * 95 + ripple * (.4 + edge)));
-            }
+            int[] row = SignatureShape.RIDGES[layer];
+            for (int x = 0; x < row.length; x++) path.lineTo(x * 4, row[x] / 10f);
             path.lineTo(1280, 720);
             path.close();
         }
@@ -62,7 +63,7 @@ public final class Stillwater extends Drawable {
         colors[0] = mix(hill, horizon, 33);
         colors[1] = mix(hill, horizon, 14);
         colors[2] = mix(hill, ground, 48);
-        colors[3] = mix(hill, ground, 83);
+        colors[3] = mix(hill, ground, 94);
         invalidateSelf();
     }
 
@@ -86,25 +87,29 @@ public final class Stillwater extends Drawable {
             brush.setColor(colors[i]);
             canvas.drawPath(hills[i], brush);
         }
-        canvas.drawColor((ground & 0xffffff) | 0x3d000000);
+        canvas.drawColor((ground & 0xffffff) | 0x1c000000);
         canvas.restoreToCount(save);
     }
 
     private void mosque(Canvas canvas) {
-        brush.setColor(colors[2]);
-        canvas.drawCircle(977, 316, 32, brush);
-        canvas.drawRect(937, 314, 1017, 470, brush);
-        canvas.drawRect(976, 270, 978, 292, brush);
-        for (int x = 920; x <= 1034; x += 114) {
-            canvas.drawRect(x - 4, 244, x + 4, 470, brush);
-            canvas.drawRect(x - 7, 265, x + 7, 270, brush);
-            canvas.drawRect(x - 1, 230, x + 1, 250, brush);
+        int saved = canvas.save();
+        canvas.translate(985, 352);
+        brush.setColor(mix(hill, ground, 27));
+        canvas.drawPath(DOME, brush);
+        canvas.drawRect(-1, -93, 1, -72, brush);
+        for (float[] tower : SignatureShape.TOWERS) {
+            int position = canvas.save();
+            canvas.translate(tower[0], tower[1]);
+            canvas.scale(tower[2], tower[2]);
+            canvas.drawPath(TOWER, brush);
+            canvas.restoreToCount(position);
         }
         if (prayer == 0 || prayer >= 4) {
-            brush.setColor(gold);
-            for (int x = 945; x <= 1009; x += 8)
-                canvas.drawRoundRect(x, 327, x + 3, 338, 2, 2, brush);
+            brush.setColor(mix(hill, gold, 74));
+            for (int x = -34; x <= 30; x += 8)
+                canvas.drawRoundRect(x, -20, x + 3, -11, 1.5f, 1.5f, brush);
         }
+        canvas.restoreToCount(saved);
     }
 
     @Override public void setAlpha(int alpha) { brush.setAlpha(alpha); }
@@ -160,7 +165,7 @@ public final class Stillwater extends Drawable {
         }
         public Dial(int ground, int accent) {
             this.accent = accent;
-            tint = (ground & 0xffffff) | 0x99000000;
+            tint = (ground & 0xffffff) | 0x70000000;
             pen.setStrokeCap(Paint.Cap.ROUND);
         }
         public void progress(double fraction) {
@@ -173,7 +178,7 @@ public final class Stillwater extends Drawable {
             float radius = Math.min(b.width(), b.height()) * .48f;
             circle.set(b.exactCenterX() - radius, b.exactCenterY() - radius,
                     b.exactCenterX() + radius, b.exactCenterY() + radius);
-            pen.setStrokeWidth(Math.max(1, radius / 48));
+            pen.setStrokeWidth(Math.max(1, radius / 58));
         }
         @Override public void draw(Canvas canvas) {
             pen.setStyle(Paint.Style.FILL);
@@ -190,10 +195,10 @@ public final class Stillwater extends Drawable {
             pen.setStyle(Paint.Style.FILL);
             float x = circle.centerX() + r * (float) Math.cos(angle);
             float y = circle.centerY() + r * (float) Math.sin(angle);
-            canvas.drawCircle(x, y, r * .038f, pen);
+            canvas.drawCircle(x, y, r * .043f, pen);
             if (glow > 0) {
                 pen.setAlpha(glow);
-                canvas.drawCircle(x, y, r * .078f, pen);
+                canvas.drawCircle(x, y, r * .088f, pen);
             }
         }
         @Override public void setAlpha(int alpha) { pen.setAlpha(alpha); }

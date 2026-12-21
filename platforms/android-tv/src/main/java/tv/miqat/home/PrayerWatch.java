@@ -166,9 +166,9 @@ final class PrayerWatch {
         card.setLayoutDirection(t.ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         card.setPadding(Ui.ipx(28), Ui.ipx(24), Ui.ipx(28), 0);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Palette.LAPIS_900);
-        bg.setCornerRadius(Ui.px(24));
-        bg.setStroke(Ui.ipx(2), Palette.GOLD_400);
+        bg.setColors(new int[]{Palette.LAPIS_800, Palette.LAPIS_950});
+        bg.setCornerRadius(Ui.px(34));
+        bg.setStroke(Ui.ipx(2), Palette.GOLD_400_60);
         card.setBackground(bg);
         card.setClipToOutline(true);
         card.setClipToPadding(false);

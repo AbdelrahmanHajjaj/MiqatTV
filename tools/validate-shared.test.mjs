@@ -16,7 +16,7 @@ try {
   }
   cpSync(join(root, 'shared/data'), join(fixture, 'shared/data'), {recursive: true});
   mkdirSync(join(fixture, 'shared/design'));
-  for (const name of readdirSync(join(root, 'shared/design')).filter(name => name.endsWith('.json'))) {
+  for (const name of readdirSync(join(root, 'shared/design')).filter(name => name.endsWith('.json') || name === 'background-art.mjs')) {
     copyFileSync(join(root, 'shared/design', name), join(fixture, 'shared/design', name));
   }
   assert.ok(!existsSync(join(fixture, 'platforms')) && !existsSync(join(fixture, 'site')));

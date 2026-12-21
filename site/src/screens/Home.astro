@@ -60,7 +60,7 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
 </div>
 </div>
 <div class="home-body"><div class="home-countdown">
-  <svg class="water-ring" viewBox="0 0 600 600" aria-hidden="true"><g transform="rotate(140 300 300)" stroke-width="3"><circle cx="300" cy="300" r="286" fill="none" stroke="currentColor" opacity=".36" stroke-dasharray="1298 1800"/><circle data-progress="true" cx="300" cy="300" r="286" fill="none" stroke="currentColor" stroke-linecap="round" stroke-dasharray="0 1800"/></g></svg>
+  <svg class="water-ring" viewBox="0 0 600 600" aria-hidden="true"><g transform="rotate(140 300 300)" stroke-width="3"><circle cx="300" cy="300" r="286" fill="none" stroke="currentColor" opacity=".36" stroke-dasharray="1298 1800"/><circle data-progress="true" cx="300" cy="300" r="286" fill="none" stroke="currentColor" stroke-linecap="round" stroke-dasharray="0 1800"/><g data-marker="true" fill="currentColor"><circle cx="586" cy="300" r="24" opacity=".2"/><circle cx="586" cy="300" r="12"/></g></g></svg>
   <Arch ctx={ctx} model={arch} infoTop={340} subSize={20} subGap={0} sub2Color="var(--color-gold-200)" sub2Gap={0}>
     <div slot="metadata" class="card-metadata">
       <div class="hdate card-hijri" data-k="hdate" set:html={m.html.hdate} />
@@ -267,7 +267,7 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
     .when .gdate { font-size:20px; }
     .home-countdown .water-ring { top:0 !important; inset-inline-start:20px; width:508px !important; height:508px !important; background:color-mix(in srgb,var(--color-lapis-950) 42%,transparent); }
     .home-countdown :global(.info) { padding-bottom:0 !important; }
-    .home-countdown :global(.info .count) { font-family:Alexandria, sans-serif; font-variant-numeric:tabular-nums; }
+    .home-countdown :global(.info .count) { font-family:Marcellus, Alexandria, sans-serif; font-weight:400; font-variant-numeric:tabular-nums; }
     .cells :global(.cell[data-state=past]) { opacity:1; color:var(--color-mist-400); }
     .cells :global(.cell .prayer-head) { justify-self:end; margin-inline-end:12px; }
     .cells :global(.cell .name) { justify-self:start; }
@@ -294,7 +294,22 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
     .fav-label,.more-label,.more:not(.all) { display:none; }
     .pills { display:contents; }
     .pill, .fav, .all, .gear { position:absolute; display:flex; flex-direction:column; gap:10px; justify-content:center; align-items:center; text-align:center; font-size:21px; padding:6px; border-radius:26px; }
-    .all { white-space:nowrap; }
+    .all { white-space:normal; }
+    :is(.fav,.all,.gear,[data-open-radio],[data-qibla]) {
+      background:transparent !important; color:var(--color-plaster-100) !important;
+      outline:none !important; box-shadow:none !important; border:0 !important;
+      justify-content:flex-start; padding:0; gap:14px; line-height:1.24;
+    }
+    :is(.fav,.all,.gear,[data-open-radio],[data-qibla]) > :global(svg),
+    .all .dock-caption, .radio-pill :is(.radio-off,.bars) {
+      box-sizing:border-box; width:94px !important; height:94px !important; padding:25px;
+      flex:none; background:var(--color-lapis-800); border-radius:25px;
+    }
+    :is(.fav,.all,.gear,[data-open-radio],[data-qibla]):focus > :global(svg),
+    .all:focus .dock-caption,.radio-pill:focus :is(.radio-off,.bars) {
+      background:var(--color-plaster-100); color:var(--color-lapis-950);
+      box-shadow:0 0 0 5px var(--color-lapis-950),0 0 0 9px var(--color-plaster-100);
+    }
     .dock-caption,.pill .pill-label { display:block; }
     [data-open-wifi] .pill-label,[data-open-inputs] .pill-label { display:none; }
     .fav :global(.app-icon) { width:46px; height:46px; }
@@ -349,4 +364,6 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
 
   .toast { position: absolute; inset-inline-end: var(--space-safe-inline); bottom: var(--space-safe-block); max-width: var(--layout-toast-width); padding: 24px 32px; border-radius: var(--radius-panel); background: var(--color-plaster-100); color: var(--color-lapis-900); font-size: var(--font-size-body); }
   .toast[hidden] { display: none; }
+  .card,.radio-card { border-radius:34px; background:linear-gradient(var(--color-lapis-800),var(--color-lapis-950)); }
+  :global(.tv[data-centered]) .water-ring [data-marker] { color:var(--color-gold-200); }
 </style>

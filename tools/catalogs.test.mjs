@@ -1,3 +1,4 @@
+import { signature, stillwaterSvg, callMosque } from '../shared/design/background-art.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -8,6 +9,17 @@ import { renderText, validateStrings, renderLiterals, validateFormatText, valida
 import { validateIcons, validatePrayerIcons, validateAppearance } from './design.mjs';
 import './ui-contract.test.mjs';
 import './tv-ui-profile.test.mjs';
+
+const skyPalette = { 'lapis-950': '#123', 'lapis-900': '#234', 'gold-400': '#fed' };
+const noon = stillwaterSvg(skyPalette, 2);
+const night = stillwaterSvg(skyPalette, 5);
+for (const scene of [noon, night, callMosque()]) {
+  assert.equal(scene.split(signature.tower).length - 1, 4);
+  assert.ok(scene.includes(signature.dome));
+}
+assert.equal(noon.match(/<polygon /g).length, 4);
+assert.ok(!noon.includes('<circle') && !noon.includes('rx="1.5"'));
+assert.ok(night.includes('<circle') && night.includes('rx="1.5"'));
 import './changelog.test.mjs';
 
 const cities = JSON.parse(readFileSync(new URL('../shared/data/cities.json', import.meta.url)));

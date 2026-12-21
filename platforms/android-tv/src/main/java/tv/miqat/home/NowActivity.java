@@ -63,7 +63,7 @@ public class NowActivity extends Screen {
         time = new Date(getIntent().getLongExtra("time", System.currentTimeMillis()));
         readClockFormat();
         newRoot(false);
-        root.setBackground(new CallFrame(this));
+        root.setBackground(new CallFrame(this, prayer));
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);

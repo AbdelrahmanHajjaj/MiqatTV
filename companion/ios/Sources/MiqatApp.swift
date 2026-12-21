@@ -285,12 +285,6 @@ struct PrayerHome: View {
             let rows = layout.prayerRows(selection: selection)
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    if let resumeSetup, !preferences.setupFinished {
-                        Button(action: resumeSetup) {
-                            Label(preferences.text("setup_resume"), systemImage: "gearshape")
-                        }
-                        .phoneArtworkButton(appearance)
-                    }
                     VStack(alignment: .leading, spacing: 16) {
                         Text(preferences.text("phone_greeting")).font(.title2.weight(.semibold))
                         Text(preferences.arabic ? "ميقات" : "Miqat").font(.largeTitle.bold())
@@ -326,6 +320,12 @@ struct PrayerHome: View {
                     .background(PhoneAppearance.color("lapis-800", preferences: appearance), in: .rect(cornerRadius: 16))
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("phone.home.date-city")
+                    if let resumeSetup, !preferences.setupFinished {
+                        Button(action: resumeSetup) {
+                            Label(preferences.text("setup_resume"), systemImage: "gearshape")
+                        }
+                        .phoneArtworkButton(appearance)
+                    }
                     if let rows {
                         if !rows.isEmpty { PrayerTimesList(preferences: appearance, rows: rows, editable: !preview) }
                     } else {
@@ -419,20 +419,22 @@ struct PrayerHome: View {
     @ViewBuilder
     private func countdown(_ layout: PhoneHomeLayout, next: PrayerSelection?, date: Date?, now: Date, tomorrow: Bool) -> some View {
         if layout.showsCountdown, let next, let date, preferences.prayerNames().indices.contains(Int(next.next)) {
-            VStack(alignment: .leading) {
+            let seconds = max(0, Int(ceil(date.timeIntervalSince(now))))
+            VStack(spacing: 8) {
                 PhoneNextPrayerHeading(preferences: preferences, tomorrow: tomorrow)
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(preferences.prayerNames()[Int(next.next)]).font(.title2.bold()).foregroundStyle(accent)
-                        Text(preferences.time(date))
-                    }
-                    Spacer()
-                    let seconds = max(0, Int(ceil(date.timeIntervalSince(now))))
-                    Text(preferences.displayDigits(String(format: "%d:%02d:%02d",
-                        seconds / 3600, seconds / 60 % 60, seconds % 60)))
-                        .font(.title2.monospacedDigit())
-                        .foregroundStyle(accent)
-                }
+                Text(preferences.prayerNames()[Int(next.next)]).font(.title2.bold()).foregroundStyle(accent)
+                Text(preferences.displayDigits(String(format: "%d:%02d:%02d",
+                    seconds / 3600, seconds / 60 % 60, seconds % 60)))
+                    .font(.largeTitle.monospacedDigit())
+                Text(preferences.time(date)).foregroundStyle(secondaryText)
+            }
+            .multilineTextAlignment(.center)
+            .padding(32)
+            .frame(maxWidth: .infinity)
+            .background {
+                Circle().trim(from: 0, to: 0.75)
+                    .stroke(accent.opacity(0.65), lineWidth: 1.5)
+                    .rotationEffect(.degrees(135))
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("phone.home.countdown")

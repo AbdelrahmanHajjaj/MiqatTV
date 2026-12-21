@@ -46,7 +46,15 @@ final class PhoneRadioUi {
         body.setLayoutDirection(a.ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         body.setPadding(a.views.dp(16), a.views.dp(8), a.views.dp(16), a.views.dp(12));
         LinearLayout title = a.views.horizontal(body);
-        TextView heading = a.views.text(a.t("phone_radio"), 22, a.ink);
+        android.widget.ImageView emblem = new android.widget.ImageView(a);
+        emblem.setImageDrawable(Icons.get(a, "radio", a.accent));
+        emblem.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        emblem.setPadding(a.views.dp(8), a.views.dp(8), a.views.dp(8), a.views.dp(8));
+        emblem.setBackground(a.views.background(a.ground, 16));
+        LinearLayout.LayoutParams badge = new LinearLayout.LayoutParams(a.views.dp(48), a.views.dp(48));
+        badge.setMarginEnd(a.views.dp(10));
+        title.addView(emblem, badge);
+        TextView heading = a.views.text(a.t("phone_radio"), 21, a.ink);
         heading.setTypeface(a.heading);
         title.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         a.views.iconButton(title, "close", a.t("done"), this::dismiss).setTag("radio.close");
@@ -57,6 +65,8 @@ final class PhoneRadioUi {
         playback.setTag(playbackId);
         LinearLayout controls = a.views.horizontal(body);
         controls.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        controls.setBackground(a.views.background(a.ground, 24));
+        controls.setPaddingRelative(a.views.dp(12), a.views.dp(4), a.views.dp(4), a.views.dp(4));
         status = a.views.text("", 14, a.muted);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         status.setTag("radio.status");

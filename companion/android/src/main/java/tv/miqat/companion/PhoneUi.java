@@ -326,9 +326,11 @@ final class PhoneUi {
     private void about() throws Exception {
         TextView version = a.views.text(a.t("aboutVersion") + " \u2066" + AboutMiqat.version(a) + "\u2069", 18, a.ink);
         version.setTag("phone.about.version");
-        a.body.addView(version);
-        a.body.addView(a.views.text(a.t("aboutDeveloper"), 16, a.ink));
-        a.body.addView(a.views.text(a.t("aboutSadaqah"), 14, a.muted));
+        LinearLayout release = a.views.card(a.body);
+        version.setTypeface(a.regular, android.graphics.Typeface.BOLD);
+        release.addView(version);
+        release.addView(a.views.text(a.t("aboutDeveloper"), 16, a.ink));
+        release.addView(a.views.text(a.t("aboutSadaqah"), 14, a.muted));
         if (AboutUpdates.available(a)) {
             AboutUpdates.Labels labels = updateLabels();
             a.views.button(a.body, labels.title(),
@@ -1203,6 +1205,8 @@ final class PhoneUi {
         }
         TextView status = a.views.text(a.t(PhoneAlarms.status(a, settings)), 18, a.ink);
         status.setTag("phone.health.alerts");
+        status.setBackground(a.views.panel(18));
+        status.setPadding(a.views.dp(16), a.views.dp(12), a.views.dp(16), a.views.dp(12));
         a.body.addView(status);
         boolean notifications = PhoneAlarms.notifications(a), exact = PhoneAlarms.exact(a);
         if (health) {

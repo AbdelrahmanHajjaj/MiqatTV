@@ -14,10 +14,13 @@ final class CallFrame extends Drawable {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path outline = new Path();
+    private final tv.miqat.ui.Stillwater scenery;
     private final float width;
     private float left, top;
 
-    CallFrame(Context context) {
+    CallFrame(Context context, int prayer) {
+        scenery = Appearance.signature() ? new tv.miqat.ui.Stillwater(
+                Palette.LAPIS_950, Palette.LAPIS_700, Palette.GOLD_200, prayer) : null;
         width = Ui.px(720) * Ui.factor(context);
         fill.setColor(Appearance.surface().fill(Palette.LAPIS_800));
         fill.setAlpha(255);
@@ -34,6 +37,7 @@ final class CallFrame extends Drawable {
         // Keep the canonical proportions and extend the closed end past the visible viewport.
         top = bounds.top + Math.max(Ui.px(Tokens.SPACE_8), bounds.height() - height + Ui.px(Tokens.SPACE_5));
         MiqatShape.set(outline, frameWidth, height, false);
+        if (scenery != null) scenery.setBounds(0, 0, Math.round(frameWidth), Math.round(height));
     }
 
     @Override public void draw(Canvas canvas) {
@@ -41,6 +45,13 @@ final class CallFrame extends Drawable {
         canvas.clipRect(getBounds());
         canvas.translate(left, top);
         canvas.drawPath(outline, fill);
+        if (scenery != null) {
+            int inside = canvas.save();
+            canvas.clipPath(outline);
+            scenery.draw(canvas);
+            canvas.drawColor((Palette.LAPIS_950 & 0xffffff) | 0x88000000);
+            canvas.restoreToCount(inside);
+        }
         canvas.drawPath(outline, edge);
         canvas.restoreToCount(saved);
     }

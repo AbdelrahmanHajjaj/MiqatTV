@@ -191,7 +191,11 @@ final class PhoneCalendar {
             button.setSelected(active);
             button.setTextColor(active ? a.ground : a.ink);
             String event = PhoneHijriEvents.label(a, settings, stamp, a.ar);
-            Drawable shape = a.views.background(active ? a.accent : a.surface, 24);
+            android.graphics.drawable.GradientDrawable dayShape =
+                    a.views.background(active ? a.accent : a.surface, 16);
+            if (delta == 0 && !active) dayShape.setStroke(a.views.dp(2), a.accent);
+            if (active || delta == 0) button.setTypeface(a.regular, android.graphics.Typeface.BOLD);
+            Drawable shape = dayShape;
             if (!event.isEmpty()) {
                 LayerDrawable marked = new LayerDrawable(new Drawable[] {
                         shape, a.views.background(active ? a.ground : a.accent, 2)});
@@ -262,7 +266,7 @@ final class PhoneCalendar {
             TextView event = a.views.text(eventLabel, 12, a.accent);
             event.setTag("calendar.selected.event");
             event.setPadding(a.views.dp(10), a.views.dp(6), a.views.dp(10), a.views.dp(6));
-            event.setBackground(a.views.background(a.surface, 12));
+            event.setBackground(a.views.panel(16));
             LinearLayout.LayoutParams eventSize = new LinearLayout.LayoutParams(-1, -2);
             eventSize.bottomMargin = a.views.dp(8);
             timetable.addView(event, eventSize);
@@ -273,7 +277,7 @@ final class PhoneCalendar {
                 LinearLayout row = a.views.horizontal(timetable);
                 row.setMinimumHeight(a.views.dp(48));
                 row.setPadding(a.views.dp(8), a.views.dp(4), a.views.dp(8), a.views.dp(4));
-                row.setBackground(a.views.background(a.surface, 16));
+                row.setBackground(a.views.panel(18));
                 ((LinearLayout.LayoutParams) row.getLayoutParams()).bottomMargin = a.views.dp(4);
                 ImageView glyph = new ImageView(a);
                 glyph.setImageDrawable(Icons.get(a, PhoneStore.PRAYERS[i], a.accent));

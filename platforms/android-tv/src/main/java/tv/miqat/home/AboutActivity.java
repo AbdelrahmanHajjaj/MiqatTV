@@ -263,7 +263,7 @@ public final class AboutActivity extends Screen implements tv.miqat.companion.ab
     }
 
     private FocusTile action(String title, Runnable run) {
-        FocusTile tile = new FocusTile(this, Tokens.RADIUS_PANEL);
+        FocusTile tile = new FocusTile(this, Tokens.RADIUS_PANEL).outlined(false);
         TextView label = text(ui500, 28, Palette.PLASTER_100);
         label.setText(title);
         label.setGravity(Gravity.CENTER);

@@ -148,16 +148,6 @@ final class PhoneHome {
         playback = null;
         nextTime = 0;
         nextRowRefreshAt = 0;
-        if (a.onboarding.needed()) {
-            a.views
-                    .navigationRow(
-                            a.body, "gear", a.t("setup_resume"), "", () -> a.onboarding.open())
-                    .setTag("onboarding.resume");
-            ((LinearLayout.LayoutParams)
-                                    a.body.findViewWithTag("onboarding.resume").getLayoutParams())
-                            .bottomMargin =
-                    a.views.dp(16);
-        }
         renderedDay = civilDay(now);
         renderedZone = ui.settings.zone().getID();
         lastTick = now;
@@ -174,13 +164,20 @@ final class PhoneHome {
                 && "miqat_signature".equals(ui.displayedAppearance.background())
                 && "true".equals(ui.displayedAppearance.value("appearance.home-background"))) {
             FrameLayout frame = (FrameLayout) hero.getParent();
-            frame.setBackground(a.views.background(a.ground, 28));
+            // Extend only the landscape to the screen edges. The list keeps its safe inset.
+            frame.setBackground(a.views.background(a.ground, 0));
+            a.body.setClipToPadding(false);
+            LinearLayout.LayoutParams bounds = (LinearLayout.LayoutParams) frame.getLayoutParams();
+            bounds.leftMargin = -a.body.getPaddingLeft();
+            bounds.rightMargin = -a.body.getPaddingRight();
+            bounds.topMargin = -a.body.getPaddingTop();
+            hero.setPadding(a.views.dp(20), 0, a.views.dp(20), a.views.dp(8));
             View sky = new View(a);
             sky.setBackground(new tv.miqat.ui.Stillwater(a.ground, a.surface, a.accent, selection.getNext().getNext()));
             frame.addView(sky, 0, new FrameLayout.LayoutParams(-1, -1));
             skyPrayer = selection.getNext().getNext();
             stars = new tv.miqat.ui.Stillwater.Stars(frame, a.views.dp(2));
-            hero.setBackgroundColor((a.ground & 0xffffff) | 0x45000000);
+            hero.setBackgroundColor((a.ground & 0xffffff) | 0x28000000);
         }
         if (layout.getShowsCountdown()) {
             if (selection.getNext() != null && day.times != null &&
@@ -193,8 +190,18 @@ final class PhoneHome {
         eventLine(hero, now);
         playback=new PlaybackWave(a);
         LinearLayout.LayoutParams waveSize=new LinearLayout.LayoutParams(-1,a.views.dp(48));
-        waveSize.setMargins(-a.views.dp(12),0,-a.views.dp(12),-a.views.dp(12));
+        waveSize.setMargins(-hero.getPaddingLeft(), 0, -hero.getPaddingRight(), -hero.getPaddingBottom());
         hero.addView(playback,waveSize);
+        if (a.onboarding.needed()) {
+            a.views
+                    .navigationRow(
+                            a.body, "gear", a.t("setup_resume"), "", () -> a.onboarding.open())
+                    .setTag("onboarding.resume");
+            ((LinearLayout.LayoutParams)
+                                    a.body.findViewWithTag("onboarding.resume").getLayoutParams())
+                            .bottomMargin =
+                    a.views.dp(16);
+        }
         alertStatus();
         nextRowRefreshAt = layout.nextRowRefreshAt(selection);
         renderTimes(layout.prayerRows(selection));
@@ -224,6 +231,7 @@ final class PhoneHome {
         prayer.setMaxWidth(a.views.dp(176));
         countdown = dialLine(group, "", 38, a.ink, "phone.countdown");
         countdown.setTextDirection(View.TEXT_DIRECTION_LTR);
+        countdown.setTypeface(a.regular);
         countdown.setFontFeatureSettings("tnum");
         dialLine(group, ui.time(nextTime), 16, a.ink, "phone.next.time");
         updateTimer(now);
@@ -261,6 +269,12 @@ final class PhoneHome {
         date.setTag("phone.clock.hijri");
         date.setGravity(Gravity.CENTER);
         face.addView(date, new LinearLayout.LayoutParams(-1, -2));
+        View rule = new View(a);
+        rule.setBackgroundColor((a.accent & 0xffffff) | 0x66000000);
+        LinearLayout.LayoutParams divider = new LinearLayout.LayoutParams(a.views.dp(48), a.views.dp(1));
+        divider.gravity = Gravity.CENTER_HORIZONTAL;
+        divider.setMargins(0, a.views.dp(16), 0, a.views.dp(16));
+        face.addView(rule, divider);
         nextPrayer(face, now, true);
     }
 
@@ -390,7 +404,7 @@ final class PhoneHome {
         }
         if (rows.isEmpty()) return;
         LinearLayout prayers = a.views.column();
-        prayers.setBackground(a.views.background(a.surface, 20));
+        prayers.setBackground(a.views.panel(22));
         prayers.setTag("phone.prayers");
         a.body.addView(prayers, new LinearLayout.LayoutParams(-1, -2));
         for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
@@ -401,7 +415,7 @@ final class PhoneHome {
             boolean editable = i != 1;
             LinearLayout row = a.views.horizontal(prayers);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setMinimumHeight(a.views.dp(52));
+            row.setMinimumHeight(a.views.dp(56));
             row.setPadding(a.views.dp(12), a.views.dp(8), a.views.dp(12), a.views.dp(8));
             row.setTag("phone.prayer." + PhoneStore.PRAYERS[i]);
             row.setSelected(occurrence.getUpcoming());

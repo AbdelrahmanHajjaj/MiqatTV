@@ -70,6 +70,43 @@ export function latticeSvg(tile, palette) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><defs><pattern id="lattice" width="${tile.size}" height="${tile.size}" patternUnits="userSpaceOnUse" viewBox="0 0 ${tile.width} ${tile.height}"><path d="${tile.path}" fill="none" stroke="${palette['gold-400']}" stroke-width="${tile.stroke * tile.width / tile.size}" stroke-opacity="${tile.opacity}"/></pattern></defs><rect width="1920" height="1080" fill="${palette['lapis-900']}"/><rect width="1920" height="1080" fill="url(#lattice)"/></svg>`;
 }
 
+// Coordinates from the approved 1280 × 720 Signature study. The Android path
+// generator consumes the same silhouette and ridge vertices as LG and preview.
+export const signature = {
+  dome: 'M-73 65L-73 -14L-52 -14L-52 -26L-36 -26C-43 -61 -13 -57 0 -79C13 -57 43 -61 36 -26L52 -26L52 -14L73 -14L73 65Z',
+  tower: 'M-6 60L-4 -65L-7 -65L-7 -69L-4 -69L-3 -94L0 -111L3 -94L4 -69L7 -69L7 -65L4 -65L6 60Z',
+  towers: [[-61,0,1.14],[63,0,1.14],[92,8,.76],[-92,5,.76]]
+};
+
+export function signatureRidges() {
+  let seed = 41;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  // Preserve the seed progression of the prototype's 186 four-value stars.
+  for (let i = 0; i < 744; i++) random();
+  return [[370,1,104],[386,4,88],[398,2,99],[435,5,106]].map(([y,phase,amp]) => {
+    const ridge = [];
+    for (let x = 0; x <= 1280; x += 4) {
+      const edge = Math.pow(Math.abs(x - 640) / 640, 1.55);
+      const ripple = Math.sin(x/85 + phase)*22 + Math.cos(x/41 - phase)*9 + Math.cos(x/16)*3 + random()*3;
+      ridge.push(Math.round((y - edge*amp + ripple*(.4+edge))*10));
+    }
+    return ridge;
+  });
+}
+
+function mosquePaths() {
+  const spires = signature.towers.map(([x,y,s]) =>
+    `<path transform="translate(${x} ${y}) scale(${s})" d="${signature.tower}"/>`).join('');
+  return `<path d="${signature.dome}"/><path d="M0 -72v-21" stroke="currentColor" stroke-width="2"/>${spires}`;
+}
+
+// The call frame has a 600-unit viewBox. Keep the silhouette below the controls.
+export function callMosque() {
+  return `<g transform="translate(300 770) scale(2)" fill="currentColor" opacity=".18">
+    ${mosquePaths()}
+  </g>`;
+}
+
 // Static wallpaper. Hosts cache by palette and upcoming prayer, independently of the clock.
 export function stillwaterSvg(palette, prayer) {
   const dark = palette['lapis-950'], hill = palette['lapis-900'], gold = palette['gold-400'];
@@ -82,18 +119,21 @@ export function stillwaterSvg(palette, prayer) {
     }
   }
   if (prayer === 0 || prayer >= 4) {
-    for (let j = 0; j < 7; j++) lamps += `<path d="M${1014 + j * 12} 357v-10q3-8 6 0v10z"/>`;
+    for (let j = 0; j < 9; j++) lamps += `<rect x="${j*8-34}" y="-20" width="3" height="9" rx="1.5"/>`;
   }
-  const tower = x => `<path d="M${x} 381v-102l-3-3v-3h3v-13l3-21 4 21v13h3v3l-3 3v102z"/>`;
+  const ridges = signatureRidges().map((row,i) =>
+    `<polygon fill="${i < 2 ? hill : dark}" opacity="${[.64,.83,.72,.94][i]}" points="0,720 ${row.map((y,j) => j*4+','+y/10).join(' ')} 1280,720"/>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" preserveAspectRatio="none">
     <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="${dark}"/><stop offset=".14" stop-color="${hill}"/>
     <stop offset=".33" stop-color="${sky}"/><stop offset=".49" stop-color="${light}"/><stop offset=".74" stop-color="${dark}"/></linearGradient></defs>
     <rect width="1280" height="720" fill="url(#sky)"/><g fill="#fff" opacity=".65">${stars}</g>
-    <g fill="${hill}"><path opacity=".46" d="M0 298Q216 214 490 356T930 336T1280 291V720H0Z"/>
-    <path opacity=".74" d="M0 330Q180 273 395 364T829 374T1280 310V720H0Z"/></g>
-    <g fill="${dark}">${tower(983)}${tower(1116)}
-    <path d="M995 390v-55h20q-4-24 37-44l2-15 2 15q41 20 37 44h17v55z"/>
-    <path d="M0 349Q129 315 402 378T831 378T1280 327V720H0Z"/></g>
-    <g fill="${gold}">${lamps}</g><rect width="1280" height="720" fill="${dark}" opacity=".38"/>
+    ${ridges[0]}${ridges[1]}
+    <g color="${hill}" fill="${hill}" transform="translate(985 352)">
+      ${mosquePaths()}
+      <g fill="${gold}" opacity=".74">${lamps}</g>
+    </g>
+    ${ridges[2]}${ridges[3]}
+    <linearGradient id="veil" x2="0" y2="1"><stop offset=".42" stop-color="${dark}" stop-opacity="0"/><stop offset=".67" stop-color="${dark}"/></linearGradient>
+    <rect width="1280" height="720" fill="url(#veil)"/>
   </svg>`;
 }
