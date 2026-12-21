@@ -29,6 +29,7 @@ final class PrayerDay {
     /** Index of the next prayer (never Sunrise, which is a marker, not a prayer). */
     final int nextIndex;
     final Date nextTime;
+    final double intervalStart;
     /** The Fajr that ends tonight's Suhoor: today's before dawn, otherwise tomorrow's. */
     final Date suhoorEnd;
     final boolean friday;
@@ -73,6 +74,9 @@ final class PrayerDay {
         // Android displays tomorrow's Fajr in this slot only after today's prayers have passed.
         if (nextIndex == FAJR && !times[FAJR].after(now)) times[FAJR] = tomorrowFajr;
         nextTime = times[nextIndex];
+        intervalStart = nextIndex == FAJR && nextTime.getTime() == epochs[FAJR]
+                ? previousIsha == null ? Double.NaN : previousIsha
+                : epochs[PrayerRules.INSTANCE.previousPrayer(nextIndex)];
         suhoorEnd = times[FAJR].after(now) ? times[FAJR] : tomorrowFajr;
 
         friday = civil.getDayOfWeek() == DayOfWeek.FRIDAY;

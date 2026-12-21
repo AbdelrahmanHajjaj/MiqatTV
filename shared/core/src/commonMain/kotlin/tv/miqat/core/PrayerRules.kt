@@ -65,6 +65,19 @@ object PrayerRules {
     }
 
     // Epoch milliseconds stay numeric on JVM and ES5 without a Long/BigInt bridge.
+    /** Elapsed share of the interval between obligatory prayers, independent of sunrise. */
+    fun intervalProgress(previous: Double, target: Double, now: Double): Double {
+        if (!previous.isFinite() || !target.isFinite() || !now.isFinite() || target <= previous) return 0.0
+        return ((now - previous) / (target - previous)).coerceIn(0.0, 1.0)
+    }
+
+    fun previousPrayer(index: Int): Int = when (index) {
+        0 -> 5
+        2 -> 0
+        in 3..5 -> index - 1
+        else -> -1
+    }
+
     fun select(times: DoubleArray, tomorrowFajr: Double, now: Double): PrayerSelection {
         validateTimes(times)
         require(now.isFinite() && tomorrowFajr.isFinite()) { "Invalid prayer time" }

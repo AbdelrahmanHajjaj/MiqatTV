@@ -100,6 +100,13 @@ object PhonePrayerRules {
     fun nextPrayer(today: DoubleArray?, tomorrow: DoubleArray?, now: Double): PrayerSelection? =
         selection(today, tomorrow, now).next
 
+    /** Ask again at the boundary, switching schedules for a Fajr in tomorrow's row. */
+    fun following(today: DoubleArray?, tomorrow: DoubleArray?, first: PrayerSelection): PrayerSelection? {
+        val target = first.nextTime
+        return if (tomorrow != null && target >= tomorrow[0]) nextPrayer(tomorrow, null, target)
+        else nextPrayer(today, tomorrow, target)
+    }
+
     /** Batch of future events for shells that hand off a bounded schedule to the OS. */
     fun futureDayEvents(times: DoubleArray, now: Double, modes: IntArray, before: IntArray,
         after: IntArray): List<ReminderEvent> = buildList {

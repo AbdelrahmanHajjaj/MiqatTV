@@ -1,0 +1,147 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ImageView
+        android:id="@+id/widget_backdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:contentDescription="@null"
+        android:scaleType="fitXY" />
+    <RelativeLayout
+        android:id="@+id/widget_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" style="@style/MiqatWidgetText"
+            android:gravity="center"
+            android:maxLines="1"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="5sp"
+            android:autoSizeMaxTextSize="18sp"
+            android:autoSizeStepGranularity="1sp"
+            android:layout_alignParentBottom="true" />
+        <TextView
+            android:id="@+id/widget_times"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" style="@style/MiqatWidgetText"
+            android:gravity="center"
+            android:maxLines="1"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="5sp"
+            android:autoSizeMaxTextSize="16sp"
+            android:autoSizeStepGranularity="1sp"
+            android:layout_above="@id/widget_title" />
+        <LinearLayout
+            android:id="@+id/widget_next_wide_row"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:layout_above="@id/widget_title"
+            android:baselineAligned="false">
+            <RelativeLayout
+                android:id="@+id/widget_next_content"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1">
+                <ImageView
+                    android:id="@+id/widget_next_icon"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:importantForAccessibility="no"
+                    android:contentDescription="@null"
+                    android:layout_marginTop="2dp"
+                    android:layout_alignParentStart="true" />
+                <TextView
+                    android:id="@+id/widget_next_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="23dp" style="@style/MiqatWidgetText"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="5sp"
+                    android:autoSizeMaxTextSize="17sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:layout_toEndOf="@id/widget_next_icon" />
+                <TextView
+                    android:id="@+id/widget_next_time"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" style="@style/MiqatWidgetText"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="5sp"
+                    android:autoSizeMaxTextSize="25sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:layout_below="@id/widget_next_label" />
+            </RelativeLayout>
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1">
+                <ImageView
+                    android:id="@+id/widget_progress"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:contentDescription="@null" />
+                <Chronometer
+                    android:id="@+id/widget_next_remaining"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" style="@style/MiqatWidgetText"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="5sp"
+                    android:autoSizeMaxTextSize="17sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:layoutDirection="ltr"
+                    android:textDirection="ltr"
+                    android:paddingHorizontal="3dp" />
+            </FrameLayout>
+            <RelativeLayout
+                android:id="@+id/widget_following"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1">
+                <ImageView
+                    android:id="@+id/widget_following_icon"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:importantForAccessibility="no"
+                    android:contentDescription="@null"
+                    android:layout_marginTop="2dp"
+                    android:layout_alignParentEnd="true" />
+                <TextView
+                    android:id="@+id/widget_following_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="23dp" style="@style/MiqatWidgetText"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="5sp"
+                    android:autoSizeMaxTextSize="17sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:layout_toStartOf="@id/widget_following_icon" />
+                <TextView
+                    android:id="@+id/widget_following_time"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" style="@style/MiqatWidgetText"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="5sp"
+                    android:autoSizeMaxTextSize="25sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:layout_below="@id/widget_following_label" />
+            </RelativeLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_prayers" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" />
+        <LinearLayout android:id="@+id/widget_strip" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="horizontal" android:visibility="gone" />
+    </RelativeLayout>
+</FrameLayout>

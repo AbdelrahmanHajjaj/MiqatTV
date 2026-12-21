@@ -19,7 +19,8 @@ final class WidgetBackground {
             String scene,
             ThemePalette.WidgetContrast contrast,
             int width,
-            int height)
+            int height,
+            int next)
             throws Exception {
         width = Math.max(1, Math.min(1200, width));
         height = Math.max(1, Math.min(1200, height));
@@ -51,8 +52,11 @@ final class WidgetBackground {
             int ground = Color.parseColor(colors.getString("lapis-900"));
             int artworkShade = contrast == null ? 153 : contrast.getShade();
             try {
-                android.graphics.drawable.Drawable backdrop = PhoneBackdrop.selected(context, settings, scene,
-                        options.artworkTheme(settings));
+                android.graphics.drawable.Drawable backdrop =
+                        "miqat_signature".equals(scene) && contrast == null && next >= 0
+                                ? new tv.miqat.ui.Stillwater(ground, Color.parseColor(colors.getString("lapis-700")),
+                                        Color.parseColor(colors.getString("gold-200")), next)
+                                : PhoneBackdrop.selected(context, settings, scene, options.artworkTheme(settings));
                 backdrop.setBounds(0, 0, width, height);
                 backdrop.draw(canvas);
                 GradientDrawable shade =

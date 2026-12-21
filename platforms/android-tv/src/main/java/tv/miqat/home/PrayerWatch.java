@@ -160,6 +160,7 @@ final class PrayerWatch {
         Typeface ui = service.getResources().getFont(R.font.alexandria_regular);
         Typeface display = service.getResources().getFont(t.ar ? R.font.amiri_bold : R.font.marcellus_regular);
 
+        boolean large = Prefs.of(service).getBoolean("large_reminder_card", false);
         LinearLayout card = new LinearLayout(service);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setLayoutDirection(t.ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
@@ -180,10 +181,10 @@ final class PrayerWatch {
         long minutes = Reminders.minutesLeft(time, now);
         TextView label = text(ui, 20, Palette.MIST_400, t.apLabel());
         if (!t.ar) label.setLetterSpacing(0.2f);
-        TextView title = text(display, 44, Palette.PLASTER_100,
+        TextView title = text(display, large ? 60 : 44, Palette.PLASTER_100,
             t.apTitle(names[prayer], minutes, Screen.duration(Screen.secondsUntil(time, now), false)));
         PrayerIcon.set(title, prayer, title.getText());
-        TextView sub = text(ui, 22, Palette.MIST_400, t.apSub(Screen.clock(t, time, h24, 1f, day.zone)));
+        TextView sub = text(ui, large ? 30 : 22, Palette.MIST_400, t.apSub(Screen.clock(t, time, h24, 1f, day.zone)));
         words.addView(label);
         words.addView(title);
         words.addView(sub);
@@ -207,7 +208,7 @@ final class PrayerWatch {
 
         View content = Ui.sizedPanel(card);
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-            Math.round(Ui.ipx(640) * Ui.factor(service)), WindowManager.LayoutParams.WRAP_CONTENT,
+            Math.round(Ui.ipx(large ? 880 : 640) * Ui.factor(service)), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                 | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,

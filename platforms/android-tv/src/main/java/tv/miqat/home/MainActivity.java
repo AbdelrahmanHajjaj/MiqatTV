@@ -67,6 +67,8 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
     private boolean classicHome;
     private HomeLayout home;
     private View countdownPanel;
+    private tv.miqat.ui.Stillwater landscape;
+    private tv.miqat.ui.Stillwater.Dial dial;
     private PrayerDay day;
     private long lastMinute = -1;
     private int lastFav = F0;
@@ -217,7 +219,11 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
     void build() {
         int previousNode = currentNode();
         String previousPackage = previousNode < 0 ? null : nodePackage[previousNode];
-        newRoot();
+        boolean signature = Appearance.signature() && !"custom".equals(Prefs.of(this).getString("theme", "mihrab"));
+        newRoot(!signature);
+        landscape = signature ? new tv.miqat.ui.Stillwater(Palette.LAPIS_950, Palette.LAPIS_700,
+                Palette.GOLD_200, day == null ? 3 : day.nextIndex) : null;
+        if (landscape != null) root.setBackground(landscape);
         if (Appearance.surface().modern()) { display = ui400; displayBold = ui600; }
         java.util.Arrays.fill(nodePackage, null);
         java.util.Arrays.fill(nodes, null);
@@ -515,14 +521,23 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
 
     private void buildCountdown() {
         arch = null;
+        dial = null;
         archLabel = archName = archCount = archSub = archSub2 = null;
         homePrayerTime = null; countdownPanel = null;
         if (home.mode == HomeLayout.HIDDEN) return;
         boolean compact = home.mode == HomeLayout.COMPACT;
         float inset = Tokens.LAYOUT_HOME_PANEL_INSET;
         if (!compact) {
-            arch = new ArchView(this, Prefs.mihrabOpacity(this));
-            place(arch, home.panelX, home.panelY, home.panelWidth, Tokens.LAYOUT_HOME_MIHRAB_HEIGHT);
+            if (landscape == null || Ui.factor(this) > 1.1f) {
+                arch = new ArchView(this, Prefs.mihrabOpacity(this));
+                place(arch, home.panelX, home.panelY, home.panelWidth, Tokens.LAYOUT_HOME_MIHRAB_HEIGHT);
+            } else {
+                dial = new tv.miqat.ui.Stillwater.Dial(Palette.LAPIS_950, Palette.GOLD_200);
+                View circle = new View(this);
+                circle.setBackground(dial);
+                place(circle, home.panelX, home.panelY + Tokens.LAYOUT_HOME_MIHRAB_HEIGHT - home.panelWidth,
+                        home.panelWidth, home.panelWidth);
+            }
             TextView verse = text(sacred, Tokens.FONT_SIZE_SACRED, Palette.GOLD_400);
             verse.setText(SacredText.PRAYER_VERSE);
             verse.setTextDirection(View.TEXT_DIRECTION_RTL);
@@ -556,6 +571,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
             hdate.setTag("home.hijri");
             LinearLayout metadata = new LinearLayout(this);
             metadata.setGravity(Gravity.CENTER_VERTICAL);
+            if (dial != null) metadata.setPadding(Ui.ipx(64), 0, Ui.ipx(64), 0);
             hdate.setMaxLines(2);
             hdate.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Ui.px(Tokens.FONT_SIZE_CAPTION));
             metadata.addView(hdate, new LinearLayout.LayoutParams(0, -2, 2));
@@ -578,6 +594,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         info.addView(archCount, new LinearLayout.LayoutParams(compact ? 0 : -1, compact ? -2 : 0, 1));
         info.addView(detail, new LinearLayout.LayoutParams(compact ? 0 : -1, -2, compact ? 1 : 0));
         lineHeight(archName, 1.15f); lineHeight(archCount, 1f);
+        if (dial != null) info.setPadding(0, 0, 0, Ui.ipx(68));
         info.setClipChildren(false);
         place(info, compact ? home.x : home.panelX + inset,
             compact ? home.panelY : home.panelY + Tokens.LAYOUT_HOME_INFO_TOP,
@@ -719,12 +736,18 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
             day = new PrayerDay(this, new Date(now.getTime() + 1000));
             renderMinute(now);
         }
+        if (landscape != null) landscape.setPrayer(day.nextIndex);
+        if (dial != null) dial.tick(now.getTime(), Appearance.motion(1) > 0);
+        if (dial != null && Double.isFinite(day.intervalStart))
+            dial.progress(tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(
+                    day.intervalStart, day.nextTime.getTime(), now.getTime()));
         if (archCount != null) {
             long left = secondsUntil(day.nextTime, now);
             archCount.setText(t.d(duration(left, true)));
             float size = Ui.px(home.mode == HomeLayout.COMPACT ? Tokens.LAYOUT_HOME_COMPACT_COUNTDOWN_SIZE
                 : left >= 36000 ? Tokens.FONT_SIZE_DISPLAY_L : left >= 3600 ? Tokens.FONT_SIZE_DISPLAY_XL_HOURS : Tokens.LAYOUT_HOME_COUNTDOWN_SIZE);
-            if (Appearance.surface().modern()) size *= Tokens.SURFACE_MODERN_COUNTDOWN_SCALE;
+            if (dial != null) size *= .82f;
+            else if (Appearance.surface().modern()) size *= Tokens.SURFACE_MODERN_COUNTDOWN_SCALE;
             if (archCount.getTextSize() != size) { archCount.setTextSize(TypedValue.COMPLEX_UNIT_PX, size); lineHeight(archCount, 1f); }
         }
         if (arch != null) arch.setState(secondsUntil(day.nextTime, now) <= Tokens.APPROACH_MIN * 60L ? ArchView.APPROACHING : ArchView.REST);
@@ -1013,7 +1036,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         blp.setMarginStart(-Ui.ipx(r));
         card.addView(buttons, blp);
 
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Ui.ipx(680), -2, Gravity.BOTTOM | Gravity.END);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Ui.ipx(Prefs.of(this).getBoolean("large_reminder_card", false) ? 880 : 680), -2, Gravity.BOTTOM | Gravity.END);
         lp.setMarginEnd(Ui.ipx(96));
         lp.bottomMargin = Ui.ipx(56);
         root.addView(card, lp);

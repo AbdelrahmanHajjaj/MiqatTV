@@ -27,6 +27,25 @@ final class PhoneHome {
 
     private TextView countdown, status, clockTime;
     private PlaybackWave playback;
+    private tv.miqat.ui.Stillwater.Dial dial;
+    private double intervalStart;
+    private String dialTime(long target, long now) {
+        long seconds = Math.max(0, (target - now + 999) / 1000);
+        return ui.digits(String.format(Locale.US, "%02d:%02d:%02d",
+                seconds / 3600, seconds / 60 % 60, seconds % 60));
+    }
+
+    private void updateTimer(long now) {
+        if (dial == null) {
+            countdown.setText(remaining(nextTime, now));
+            return;
+        }
+        countdown.setText(dialTime(nextTime, now));
+        dial.tick(now, a.views.motionEnabled());
+        if (Double.isFinite(intervalStart))
+            dial.progress(tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(intervalStart, nextTime, now));
+    }
+
     private long nextTime, nextRowRefreshAt, lastTick;
     private int renderedDay;
     private String renderedZone = "";
@@ -75,7 +94,7 @@ final class PhoneHome {
                             return;
                         }
                         if (countdown != null && nextTime > 0) {
-                            countdown.setText(remaining(nextTime, now));
+                            updateTimer(now);
                         }
                         if (status != null && ui.settings != null) {
                             String state = PhoneAlarms.status(a, ui.settings);
@@ -119,6 +138,7 @@ final class PhoneHome {
 
     void render(long now) throws Exception {
         clockTime = null;
+        dial = null;
         countdown = null;
         status = null;
         playback = null;
@@ -148,7 +168,22 @@ final class PhoneHome {
         PhonePrayerSelection selection = PhonePrayerRules.INSTANCE.selection(day.times, tomorrow.times, now);
         if (selection.getNext() != null) nextTime = (long) selection.getNext().getNextTime();
         PhoneHomeLayout layout = new PhoneHomeLayout(ui.settings.value("appearance.countdown"), ui.settings.value("appearance.prayers"));
-        if (layout.getShowsCountdown()) nextPrayer(hero, now, true);
+        if (selection.getNext() != null && day.times != null && !ui.displayedAppearance.customTheme()
+                && "miqat_signature".equals(ui.displayedAppearance.background())
+                && "true".equals(ui.displayedAppearance.value("appearance.home-background"))) {
+            FrameLayout frame = (FrameLayout) hero.getParent();
+            frame.setBackground(a.views.background(a.ground, 28));
+            View sky = new View(a);
+            sky.setBackground(new tv.miqat.ui.Stillwater(a.ground, a.surface, a.accent, selection.getNext().getNext()));
+            frame.addView(sky, 0, new FrameLayout.LayoutParams(-1, -1));
+            hero.setBackgroundColor((a.ground & 0xffffff) | 0x45000000);
+        }
+        if (layout.getShowsCountdown()) {
+            if (selection.getNext() != null && day.times != null &&
+                    a.getResources().getConfiguration().fontScale <= 1.3f) {
+                renderDial(hero, selection.getNext(), day, tomorrow, now);
+            } else nextPrayer(hero, now, true);
+        }
         eventLine(hero, now);
         playback=new PlaybackWave(a);
         LinearLayout.LayoutParams waveSize=new LinearLayout.LayoutParams(-1,a.views.dp(48));
@@ -160,7 +195,42 @@ final class PhoneHome {
         destinations();
     }
 
+    private void renderDial(LinearLayout hero, tv.miqat.core.PrayerSelection next,
+            PhoneSchedule.Day today, PhoneSchedule.Day tomorrow, long now) throws Exception {
+        final int index = next.getNext();
+        nextTime = (long) next.getNextTime();
+        double[] prior = index == 0 && nextTime < tomorrow.start ? ui.settings.day(now, -1).times : today.times;
+        intervalStart = prior == null ? Double.NaN : prior[tv.miqat.core.PrayerRules.INSTANCE.previousPrayer(index)];
+        LinearLayout group = a.views.column();
+        group.setGravity(Gravity.CENTER);
+        dial = new tv.miqat.ui.Stillwater.Dial(a.ground, a.accent);
+        group.setBackground(dial);
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, a.views.dp(220));
+        hero.addView(group, size);
+        String upcoming = a.t("phone_next") + (nextTime >= tomorrow.start ? " · " + a.t("phone_tomorrow") : "");
+        dialLine(group, upcoming, 12, a.muted, "phone.next.label");
+        dialLine(group, ui.settings.prayerName(index, nextTime, a.ar), 21, a.accent, "phone.next.name");
+        countdown = dialLine(group, "", 38, a.ink, "phone.countdown");
+        countdown.setTextDirection(View.TEXT_DIRECTION_LTR);
+        countdown.setFontFeatureSettings("tnum");
+        dialLine(group, ui.time(nextTime), 16, a.ink, "phone.next.time");
+        updateTimer(now);
+    }
+
+    private TextView dialLine(LinearLayout group, String value, int sp, int color, String tag) {
+        TextView line = a.views.text(value, sp, color);
+        line.setTag(tag);
+        line.setPadding(0, 0, 0, 0);
+        line.setGravity(Gravity.CENTER);
+        line.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+        line.setMaxLines(1);
+        line.setAutoSizeTextTypeUniformWithConfiguration(10, sp, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        group.addView(line, new LinearLayout.LayoutParams(a.views.dp(174), a.views.dp(sp * 3 / 2 + 3)));
+        return line;
+    }
+
     void renderClock(long now) throws Exception {
+        dial = null;
         countdown = null;
         status = null;
         playback = null;
@@ -326,7 +396,7 @@ final class PhoneHome {
             GradientDrawable shape = a.views.background(android.graphics.Color.TRANSPARENT, 18);
             if (row.isSelected()) {
                 shape.setColor(ui.displayedAppearance.customTheme() ? a.ground : (a.accent & 0xffffff) | 0x16000000);
-                shape.setStroke(a.views.dp(2), a.accent);
+                shape.setStroke(a.views.dp(1), a.accent);
             }
             row.setBackground(
                     editable

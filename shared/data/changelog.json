@@ -2,6 +2,15 @@
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [],
   "releases": [
+    {"version": "0.9.0", "highlights": [
+      {"en": "Miqat Signature now follows the upcoming prayer, from a golden midday sky to a starry night.", "ar": "تتغيّر خلفية ميقات المميّزة مع الصلاة القادمة، من سماء الظهر الذهبية إلى نجوم الليل."},
+      {"en": "Follow the countdown around a new prayer dial on Home.", "ar": "تابع العد التنازلي حول مؤشر دائري جديد في الرئيسية."},
+      {"en": "See two upcoming prayers, a countdown and the optional Hijri date in the wide Next prayer widget on Android.", "ar": "اعرض الصلاتين القادمتين والعد التنازلي والتاريخ الهجري الاختياري في أداة الصلاة القادمة العريضة على أندرويد."}
+    ], "changes": [
+      {"en": "Choose a large TV reminder card independently of the prayer bar.", "ar": "اختر بطاقة تذكير كبيرة على التلفاز بشكل مستقل عن شريط الصلاة."},
+      {"en": "Quran Radio has a new mihrab icon with broadcast waves.", "ar": "أيقونة جديدة لإذاعة القرآن على شكل محراب تحيط به موجات البث."},
+      {"en": "The Kaaba stays upright at the tip of the Android Qibla needle.", "ar": "تظل الكعبة مستقيمة عند طرف مؤشر القبلة على أندرويد."}
+    ]},
     {"version": "0.8.1", "changes": [
       {"en": "Fixed a blank TV tab on Android phones when only one TV was paired. A TV alone in the last row now appears too.",
        "ar": "أصلحنا مشكلة ظهور علامة التبويب «التلفاز» فارغة على هواتف أندرويد عند اقتران تلفاز واحد. ويظهر التلفاز الآن أيضًا عندما يكون وحده في الصف الأخير."}

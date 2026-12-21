@@ -245,7 +245,28 @@ final class WidgetSmallCheck {
                     PhoneUiCheck.check(title.getVisibility()==View.VISIBLE,"Wide one-row widget hides the Hijri date despite available width");
                     PhoneUiCheck.check(title.getText().toString().equals(hijri),"Widget date is not the real Hijri date");
                     text(view,R.id.widget_title,width,lang,font);inside(view,title);
-                    if(width>200)PhoneUiCheck.check(title.getTextSize()>remaining.getTextSize(),"Hijri date must be more prominent than the countdown");
+                    if (width > 200) {
+                        // Two prayers now flank a central timer. The date has its own full-width line.
+                        Rect timer = new Rect();
+                        remaining.getDrawingRect(timer);
+                        ((ViewGroup) view).offsetDescendantRectToMyCoords(remaining, timer);
+                        Rect date = new Rect();
+                        title.getDrawingRect(date);
+                        ((ViewGroup) view).offsetDescendantRectToMyCoords(title, date);
+                        PhoneUiCheck.check(Math.abs(timer.centerX() - view.getWidth() / 2) <= 2
+                                && timer.bottom <= date.top,
+                                "Timer must be centred above the Hijri date");
+                        for (int id : new int[]{R.id.widget_next_icon, R.id.widget_following_icon, R.id.widget_progress}) {
+                            ImageView icon = view.findViewById(id);
+                            PhoneUiCheck.check(icon != null && icon.getDrawable() != null && icon.getWidth() > 0
+                                    && icon.getHeight() > 0 && icon.getVisibility() == View.VISIBLE,
+                                    "Wide widget lost a prayer icon or progress ring");
+                        }
+                        for (int id : new int[]{R.id.widget_following_label, R.id.widget_following_time}) {
+                            text(view, id, width, lang, font);
+                            inside(view, view.findViewById(id));
+                        }
+                    }
                 }
                 PhoneUiCheck.check(remaining.getVisibility()==View.VISIBLE && !remaining.getText().toString().isEmpty(),"Available widget space lost its countdown");
                 for(int id:new int[]{R.id.widget_next_label,R.id.widget_next_time,R.id.widget_next_remaining}) {

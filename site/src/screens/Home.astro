@@ -58,6 +58,7 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
 </div>
 </div>
 <div class="home-body"><div class="home-countdown">
+  <svg class="water-ring" viewBox="0 0 600 600" aria-hidden="true"><g transform="rotate(140 300 300)" stroke-width="3"><circle cx="300" cy="300" r="286" fill="none" stroke="currentColor" opacity=".36" stroke-dasharray="1298 1800"/><circle data-progress="true" cx="300" cy="300" r="286" fill="none" stroke="currentColor" stroke-linecap="round" stroke-dasharray="0 1800"/></g></svg>
   <Arch ctx={ctx} model={arch} infoTop={340} subSize={20} subGap={0} sub2Color="var(--color-gold-200)" sub2Gap={0}>
     <div slot="metadata" class="card-metadata">
       <div class="hdate card-hijri" data-k="hdate" set:html={m.html.hdate} />
@@ -176,6 +177,17 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
   .quick-item { position:relative; width:100%; min-height:68px; padding:16px 22px; font-size:24px; border-radius:22px; --rest-fill:var(--surface-fill, var(--color-lapis-800)); }
 
   .home-countdown { position:absolute; }
+  .water-ring { display:none; }
+  :global(.tv[data-water][data-countdown="0"]) .water-ring {
+    display:block; position:absolute; top:260px; width:100%; height:600px;
+    border-radius:50%; background:color-mix(in srgb,var(--color-lapis-950) 56%,transparent);
+    color:var(--color-gold-400); pointer-events:none;
+  }
+  :global(.tv[data-water][data-countdown="0"]) .home-countdown :global(.arch) { opacity:0; }
+  @keyframes water-pulse { 50% { opacity:.68; } }
+  @media (prefers-reduced-motion:no-preference) {
+    :global(.tv[data-reduced="false"]) .water-ring [data-progress] { animation:water-pulse 10s ease-in-out infinite; }
+  }
   .home-countdown[hidden], .cells[hidden], .fav[hidden] { display:none; }
   .home-countdown :global(.arch) { inset-inline-start:0; top:0; width:100%; height:100%; }
   .home-countdown :global(.verse), .home-countdown :global(.ref), .home-countdown :global(.info) { inset-inline-start:var(--layout-home-panel-inset); width:calc(100% - 2 * var(--layout-home-panel-inset)); }
@@ -183,6 +195,10 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
   .home-countdown :global(.ref) { top:var(--layout-home-reference-top); }
   .home-countdown :global(.rule), .home-countdown :global(.ref) { display:none; }
   .card-metadata { display:flex;align-items:center;width:100%;gap:12px;margin-bottom:24px; }
+  :global(.tv[data-water][data-countdown="0"]) .card-metadata { justify-content:center; margin-bottom:20px; }
+  :global(.tv[data-water][data-countdown="0"]) .card-metadata > div { flex:0 1 auto; max-width:50%; text-align:center; }
+  :global(.tv[data-water][data-countdown="0"]) .home-countdown :global(.info) { padding-bottom:72px; }
+  :global(.tv[data-water][data-countdown="0"]) .home-countdown { --home-countdown-scale:.82; }
   .card-hijri { flex:2;text-align:start;color:var(--color-plaster-100);font-size:var(--font-size-caption); }
   .card-city { flex:1;text-align:end;color:var(--color-mist-400);font-size:var(--font-size-caption); }
   :global(.tv[data-countdown="0"]) .home-countdown :global(.sub) { display:none; }

@@ -422,7 +422,10 @@ final class QiblaUi implements SensorEventListener {
             paint.setColor(a.accent);
             canvas.drawLine(cx, cy + r * .22f, cx, cy - r * .4f, paint);
             paint.setStyle(Paint.Style.FILL);
-            float k = r * .17f, top = cy - r * .62f;
+            canvas.drawCircle(cx, cy, a.views.dp(5), paint);
+            float k = r * .14f, top = cy - r * .68f;
+            // Rotate the bearing, keeping the Kaaba upright at the tip.
+            canvas.rotate(-direction, cx, top);
             paint.setColor(a.accent);
             canvas.drawRoundRect(
                     cx - k - 3, top - k - 3, cx + k + 3, top + k + 3, k * .18f, k * .18f, paint);
@@ -431,7 +434,6 @@ final class QiblaUi implements SensorEventListener {
             paint.setColor(a.accent);
             canvas.drawRect(cx - k, top - k * .5f, cx + k, top - k * .2f, paint);
             canvas.drawRect(cx + k * .35f, top + k * .2f, cx + k * .65f, top + k, paint);
-            canvas.drawCircle(cx, cy, a.views.dp(5), paint);
             canvas.restoreToCount(save);
         }
     }

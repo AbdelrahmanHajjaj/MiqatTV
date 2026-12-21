@@ -13,7 +13,7 @@
   var appIds = data.apps.map(function (item) { return item.id; });
   var inputIds = ['DTV', 'ATV', 'HDMI_1', 'HDMI_2', 'HDMI_3', 'HDMI_4', 'AV_1', 'AV_2', 'COMP_1'];
   var defaults = {lang: 'ar', city: 'cairo', method: null, hanafi: false, utcOffset: null,
-    automatic: false, adhan: true, remind: 15, remindVoice: false, announce: true, callClose: 0,
+    automatic: false, adhan: true, remind: 15, largeCard: false, remindVoice: false, announce: true, callClose: 0,
     voice: 'almalki', fajrVoice: 'chebae_fajr', volume: 60, bells: [true, false, true, true, true, true],
     offsets: [0, 0, 0, 0, 0, 0], hijriOffset: 0, facing: -1, digits: 'auto', clock: '12', uiScale: portable.tv.miqat.core.UiScale.DEFAULT_PERCENT,
     dockPosition: 'top', dockAutoHide: 20, preset: null, theme: 'mihrab', customPalette: null, mihrabOpacity: portable.tv.miqat.core.UiContract.MIHRAB_OPACITY_DEFAULT, background: data.defaultBackground,
@@ -47,7 +47,7 @@
     }
     function invalid(test) { if (test) { throw new Error('Invalid preferences'); } }
     function integer(n, min, max) { return typeof n === 'number' && isFinite(n) && n % 1 === 0 && n >= min && n <= max; }
-    ['automatic', 'adhan', 'remindVoice', 'announce', 'radioResume', 'quickLabels', 'bootToInput'].forEach(function (k) { invalid(typeof result[k] !== 'boolean'); });
+    ['automatic', 'adhan', 'largeCard', 'remindVoice', 'announce', 'radioResume', 'quickLabels', 'bootToInput'].forEach(function (k) { invalid(typeof result[k] !== 'boolean'); });
     invalid(typeof result.focusLighting !== 'boolean' || typeof result.reduceMotion !== 'boolean');
     invalid(typeof result.bootInput !== 'string' || !input(result.bootInput));
     invalid([0, 5, 10, 15, 20, 30].indexOf(result.remind) < 0 || [0, 1, 5, 10].indexOf(result.callClose) < 0);
@@ -152,12 +152,16 @@
     var today = calculate(0), tomorrow = calculate(1);
     var times = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'].map(function (name) { return +today[name]; });
     if (times.some(function (time) { return !isFinite(time); }) || !isFinite(+tomorrow.fajr)) { throw new Error('Prayer times unavailable for this location and date'); }
-    return {times: times.map(function (time) { return rules.floorToMinute(time); }), tomorrowFajr: rules.floorToMinute(+tomorrow.fajr)};
+    return {previousIsha: rules.floorToMinute(+calculate(-1).isha), times: times.map(function (time) { return rules.floorToMinute(time); }), tomorrowFajr: rules.floorToMinute(+tomorrow.fajr)};
   }
   function select(day, now) { return rules.select(new Float64Array(day.times), day.tomorrowFajr, +now); }
   function next(day, now) {
     var selected = select(day, now);
     return {index: selected.next, time: selected.nextTime};
+  }
+  function progress(day, target, now) {
+    var start = target.index === 0 && +now < day.times[0] ? day.previousIsha : day.times[rules.previousPrayer(target.index)];
+    return rules.intervalProgress(start, target.time, +now);
   }
   function duration(ms) {
     var s = Math.max(0, Math.ceil(ms / 1000));
@@ -189,6 +193,6 @@
     return reminders.deliveryState(time, now, 90000);
   }
   return {defaults: defaults, maxPrayerOffset: rules.MAX_OFFSET_MINUTES, maxHijriOffset: rules.MAX_HIJRI_OFFSET_DAYS,
-    validPalette: validPalette, prefs: prefs, mergePrefs: mergePrefs, appearanceKeys: appearanceKeys, city: city, input: input, inputIds: inputIds.slice(), wall: wall, clock: clock, day: day, next: next, select: select,
+    validPalette: validPalette, prefs: prefs, mergePrefs: mergePrefs, appearanceKeys: appearanceKeys, city: city, input: input, inputIds: inputIds.slice(), wall: wall, clock: clock, day: day, next: next, progress: progress, select: select,
     duration: duration, voice: voice, station: station, app: app, hijri: hijri, qibla: qibla, lighting: lighting, nextEvent: nextEvent, deliveryState: deliveryState};
 }));

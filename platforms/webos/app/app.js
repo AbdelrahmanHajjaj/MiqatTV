@@ -723,6 +723,7 @@
       result = row('reminders.enabled', 'automatic', onOff(prefs.automatic), 'toggle') +
         row(offsetsControl.id, 'offsets', t('بالدقائق', 'Minutes')) +
         row('reminders.before', 'remind', prefs.remind ? digits(prefs.remind) + f('minuteUnit') : onOff(false), 'choice') +
+        row('reminders.large-card', 'largeCard', onOff(prefs.largeCard), 'toggle') +
         row('reminders.spoken', 'remindVoice', onOff(prefs.remindVoice), 'toggle') +
         row('reminders.adhan', 'adhan', onOff(prefs.adhan), 'toggle') +
         row('reminders.announce', 'announce', onOff(prefs.announce), 'toggle') +
@@ -982,11 +983,13 @@
         var light = ambientLighting(prefs, look.theme, background, homeColors);
         var archFill = surfaceFor(look.theme, homeColors).archFill, opacity = prefs.mihrabOpacity / 100;
         if (customHome) { opacity = customSurfaceOpacity(homeColors, archFill, opacity); }
-        html = '<section class="page home"' + backgroundStyle + '>' + (!customHome && light ? '<div class="home-ambient" aria-hidden="true" style="background-color:' + light.color +
+        var water = !customHome && background === 'miqat_signature';
+        html = '<section class="page home"' + backgroundStyle + '>' +
+          (water ? '<div class="water-sky" aria-hidden="true"></div>' : '') + (!customHome && light ? '<div class="home-ambient" aria-hidden="true" style="background-color:' + light.color +
           ';opacity:' + light.opacity + '"></div>' : '') +
           (prefs.focusLighting ? '<div class="home-focus-light" aria-hidden="true"></div>' : '') +
           (customHome ? '<div class="home-shade" aria-hidden="true" style="background-color:' + customShade(homeColors) + '"></div>' : '') +
-          '<div class="arch"><svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
+          '<div class="arch">' + (water ? '<svg class="water-ring" viewBox="0 0 600 600" aria-hidden="true"><g transform="rotate(140 300 300)" stroke-width="3"><circle cx="300" cy="300" r="286" fill="none" stroke="currentColor" opacity=".36" stroke-dasharray="1298 1800"/><circle data-progress="true" cx="300" cy="300" r="286" fill="none" stroke="currentColor" stroke-linecap="round" stroke-dasharray="0 1800"/></g></svg>' : '') + '<svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
           '<path class="outer" style="fill:' + archFill + ';fill-opacity:' + opacity + '" d="' + D.mihrab.outer + '"/>' +
           '<path class="inner" d="' + D.mihrab.inner + '"/></svg>' +
           '<div class="verse" lang="ar" dir="rtl">' + D.sacred.prayerVerse.map(escape).join('<br>') + '</div>' +
@@ -1170,8 +1173,9 @@
     zoomUi(overlay.querySelector('.call-input-sound'), factor, language() === 'ar' ? '0 100%' : '100% 100%');
     var banner = overlay.querySelector('.banner-box');
     if (banner) {
-      banner.style.width = 1792 / factor + 'px'; banner.style.right = 'auto';
-      banner.style.left = (1920 - 1792 / factor) / 2 + 'px';
+      var bannerWidth = Math.min(780, 1792 / factor);
+      banner.style.width = bannerWidth + 'px'; banner.style.right = 'auto';
+      banner.style.left = ((1920 - 1920 / factor) / 2 + (language() === 'ar' ? 64 / factor : 1856 / factor - bannerWidth)) + 'px';
       banner.style.top = ((1080 - 1080 / factor) / 2 + 36 / factor) + 'px';
     }
     var notice = document.getElementById('notice'), noticeWidth = 1480 / factor;
@@ -1272,6 +1276,14 @@
     if (view !== 'home' && view !== 'bar' && view !== 'clock') { return; }
     try {
       var next = A.next(schedule(now), now);
+      var sky = screen.querySelector('.water-sky');
+      if (sky && sky.getAttribute('data-prayer') !== String(next.index)) {
+        var scene = window.MiqatBackgroundArt.stillwaterSvg(colorsFor(homeAppearance().theme, prefs.customPalette), next.index);
+        sky.style.backgroundImage = 'url("data:image/svg+xml,' + encodeURIComponent(scene) + '")';
+        sky.setAttribute('data-prayer', String(next.index));
+      }
+      var arc = screen.querySelector('.water-ring [data-progress]');
+      if (arc) { arc.setAttribute('stroke-dasharray', Math.round(1298 * A.progress(cachedDay, next, now)) + ' 1800'); }
       putPrayer('[data-next-label]', next.index, (view === 'bar' ? ' · ' : '') + s('prayerNames')[next.index]);
       put('[data-countdown]', digits(A.duration(next.time - +now)));
       put('[data-next-time]', (next.time === cachedDay.tomorrowFajr ? t('غدًا · ', 'Tomorrow · ') : '') + digits(clock(next.time)));
@@ -1676,12 +1688,13 @@
       else { file = 'audio/announce/' + (alert.mode === 'spoken' ? 'before_' : 'now_') + (isFriday && alert.prayer === 2 ? 'jumuah' : ['fajr', '', 'dhuhr', 'asr', 'maghrib', 'isha'][alert.prayer]) + '.mp3'; }
       startAudio(alert.mode, file, alert.test && !alert.full ? 12 : 0);
     }
-    overlay.className = audible ? 'audio-overlay' : alert.mode === 'card' ? 'card-overlay' : 'banner-overlay';
+    var largeReminder = alert.mode === 'card' || (!alert.test && prefs.largeCard && alert.mode === 'banner');
+    overlay.className = audible ? 'audio-overlay' : largeReminder ? 'card-overlay' : 'banner-overlay';
     if (alert.mode === 'adhan') {
       overlay.className += ' adhan-overlay'; screen.style.visibility = 'hidden';
       overlay.innerHTML = adhanMarkup(alert, label);
     } else {
-      overlay.innerHTML = '<div class="alert-content"><section class="alert-box' + (alert.mode === 'banner' ? ' banner-box' : '') + '"><p class="eyebrow">' + (alert.test ? t('اختبار · ميقات', 'Test · Miqat') : t('تذكير بالصلاة', 'Prayer reminder')) +
+      overlay.innerHTML = '<div class="alert-content"><section class="alert-box' + (alert.mode === 'banner' && !largeReminder ? ' banner-box' : '') + '"><p class="eyebrow">' + (alert.test ? t('اختبار · ميقات', 'Test · Miqat') : t('تذكير بالصلاة', 'Prayer reminder')) +
       '</p><h1>' + title + prayerLabel(alert.prayer, label) + '</h1><p>' + escape(A.city(prefs.city)[language()]) + ' · ' + digits(clock(alert.prayerTime || new Date())) +
       '</p>' + (audible ? '<p data-audio-status>' + t('جارٍ تحميل الصوت…', 'Loading audio…') + '</p>' : '') +
       button('dismiss-alert', audible ? t('إيقاف والعودة', 'Stop & return') : t('إغلاق', 'Dismiss')) + '</section></div>';
@@ -1803,7 +1816,7 @@
     if (action === 'offsets') { section = 'offsets'; render(); return; }
     if (action === 'reset-offsets') { next.offsets = [0, 0, 0, 0, 0, 0]; savePrefs(next, action); return; }
     if (action === 'bell') { if (!prayerRules.isPrayer(Number(value))) { return; } next.bells[Number(value)] = !next.bells[Number(value)]; savePrefs(next, '[data-action=bell][data-value="' + value + '"]', 'prayer-day'); return; }
-    if (['automatic', 'adhan', 'remindVoice', 'announce', 'radioResume', 'quickLabels', 'bootToInput', 'focusLighting', 'reduceMotion'].indexOf(action) >= 0) {
+    if (['automatic', 'adhan', 'largeCard', 'remindVoice', 'announce', 'radioResume', 'quickLabels', 'bootToInput', 'focusLighting', 'reduceMotion'].indexOf(action) >= 0) {
       next[action] = !next[action]; savePrefs(next, action); return;
     }
     if (action === 'hanafi') { next.hanafi = !next.hanafi; savePrefs(next, action); }
