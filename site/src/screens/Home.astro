@@ -34,6 +34,7 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
 ---
 <div class="water-stars" aria-hidden="true"></div>
 <div class="home-scroll"><div class="home-canvas" dir={ar ? 'rtl' : 'ltr'}>
+<div class="signature-brand">{ar ? 'ميقات' : 'Miqat'}</div>
 <div class="home-header"><div class="when">
   <div class="clock display num" data-k="clock" set:html={m.html.clock} />
   <div class="hdate header-hijri" data-k="hdate" set:html={m.html.hdate} />
@@ -54,7 +55,7 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
   </button>
 </div>
 <a class="ft gear" href={href('settings', lang) + '#tv'} aria-label={t.s('settings')}>
-  <Icon name="gear" size={34} />
+  <Icon name="gear" size={34} /><span class="dock-caption">{t.s('settings')}</span>
 </a>
 </div>
 </div>
@@ -91,7 +92,7 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
     ? <a class="ft more" style={style} href={href('settings', lang) + '#tv'}>{label}</a>
     : <button class="ft more" style={style} data-toast={`${W.site} ${label}`}>{label}</button>;
 })}
-<a class="ft more all" href={href('apps', lang) + '#tv'} style="inset-inline-start:calc(var(--layout-courtyard-inset-inline-start) + 5 * ((var(--layout-courtyard-width) - 5 * var(--layout-gap-more)) / 6 + var(--layout-gap-more)))">{t.all(allCount)}</a>
+<a class="ft more all" href={href('apps', lang) + '#tv'} style="inset-inline-start:calc(var(--layout-courtyard-inset-inline-start) + 5 * ((var(--layout-courtyard-width) - 5 * var(--layout-gap-more)) / 6 + var(--layout-gap-more)))"><span class="dock-caption"><Icon name="folder" size={42} /></span>{t.all(allCount)}</a>
 </div></div>
 <div class="home-countdown-bottom" />
 </div></div></div></div>
@@ -194,7 +195,7 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
   }
   @keyframes water-pulse { 50% { opacity:.68; } }
   @media (prefers-reduced-motion:no-preference) {
-    :global(.tv[data-reduced="false"]) .water-ring [data-progress] { animation:water-pulse 10s ease-in-out infinite; }
+    :global(.tv[data-reduced="false"][data-glow]) .water-ring [data-progress] { animation:water-pulse 10s ease-in-out infinite; }
   }
   .home-countdown[hidden], .cells[hidden], .fav[hidden] { display:none; }
   .home-countdown :global(.arch) { inset-inline-start:0; top:0; width:100%; height:100%; }
@@ -258,6 +259,46 @@ const W = { site: ar ? 'على التلفاز يفتح هذا' : 'On the TV this
   .cells :global(.cell[data-state='past']) { background: color-mix(in srgb, var(--surface-fill, var(--color-lapis-800)) 60%, transparent); color: var(--color-mist-400); }
   .cells :global(.cell:is([data-state='now'], [data-state='next']) :is(.name, .time)) { font-weight: 600; }
 
+  .signature-brand, .dock-caption { display:none; }
+  :global(.tv[data-centered]) {
+    .signature-brand { display:block; position:absolute; inset-inline-start:96px; top:51px; font-size:37px; font-weight:600; }
+    .when { text-align:end; }
+    .when .clock { font-size:48px; }
+    .when .gdate { font-size:20px; }
+    .home-countdown .water-ring { top:0 !important; inset-inline-start:20px; width:508px !important; height:508px !important; background:color-mix(in srgb,var(--color-lapis-950) 42%,transparent); }
+    .home-countdown :global(.info) { padding-bottom:0 !important; }
+    .home-countdown :global(.info .count) { font-family:Alexandria, sans-serif; font-variant-numeric:tabular-nums; }
+    .cells :global(.cell[data-state=past]) { opacity:1; color:var(--color-mist-400); }
+    .cells :global(.cell .prayer-head) { justify-self:end; margin-inline-end:12px; }
+    .cells :global(.cell .name) { justify-self:start; }
+    .home-countdown :global(.info) { top:82px !important; width:500px; inset-inline-start:24px; height:340px; padding:0; justify-content:center; }
+    .home-countdown :global(.info .label) { display:none; }
+    .home-countdown :global(.info .name) { font-size:46px; }
+    .home-countdown :global(.info .count) { flex:none; font-size:125px; line-height:1.35; }
+    .home-countdown :global(.info .count[data-long=true]) { font-size:96px; }
+    .home-countdown :global(.info .count[data-very-long=true]) { font-size:84px; }
+    .prayer-time { order:2; font-size:32px; }
+    .home-countdown :global(.sub2) { order:3; }
+    .home-countdown :global(.verse) { inset-inline-start:-456px; width:1460px; top:539px; }
+    .home-countdown :global(.verse p) { font-size:46px; line-height:1.7; }
+    .home-countdown :global(.verse br) { display:none; }
+    .home-countdown .card-metadata { position:absolute; inset-inline-start:-493px; top:-99px; width:441px; justify-content:start; }
+    .card-city { order:-1; }
+    .cells { border-bottom:1px solid var(--color-line-soft); }
+    .cells :global(.cell) { display:grid; grid-template-columns:auto auto; grid-template-rows:54px 65px; justify-content:center; align-items:center; justify-items:center; height:166px; border-radius:0; padding:8px 0; background:transparent; box-shadow:none; }
+    .cells :global(.cell[data-state=now]) { color:var(--color-plaster-100); }
+    .cells :global(.cell[data-state=next]) { border-bottom:4px solid var(--color-gold-400); }
+    .cells :global(.cell .tag) { display:none; }
+    .cells :global(.cell .time) { grid-column:1/-1; font-size:44px; }
+    .cells :global(.cell .name) { font-size:28px; }
+    .fav-label,.more-label,.more:not(.all) { display:none; }
+    .pills { display:contents; }
+    .pill, .fav, .all, .gear { position:absolute; display:flex; flex-direction:column; gap:10px; justify-content:center; align-items:center; text-align:center; font-size:21px; padding:6px; border-radius:26px; }
+    .all { white-space:nowrap; }
+    .dock-caption,.pill .pill-label { display:block; }
+    [data-open-wifi] .pill-label,[data-open-inputs] .pill-label { display:none; }
+    .fav :global(.app-icon) { width:46px; height:46px; }
+  }
   .label { position: absolute; inset-inline-start: var(--layout-courtyard-inset-inline-start); font-size: var(--font-size-label); color: var(--color-mist-400); }
   .fav-label { top: 478px; }
   .more-label { top: 842px; }

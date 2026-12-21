@@ -4,9 +4,12 @@
   "releases": [
     {"version": "0.9.0", "highlights": [
       {"en": "Miqat Signature now follows the upcoming prayer, from a golden midday sky to a starry night.", "ar": "تتغيّر خلفية ميقات المميّزة مع الصلاة القادمة، من سماء الظهر الذهبية إلى نجوم الليل."},
-      {"en": "Follow the countdown around a new prayer dial on Home.", "ar": "تابع العد التنازلي حول مؤشر دائري جديد في الرئيسية."},
+      {"en": "The TV launcher brings the countdown to the centre, with prayer times and shortcuts below.", "ar": "يتوسّط العد التنازلي شاشة التلفاز الرئيسية، وتحته مواقيت الصلاة والاختصارات."},
       {"en": "See two upcoming prayers, a countdown and the optional Hijri date in the wide Next prayer widget on Android.", "ar": "اعرض الصلاتين القادمتين والعد التنازلي والتاريخ الهجري الاختياري في أداة الصلاة القادمة العريضة على أندرويد."}
     ], "changes": [
+      {"en": "With automatic updates enabled, Android phones and TVs check every six hours when online.", "ar": "عند تفعيل التحديث التلقائي، تتحقّق هواتف وتلفزيونات أندرويد من التحديثات كل ست ساعات عند الاتصال بالإنترنت."},
+      {"en": "Control star twinkle and the countdown glow separately, or reduce all motion.", "ar": "تحكّم في وميض النجوم وتوهّج العد التنازلي كلّ على حدة، أو قلّل الحركة بالكامل."},
+      {"en": "On Android phones, open Qibla and widgets from the bottom bar and choose a landscape, paper or dial widget.", "ar": "على هواتف أندرويد، افتح القبلة والأدوات من الشريط السفلي واختر أداة بمنظر طبيعي أو بخلفية ورقية أو بمؤشر دائري."},
       {"en": "Choose a large TV reminder card independently of the prayer bar.", "ar": "اختر بطاقة تذكير كبيرة على التلفاز بشكل مستقل عن شريط الصلاة."},
       {"en": "Quran Radio has a new mihrab icon with broadcast waves.", "ar": "أيقونة جديدة لإذاعة القرآن على شكل محراب تحيط به موجات البث."},
       {"en": "The Kaaba stays upright at the tip of the Android Qibla needle.", "ar": "تظل الكعبة مستقيمة عند طرف مؤشر القبلة على أندرويد."}

@@ -15,6 +15,8 @@ final class WidgetOptions {
     static final int CIRCLE_SIZE = 160;
     static final String[] SHAPES = {"rounded", "soft", "square"};
     String layout = "day", theme = "app", scene = "plain", shape = "rounded";
+    // Explicit compact formats remain on the Next prayer provider. Older widgets still adapt.
+    String format = "auto", treatment = "custom";
     boolean date, hijri = true;
     int size = 100, opacity = 100;
 
@@ -32,6 +34,10 @@ final class WidgetOptions {
         WidgetOptions options = new WidgetOptions();
         try {
             JSONObject data = new JSONObject(encoded);
+            String format = data.optString("format");
+            if (Arrays.asList("one", "wide", "pair").contains(format)) options.format = format;
+            String treatment = data.optString("treatment");
+            if (Arrays.asList("landscape", "paper", "dial").contains(treatment)) options.treatment = treatment;
             String layout = data.optString("layout", "day"), theme = data.optString("theme", "app");
             if (Arrays.asList(LAYOUTS).contains(layout)) options.layout = layout;
             if (theme.equals("app") || new Catalog(context).data.getJSONObject("themes").has(theme))
@@ -65,11 +71,13 @@ final class WidgetOptions {
 
     int height() {
         if (layout.equals("circle")) return CIRCLE_SIZE;
+        if (layout.equals("next") && (format.equals("pair") || format.equals("wide"))) return 110;
         return layout.equals("day") ? 300 : layout.equals("next") ? 80 : 140;
     }
 
     String layoutFor(int width, int height, float fontScale) {
         if (layout.equals("circle") || width <= 0 || height <= 0) return layout;
+        if (layout.equals("next") && !format.equals("auto")) return "next";
         float scale = Math.max(1f, fontScale) * size / 100f;
         int dayHeight = Math.round(80 + 220 * scale);
         if (width >= 220 * scale && height >= dayHeight) return "day";
@@ -81,6 +89,8 @@ final class WidgetOptions {
         try {
             return new JSONObject()
                     .put("layout", layout)
+                    .put("format", format)
+                    .put("treatment", treatment)
                     .put("theme", theme)
                     .put("scene", scene)
                     .put("shape", shape)

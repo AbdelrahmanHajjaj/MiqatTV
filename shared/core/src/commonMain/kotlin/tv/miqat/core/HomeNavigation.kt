@@ -20,6 +20,31 @@ object HomeNavigation {
     const val MAX_APPS = 9
     const val MAX_RECENT = 5
 
+    /** Logical dock order shared by TV shells. Down replaces favourites with recent apps. */
+    fun dock(apps: Int, recent: Int, watchInput: Boolean, showRecent: Boolean): IntArray {
+        require(apps in 0..MAX_APPS && recent in 0..MAX_RECENT)
+        val useRecent = recent > 0 && (showRecent || apps == 0)
+        val items = if (useRecent) IntArray(recent) { FIRST_RECENT + it } else IntArray(apps) { FIRST_APP + it }
+        val watch = if (watchInput) intArrayOf(WATCH_INPUT) else intArrayOf()
+        return intArrayOf(TODAY) + items + intArrayOf(RADIO) + watch + intArrayOf(ALL_APPS, SETTINGS)
+    }
+
+    fun dockMove(from: Int, apps: Int, recent: Int, watchInput: Boolean, lastApp: Int,
+                 dx: Int, dy: Int): Int {
+        val first = initial(apps, recent)
+        val last = if (lastApp in FIRST_APP until FIRST_APP + apps) lastApp else first
+        if (from == NETWORK || from == INPUTS) {
+            return if (dy > 0) last else if (dx < 0) INPUTS else if (dx > 0) NETWORK else from
+        }
+        val recents = from in FIRST_RECENT until FIRST_RECENT + recent
+        if (dy < 0) return if (recents && apps > 0) last else NETWORK
+        if (dy > 0 && recent > 0 && !recents)
+            return FIRST_RECENT + (from - FIRST_APP).coerceIn(0, recent - 1)
+        val row = dock(apps, recent, watchInput, recents)
+        val index = row.indexOf(from)
+        return if (index < 0) first else row[(index + dx).coerceIn(0, row.lastIndex)]
+    }
+
     fun initial(apps: Int, recent: Int): Int {
         require(apps in 0..MAX_APPS && recent in 0..MAX_RECENT) { "Invalid Home app counts" }
         return if (apps > 0) FIRST_APP else if (recent > 0) FIRST_RECENT else ALL_APPS

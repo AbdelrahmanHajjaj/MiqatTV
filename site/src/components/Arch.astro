@@ -16,7 +16,7 @@ const m = model ?? archModel(ctx);
   <path class="outer" d={mihrab.outer} />
   <path class="inner" d={mihrab.inner} />
 </svg>
-<div class="verse"><p class="sacred" lang="ar" dir="rtl">{sacred.prayerVerse.map((line, i) => <Fragment>{i > 0 && <br />}{line}</Fragment>)}</p></div>
+<div class="verse"><p class="sacred" lang="ar" dir="rtl">{sacred.prayerVerse.map((line, i) => <Fragment>{i > 0 && <Fragment>{' '}<br /></Fragment>}{line}</Fragment>)}</p></div>
 <p class="ref">{ctx.t.s('ref')}</p>
 <div class="rule" aria-hidden="true"></div>
 <div class="info" style={`top:${infoTop}px`}>

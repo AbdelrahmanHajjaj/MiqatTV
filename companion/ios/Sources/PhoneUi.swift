@@ -268,6 +268,14 @@ enum PhoneUi: SharedPhoneUiContract {
     static func bindAppearanceLighting() -> PhoneNumberBinding { PhoneNumberBinding(definition: SharedPhoneUiDefinition.appearanceLighting) }
     static func bindAppearanceCycle() -> PhoneChoiceBinding { PhoneChoiceBinding(SharedPhoneUiDefinition.appearanceCycle) }
     static func bindAppearanceHome() -> PhoneActionBinding { PhoneActionBinding(SharedPhoneUiDefinition.appearanceHome) }
+    static func bindAppearanceSkyMotion() -> PhoneToggleBinding {
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.appearanceSkyMotion, value: \.skyMotion)
+    }
+
+    static func bindAppearancePrayerGlow() -> PhoneToggleBinding {
+        PhoneToggleBinding(definition: SharedPhoneUiDefinition.appearancePrayerGlow, value: \.prayerGlow)
+    }
+
     static func bindAppearanceReduceMotion() -> PhoneToggleBinding {
         PhoneToggleBinding(definition: SharedPhoneUiDefinition.appearanceReduceMotion, value: \.reduceMotion)
     }

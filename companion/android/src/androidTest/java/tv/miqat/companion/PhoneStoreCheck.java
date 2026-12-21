@@ -45,9 +45,15 @@ final class PhoneStoreCheck {
             CompanionCheck.check(prefs.edit().putString("settings", record.toString()).commit(), "Could not save check-only update fixture");
             PhoneStore migrated = PhoneStore.read(context);
             CompanionCheck.check(migrated.value("about.auto-updates").equals("false"), "Automatic checks granted unattended installation");
-            migrated.changed(Map.of("reminders.volume", "0")).save(context);
+            migrated.changed(Map.of("reminders.volume", "0", "appearance.sky-motion", "false",
+                    "appearance.prayer-glow", "true")).save(context);
+            PhoneStore restored = PhoneStore.read(context);
+            CompanionCheck.check(restored.value("appearance.sky-motion").equals("false")
+                    && restored.value("appearance.prayer-glow").equals("true"), "Independent motion settings lost");
             org.json.JSONObject saved = new org.json.JSONObject(prefs.getString("settings", ""));
-            CompanionCheck.check(saved.getInt("version") == 18 && !saved.has("installUpdatesAutomatically"),
+            CompanionCheck.check(saved.getInt("version") == 18
+                    && saved.getJSONObject("values").length() == current.data.idsAt(18).size()
+                    && !saved.has("installUpdatesAutomatically"),
                     "Saving another setting manufactured installation consent or broke rollback");
             migrated.changed(Map.of("about.auto-updates", "true")).save(context);
             PhoneStore optedIn = PhoneStore.read(context);

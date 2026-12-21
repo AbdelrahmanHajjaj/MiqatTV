@@ -418,6 +418,18 @@
     "save": "immediate"
   },
   {
+    "id": "appearance.sky-motion",
+    "kind": "toggle",
+    "label": "skyMotion",
+    "save": "immediate"
+  },
+  {
+    "id": "appearance.prayer-glow",
+    "kind": "toggle",
+    "label": "prayerGlow",
+    "save": "immediate"
+  },
+  {
     "id": "appearance.reduce-motion",
     "kind": "toggle",
     "label": "reduceMotion",

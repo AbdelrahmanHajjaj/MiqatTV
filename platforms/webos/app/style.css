@@ -450,7 +450,7 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 [data-layout=mihrab] .water-ring + .arch-shape { opacity:0; }
 @-webkit-keyframes water-pulse { 50% { opacity:.68; } }
 @keyframes water-pulse { 50% { opacity:.68; } }
-[data-reduce-motion=false] .water-ring [data-progress] {
+[data-reduce-motion=false][data-prayer-glow=true] .water-ring [data-progress] {
   -webkit-animation:water-pulse 10s ease-in-out infinite;
   animation:water-pulse 10s ease-in-out infinite;
 }
@@ -460,11 +460,54 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 [data-layout=mihrab] .water-ring ~ .arch-info { top:360px; }
 [data-layout=mihrab] .water-ring ~ .arch-info .countdown { font-size:86px; margin-top:20px; }
 
-[data-reduce-motion=false] .water-sky[data-prayer="0"]:after,
-[data-reduce-motion=false] .water-sky[data-prayer="5"]:after {
+[data-reduce-motion=false][data-sky-motion=true] .water-sky[data-prayer="0"]:after,
+[data-reduce-motion=false][data-sky-motion=true] .water-sky[data-prayer="5"]:after {
   content:""; position:absolute; top:8.5%; left:13%; width:4px; height:4px; border-radius:50%;
   background:#ffefd1; box-shadow:1133px 92px #ffefd1;
   -webkit-animation:water-stars 16s ease-in-out infinite; animation:water-stars 16s ease-in-out infinite;
 }
 @-webkit-keyframes water-stars { 0%,100% { opacity:.23; } 50% { opacity:.64; } }
 @keyframes water-stars { 0%,100% { opacity:.23; } 50% { opacity:.64; } }
+
+.signature-title { display:none; }
+[data-centered=true] .home .signature-title { display:block; position:absolute; top:58px; left:96px; font-size:38px; }
+[dir=rtl] [data-centered=true] .home .signature-title, [dir=rtl][data-centered=true] .home .signature-title { right:96px; left:auto; }
+#stage[data-centered=true] .home .arch { width:548px !important; height:610px; top:58px !important; left:686px !important; right:auto !important; }
+#stage[data-centered=true] .home .arch .water-ring { top:0; left:20px; width:508px; height:508px; background:rgba(12,32,40,.42); }
+#stage[data-centered=true] .home .arch .verse { position:absolute; top:539px; left:-456px; width:1460px !important; font-size:46px; line-height:1.65; text-align:center; }
+#stage[data-centered=true] .home .verse br { display:none; }
+#stage[data-centered=true] .home .arch-info { width:500px !important; left:24px; top:103px; }
+#stage[data-centered=true] .home .arch-info .eyebrow, #stage[data-centered=true] .home-actions > .eyebrow { display:none; }
+#stage[data-centered=true] .home .prayer-name { font-size:44px; line-height:1.5; }
+#stage[data-centered=true] .home .countdown { margin:0; font-size:94px; line-height:1.5; }
+#stage[data-centered=true] .home .prayer-time { position:absolute; top:230px; width:100%; text-align:center; font-size:32px; }
+#stage[data-centered=true] .home .card-metadata { position:absolute; top:-115px; left:-505px; width:455px; font-size:24px; }
+#stage[data-centered=true] .home .card-metadata > div, #stage[data-centered=true] .home .card-metadata p { margin:0; font-size:23px; text-align:center; }
+[dir=rtl] #stage[data-centered=true] .home .card-metadata, #stage[dir=rtl][data-centered=true] .home .card-metadata { left:550px; }
+#stage[data-centered=true] .home-clock { top:45px; left:1290px !important; right:auto !important; width:320px; text-align:center; }
+#stage[data-centered=true] .home-clock .clock { width:100%; font-size:48px; line-height:1.45; }
+#stage[data-centered=true] .home-clock .muted { font-size:20px; }
+[dir=rtl] #stage[data-centered=true] .home-clock, #stage[dir=rtl][data-centered=true] .home-clock { left:310px !important; }
+#stage[data-centered=true] .home-prayers { top:680px; left:96px !important; right:96px !important; border-bottom:1px solid {{color.mist-400}}; }
+#stage[data-centered=true] .home-prayers .prayer { background:transparent; text-align:center; border:0; border-radius:0; height:163px; vertical-align:middle; }
+#stage[data-centered=true] .home-prayers .prayer.current { color:{{color.plaster-100}}; }
+#stage[data-centered=true] .home-prayers .prayer.next { color:{{color.gold-400}}; border-bottom:4px solid {{color.gold-400}}; }
+#stage[data-centered=true] .home-prayers .prayer-tag { display:none; }
+#stage[data-centered=true] .home-prayers .prayer-head, #stage[data-centered=true] .home-prayers .prayer-label { display:inline; font-size:28px; }
+#stage[data-centered=true] .home-prayers .time { font-size:44px; text-align:center; }
+#stage[data-centered=true] .home .home-quick, #stage[data-centered=true] .home .home-actions,
+#stage[data-centered=true] .home .home-apps, #stage[data-centered=true] .home .home-links { position:static; height:1px; overflow:visible; }
+#stage[data-centered=true] .home button[data-home-focus] { position:absolute; margin:0; padding:6px; font-size:21px; text-align:center; border-radius:27px; }
+#stage[data-centered=true] .home button[data-dock] { top:887px; height:132px; }
+#stage[data-centered=true] .home button[data-dock] svg { display:block; width:43px; height:43px; margin:0 auto 9px; float:none; }
+#stage[data-centered=true] .home button[data-dock] span { display:block; width:100%; font-size:21px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#stage[data-centered=true] .home .quick-button:not([data-dock]) { top:46px; right:96px; width:88px; height:76px; }
+#stage[data-centered=true] .home .quick-button[data-action=inputs] { right:200px; }
+#stage[data-centered=true] .home .quick-button:not([data-dock]) span { display:none; }
+#stage[data-centered=true] .home .quick-button:not([data-dock]) svg { float:none; margin:auto; }
+[dir=rtl] #stage[data-centered=true] .home .quick-button:not([data-dock]), #stage[dir=rtl][data-centered=true] .home .quick-button:not([data-dock]) { right:auto; left:96px; }
+[dir=rtl] #stage[data-centered=true] .home .quick-button[data-action=inputs], #stage[dir=rtl][data-centered=true] .home .quick-button[data-action=inputs] { left:200px; }
+
+#stage[data-centered=true] .home-prayers .prayer-head .prayer-icon { float:none; width:26px; height:26px; margin:0 10px; vertical-align:middle; }
+#stage[data-centered=true] .home button[data-dock] span { font-size:20px; white-space:normal; line-height:1.24; max-height:50px; }
+#stage[data-centered=true] .home button[data-dock] svg { margin-bottom:6px; }

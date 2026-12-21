@@ -64,7 +64,8 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
     @Override boolean companionEditing() { return replacementPackage != null || card != null || radioCard != null || quickMenu != null && quickMenu.isShowing(); }
     private TextView clock, gdate, hdate, wifiName, homePrayerTime;
     private int favouriteCount, recentCount;
-    private boolean classicHome;
+    private boolean classicHome, centered, recentDock;
+    private final View[] indicators = new View[6];
     private HomeLayout home;
     private View countdownPanel;
     private tv.miqat.ui.Stillwater landscape;
@@ -94,7 +95,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (!tv.miqat.companion.about.UpdateJob.reconcileDaily(this, AboutActivity.updateLabels(t)))
-            android.util.Log.w("MiqatUpdate", "Could not schedule daily updates");
+            android.util.Log.w("MiqatUpdate", "Could not schedule automatic updates");
         if (readReplacement(getIntent())) build();
         runTest(getIntent());
     }
@@ -238,6 +239,196 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         home = new HomeLayout(Prefs.homeCountdown(this), Prefs.homeSide(this), Prefs.homeBar(this),
             Prefs.homePrayers(this), favs.size(), classicHome, rtl, Prefs.quickLabels(this), Ui.safeInline(this), Ui.mihrabWidth(this));
         favouriteCount = home.count;
+        centered = signature && home.mode == HomeLayout.MIHRAB && Prefs.homeSide(this) == 0
+                && Ui.factor(this) <= 1.1f && !classicHome && replacementPackage == null;
+        if (centered) centeredHome(favs);
+        else gridHome(favs);
+
+        for (int i = 0; i < NODES; i++) {
+            final int n = i;
+            if (nodes[i] == null) continue;
+            nodes[i].setOnFocusChangeListener((v, has) -> { if (has) onNodeFocused(n); });
+        }
+
+        if (replacementPackage != null) {
+            for (int i = 0; i < NODES; i++) {
+                if (nodes[i] == null) continue;
+                boolean candidate = i >= F0 && i < M0;
+                if (candidate) nodes[i].setTag(TvControls.INSTANCE.binding("favourites.replace").require(Widget.BUTTON));
+                nodes[i].setFocusable(candidate);
+                nodes[i].setEnabled(candidate);
+                if (!candidate) nodes[i].setAlpha(.4f);
+            }
+        }
+        setContentView(root);
+        builtApps = appsKey();
+        lastMinute = -1;
+        render(true);
+        View restore = previousNode >= 0 ? nodes[previousNode] : null;
+        if (previousPackage != null) {
+            for (int i = 0; i < NODES; i++) if (previousPackage.equals(nodePackage[i])) { restore = nodes[i]; break; }
+        }
+        if (centered && restore != null && restore.getVisibility() == View.GONE && previousNode >= M0 && previousNode < ALL) {
+            recentDock = true;
+            layoutDock();
+        }
+        if (restore == null || !restore.isFocusable()) restore = firstApp();
+        restore.requestFocus();
+    }
+
+    /** Default signature home. Keep side-pinned, classic, enlarged and edit layouts intact. */
+    private void centeredHome(List<String> favourites) {
+        arch = null;
+        float margin = Ui.safeInline(this);
+        float width = Tokens.LAYOUT_HOME_WIDTH - 2 * margin;
+        int ink = Palette.PLASTER_100, gold = Palette.GOLD_200;
+        TextView title = text(ui600, 37, ink);
+        title.setText(rtl ? "ميقات" : "Miqat");
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        place(title, margin, 48, 136, 70);
+        hdate = text(ui400, 25, ink);
+        hdate.setTag("home.hijri");
+        hdate.setGravity(Gravity.CENTER_VERTICAL);
+        hdate.setMaxLines(2);
+        hdate.setEllipsize(TextUtils.TruncateAt.END);
+        place(hdate, margin + 144, 42, 408, 82);
+        clock = text(ui400, 48, ink);
+        clock.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        clock.setSingleLine(true);
+        clock.setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
+        placeEnd(clock, margin + 212, 44, 326, 78);
+        gdate = text(ui400, 21, Palette.MIST_400);
+        gdate.setGravity(Gravity.END);
+        placeEnd(gdate, margin + 212, 122, 330, 66);
+        nodes[INPUTS] = QuickMenus.iconButton(this, t.inputsTitle(), Icon.INPUT, false, () -> openQuick(true));
+        nodes[WIFI] = wifiPill();
+        wifiName.setVisibility(View.GONE);
+        placeEnd(nodes[INPUTS], margin + 104, 46, 88, 76);
+        placeEnd(nodes[WIFI], margin, 46, 88, 76);
+
+        dial = new tv.miqat.ui.Stillwater.Dial(Palette.LAPIS_950, gold);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setGravity(Gravity.CENTER);
+        panel.setBackground(dial);
+        countdownPanel = panel;
+        archLabel = text(ui400, 21, ink);
+        archName = text(ui600, 43, gold);
+        archCount = text(ui400, 92, ink);
+        archCount.setFontFeatureSettings("tnum");
+        archCount.setTextDirection(View.TEXT_DIRECTION_LTR);
+        homePrayerTime = text(ui500, 33, ink);
+        archSub = text(ui400, 22, ink);
+        archSub2 = text(ui400, 23, gold);
+        for (TextView line : new TextView[]{archLabel, archName, archCount, homePrayerTime, archSub2}) {
+            line.setSingleLine(true);
+            line.setGravity(Gravity.CENTER);
+            line.setIncludeFontPadding(false);
+            panel.addView(line, new LinearLayout.LayoutParams(-1, -2));
+        }
+        panel.setPadding(Ui.ipx(30), 0, Ui.ipx(30), 0);
+        place(panel, 686, 58, 548, 548);
+        TextView verse = text(sacred, 46, Palette.GOLD_400);
+        verse.setText(SacredText.PRAYER_VERSE.replace('\n', ' '));
+        verse.setTextDirection(View.TEXT_DIRECTION_RTL);
+        verse.setGravity(Gravity.CENTER);
+        place(verse, margin, 585, width, 98);
+
+        java.util.Arrays.fill(cell, null);
+        int count = HomeLayout.prayers(home.table, -1, 0).length;
+        float step = Math.min(380, width / Math.max(1, count));
+        for (int i = 0; i < count; i++) {
+            LinearLayout item = new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);
+            cell[i] = item;
+            cellIcon[i] = text(ui400, 27, ink);
+            cellTag[i] = text(ui400, 20, gold);
+            cellName[i] = text(ui500, 28, ink);
+            cellTime[i] = text(ui600, 44, ink);
+            cellTime[i].setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
+            for (TextView line : new TextView[]{cellName[i], cellTime[i]}) {
+                line.setGravity(Gravity.CENTER);
+                line.setSingleLine(true);
+                item.addView(line, new LinearLayout.LayoutParams(-1, 0, 1));
+            }
+            float x = 960 + (i - count / 2f) * step;
+            place(item, x, 676, step, 134);
+            if (i > 0) divider(x, 710, 1, 70);
+            indicators[i] = divider(x + step * .2f, 842, step * .6f, 4);
+            indicators[i].setBackgroundColor(gold);
+        }
+        divider(margin, 846, width, 1);
+
+        List<String> recents = Apps.recent(this);
+        recentCount = recents.size();
+        nodes[QIBLA] = dockItem(t.today(), Icon.COMPASS, null,
+                () -> startActivity(new Intent(this, PrayerDayActivity.class)));
+        nodes[RADIO] = radioPill();
+        nodes[ALL] = dockItem(t.allTitle(), Icon.MORE, null,
+                () -> startActivity(new Intent(this, AllAppsActivity.class)));
+        nodes[SETTINGS] = dockItem(t.settings(), Icon.GEAR, null,
+                () -> startActivity(new Intent(this, SettingsActivity.class)));
+        for (int i = 0; i < favouriteCount; i++) dockApp(F0 + i, favourites.get(i));
+        for (int i = 0; i < recentCount; i++) dockApp(M0 + i, recents.get(i));
+        recentDock = favouriteCount == 0 && recentCount > 0;
+        layoutDock();
+    }
+
+    private View divider(float x, float y, float w, float h) {
+        View line = new View(this);
+        line.setBackgroundColor(Palette.LINE_SOFT);
+        place(line, x, y, w, h);
+        return line;
+    }
+
+    private void dockApp(int index, String pkg) {
+        nodePackage[index] = pkg;
+        nodes[index] = dockItem(Apps.name(this, t, pkg), Icon.MORE, Apps.icon(this, pkg), () -> activateApp(pkg));
+    }
+
+    private FocusTile dockItem(String name, int kind, Drawable app, Runnable open) {
+        FocusTile tile = new FocusTile(this, 28);
+        tile.setContentDescription(name);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(Gravity.CENTER);
+        Icon glyph = new Icon(this, kind, 1.8f);
+        if (app == null) content.addView(glyph, new LinearLayout.LayoutParams(Ui.ipx(42), Ui.ipx(42)));
+        else {
+            ImageView image = new ImageView(this);
+            image.setImageDrawable(app);
+            content.addView(image, new LinearLayout.LayoutParams(Ui.ipx(52), Ui.ipx(52)));
+        }
+        TextView caption = text(ui500, 22, Palette.PLASTER_100);
+        caption.setText(name);
+        caption.setGravity(Gravity.CENTER);
+        caption.setMaxLines(2);
+        caption.setEllipsize(TextUtils.TruncateAt.END);
+        caption.setPadding(Ui.ipx(6), Ui.ipx(9), Ui.ipx(6), 0);
+        content.addView(caption, new LinearLayout.LayoutParams(-1, -2));
+        tile.addView(content, new FrameLayout.LayoutParams(-1, -1));
+        tile.setLook(focused -> {
+            int ink = focused ? Palette.LAPIS_900 : Palette.PLASTER_100;
+            glyph.setColor(ink);
+            caption.setTextColor(ink);
+        });
+        tile.setOnClickListener(v -> open.run());
+        return tile;
+    }
+
+    private void layoutDock() {
+        int[] row = tv.miqat.core.HomeNavigation.INSTANCE.dock(favouriteCount, recentCount, false, recentDock);
+        float step = Math.min(192, (1920 - 2 * Ui.safeInline(this)) / row.length);
+        for (int i = F0; i < ALL; i++) if (nodes[i] != null) nodes[i].setVisibility(View.GONE);
+        for (int i = 0; i < row.length; i++) {
+            FocusTile tile = (FocusTile) nodes[row[i]];
+            if (tile.getParent() != null) root.removeView(tile);
+            tile.setVisibility(View.VISIBLE);
+            placeTile(tile, 960 + (i - row.length / 2f) * step + 11, 887, step - 22, 132);
+        }
+    }
+
+    private void gridHome(List<String> favs) {
         buildCountdown();
         nodes[QIBLA] = quickPill(t.today(), Icon.COMPASS, () -> startActivity(new Intent(this, PrayerDayActivity.class)));
 
@@ -342,33 +533,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         }
         nodes[ALL] = allAppsTile(home.x + 5 * (mw + 20), home.recentY, mw);
 
-        for (int i = 0; i < NODES; i++) {
-            final int n = i;
-            if (nodes[i] == null) continue;
-            nodes[i].setOnFocusChangeListener((v, has) -> { if (has) onNodeFocused(n); });
-        }
-
-        if (replacementPackage != null) {
-            for (int i = 0; i < NODES; i++) {
-                if (nodes[i] == null) continue;
-                boolean candidate = i >= F0 && i < M0;
-                if (candidate) nodes[i].setTag(TvControls.INSTANCE.binding("favourites.replace").require(Widget.BUTTON));
-                nodes[i].setFocusable(candidate);
-                nodes[i].setEnabled(candidate);
-                if (!candidate) nodes[i].setAlpha(.4f);
-            }
-        }
         if (Ui.factor(this) > 1.1f) largeHome(when, pills, fav, recent, slots);
-        setContentView(root);
-        builtApps = appsKey();
-        lastMinute = -1;
-        render(true);
-        View restore = previousNode >= 0 ? nodes[previousNode] : null;
-        if (previousPackage != null) {
-            for (int i = 0; i < NODES; i++) if (previousPackage.equals(nodePackage[i])) { restore = nodes[i]; break; }
-        }
-        if (restore == null || !restore.isFocusable()) restore = firstApp();
-        restore.requestFocus();
     }
 
     /** Large text keeps the existing sections in flow; scrolling replaces clipping. */
@@ -740,8 +905,8 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         }
         if (landscape != null) landscape.setPrayer(day.nextIndex);
         boolean motion = Appearance.motion(1) > 0 && android.animation.ValueAnimator.areAnimatorsEnabled();
-        if (stars != null) stars.tick(now.getTime(), motion, day.nextIndex);
-        if (dial != null) dial.tick(now.getTime(), motion);
+        if (stars != null) stars.tick(now.getTime(), motion && Prefs.of(this).getBoolean("sky_motion", true), day.nextIndex);
+        if (dial != null) dial.tick(now.getTime(), motion && Prefs.of(this).getBoolean("prayer_glow", true));
         if (dial != null && Double.isFinite(day.intervalStart))
             dial.progress(tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(
                     day.intervalStart, day.nextTime.getTime(), now.getTime()));
@@ -750,7 +915,8 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
             archCount.setText(t.d(duration(left, true)));
             float size = Ui.px(home.mode == HomeLayout.COMPACT ? Tokens.LAYOUT_HOME_COMPACT_COUNTDOWN_SIZE
                 : left >= 36000 ? Tokens.FONT_SIZE_DISPLAY_L : left >= 3600 ? Tokens.FONT_SIZE_DISPLAY_XL_HOURS : Tokens.LAYOUT_HOME_COUNTDOWN_SIZE);
-            if (dial != null) size *= .82f;
+            if (centered) size = Ui.px(left >= 36000 ? 87 : left >= 3600 ? 96 : 131);
+            else if (dial != null) size *= .82f;
             else if (Appearance.surface().modern()) size *= Tokens.SURFACE_MODERN_COUNTDOWN_SCALE;
             if (archCount.getTextSize() != size) { archCount.setTextSize(TypedValue.COMPLEX_UNIT_PX, size); lineHeight(archCount, 1f); }
         }
@@ -761,7 +927,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         readClockFormat();
         clock.setText(time(now, 0.4f));
         gdate.setText(gregorian(now));
-        hdate.setText(hijri(day));
+        hdate.setText(centered ? t.city() + "  ·  " + hijri(day) : hijri(day));
 
         String[] names = t.prayerNamesFor(day.friday);
         String label = t.nextPrayer(), name = names[day.nextIndex];
@@ -777,6 +943,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         }
         if (archLabel != null) {
             archLabel.setText(label);
+            if (centered) archLabel.setVisibility(label.equals(t.nextPrayer()) ? View.GONE : View.VISIBLE);
             PrayerIcon.set(archName, day.nextIndex, name);
             homePrayerTime.setText(time(day.nextTime, .55f));
             archSub.setText(t.city());
@@ -787,6 +954,7 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         int[] prayers = HomeLayout.prayers(home.table, day.nowIndex, day.nextIndex);
         for (int slot = 0; slot < prayers.length; slot++) {
             int i = prayers[slot];
+            if (centered) indicators[slot].setVisibility(i == day.nextIndex ? View.VISIBLE : View.INVISIBLE);
             if (i < 0) {
                 cell[slot].setBackground(Appearance.prayerPanel(Palette.LAPIS_800));
                 cellIcon[slot].setText("");
@@ -813,10 +981,13 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
                     | (Appearance.surface().panel & 0xffffff));
                 g.setStroke(Ui.ipx(3), ring);
             }
-            cell[slot].setBackground(g);
+            cell[slot].setBackground(centered ? null : g);
             cellTag[slot].setText(tag);
             PrayerIcon.set(cellIcon[slot], i, "");
-            cellName[slot].setText(names[i]);
+            if (centered) {
+                PrayerIcon.set(cellName[slot], i, names[i]);
+                cell[slot].setContentDescription(tag + " " + names[i] + " " + time(day.times[i], 1f));
+            } else cellName[slot].setText(names[i]);
             cellTime[slot].setText(time(day.times[i], 0.55f));
             Typeface tf = bold ? ui600 : ui400;
             for (TextView v : new TextView[] {cellIcon[slot], cellTag[slot], cellName[slot], cellTime[slot]}) v.setTextColor(fg);
@@ -877,6 +1048,19 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
         b.setContentDescription(t.radio());
         row.addView(radioLabel, lp);
         b.addView(row, new FrameLayout.LayoutParams(-2, -1));
+        if (centered) {
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setGravity(Gravity.CENTER);
+            row.setPadding(0, 0, 0, 0);
+            row.getLayoutParams().width = -1;
+            ((LinearLayout.LayoutParams) glyph.getLayoutParams()).gravity = Gravity.CENTER_HORIZONTAL;
+            radioLabel.setVisibility(View.VISIBLE);
+            radioLabel.setGravity(Gravity.CENTER);
+            radioLabel.setEllipsize(TextUtils.TruncateAt.END);
+            lp.setMarginStart(0);
+            lp.topMargin = Ui.ipx(10);
+            lp.width = -1;
+        }
         nodes[RADIO] = b;
         b.setLook(f -> styleRadio());
         b.setOnClickListener(v -> showRadioCard());
@@ -1143,6 +1327,18 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
             return;
         }
         if (from < 0) { firstApp().requestFocus(); return; }
+        if (centered) {
+            int to = tv.miqat.core.HomeNavigation.INSTANCE.dockMove(from, favouriteCount, recentCount,
+                    false, lastFav, key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0,
+                    key == KeyEvent.KEYCODE_DPAD_UP ? -1 : key == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : 0);
+            boolean recents = recentCount > 0 && (favouriteCount == 0 || to >= M0 && to < ALL);
+            if (recents != recentDock) {
+                recentDock = recents;
+                layoutDock();
+            }
+            nodes[to].requestFocus();
+            return;
+        }
         int to = FavouriteChoice.homeMove(from, favouriteCount, recentCount, home.columns, lastFav,
             key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0,
             key == KeyEvent.KEYCODE_DPAD_UP ? -1 : key == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : 0);
@@ -1150,6 +1346,10 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
     }
 
     private View firstApp() {
+        if (centered && recentDock && favouriteCount > 0) {
+            recentDock = false;
+            layoutDock();
+        }
         View first = nodes[tv.miqat.core.HomeNavigation.INSTANCE.initial(favouriteCount, recentCount)];
         // A mouse/touch app can leave Android in touch mode when Home is pressed.
         first.setFocusableInTouchMode(true);

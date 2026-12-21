@@ -69,6 +69,14 @@ final class WidgetUi {
     void render() {
         if (draft == null) draft = defaults();
         layouts();
+        a.views.segmentedChoices(a.body, "widget.treatment", Arrays.asList(
+                new Choices.Option("landscape", a.t("widget_landscape")),
+                new Choices.Option("paper", a.t("widget_paper")),
+                new Choices.Option("dial", a.t("widget_dial"))), draft.treatment, value -> {
+            draft.treatment = value;
+            draft.scene = value.equals("landscape") ? "miqat_signature" : "plain";
+            changed();
+        });
         android.view.View preview = preview();
         appearance(preview);
         LinearLayout dates = a.views.horizontal(a.body);
@@ -117,14 +125,26 @@ final class WidgetUi {
                 draft.layout,
                 selected -> {
                     draft.layout = selected;
+                    draft.format = "auto";
                     changed();
                 });
+        if (draft.layout.equals("next")) {
+            a.views.segmentedChoices(a.body, "widget.format", Arrays.asList(
+                    new Choices.Option("one", a.t("widget_one")),
+                    new Choices.Option("auto", a.t("widget_next")),
+                    new Choices.Option("wide", a.t("widget_wide")),
+                    new Choices.Option("pair", a.t("widget_pair"))), draft.format, value -> {
+                draft.format = value;
+                changed();
+            });
+        }
         if (!draft.layout.equals("circle"))
             a.body.addView(a.views.text(a.t("widget_resize_hint"), 12, a.muted));
     }
 
     private int width() {
-        if (draft != null && draft.layout.equals("next")) return 80;
+        if (draft != null && draft.layout.equals("next")
+                && (draft.format.equals("auto") || draft.format.equals("one"))) return 80;
         if (draft != null && draft.layout.equals("circle")) return WidgetOptions.CIRCLE_SIZE;
         return Math.max(
                 140,
@@ -194,6 +214,7 @@ final class WidgetUi {
                         selectedStyle.equals("appearance.theme") ? draft.theme : draft.scene,
                         true,
                         selected -> {
+                            draft.treatment = "custom";
                             if (selectedStyle.equals("appearance.theme")) draft.theme = selected;
                             else draft.scene = selected;
                             changed();

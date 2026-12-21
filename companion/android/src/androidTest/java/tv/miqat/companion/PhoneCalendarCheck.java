@@ -150,7 +150,7 @@ final class PhoneCalendarCheck {
                 PhoneUiCheck.check(a.page.equals("prayers")
                                 && a.body.findViewWithTag("phone.hero") != null
                                 && a.body.findViewWithTag("phone.countdown") != null
-                                && a.body.findViewWithTag("qibla.open") != null
+                                && a.getWindow().getDecorView().findViewWithTag("qibla.open") != null
                                 && a.body.findViewWithTag("calendar.today") == null,
                         "Closing the Hijri calendar via " + close + " must return to the full live Home");
                 PhoneSchedule.Day today = a.phoneUi.settings.day(System.currentTimeMillis(), 0);

@@ -233,6 +233,28 @@ final class WidgetSmallCheck {
                 "Circle did not lose progress as the next prayer approached");
     }
     private static void spacing(Context c,MainActivity a,long now,String lang,String hijri,boolean captures) {
+        WidgetOptions old = WidgetOptions.from(c, "{}");
+        PhoneUiCheck.check(old.format.equals("auto") && old.treatment.equals("custom"),
+                "Older widgets must retain the adaptive presentation");
+        for (String style : new String[]{"landscape", "paper", "dial"}) {
+            for (String format : new String[]{"one", "wide", "pair"}) {
+                WidgetOptions choice = new WidgetOptions();
+                choice.layout = "next";
+                choice.format = format;
+                choice.scene = style.equals("landscape") ? "miqat_signature" : "plain";
+                choice.treatment = style;
+                WidgetOptions saved = WidgetOptions.from(c, choice.encode());
+                PhoneUiCheck.check(saved.format.equals(format) && saved.treatment.equals(style)
+                        && saved.scene.equals(choice.scene), "Widget presentation changed after saving");
+                for (int width : new int[]{380, 80, 380}) {
+                    int height = width == 80 ? 80 : 120;
+                    View view = WidgetRenderer.create(c, saved, width, height, now).apply(c, new FrameLayout(c));
+                    measure(view, a, width, height);
+                    PhoneUiCheck.check((view.findViewById(R.id.widget_following_icon) != null)
+                            == (width == 380 && format.equals("pair")), "Unexpected second prayer after resizing");
+                }
+            }
+        }
         for(float font:new float[]{1f,2f}) for(String shape:WidgetOptions.SHAPES) {
             Configuration config=new Configuration(c.getResources().getConfiguration());config.fontScale=font;
             Context context=c.createConfigurationContext(config);

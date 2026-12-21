@@ -20,3 +20,11 @@ Start at 8f69a346 on main after 0.8.1. Keep changes reviewable on feature/stillw
 ## Risk and recovery
 
 Use existing fallbacks for invalid schedules and constrained layouts. Keep settings keys compatible so a reverted UI does not require data migration. If a regression appears, fix on the working branch or revert the affected change via review. A failed signed build is not a release. Keep the release keys unchanged and use the workflow's next staging number after a correction. Record any unfinished acceptance items explicitly before handoff.
+
+## Second staging candidate
+
+- Check the default Signature launcher with automatic placement, centred countdown, full timetable and one shortcut row. Verify favourites and recents with an Android remote. Keep explicit placements, large text and classic layouts available.
+- On Android phone, verify the four destinations, settings shortcut and per-prayer status. Check Landscape, Paper and Dial on new and saved widgets, including resizing below the two-prayer minimum. Old widgets retain their own background and adaptive format.
+- Confirm the separate star and glow switches respect reduced motion. Confirm small and large reminders leave the prayer bar independent.
+- Automatic Android updates remain opt-in. Schedule six hours after enablement or dispatch, retain earlier deadlines on upgrade and catch up once after a delay. Android may defer work offline. Manual checks remain available.
+- Use the signed staging artifacts for owner-supervised hardware checks. Check remote focus, input switching, background audio, standby and installation before stable promotion. Browser and emulator evidence cannot establish these behaviours on a physical TV. Leave iOS out of device acceptance.

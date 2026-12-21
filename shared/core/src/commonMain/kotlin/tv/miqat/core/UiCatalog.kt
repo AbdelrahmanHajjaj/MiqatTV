@@ -56,6 +56,8 @@ internal object UiCatalog {
         UiControl("appearance.lighting", "appearance", "number", "lightingRow", "immediate", "percent", "stepper", "", emptyArray()),
         UiControl("appearance.cycle", "appearance", "choice", "appearanceCycle", "immediate", "", "segments", "", arrayOf("0", "15", "30")),
         UiControl("appearance.focus-lighting", "appearance", "toggle", "focusLighting", "immediate", "", "toggle", "", emptyArray()),
+        UiControl("appearance.sky-motion", "appearance", "toggle", "skyMotion", "immediate", "", "toggle", "", emptyArray()),
+        UiControl("appearance.prayer-glow", "appearance", "toggle", "prayerGlow", "immediate", "", "toggle", "", emptyArray()),
         UiControl("appearance.reduce-motion", "appearance", "toggle", "reduceMotion", "immediate", "", "toggle", "", emptyArray()),
         UiControl("appearance.reset", "appearance", "action", "homeReset", "action", "", "button", "", emptyArray()),
         UiControl("appearance.home", "appearance", "action", "home", "action", "", "button", "", emptyArray()),

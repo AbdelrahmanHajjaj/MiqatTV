@@ -333,6 +333,8 @@ onScreen('settings', (stage, signal) => {
     else if (r.id === 'radio') setRadio(!radioOn);
     else if (r.id === 'resume') save({ ...p(), radioResume: p().radioResume === false });
     else if (r.id === 'quickLabels') save({ ...p(), quickLabels: !p().quickLabels });
+    else if (r.id === 'skyMotion') save({ ...p(), skyMotion: p().skyMotion === false });
+    else if (r.id === 'prayerGlow') save({ ...p(), prayerGlow: p().prayerGlow === false });
     else if (r.id === 'reduceMotion') save({ ...p(), reduceMotion: !p().reduceMotion });
     else if (r.id === 'repairService') save({ ...p(), repairService: !ctx.prefs.repairService });
     else if (r.id === 'adhan') save({ ...p(), adhan: !ctx.prefs.adhan });

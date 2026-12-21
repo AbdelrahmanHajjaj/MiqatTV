@@ -234,7 +234,7 @@ final class PhoneCustomCheck {
             PhoneStore savedLayout = PhoneStore.read(c);
             PhoneUiCheck.check(savedLayout.values.entrySet().containsAll(versionSixteen.entrySet())
                     && savedLayout.values.entrySet().containsAll(layoutEdits.entrySet())
-                    && new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == savedLayout.data.version,
+                    && new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == 18,
                     "Saving Home layout changed settings migrated from version 16 or failed to persist the new schema");
             Map<String, String> versionSeventeen = new LinkedHashMap<>(savedLayout.values);
             versionSeventeen.keySet().retainAll(savedLayout.data.idsAt(18));
@@ -260,7 +260,7 @@ final class PhoneCustomCheck {
                     && savedPalette.recipeTheme(savedPalette.value("appearance.theme")).equals("aurora")
                     && savedPalette.background().equals("golden_coast")
                     && savedPalette.colors().getString("gold-400").equals("#8EDBD2")
-                    && new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == savedPalette.data.version,
+                    && new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == 18,
                     "Reopening the Custom palette changed settings migrated from version 17");
             JSONObject invalidPalette = new JSONObject(palette).put("background", "unknown");
             JSONObject invalidRecord = new JSONObject(PhoneStore.preferences(c).getString("settings", ""));
@@ -292,7 +292,7 @@ final class PhoneCustomCheck {
             PhoneUiCheck.check(fourth.eventMode(legacyVibration) == 3 && fourth.eventVibrate(legacyVibration),
                     "Legacy vibration-only mode lost haptic output after upgrade");
             fourth.save(c);
-            PhoneUiCheck.check(new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == fourth.data.version,
+            PhoneUiCheck.check(new JSONObject(PhoneStore.preferences(c).getString("settings", "")).getInt("version") == 18,
                     "Updated settings did not persist the new schema");
             Map<String, String> versionFour = new LinkedHashMap<>(fourth.values);
             versionFour.keySet().retainAll(fourth.data.idsAt(4));

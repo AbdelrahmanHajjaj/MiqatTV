@@ -132,6 +132,8 @@ final class TvSyncUi {
                     "display.clock", "display.digits", "display.size"}) phoneValues.put(id, phone.value(id));
             phoneValues.put("appearance.background", phone.background());
             phoneValues.put("prayer.hijri", phone.value("prayer.hijri-offset"));
+            phoneValues.put("appearance.sky-motion", phone.value("appearance.sky-motion"));
+            phoneValues.put("appearance.prayer-glow", phone.value("appearance.prayer-glow"));
             phoneValues.put("appearance.reduce-motion", phone.value("display.reduce-motion"));
             phoneValues.put("reminders.adhan", Boolean.toString(phone.enabled));
             phoneValues.put("reminders.fajr-voice", phone.voice(0));

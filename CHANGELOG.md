@@ -7,6 +7,9 @@ Nothing yet.
 
 ## v0.9.0
 
+- With automatic updates enabled, Android phones and TVs check every six hours when online.
+- Control star twinkle and the countdown glow separately, or reduce all motion.
+- On Android phones, open Qibla and widgets from the bottom bar and choose a landscape, paper or dial widget.
 - Choose a large TV reminder card independently of the prayer bar.
 - Quran Radio has a new mihrab icon with broadcast waves.
 - The Kaaba stays upright at the tip of the Android Qibla needle.

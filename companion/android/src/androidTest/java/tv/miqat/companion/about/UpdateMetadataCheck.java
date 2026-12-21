@@ -22,12 +22,10 @@ import java.net.URL;
 import java.net.URLConnection;
 import java.net.URLStreamHandler;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.TimeZone;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONException;
@@ -100,25 +98,16 @@ public final class UpdateMetadataCheck {
         List<JobInfo> jobs = context.getSystemService(JobScheduler.class).getAllPendingJobs();
         long daily = jobs.stream().filter(job -> job.getId() != UpdateJob.MANUAL
                 && job.getService().getClassName().equals(UpdateJob.class.getName())).count();
-        if (daily != (enabled ? 1 : 0)) throw new AssertionError("Unexpected number of daily update jobs: " + daily);
+        if (daily != (enabled ? 1 : 0)) throw new AssertionError("Unexpected number of automatic update jobs: " + daily);
         if (enabled) {
             JobInfo job = context.getSystemService(JobScheduler.class).getPendingJob(UpdateJob.DAILY);
             long now = System.currentTimeMillis();
-            long midnight = UpdateJob.midnight(java.time.LocalDate.now().plusDays(1), TimeZone.getDefault());
             if (job == null || job.isPeriodic() || !job.isPersisted() || job.getNetworkType() != JobInfo.NETWORK_TYPE_ANY
-                    || Math.abs(job.getMinLatencyMillis() - (midnight - now)) > 10_000)
-                throw new AssertionError("The next daily update must wait for local midnight and a network");
-            checkMidnight("2026-03-29T00:00:00Z", "2026-03-29T23:00:00Z");
-            checkMidnight("2026-10-24T23:00:00Z", "2026-10-26T00:00:00Z");
+                    || job.getExtras().getLong("interval") != 21_600_000L
+                    || job.getExtras().getLong("due") > now + 21_600_000L
+                    || job.getMinLatencyMillis() > 21_600_000L)
+                throw new AssertionError("Automatic updates require a six-hour deadline and network access");
         }
-    }
-
-    private static void checkMidnight(String start, String expected) {
-        TimeZone zone = TimeZone.getTimeZone("Europe/London");
-        var nextDay = Instant.parse(start).atZone(zone.toZoneId()).toLocalDate().plusDays(1);
-        long next = UpdateJob.midnight(nextDay, zone);
-        if (next != Instant.parse(expected).toEpochMilli())
-            throw new AssertionError("Update missed local midnight across the clock change at " + start);
     }
 
     public static void automaticOffer(Activity activity, AlertDialog.Builder builder, boolean rtl) {
@@ -188,7 +177,7 @@ public final class UpdateMetadataCheck {
     public static void queueDailyDownload(Context context) {
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
         JobInfo daily = scheduler.getPendingJob(UpdateJob.DAILY);
-        if (daily == null) throw new AssertionError("Enable daily updates before queuing the daily download");
+        if (daily == null) throw new AssertionError("Enable automatic updates before queuing the automatic download");
         JobInfo request = new JobInfo.Builder(UpdateJob.MANUAL, daily.getService())
                 .setExtras(daily.getExtras()).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build();
         if (scheduler.schedule(request) != JobScheduler.RESULT_SUCCESS)
@@ -225,7 +214,7 @@ public final class UpdateMetadataCheck {
         JobScheduler scheduler = context.getSystemService(JobScheduler.class);
         JobInfo daily = scheduler.getPendingJob(UpdateJob.DAILY);
         var extras = new android.os.PersistableBundle(daily.getExtras());
-        extras.putLong("slot", java.time.LocalDate.now().toEpochDay());
+        extras.putLong("slot", System.currentTimeMillis() - 1);
         JobInfo lookup = new JobInfo.Builder(UpdateJob.MANUAL, daily.getService())
                 .setExtras(extras).setOverrideDeadline(0).build();
         if (scheduler.schedule(lookup) != JobScheduler.RESULT_SUCCESS)

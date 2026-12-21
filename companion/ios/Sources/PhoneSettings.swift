@@ -172,6 +172,8 @@ struct DisplaySettings: View {
                 (value: choice, label: digitLabels[choice] ?? choice)
             })
         }
+        PhoneUi.bindAppearanceSkyMotion().toggle($preferences)
+        PhoneUi.bindAppearancePrayerGlow().toggle($preferences)
         PhoneUi.bindAppearanceReduceMotion().toggle($preferences)
     }
 }

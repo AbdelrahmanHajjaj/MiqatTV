@@ -86,7 +86,7 @@ function phoneCatalog(platform, profile) {
   if (platform === 'android') {
     contract.settingsRows = {};
     for (const control of contract.controls) {
-      if (control.id.startsWith('appearance.') || ['prayer.travel-refresh', 'prayer.zone', 'prayer.background-location'].includes(control.id)) continue;
+      if ((control.id.startsWith('appearance.') && !['appearance.sky-motion', 'appearance.prayer-glow'].includes(control.id)) || ['prayer.travel-refresh', 'prayer.zone', 'prayer.background-location'].includes(control.id)) continue;
       (contract.settingsRows[control.section] ??= []).push(control.id);
     }
   }

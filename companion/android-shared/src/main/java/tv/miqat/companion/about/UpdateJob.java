@@ -17,9 +17,7 @@ import android.os.Looper;
 import android.os.PersistableBundle;
 import android.util.Log;
 import java.io.IOException;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.util.TimeZone;
+import tv.miqat.core.UpdateCadence;
 import org.json.JSONException;
 
 public final class UpdateJob extends JobService {
@@ -51,12 +49,11 @@ public final class UpdateJob extends JobService {
         }
         JobInfo current = scheduler.getPendingJob(DAILY);
         long now = System.currentTimeMillis();
-        TimeZone zone = TimeZone.getDefault();
-        LocalDate slot = current == null ? date(now, zone).plusDays(1) : slot(current.getExtras(), now, zone);
-        long due = midnight(slot, zone);
-        if (current != null && current.getExtras().containsKey("slot") && due == current.getExtras().getLong("due")
+        long due = slot(current == null ? new PersistableBundle() : current.getExtras(), now);
+        if (current != null && current.getExtras().getLong("interval") == UpdateCadence.INTERVAL
+                && due == current.getExtras().getLong("due")
                 && labels.title().equals(current.getExtras().getString("title"))) return true;
-        return scheduleDaily(context, pack(labels.notification()), now, slot, zone);
+        return scheduleDaily(context, pack(labels.notification()), now, due);
     }
 
     private static void cancelAutomatic(JobScheduler scheduler) {
@@ -79,29 +76,16 @@ public final class UpdateJob extends JobService {
         return schedule(scheduler, builder(context, MANUAL, extras).setMinimumLatency(30_000).build());
     }
 
-    private static LocalDate date(long time, TimeZone zone) {
-        return Instant.ofEpochMilli(time).atZone(zone.toZoneId()).toLocalDate();
+    // The persisted job ID stays unchanged. Before 0.9, slot was a civil day number.
+    private static long slot(PersistableBundle extras, long now) {
+        long saved = extras.getLong("interval") == UpdateCadence.INTERVAL
+                ? extras.getLong("slot") : extras.getLong("due");
+        return UpdateCadence.INSTANCE.deadline(now, saved);
     }
 
-    static long midnight(LocalDate day, TimeZone zone) {
-        return day.atStartOfDay(zone.toZoneId()).toInstant().toEpochMilli();
-    }
-
-    private static LocalDate slot(PersistableBundle extras, long now, TimeZone zone) {
-        LocalDate today = date(now, zone);
-        long tomorrow = today.plusDays(1).toEpochDay();
-        long day = extras.getLong("slot", tomorrow);
-        if (!extras.containsKey("slot") && extras.containsKey("due")) {
-            long oldDue = extras.getLong("due");
-            LocalDate local = date(oldDue, zone);
-            day = (oldDue == midnight(local, zone) ? local : local.plusDays(1)).toEpochDay();
-        }
-        return LocalDate.ofEpochDay(Math.min(tomorrow, Math.max(today.toEpochDay(), day)));
-    }
-
-    private static boolean scheduleDaily(Context context, PersistableBundle extras, long now, LocalDate slot, TimeZone zone) {
-        long due = midnight(slot, zone);
-        extras.putLong("slot", slot.toEpochDay());
+    private static boolean scheduleDaily(Context context, PersistableBundle extras, long now, long due) {
+        extras.putLong("interval", UpdateCadence.INTERVAL);
+        extras.putLong("slot", due);
         extras.putLong("due", due);
         return schedule(context.getSystemService(JobScheduler.class), builder(context, DAILY, extras)
                 .setMinimumLatency(Math.max(0, due - now)).build());
@@ -117,17 +101,16 @@ public final class UpdateJob extends JobService {
                 return;
             }
             long now = System.currentTimeMillis();
-            TimeZone zone = TimeZone.getDefault();
             JobInfo transfer = scheduler.getPendingJob(MANUAL);
             if (transfer != null && automatic(transfer.getExtras())) {
                 PersistableBundle extras = transfer.getExtras();
-                if (waitingForSlot(extras, now, zone) || extras.getBoolean("delayed"))
-                    scheduleTransferAtSlot(context, extras, now, zone);
+                if (waitingForSlot(extras, now) || extras.getBoolean("delayed"))
+                    scheduleTransferAtSlot(context, extras, now);
             }
             JobInfo job = scheduler.getPendingJob(DAILY);
             if (job == null) return;
             PersistableBundle extras = new PersistableBundle(job.getExtras());
-            scheduleDaily(context, extras, now, slot(extras, now, zone), zone);
+            scheduleDaily(context, extras, now, slot(extras, now));
         }
     }
 
@@ -174,15 +157,16 @@ public final class UpdateJob extends JobService {
         return schedule(scheduler, builder(context, MANUAL, extras).setMinimumLatency(0).build());
     }
 
-    private static boolean waitingForSlot(PersistableBundle extras, long now, TimeZone zone) {
-        return !extras.containsKey("code") && extras.getLong("slot", Long.MIN_VALUE) > date(now, zone).toEpochDay();
+    private static boolean waitingForSlot(PersistableBundle extras, long now) {
+        return !extras.containsKey("code") && extras.containsKey("slot") && slot(extras, now) > now;
     }
 
-    private static void scheduleTransferAtSlot(Context context, PersistableBundle previous, long now, TimeZone zone) {
+    private static void scheduleTransferAtSlot(Context context, PersistableBundle previous, long now) {
         PersistableBundle extras = new PersistableBundle(previous);
-        LocalDate pending = slot(extras, now, zone);
-        long delay = Math.max(0, midnight(pending, zone) - now);
-        extras.putLong("slot", pending.toEpochDay());
+        long pending = slot(extras, now);
+        long delay = Math.max(0, pending - now);
+        extras.putLong("interval", UpdateCadence.INTERVAL);
+        extras.putLong("slot", pending);
         extras.putBoolean("delayed", delay > 0);
         schedule(context.getSystemService(JobScheduler.class), builder(context, MANUAL, extras)
                 .setMinimumLatency(delay).build());
@@ -205,7 +189,7 @@ public final class UpdateJob extends JobService {
         JobInfo queued = getSystemService(JobScheduler.class).getPendingJob(MANUAL);
         return queued != null && sameCandidate(queued.getExtras(), params.getExtras())
                 && (!automatic(params.getExtras()) || optedIn(this)
-                    && !waitingForSlot(params.getExtras(), System.currentTimeMillis(), TimeZone.getDefault()));
+                    && !waitingForSlot(params.getExtras(), System.currentTimeMillis()));
     }
 
     private static JobInfo.Builder builder(Context context, int id, PersistableBundle extras) {
@@ -303,19 +287,19 @@ public final class UpdateJob extends JobService {
             return;
         }
         long now = System.currentTimeMillis();
-        TimeZone zone = TimeZone.getDefault();
-        LocalDate today = date(now, zone);
-        LocalDate pending = slot(extras, now, zone);
-        if (!pending.isAfter(today)) {
+        long pending = slot(extras, now);
+        if (pending <= now) {
             SharedPreferences state = offerStore(this);
-            if (!today.toString().equals(state.getString("last-check", ""))) {
+            String key = Long.toString(pending);
+            if (!key.equals(state.getString("last-check", ""))) {
                 PersistableBundle transfer = new PersistableBundle(extras);
-                transfer.putLong("slot", today.toEpochDay());
-                if (startWork(this, transfer)) state.edit().putString("last-check", today.toString()).apply();
+                transfer.putLong("interval", UpdateCadence.INTERVAL);
+                transfer.putLong("slot", pending);
+                if (startWork(this, transfer)) state.edit().putString("last-check", key).apply();
             }
-            pending = today.plusDays(1);
+            pending = now + UpdateCadence.INTERVAL;
         }
-        scheduleDaily(this, new PersistableBundle(extras), now, pending, zone);
+        scheduleDaily(this, new PersistableBundle(extras), now, pending);
     }
 
     private boolean busy() {
@@ -367,10 +351,9 @@ public final class UpdateJob extends JobService {
     private void deferPremature(JobParameters params) {
         PersistableBundle extras = params.getExtras();
         long now = System.currentTimeMillis();
-        TimeZone zone = TimeZone.getDefault();
-        if (waitingForSlot(extras, now, zone) && optedIn(this)) {
+        if (waitingForSlot(extras, now) && optedIn(this)) {
             JobInfo transfer = getSystemService(JobScheduler.class).getPendingJob(MANUAL);
-            if (transfer != null && sameCandidate(transfer.getExtras(), extras)) scheduleTransferAtSlot(this, extras, now, zone);
+            if (transfer != null && sameCandidate(transfer.getExtras(), extras)) scheduleTransferAtSlot(this, extras, now);
         }
     }
 

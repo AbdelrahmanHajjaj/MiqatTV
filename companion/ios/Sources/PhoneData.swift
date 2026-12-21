@@ -141,6 +141,8 @@ struct PhonePreferences: Codable, Equatable {
     var background = PhoneData.defaults["appearance.background"] ?? "miqat_signature"
     var appearancePreset: String?
     var displaySize = 100
+    var skyMotion = true
+    var prayerGlow = true
     var reduceMotion = false
     var showArtwork = true
     private var savedHomeCountdown: String?

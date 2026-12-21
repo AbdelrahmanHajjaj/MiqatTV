@@ -18,6 +18,9 @@ import java.util.*;
 final class PhoneStore {
     static final String[] PRAYERS = {"fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"};
     static final Object LOCK = new Object();
+    // 0.8.1 rejects unknown keys inside values. Keep the two optional visual preferences
+    // outside that map so rolling back preserves prayer alarms and installation consent.
+    private static final String[] MOTION_KEYS = {"appearance.sky-motion", "appearance.prayer-glow"};
     private static final String INSTALL_CONSENT = "installUpdatesAutomatically";
     static final String DETECTED_CITY_PREFIX = "detected:";
     final Map<String, String> values;
@@ -142,6 +145,14 @@ final class PhoneStore {
                 }
             values = merged;
         }
+        if (version == 18 && data.version >= 19 && record.has("motion")) {
+            JSONObject motion = record.getJSONObject("motion");
+            for (String key : MOTION_KEYS) {
+                Object value = motion.get(key);
+                if (!(value instanceof Boolean)) throw new IOException("Invalid motion preference");
+                values.put(key, value.toString());
+            }
+        }
         // Check-only releases ignore this record field and discard it when they save settings.
         if ("true".equals(values.get("about.auto-updates")) && !Boolean.TRUE.equals(record.opt(INSTALL_CONSENT)))
             values.put("about.auto-updates", "false");
@@ -171,7 +182,16 @@ final class PhoneStore {
     }
 
     String serialize() throws JSONException {
-        JSONObject record = new JSONObject().put("version", data.version).put("values", new JSONObject(values));
+        JSONObject fields = new JSONObject(values);
+        JSONObject record = new JSONObject().put("version", data.version).put("values", fields);
+        if (data.version == 19) {
+            JSONObject motion = new JSONObject();
+            for (String key : MOTION_KEYS) {
+                motion.put(key, Boolean.parseBoolean(value(key)));
+                fields.remove(key);
+            }
+            record.put("version", 18).put("motion", motion);
+        }
         if ("true".equals(values.get("about.auto-updates"))) record.put(INSTALL_CONSENT, true);
         if (value("prayer.location").equals("custom")) record.put("methodCity", methodCity);
         return record.toString();
