@@ -19,7 +19,7 @@ import tv.miqat.core.UiContract;
 import tv.miqat.ui.AndroidUiBinding.Widget;
 
 /**
- * Prayer day (design/PrayerDay.dc.html), opened with OK on the arch: six times with their status, adhan bells
+ * Today & Qibla: six times with their status, adhan bells
  * for the five prayers, and the Qibla. Up/Down move through controls, Up from the first reaches Home, OK on
  * a row turns its adhan on or off, Back returns Home. Toward the end side, the Qibla panel's room-direction
  * button opens a picker (with a how-to tip) for the way the viewer faces, so the dial can point from the sofa.
@@ -28,7 +28,7 @@ public class PrayerDayActivity extends Screen {
     @Override boolean companionEditing() { return picker != null; }
 
     private static final int ROWS = 6, HOME = ROWS, ROOM = ROWS + 1;
-    private static final float ROW_TOP = 236, ROW_H = 104, ROW_GAP = 12;
+    private float rowX, rowTop, rowWidth, rowHeight;
 
     private final FocusTile[] row = new FocusTile[ROWS];
     private final TextView[] rowName = new TextView[ROWS], rowStatus = new TextView[ROWS], rowTime = new TextView[ROWS];
@@ -62,8 +62,19 @@ public class PrayerDayActivity extends Screen {
     @Override
     void build() {
         newRoot();
-        buildArch(500, 24, 16, Palette.MIST_400, 0);
+        float factor = Ui.factor(this);
+        float large = Math.max(0, (factor - 1) * 2);
+        // Reserve separate columns before the viewport scales. Clamping each tile to
+        // the safe edge independently can stack the last rows on top of the dial.
+        float middle = 1 + .14f * large;
+        rowX = Tokens.COURT_X;
+        rowWidth = 620;
+        rowTop = 540 - 304 / middle;
+        rowHeight = 104 - 14 * large;
+        buildDayCountdown();
+        if (large > 0) fitColumn(0, 396, 396 - 107 * large, 1 - .15f * large, factor);
 
+        int middleStart = root.getChildCount();
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.VERTICAL);
         TextView title = text(displayBold, 64, Palette.PLASTER_100);
@@ -74,13 +85,16 @@ public class PrayerDayActivity extends Screen {
         lineHeight(title, 1.1f);
         ((LinearLayout.LayoutParams) dates.getLayoutParams()).topMargin += Ui.ipx(8);
         head.setClipChildren(false);
-        place(head, Tokens.COURT_X, 56, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-
-        homePill = homePill();
+        place(head, rowX, 540 - 484 / middle, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 
         for (int i = 0; i < ROWS; i++) row[i] = prayerRow(i);
 
+        if (large > 0) fitColumn(middleStart, rowX, rowX - 140 * large, middle, factor);
+        homePill = homePill();
+
+        int first = root.getChildCount();
         buildQibla();
+        if (large > 0) fitColumn(first, 1624, 1624 + 39 * large, 1 + .08f * large, factor);
 
         setContentView(root);
         lastMinute = -1;
@@ -88,6 +102,22 @@ public class PrayerDayActivity extends Screen {
         row[day.nextIndex].requestFocus();
         // From Settings' room direction row: straight into the picker, and back to Settings when it closes.
         if (fromSettings) openPicker();
+    }
+
+    /** Keep the dial, labels and controls in a side column together as one unit. */
+    private void fitColumn(int first, float center, float target, float zoom, float factor) {
+        FrameLayout column = new FrameLayout(this);
+        column.setClipChildren(false);
+        while (root.getChildCount() > first) {
+            View child = root.getChildAt(first);
+            root.removeViewAt(first);
+            column.addView(child);
+        }
+        column.setScaleX(zoom / factor);
+        column.setScaleY(zoom / factor);
+        float offset = target - 960 - (center - 960) * zoom;
+        column.setTranslationX(Ui.px((rtl ? -offset : offset) / factor));
+        root.addView(column, new FrameLayout.LayoutParams(-1, -1));
     }
 
     private FocusTile homePill() {
@@ -110,7 +140,7 @@ public class PrayerDayActivity extends Screen {
             back.setColor(c);
         });
         b.setOnClickListener(v -> finish());
-        placeEnd(b, 1920 - (Tokens.COURT_X + Tokens.COURT_W), 56, ViewGroup.LayoutParams.WRAP_CONTENT, 72);
+        placeEnd(b, 960 - 864 / Math.max(1, Ui.factor(this)), 540 - 484 / Math.max(1, Ui.factor(this)), ViewGroup.LayoutParams.WRAP_CONTENT, 72);
         return b;
     }
 
@@ -150,7 +180,7 @@ public class PrayerDayActivity extends Screen {
                 lastRow = i;
             }
         });
-        placeTile(b, Tokens.COURT_X, ROW_TOP + i * (ROW_H + ROW_GAP), 620, ROW_H);
+        placeTile(b, rowX, rowTop + i * (rowHeight + 12), rowWidth, rowHeight);
         return b;
     }
 
@@ -307,7 +337,7 @@ public class PrayerDayActivity extends Screen {
             day = new PrayerDay(this, arrived ? new Date(now.getTime() + 1000) : now);
             renderMinute(now);
         }
-        renderCountdown(day, now, false);
+        renderDayCountdown(day, now);
         for (int i = 0; i < ROWS; i++) {
             String status;
             if (state[i] == 1) status = t.rowNow();

@@ -32,7 +32,7 @@ public final class CompanionCheck extends Instrumentation {
     String updateRecovery = "";
     boolean updateInstall, updateInstalled, updateBackground, updateApproval, updateOptOut, manualExport;
     boolean guidedCleanup;
-    boolean tvTabOnly;
+    boolean tvTabOnly, appearanceReview;
     String radio = "";
     boolean journey,
             customCheck,
@@ -91,6 +91,7 @@ public final class CompanionCheck extends Instrumentation {
         updateApproval = suite.equals("update-approval");
         updateOptOut = suite.equals("update-opt-out");
         guidedCleanup = suite.equals("guided-tv-cleanup");
+        appearanceReview = suite.equals("appearance-review");
         tvTabOnly = suite.equals("phone-tv-tab");
         locationApprox = suite.equals("phone-location-approx");
         phoneLocation = suite.equals("phone-location");
@@ -126,6 +127,12 @@ public final class CompanionCheck extends Instrumentation {
             if (manualExport) {
                 InstallationCheck.recreatedManualExport(this);
                 result.putString("stream", "PASS: offline phone exported the selected TV APK through both document pickers after recreation\n");
+                finish(-1, result);
+                return;
+            }
+            if (appearanceReview) {
+                verifyAppearance();
+                result.putString("stream", "PASS: bilingual launcher preview, remote, prayer controls and compass\n");
                 finish(-1, result);
                 return;
             }
@@ -960,6 +967,49 @@ public final class CompanionCheck extends Instrumentation {
     private MainActivity launchTvTab() {
         return (MainActivity) startActivitySync(new Intent(getTargetContext(), MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+    }
+
+    private void verifyAppearance() throws Exception {
+        android.content.SharedPreferences prefs = getTargetContext().getSharedPreferences("companion", 0);
+        String saved = prefs.getString("language", null);
+        boolean demo = prefs.getBoolean("show-demo", false);
+        try {
+            for (String lang : new String[] {"en", "ar"}) {
+                prefs.edit().putString("language", lang).putBoolean("show-demo", true).commit();
+                MainActivity a = LiveUiCheck.launch(this);
+                try {
+                    PhoneUiCheck.on(this, () -> {
+                        a.tab("tvs");
+                        a.body.findViewWithTag("tv.demo.0").performClick();
+                        check(a.page.equals("overview"), "Demo TV must open the remote");
+                        // Keep the fixture connection but hide its debug-only failure injection tools.
+                        prefs.edit().putBoolean("show-demo", false).apply();
+                        a.render();
+                    });
+                    capture(a, lang + "-remote.png");
+                    PhoneUiCheck.on(this, () -> {
+                        a.settingsUi.readSettings();
+                        a.page = "settings";
+                        a.section = "appearance";
+                        a.render();
+                        HomePreview preview = a.body.findViewWithTag("appearance-preview");
+                        check(preview != null && preview.centered(), "Default TV should show the Signature dial");
+                    });
+                    capture(a, lang + "-appearance.png");
+                    PhoneUiCheck.on(this, () -> {
+                        a.tab("phone-settings");
+                        a.phoneUi.open("fajr");
+                    });
+                    capture(a, lang + "-prayer.png");
+                    PhoneCalendarCheck.checkQibla(this, a, captures, false);
+                } finally {
+                    runOnMainSync(a::finish);
+                    LiveUiCheck.untilUi(this, a::isDestroyed);
+                }
+            }
+        } finally {
+            prefs.edit().putString("language", saved).putBoolean("show-demo", demo).commit();
+        }
     }
 
     private void verifyTvTabs() throws Exception {

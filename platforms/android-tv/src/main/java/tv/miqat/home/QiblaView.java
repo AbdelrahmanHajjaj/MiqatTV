@@ -8,7 +8,7 @@ import android.view.View;
 
 /**
  * The Qibla dial from design/PrayerDay.dc.html (360 viewBox): north at the top, a gold needle at the bearing and
- * the Kaaba as a small square at its tip. A fixed diagram, not a live compass; the TV has no magnetometer.
+ * an upright Kaaba at its tip. A fixed diagram, not a live compass; the TV has no magnetometer.
  */
 final class QiblaView extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -88,7 +88,13 @@ final class QiblaView extends View {
         p.setColor(Palette.GOLD_400);
         c.drawLine(180, 180, 180, 30, p);
         p.setStyle(Paint.Style.FILL);
-        c.drawRoundRect(167, 14, 193, 40, 3, 3, p);
+        c.rotate((float) -bearing, 180, 27);
+        c.drawRoundRect(158, 5, 202, 49, 5, 5, p);
+        p.setColor(Palette.LAPIS_950);
+        c.drawRoundRect(161, 8, 199, 46, 3, 3, p);
+        p.setColor(Palette.GOLD_400);
+        c.drawRect(161, 17, 199, 22, p);
+        c.drawRect(184, 29, 192, 46, p);
         c.restore();
         p.setColor(Palette.PLASTER_100);
         c.drawCircle(180, 180, 10, p);

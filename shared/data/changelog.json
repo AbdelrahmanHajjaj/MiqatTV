@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
   "unreleased": [
+    {"en": "Large text fits better on Android TV’s Today and Adhan screens. Custom colours are clearer on LG TVs.", "ar": "تحسّن عرض النص الكبير في شاشتَي اليوم والأذان على تلفاز أندرويد، وأصبحت الألوان المخصّصة أوضح على تلفزيونات إل جي."},
+    {"en": "The phone and Android TV appearance previews now show the centered Signature countdown. Selected settings are easier to spot on phones and TVs.", "ar": "تعرض معاينة المظهر على الهاتف وتلفاز أندرويد العدّ التنازلي في وسط خلفية بصمة ميقات. وأصبح الخيار المحدّد أوضح في إعدادات الهاتف والتلفاز."},
     {"en": "Miqat’s new icon combines the prayer niche with a crescent countdown dial.", "ar": "تجمع أيقونة ميقات الجديدة بين المحراب وهلال يشير إلى الوقت المتبقي للصلاة."}
   ],
   "releases": [

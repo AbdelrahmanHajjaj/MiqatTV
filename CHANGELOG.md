@@ -3,6 +3,8 @@
 
 ## Unreleased
 
+- Large text fits better on Android TV’s Today and Adhan screens. Custom colours are clearer on LG TVs.
+- The phone and Android TV appearance previews now show the centered Signature countdown. Selected settings are easier to spot on phones and TVs.
 - Miqat’s new icon combines the prayer niche with a crescent countdown dial.
 
 ## v0.9.0

@@ -579,6 +579,12 @@ final class UiContractDeviceCheck {
                 && inWindow(decor, false).contains(inWindow(title, false)), "The reminder card title fits at " + scale + "%");
             check(dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isFocused(), "D-pad focus reaches the dialog action");
         });
+        // A button can have local focus before Android routes remote keys to the dialog window.
+        android.app.AlertDialog shown = (android.app.AlertDialog) field(settings, "testCard");
+        View window = shown.getWindow().getDecorView();
+        long ready = SystemClock.uptimeMillis() + 5000;
+        while (!window.hasWindowFocus() && SystemClock.uptimeMillis() < ready) SystemClock.sleep(25);
+        check(window.hasWindowFocus(), "Reminder dialog receives remote input at " + scale + "%");
         test.sendKeyDownUpSync(scale == 150 ? KeyEvent.KEYCODE_DPAD_CENTER : KeyEvent.KEYCODE_BACK);
         long deadline = SystemClock.uptimeMillis() + 5000;
         while (field(settings, "testCard") != null && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(25);
@@ -1238,6 +1244,7 @@ final class UiContractDeviceCheck {
             if (about != null) onMain(test, about::finish);
             test.removeMonitor(monitor);
         }
+        waitFocus(settings);
         aboutAfterUpdate(test, settings);
         waitFocus(settings);
     }

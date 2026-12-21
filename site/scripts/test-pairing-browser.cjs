@@ -27,9 +27,11 @@ const server=http.createServer((request,response)=>{
       assert.ok(Math.max(tv.x,phone.x)<Math.min(tv.x+tv.width,phone.x+phone.width)
         && Math.max(tv.y,phone.y)<Math.min(tv.y+tv.height,phone.y+phone.height),'phone overlaps the TV in the landing composition');
       assert.ok(await page.locator('.product-rail').evaluate(el=>el.getBoundingClientRect().top>=document.querySelector('.hero-phone').getBoundingClientRect().bottom),'product navigation stays below the phone image');
+      assert.equal(await page.locator('.dawn .prayer-pair').count(),0);
+      assert.ok(await page.locator('.widget .prayer-pair img').first().evaluate(el=>el.getBoundingClientRect().width>=250));
       await page.keyboard.press('ArrowDown');await page.waitForFunction(()=>scrollY>0);
       assert.equal(await page.locator('.tv :focus').count(),0,'off-screen TV must not steal page arrow keys');
-      for(const id of ['phone','companion','android-tv','lg-webos','get-miqat'])assert.equal(await page.locator('#'+id).count(),1);
+      for(const id of ['screens','phone','tv','companion','get-miqat'])assert.equal(await page.locator('#'+id).count(),1);
       for(const asset of ['miqat-phone.apk','miqat.apk',release.lgAsset]){
         const download='https://github.com/AbdelrahmanHajjaj/MiqatTV/releases/download/'+release.tag+'/'+asset;
         assert.equal(await page.locator('#get-miqat a[href="'+download+'"]').count(),1);
@@ -40,19 +42,22 @@ const server=http.createServer((request,response)=>{
       assert.equal(await page.locator('link[rel=icon]').getAttribute('href'),'/MiqatTV/branding/mark.png');
       assert.equal(await page.locator('.download-card').count(),3);
       assert.ok((await page.locator('.release').innerText()).includes(release.tag));
+      assert.equal(await page.locator('.widget img').count(),4);
+      assert.equal(await page.locator('#android-day').count(),0);
       const images=page.locator('main img');
-      assert.equal(await images.count(),11);
+      assert.equal(await images.count(),16);
       for(const image of await images.all()){
         await image.evaluate(async el=>{el.loading='eager';await el.decode()});
         assert.ok(await image.getAttribute('alt'));
       }
-      assert.equal(await page.locator('a.phone-image, a.tv-image').count(),8);
+      assert.equal(await page.locator('a.phone-image, a.device-image').count(),10);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal page overflow');
       await page.emulateMedia({reducedMotion:'reduce'});
       assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
       await page.evaluate(()=>scrollTo(0,0));
       if(process.argv.includes('--capture')){
-        const prefix=path.resolve(__dirname,'../../state/c2emu/site-'+language+'-'+width);
+        const prefix=path.resolve(__dirname,'../../state/site5/site-'+language+'-'+width);
+        fs.mkdirSync(path.dirname(prefix),{recursive:true});
         await page.screenshot({path:prefix+'.png'});
         await page.screenshot({path:prefix+'-full.png',fullPage:true});
         if(width===1440){
@@ -64,11 +69,25 @@ const server=http.createServer((request,response)=>{
           await social.close();
         }
       }
+      for(const id of ['phone','tv']){
+        const group=page.locator('#'+id);
+        for(const label of await group.locator('label').all()){
+          const name=await label.getAttribute('for');
+          await label.click();
+          assert.ok(await group.locator('#'+name).isChecked());
+          assert.equal(await group.locator('figure:visible').count(),1);
+          assert.ok(await group.locator('.'+name).isVisible());
+        }
+      }
+      assert.ok(await page.locator('#phone-prayer').isChecked());
+      await page.locator('#phone-home').focus();
+      await page.keyboard.press('ArrowDown');
+      assert.ok(await page.locator('#phone-calendar').isChecked());
       const popup=page.waitForEvent('popup');await page.locator('.phone-image').first().click();
       const full=await popup;await full.waitForLoadState('load');
       assert.ok(await full.locator('img').evaluate(el=>el.naturalWidth>=1080),'full-size native screenshot opens');await full.close();
-      await page.locator('.actions a[href="#phone"]').click();
-      assert.equal(new URL(page.url()).hash,'#phone');
+      await page.locator('.actions a[href="#screens"]').click();
+      assert.equal(new URL(page.url()).hash,'#screens');
       await page.locator('header .outline').click();
       assert.equal(new URL(page.url()).hash,'#get-miqat');
       await page.locator('a.language').click();
@@ -77,7 +96,7 @@ const server=http.createServer((request,response)=>{
       if(width===900){
         await page.goto(home+'settings/');
         await page.waitForURL(home+'#tv');
-        assert.equal(await page.locator('#tv .tv-image').count(),2);
+        assert.equal(await page.locator('#tv .device-image').count(),4);
       }
       assert.deepEqual(errors,[]);await page.close();
       console.log('PASS: screenshots, downloads, anchors, language, reduced motion and layout '+language+' '+width+'px');

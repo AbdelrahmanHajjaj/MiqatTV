@@ -281,6 +281,61 @@ const server = http.createServer((req, res) => {
     await page.reload();
     await inputRestored();
     const beforeSpacing = await page.evaluate(() => localStorage.getItem('fixture'));
+    if (process.argv.includes('--visual-matrix')) {
+      // Rotate settings across the complete theme and background catalogs in each language.
+      const themes = require('../../shared/design/themes.json').filter(theme => theme !== 'custom');
+      const backgrounds = ['theme', ...appearance.proceduralBackgrounds, ...appearance.patterns, ...appearance.scenes]
+        .map(id => id === 'solid' ? 'plain' : id);
+      const variants = [
+        {homeLayout:'mihrab', archSide:'auto'}, {homeLayout:'mihrab', archSide:'left'},
+        {homeLayout:'mihrab', archSide:'right'}, {homeLayout:'compact', homeBar:'top'},
+        {homeLayout:'compact', homeBar:'bottom'}, {homeLayout:'hidden'}
+      ];
+      const cases = backgrounds.map((background, index) => ({
+        theme: themes[index % themes.length], background, uiScale: 80 + (index % 8) * 10,
+        ...variants[index % variants.length], quickLabels: index % 2 === 0,
+        prayerMode: ['all','both','next','current','none'][index % 5],
+        clock: index % 2 ? '24' : '12', digits: index % 3 ? 'western' : 'eastern'
+      }));
+      for (const uiScale of [80,100,110,120,150]) {
+        cases.push({theme:'mihrab', background:'miqat_signature', ...variants[0], uiScale, prayerMode:'all'});
+      }
+      for (const lang of ['ar','en']) for (const variant of cases) {
+        const label = [lang, variant.theme, variant.background, variant.uiScale, variant.homeLayout].join('-');
+        await page.evaluate(({lang, variant}) => {
+          const prefs = window.Miqat.prefs({...variant, lang, reduceMotion:true});
+          localStorage.setItem('fixture', JSON.stringify({input:'HDMI_1', prefs}));
+        }, {lang, variant});
+        await page.reload(); await inputRestored(); await page.keyboard.press('Enter');
+        await page.locator('[data-action=home]').click();
+        await page.locator('.home').waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        const actual = await page.evaluate(() => JSON.parse(localStorage.getItem('fixture')).prefs);
+        for (const [id, value] of Object.entries(variant)) assert.equal(actual[id], value, label + ' ' + id);
+        const centered = variant.background === 'miqat_signature' && variant.homeLayout === 'mihrab'
+          && variant.archSide === 'auto' && variant.uiScale <= 110;
+        if (centered) {
+          assert.equal(await page.locator('.signature-title').innerText(), lang === 'ar' ? 'ميقات' : 'Miqat', label);
+          const apps = page.locator('.home-apps button');
+          await apps.first().focus();
+          await page.keyboard.press(lang === 'ar' ? 'ArrowLeft' : 'ArrowRight');
+          assert.ok(await apps.nth(1).evaluate(el => el === document.activeElement), label + ' dock traversal');
+        }
+        if (variant.background !== 'theme') assert.equal(await page.locator('#stage').getAttribute('data-centered'), String(centered), label);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1920, label);
+        if (variant.homeLayout !== 'hidden') assert.ok(await page.locator('.home .countdown').isVisible(), label);
+        if (capture) await page.screenshot({path:path.join(shots,'matrix-' + label + '.png')});
+        if (variant.background === 'miqat_signature') {
+          await page.locator('[data-action=settings]').click();
+          await page.locator('.settings-nav [data-value=appearance]').click();
+          assert.equal(await page.locator('.appearance-model svg circle').count(), centered ? 1 : 0, label + ' preview matches Home');
+          if (capture) await page.screenshot({path:path.join(shots,'preview-' + label + '.png')});
+        }
+        console.log('PASS: ' + label);
+      }
+      assert.deepEqual(errors, []);
+      return;
+    }
     const smoke = process.argv.includes('--smoke');
     if (!smoke && (process.argv.includes('--palette') || !process.argv.some(arg => arg.startsWith('--') && arg !== '--capture'))) {
       await checkLocalPalette();
@@ -1956,6 +2011,14 @@ const server = http.createServer((req, res) => {
       }
       assert.deepEqual(errors,[]);console.log('PASS: LG bilingual pairing QR, default Reject, approve/complete/revoke/failure, Back/background cleanup and unsupported state at 80/100/150%; actual theme binding in Mihrab/Mosaic/Brass/Rose. Luna/media are mocked.');return;
     }
+    // Exercise the classic two-row shortcuts independently of the Signature dock.
+    await page.evaluate(() => {
+      const fixture = JSON.parse(localStorage.getItem('fixture') || '{}');
+      fixture.prefs = window.Miqat.prefs({...fixture.prefs, background:'plain'});
+      fixture.input = 'HDMI_1';
+      localStorage.setItem('fixture', JSON.stringify(fixture));
+    });
+    await page.reload(); await inputRestored();
     await page.evaluate(() => { window.originalVideo = document.getElementById('input-video'); });
     // Magic Remote OK becomes a click while its pointer is visible.
     await page.mouse.click(960, 540);
@@ -1980,7 +2043,7 @@ const server = http.createServer((req, res) => {
     assert.match(await page.locator('.prayer-name').evaluate(el => getComputedStyle(el).fontFamily), /Alexandria/);
     assert.doesNotMatch(await page.locator('body').innerText(), /Miqat|ميقات/);
     async function homeControls() {
-      assert.equal(await page.locator('.verse').innerHTML(), sacred.prayerVerse.join('<br>'), 'verse DOM keeps exact Arabic text and line breaks even when the layout hides it');
+      assert.equal(await page.locator('.verse').innerHTML(), sacred.prayerVerse.join(' <br>'), 'verse DOM keeps exact Arabic text and line breaks even when the layout hides it');
       assert.deepEqual(await page.locator('.home-quick button').evaluateAll(items => items.map(el => el.dataset.action)), ['prayer-day', 'inputs', 'radio', 'tv-settings', 'settings']);
       assert.equal(await page.locator('.home-apps [data-action=native-app]').count(), 6, 'Home offers six app shortcuts');
       const clock = await page.locator('.home-clock .clock').boundingBox();
@@ -2210,6 +2273,8 @@ const server = http.createServer((req, res) => {
         await page.locator('[data-action=section][data-value=' + section + ']').click();
         for (const action of actions) {
           const bounds = await page.locator('[data-action=' + action + '] .value').evaluate(el => {
+            // Scrolled sections intentionally hide offscreen rows until reached.
+            el.closest('button').scrollIntoView({block:'center'});
             const range = document.createRange();
             range.selectNodeContents(el);
             const text = range.getBoundingClientRect();
@@ -2313,7 +2378,8 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.locator(':focus').getAttribute('data-action'), 'section', 'Back returns to sidebar');
     await page.locator('[data-action=section][data-value=reminders]').click();
     await page.locator('[data-action=automatic]').focus();
-    for (let i = 0; i < 11; i++) await page.keyboard.press('ArrowDown');
+    const reminderRows = await page.locator('.settings-rows button:enabled').count();
+    for (let i = 1; i < reminderRows; i++) await page.keyboard.press('ArrowDown');
     assert.equal(await page.locator(':focus').getAttribute('data-action'), 'tests', 'remote reaches the last scrolling reminder setting');
     const bottomSetting = await page.locator(':focus').boundingBox();
     assert.ok(bottomSetting.y >= 172 && bottomSetting.y + bottomSetting.height <= 972, 'focused row scrolls fully into view');
@@ -2903,7 +2969,7 @@ const server = http.createServer((req, res) => {
     }
     for (const lang of ['ar', 'en']) for (const size of [150, 80, 90, 100, 110, 120, 130, 140]) {
       await page.evaluate(lang => {
-        localStorage.setItem('fixture', JSON.stringify({prefs: window.Miqat.prefs({lang, volume: 30, dockAutoHide: 0}), input: 'HDMI_2', startup: {enabled: true}}));
+        localStorage.setItem('fixture', JSON.stringify({prefs: window.Miqat.prefs({lang, volume: 30, dockAutoHide: 0, background:'plain'}), input: 'HDMI_2', startup: {enabled: true}}));
       }, lang);
       await page.reload(); await inputRestored();
       await page.evaluate(() => document.fonts.ready);
@@ -3029,7 +3095,9 @@ const server = http.createServer((req, res) => {
       await tests(); const videoCalls = await page.evaluate(() => window.mediaCalls.filter(c => c.tag === 'VIDEO').length);
       await page.locator('[data-action=test-banner]').click(); await fits('.banner-box,.banner-box button');
       const banner = await page.locator('.banner-box').boundingBox();
-      assert.ok(Math.abs(banner.x - 64) < 0.2 && Math.abs(banner.y - 36) < 0.2 && Math.abs(banner.width - 1792) < 0.2, 'banner retains screen insets');
+      const edge = lang === 'ar' ? banner.x : 1920 - banner.x - banner.width;
+      assert.ok(Math.abs(edge - 64) < 0.2 && Math.abs(banner.y - 36) < 0.2
+        && Math.abs(banner.width - 780 * size / 100) < 0.2, 'small reminder scales against the trailing screen edge');
       assert.equal(await page.evaluate(() => window.mediaCalls.filter(c => c.tag === 'VIDEO').length), videoCalls, 'size does not disrupt HDMI behind a silent banner');
       await page.keyboard.press('Escape'); await tests();
       await page.locator('[data-action=test-card]').click(); await fits('.card-overlay .alert-box,.card-overlay button');

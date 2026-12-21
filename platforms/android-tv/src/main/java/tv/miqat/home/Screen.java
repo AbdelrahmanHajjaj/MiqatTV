@@ -310,71 +310,59 @@ abstract class Screen extends Activity {
         return bounds;
     }
 
-    /**
-     * The arch on the start side: crown verse (never focusable, never covered), reference, rule, then the info
-     * column at infoTop: label, prayer name, countdown and two sub lines.
-     */
-    void buildArch(float infoTop, float subSize, float subGap, int sub2Color, float sub2Gap) {
-        arch = new ArchView(this);
-        place(arch, Tokens.ARCH_X, Tokens.ARCH_Y, Tokens.ARCH_W, Tokens.ARCH_H);
+    private tv.miqat.ui.Stillwater.Dial dayDial;
+
+    /** Today keeps the verse above the dial and calculation details below it. */
+    void buildDayCountdown() {
+        dayDial = new tv.miqat.ui.Stillwater.Dial(Palette.LAPIS_950, Palette.GOLD_400);
+        FrameLayout plate = new FrameLayout(this);
+        plate.setBackground(dayDial);
+        place(plate, 94, 336, 604, 604);
 
         TextView verse = text(sacred, 32, Palette.GOLD_400);
         verse.setText(SacredText.PRAYER_VERSE);
         verse.setGravity(Gravity.CENTER_HORIZONTAL);
         verse.setTextDirection(View.TEXT_DIRECTION_RTL);
         lineHeightPixels(verse, Ui.ipx(32 * 1.55f));
-        place(verse, 156, 238, 480, ViewGroup.LayoutParams.WRAP_CONTENT);
+        place(verse, 156, 104, 480, ViewGroup.LayoutParams.WRAP_CONTENT);
 
         TextView ref = text(ui400, 20, Palette.MIST_400);
         ref.setText(t.ref());
         ref.setGravity(Gravity.CENTER_HORIZONTAL);
-        place(ref, 156, 410, 480, ViewGroup.LayoutParams.WRAP_CONTENT);
-
-        View rule = new View(this);
-        rule.setBackgroundColor(Palette.GOLD_400);
-        rule.setAlpha(0.6f);
-        place(rule, 336, 460, 120, 2);
+        place(ref, 156, 294, 480, ViewGroup.LayoutParams.WRAP_CONTENT);
 
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
         info.setGravity(Gravity.CENTER_HORIZONTAL);
         archLabel = caps(text(ui400, 22, Palette.MIST_400));
-        archName = text(displayBold, 88, Palette.GOLD_400);
-        archCount = text(display, 150, Palette.PLASTER_100);
+        archName = text(displayBold, 74, Palette.GOLD_400);
+        archCount = text(display, 118, Palette.PLASTER_100);
         archCount.setTextDirection(View.TEXT_DIRECTION_LTR);
         archCount.setFontFeatureSettings("tnum");
-        archSub = text(ui400, subSize, Palette.MIST_400);
-        archSub2 = text(ui400, 24, sub2Color);
+        archSub = text(ui400, 24, Palette.MIST_400);
+        archSub2 = text(ui400, 24, Palette.MIST_400);
         for (TextView v : new TextView[] {archLabel, archName, archCount, archSub, archSub2}) {
             v.setGravity(Gravity.CENTER_HORIZONTAL);
             info.addView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
-        ((LinearLayout.LayoutParams) archSub.getLayoutParams()).topMargin = Ui.ipx(subGap);
-        ((LinearLayout.LayoutParams) archSub2.getLayoutParams()).topMargin = Ui.ipx(sub2Gap);
+        ((LinearLayout.LayoutParams) archSub.getLayoutParams()).topMargin = Ui.ipx(18);
+        ((LinearLayout.LayoutParams) archSub2.getLayoutParams()).topMargin = 0;
         lineHeight(archName, 1.15f);
         lineHeight(archCount, 1f);
         info.setClipChildren(false);
-        place(info, 136, infoTop, 520, ViewGroup.LayoutParams.WRAP_CONTENT);
+        place(info, 136, 458, 520, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
-    /**
-     * The arch countdown to day's next prayer: mm:ss under an hour at 150px, h:mm:ss above at 120px, and the
-     * arch outline turns gold-200 inside the last {@link Tokens#APPROACH_MIN} minutes.
-     *
-     * @return seconds left
-     */
-    long renderCountdown(PrayerDay day, Date now, boolean archFocused) {
+    void renderDayCountdown(PrayerDay day, Date now) {
         long left = secondsUntil(day.nextTime, now);
-        long h = left / 3600;
         archCount.setText(t.d(duration(left, true)));
-        float countSize = Ui.px(h > 0 ? Tokens.FONT_SIZE_DISPLAY_XL_HOURS : Tokens.FONT_SIZE_DISPLAY_XL);
+        float countSize = Ui.px(left >= 3600 ? 100 : 118);
         if (archCount.getTextSize() != countSize) {
             archCount.setTextSize(TypedValue.COMPLEX_UNIT_PX, countSize);
             lineHeight(archCount, 1f);
         }
-        boolean approaching = left <= Tokens.APPROACH_MIN * 60L;
-        arch.setState(approaching ? ArchView.APPROACHING : (archFocused ? ArchView.FOCUSED : ArchView.REST));
-        return left;
+        dayDial.progress(tv.miqat.core.PrayerRules.INSTANCE.intervalProgress(
+                day.intervalStart, day.nextTime.getTime(), now.getTime()));
     }
 
     static long secondsUntil(Date when, Date now) {

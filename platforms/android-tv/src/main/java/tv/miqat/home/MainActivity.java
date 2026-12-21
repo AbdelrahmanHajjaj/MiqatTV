@@ -424,12 +424,15 @@ public class MainActivity extends Screen implements tv.miqat.companion.about.Upd
     private void layoutDock() {
         int[] row = tv.miqat.core.HomeNavigation.INSTANCE.dock(favouriteCount, recentCount, false, recentDock);
         float step = Math.min(192, (1920 - 2 * Ui.safeInline(this)) / row.length);
+        // Keep both the focus ring and the scaled tile inside the usable viewport.
+        float bottom = getResources().getDisplayMetrics().heightPixels / Ui.scale;
+        float dockTop = Math.min(878, bottom - 168 - FocusTile.REACH - 12);
         for (int i = F0; i < ALL; i++) if (nodes[i] != null) nodes[i].setVisibility(View.GONE);
         for (int i = 0; i < row.length; i++) {
             FocusTile tile = (FocusTile) nodes[row[i]];
             if (tile.getParent() != null) root.removeView(tile);
             tile.setVisibility(View.VISIBLE);
-            placeTile(tile, 960 + (i - row.length / 2f) * step + 6, 878, step - 12, 168);
+            placeTile(tile, 960 + (i - row.length / 2f) * step + 6, dockTop, step - 12, 168);
         }
     }
 

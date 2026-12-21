@@ -19,6 +19,7 @@ final class HomePreview extends View {
     private final JSONObject base, colors;
     private final boolean ar;
     private final boolean twelveHour;
+    private final tv.miqat.ui.SignaturePreview signature;
 
     HomePreview(Context context,Catalog catalog,Map<String,String> values,boolean ar,LanTv tv) {
         super(context);this.values=values;
@@ -38,9 +39,19 @@ final class HomePreview extends View {
             JSONObject theme=catalog.data.optJSONObject("themes").optJSONObject(id);
             colors=theme==null?base:theme.optJSONObject("colors");
         }
+        String scene = values.getOrDefault("appearance.background", "miqat_signature");
+        boolean centered = ("miqat_signature".equals(scene) || "theme".equals(scene) && "mihrab".equals(id))
+                && !"custom".equals(id) && "mihrab".equals(values.get("appearance.countdown"))
+                && "auto".equals(values.get("appearance.position"))
+                && !"classic".equals(values.get("appearance.favourites"))
+                && Integer.parseInt(values.getOrDefault("display.size", "100")) <= 110;
+        signature = centered ? new tv.miqat.ui.SignaturePreview(color("lapis-950"), color("lapis-700"),
+                color("gold-400"), color("plaster-100"), color("lapis-800")) : null;
         setContentDescription(catalog.label(catalog.data.optJSONObject("text").optJSONObject("preview"),ar));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
+    boolean centered() { return signature != null; }
+
     private int color(String key){return Color.parseColor((colors!=null&&colors.has(key)?colors:base).optString(key));}
     private void rect(Canvas c,float x,float y,float w,float h,String color){paint.setColor(color(color));paint.setStyle(Paint.Style.FILL);c.drawRoundRect(x,y,x+w,y+h,8,8,paint);}
     private void text(Canvas c,String text,float x,float y,int size,String color){
@@ -50,7 +61,17 @@ final class HomePreview extends View {
     }
     @Override protected void onMeasure(int widthSpec,int heightSpec){int width=MeasureSpec.getSize(widthSpec);setMeasuredDimension(width,resolveSize(Math.round(width*9f/16f),heightSpec));}
     @Override protected void onDraw(Canvas actual) {
-        super.onDraw(actual);int save=actual.save();actual.scale(getWidth()/640f,getHeight()/360f);
+        super.onDraw(actual);
+        if (signature != null) {
+            String prayers = values.get("appearance.prayers");
+            int slots = "all".equals(prayers) ? 6 : "both".equals(prayers) ? 2 : "none".equals(prayers) ? 0 : 1;
+            boolean eastern = "eastern".equals(values.get("display.digits")) || "auto".equals(values.get("display.digits")) && ar;
+            String clock = twelveHour ? (ar ? "2:30 م" : "2:30 PM") : "14:30";
+            signature.draw(actual, getWidth(), getHeight(), ar, slots, ar ? "العصر" : "Asr",
+                    DisplayText.INSTANCE.digits("45:00", eastern), DisplayText.INSTANCE.digits(clock, eastern));
+            return;
+        }
+        int save=actual.save();actual.scale(getWidth()/640f,getHeight()/360f);
         Canvas c=actual;rect(c,0,0,640,360,"lapis-900");
         String background=values.get("appearance.background");
         if(background!=null&&!background.equals("solid")&&!background.equals("plain")&&!background.equals("theme")) {

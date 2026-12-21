@@ -16,6 +16,10 @@ final class PhoneCalendarCheck {
     private PhoneCalendarCheck() {}
 
     static void mapNetwork(Instrumentation test, MainActivity a, boolean capture) throws Exception {
+        checkQibla(test, a, capture, true);
+    }
+
+    static void checkQibla(Instrumentation test, MainActivity a, boolean capture, boolean openMap) throws Exception {
         PhoneStore original = PhoneStore.read(a);
         LocationManager locations = a.getSystemService(LocationManager.class);
         String provider = LocationManager.GPS_PROVIDER;
@@ -53,6 +57,12 @@ final class PhoneCalendarCheck {
                 TextView bearing = a.body.findViewWithTag("qibla.bearing");
                 PhoneUiCheck.check(bearing.getText().toString().contains(a.phoneUi.digits("136.1°")),
                         "Qibla compass used the saved London prayer city");
+            });
+            if (!openMap) {
+                PhoneUiCheck.capture(test, a, (a.ar ? "ar" : "en") + "-compass", capture);
+                return;
+            }
+            PhoneUiCheck.on(test, () -> {
                 a.body.findViewWithTag("qibla.mode.map").performClick();
                 PhoneUiCheck.check(a.body.findViewWithTag("qibla.map") != null,
                         "Selecting Map did not load its viewport");

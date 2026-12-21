@@ -901,12 +901,12 @@
   },
   "homeCountdowns": {
     "ar": [
-      "محراب",
+      "كامل",
       "شريط مدمج",
       "مخفي"
     ],
     "en": [
-      "Mihrab",
+      "Full",
       "Compact bar",
       "Hidden"
     ]
@@ -917,12 +917,12 @@
   },
   "homeSides": {
     "ar": [
-      "حسب اللغة",
+      "تلقائي",
       "يسار",
       "يمين"
     ],
     "en": [
-      "Follow language",
+      "Auto",
       "Left",
       "Right"
     ]
