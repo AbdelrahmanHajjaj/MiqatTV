@@ -11,6 +11,7 @@ protocol SharedPhoneUiContract {
     static func bindRemindersEnabled() -> PhoneToggleBinding
     static func bindPrayerOffsets() -> PhoneActionBinding
     static func bindRemindersBefore() -> PhoneChoiceBinding
+    static func bindRemindersLargeCard() -> HiddenPhoneUiBinding<PhoneToggleBinding>
     static func bindRemindersSpoken() -> PhoneToggleBinding
     static func bindRemindersAdhan() -> PhoneToggleBinding
     static func bindRemindersPauseMedia() -> HiddenPhoneUiBinding<PhoneToggleBinding>
@@ -121,6 +122,10 @@ extension SharedPhoneUiContract {
     static func bindPrayerFacing() -> HiddenPhoneUiBinding<PhoneNumberBinding> {
         HiddenPhoneUiBinding(id: "prayer.facing", state: "product-hidden",
                              reason: "iPhone Qibla uses the phone’s compass. The manual room-bearing editor is reserved for stationary displays.")
+    }
+    static func bindRemindersLargeCard() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
+        HiddenPhoneUiBinding(id: "reminders.large-card", state: "product-hidden",
+                             reason: "This preference sizes reminders over TV content.")
     }
     static func bindRemindersPauseMedia() -> HiddenPhoneUiBinding<PhoneToggleBinding> {
         HiddenPhoneUiBinding(id: "reminders.pause-media", state: "os-unsupported",

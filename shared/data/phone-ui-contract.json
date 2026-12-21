@@ -699,6 +699,10 @@
             "reason": "The Android phone app leaves requests to uninstall other apps to the launcher or Android Settings."
           },
           {
+            "id": "reminders.large-card",
+            "reason": "This preference sizes reminders over TV content."
+          },
+          {
             "id": "display.bar-mode",
             "reason": "Android phone widgets and alerts provide glanceable prayer times. Prayer-bar display modes are reserved for TVs."
           },
@@ -826,6 +830,10 @@
           {
             "id": "favourites.cancel",
             "reason": "The iPhone app omits the favourite-shortcut editor and its cancel action."
+          },
+          {
+            "id": "reminders.large-card",
+            "reason": "This preference sizes reminders over TV content."
           },
           {
             "id": "display.bar-mode",

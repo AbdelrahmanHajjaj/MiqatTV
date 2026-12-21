@@ -15,6 +15,7 @@ internal object UiCatalog {
         UiControl("reminders.enabled", "reminders", "toggle", "scheduledAlerts", "immediate", "", "toggle", "", emptyArray()),
         UiControl("prayer.offsets", "reminders", "action", "prayerOffsets", "action", "", "button", "", emptyArray()),
         UiControl("reminders.before", "reminders", "choice", "remind", "immediate", "", "list", "", arrayOf("5", "10", "15", "20", "30", "0")),
+        UiControl("reminders.large-card", "reminders", "toggle", "largeReminderCard", "immediate", "", "toggle", "", emptyArray()),
         UiControl("reminders.spoken", "reminders", "toggle", "remindVoiceRow", "immediate", "", "toggle", "", emptyArray()),
         UiControl("reminders.adhan", "reminders", "toggle", "adhanRow", "immediate", "", "toggle", "", emptyArray()),
         UiControl("reminders.pause-media", "reminders", "toggle", "pauseMediaForAdhan", "immediate", "", "toggle", "", emptyArray()),

@@ -246,6 +246,7 @@ final class Text {
     String remind() { {{STRINGS:remind}} }
     String remindHelp() { {{STRINGS:remindHelp}} }
     String[] remindChoices() { {{STRINGS:remindChoices}} }
+    String largeReminderCard() { {{STRINGS:largeReminderCard}} }
     String remindVoiceRow() { {{STRINGS:remindVoiceRow}} }
     String remindVoiceHelp() { {{STRINGS:remindVoiceHelp}} }
     String announceRow() { {{STRINGS:announceRow}} }

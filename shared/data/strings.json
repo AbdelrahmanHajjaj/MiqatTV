@@ -446,6 +446,10 @@
       {"value": "0", "ar": "إيقاف", "en": "Off"}
     ]
   },
+  "largeReminderCard": {
+    "ar": "بطاقة تذكير كبيرة",
+    "en": "Large reminder card"
+  },
   "remindVoiceRow": {
     "ar": "تذكير صوتي",
     "en": "Spoken reminder"

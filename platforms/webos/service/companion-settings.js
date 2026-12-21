@@ -6,7 +6,7 @@ var controls = require('./companion-catalog.json').filter(function (control) {
 });
 var fields = {
   'prayer.location': 'city', 'prayer.hijri': 'hijriOffset', 'prayer.facing': 'facing', 'reminders.enabled': 'automatic',
-  'reminders.before': 'remind', 'reminders.spoken': 'remindVoice', 'reminders.adhan': 'adhan',
+  'reminders.before': 'remind', 'reminders.large-card': 'largeCard', 'reminders.spoken': 'remindVoice', 'reminders.adhan': 'adhan',
   'reminders.announce': 'announce', 'reminders.voice': 'voice', 'reminders.fajr-voice': 'fajrVoice',
   'reminders.volume': 'volume', 'reminders.close': 'callClose', 'radio.station': 'station', 'radio.resume': 'radioResume',
   'display.language': 'lang', 'display.digits': 'digits', 'display.clock': 'clock', 'display.size': 'uiScale',

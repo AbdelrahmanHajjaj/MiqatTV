@@ -16,7 +16,7 @@ final class Icon extends View {
     private final RectF r = new RectF();
     private final android.graphics.Path path = new android.graphics.Path();
     private final android.graphics.Path cut = new android.graphics.Path();
-    private static final float[] RADIO_WAVES = {5f, 9f};
+    private static final float[] RADIO_WAVES = {8f, 11f};
 
     Icon(Context c, int kind, float strokeOn24) {
         super(c);
@@ -102,10 +102,10 @@ final class Icon extends View {
             path.offset(4 * k, 1 * k);
             c.drawPath(path, p);
         } else if (kind == RADIO) {
-            // A broadcast: a dot with two waves on each side.
-            p.setStyle(Paint.Style.FILL);
-            c.drawCircle(12 * k, 12 * k, 1.8f * k, p);
-            p.setStyle(Paint.Style.STROKE);
+            MiqatShape.set(path, 10 * k, 15 * k, false);
+            path.offset(7 * k, 4 * k);
+            c.drawPath(path, p);
+            c.drawArc(10 * k, 11 * k, 14 * k, 15 * k, 25, 235, false, p);
             for (float rad : RADIO_WAVES) {
                 r.set((12 - rad) * k, (12 - rad) * k, (12 + rad) * k, (12 + rad) * k);
                 c.drawArc(r, -40, 80, false, p);

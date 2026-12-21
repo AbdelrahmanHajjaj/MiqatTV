@@ -83,6 +83,12 @@
     ]
   },
   {
+    "id": "reminders.large-card",
+    "kind": "toggle",
+    "label": "largeReminderCard",
+    "save": "immediate"
+  },
+  {
     "id": "reminders.spoken",
     "kind": "toggle",
     "label": "remindVoiceRow",

@@ -24,7 +24,7 @@ final class WidgetRenderer {
     private final WidgetOptions options;
     private final int width, height, ink, accent;
     private final String layout;
-    private final boolean minimal, wide;
+    private final boolean minimal, wide, twin;
     private final PhoneStore settings;
     private final PhoneData data;
     private final boolean ar, eastern;
@@ -49,13 +49,24 @@ final class WidgetRenderer {
         return create(context, options, width, height, null, now);
     }
 
+    private static boolean twoPrayers(String layout, int width, int height) {
+        return "next".equals(layout) && width >= 300 && height >= 80 && width >= height * 1.5f;
+    }
+
     private static RemoteViews create(Context context, WidgetOptions options, int width, int height, String initialLayout, long now) {
         String presentation = initialLayout == null ? options.layoutFor(width, height, context.getResources().getConfiguration().fontScale) : initialLayout;
-        RemoteViews view = new RemoteViews(context.getPackageName(), presentation.equals("next")
-                ? PhoneAlarms.arabic(context) ? R.layout.widget_next_card_ar : R.layout.widget_next_card
+        RemoteViews view = new RemoteViews(context.getPackageName(),
+                presentation.equals("next") ? R.layout.widget_next_host
                 : presentation.equals("circle")
                         ? (options.size == 120 ? R.layout.widget_circle_large : R.layout.widget_circle)
                         : R.layout.prayer_widget);
+        if (presentation.equals("next")) {
+            int content = twoPrayers(presentation, width, height) ? R.layout.widget_two_prayers
+                    : PhoneAlarms.arabic(context) ? R.layout.widget_next_card_ar : R.layout.widget_next_card;
+            view.setContentDescription(R.id.widget_next_host, null);
+            view.removeAllViews(R.id.widget_next_host);
+            view.addView(R.id.widget_next_host, new RemoteViews(context.getPackageName(), content));
+        }
         view.setOnClickPendingIntent(R.id.widget_root, PhoneAlarms.open(context));
         try {
             new WidgetRenderer(context, view, options, width, height, initialLayout, now).render();
@@ -81,6 +92,7 @@ final class WidgetRenderer {
                     R.id.widget_times, PhoneAlarms.text(context, "phone_settings_failed"));
             for (int id : new int[] {R.id.widget_next, R.id.widget_prayers, R.id.widget_strip})
                 view.setViewVisibility(id, View.GONE);
+            view.setViewVisibility(R.id.widget_next_wide_row, View.GONE);
             view.setTextViewText(R.id.widget_updated, "");
             view.setViewVisibility(R.id.widget_next_remaining, View.GONE);
         }
@@ -95,6 +107,7 @@ final class WidgetRenderer {
         this.view = view;
         this.options = options;
         layout = initialLayout == null ? options.layoutFor(width, height, context.getResources().getConfiguration().fontScale) : initialLayout;
+        twin = twoPrayers(layout, width, height);
         this.width = width > 0 ? width : options.layout.equals("strip") ? 400
                 : options.layout.equals("next") ? 80 : options.layout.equals("circle") ? options.height() : 280;
         this.height = height > 0 ? height : options.height();
@@ -137,7 +150,7 @@ final class WidgetRenderer {
             circle();
             return;
         }
-        if (wide || layout.equals("next")) {
+        if (!twin && (wide || layout.equals("next"))) {
             view.removeAllViews(R.id.widget_next);
             int content = ar ? R.layout.widget_next_wide_ar : R.layout.widget_next_wide;
             if (layout.equals("next")) {
@@ -146,9 +159,13 @@ final class WidgetRenderer {
             }
             view.addView(R.id.widget_next, new RemoteViews(context.getPackageName(), content));
         }
+        PhoneSchedule.Day day = settings.day(now, 0), tomorrow = settings.day(now, 1);
+        PrayerSelection next = settings.locationReady && day.times != null
+                ? tv.miqat.companion.core.PhonePrayerRules.INSTANCE.nextPrayer(day.times, tomorrow.times, now)
+                : null;
         view.setImageViewBitmap(
                 R.id.widget_backdrop,
-                WidgetBackground.create(context, settings, options, colors, scene, contrast, width, height));
+                WidgetBackground.create(context, settings, options, colors, scene, contrast, width, height, next == null ? -1 : next.getNext()));
         view.setInt(R.id.widget_backdrop, "setImageAlpha", backdropOpacity);
         view.setInt(
                 R.id.widget_root,
@@ -198,7 +215,7 @@ final class WidgetRenderer {
         if (layout.equals("next")) {
             // Reserve real text height inside the host's rounded outline, including transparent widgets.
             int inset = Math.min(12, Math.max(4, Math.min(width, height) / 10));
-            int verticalInset = height < 56 ? 1 : inset;
+            int verticalInset = twin ? 4 : height < 56 ? 1 : inset;
             view.setViewPadding(R.id.widget_content, dp(inset), dp(verticalInset), dp(inset), dp(verticalInset));
             view.setViewPadding(R.id.widget_next_content, 0, 0, 0, 0);
             boolean narrow = width < 180;
@@ -206,8 +223,15 @@ final class WidgetRenderer {
             if (options.date) title += (title.isEmpty() ? "" : "\n") + date.format(new Date(now));
             view.setInt(R.id.widget_title, "setMaxLines", narrow ? 4 : options.hijri && options.date ? 2 : 1);
             int dateHeight = narrow ? 96 : options.hijri && options.date ? 56 : 28;
-            view.setInt(R.id.widget_title, "setHeight", dp(Math.min(dateHeight, Math.round(height * (narrow ? .4f : .27f)))));
-            view.setInt(R.id.widget_next_remaining, "setHeight", dp(Math.max(9, Math.min(24, height / 5))));
+            int dateSpace = Math.min(dateHeight, Math.round(height * (narrow ? .4f : .27f)));
+            view.setInt(R.id.widget_title, "setHeight", dp(dateSpace));
+            if (twin) {
+                int column = (width - 2 * inset) / 3;
+                int dial = Math.min(column, height - 2 * verticalInset - (title.isEmpty() ? 0 : dateSpace));
+                int clearance = dp(Math.max(3, (column - Math.round(dial * .79f)) / 2));
+                view.setViewPadding(R.id.widget_next_remaining, clearance, 0, clearance, 0);
+            }
+            if (!twin) view.setInt(R.id.widget_next_remaining, "setHeight", dp(Math.max(9, Math.min(24, height / 5))));
             view.setTextColor(R.id.widget_title, ink);
             if (narrow) {
                 view.setViewVisibility(R.id.widget_next_icon, View.GONE);
@@ -216,7 +240,7 @@ final class WidgetRenderer {
             }
         }
         view.setTextViewText(R.id.widget_title, text(title));
-        prayers();
+        prayers(day, tomorrow, next);
         view.setTextViewText(
                 R.id.widget_updated,
                 text(data.text("widget_updated", ar) + " · " + time.format(new Date(now))));
@@ -231,7 +255,7 @@ final class WidgetRenderer {
         boolean roomy = largeText && side >= WidgetOptions.CIRCLE_SIZE;
         view.setInt(R.id.widget_root, "setLayoutDirection", ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         view.setImageViewBitmap(R.id.widget_backdrop,
-                WidgetBackground.create(context, settings, options, colors, scene, contrast, side, side));
+                WidgetBackground.create(context, settings, options, colors, scene, contrast, side, side, -1));
         view.setInt(R.id.widget_backdrop, "setImageAlpha", backdropOpacity);
         int horizontal = Math.round(side * (largeText ? .115f : .13f));
         int top = Math.round(side * .22f);
@@ -281,8 +305,9 @@ final class WidgetRenderer {
         double[] previousDay = prayer == 0 && (tomorrow.times == null || target != tomorrow.times[0])
                 ? settings.day(now, -1).times : day.times;
         if (previousDay == null) return 0;
-        double previous = previousDay[prayer == 0 ? 5 : prayer == 2 ? 0 : prayer - 1];
-        return target <= previous ? 0 : Math.max(0, Math.min(1, (target - now) / (target - previous)));
+        tv.miqat.core.PrayerRules rules = tv.miqat.core.PrayerRules.INSTANCE;
+        double previous = previousDay[rules.previousPrayer(prayer)];
+        return target <= previous ? 0 : 1 - rules.intervalProgress(previous, target, now);
     }
 
     private android.graphics.Bitmap ring(int side, double fraction) {
@@ -292,21 +317,20 @@ final class WidgetRenderer {
         android.graphics.Canvas canvas = new android.graphics.Canvas(image);
         android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         paint.setStyle(android.graphics.Paint.Style.STROKE);
-        paint.setStrokeWidth(pixels * .0375f);
+        paint.setStrokeWidth(pixels * (twin ? .018f : .0375f));
         paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
         paint.setColor((accent & 0xffffff) | 0x55000000);
         float inset = pixels * .06f;
         android.graphics.RectF track = new android.graphics.RectF(inset, inset, pixels - inset, pixels - inset);
-        canvas.drawOval(track, paint);
+        canvas.drawArc(track, twin ? 140 : -90, twin ? 260 : 360, false, paint);
         paint.setColor(accent);
-        canvas.drawArc(track, -90, (float) (360 * fraction), false, paint);
+        canvas.drawArc(track, twin ? 140 : -90, (float) ((twin ? 260 : 360) * fraction), false, paint);
         return image;
     }
 
-    private void prayers() throws Exception {
-        view.removeAllViews(R.id.widget_prayers);
-        view.removeAllViews(R.id.widget_strip);
-        PhoneSchedule.Day day = settings.day(now, 0), tomorrow = settings.day(now, 1);
+    private void prayers(PhoneSchedule.Day day, PhoneSchedule.Day tomorrow, PrayerSelection next) throws Exception {
+        if (!twin) view.removeAllViews(R.id.widget_prayers);
+        if (!twin) view.removeAllViews(R.id.widget_strip);
         boolean ready = settings.locationReady && day.times != null;
         boolean nextOnly = layout.equals("next"), strip = layout.equals("strip");
         view.setViewVisibility(R.id.widget_times, ready ? View.GONE : View.VISIBLE);
@@ -319,7 +343,7 @@ final class WidgetRenderer {
                                         ? "phone_location_needed"
                                         : "phone_unavailable",
                                 ar));
-        view.setViewVisibility(R.id.widget_next, ready && !strip ? View.VISIBLE : View.GONE);
+        view.setViewVisibility(twin ? R.id.widget_next_wide_row : R.id.widget_next, ready && !strip ? View.VISIBLE : View.GONE);
         view.setViewVisibility(
                 R.id.widget_title,
                 minimal || nextOnly && !options.hijri && !options.date ? View.GONE : View.VISIBLE);
@@ -328,13 +352,10 @@ final class WidgetRenderer {
         view.setViewVisibility(R.id.widget_strip, ready && strip ? View.VISIBLE : View.GONE);
         if (!ready) {
             countdown(null);
-            if (minimal) view.setContentDescription(R.id.widget_root,
+            if (minimal) view.setContentDescription(layout.equals("next") ? R.id.widget_next_host : R.id.widget_root,
                     data.text(!settings.locationReady ? "phone_location_needed" : "phone_unavailable", ar));
             return;
         }
-        PrayerSelection next =
-                tv.miqat.companion.core.PhonePrayerRules.INSTANCE.nextPrayer(
-                        day.times, tomorrow.times, now);
         view.setTextViewText(
                 R.id.widget_next_label,
                 next == null
@@ -345,7 +366,7 @@ final class WidgetRenderer {
             view.setInt(R.id.widget_next_icon, "setColorFilter", accent);
         }
         String fullTime=next == null ? "—" : text(time.format(new Date((long) next.getNextTime())));
-        if (minimal) view.setContentDescription(R.id.widget_root,
+        if (minimal) view.setContentDescription(layout.equals("next") ? R.id.widget_next_host : R.id.widget_root,
                 data.text("phone_next", ar) + ", " + (next == null ? data.text("phone_unavailable", ar)
                         : settings.prayerName(next.getNext(), next.getNextTime(), ar) + ", " + fullTime));
         if (minimal && width < 72 * Math.max(1f, context.getResources().getConfiguration().fontScale))
@@ -357,6 +378,28 @@ final class WidgetRenderer {
                 R.id.widget_next_label,
                 android.util.TypedValue.COMPLEX_UNIT_SP,
                 12 * options.size / 100f);
+        if (twin) {
+            PrayerSelection following = next == null ? null :
+                    tv.miqat.companion.core.PhonePrayerRules.INSTANCE.following(day.times, tomorrow.times, next);
+            view.setViewVisibility(R.id.widget_following, following == null ? View.INVISIBLE : View.VISIBLE);
+            view.setViewVisibility(R.id.widget_progress, next == null ? View.GONE : View.VISIBLE);
+            view.setViewVisibility(R.id.widget_next_icon, next == null ? View.GONE : View.VISIBLE);
+            if (following != null) {
+                int index = following.getNext();
+                double target = following.getNextTime();
+                view.setTextViewText(R.id.widget_following_label, settings.prayerName(index, target, ar));
+                view.setTextViewText(R.id.widget_following_time, text(time.format(new Date((long) target))));
+                view.setTextColor(R.id.widget_following_label, ink);
+                view.setTextColor(R.id.widget_following_time, ink);
+                view.setImageViewResource(R.id.widget_following_icon, prayerIcon(index));
+                view.setInt(R.id.widget_following_icon, "setColorFilter", ink);
+            }
+            if (next != null) {
+                view.setTextColor(R.id.widget_next_remaining, ink);
+                view.setImageViewBitmap(R.id.widget_progress,
+                        ring(Math.min(width / 3, height), 1 - circleRemaining(day, tomorrow, next)));
+            }
+        }
         countdown(next);
         if (!nextOnly) {
             for (int i = 0; i < 6; i++) {
@@ -373,7 +416,7 @@ final class WidgetRenderer {
         int id = R.id.widget_next_remaining;
         view.setViewVisibility(id, next == null ? View.GONE : View.VISIBLE);
         if (next == null) return;
-        String format = layout.equals("next") && width >= 240
+        String format = !twin && layout.equals("next") && width >= 240
                 ? data.text("phone_remaining", ar).replace("%s", "\u2066%s\u2069") : null;
         // RemoteViews sets the base before the format, so a detached host could render the old format.
         view.setString(id, "setFormat", format);

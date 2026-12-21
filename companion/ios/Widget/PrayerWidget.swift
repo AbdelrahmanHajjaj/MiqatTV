@@ -114,12 +114,12 @@ struct PrayerWidgetView: View {
             if let snapshot = entry.snapshot, let next = entry.next {
                 switch entry.options.layout {
                 case .circle: circle(snapshot, next: next)
-                case .next: summary(snapshot, next: next)
+                case .next where family == .systemMedium: pair(snapshot, next: next)
                 case .strip where family != .systemSmall: strip(snapshot, next: next)
                 case .timetable where family == .systemMedium: mediumTimetable(snapshot, next: next)
                 case .timetable where family == .systemLarge: timetable(snapshot, next: next)
                 case .adaptive where family == .systemLarge: timetable(snapshot, next: next)
-                case .adaptive where family == .systemMedium: strip(snapshot, next: next)
+                case .adaptive where family == .systemMedium: pair(snapshot, next: next)
                 default: summary(snapshot, next: next)
                 }
             } else {
@@ -141,6 +141,40 @@ struct PrayerWidgetView: View {
                 opacity: entry.backdropOpacity, contrast: entry.contrast)
         }
         .widgetURL(URL(string: "miqat://prayer"))
+    }
+
+    @ViewBuilder
+    private func pair(_ snapshot: WidgetSnapshot, next: (index: Int, time: Date)) -> some View {
+        if let following = snapshot.nextPrayer(at: next.time.addingTimeInterval(1)), following.time > next.time {
+            let start = snapshot.previousPrayer(at: entry.date, next: next) ?? entry.date
+            let span = next.time.timeIntervalSince(start)
+            let progress = span > 0 ? min(1, max(0, entry.date.timeIntervalSince(start) / span)) : 0
+            VStack(spacing: 4) {
+                HStack(spacing: 4) {
+                    endpoint(snapshot, next).foregroundStyle(color("gold-400", fallback: .yellow))
+                    ZStack {
+                        Circle().trim(from: 0, to: 0.7222).stroke(.white.opacity(0.25), lineWidth: 2)
+                            .rotationEffect(.degrees(140))
+                        Circle().trim(from: 0, to: progress * 0.7222)
+                            .stroke(color("gold-400", fallback: .yellow), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                            .rotationEffect(.degrees(140))
+                        Text(timerInterval: entry.date...next.time, pauseTime: next.time, countsDown: true)
+                            .font(textFont(1).monospacedDigit()).multilineTextAlignment(.center).padding(6)
+                    }.aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity)
+                    endpoint(snapshot, following)
+                }
+                dates
+            }.lineLimit(1).minimumScaleFactor(0.65)
+        } else {
+            summary(snapshot, next: next)
+        }
+    }
+
+    private func endpoint(_ snapshot: WidgetSnapshot, _ prayer: (index: Int, time: Date)) -> some View {
+        VStack(spacing: 6) {
+            Label(snapshot.names[prayer.index], systemImage: icons[prayer.index])
+            Text(clock(prayer.time, snapshot)).font(textFont(1.15).monospacedDigit())
+        }.frame(maxWidth: .infinity)
     }
 
     private func summary(_ snapshot: WidgetSnapshot, next: (index: Int, time: Date), inCircle: Bool = false) -> some View {

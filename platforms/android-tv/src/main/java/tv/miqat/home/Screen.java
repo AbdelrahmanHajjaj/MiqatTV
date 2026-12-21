@@ -85,9 +85,10 @@ abstract class Screen extends Activity {
         String[] names = t.prayerNamesFor(friday);
         TextView label = caps(text(ui400, 20, Palette.GOLD_400));
         label.setText(t.apLabel());
-        TextView title = text(displayBold, 52, Palette.PLASTER_100);
+        boolean largeCard = Prefs.of(this).getBoolean("large_reminder_card", false);
+        TextView title = text(displayBold, largeCard ? 66 : 52, Palette.PLASTER_100);
         PrayerIcon.set(title, prayer, t.apTitle(names[prayer], Reminders.minutesLeft(at, now), duration(secondsUntil(at, now), false)));
-        TextView sub = text(ui400, 24, Palette.MIST_400);
+        TextView sub = text(ui400, largeCard ? 30 : 24, Palette.MIST_400);
         sub.setText(t.apSub(time(at, 1f)));
         card.addView(label);
         card.addView(title);

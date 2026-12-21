@@ -5,6 +5,12 @@
 
 Nothing yet.
 
+## v0.9.0
+
+- Choose a large TV reminder card independently of the prayer bar.
+- Quran Radio has a new mihrab icon with broadcast waves.
+- The Kaaba stays upright at the tip of the Android Qibla needle.
+
 ## v0.8.1
 
 - Fixed a blank TV tab on Android phones when only one TV was paired. A TV alone in the last row now appears too.

@@ -78,6 +78,12 @@ struct QiblaView: View {
                             .font(.system(size: 82, weight: .medium))
                             .foregroundStyle(.tint)
                             .rotationEffect(.degrees(relative))
+                        RoundedRectangle(cornerRadius: 3).fill(.black)
+                            .overlay(Rectangle().fill(.yellow).frame(height: 3).offset(y: -5))
+                            .overlay(RoundedRectangle(cornerRadius: 3).stroke(.yellow, lineWidth: 1))
+                            .frame(width: 23, height: 24)
+                            .rotationEffect(.degrees(-relative)).offset(y: -68)
+                            .rotationEffect(.degrees(relative))
                     }
                     .frame(width: 190, height: 190)
                     .accessibilityHidden(true)

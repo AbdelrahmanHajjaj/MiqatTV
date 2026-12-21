@@ -85,7 +85,7 @@ body, button { font: {{font.size.body}} Alexandria, sans-serif; color: {{color.p
 .home-links svg { width: 28px; height: 28px; vertical-align: middle; margin: 0 10px; }
 .app-grid { position: absolute; left: 80px; right: 80px; top: 184px; height: 744px; overflow-y: auto; padding: 16px; }
 .app-grid .app-tile { position: relative; width: 18.4%; height: 168px; margin: 0 .8% 28px; padding: 20px 24px; }
-.app-grid .favourite::after { content: "★"; position: absolute; top: 16px; right: 24px; }
+.app-grid .favourite::after { content: "â˜…"; position: absolute; top: 16px; right: 24px; }
 [dir=rtl] .app-grid .favourite::after { left: 24px; right: auto; }
 .apps-hint { position: absolute; left: 96px; right: 96px; bottom: 36px; margin: 0; text-align: center; color: {{color.mist-400}}; font-size: 22px; }
 .favourites-page .favourites-options { width: 100%; max-width: 920px; height: 730px; overflow-y: auto; padding: 12px; }
@@ -279,11 +279,10 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 .alert-box { pointer-events: auto; background: {{color.lapis-900}}; border: 3px solid {{color.gold-400}}; padding: 28px 44px; border-radius: 20px; }
 .alert-box h1 { font-size: 46px; font-weight: normal; margin: 0 0 14px; }
 .alert-box p { margin: 0 0 16px; }
-.banner-overlay .alert-box { position: absolute; left: 64px; right: 64px; top: 36px; min-height: 220px; }
-.banner-overlay button { position: absolute; right: 44px; top: 72px; }
-[dir=rtl] .banner-overlay button { right: auto; left: 44px; }
-.banner-overlay .alert-box { padding-right: 360px; }
-[dir=rtl] .banner-overlay .alert-box { padding-right: 44px; padding-left: 360px; }
+.banner-overlay .alert-box { position:absolute; top:36px; padding:22px 32px; }
+.banner-overlay .alert-box h1 { font-size:36px; }
+.banner-overlay .alert-box p { margin-bottom:10px; }
+.banner-overlay button { min-height:52px; padding:8px 24px; }
 .card-overlay .alert-box { position: absolute; left: 510px; top: 250px; width: 900px; text-align: center; padding: 48px; }
 .audio-overlay { background: {{color.scrim}}; pointer-events: auto !important; }
 .adhan-overlay { background: {{color.lapis-950}}; }
@@ -441,3 +440,31 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 [dir=rtl] .carousel-arrow.next, [dir=rtl] #stage[data-large-ui=true] .carousel-arrow.next { left:8px;right:auto; }
 
 [dir=rtl] .settings-rows .carousel-main { padding-left:72px;padding-right:72px; }
+
+.water-sky { position:absolute; top:0; bottom:0; left:0; right:0; background-size:100% 100%; pointer-events:none; }
+.water-ring { display:none; }
+[data-layout=mihrab] .water-ring {
+  display:block; position:absolute; top:260px; left:0; width:100%; height:600px;
+  color:{{color.gold-400}}; background:rgba(12,32,40,.52); border-radius:50%; pointer-events:none;
+}
+[data-layout=mihrab] .water-ring + .arch-shape { opacity:0; }
+@-webkit-keyframes water-pulse { 50% { opacity:.68; } }
+@keyframes water-pulse { 50% { opacity:.68; } }
+[data-reduce-motion=false] .water-ring [data-progress] {
+  -webkit-animation:water-pulse 10s ease-in-out infinite;
+  animation:water-pulse 10s ease-in-out infinite;
+}
+
+[data-layout=mihrab] .water-ring ~ .arch-info .card-metadata { width:76%; margin:0 auto 20px; }
+[data-layout=mihrab] .water-ring ~ .arch-info .card-metadata > div { text-align:center; }
+[data-layout=mihrab] .water-ring ~ .arch-info { top:360px; }
+[data-layout=mihrab] .water-ring ~ .arch-info .countdown { font-size:86px; margin-top:20px; }
+
+[data-reduce-motion=false] .water-sky[data-prayer="0"]:after,
+[data-reduce-motion=false] .water-sky[data-prayer="5"]:after {
+  content:""; position:absolute; top:8.5%; left:13%; width:4px; height:4px; border-radius:50%;
+  background:#ffefd1; box-shadow:1133px 92px #ffefd1;
+  -webkit-animation:water-stars 16s ease-in-out infinite; animation:water-stars 16s ease-in-out infinite;
+}
+@-webkit-keyframes water-stars { 0%,100% { opacity:.23; } 50% { opacity:.64; } }
+@keyframes water-stars { 0%,100% { opacity:.23; } 50% { opacity:.64; } }

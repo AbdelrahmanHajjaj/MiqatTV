@@ -27,6 +27,7 @@ final class Appearance {
         ThemeSurface surface = new ThemeSurface("classic", colors);
     }
     private static Style current = new Style();
+    static boolean signature() { return "miqat_signature".equals(current.mode); }
     static ThemeSurface surface() { return current.surface; }
     static int focusLighting(Context c) {
         load(c);

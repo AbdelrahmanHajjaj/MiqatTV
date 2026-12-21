@@ -1,3 +1,4 @@
+import { stillwaterSvg } from '../../../../shared/design/background-art.mjs';
 import { onScreen } from '../../scripts/lifecycle';
 import { live, loadPrefs } from '../../scripts/live';
 import { homeModel, archModel } from '../home';
@@ -22,6 +23,19 @@ onScreen('home', (stage, signal) => {
     if (show && stage.contains(document.activeElement)) $('[data-card-ok]').focus({ preventScroll: true });
   };
   live(stage, signal, homeModel, (c) => {
+    if (stage.dataset.background === 'miqat_signature' && c.prefs.theme !== 'custom') {
+      const key = [c.prefs.theme, c.day.nextIndex, c.prefs.lighting].join('/');
+      if (stage.dataset.water !== key) {
+        const style = getComputedStyle(stage);
+        const palette = Object.fromEntries(['lapis-950', 'lapis-900', 'gold-400'].map(name =>
+          [name, style.getPropertyValue('--color-' + name).trim()]));
+        const scene = stillwaterSvg(palette, c.day.nextIndex);
+        stage.style.setProperty('--scene-image', 'url("data:image/svg+xml,' + encodeURIComponent(scene) + '")');
+        stage.dataset.water = key;
+      }
+      $('.water-ring [data-progress]').setAttribute('stroke-dasharray', Math.round(1298 * c.day.progress) + ' 1800');
+    } else delete stage.dataset.water;
+    stage.toggleAttribute('data-night-sky', !!stage.dataset.water && [0, 5].includes(c.day.nextIndex));
     $('.pills').classList.toggle('icons-only', !c.prefs.quickLabels);
     stage.dataset.homeLayout = c.prefs.homeLayout === 'classic' ? 'classic' : 'two_rows';
     const h = homeLayout(c.prefs, stage.querySelectorAll('.fav').length, c.t.ar);

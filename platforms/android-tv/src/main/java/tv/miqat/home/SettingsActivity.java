@@ -565,6 +565,11 @@ public class SettingsActivity extends Screen {
                             i -> { Prefs.setRemindMinutes(c, minutes[i]); showSaved(); }, null, contract.getId(), keys());
                     }
                 },
+                new Row("reminders.large-card") {
+                    String label() { return t.largeReminderCard(); }
+                    boolean on() { return prefs().getBoolean("large_reminder_card", false); }
+                    void set(boolean on) { prefs().edit().putBoolean("large_reminder_card", on).apply(); }
+                },
                 new Row("reminders.spoken") {
                     String label() { return t.remindVoiceRow(); }
                     String help() { return t.remindVoiceHelp(); }

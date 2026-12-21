@@ -21,7 +21,10 @@ final class WidgetOptions {
     static WidgetOptions read(Context context, int id) {
         String stored = PhoneStore.preferences(context).getString("widget-" + id, null);
         WidgetOptions options = from(context, stored == null ? "{}" : stored);
-        if (stored == null) options.layout = PrayerWidget.initialLayout(context, id);
+        if (stored == null) {
+            options.layout = PrayerWidget.initialLayout(context, id);
+            if ("next".equals(options.layout)) options.scene = "app";
+        }
         return options;
     }
 

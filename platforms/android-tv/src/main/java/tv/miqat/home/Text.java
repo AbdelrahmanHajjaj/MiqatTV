@@ -247,6 +247,7 @@ final class Text {
     String remind() { return ar ? "التنبيه قبل الصلاة" : "Remind me before prayer"; }
     String remindHelp() { return ar ? "على الرئيسية وفوق الفيديو" : "On Home and over video"; }
     String[] remindChoices() { return ar ? new String[] {"5 د", "10 د", "15 د", "20 د", "30 د", "إيقاف"} : new String[] {"5 min", "10 min", "15 min", "20 min", "30 min", "Off"}; }
+    String largeReminderCard() { return ar ? "بطاقة تذكير كبيرة" : "Large reminder card"; }
     String remindVoiceRow() { return ar ? "تذكير صوتي" : "Spoken reminder"; }
     String remindVoiceHelp() { return ar ? "«اقترب موعد صلاة …» مع التذكير" : "Says «اقترب موعد صلاة …» with the reminder"; }
     String announceRow() { return ar ? "إعلان دخول الوقت" : "Announce the time"; }

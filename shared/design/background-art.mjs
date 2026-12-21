@@ -69,3 +69,31 @@ export function phoneMaskSvg(mode) {
 export function latticeSvg(tile, palette) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><defs><pattern id="lattice" width="${tile.size}" height="${tile.size}" patternUnits="userSpaceOnUse" viewBox="0 0 ${tile.width} ${tile.height}"><path d="${tile.path}" fill="none" stroke="${palette['gold-400']}" stroke-width="${tile.stroke * tile.width / tile.size}" stroke-opacity="${tile.opacity}"/></pattern></defs><rect width="1920" height="1080" fill="${palette['lapis-900']}"/><rect width="1920" height="1080" fill="url(#lattice)"/></svg>`;
 }
+
+// Static wallpaper. Hosts cache by palette and upcoming prayer, independently of the clock.
+export function stillwaterSvg(palette, prayer) {
+  const dark = palette['lapis-950'], hill = palette['lapis-900'], gold = palette['gold-400'];
+  const sky = ['#4a577d', dark, '#f9ce61', '#33737b', '#874862', '#182953'][prayer] || dark;
+  const light = ['#ffb897', dark, '#fff2a0', '#edc28c', '#ff995a', '#645687'][prayer] || hill;
+  let stars = '', lamps = '';
+  if (prayer === 0 || prayer === 5) {
+    for (let i = 1; i <= (prayer === 0 ? 12 : 32); i++) {
+      stars += `<circle cx="${i * 379 % 1280}" cy="${i * 73 % 182}" r="${i % 3 ? 1 : 1.6}"/>`;
+    }
+  }
+  if (prayer === 0 || prayer >= 4) {
+    for (let j = 0; j < 7; j++) lamps += `<path d="M${1014 + j * 12} 357v-10q3-8 6 0v10z"/>`;
+  }
+  const tower = x => `<path d="M${x} 381v-102l-3-3v-3h3v-13l3-21 4 21v13h3v3l-3 3v102z"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" preserveAspectRatio="none">
+    <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="${dark}"/><stop offset=".14" stop-color="${hill}"/>
+    <stop offset=".33" stop-color="${sky}"/><stop offset=".49" stop-color="${light}"/><stop offset=".74" stop-color="${dark}"/></linearGradient></defs>
+    <rect width="1280" height="720" fill="url(#sky)"/><g fill="#fff" opacity=".65">${stars}</g>
+    <g fill="${hill}"><path opacity=".46" d="M0 298Q216 214 490 356T930 336T1280 291V720H0Z"/>
+    <path opacity=".74" d="M0 330Q180 273 395 364T829 374T1280 310V720H0Z"/></g>
+    <g fill="${dark}">${tower(983)}${tower(1116)}
+    <path d="M995 390v-55h20q-4-24 37-44l2-15 2 15q41 20 37 44h17v55z"/>
+    <path d="M0 349Q129 315 402 405T831 410T1280 327V720H0Z"/></g>
+    <g fill="${gold}">${lamps}</g><rect width="1280" height="720" fill="${dark}" opacity=".38"/>
+  </svg>`;
+}

@@ -85,10 +85,12 @@ export function prayerDay(now: Date, prefs: Prefs, civilDate = now) {
   const tomorrowFajr = minute(at(addDays(civilDate, 1)).fajr);
   const selected = rules.select(new Float64Array(times.map(Number)), +tomorrowFajr, +now);
   const nowIndex = selected.current, next = selected.next;
+  const start = next === FAJR && now < times[FAJR] ? minute(at(addDays(civilDate, -1)).isha) : times[rules.previousPrayer(next)];
+  const progress = rules.intervalProgress(+start, selected.nextTime, +now);
   if (next === FAJR && times[FAJR] <= now) times[FAJR] = tomorrowFajr;
   const h = hijriOf(civilDate, prefs.hijriOffset);
   return {
-    city, times, nowIndex, nextIndex: next, nextTime: times[next],
+    city, times, progress, nowIndex, nextIndex: next, nextTime: times[next],
     suhoorEnd: times[FAJR] > now ? times[FAJR] : tomorrowFajr,
     friday: civilDate.getDay() === 5,
     ramadan: h.month === RAMADAN,
