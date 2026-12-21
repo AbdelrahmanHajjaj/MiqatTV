@@ -10,7 +10,7 @@
 ## Develop
 
 - [Contributing](../CONTRIBUTING.md), [build](BUILD.md), [architecture](ARCHITECTURE.md), [testing](TESTING.md)
-- [Shared core](CORE.md), [data and generators](DATA.md), [design resources](DESIGN.md), [artwork exports](../shared/design/branding/miqat-tv-v1/README.md)
+- [Shared core](CORE.md), [data and generators](DATA.md), [design resources](DESIGN.md), [artwork exports](DESIGN.md#identity)
 - [UI contract](UI-CONTRACT.md), [platform gaps](UI-GAPS.md), [TV pairing protocol](COMPANION-LAN.md)
 - [Android TV shell](ANDROID-TV.md), [Android device integration](ANDROID-INTEGRATION.md), [iPhone](../companion/ios/README.md), [website source](../site/README.md)
 - [CI](CI.md), [releases](RELEASING.md), [repository](REPOSITORY.md)

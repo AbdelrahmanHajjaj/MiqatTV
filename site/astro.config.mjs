@@ -14,5 +14,5 @@ export default defineConfig({
     build: { commonjsOptions: { include: [/node_modules/, /shared[\\/]core/] } },
     ssr: { external: ['@miqat/core'] },
   },
-  integrations: [sitemap({ i18n: { defaultLocale: 'ar', locales: { ar: 'ar', en: 'en' } } })],
+  integrations: [sitemap({ filter: url => /\/MiqatTV\/(en\/)?$/.test(url), i18n: { defaultLocale: 'ar', locales: { ar: 'ar', en: 'en' } } })],
 });

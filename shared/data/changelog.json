@@ -1,6 +1,8 @@
 {
   "title": {"ar": "ميقات {version}", "en": "Miqat {version}"},
-  "unreleased": [],
+  "unreleased": [
+    {"en": "Miqat’s new icon combines the prayer niche with a crescent countdown dial.", "ar": "تجمع أيقونة ميقات الجديدة بين المحراب وهلال يشير إلى الوقت المتبقي للصلاة."}
+  ],
   "releases": [
     {"version": "0.9.0", "highlights": [
       {"en": "Miqat Signature now follows the upcoming prayer, from a golden midday sky to a starry night.", "ar": "تتغيّر خلفية ميقات المميّزة مع الصلاة القادمة، من سماء الظهر الذهبية إلى نجوم الليل."},

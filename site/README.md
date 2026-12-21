@@ -1,6 +1,6 @@
 # Miqat website
 
-Bilingual Astro product site with interactive phone and TV demos, published by
+Bilingual Astro product site with phone and TV screenshots, published by
 GitHub Pages at [MiqatTV](https://abdelrahmanhajjaj.github.io/MiqatTV/). Arabic is at
 the root and English under `/en/`. It presents the Android phone, TV companion
 mode, Android/Google TV and LG webOS.
@@ -19,7 +19,7 @@ purpose before its features and groups downloads by device;
 [Flighty](https://flighty.com/) explains features through the user's situations.
 Do not copy competitor wording, ratings, awards or unimplemented features.
 
-Keep app capabilities, preview simulation, source builds and public releases
+Keep app capabilities, source builds and public releases
 distinct. Link downloads to published releases. Use [PHONE.md](../docs/PHONE.md)
 and the [gap report](../docs/UI-GAPS.md) for supported behaviour.
 
@@ -27,13 +27,9 @@ and the [gap report](../docs/UI-GAPS.md) for supported behaviour.
 
 - `src/components/ProductShowcase.astro`: product hero, phone gallery, companion
   mode, TV captures and package information.
-- `src/components/PhoneDemo.astro`: phone demo with a live timetable for Cairo,
-  Makkah and London in their own time zones, Hijri browsing, Qibla, alert settings,
-  a sample Adhan and a sample TV remote. Its state stays in the page.
-- `src/layouts/Layout.astro`: navigation, metadata and social cards, structured
-  data, footer and the interactive TV stage.
-- `src/lib/site.ts`: TV preview screen routes and their bilingual copy. The TV demo
-  is shared by Android TV and LG and simulates device APIs.
+- The product layout includes the language switcher, metadata, social cards and footer.
+- The former TV preview routes redirect to the TV gallery in the matching language.
+  The retired phone and TV demos are not imported into public pages.
 - `src/lib/stable-release.json`: local release baseline; the Publish website
   workflow replaces it from the published `/updates.json`.
 - `../docs/screenshots/`: canonical screenshots ([provenance](../docs/screenshots/README.md)).
@@ -70,5 +66,4 @@ npm --prefix site run build
 This checks Arabic and English at 390, 900 and 1440 px, image loading,
 original-image links, page keys, anchors and language switching, writing review
 captures to ignored `state/`. `--capture` also refreshes the two social cards;
-rebuild, then rerun the browser checks without `--capture`. The default browser
-suite also covers TV settings, pairing and focus.
+rebuild, then rerun the browser checks without `--capture`. The browser suite also covers reduced motion and legacy preview redirects.

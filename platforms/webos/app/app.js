@@ -1008,7 +1008,7 @@
           ';opacity:' + light.opacity + '"></div>' : '') +
           (prefs.focusLighting ? '<div class="home-focus-light" aria-hidden="true"></div>' : '') +
           (customHome ? '<div class="home-shade" aria-hidden="true" style="background-color:' + customShade(homeColors) + '"></div>' : '') +
-          '<div class="signature-title">' + t('ميقات', 'Miqat') + '</div>' +
+          '<div class="signature-title"><img src="icon.png" width="54" height="54" alt="">' + t('ميقات', 'Miqat') + '</div>' +
           '<div class="arch">' + (water ? '<svg class="water-ring" viewBox="0 0 600 600" aria-hidden="true"><g transform="rotate(140 300 300)" stroke-width="3"><circle cx="300" cy="300" r="286" fill="none" stroke="currentColor" opacity=".36" stroke-dasharray="1298 1800"/><circle data-progress="true" cx="300" cy="300" r="286" fill="none" stroke="currentColor" stroke-linecap="round" stroke-dasharray="0 1800"/><g data-marker="true" fill="currentColor"><circle cx="586" cy="300" r="24" opacity=".2"/><circle cx="586" cy="300" r="12"/></g></g></svg>' : '') + '<svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
           '<path class="outer" style="fill:' + archFill + ';fill-opacity:' + opacity + '" d="' + D.mihrab.outer + '"/>' +
           window.MiqatBackgroundArt.callMosque() +
