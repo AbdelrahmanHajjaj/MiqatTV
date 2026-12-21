@@ -685,8 +685,11 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                             })
                     .setEnabled(!networkBusy);
         if (Arrays.asList("overview", "settings", "updates").contains(page)) {
-            LinearLayout tabs = views.horizontal(shell);
-            tabs.setPadding(views.dp(20), 0, views.dp(20), 0);
+            LinearLayout tabInset = views.horizontal(shell);
+            tabInset.setPadding(views.dp(20), 0, views.dp(20), 0);
+            LinearLayout tabs = views.horizontal(tabInset);
+            tabs.setPadding(views.dp(2), views.dp(4), views.dp(2), views.dp(4));
+            tabs.setBackground(views.background(surface, 20));
             for (String target : new String[] {"overview", "settings"}) {
                 Button item =
                         views.button(
@@ -696,7 +699,10 @@ public final class MainActivity extends Activity implements tv.miqat.companion.a
                 views.flex(item);
                 item.setTag("tv-nav." + target);
                 item.setSelected(page.equals(target));
-                item.setTextColor(page.equals(target) ? accent : muted);
+                item.setTextColor(page.equals(target) ? ground : muted);
+                item.setBackground(new RippleDrawable(
+                        android.content.res.ColorStateList.valueOf((accent & 0xffffff) | 0x33000000),
+                        views.background(page.equals(target) ? accent : android.graphics.Color.TRANSPARENT, 16), null));
                 item.setEnabled(canNavigate());
                 if (target.equals("settings")) views.bindAction(item, "open-settings");
             }

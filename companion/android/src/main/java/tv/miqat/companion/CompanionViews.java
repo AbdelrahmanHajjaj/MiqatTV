@@ -487,15 +487,13 @@ final class CompanionViews {
             boolean active = option.value.equals(selected);
             button.setChecked(active);
             button.setSelected(active);
-            button.setTextColor(active ? a.accent : a.muted);
-            GradientDrawable fill = background(active ? a.surface : Color.TRANSPARENT, 16);
-            fill.setStroke(dp(1), active ? a.accent : (a.muted & 0xffffff) | 0x33000000);
+            button.setTextColor(active ? a.ground : a.muted);
+            GradientDrawable fill = background(active ? a.accent : Color.TRANSPARENT, 16);
             button.setBackground(
                     new RippleDrawable(
                             ColorStateList.valueOf((a.accent & 0xffffff) | 0x33000000),
                             fill,
                             null));
-            button.setElevation(active ? dp(2) : 0);
             RadioGroup.LayoutParams size =
                     new RadioGroup.LayoutParams(vertical ? -1 : 0, vertical ? -2 : -1, vertical ? 0 : 1);
             size.setMargins(dp(2), dp(2), dp(2), dp(2));

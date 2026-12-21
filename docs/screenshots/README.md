@@ -14,14 +14,14 @@ releases use this set; see [releasing](../RELEASING.md).
 | `phone-calendar` | PhoneHomeCheck: Hijri calendar with Arafah selected |
 | `phone-fasting` | PhoneFastingCheck: day-before, suhoor and iftar settings |
 | `phone-radio` | PhoneRadioCheck: Quran Radio popup with the Cairo fixture station |
-| `phone-prayer` | PhonePolishCheck: per-prayer adjustment and reminder previews |
+| `phone-prayer` | CompanionCheck appearance-review: Fajr alerts and weekday controls |
 | `phone-voices` | PhoneLibraryCheck: demonstration audio library with Listen and Remove |
 | `phone-location` | PhoneUiCheck: Location settings |
-| `phone-qibla` | PhoneCalendarCheck: Map tab with live OpenStreetMap tiles and a precise Cairo fixture while the prayer city is London |
+| `phone-qibla` | CompanionCheck appearance-review: offline compass with a precise Cairo fixture while the prayer city is London |
 | `phone-widgets` | PhoneJourneyCheck: Circle widget configuration |
 | `phone-style` | PhoneJourneyCheck: setup style screens |
 | `companion-tvs` | CompanionCheck `phone-tv-tab` journey |
-| `companion-remote`, `companion-appearance` | CompanionCheck demo-TV interfaces |
+| `companion-remote`, `companion-appearance` | CompanionCheck appearance-review: demo TV remote and Signature layout |
 | `android-home` | Android TV Home, 0.9 C2 debug build on a landscape API 37 phone emulator |
 | `lg-home` | LG browser test, 0.9 C2 build, with mocked Luna, media and device APIs |
 

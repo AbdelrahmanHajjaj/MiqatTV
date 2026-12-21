@@ -3,6 +3,30 @@
 Run the checks for the changed behavior and every affected consumer. Report the
 commands, results and anything not verified in the PR description.
 
+## 0.9 visual review
+
+Use Arabic and English at each 10% step from 80% through 150%. Inspect captures
+as well as the geometry assertions. A visible parent can still clip its children.
+
+- On a phone emulator run `phone-journey`, `phone-ui`, `phone-size`, `phone-tv-tab`,
+  `phone-controls`, `phone-dialog`, `widget-small` and `appearance-review`. Check
+  both icons, the second prayer time, Hijri date and central countdown on the
+  wide widget, then switch to the single-prayer style and resize.
+- On Android TV run `size -e refresh both`, `size-windows`, `call`, `opacity` and
+  `ui`. Compare Today at 100% and 150%. Each prayer name and time must fit
+  between the dial and Qibla, including when a long name has focus. Verify the
+  last Home tile's focus outline and the Adhan heading at the largest size.
+- After building LG, run `npm --prefix platforms/webos run test:browser -- --visual-matrix --capture`.
+  This rotates themes, backgrounds, layout, digits, clock, labels and prayer modes
+  in both languages and adds dedicated Signature breakpoint cases. Check the
+  captures in `state/webos-port`. Run the full browser suite separately for
+  two-row navigation, custom colours, alerts and the top and bottom prayer bars.
+- Check both website languages with `npm --prefix site run test:browser -- --showcase-only`.
+  Phone and TV navigation should work independently, with four widget examples.
+
+This samples combinations across settings. Keep physical TV, audio, input,
+power and live-network results separate from emulator and browser evidence.
+
 ## Rules
 
 - Add a focused regression for a bug or new product rule; for a bug, show the
@@ -94,6 +118,7 @@ prints `INSTRUMENTATION_CODE: -1` and a `PASS:` line.
 | `phone-ui -e map-network true` | Adds Qibla Map tab and live tiles. | Fine location, mock-location app-op, internet. |
 | `phone-size` (`-e orientation portrait\|landscape`) | Every 80–150% size in both languages, navigation geometry, digits. | Run per orientation and with enlarged OS text. |
 | `phone-journey` | First use, appearance, hosted widget bind/update and TV setup flow. | API 29+. |
+| `appearance-review -e capture true` | Bilingual demo TV preview, remote, prayer controls and offline compass screenshots. | Fine location and mock-location app-op on an emulator. |
 | `phone-tv-tab` | TV tab actions, tiles, demo TV, pairing/setup entry, saved-TV retention. | — |
 | `phone-controls` | Immediate numeric edits across controls and pages. | — |
 | `phone-dialog` | Sheet entrance position and width. | — |

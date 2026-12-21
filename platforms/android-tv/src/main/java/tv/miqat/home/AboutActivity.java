@@ -169,7 +169,7 @@ public final class AboutActivity extends Screen implements tv.miqat.companion.ab
 
         ScrollView scroll = new ScrollView(this);
         scroll.setTag("about.text");
-        scroll.setFocusable(true);
+        scroll.setFocusableInTouchMode(true);
         scroll.setFocusedByDefault(true);
         scroll.setVerticalScrollBarEnabled(true);
         TextView body = text(ui400, 30, Palette.PLASTER_100);
@@ -197,7 +197,15 @@ public final class AboutActivity extends Screen implements tv.miqat.companion.ab
         fullOverlay(popup);
         body.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         body.setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
-        scroll.post(scroll::requestFocus);
+        // During a rebuild the old tree can still own focus until the replacement is laid out.
+        scroll.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View view, int l, int top, int r, int b,
+                    int oldL, int oldTop, int oldR, int oldB) {
+                if (b <= top) return;
+                view.removeOnLayoutChangeListener(this);
+                view.requestFocus();
+            }
+        });
     }
 
     private void openPage(String id) {

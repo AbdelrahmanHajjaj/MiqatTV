@@ -501,7 +501,19 @@ final class WidgetHostCheck {
                         "Legacy min/max widget bounds did not select the same presentation");
             }
             try { stripNextPrayer(a); stripImage[0] = stripDatesAndHeight(a, capture); minimumNext(a); } catch (Exception invalid) { throw new AssertionError(invalid); }
-            View wide=WidgetRenderer.create(context,new WidgetOptions(),Math.round(363*font),Math.round(200*font)).apply(context,new FrameLayout(a));
+            int widthDp = Math.round(363 * font), heightDp = Math.round(200 * font);
+            View pair = WidgetRenderer.create(context, new WidgetOptions(), widthDp, heightDp)
+                    .apply(context, new FrameLayout(a));
+            PhoneUiCheck.check(pair.findViewById(R.id.widget_following) != null
+                            && ((ImageView) pair.findViewById(R.id.widget_next_icon)).getDrawable() != null
+                            && ((ImageView) pair.findViewById(R.id.widget_following_icon)).getDrawable() != null
+                            && ((ImageView) pair.findViewById(R.id.widget_progress)).getDrawable() != null
+                            && !((TextView) pair.findViewById(R.id.widget_following_time)).getText().toString().isEmpty(),
+                    "Automatic wide widget needs both prayer icons, the second time and the countdown ring");
+            WidgetOptions single = new WidgetOptions();
+            single.layout = "next";
+            single.format = "wide";
+            View wide = WidgetRenderer.create(context, single, widthDp, heightDp).apply(context, new FrameLayout(a));
             int wideWidth=a.views.dp(Math.round(363*font)),wideHeight=a.views.dp(Math.round(200*font));
             wide.measure(View.MeasureSpec.makeMeasureSpec(wideWidth,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(wideHeight,View.MeasureSpec.EXACTLY));
             wide.layout(0,0,wideWidth,wideHeight);

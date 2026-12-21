@@ -172,7 +172,7 @@ final class TvSettingsUi {
         if (a.section.equals("appearance")) {
             a.body.addView(a.views.text(a.t("preview"), 13, a.muted));
             HomePreview preview =
-                    new HomePreview(a, a.catalog, snapshot.getValues(), a.ar, a.real());
+                    new HomePreview(a, a.catalog, snapshot.getValues(), a.ar, a.real(), "lg".equals(a.profile()));
             preview.setTag("appearance-preview");
             a.body.addView(preview, new LinearLayout.LayoutParams(-1, -2));
         }

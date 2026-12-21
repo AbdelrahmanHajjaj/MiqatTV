@@ -70,15 +70,17 @@ public class NowActivity extends Screen {
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         col.setClipChildren(false);
 
-        TextView verse = text(sacred, 54, Palette.GOLD_400);
+        // At the largest scales reserve room for the crown and both focus rings.
+        float textScale = Math.min(1f, 1.3f / Ui.factor(this));
+        TextView verse = text(sacred, 54 * textScale, Palette.GOLD_400);
         verse.setText(SacredText.ADHAN_CALL);
         verse.setTextDirection(View.TEXT_DIRECTION_RTL);
         TextView label = caps(text(ui400, 22, Palette.MIST_400));
         label.setText(isPreview() ? (getIntent().getBooleanExtra("full", false) ? t.testAdhanFull() : t.testAdhanShort()) : t.nowLabel());
         String[] names = t.prayerNamesFor(prayer == PrayerDay.DHUHR && new PrayerDay(this, time).friday);
-        TextView name = text(displayBold, rtl ? 100 : 112, Palette.PLASTER_100);
+        TextView name = text(displayBold, (rtl ? 100 : 112) * textScale, Palette.PLASTER_100);
         PrayerIcon.set(name, prayer, names[prayer]);
-        TextView when = text(display, 58, Palette.GOLD_400);
+        TextView when = text(display, 58 * textScale, Palette.GOLD_400);
         when.setText(time(time, 0.5f));
         when.setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
         for (TextView v : new TextView[] {verse, label, name, when}) {

@@ -384,9 +384,9 @@ final class Text {
     String paletteBlue() { return ar ? "أزرق" : "Blue"; }
     String homeLayout() { return ar ? "تخطيط الرئيسية" : "Home layout"; }
     String homeCountdown() { return ar ? "العد التنازلي للصلاة" : "Prayer countdown"; }
-    String[] homeCountdowns() { return ar ? new String[] {"محراب", "شريط مدمج", "مخفي"} : new String[] {"Mihrab", "Compact bar", "Hidden"}; }
+    String[] homeCountdowns() { return ar ? new String[] {"كامل", "شريط مدمج", "مخفي"} : new String[] {"Full", "Compact bar", "Hidden"}; }
     String homePosition() { return ar ? "موضع العد التنازلي" : "Countdown position"; }
-    String[] homeSides() { return ar ? new String[] {"حسب اللغة", "يسار", "يمين"} : new String[] {"Follow language", "Left", "Right"}; }
+    String[] homeSides() { return ar ? new String[] {"تلقائي", "يسار", "يمين"} : new String[] {"Auto", "Left", "Right"}; }
     String[] homeBars() { return ar ? new String[] {"أعلى", "أسفل"} : new String[] {"Top", "Bottom"}; }
     String homePrayers() { return ar ? "معلومات الصلاة" : "Prayer information"; }
     String[] homePrayerModes() { return ar ? new String[] {"جميع المواقيت", "الحالية فقط", "القادمة فقط", "الحالية والقادمة", "مخفية"} : new String[] {"All times", "Current only", "Next only", "Current and next", "Hidden"}; }

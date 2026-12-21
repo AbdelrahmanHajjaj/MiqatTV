@@ -25,8 +25,14 @@ and the [gap report](../docs/UI-GAPS.md) for supported behaviour.
 
 ## Content and assets
 
-- `src/components/ProductShowcase.astro`: product hero, phone gallery, companion
-  mode, TV captures and package information.
+- `src/components/ProductShowcase.astro`: independent phone and TV screen selectors
+  use native radio buttons. Each selected image links to the original capture.
+- `src/assets/prayer-pair-*.png`: illustrations from the approved two-prayer widget
+  study, with a fixed countdown and Hijri date. The other three examples come from
+  the Android widget picker resources.
+- `src/assets/android-*.png`: Quran radio and Settings from the Android TV
+  app running on a landscape API 37 Android emulator with Cairo selected.
+  The LG screen comes from the mocked webOS browser documented below.
 - The product layout includes the language switcher, metadata, social cards and footer.
 - The former TV preview routes redirect to the TV gallery in the matching language.
   The retired phone and TV demos are not imported into public pages.

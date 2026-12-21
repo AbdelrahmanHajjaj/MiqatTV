@@ -145,6 +145,8 @@ button:disabled { color: {{color.disabled-text}}; }
 .value { float: right; max-width: 64%; }
 [dir=rtl] .value { float: left; }
 .footnote { font-size: 22px; color: {{color.mist-400}}; margin: 20px 0; line-height: 1.8; }
+.inputs-page { overflow-x: hidden; overflow-y: auto; }
+.inputs-page .picker button.item { min-height: 68px; padding: 12px 28px; margin-bottom: 12px; }
 .picker { width: 1400px; margin: 36px auto; }
 .picker button.item { display: block; width: 100%; margin-bottom: 16px; }
 .picker .actions { text-align: center; }
@@ -182,11 +184,11 @@ button:disabled { color: {{color.disabled-text}}; }
 button:focus .switch.on { background: {{color.lapis-900}}; }
 button:focus .switch.on > span { background: {{color.gold-400}}; }
 .settings-rows .segments { max-width: none; border-radius: {{radius.row}}; padding: 6px; background: {{color.lapis-900}}; font-size: 24px; }
-.segment { display: inline-block; text-align: center; padding: 10px 18px; margin: 0 3px; border: 2px solid {{color.line-soft}}; border-radius: {{radius.row}}; color: {{color.mist-400}}; cursor: pointer; }
-.segment.selected { color: {{color.gold-400}}; background: {{color.lapis-800}}; border-color: {{color.gold-400}}; box-shadow: 0 2px 4px rgba(0,0,0,.25); }
+.segment { display: inline-block; text-align: center; padding: 10px 18px; margin: 0 3px; border: 2px solid transparent; border-radius: 16px; color: {{color.mist-400}}; cursor: pointer; }
+.segment.selected { color: {{color.lapis-900}}; background: {{color.gold-400}}; }
 button:focus .segments { background: {{color.seg-track-focused}}; }
 button:focus .segment { color: {{color.lapis-900}}; }
-button:focus .segment.selected { background: {{color.lapis-900}}; color: {{color.plaster-100}}; border-color: {{color.plaster-100}}; }
+button:focus .segment.selected { background: {{color.lapis-900}}; color: {{color.plaster-100}}; }
 .inline-step { display: inline-table; border-spacing: 8px 0; }
 .inline-step > span, .inline-step > strong { display: table-cell; vertical-align: middle; text-align: center; }
 .inline-step > span { min-width: {{layout.settings.step-size}}; height: {{layout.settings.step-size}}; background: {{color.lapis-700}}; color: {{color.plaster-100}}; border-radius: {{radius.pill}}; }
@@ -217,7 +219,7 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 #stage[data-large-ui=true] .day-times { width: 52%; }
 #stage[data-large-ui=true] .day-details { width: 28%; }
 #stage[data-large-ui=true] .day-times, #stage[data-large-ui=true] .day-details { padding-bottom: 16px; }
-#stage[data-large-ui=true] .clock-page { padding-top: 120px; }
+#stage[data-large-ui=true] .clock-page { padding-top: 88px; }
 #stage[data-large-ui=true] .voice-name { width: 72%; }
 #stage[data-large-ui=true] .voice-preview { width: 24%; margin: 0 0 0 2%; }
 [dir=rtl] #stage[data-large-ui=true] .voice-preview { margin: 0 2% 0 0; }
@@ -527,7 +529,7 @@ button.editing .segments { outline: 3px solid {{color.lapis-900}}; outline-offse
 /* One focus treatment across launcher, library and device settings. */
 .app-grid .app-tile { text-align:center; border-radius:30px; }
 .app-grid .app-tile svg { display:block; margin:0 auto 18px; float:none; }
-.settings-sidebar { background:-webkit-linear-gradient(top,{{color.lapis-950}},{{color.lapis-900}}); }
+.settings-sidebar { background-image:-webkit-linear-gradient(top,{{color.lapis-950}},{{color.lapis-900}}); }
 .settings-nav .selected { color:{{color.gold-200}}; }
 .settings-nav button:focus, .settings-rows button:focus, .app-grid .app-tile:focus {
   background:{{color.plaster-100}}; color:{{color.lapis-900}};

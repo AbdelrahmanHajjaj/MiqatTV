@@ -861,27 +861,47 @@
     var svg = p.theme !== 'custom' && light ? '<rect width="1920" height="1080" fill="' + light.color + '" fill-opacity="' + light.opacity + '"/>' : '';
     // Old WebKit clips later controls when the preview SVG uses an image or pattern paint server.
     var background = backgroundAttributes(p.theme, mode, new Date(), true, c);
-    if (mihrab) {
+    var centered = centeredLayout(p) && p.theme !== 'custom' && mode === 'miqat_signature';
+    if (centered) {
+      x = 96;
+      width = 1728;
+      top = 640;
+      svg += '<circle cx="960" cy="320" r="284" fill="' + c['lapis-950'] + '" fill-opacity=".44" stroke="' + c['gold-400'] + '" stroke-width="6" stroke-dasharray="1289 496" transform="rotate(140 960 320)"/>' +
+        '<text x="960" y="268" text-anchor="middle" font-size="64" fill="' + c['gold-400'] + '">' + escape(s('prayerNames')[3]) + '</text>' +
+        '<text x="960" y="423" direction="ltr" text-anchor="middle" font-size="132" fill="' + c['plaster-100'] + '">' + digits('45:00') + '</text>';
+    } else if (mihrab && mode === 'miqat_signature' && p.theme !== 'custom') {
+      var cx = archX + archWidth / 2;
+      svg += '<circle cx="' + cx + '" cy="626" r="' + (archWidth / 2 - 10) + '" fill="' + c['lapis-950'] + '" fill-opacity=".44" stroke="' + c['gold-400'] + '" stroke-width="6"/>' +
+        '<text x="' + cx + '" y="660" direction="ltr" text-anchor="middle" font-size="98" fill="' + c['plaster-100'] + '">' + digits('45:00') + '</text>';
+    } else if (mihrab) {
       var archOpacity = p.theme === 'custom' ? customSurfaceOpacity(c, surface.archFill, p.mihrabOpacity / 100) : p.mihrabOpacity / 100;
       svg += '<path transform="translate(' + archX + ' 124) scale(' + archWidth / D.homeMihrab.width + ' 1)" d="' + D.mihrab.outer + '" fill="' + surface.archFill + '" fill-opacity="' + archOpacity + '" stroke="' + surface.archEdge + '" stroke-width="' + surface.archStroke + '"/>' +
         '<text x="' + (archX + archWidth / 2) + '" y="570" text-anchor="middle" font-size="76" fill="' + c['gold-400'] + '">' + escape(s('nextPrayer')) + '</text>';
     } else if (compact) { svg += rect(96, p.homeBar === 'bottom' ? 916 : p.quickLabels ? 342 : 242, 1728, 100, c['lapis-800'], c['gold-400']); }
     svg += '<text x="' + (rtl ? x + width : x) + '" y="150" text-anchor="' + (rtl ? 'end' : 'start') + '" direction="ltr" font-size="88" fill="' + c['plaster-100'] + '">' + digits(clock(new Date())) + '</text>';
-    for (var i = 0; i < 5; i++) { svg += rect(p.quickLabels ? x + i * width / 5 : rtl ? x + i * 80 : x + width - 64 - i * 80, p.quickLabels ? compact ? 250 : 270 : 56, p.quickLabels ? width / 5 - 12 : 64, 64, c['lapis-700']); }
+    for (var i = 0; !centered && i < 5; i++) { svg += rect(p.quickLabels ? x + i * width / 5 : rtl ? x + i * 80 : x + width - 64 - i * 80, p.quickLabels ? compact ? 250 : 270 : 56, p.quickLabels ? width / 5 - 12 : 64, 64, c['lapis-700']); }
     for (i = 0; i < cells; i++) { svg += rect(x + i * (width / cells), top, width / cells - 12, 110, c['lapis-800'], i === cells - 1 ? c['gold-400'] : c['lapis-700'], true); }
     var favourites = favouriteLayout(p), tileWidth = width / favourites.columns;
-    for (i = 0; i < favourites.count; i++) {
+    if (centered) {
+      var count = 5 + Math.min(6, favourites.count);
+      for (i = 0; i < count; i++) {
+        svg += rect(x + (i + .5) * width / count - 62, 842, 124, 124, c['lapis-800'], c['lapis-700']);
+      }
+    }
+    for (i = 0; !centered && i < favourites.count; i++) {
       svg += rect(x + i % favourites.columns * tileWidth, tiles + 48 + Math.floor(i / favourites.columns) * 114,
         tileWidth - 24, 96, c['lapis-800'], c['lapis-700']);
     }
-    svg += rect(x, tiles + 276, 300, 76, c['lapis-800']) + rect(x + 320, tiles + 276, 260, 76, c['lapis-800']);
+    if (!centered) { svg += rect(x, tiles + 276, 300, 76, c['lapis-800']) + rect(x + 320, tiles + 276, 260, 76, c['lapis-800']); }
     return '<div class="appearance-model"><svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg"' + background + ' role="img" aria-label="' + escape(t('معاينة تخطيط ', 'Layout preview: ') + name) + '">' + svg + '</svg></div><div class="appearance-caption"><h2>' + escape(name) + '</h2><div class="swatches">' +
       ['lapis-900', 'lapis-800', 'gold-400', 'plaster-100'].map(function (key) { return '<span style="background:' + c[key] + '"></span>'; }).join('') +
       '</div>' + (p.theme === 'custom' && paletteEditor ? '<p class="palette-sample" dir="ltr"><span style="background:' + c[D.paletteRoles[paletteRole]] + '"></span>' + c[D.paletteRoles[paletteRole]] + '</p>' : '') + '</div>';
   }
+  function centeredLayout(p) {
+    return p.homeLayout === 'mihrab' && p.archSide === 'auto' && p.favouriteRows !== 'classic' && p.uiScale <= 110;
+  }
   function centeredHome() {
-    return view === 'home' && prefs.homeLayout === 'mihrab' && prefs.archSide === 'auto' &&
-      prefs.favouriteRows !== 'classic' && prefs.uiScale <= 110 && !!screen.querySelector('.water-sky');
+    return view === 'home' && centeredLayout(prefs) && !!screen.querySelector('.water-sky');
   }
   function bindHomeFocus() {
     homeNodes = [];
@@ -1011,7 +1031,8 @@
           '<div class="signature-title"><img src="icon.png" width="54" height="54" alt="">' + t('ميقات', 'Miqat') + '</div>' +
           '<div class="arch">' + (water ? '<svg class="water-ring" viewBox="0 0 600 600" aria-hidden="true"><g transform="rotate(140 300 300)" stroke-width="3"><circle cx="300" cy="300" r="286" fill="none" stroke="currentColor" opacity=".36" stroke-dasharray="1298 1800"/><circle data-progress="true" cx="300" cy="300" r="286" fill="none" stroke="currentColor" stroke-linecap="round" stroke-dasharray="0 1800"/><g data-marker="true" fill="currentColor"><circle cx="586" cy="300" r="24" opacity=".2"/><circle cx="586" cy="300" r="12"/></g></g></svg>' : '') + '<svg class="arch-shape" viewBox="0 0 600 900" aria-hidden="true">' +
           '<path class="outer" style="fill:' + archFill + ';fill-opacity:' + opacity + '" d="' + D.mihrab.outer + '"/>' +
-          window.MiqatBackgroundArt.callMosque() +
+          // The custom palette contrast calculation assumes a uniform panel behind the countdown.
+          (customHome ? '' : window.MiqatBackgroundArt.callMosque()) +
       '<path class="inner" d="' + D.mihrab.inner + '"/></svg>' +
           '<div class="verse" lang="ar" dir="rtl">' + D.sacred.prayerVerse.map(escape).join(' <br>') + '</div>' +
           '<div class="arch-info"><div class="card-metadata"><div class="card-hijri" data-hijri></div><p class="city-name">' + escape(city[language()]) + '</p></div><p class="eyebrow">' + s('nextPrayer') +
@@ -1058,7 +1079,7 @@
       } else if (view === 'clock') {
         html = '<section class="page clock-page"><div class="clock-face"><div data-clock></div><p data-date></p><span data-next-label></span> · <span data-next-time></span></div>' + button('input', t('العودة للمشاهدة', 'Back to input')) + '</section>';
       } else if (view === 'inputs') {
-        html = '<section class="page">' + header(t('المداخل', 'Inputs')) + '<div class="picker">' + inputs.map(function (item) {
+        html = '<section class="page inputs-page">' + header(t('المداخل', 'Inputs')) + '<div class="picker">' + inputs.map(function (item) {
           return button('select-input', escape(item.id === 'DTV' ? t('البث التلفزيوني', 'Live TV') : item.label) + (input && item.id === input.id ? ' ✓' : ''), item.id, 'item');
         }).join('') + button('refresh', t('تحديث المداخل', 'Refresh inputs')) + ' ' + button('input', t('العودة للمشاهدة', 'Back to input')) + '</div></section>';
       } else if (view === 'picker') {
@@ -1375,8 +1396,8 @@
         ['12', t('١٢ ساعة', '12-hour')], ['24', t('٢٤ ساعة', '24-hour')]],
       dockPosition: [['top', t('أعلى', 'Top')], ['bottom', t('أسفل', 'Bottom')]],
       dockAutoHide: [[0, t('يدويًا', 'Manually')], [10, '10'], [20, '20'], [30, '30']],
-      homeLayout: [['mihrab', t('محراب', 'Mihrab')], ['compact', t('شريط مختصر', 'Compact strip')], ['hidden', t('مخفي', 'Hidden')]],
-      archSide: [['auto', t('حسب اللغة', 'Follow language')], ['left', t('يسار', 'Left')], ['right', t('يمين', 'Right')]],
+      homeLayout: [['mihrab', s('homeCountdowns')[0]], ['compact', t('شريط مختصر', 'Compact strip')], ['hidden', t('مخفي', 'Hidden')]],
+      archSide: [['auto', s('homeSides')[0]], ['left', t('يسار', 'Left')], ['right', t('يمين', 'Right')]],
       homeBar: [['top', t('أعلى', 'Top')], ['bottom', t('أسفل', 'Bottom')]],
       prayerMode: [['all', t('كل المواقيت', 'All prayers')], ['current', t('الحالية فقط', 'Current only')], ['next', t('الصلاة التالية', 'Next prayer')], ['both', t('الحالية والقادمة', 'Current and next')], ['none', t('مخفية', 'Hidden')]],
       favouriteRows: uiContract.choices('appearance.favourites').map(function (value, index) { return [value, s('homeLayouts')[index]]; }),

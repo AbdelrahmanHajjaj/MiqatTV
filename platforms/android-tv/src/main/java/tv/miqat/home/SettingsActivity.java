@@ -410,6 +410,8 @@ public class SettingsActivity extends Screen {
         View plan = new View(this) {
             final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
             final Path mihrab = new Path();
+            private Appearance.Style drawnStyle;
+            private tv.miqat.ui.SignaturePreview signature;
             private void box(Canvas c, float x, float y, float w, float h, int color) {
                 ThemeSurface s = previewStyle.surface;
                 float radius = s.radius(Tokens.RADIUS_CELL);
@@ -426,6 +428,18 @@ public class SettingsActivity extends Screen {
                 }
             }
             @Override protected void onDraw(Canvas c) {
+                boolean dial = "miqat_signature".equals(previewStyle.mode) && !"custom".equals(Appearance.PRESETS[themeChoice])
+                        && homeChoices[0] == HomeLayout.MIHRAB && Ui.factor(SettingsActivity.this) <= 1.1f;
+                if (dial && homeChoices[1] == 0 && homeChoices[4] == 0) {
+                    if (drawnStyle != previewStyle) {
+                        int[] colors = previewStyle.colors;
+                        signature = new tv.miqat.ui.SignaturePreview(colors[0], colors[3], colors[4], colors[6], colors[2]);
+                        drawnStyle = previewStyle;
+                    }
+                    signature.draw(c, getWidth(), getHeight(), rtl, homePreviewSlots,
+                            rtl ? "العصر" : "Asr", t.d("45:00"), t.d("14:30"));
+                    return;
+                }
                 c.save(); c.scale(getWidth() / Tokens.LAYOUT_HOME_WIDTH, getHeight() / 1080f);
                 if (rtl) c.scale(-1, 1, 960, 540);
                 HomeLayout h = homePreviewLayout;
@@ -433,7 +447,13 @@ public class SettingsActivity extends Screen {
                 for (int i = 0; i < 5; i++) box(c, h.x + h.width - 472 + i * 100, h.quickY, 72, 72, i == 0 ? previewStyle.colors[4] : previewStyle.colors[3]);
                 if (h.mode == HomeLayout.MIHRAB) {
                     c.save(); c.translate(h.panelX, h.panelY);
-                    MiqatShape.set(mihrab, h.panelWidth, Tokens.LAYOUT_HOME_MIHRAB_HEIGHT, false);
+                    if (dial) {
+                        float radius = h.panelWidth / 2f;
+                        mihrab.reset();
+                        mihrab.addCircle(radius, Tokens.LAYOUT_HOME_MIHRAB_HEIGHT - radius, radius, android.graphics.Path.Direction.CW);
+                    } else {
+                        MiqatShape.set(mihrab, h.panelWidth, Tokens.LAYOUT_HOME_MIHRAB_HEIGHT, false);
+                    }
                     paint.setStyle(Paint.Style.FILL); paint.setColor(previewStyle.surface.fill(previewStyle.colors[2]));
                     paint.setAlpha(Math.round(255 * mihrabOpacityChoice / 100f)); c.drawPath(mihrab, paint);
                     paint.setAlpha(255); paint.setStyle(Paint.Style.STROKE);
@@ -1203,20 +1223,14 @@ public class SettingsActivity extends Screen {
                 String[] segs = r.segs();
                 for (int i = 0; i < segs.length; i++) {
                     boolean chosen = i == (r.selected());
-                    TextView s = text(ui400, Tokens.FONT_SIZE_LABEL, chosen ? (focused ? Palette.PLASTER_100 : Palette.GOLD_400) : (focused ? Palette.LAPIS_900 : Palette.MIST_400));
+                    int segmentInk = chosen ? (focused ? Palette.PLASTER_100 : Palette.LAPIS_900)
+                            : (focused ? Palette.LAPIS_900 : Palette.MIST_400);
+                    TextView s = text(ui400, Tokens.FONT_SIZE_LABEL, segmentInk);
                     s.setText(segs[i]);
                     s.setGravity(Gravity.CENTER);
                     s.setPadding(Ui.ipx(10), Ui.ipx(6), Ui.ipx(10), Ui.ipx(6));
-                    if (chosen) {
-                        GradientDrawable bg = round(focused ? Palette.LAPIS_900 : Palette.LAPIS_800, Tokens.RADIUS_ROW);
-                        bg.setStroke(Ui.ipx(2), focused ? Palette.PLASTER_100 : Palette.GOLD_400);
-                        s.setElevation(Ui.px(2));
-                        s.setBackground(bg);
-                    } else {
-                        GradientDrawable bg = round(0, Tokens.RADIUS_ROW);
-                        bg.setStroke(Ui.ipx(1), focused ? Palette.LAPIS_900 : Palette.LINE_SOFT);
-                        s.setBackground(bg);
-                    }
+                    s.setSelected(chosen);
+                    if (chosen) s.setBackground(round(focused ? Palette.LAPIS_900 : Palette.GOLD_400, 16));
                     final int choice = i;
                     s.setFocusable(false);
                     s.setOnClickListener(v -> adjust(r, choice - r.selected()));
